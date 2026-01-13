@@ -6,6 +6,7 @@ import router from './router'
 // 1. Import Element Plus và CSS của nó
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
+import './assets/styles/variables.css'
 
 // 2. Import tất cả Icon
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
