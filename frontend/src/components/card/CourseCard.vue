@@ -1,0 +1,164 @@
+<template>
+    <Card class="group cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-lg"
+        @click="$emit('click')">
+        <CardHeader class="p-0 relative">
+            <div class="relative aspect-video overflow-hidden bg-gray-100">
+                <img :src="images[currentImageIndex]" :alt="title"
+                    class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+
+                <Badge v-if="category" variant="outline" class="absolute top-3 left-3 bg-white/90">
+                    {{ category }}
+                </Badge>
+
+                <Badge v-if="hasDiscount" variant="destructive" class="absolute top-3 right-3">
+                    -{{ discountPercent }}%
+                </Badge>
+
+                <Badge v-if="level" variant="default" class="absolute bottom-3 left-3 opacity-90">
+                    {{ level }}
+                </Badge>
+
+                <template v-if="images.length > 1">
+                    <Button variant="ghost" size="sm" @click.stop="handlePrevImage"
+                        class="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 text-white hover:bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity rounded-full w-8 h-8 p-0">
+                        <ChevronLeft class="w-4 h-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" @click.stop="handleNextImage"
+                        class="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 text-white hover:bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity rounded-full w-8 h-8 p-0">
+                        <ChevronRight class="w-4 h-4" />
+                    </Button>
+                </template>
+            </div>
+        </CardHeader>
+
+        <CardContent class="p-4 space-y-3">
+            <div>
+                <h3
+                    class="line-clamp-2 min-h-[3rem] font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                    {{ title }}
+                </h3>
+                <div v-if="description" class="mt-1">
+                    <p :class="['text-sm text-gray-600', !isExpanded && 'line-clamp-2']">
+                        {{ isExpanded && fullDescription ? fullDescription : description }}
+                    </p>
+                    <button v-if="fullDescription && fullDescription !== description"
+                        @click.stop="isExpanded = !isExpanded"
+                        class="mt-1 flex items-center text-xs font-semibold text-blue-600 hover:text-blue-700">
+                        {{ isExpanded ? 'Thu gọn' : 'Xem thêm' }}
+                        <ChevronUp v-if="isExpanded" class="w-3 h-3 ml-1" />
+                        <ChevronDown v-else class="w-3 h-3 ml-1" />
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4 text-xs text-gray-500">
+                <div v-if="duration" class="flex items-center gap-1">
+                    <Clock :size="14" />
+                    <span>{{ duration }}</span>
+                </div>
+                <div v-if="students" class="flex items-center gap-1">
+                    <Users :size="14" />
+                    <span>{{ formatNumber(students) }}</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                <div class="flex text-yellow-400">
+                    <Star v-for="i in 5" :key="i" :size="14"
+                        :fill="i <= Math.round(rating) ? 'currentColor' : 'none'" />
+                </div>
+                <span class="text-xs font-bold">{{ rating.toFixed(1) }}</span>
+                <span v-if="reviewCount" class="text-xs text-gray-400">({{ formatNumber(reviewCount) }})</span>
+            </div>
+
+            <div class="flex items-center gap-2 pt-2 border-t border-slate-50">
+                <CustomAvatar :src="instructor.avatar" :name="instructor.name" size="sm" />
+                <div class="flex-1 min-w-0">
+                    <p class="text-xs font-medium truncate text-slate-900">{{ instructor.name }}</p>
+                    <p v-if="instructor.title" class="text-[10px] text-gray-500 truncate">
+                        {{ instructor.title }}
+                    </p>
+                </div>
+            </div>
+        </CardContent>
+
+        <CardFooter class="p-4 pt-0">
+            <div class="flex items-baseline gap-2">
+                <span class="text-lg font-bold text-slate-900">
+                    {{ formatPrice(price) }}
+                </span>
+                <span v-if="hasDiscount" class="text-xs text-gray-400 line-through">
+                    {{ formatPrice(originalPrice) }}
+                </span>
+            </div>
+        </CardFooter>
+    </Card>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, onUnmounted } from 'vue';
+import {
+    Clock, Users, ChevronLeft, ChevronRight,
+    ChevronDown, ChevronUp, Star
+} from 'lucide-vue-next';
+import { Card, CardHeader, CardContent, CardFooter } from './Card.vue';
+
+// Import 2 thành phần bạn yêu cầu sửa
+import Badge from '../badge/Badge.vue';
+import CustomAvatar from '../avatar/CustomAvatar.vue';
+
+const props = defineProps({
+    title: String,
+    description: String,
+    image: [String, Array],
+    price: Number,
+    originalPrice: Number,
+    rating: { type: Number, default: 0 },
+    reviewCount: { type: Number, default: 0 },
+    instructor: {
+        type: Object,
+        default: () => ({ name: '', avatar: '', title: '' })
+    },
+    category: String,
+    duration: String,
+    students: Number,
+    level: String,
+    fullDescription: String
+});
+
+defineEmits(['click']);
+
+const currentImageIndex = ref(0);
+const isExpanded = ref(false);
+const images = computed(() => Array.isArray(props.image) ? props.image : [props.image]);
+
+const hasDiscount = computed(() => props.originalPrice && props.originalPrice > props.price);
+const discountPercent = computed(() => hasDiscount.value
+    ? Math.round(((props.originalPrice - props.price) / props.originalPrice) * 100)
+    : 0);
+
+// Auto-slide logic
+let interval;
+onMounted(() => {
+    if (images.value.length > 1) {
+        interval = setInterval(() => {
+            currentImageIndex.value = (currentImageIndex.value + 1) % images.value.length;
+        }, 5000);
+    }
+});
+onUnmounted(() => clearInterval(interval));
+
+const handlePrevImage = () => {
+    currentImageIndex.value = (currentImageIndex.value - 1 + images.value.length) % images.value.length;
+};
+const handleNextImage = () => {
+    currentImageIndex.value = (currentImageIndex.value + 1) % images.value.length;
+};
+
+const formatPrice = (amount) => {
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+};
+const formatNumber = (num) => {
+    return num >= 1000 ? `${(num / 1000).toFixed(1)}K` : num.toString();
+};
+</script>
