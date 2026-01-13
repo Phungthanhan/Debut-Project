@@ -11,7 +11,7 @@ const DashboardView = () => import('@/views/DashboardView.vue')
 const routes: RouteRecordRaw[] = [
   // --- NHÓM 1: CÁC TRANG CẦN ĐĂNG NHẬP (Dùng MainLayout) ---
   {
-    path: '/',
+    path: '/main',
     component: MainLayout, // MainLayout làm cha
     //redirect: '/dashboard', // Tự động chuyển vào dashboard nếu gõ domain gốc
     children: [
