@@ -1,3 +1,8 @@
+<script setup lang="ts">
+// Layout này đóng vai trò là khung chứa (Parent Route)
+// Nó giữ nguyên Banner bên trái và thay đổi nội dung Form bên phải
+</script>
+
 <template>
   <div class="auth-layout">
     <div class="auth-banner">
@@ -42,7 +47,11 @@
 
     <div class="auth-form-wrapper">
       <div class="form-box">
-        <slot />
+        <router-view v-slot="{ Component }">
+          <transition name="fade" mode="out-in">
+            <component :is="Component" />
+          </transition>
+        </router-view>
       </div>
 
       <div class="auth-footer">
@@ -52,10 +61,6 @@
   </div>
 </template>
 
-<script setup lang="ts">
-// Layout này chủ yếu là UI tĩnh, không cần logic phức tạp
-</script>
-
 <style scoped>
 /* =========================================
    1. CẤU TRÚC CHUNG
@@ -64,30 +69,30 @@
   display: flex;
   min-height: 100vh;
   width: 100%;
-  background-color: var(--bg-surface);
-  font-family: var(--font-family);
-  overflow: hidden; /* Tránh thanh cuộn thừa do hình trang trí */
+  /* Fallback color nếu chưa có biến css */
+  background-color: var(--bg-surface, #ffffff);
+  font-family: var(--font-family, sans-serif);
+  overflow: hidden;
 }
 
 /* =========================================
    2. CỘT TRÁI (BANNER - BRANDING)
    ========================================= */
 .auth-banner {
-  flex: 1; /* Chiếm 50% hoặc phần còn lại */
+  flex: 1;
   position: relative;
-  /* Gradient từ Xanh (Primary) sang Tím (Royal) theo đường chéo */
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-royal) 100%);
-  color: var(--text-white);
+  /* Fallback background nếu biến lỗi */
+  background: linear-gradient(135deg, var(--color-primary, #0052cc) 0%, var(--color-royal, #5243aa) 100%);
+  color: var(--text-white, #ffffff);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--spacing-12);
+  padding: var(--spacing-12, 48px);
 }
 
-/* Nội dung bên trong banner */
 .banner-content {
   position: relative;
-  z-index: 10; /* Nổi lên trên hình nền */
+  z-index: 10;
   max-width: 520px;
 }
 
@@ -95,19 +100,19 @@
 .logo-wrapper {
   display: flex;
   align-items: center;
-  gap: var(--spacing-3);
-  margin-bottom: var(--spacing-10);
+  gap: 12px;
+  margin-bottom: 40px;
 }
 
 .logo-icon {
   width: 48px;
   height: 48px;
-  background-color: var(--color-accent); /* Màu Vàng cam nổi bật */
-  border-radius: var(--radius-md);
+  background-color: var(--color-accent, #ffab00);
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: var(--shadow-md);
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
 }
 
 .icon-text {
@@ -125,63 +130,63 @@
 /* --- Typography --- */
 .banner-title {
   font-size: 42px;
-  font-weight: var(--fw-bold);
+  font-weight: 700;
   line-height: 1.2;
-  margin-bottom: var(--spacing-5);
+  margin-bottom: 20px;
 }
 
 .highlight-text {
-  color: var(--color-accent); /* Chữ màu vàng nhấn mạnh */
+  color: var(--color-accent, #ffab00);
 }
 
 .banner-desc {
-  font-size: var(--text-base);
+  font-size: 16px;
   line-height: 1.6;
-  opacity: 0.9; /* Làm mờ nhẹ cho dịu mắt */
-  margin-bottom: var(--spacing-12);
+  opacity: 0.9;
+  margin-bottom: 48px;
 }
 
-/* --- Testimonial Card (Glassmorphism) --- */
+/* --- Testimonial Card --- */
 .testimonial-card {
-  background: rgba(255, 255, 255, 0.1); /* Màu trắng trong suốt 10% */
-  backdrop-filter: blur(12px); /* Hiệu ứng mờ kính */
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.2); /* Viền mờ */
-  padding: var(--spacing-6);
-  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 24px;
+  border-radius: 12px;
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.1);
 }
 
 .stars {
-  color: var(--color-disc-i); /* Màu vàng rating */
+  color: #ffd700;
   letter-spacing: 4px;
-  margin-bottom: var(--spacing-3);
-  font-size: var(--text-lg);
+  margin-bottom: 12px;
+  font-size: 18px;
 }
 
 .quote {
   font-style: italic;
-  font-size: var(--text-sm);
+  font-size: 14px;
   line-height: 1.6;
-  margin-bottom: var(--spacing-5);
+  margin-bottom: 20px;
 }
 
 .user-profile {
   display: flex;
   align-items: center;
-  gap: var(--spacing-3);
+  gap: 12px;
 }
 
 .avatar-placeholder {
   width: 40px;
   height: 40px;
-  background-color: var(--color-disc-c); /* Xanh dương */
-  border-radius: var(--radius-full);
+  background-color: #0052cc;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: bold;
-  font-size: var(--text-base);
+  font-size: 16px;
   border: 2px solid rgba(255,255,255,0.2);
 }
 
@@ -190,78 +195,71 @@
   flex-direction: column;
 }
 
-.name { font-weight: var(--fw-bold); font-size: var(--text-sm); }
-.role { font-size: var(--text-xs); opacity: 0.8; }
+.name { font-weight: 700; font-size: 14px; }
+.role { font-size: 12px; opacity: 0.8; }
 
-/* --- Hình trang trí nền (Decor Shapes) --- */
+/* --- Decor Shapes --- */
 .shape {
   position: absolute;
   border-radius: 50%;
   background: linear-gradient(45deg, rgba(255,255,255,0.1), rgba(255,255,255,0));
 }
-
-.shape-1 {
-  width: 400px; height: 400px;
-  top: -100px; right: -50px;
-}
-
-.shape-2 {
-  width: 300px; height: 300px;
-  bottom: -50px; left: -100px;
-}
+.shape-1 { width: 400px; height: 400px; top: -100px; right: -50px; }
+.shape-2 { width: 300px; height: 300px; bottom: -50px; left: -100px; }
 
 /* =========================================
    3. CỘT PHẢI (FORM CONTAINER)
    ========================================= */
 .auth-form-wrapper {
-  width: 50%; /* Nếu màn hình to thì chiếm 50% */
-  max-width: 600px; /* Không cho to quá mức */
-  background-color: var(--bg-surface);
+  width: 50%;
+  max-width: 600px;
+  background-color: var(--bg-surface, #ffffff);
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   position: relative;
-  padding: var(--spacing-6);
+  padding: 24px;
 }
 
 .form-box {
   width: 100%;
-  max-width: 420px; /* Độ rộng chuẩn của form login */
-  /* Animation nhẹ khi load trang */
-  animation: fadeIn 0.5s ease-out;
+  max-width: 420px;
 }
 
 .auth-footer {
   position: absolute;
-  bottom: var(--spacing-6);
-  font-size: var(--text-xs);
-  color: var(--text-disabled);
+  bottom: 24px;
+  font-size: 12px;
+  color: #999;
   text-align: center;
   width: 100%;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+/* =========================================
+   4. ANIMATION (Transition Effect)
+   ========================================= */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 
 /* =========================================
-   4. RESPONSIVE (MOBILE / TABLET)
+   5. RESPONSIVE
    ========================================= */
 @media (max-width: 992px) {
   .auth-banner {
-    display: none; /* Ẩn cột trái khi màn hình nhỏ */
+    display: none;
   }
 
   .auth-form-wrapper {
-    width: 100%; /* Cột phải chiếm hết màn hình */
+    width: 100%;
     max-width: 100%;
-  }
-  
-  /* Thêm nền nhẹ cho mobile đỡ trống */
-  .auth-layout {
-    background-color: var(--bg-body); 
   }
 }
 </style>
