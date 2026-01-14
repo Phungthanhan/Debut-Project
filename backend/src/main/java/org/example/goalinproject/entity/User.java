@@ -2,13 +2,16 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.enums.UserStatus;
+
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
 @Entity
 @Table(name = "users") // Khớp tên bảng trong DB
-@Data
+@Getter // Thay @Data bằng Getter + Setter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -24,7 +27,9 @@ public class User {
     @Column(name = "password_hash", nullable = false) // Map cột 'password_hash' vào biến 'password'
     private String password;
 
-    private String status; // 'active', 'suspended',...
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status")
+    private UserStatus status;
 
     @Column(name = "must_change_password")
     private boolean mustChangePassword;
