@@ -2,12 +2,12 @@
 -- PostgreSQL database dump
 --
 
-\restrict EGr8b749MCDuIDrUP2gDGiVLewUwHQ8wCgOuXBl7YH57ERc5S3Jt9FIRKPTfBuY
+\restrict grWMZK4WOXPcFo0FNoPR9bU1qxhfnBztekTlgrEKtsUNof0Uh0nz5XZquUjGj7T
 
 -- Dumped from database version 18.1
 -- Dumped by pg_dump version 18.1
 
--- Started on 2026-01-12 10:11:44
+-- Started on 2026-01-14 22:36:48
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -61,7 +61,7 @@ CREATE SEQUENCE public.audit_logs_id_seq
 ALTER SEQUENCE public.audit_logs_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5930 (class 0 OID 0)
+-- TOC entry 5963 (class 0 OID 0)
 -- Dependencies: 227
 -- Name: audit_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -103,7 +103,7 @@ CREATE SEQUENCE public.class_change_logs_id_seq
 ALTER SEQUENCE public.class_change_logs_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5931 (class 0 OID 0)
+-- TOC entry 5964 (class 0 OID 0)
 -- Dependencies: 253
 -- Name: class_change_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -143,7 +143,7 @@ CREATE SEQUENCE public.class_feedback_answers_id_seq
 ALTER SEQUENCE public.class_feedback_answers_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5932 (class 0 OID 0)
+-- TOC entry 5965 (class 0 OID 0)
 -- Dependencies: 291
 -- Name: class_feedback_answers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -189,7 +189,7 @@ CREATE SEQUENCE public.class_feedbacks_id_seq
 ALTER SEQUENCE public.class_feedbacks_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5933 (class 0 OID 0)
+-- TOC entry 5966 (class 0 OID 0)
 -- Dependencies: 285
 -- Name: class_feedbacks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -232,7 +232,7 @@ CREATE SEQUENCE public.class_participations_id_seq
 ALTER SEQUENCE public.class_participations_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5934 (class 0 OID 0)
+-- TOC entry 5967 (class 0 OID 0)
 -- Dependencies: 247
 -- Name: class_participations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -277,7 +277,7 @@ CREATE SEQUENCE public.class_schedules_id_seq
 ALTER SEQUENCE public.class_schedules_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5935 (class 0 OID 0)
+-- TOC entry 5968 (class 0 OID 0)
 -- Dependencies: 245
 -- Name: class_schedules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -319,7 +319,7 @@ CREATE SEQUENCE public.class_types_id_seq
 ALTER SEQUENCE public.class_types_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5936 (class 0 OID 0)
+-- TOC entry 5969 (class 0 OID 0)
 -- Dependencies: 239
 -- Name: class_types_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -372,7 +372,7 @@ CREATE SEQUENCE public.classes_id_seq
 ALTER SEQUENCE public.classes_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5937 (class 0 OID 0)
+-- TOC entry 5970 (class 0 OID 0)
 -- Dependencies: 243
 -- Name: classes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -414,7 +414,7 @@ CREATE SEQUENCE public.coaching_assignments_id_seq
 ALTER SEQUENCE public.coaching_assignments_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5938 (class 0 OID 0)
+-- TOC entry 5971 (class 0 OID 0)
 -- Dependencies: 323
 -- Name: coaching_assignments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -458,7 +458,7 @@ CREATE SEQUENCE public.complaint_resolutions_id_seq
 ALTER SEQUENCE public.complaint_resolutions_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5939 (class 0 OID 0)
+-- TOC entry 5972 (class 0 OID 0)
 -- Dependencies: 329
 -- Name: complaint_resolutions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -505,7 +505,7 @@ CREATE SEQUENCE public.complaints_id_seq
 ALTER SEQUENCE public.complaints_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5940 (class 0 OID 0)
+-- TOC entry 5973 (class 0 OID 0)
 -- Dependencies: 327
 -- Name: complaints_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -544,7 +544,7 @@ CREATE SEQUENCE public.disc_answers_id_seq
 ALTER SEQUENCE public.disc_answers_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5941 (class 0 OID 0)
+-- TOC entry 5974 (class 0 OID 0)
 -- Dependencies: 307
 -- Name: disc_answers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -585,7 +585,7 @@ CREATE SEQUENCE public.disc_groups_id_seq
 ALTER SEQUENCE public.disc_groups_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5942 (class 0 OID 0)
+-- TOC entry 5975 (class 0 OID 0)
 -- Dependencies: 311
 -- Name: disc_groups_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -625,7 +625,7 @@ CREATE SEQUENCE public.disc_options_id_seq
 ALTER SEQUENCE public.disc_options_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5943 (class 0 OID 0)
+-- TOC entry 5976 (class 0 OID 0)
 -- Dependencies: 299
 -- Name: disc_options_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -668,7 +668,7 @@ CREATE SEQUENCE public.disc_question_import_logs_id_seq
 ALTER SEQUENCE public.disc_question_import_logs_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5944 (class 0 OID 0)
+-- TOC entry 5977 (class 0 OID 0)
 -- Dependencies: 301
 -- Name: disc_question_import_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -712,7 +712,7 @@ CREATE SEQUENCE public.disc_questions_id_seq
 ALTER SEQUENCE public.disc_questions_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5945 (class 0 OID 0)
+-- TOC entry 5978 (class 0 OID 0)
 -- Dependencies: 297
 -- Name: disc_questions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -754,7 +754,7 @@ CREATE SEQUENCE public.disc_result_payments_id_seq
 ALTER SEQUENCE public.disc_result_payments_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5946 (class 0 OID 0)
+-- TOC entry 5979 (class 0 OID 0)
 -- Dependencies: 309
 -- Name: disc_result_payments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -796,7 +796,7 @@ CREATE SEQUENCE public.disc_scoring_rules_id_seq
 ALTER SEQUENCE public.disc_scoring_rules_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5947 (class 0 OID 0)
+-- TOC entry 5980 (class 0 OID 0)
 -- Dependencies: 303
 -- Name: disc_scoring_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -845,7 +845,7 @@ CREATE SEQUENCE public.disc_test_attempts_id_seq
 ALTER SEQUENCE public.disc_test_attempts_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5948 (class 0 OID 0)
+-- TOC entry 5981 (class 0 OID 0)
 -- Dependencies: 305
 -- Name: disc_test_attempts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -896,7 +896,7 @@ CREATE SEQUENCE public.disc_tests_id_seq
 ALTER SEQUENCE public.disc_tests_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5949 (class 0 OID 0)
+-- TOC entry 5982 (class 0 OID 0)
 -- Dependencies: 295
 -- Name: disc_tests_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -939,7 +939,7 @@ CREATE SEQUENCE public.feature_flags_id_seq
 ALTER SEQUENCE public.feature_flags_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5950 (class 0 OID 0)
+-- TOC entry 5983 (class 0 OID 0)
 -- Dependencies: 233
 -- Name: feature_flags_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -980,7 +980,7 @@ CREATE SEQUENCE public.feedback_form_questions_id_seq
 ALTER SEQUENCE public.feedback_form_questions_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5951 (class 0 OID 0)
+-- TOC entry 5984 (class 0 OID 0)
 -- Dependencies: 289
 -- Name: feedback_form_questions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1023,7 +1023,7 @@ CREATE SEQUENCE public.feedback_forms_id_seq
 ALTER SEQUENCE public.feedback_forms_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5952 (class 0 OID 0)
+-- TOC entry 5985 (class 0 OID 0)
 -- Dependencies: 287
 -- Name: feedback_forms_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1065,7 +1065,7 @@ CREATE SEQUENCE public.instructor_applications_id_seq
 ALTER SEQUENCE public.instructor_applications_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5953 (class 0 OID 0)
+-- TOC entry 5986 (class 0 OID 0)
 -- Dependencies: 263
 -- Name: instructor_applications_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1106,7 +1106,7 @@ CREATE SEQUENCE public.instructor_availabilities_id_seq
 ALTER SEQUENCE public.instructor_availabilities_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5954 (class 0 OID 0)
+-- TOC entry 5987 (class 0 OID 0)
 -- Dependencies: 267
 -- Name: instructor_availabilities_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1148,7 +1148,7 @@ CREATE SEQUENCE public.instructor_evaluations_id_seq
 ALTER SEQUENCE public.instructor_evaluations_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5955 (class 0 OID 0)
+-- TOC entry 5988 (class 0 OID 0)
 -- Dependencies: 265
 -- Name: instructor_evaluations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1189,7 +1189,7 @@ CREATE SEQUENCE public.instructor_internal_ratings_id_seq
 ALTER SEQUENCE public.instructor_internal_ratings_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5956 (class 0 OID 0)
+-- TOC entry 5989 (class 0 OID 0)
 -- Dependencies: 293
 -- Name: instructor_internal_ratings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1211,6 +1211,8 @@ CREATE TABLE public.instructor_profiles (
     can_be_assigned_class boolean DEFAULT false,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    full_name character varying,
+    phone character varying,
     CONSTRAINT instructor_profiles_teaching_status_check CHECK (((teaching_status)::text = ANY ((ARRAY['pending'::character varying, 'active'::character varying, 'suspended'::character varying])::text[])))
 );
 
@@ -1233,7 +1235,7 @@ CREATE SEQUENCE public.instructor_profiles_id_seq
 ALTER SEQUENCE public.instructor_profiles_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5957 (class 0 OID 0)
+-- TOC entry 5990 (class 0 OID 0)
 -- Dependencies: 237
 -- Name: instructor_profiles_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1278,7 +1280,7 @@ CREATE SEQUENCE public.instructor_rating_alerts_id_seq
 ALTER SEQUENCE public.instructor_rating_alerts_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5958 (class 0 OID 0)
+-- TOC entry 5991 (class 0 OID 0)
 -- Dependencies: 331
 -- Name: instructor_rating_alerts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1318,7 +1320,7 @@ CREATE SEQUENCE public.internal_questions_id_seq
 ALTER SEQUENCE public.internal_questions_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5959 (class 0 OID 0)
+-- TOC entry 5992 (class 0 OID 0)
 -- Dependencies: 343
 -- Name: internal_questions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1359,7 +1361,7 @@ CREATE SEQUENCE public.internal_test_attempts_id_seq
 ALTER SEQUENCE public.internal_test_attempts_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5960 (class 0 OID 0)
+-- TOC entry 5993 (class 0 OID 0)
 -- Dependencies: 345
 -- Name: internal_test_attempts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1399,13 +1401,26 @@ CREATE SEQUENCE public.internal_test_banks_id_seq
 ALTER SEQUENCE public.internal_test_banks_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5961 (class 0 OID 0)
+-- TOC entry 5994 (class 0 OID 0)
 -- Dependencies: 341
 -- Name: internal_test_banks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.internal_test_banks_id_seq OWNED BY public.internal_test_banks.id;
 
+
+--
+-- TOC entry 349 (class 1259 OID 17739)
+-- Name: invalidated_tokens; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.invalidated_tokens (
+    id character varying(255) NOT NULL,
+    expiry_time timestamp with time zone NOT NULL
+);
+
+
+ALTER TABLE public.invalidated_tokens OWNER TO postgres;
 
 --
 -- TOC entry 326 (class 1259 OID 17086)
@@ -1441,12 +1456,52 @@ CREATE SEQUENCE public.notifications_id_seq
 ALTER SEQUENCE public.notifications_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5962 (class 0 OID 0)
+-- TOC entry 5995 (class 0 OID 0)
 -- Dependencies: 325
 -- Name: notifications_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.notifications_id_seq OWNED BY public.notifications.id;
+
+
+--
+-- TOC entry 351 (class 1259 OID 17748)
+-- Name: password_reset_tokens; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.password_reset_tokens (
+    id bigint NOT NULL,
+    token character varying(255) NOT NULL,
+    user_id bigint NOT NULL,
+    expiry_time timestamp with time zone NOT NULL,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+
+ALTER TABLE public.password_reset_tokens OWNER TO postgres;
+
+--
+-- TOC entry 350 (class 1259 OID 17747)
+-- Name: password_reset_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+CREATE SEQUENCE public.password_reset_tokens_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.password_reset_tokens_id_seq OWNER TO postgres;
+
+--
+-- TOC entry 5996 (class 0 OID 0)
+-- Dependencies: 350
+-- Name: password_reset_tokens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+--
+
+ALTER SEQUENCE public.password_reset_tokens_id_seq OWNED BY public.password_reset_tokens.id;
 
 
 --
@@ -1488,7 +1543,7 @@ CREATE SEQUENCE public.payment_transactions_id_seq
 ALTER SEQUENCE public.payment_transactions_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5963 (class 0 OID 0)
+-- TOC entry 5997 (class 0 OID 0)
 -- Dependencies: 273
 -- Name: payment_transactions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1528,7 +1583,7 @@ CREATE SEQUENCE public.permissions_id_seq
 ALTER SEQUENCE public.permissions_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5964 (class 0 OID 0)
+-- TOC entry 5998 (class 0 OID 0)
 -- Dependencies: 223
 -- Name: permissions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1569,7 +1624,7 @@ CREATE SEQUENCE public.recruitment_criteria_id_seq
 ALTER SEQUENCE public.recruitment_criteria_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5965 (class 0 OID 0)
+-- TOC entry 5999 (class 0 OID 0)
 -- Dependencies: 333
 -- Name: recruitment_criteria_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1617,7 +1672,7 @@ CREATE SEQUENCE public.recruitment_sessions_id_seq
 ALTER SEQUENCE public.recruitment_sessions_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5966 (class 0 OID 0)
+-- TOC entry 6000 (class 0 OID 0)
 -- Dependencies: 335
 -- Name: recruitment_sessions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1660,7 +1715,7 @@ CREATE SEQUENCE public.referral_campaigns_id_seq
 ALTER SEQUENCE public.referral_campaigns_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5967 (class 0 OID 0)
+-- TOC entry 6001 (class 0 OID 0)
 -- Dependencies: 317
 -- Name: referral_campaigns_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1702,7 +1757,7 @@ CREATE SEQUENCE public.referral_codes_id_seq
 ALTER SEQUENCE public.referral_codes_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5968 (class 0 OID 0)
+-- TOC entry 6002 (class 0 OID 0)
 -- Dependencies: 313
 -- Name: referral_codes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1744,7 +1799,7 @@ CREATE SEQUENCE public.referral_events_id_seq
 ALTER SEQUENCE public.referral_events_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5969 (class 0 OID 0)
+-- TOC entry 6003 (class 0 OID 0)
 -- Dependencies: 315
 -- Name: referral_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1789,7 +1844,7 @@ CREATE SEQUENCE public.referral_reward_rules_id_seq
 ALTER SEQUENCE public.referral_reward_rules_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5970 (class 0 OID 0)
+-- TOC entry 6004 (class 0 OID 0)
 -- Dependencies: 319
 -- Name: referral_reward_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1834,7 +1889,7 @@ CREATE SEQUENCE public.referral_rewards_id_seq
 ALTER SEQUENCE public.referral_rewards_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5971 (class 0 OID 0)
+-- TOC entry 6005 (class 0 OID 0)
 -- Dependencies: 321
 -- Name: referral_rewards_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1878,7 +1933,7 @@ CREATE SEQUENCE public.refund_decisions_id_seq
 ALTER SEQUENCE public.refund_decisions_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5972 (class 0 OID 0)
+-- TOC entry 6006 (class 0 OID 0)
 -- Dependencies: 277
 -- Name: refund_decisions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1922,7 +1977,7 @@ CREATE SEQUENCE public.refund_payout_batches_id_seq
 ALTER SEQUENCE public.refund_payout_batches_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5973 (class 0 OID 0)
+-- TOC entry 6007 (class 0 OID 0)
 -- Dependencies: 283
 -- Name: refund_payout_batches_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -1968,7 +2023,7 @@ CREATE SEQUENCE public.refund_payouts_id_seq
 ALTER SEQUENCE public.refund_payouts_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5974 (class 0 OID 0)
+-- TOC entry 6008 (class 0 OID 0)
 -- Dependencies: 279
 -- Name: refund_payouts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2013,7 +2068,7 @@ CREATE SEQUENCE public.refund_requests_id_seq
 ALTER SEQUENCE public.refund_requests_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5975 (class 0 OID 0)
+-- TOC entry 6009 (class 0 OID 0)
 -- Dependencies: 275
 -- Name: refund_requests_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2054,7 +2109,7 @@ CREATE SEQUENCE public.refund_transactions_id_seq
 ALTER SEQUENCE public.refund_transactions_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5976 (class 0 OID 0)
+-- TOC entry 6010 (class 0 OID 0)
 -- Dependencies: 281
 -- Name: refund_transactions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2110,7 +2165,7 @@ CREATE SEQUENCE public.roles_id_seq
 ALTER SEQUENCE public.roles_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5977 (class 0 OID 0)
+-- TOC entry 6011 (class 0 OID 0)
 -- Dependencies: 221
 -- Name: roles_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2157,7 +2212,7 @@ CREATE SEQUENCE public.services_id_seq
 ALTER SEQUENCE public.services_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5978 (class 0 OID 0)
+-- TOC entry 6012 (class 0 OID 0)
 -- Dependencies: 241
 -- Name: services_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2200,12 +2255,52 @@ CREATE SEQUENCE public.slot_locks_id_seq
 ALTER SEQUENCE public.slot_locks_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5979 (class 0 OID 0)
+-- TOC entry 6013 (class 0 OID 0)
 -- Dependencies: 255
 -- Name: slot_locks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.slot_locks_id_seq OWNED BY public.slot_locks.id;
+
+
+--
+-- TOC entry 348 (class 1259 OID 17706)
+-- Name: social_accounts; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.social_accounts (
+    id bigint NOT NULL,
+    provider character varying NOT NULL,
+    provider_id character varying NOT NULL,
+    email character varying NOT NULL,
+    user_id bigint
+);
+
+
+ALTER TABLE public.social_accounts OWNER TO postgres;
+
+--
+-- TOC entry 347 (class 1259 OID 17705)
+-- Name: social_accounts_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+CREATE SEQUENCE public.social_accounts_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.social_accounts_id_seq OWNER TO postgres;
+
+--
+-- TOC entry 6014 (class 0 OID 0)
+-- Dependencies: 347
+-- Name: social_accounts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+--
+
+ALTER SEQUENCE public.social_accounts_id_seq OWNED BY public.social_accounts.id;
 
 
 --
@@ -2242,7 +2337,7 @@ CREATE SEQUENCE public.student_profiles_id_seq
 ALTER SEQUENCE public.student_profiles_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5980 (class 0 OID 0)
+-- TOC entry 6015 (class 0 OID 0)
 -- Dependencies: 235
 -- Name: student_profiles_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2287,7 +2382,7 @@ CREATE SEQUENCE public.student_schedule_attendances_id_seq
 ALTER SEQUENCE public.student_schedule_attendances_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5981 (class 0 OID 0)
+-- TOC entry 6016 (class 0 OID 0)
 -- Dependencies: 249
 -- Name: student_schedule_attendances_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2330,7 +2425,7 @@ CREATE SEQUENCE public.system_rules_id_seq
 ALTER SEQUENCE public.system_rules_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5982 (class 0 OID 0)
+-- TOC entry 6017 (class 0 OID 0)
 -- Dependencies: 231
 -- Name: system_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2371,7 +2466,7 @@ CREATE SEQUENCE public.training_attendances_id_seq
 ALTER SEQUENCE public.training_attendances_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5983 (class 0 OID 0)
+-- TOC entry 6018 (class 0 OID 0)
 -- Dependencies: 259
 -- Name: training_attendances_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2410,7 +2505,7 @@ CREATE SEQUENCE public.training_programs_id_seq
 ALTER SEQUENCE public.training_programs_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5984 (class 0 OID 0)
+-- TOC entry 6019 (class 0 OID 0)
 -- Dependencies: 337
 -- Name: training_programs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2454,7 +2549,7 @@ CREATE SEQUENCE public.training_sessions_id_seq
 ALTER SEQUENCE public.training_sessions_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5985 (class 0 OID 0)
+-- TOC entry 6020 (class 0 OID 0)
 -- Dependencies: 257
 -- Name: training_sessions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2496,7 +2591,7 @@ CREATE SEQUENCE public.training_test_attempts_id_seq
 ALTER SEQUENCE public.training_test_attempts_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5986 (class 0 OID 0)
+-- TOC entry 6021 (class 0 OID 0)
 -- Dependencies: 261
 -- Name: training_test_attempts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2537,7 +2632,7 @@ CREATE SEQUENCE public.training_topics_id_seq
 ALTER SEQUENCE public.training_topics_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5987 (class 0 OID 0)
+-- TOC entry 6022 (class 0 OID 0)
 -- Dependencies: 339
 -- Name: training_topics_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2582,7 +2677,7 @@ CREATE SEQUENCE public.user_invitations_id_seq
 ALTER SEQUENCE public.user_invitations_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5988 (class 0 OID 0)
+-- TOC entry 6023 (class 0 OID 0)
 -- Dependencies: 229
 -- Name: user_invitations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2643,7 +2738,7 @@ CREATE SEQUENCE public.users_id_seq
 ALTER SEQUENCE public.users_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5989 (class 0 OID 0)
+-- TOC entry 6024 (class 0 OID 0)
 -- Dependencies: 219
 -- Name: users_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2685,7 +2780,7 @@ CREATE SEQUENCE public.voucher_issuances_id_seq
 ALTER SEQUENCE public.voucher_issuances_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5990 (class 0 OID 0)
+-- TOC entry 6025 (class 0 OID 0)
 -- Dependencies: 271
 -- Name: voucher_issuances_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2733,7 +2828,7 @@ CREATE SEQUENCE public.vouchers_id_seq
 ALTER SEQUENCE public.vouchers_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5991 (class 0 OID 0)
+-- TOC entry 6026 (class 0 OID 0)
 -- Dependencies: 269
 -- Name: vouchers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2781,7 +2876,7 @@ CREATE SEQUENCE public.workshop_proposals_id_seq
 ALTER SEQUENCE public.workshop_proposals_id_seq OWNER TO postgres;
 
 --
--- TOC entry 5992 (class 0 OID 0)
+-- TOC entry 6027 (class 0 OID 0)
 -- Dependencies: 251
 -- Name: workshop_proposals_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
@@ -2790,7 +2885,7 @@ ALTER SEQUENCE public.workshop_proposals_id_seq OWNED BY public.workshop_proposa
 
 
 --
--- TOC entry 5190 (class 2604 OID 16459)
+-- TOC entry 5204 (class 2604 OID 16459)
 -- Name: audit_logs id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2798,7 +2893,7 @@ ALTER TABLE ONLY public.audit_logs ALTER COLUMN id SET DEFAULT nextval('public.a
 
 
 --
--- TOC entry 5237 (class 2604 OID 16645)
+-- TOC entry 5251 (class 2604 OID 16645)
 -- Name: class_change_logs id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2806,7 +2901,7 @@ ALTER TABLE ONLY public.class_change_logs ALTER COLUMN id SET DEFAULT nextval('p
 
 
 --
--- TOC entry 5289 (class 2604 OID 16880)
+-- TOC entry 5303 (class 2604 OID 16880)
 -- Name: class_feedback_answers id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2814,7 +2909,7 @@ ALTER TABLE ONLY public.class_feedback_answers ALTER COLUMN id SET DEFAULT nextv
 
 
 --
--- TOC entry 5282 (class 2604 OID 16844)
+-- TOC entry 5296 (class 2604 OID 16844)
 -- Name: class_feedbacks id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2822,7 +2917,7 @@ ALTER TABLE ONLY public.class_feedbacks ALTER COLUMN id SET DEFAULT nextval('pub
 
 
 --
--- TOC entry 5226 (class 2604 OID 16602)
+-- TOC entry 5240 (class 2604 OID 16602)
 -- Name: class_participations id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2830,7 +2925,7 @@ ALTER TABLE ONLY public.class_participations ALTER COLUMN id SET DEFAULT nextval
 
 
 --
--- TOC entry 5222 (class 2604 OID 16589)
+-- TOC entry 5236 (class 2604 OID 16589)
 -- Name: class_schedules id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2838,7 +2933,7 @@ ALTER TABLE ONLY public.class_schedules ALTER COLUMN id SET DEFAULT nextval('pub
 
 
 --
--- TOC entry 5210 (class 2604 OID 16546)
+-- TOC entry 5224 (class 2604 OID 16546)
 -- Name: class_types id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2846,7 +2941,7 @@ ALTER TABLE ONLY public.class_types ALTER COLUMN id SET DEFAULT nextval('public.
 
 
 --
--- TOC entry 5218 (class 2604 OID 16575)
+-- TOC entry 5232 (class 2604 OID 16575)
 -- Name: classes id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2854,7 +2949,7 @@ ALTER TABLE ONLY public.classes ALTER COLUMN id SET DEFAULT nextval('public.clas
 
 
 --
--- TOC entry 5329 (class 2604 OID 17077)
+-- TOC entry 5343 (class 2604 OID 17077)
 -- Name: coaching_assignments id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2862,7 +2957,7 @@ ALTER TABLE ONLY public.coaching_assignments ALTER COLUMN id SET DEFAULT nextval
 
 
 --
--- TOC entry 5339 (class 2604 OID 17116)
+-- TOC entry 5353 (class 2604 OID 17116)
 -- Name: complaint_resolutions id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2870,7 +2965,7 @@ ALTER TABLE ONLY public.complaint_resolutions ALTER COLUMN id SET DEFAULT nextva
 
 
 --
--- TOC entry 5336 (class 2604 OID 17102)
+-- TOC entry 5350 (class 2604 OID 17102)
 -- Name: complaints id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2878,7 +2973,7 @@ ALTER TABLE ONLY public.complaints ALTER COLUMN id SET DEFAULT nextval('public.c
 
 
 --
--- TOC entry 5310 (class 2604 OID 16982)
+-- TOC entry 5324 (class 2604 OID 16982)
 -- Name: disc_answers id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2886,7 +2981,7 @@ ALTER TABLE ONLY public.disc_answers ALTER COLUMN id SET DEFAULT nextval('public
 
 
 --
--- TOC entry 5312 (class 2604 OID 17001)
+-- TOC entry 5326 (class 2604 OID 17001)
 -- Name: disc_groups id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2894,7 +2989,7 @@ ALTER TABLE ONLY public.disc_groups ALTER COLUMN id SET DEFAULT nextval('public.
 
 
 --
--- TOC entry 5301 (class 2604 OID 16934)
+-- TOC entry 5315 (class 2604 OID 16934)
 -- Name: disc_options id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2902,7 +2997,7 @@ ALTER TABLE ONLY public.disc_options ALTER COLUMN id SET DEFAULT nextval('public
 
 
 --
--- TOC entry 5302 (class 2604 OID 16944)
+-- TOC entry 5316 (class 2604 OID 16944)
 -- Name: disc_question_import_logs id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2910,7 +3005,7 @@ ALTER TABLE ONLY public.disc_question_import_logs ALTER COLUMN id SET DEFAULT ne
 
 
 --
--- TOC entry 5297 (class 2604 OID 16920)
+-- TOC entry 5311 (class 2604 OID 16920)
 -- Name: disc_questions id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2918,7 +3013,7 @@ ALTER TABLE ONLY public.disc_questions ALTER COLUMN id SET DEFAULT nextval('publ
 
 
 --
--- TOC entry 5311 (class 2604 OID 16990)
+-- TOC entry 5325 (class 2604 OID 16990)
 -- Name: disc_result_payments id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2926,7 +3021,7 @@ ALTER TABLE ONLY public.disc_result_payments ALTER COLUMN id SET DEFAULT nextval
 
 
 --
--- TOC entry 5304 (class 2604 OID 16955)
+-- TOC entry 5318 (class 2604 OID 16955)
 -- Name: disc_scoring_rules id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2934,7 +3029,7 @@ ALTER TABLE ONLY public.disc_scoring_rules ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
--- TOC entry 5307 (class 2604 OID 16967)
+-- TOC entry 5321 (class 2604 OID 16967)
 -- Name: disc_test_attempts id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2942,7 +3037,7 @@ ALTER TABLE ONLY public.disc_test_attempts ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
--- TOC entry 5293 (class 2604 OID 16902)
+-- TOC entry 5307 (class 2604 OID 16902)
 -- Name: disc_tests id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2950,7 +3045,7 @@ ALTER TABLE ONLY public.disc_tests ALTER COLUMN id SET DEFAULT nextval('public.d
 
 
 --
--- TOC entry 5199 (class 2604 OID 16500)
+-- TOC entry 5213 (class 2604 OID 16500)
 -- Name: feature_flags id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2958,7 +3053,7 @@ ALTER TABLE ONLY public.feature_flags ALTER COLUMN id SET DEFAULT nextval('publi
 
 
 --
--- TOC entry 5288 (class 2604 OID 16869)
+-- TOC entry 5302 (class 2604 OID 16869)
 -- Name: feedback_form_questions id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2966,7 +3061,7 @@ ALTER TABLE ONLY public.feedback_form_questions ALTER COLUMN id SET DEFAULT next
 
 
 --
--- TOC entry 5285 (class 2604 OID 16856)
+-- TOC entry 5299 (class 2604 OID 16856)
 -- Name: feedback_forms id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2974,7 +3069,7 @@ ALTER TABLE ONLY public.feedback_forms ALTER COLUMN id SET DEFAULT nextval('publ
 
 
 --
--- TOC entry 5253 (class 2604 OID 16705)
+-- TOC entry 5267 (class 2604 OID 16705)
 -- Name: instructor_applications id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2982,7 +3077,7 @@ ALTER TABLE ONLY public.instructor_applications ALTER COLUMN id SET DEFAULT next
 
 
 --
--- TOC entry 5259 (class 2604 OID 16730)
+-- TOC entry 5273 (class 2604 OID 16730)
 -- Name: instructor_availabilities id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2990,7 +3085,7 @@ ALTER TABLE ONLY public.instructor_availabilities ALTER COLUMN id SET DEFAULT ne
 
 
 --
--- TOC entry 5256 (class 2604 OID 16718)
+-- TOC entry 5270 (class 2604 OID 16718)
 -- Name: instructor_evaluations id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -2998,7 +3093,7 @@ ALTER TABLE ONLY public.instructor_evaluations ALTER COLUMN id SET DEFAULT nextv
 
 
 --
--- TOC entry 5290 (class 2604 OID 16890)
+-- TOC entry 5304 (class 2604 OID 16890)
 -- Name: instructor_internal_ratings id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3006,7 +3101,7 @@ ALTER TABLE ONLY public.instructor_internal_ratings ALTER COLUMN id SET DEFAULT 
 
 
 --
--- TOC entry 5206 (class 2604 OID 16530)
+-- TOC entry 5220 (class 2604 OID 16530)
 -- Name: instructor_profiles id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3014,7 +3109,7 @@ ALTER TABLE ONLY public.instructor_profiles ALTER COLUMN id SET DEFAULT nextval(
 
 
 --
--- TOC entry 5341 (class 2604 OID 17129)
+-- TOC entry 5355 (class 2604 OID 17129)
 -- Name: instructor_rating_alerts id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3022,7 +3117,7 @@ ALTER TABLE ONLY public.instructor_rating_alerts ALTER COLUMN id SET DEFAULT nex
 
 
 --
--- TOC entry 5350 (class 2604 OID 17197)
+-- TOC entry 5364 (class 2604 OID 17197)
 -- Name: internal_questions id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3030,7 +3125,7 @@ ALTER TABLE ONLY public.internal_questions ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
--- TOC entry 5351 (class 2604 OID 17207)
+-- TOC entry 5365 (class 2604 OID 17207)
 -- Name: internal_test_attempts id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3038,7 +3133,7 @@ ALTER TABLE ONLY public.internal_test_attempts ALTER COLUMN id SET DEFAULT nextv
 
 
 --
--- TOC entry 5349 (class 2604 OID 17187)
+-- TOC entry 5363 (class 2604 OID 17187)
 -- Name: internal_test_banks id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3046,7 +3141,7 @@ ALTER TABLE ONLY public.internal_test_banks ALTER COLUMN id SET DEFAULT nextval(
 
 
 --
--- TOC entry 5332 (class 2604 OID 17089)
+-- TOC entry 5346 (class 2604 OID 17089)
 -- Name: notifications id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3054,7 +3149,15 @@ ALTER TABLE ONLY public.notifications ALTER COLUMN id SET DEFAULT nextval('publi
 
 
 --
--- TOC entry 5269 (class 2604 OID 16769)
+-- TOC entry 5368 (class 2604 OID 17751)
+-- Name: password_reset_tokens id; Type: DEFAULT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.password_reset_tokens ALTER COLUMN id SET DEFAULT nextval('public.password_reset_tokens_id_seq'::regclass);
+
+
+--
+-- TOC entry 5283 (class 2604 OID 16769)
 -- Name: payment_transactions id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3062,7 +3165,7 @@ ALTER TABLE ONLY public.payment_transactions ALTER COLUMN id SET DEFAULT nextval
 
 
 --
--- TOC entry 5182 (class 2604 OID 16426)
+-- TOC entry 5196 (class 2604 OID 16426)
 -- Name: permissions id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3070,7 +3173,7 @@ ALTER TABLE ONLY public.permissions ALTER COLUMN id SET DEFAULT nextval('public.
 
 
 --
--- TOC entry 5342 (class 2604 OID 17140)
+-- TOC entry 5356 (class 2604 OID 17140)
 -- Name: recruitment_criteria id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3078,7 +3181,7 @@ ALTER TABLE ONLY public.recruitment_criteria ALTER COLUMN id SET DEFAULT nextval
 
 
 --
--- TOC entry 5345 (class 2604 OID 17153)
+-- TOC entry 5359 (class 2604 OID 17153)
 -- Name: recruitment_sessions id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3086,7 +3189,7 @@ ALTER TABLE ONLY public.recruitment_sessions ALTER COLUMN id SET DEFAULT nextval
 
 
 --
--- TOC entry 5320 (class 2604 OID 17039)
+-- TOC entry 5334 (class 2604 OID 17039)
 -- Name: referral_campaigns id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3094,7 +3197,7 @@ ALTER TABLE ONLY public.referral_campaigns ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
--- TOC entry 5314 (class 2604 OID 17013)
+-- TOC entry 5328 (class 2604 OID 17013)
 -- Name: referral_codes id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3102,7 +3205,7 @@ ALTER TABLE ONLY public.referral_codes ALTER COLUMN id SET DEFAULT nextval('publ
 
 
 --
--- TOC entry 5318 (class 2604 OID 17028)
+-- TOC entry 5332 (class 2604 OID 17028)
 -- Name: referral_events id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3110,7 +3213,7 @@ ALTER TABLE ONLY public.referral_events ALTER COLUMN id SET DEFAULT nextval('pub
 
 
 --
--- TOC entry 5324 (class 2604 OID 17052)
+-- TOC entry 5338 (class 2604 OID 17052)
 -- Name: referral_reward_rules id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3118,7 +3221,7 @@ ALTER TABLE ONLY public.referral_reward_rules ALTER COLUMN id SET DEFAULT nextva
 
 
 --
--- TOC entry 5327 (class 2604 OID 17066)
+-- TOC entry 5341 (class 2604 OID 17066)
 -- Name: referral_rewards id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3126,7 +3229,7 @@ ALTER TABLE ONLY public.referral_rewards ALTER COLUMN id SET DEFAULT nextval('pu
 
 
 --
--- TOC entry 5275 (class 2604 OID 16797)
+-- TOC entry 5289 (class 2604 OID 16797)
 -- Name: refund_decisions id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3134,7 +3237,7 @@ ALTER TABLE ONLY public.refund_decisions ALTER COLUMN id SET DEFAULT nextval('pu
 
 
 --
--- TOC entry 5280 (class 2604 OID 16832)
+-- TOC entry 5294 (class 2604 OID 16832)
 -- Name: refund_payout_batches id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3142,7 +3245,7 @@ ALTER TABLE ONLY public.refund_payout_batches ALTER COLUMN id SET DEFAULT nextva
 
 
 --
--- TOC entry 5276 (class 2604 OID 16808)
+-- TOC entry 5290 (class 2604 OID 16808)
 -- Name: refund_payouts id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3150,7 +3253,7 @@ ALTER TABLE ONLY public.refund_payouts ALTER COLUMN id SET DEFAULT nextval('publ
 
 
 --
--- TOC entry 5272 (class 2604 OID 16783)
+-- TOC entry 5286 (class 2604 OID 16783)
 -- Name: refund_requests id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3158,7 +3261,7 @@ ALTER TABLE ONLY public.refund_requests ALTER COLUMN id SET DEFAULT nextval('pub
 
 
 --
--- TOC entry 5277 (class 2604 OID 16820)
+-- TOC entry 5291 (class 2604 OID 16820)
 -- Name: refund_transactions id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3166,7 +3269,7 @@ ALTER TABLE ONLY public.refund_transactions ALTER COLUMN id SET DEFAULT nextval(
 
 
 --
--- TOC entry 5178 (class 2604 OID 16411)
+-- TOC entry 5192 (class 2604 OID 16411)
 -- Name: roles id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3174,7 +3277,7 @@ ALTER TABLE ONLY public.roles ALTER COLUMN id SET DEFAULT nextval('public.roles_
 
 
 --
--- TOC entry 5213 (class 2604 OID 16559)
+-- TOC entry 5227 (class 2604 OID 16559)
 -- Name: services id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3182,7 +3285,7 @@ ALTER TABLE ONLY public.services ALTER COLUMN id SET DEFAULT nextval('public.ser
 
 
 --
--- TOC entry 5240 (class 2604 OID 16657)
+-- TOC entry 5254 (class 2604 OID 16657)
 -- Name: slot_locks id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3190,7 +3293,15 @@ ALTER TABLE ONLY public.slot_locks ALTER COLUMN id SET DEFAULT nextval('public.s
 
 
 --
--- TOC entry 5203 (class 2604 OID 16516)
+-- TOC entry 5367 (class 2604 OID 17709)
+-- Name: social_accounts id; Type: DEFAULT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.social_accounts ALTER COLUMN id SET DEFAULT nextval('public.social_accounts_id_seq'::regclass);
+
+
+--
+-- TOC entry 5217 (class 2604 OID 16516)
 -- Name: student_profiles id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3198,7 +3309,7 @@ ALTER TABLE ONLY public.student_profiles ALTER COLUMN id SET DEFAULT nextval('pu
 
 
 --
--- TOC entry 5230 (class 2604 OID 16616)
+-- TOC entry 5244 (class 2604 OID 16616)
 -- Name: student_schedule_attendances id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3206,7 +3317,7 @@ ALTER TABLE ONLY public.student_schedule_attendances ALTER COLUMN id SET DEFAULT
 
 
 --
--- TOC entry 5195 (class 2604 OID 16485)
+-- TOC entry 5209 (class 2604 OID 16485)
 -- Name: system_rules id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3214,7 +3325,7 @@ ALTER TABLE ONLY public.system_rules ALTER COLUMN id SET DEFAULT nextval('public
 
 
 --
--- TOC entry 5246 (class 2604 OID 16682)
+-- TOC entry 5260 (class 2604 OID 16682)
 -- Name: training_attendances id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3222,7 +3333,7 @@ ALTER TABLE ONLY public.training_attendances ALTER COLUMN id SET DEFAULT nextval
 
 
 --
--- TOC entry 5346 (class 2604 OID 17166)
+-- TOC entry 5360 (class 2604 OID 17166)
 -- Name: training_programs id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3230,7 +3341,7 @@ ALTER TABLE ONLY public.training_programs ALTER COLUMN id SET DEFAULT nextval('p
 
 
 --
--- TOC entry 5243 (class 2604 OID 16670)
+-- TOC entry 5257 (class 2604 OID 16670)
 -- Name: training_sessions id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3238,7 +3349,7 @@ ALTER TABLE ONLY public.training_sessions ALTER COLUMN id SET DEFAULT nextval('p
 
 
 --
--- TOC entry 5250 (class 2604 OID 16693)
+-- TOC entry 5264 (class 2604 OID 16693)
 -- Name: training_test_attempts id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3246,7 +3357,7 @@ ALTER TABLE ONLY public.training_test_attempts ALTER COLUMN id SET DEFAULT nextv
 
 
 --
--- TOC entry 5348 (class 2604 OID 17177)
+-- TOC entry 5362 (class 2604 OID 17177)
 -- Name: training_topics id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3254,7 +3365,7 @@ ALTER TABLE ONLY public.training_topics ALTER COLUMN id SET DEFAULT nextval('pub
 
 
 --
--- TOC entry 5193 (class 2604 OID 16471)
+-- TOC entry 5207 (class 2604 OID 16471)
 -- Name: user_invitations id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3262,7 +3373,7 @@ ALTER TABLE ONLY public.user_invitations ALTER COLUMN id SET DEFAULT nextval('pu
 
 
 --
--- TOC entry 5174 (class 2604 OID 16393)
+-- TOC entry 5188 (class 2604 OID 16393)
 -- Name: users id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3270,7 +3381,7 @@ ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_
 
 
 --
--- TOC entry 5266 (class 2604 OID 16757)
+-- TOC entry 5280 (class 2604 OID 16757)
 -- Name: voucher_issuances id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3278,7 +3389,7 @@ ALTER TABLE ONLY public.voucher_issuances ALTER COLUMN id SET DEFAULT nextval('p
 
 
 --
--- TOC entry 5262 (class 2604 OID 16740)
+-- TOC entry 5276 (class 2604 OID 16740)
 -- Name: vouchers id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3286,7 +3397,7 @@ ALTER TABLE ONLY public.vouchers ALTER COLUMN id SET DEFAULT nextval('public.vou
 
 
 --
--- TOC entry 5234 (class 2604 OID 16632)
+-- TOC entry 5248 (class 2604 OID 16632)
 -- Name: workshop_proposals id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
@@ -3294,7 +3405,7 @@ ALTER TABLE ONLY public.workshop_proposals ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
--- TOC entry 5806 (class 0 OID 16456)
+-- TOC entry 5834 (class 0 OID 16456)
 -- Dependencies: 228
 -- Data for Name: audit_logs; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3304,7 +3415,7 @@ COPY public.audit_logs (id, actor_user_id, entity_type, entity_id, action, befor
 
 
 --
--- TOC entry 5832 (class 0 OID 16642)
+-- TOC entry 5860 (class 0 OID 16642)
 -- Dependencies: 254
 -- Data for Name: class_change_logs; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3314,7 +3425,7 @@ COPY public.class_change_logs (id, class_id, actor_user_id, change_type, reason,
 
 
 --
--- TOC entry 5870 (class 0 OID 16877)
+-- TOC entry 5898 (class 0 OID 16877)
 -- Dependencies: 292
 -- Data for Name: class_feedback_answers; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3324,7 +3435,7 @@ COPY public.class_feedback_answers (id, class_feedback_id, question_id, rating_v
 
 
 --
--- TOC entry 5864 (class 0 OID 16841)
+-- TOC entry 5892 (class 0 OID 16841)
 -- Dependencies: 286
 -- Data for Name: class_feedbacks; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3334,7 +3445,7 @@ COPY public.class_feedbacks (id, class_id, schedule_id, student_id, feedback_for
 
 
 --
--- TOC entry 5826 (class 0 OID 16599)
+-- TOC entry 5854 (class 0 OID 16599)
 -- Dependencies: 248
 -- Data for Name: class_participations; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3344,7 +3455,7 @@ COPY public.class_participations (id, class_id, student_id, status, change_count
 
 
 --
--- TOC entry 5824 (class 0 OID 16586)
+-- TOC entry 5852 (class 0 OID 16586)
 -- Dependencies: 246
 -- Data for Name: class_schedules; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3354,7 +3465,7 @@ COPY public.class_schedules (id, class_id, start_time, end_time, recap_content, 
 
 
 --
--- TOC entry 5818 (class 0 OID 16543)
+-- TOC entry 5846 (class 0 OID 16543)
 -- Dependencies: 240
 -- Data for Name: class_types; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3364,7 +3475,7 @@ COPY public.class_types (id, code, name, description, is_paid, is_public) FROM s
 
 
 --
--- TOC entry 5822 (class 0 OID 16572)
+-- TOC entry 5850 (class 0 OID 16572)
 -- Dependencies: 244
 -- Data for Name: classes; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3374,7 +3485,7 @@ COPY public.classes (id, class_type_id, instructor_id, service_id, feedback_form
 
 
 --
--- TOC entry 5902 (class 0 OID 17074)
+-- TOC entry 5930 (class 0 OID 17074)
 -- Dependencies: 324
 -- Data for Name: coaching_assignments; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3384,7 +3495,7 @@ COPY public.coaching_assignments (id, student_id, instructor_id, consultant_user
 
 
 --
--- TOC entry 5908 (class 0 OID 17113)
+-- TOC entry 5936 (class 0 OID 17113)
 -- Dependencies: 330
 -- Data for Name: complaint_resolutions; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3394,7 +3505,7 @@ COPY public.complaint_resolutions (id, complaint_id, resolution_note, customer_s
 
 
 --
--- TOC entry 5906 (class 0 OID 17099)
+-- TOC entry 5934 (class 0 OID 17099)
 -- Dependencies: 328
 -- Data for Name: complaints; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3404,7 +3515,7 @@ COPY public.complaints (id, student_id, class_id, category, description, status,
 
 
 --
--- TOC entry 5886 (class 0 OID 16979)
+-- TOC entry 5914 (class 0 OID 16979)
 -- Dependencies: 308
 -- Data for Name: disc_answers; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3414,7 +3525,7 @@ COPY public.disc_answers (id, disc_test_attempt_id, question_id, option_id) FROM
 
 
 --
--- TOC entry 5890 (class 0 OID 16998)
+-- TOC entry 5918 (class 0 OID 16998)
 -- Dependencies: 312
 -- Data for Name: disc_groups; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3424,7 +3535,7 @@ COPY public.disc_groups (id, type, name, owner_user_id, created_at) FROM stdin;
 
 
 --
--- TOC entry 5878 (class 0 OID 16931)
+-- TOC entry 5906 (class 0 OID 16931)
 -- Dependencies: 300
 -- Data for Name: disc_options; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3434,7 +3545,7 @@ COPY public.disc_options (id, question_id, content, disc_factor, weight) FROM st
 
 
 --
--- TOC entry 5880 (class 0 OID 16941)
+-- TOC entry 5908 (class 0 OID 16941)
 -- Dependencies: 302
 -- Data for Name: disc_question_import_logs; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3444,7 +3555,7 @@ COPY public.disc_question_import_logs (id, disc_test_id, file_name, imported_by,
 
 
 --
--- TOC entry 5876 (class 0 OID 16917)
+-- TOC entry 5904 (class 0 OID 16917)
 -- Dependencies: 298
 -- Data for Name: disc_questions; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3454,7 +3565,7 @@ COPY public.disc_questions (id, disc_test_id, content, order_index, status, requ
 
 
 --
--- TOC entry 5888 (class 0 OID 16987)
+-- TOC entry 5916 (class 0 OID 16987)
 -- Dependencies: 310
 -- Data for Name: disc_result_payments; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3464,7 +3575,7 @@ COPY public.disc_result_payments (id, disc_test_attempt_id, payment_transaction_
 
 
 --
--- TOC entry 5882 (class 0 OID 16952)
+-- TOC entry 5910 (class 0 OID 16952)
 -- Dependencies: 304
 -- Data for Name: disc_scoring_rules; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3474,7 +3585,7 @@ COPY public.disc_scoring_rules (id, disc_test_id, version, rule_config, is_activ
 
 
 --
--- TOC entry 5884 (class 0 OID 16964)
+-- TOC entry 5912 (class 0 OID 16964)
 -- Dependencies: 306
 -- Data for Name: disc_test_attempts; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3484,7 +3595,7 @@ COPY public.disc_test_attempts (id, disc_test_id, participant_type, participant_
 
 
 --
--- TOC entry 5874 (class 0 OID 16899)
+-- TOC entry 5902 (class 0 OID 16899)
 -- Dependencies: 296
 -- Data for Name: disc_tests; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3494,7 +3605,7 @@ COPY public.disc_tests (id, code, title, description, target_type, parent_templa
 
 
 --
--- TOC entry 5812 (class 0 OID 16497)
+-- TOC entry 5840 (class 0 OID 16497)
 -- Dependencies: 234
 -- Data for Name: feature_flags; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3504,7 +3615,7 @@ COPY public.feature_flags (id, feature_key, is_enabled, environment, description
 
 
 --
--- TOC entry 5868 (class 0 OID 16866)
+-- TOC entry 5896 (class 0 OID 16866)
 -- Dependencies: 290
 -- Data for Name: feedback_form_questions; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3514,7 +3625,7 @@ COPY public.feedback_form_questions (id, feedback_form_id, content, question_typ
 
 
 --
--- TOC entry 5866 (class 0 OID 16853)
+-- TOC entry 5894 (class 0 OID 16853)
 -- Dependencies: 288
 -- Data for Name: feedback_forms; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3524,17 +3635,18 @@ COPY public.feedback_forms (id, code, name, applies_to, version, is_active, crea
 
 
 --
--- TOC entry 5842 (class 0 OID 16702)
+-- TOC entry 5870 (class 0 OID 16702)
 -- Dependencies: 264
 -- Data for Name: instructor_applications; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public.instructor_applications (id, user_id, status, cv_check_result, created_at, updated_at) FROM stdin;
+1	6	pending	\N	2026-01-14 11:37:09.637154+07	2026-01-14 11:37:09.637154+07
 \.
 
 
 --
--- TOC entry 5846 (class 0 OID 16727)
+-- TOC entry 5874 (class 0 OID 16727)
 -- Dependencies: 268
 -- Data for Name: instructor_availabilities; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3544,7 +3656,7 @@ COPY public.instructor_availabilities (id, instructor_id, start_time, end_time, 
 
 
 --
--- TOC entry 5844 (class 0 OID 16715)
+-- TOC entry 5872 (class 0 OID 16715)
 -- Dependencies: 266
 -- Data for Name: instructor_evaluations; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3554,7 +3666,7 @@ COPY public.instructor_evaluations (id, application_id, reviewer_user_id, score,
 
 
 --
--- TOC entry 5872 (class 0 OID 16887)
+-- TOC entry 5900 (class 0 OID 16887)
 -- Dependencies: 294
 -- Data for Name: instructor_internal_ratings; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3564,17 +3676,18 @@ COPY public.instructor_internal_ratings (id, instructor_id, score_change, reason
 
 
 --
--- TOC entry 5816 (class 0 OID 16527)
+-- TOC entry 5844 (class 0 OID 16527)
 -- Dependencies: 238
 -- Data for Name: instructor_profiles; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.instructor_profiles (id, user_id, cv_url, teaching_status, internal_rating_score, can_be_assigned_class, created_at, updated_at) FROM stdin;
+COPY public.instructor_profiles (id, user_id, cv_url, teaching_status, internal_rating_score, can_be_assigned_class, created_at, updated_at, full_name, phone) FROM stdin;
+1	6	https://drive.google.com/file/d/example-cv-id/view	pending	0.0	f	2026-01-14 11:37:09.637154+07	2026-01-14 11:37:09.637154+07	Nguyễn Văn Thầy	0909123456
 \.
 
 
 --
--- TOC entry 5910 (class 0 OID 17126)
+-- TOC entry 5938 (class 0 OID 17126)
 -- Dependencies: 332
 -- Data for Name: instructor_rating_alerts; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3584,7 +3697,7 @@ COPY public.instructor_rating_alerts (id, instructor_id, avg_rating, window_size
 
 
 --
--- TOC entry 5922 (class 0 OID 17194)
+-- TOC entry 5950 (class 0 OID 17194)
 -- Dependencies: 344
 -- Data for Name: internal_questions; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3594,7 +3707,7 @@ COPY public.internal_questions (id, test_bank_id, content, options, correct_opti
 
 
 --
--- TOC entry 5924 (class 0 OID 17204)
+-- TOC entry 5952 (class 0 OID 17204)
 -- Dependencies: 346
 -- Data for Name: internal_test_attempts; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3604,7 +3717,7 @@ COPY public.internal_test_attempts (id, instructor_id, test_bank_id, score, is_p
 
 
 --
--- TOC entry 5920 (class 0 OID 17184)
+-- TOC entry 5948 (class 0 OID 17184)
 -- Dependencies: 342
 -- Data for Name: internal_test_banks; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3614,7 +3727,17 @@ COPY public.internal_test_banks (id, topic_id, title, pass_score, total_question
 
 
 --
--- TOC entry 5904 (class 0 OID 17086)
+-- TOC entry 5955 (class 0 OID 17739)
+-- Dependencies: 349
+-- Data for Name: invalidated_tokens; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.invalidated_tokens (id, expiry_time) FROM stdin;
+\.
+
+
+--
+-- TOC entry 5932 (class 0 OID 17086)
 -- Dependencies: 326
 -- Data for Name: notifications; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3624,7 +3747,17 @@ COPY public.notifications (id, user_id, title, content, is_read, created_at, upd
 
 
 --
--- TOC entry 5852 (class 0 OID 16766)
+-- TOC entry 5957 (class 0 OID 17748)
+-- Dependencies: 351
+-- Data for Name: password_reset_tokens; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.password_reset_tokens (id, token, user_id, expiry_time, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 5880 (class 0 OID 16766)
 -- Dependencies: 274
 -- Data for Name: payment_transactions; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3634,7 +3767,7 @@ COPY public.payment_transactions (id, student_id, voucher_issuance_id, class_id,
 
 
 --
--- TOC entry 5802 (class 0 OID 16423)
+-- TOC entry 5830 (class 0 OID 16423)
 -- Dependencies: 224
 -- Data for Name: permissions; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3644,7 +3777,7 @@ COPY public.permissions (id, code, description, created_at, updated_at) FROM std
 
 
 --
--- TOC entry 5912 (class 0 OID 17137)
+-- TOC entry 5940 (class 0 OID 17137)
 -- Dependencies: 334
 -- Data for Name: recruitment_criteria; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3654,7 +3787,7 @@ COPY public.recruitment_criteria (id, content, type, is_active, created_at) FROM
 
 
 --
--- TOC entry 5914 (class 0 OID 17150)
+-- TOC entry 5942 (class 0 OID 17150)
 -- Dependencies: 336
 -- Data for Name: recruitment_sessions; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3664,7 +3797,7 @@ COPY public.recruitment_sessions (id, interviewer_user_id, candidate_application
 
 
 --
--- TOC entry 5896 (class 0 OID 17036)
+-- TOC entry 5924 (class 0 OID 17036)
 -- Dependencies: 318
 -- Data for Name: referral_campaigns; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3674,7 +3807,7 @@ COPY public.referral_campaigns (id, name, description, start_at, end_at, is_acti
 
 
 --
--- TOC entry 5892 (class 0 OID 17010)
+-- TOC entry 5920 (class 0 OID 17010)
 -- Dependencies: 314
 -- Data for Name: referral_codes; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3684,7 +3817,7 @@ COPY public.referral_codes (id, code, owner_user_id, owner_role, is_active, crea
 
 
 --
--- TOC entry 5894 (class 0 OID 17025)
+-- TOC entry 5922 (class 0 OID 17025)
 -- Dependencies: 316
 -- Data for Name: referral_events; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3694,7 +3827,7 @@ COPY public.referral_events (id, referral_code_id, referrer_user_id, referee_use
 
 
 --
--- TOC entry 5898 (class 0 OID 17049)
+-- TOC entry 5926 (class 0 OID 17049)
 -- Dependencies: 320
 -- Data for Name: referral_reward_rules; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3704,7 +3837,7 @@ COPY public.referral_reward_rules (id, campaign_id, beneficiary_type, reward_typ
 
 
 --
--- TOC entry 5900 (class 0 OID 17063)
+-- TOC entry 5928 (class 0 OID 17063)
 -- Dependencies: 322
 -- Data for Name: referral_rewards; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3714,7 +3847,7 @@ COPY public.referral_rewards (id, referral_event_id, reward_type, voucher_issuan
 
 
 --
--- TOC entry 5856 (class 0 OID 16794)
+-- TOC entry 5884 (class 0 OID 16794)
 -- Dependencies: 278
 -- Data for Name: refund_decisions; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3724,7 +3857,7 @@ COPY public.refund_decisions (id, refund_request_id, staff_user_id, decision_typ
 
 
 --
--- TOC entry 5862 (class 0 OID 16829)
+-- TOC entry 5890 (class 0 OID 16829)
 -- Dependencies: 284
 -- Data for Name: refund_payout_batches; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3734,7 +3867,7 @@ COPY public.refund_payout_batches (id, period_month, status, exported_file_url, 
 
 
 --
--- TOC entry 5858 (class 0 OID 16805)
+-- TOC entry 5886 (class 0 OID 16805)
 -- Dependencies: 280
 -- Data for Name: refund_payouts; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3744,7 +3877,7 @@ COPY public.refund_payouts (id, refund_decision_id, amount, payout_method, payou
 
 
 --
--- TOC entry 5854 (class 0 OID 16780)
+-- TOC entry 5882 (class 0 OID 16780)
 -- Dependencies: 276
 -- Data for Name: refund_requests; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3754,7 +3887,7 @@ COPY public.refund_requests (id, payment_transaction_id, requester_user_id, reas
 
 
 --
--- TOC entry 5860 (class 0 OID 16817)
+-- TOC entry 5888 (class 0 OID 16817)
 -- Dependencies: 282
 -- Data for Name: refund_transactions; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3764,7 +3897,7 @@ COPY public.refund_transactions (id, payment_transaction_id, refund_decision_id,
 
 
 --
--- TOC entry 5804 (class 0 OID 16446)
+-- TOC entry 5832 (class 0 OID 16446)
 -- Dependencies: 226
 -- Data for Name: role_permissions; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3774,18 +3907,20 @@ COPY public.role_permissions (role_id, permission_id, created_at, updated_at) FR
 
 
 --
--- TOC entry 5800 (class 0 OID 16408)
+-- TOC entry 5828 (class 0 OID 16408)
 -- Dependencies: 222
 -- Data for Name: roles; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public.roles (id, name, description, is_system_role, created_at, updated_at) FROM stdin;
 1	ADMIN	System Administrator	t	2026-01-11 21:41:39.499674+07	2026-01-11 21:41:39.499674+07
+2	STUDENT	Học viên cá nhân	t	2026-01-14 10:24:28.322646+07	2026-01-14 10:24:28.322646+07
+3	INSTRUCTOR	Giảng viên/Chuyên gia	t	2026-01-14 10:24:28.322646+07	2026-01-14 10:24:28.322646+07
 \.
 
 
 --
--- TOC entry 5820 (class 0 OID 16556)
+-- TOC entry 5848 (class 0 OID 16556)
 -- Dependencies: 242
 -- Data for Name: services; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3795,7 +3930,7 @@ COPY public.services (id, code, name, description, class_type_id, default_price,
 
 
 --
--- TOC entry 5834 (class 0 OID 16654)
+-- TOC entry 5862 (class 0 OID 16654)
 -- Dependencies: 256
 -- Data for Name: slot_locks; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3805,17 +3940,31 @@ COPY public.slot_locks (id, class_id, student_id, lock_type, expired_at, created
 
 
 --
--- TOC entry 5814 (class 0 OID 16513)
+-- TOC entry 5954 (class 0 OID 17706)
+-- Dependencies: 348
+-- Data for Name: social_accounts; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.social_accounts (id, provider, provider_id, email, user_id) FROM stdin;
+2	google	116357994032886602135	beanmtd@gmail.com	4
+\.
+
+
+--
+-- TOC entry 5842 (class 0 OID 16513)
 -- Dependencies: 236
 -- Data for Name: student_profiles; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public.student_profiles (id, user_id, full_name, phone, status, created_at, updated_at) FROM stdin;
+1	3	Nguyen Van A	0988123456	active	2026-01-14 10:24:38.22765+07	2026-01-14 10:24:38.22765+07
+2	4	Tường Minh Đỗ	\N	active	2026-01-14 10:38:24.203528+07	2026-01-14 10:38:24.203528+07
+3	5	Nguyen Van b	0988123455	active	2026-01-14 11:35:13.962409+07	2026-01-14 11:35:13.962409+07
 \.
 
 
 --
--- TOC entry 5828 (class 0 OID 16613)
+-- TOC entry 5856 (class 0 OID 16613)
 -- Dependencies: 250
 -- Data for Name: student_schedule_attendances; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3825,7 +3974,7 @@ COPY public.student_schedule_attendances (id, schedule_id, student_id, is_checke
 
 
 --
--- TOC entry 5810 (class 0 OID 16482)
+-- TOC entry 5838 (class 0 OID 16482)
 -- Dependencies: 232
 -- Data for Name: system_rules; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3835,7 +3984,7 @@ COPY public.system_rules (id, rule_key, rule_value, description, is_active, upda
 
 
 --
--- TOC entry 5838 (class 0 OID 16679)
+-- TOC entry 5866 (class 0 OID 16679)
 -- Dependencies: 260
 -- Data for Name: training_attendances; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3845,7 +3994,7 @@ COPY public.training_attendances (id, training_session_id, instructor_id, attend
 
 
 --
--- TOC entry 5916 (class 0 OID 17163)
+-- TOC entry 5944 (class 0 OID 17163)
 -- Dependencies: 338
 -- Data for Name: training_programs; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3855,7 +4004,7 @@ COPY public.training_programs (id, title, description, is_active) FROM stdin;
 
 
 --
--- TOC entry 5836 (class 0 OID 16667)
+-- TOC entry 5864 (class 0 OID 16667)
 -- Dependencies: 258
 -- Data for Name: training_sessions; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3865,7 +4014,7 @@ COPY public.training_sessions (id, title, start_time, end_time, meeting_link, to
 
 
 --
--- TOC entry 5840 (class 0 OID 16690)
+-- TOC entry 5868 (class 0 OID 16690)
 -- Dependencies: 262
 -- Data for Name: training_test_attempts; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3875,7 +4024,7 @@ COPY public.training_test_attempts (id, instructor_id, attempt_no, score, is_pas
 
 
 --
--- TOC entry 5918 (class 0 OID 17174)
+-- TOC entry 5946 (class 0 OID 17174)
 -- Dependencies: 340
 -- Data for Name: training_topics; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3885,7 +4034,7 @@ COPY public.training_topics (id, program_id, title, order_index, duration_minute
 
 
 --
--- TOC entry 5808 (class 0 OID 16468)
+-- TOC entry 5836 (class 0 OID 16468)
 -- Dependencies: 230
 -- Data for Name: user_invitations; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3895,29 +4044,37 @@ COPY public.user_invitations (id, email, invited_role_id, invited_by, invite_tok
 
 
 --
--- TOC entry 5803 (class 0 OID 16436)
+-- TOC entry 5831 (class 0 OID 16436)
 -- Dependencies: 225
 -- Data for Name: user_roles; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public.user_roles (user_id, role_id, assigned_at, created_at, updated_at) FROM stdin;
 1	1	2026-01-11 21:41:39.499674+07	2026-01-11 21:41:39.499674+07	2026-01-11 21:41:39.499674+07
+3	2	2026-01-14 10:24:38.22765+07	2026-01-14 10:24:38.22765+07	2026-01-14 10:24:38.22765+07
+4	2	2026-01-14 10:38:24.203528+07	2026-01-14 10:38:24.203528+07	2026-01-14 10:38:24.203528+07
+5	2	2026-01-14 11:35:13.962409+07	2026-01-14 11:35:13.962409+07	2026-01-14 11:35:13.962409+07
+6	3	2026-01-14 11:37:09.637154+07	2026-01-14 11:37:09.637154+07	2026-01-14 11:37:09.637154+07
 \.
 
 
 --
--- TOC entry 5798 (class 0 OID 16390)
+-- TOC entry 5826 (class 0 OID 16390)
 -- Dependencies: 220
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public.users (id, email, password_hash, status, must_change_password, password_set_at, last_login_at, created_at, updated_at) FROM stdin;
 1	admin@goalin.com	$2a$10$YOgyn0ClML/OQ.tHoa6hiO.T/7KhSkfOhnlB1NIe6gucpNWHALxGe	active	f	\N	\N	2026-01-11 21:41:39.499674+07	2026-01-11 21:41:39.499674+07
+3	nguyenvana@gmail.com	$2a$10$96GS6QxAa5IoUP1Wzs9EgOnl.y3KeHe067.zYoYSliGBJHy2C2fce	active	f	\N	\N	2026-01-14 10:24:38.22765+07	2026-01-14 10:24:38.22765+07
+4	beanmtd@gmail.com		active	f	\N	\N	2026-01-14 10:38:24.203528+07	2026-01-14 10:38:24.203528+07
+5	nguyenvanb@gmail.com	$2a$10$rEUESD0Hs3huZkvLcNwcF.urxw7GabCpgRzLLl8B94Py4kf.YYq9y	active	f	2026-01-14 15:22:51.659537+07	2026-01-14 15:50:30.998911+07	2026-01-14 11:35:13.962409+07	2026-01-14 11:35:13.962409+07
+6	giangvien.test01@gmail.com	$2a$10$ootFWX485hJrw7SpLd5MpOJMJtf6OPoU95BZKc.areT.pZrDsS2D.	active	f	\N	2026-01-14 15:51:57.819541+07	2026-01-14 11:37:09.637154+07	2026-01-14 11:37:09.637154+07
 \.
 
 
 --
--- TOC entry 5850 (class 0 OID 16754)
+-- TOC entry 5878 (class 0 OID 16754)
 -- Dependencies: 272
 -- Data for Name: voucher_issuances; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3927,7 +4084,7 @@ COPY public.voucher_issuances (id, voucher_id, student_id, issued_reason, used_a
 
 
 --
--- TOC entry 5848 (class 0 OID 16737)
+-- TOC entry 5876 (class 0 OID 16737)
 -- Dependencies: 270
 -- Data for Name: vouchers; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3937,7 +4094,7 @@ COPY public.vouchers (id, code, discount_type, discount_value, valid_from, valid
 
 
 --
--- TOC entry 5830 (class 0 OID 16629)
+-- TOC entry 5858 (class 0 OID 16629)
 -- Dependencies: 252
 -- Data for Name: workshop_proposals; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -3947,7 +4104,7 @@ COPY public.workshop_proposals (id, instructor_id, topic, description, proposed_
 
 
 --
--- TOC entry 5993 (class 0 OID 0)
+-- TOC entry 6028 (class 0 OID 0)
 -- Dependencies: 227
 -- Name: audit_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -3956,7 +4113,7 @@ SELECT pg_catalog.setval('public.audit_logs_id_seq', 1, false);
 
 
 --
--- TOC entry 5994 (class 0 OID 0)
+-- TOC entry 6029 (class 0 OID 0)
 -- Dependencies: 253
 -- Name: class_change_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -3965,7 +4122,7 @@ SELECT pg_catalog.setval('public.class_change_logs_id_seq', 1, false);
 
 
 --
--- TOC entry 5995 (class 0 OID 0)
+-- TOC entry 6030 (class 0 OID 0)
 -- Dependencies: 291
 -- Name: class_feedback_answers_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -3974,7 +4131,7 @@ SELECT pg_catalog.setval('public.class_feedback_answers_id_seq', 1, false);
 
 
 --
--- TOC entry 5996 (class 0 OID 0)
+-- TOC entry 6031 (class 0 OID 0)
 -- Dependencies: 285
 -- Name: class_feedbacks_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -3983,7 +4140,7 @@ SELECT pg_catalog.setval('public.class_feedbacks_id_seq', 1, false);
 
 
 --
--- TOC entry 5997 (class 0 OID 0)
+-- TOC entry 6032 (class 0 OID 0)
 -- Dependencies: 247
 -- Name: class_participations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -3992,7 +4149,7 @@ SELECT pg_catalog.setval('public.class_participations_id_seq', 1, false);
 
 
 --
--- TOC entry 5998 (class 0 OID 0)
+-- TOC entry 6033 (class 0 OID 0)
 -- Dependencies: 245
 -- Name: class_schedules_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4001,7 +4158,7 @@ SELECT pg_catalog.setval('public.class_schedules_id_seq', 1, false);
 
 
 --
--- TOC entry 5999 (class 0 OID 0)
+-- TOC entry 6034 (class 0 OID 0)
 -- Dependencies: 239
 -- Name: class_types_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4010,7 +4167,7 @@ SELECT pg_catalog.setval('public.class_types_id_seq', 1, false);
 
 
 --
--- TOC entry 6000 (class 0 OID 0)
+-- TOC entry 6035 (class 0 OID 0)
 -- Dependencies: 243
 -- Name: classes_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4019,7 +4176,7 @@ SELECT pg_catalog.setval('public.classes_id_seq', 1, false);
 
 
 --
--- TOC entry 6001 (class 0 OID 0)
+-- TOC entry 6036 (class 0 OID 0)
 -- Dependencies: 323
 -- Name: coaching_assignments_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4028,7 +4185,7 @@ SELECT pg_catalog.setval('public.coaching_assignments_id_seq', 1, false);
 
 
 --
--- TOC entry 6002 (class 0 OID 0)
+-- TOC entry 6037 (class 0 OID 0)
 -- Dependencies: 329
 -- Name: complaint_resolutions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4037,7 +4194,7 @@ SELECT pg_catalog.setval('public.complaint_resolutions_id_seq', 1, false);
 
 
 --
--- TOC entry 6003 (class 0 OID 0)
+-- TOC entry 6038 (class 0 OID 0)
 -- Dependencies: 327
 -- Name: complaints_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4046,7 +4203,7 @@ SELECT pg_catalog.setval('public.complaints_id_seq', 1, false);
 
 
 --
--- TOC entry 6004 (class 0 OID 0)
+-- TOC entry 6039 (class 0 OID 0)
 -- Dependencies: 307
 -- Name: disc_answers_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4055,7 +4212,7 @@ SELECT pg_catalog.setval('public.disc_answers_id_seq', 1, false);
 
 
 --
--- TOC entry 6005 (class 0 OID 0)
+-- TOC entry 6040 (class 0 OID 0)
 -- Dependencies: 311
 -- Name: disc_groups_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4064,7 +4221,7 @@ SELECT pg_catalog.setval('public.disc_groups_id_seq', 1, false);
 
 
 --
--- TOC entry 6006 (class 0 OID 0)
+-- TOC entry 6041 (class 0 OID 0)
 -- Dependencies: 299
 -- Name: disc_options_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4073,7 +4230,7 @@ SELECT pg_catalog.setval('public.disc_options_id_seq', 1, false);
 
 
 --
--- TOC entry 6007 (class 0 OID 0)
+-- TOC entry 6042 (class 0 OID 0)
 -- Dependencies: 301
 -- Name: disc_question_import_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4082,7 +4239,7 @@ SELECT pg_catalog.setval('public.disc_question_import_logs_id_seq', 1, false);
 
 
 --
--- TOC entry 6008 (class 0 OID 0)
+-- TOC entry 6043 (class 0 OID 0)
 -- Dependencies: 297
 -- Name: disc_questions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4091,7 +4248,7 @@ SELECT pg_catalog.setval('public.disc_questions_id_seq', 1, false);
 
 
 --
--- TOC entry 6009 (class 0 OID 0)
+-- TOC entry 6044 (class 0 OID 0)
 -- Dependencies: 309
 -- Name: disc_result_payments_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4100,7 +4257,7 @@ SELECT pg_catalog.setval('public.disc_result_payments_id_seq', 1, false);
 
 
 --
--- TOC entry 6010 (class 0 OID 0)
+-- TOC entry 6045 (class 0 OID 0)
 -- Dependencies: 303
 -- Name: disc_scoring_rules_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4109,7 +4266,7 @@ SELECT pg_catalog.setval('public.disc_scoring_rules_id_seq', 1, false);
 
 
 --
--- TOC entry 6011 (class 0 OID 0)
+-- TOC entry 6046 (class 0 OID 0)
 -- Dependencies: 305
 -- Name: disc_test_attempts_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4118,7 +4275,7 @@ SELECT pg_catalog.setval('public.disc_test_attempts_id_seq', 1, false);
 
 
 --
--- TOC entry 6012 (class 0 OID 0)
+-- TOC entry 6047 (class 0 OID 0)
 -- Dependencies: 295
 -- Name: disc_tests_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4127,7 +4284,7 @@ SELECT pg_catalog.setval('public.disc_tests_id_seq', 1, false);
 
 
 --
--- TOC entry 6013 (class 0 OID 0)
+-- TOC entry 6048 (class 0 OID 0)
 -- Dependencies: 233
 -- Name: feature_flags_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4136,7 +4293,7 @@ SELECT pg_catalog.setval('public.feature_flags_id_seq', 1, false);
 
 
 --
--- TOC entry 6014 (class 0 OID 0)
+-- TOC entry 6049 (class 0 OID 0)
 -- Dependencies: 289
 -- Name: feedback_form_questions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4145,7 +4302,7 @@ SELECT pg_catalog.setval('public.feedback_form_questions_id_seq', 1, false);
 
 
 --
--- TOC entry 6015 (class 0 OID 0)
+-- TOC entry 6050 (class 0 OID 0)
 -- Dependencies: 287
 -- Name: feedback_forms_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4154,16 +4311,16 @@ SELECT pg_catalog.setval('public.feedback_forms_id_seq', 1, false);
 
 
 --
--- TOC entry 6016 (class 0 OID 0)
+-- TOC entry 6051 (class 0 OID 0)
 -- Dependencies: 263
 -- Name: instructor_applications_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.instructor_applications_id_seq', 1, false);
+SELECT pg_catalog.setval('public.instructor_applications_id_seq', 1, true);
 
 
 --
--- TOC entry 6017 (class 0 OID 0)
+-- TOC entry 6052 (class 0 OID 0)
 -- Dependencies: 267
 -- Name: instructor_availabilities_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4172,7 +4329,7 @@ SELECT pg_catalog.setval('public.instructor_availabilities_id_seq', 1, false);
 
 
 --
--- TOC entry 6018 (class 0 OID 0)
+-- TOC entry 6053 (class 0 OID 0)
 -- Dependencies: 265
 -- Name: instructor_evaluations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4181,7 +4338,7 @@ SELECT pg_catalog.setval('public.instructor_evaluations_id_seq', 1, false);
 
 
 --
--- TOC entry 6019 (class 0 OID 0)
+-- TOC entry 6054 (class 0 OID 0)
 -- Dependencies: 293
 -- Name: instructor_internal_ratings_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4190,16 +4347,16 @@ SELECT pg_catalog.setval('public.instructor_internal_ratings_id_seq', 1, false);
 
 
 --
--- TOC entry 6020 (class 0 OID 0)
+-- TOC entry 6055 (class 0 OID 0)
 -- Dependencies: 237
 -- Name: instructor_profiles_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.instructor_profiles_id_seq', 1, false);
+SELECT pg_catalog.setval('public.instructor_profiles_id_seq', 1, true);
 
 
 --
--- TOC entry 6021 (class 0 OID 0)
+-- TOC entry 6056 (class 0 OID 0)
 -- Dependencies: 331
 -- Name: instructor_rating_alerts_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4208,7 +4365,7 @@ SELECT pg_catalog.setval('public.instructor_rating_alerts_id_seq', 1, false);
 
 
 --
--- TOC entry 6022 (class 0 OID 0)
+-- TOC entry 6057 (class 0 OID 0)
 -- Dependencies: 343
 -- Name: internal_questions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4217,7 +4374,7 @@ SELECT pg_catalog.setval('public.internal_questions_id_seq', 1, false);
 
 
 --
--- TOC entry 6023 (class 0 OID 0)
+-- TOC entry 6058 (class 0 OID 0)
 -- Dependencies: 345
 -- Name: internal_test_attempts_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4226,7 +4383,7 @@ SELECT pg_catalog.setval('public.internal_test_attempts_id_seq', 1, false);
 
 
 --
--- TOC entry 6024 (class 0 OID 0)
+-- TOC entry 6059 (class 0 OID 0)
 -- Dependencies: 341
 -- Name: internal_test_banks_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4235,7 +4392,7 @@ SELECT pg_catalog.setval('public.internal_test_banks_id_seq', 1, false);
 
 
 --
--- TOC entry 6025 (class 0 OID 0)
+-- TOC entry 6060 (class 0 OID 0)
 -- Dependencies: 325
 -- Name: notifications_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4244,7 +4401,16 @@ SELECT pg_catalog.setval('public.notifications_id_seq', 1, false);
 
 
 --
--- TOC entry 6026 (class 0 OID 0)
+-- TOC entry 6061 (class 0 OID 0)
+-- Dependencies: 350
+-- Name: password_reset_tokens_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.password_reset_tokens_id_seq', 2, true);
+
+
+--
+-- TOC entry 6062 (class 0 OID 0)
 -- Dependencies: 273
 -- Name: payment_transactions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4253,7 +4419,7 @@ SELECT pg_catalog.setval('public.payment_transactions_id_seq', 1, false);
 
 
 --
--- TOC entry 6027 (class 0 OID 0)
+-- TOC entry 6063 (class 0 OID 0)
 -- Dependencies: 223
 -- Name: permissions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4262,7 +4428,7 @@ SELECT pg_catalog.setval('public.permissions_id_seq', 1, false);
 
 
 --
--- TOC entry 6028 (class 0 OID 0)
+-- TOC entry 6064 (class 0 OID 0)
 -- Dependencies: 333
 -- Name: recruitment_criteria_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4271,7 +4437,7 @@ SELECT pg_catalog.setval('public.recruitment_criteria_id_seq', 1, false);
 
 
 --
--- TOC entry 6029 (class 0 OID 0)
+-- TOC entry 6065 (class 0 OID 0)
 -- Dependencies: 335
 -- Name: recruitment_sessions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4280,7 +4446,7 @@ SELECT pg_catalog.setval('public.recruitment_sessions_id_seq', 1, false);
 
 
 --
--- TOC entry 6030 (class 0 OID 0)
+-- TOC entry 6066 (class 0 OID 0)
 -- Dependencies: 317
 -- Name: referral_campaigns_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4289,7 +4455,7 @@ SELECT pg_catalog.setval('public.referral_campaigns_id_seq', 1, false);
 
 
 --
--- TOC entry 6031 (class 0 OID 0)
+-- TOC entry 6067 (class 0 OID 0)
 -- Dependencies: 313
 -- Name: referral_codes_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4298,7 +4464,7 @@ SELECT pg_catalog.setval('public.referral_codes_id_seq', 1, false);
 
 
 --
--- TOC entry 6032 (class 0 OID 0)
+-- TOC entry 6068 (class 0 OID 0)
 -- Dependencies: 315
 -- Name: referral_events_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4307,7 +4473,7 @@ SELECT pg_catalog.setval('public.referral_events_id_seq', 1, false);
 
 
 --
--- TOC entry 6033 (class 0 OID 0)
+-- TOC entry 6069 (class 0 OID 0)
 -- Dependencies: 319
 -- Name: referral_reward_rules_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4316,7 +4482,7 @@ SELECT pg_catalog.setval('public.referral_reward_rules_id_seq', 1, false);
 
 
 --
--- TOC entry 6034 (class 0 OID 0)
+-- TOC entry 6070 (class 0 OID 0)
 -- Dependencies: 321
 -- Name: referral_rewards_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4325,7 +4491,7 @@ SELECT pg_catalog.setval('public.referral_rewards_id_seq', 1, false);
 
 
 --
--- TOC entry 6035 (class 0 OID 0)
+-- TOC entry 6071 (class 0 OID 0)
 -- Dependencies: 277
 -- Name: refund_decisions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4334,7 +4500,7 @@ SELECT pg_catalog.setval('public.refund_decisions_id_seq', 1, false);
 
 
 --
--- TOC entry 6036 (class 0 OID 0)
+-- TOC entry 6072 (class 0 OID 0)
 -- Dependencies: 283
 -- Name: refund_payout_batches_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4343,7 +4509,7 @@ SELECT pg_catalog.setval('public.refund_payout_batches_id_seq', 1, false);
 
 
 --
--- TOC entry 6037 (class 0 OID 0)
+-- TOC entry 6073 (class 0 OID 0)
 -- Dependencies: 279
 -- Name: refund_payouts_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4352,7 +4518,7 @@ SELECT pg_catalog.setval('public.refund_payouts_id_seq', 1, false);
 
 
 --
--- TOC entry 6038 (class 0 OID 0)
+-- TOC entry 6074 (class 0 OID 0)
 -- Dependencies: 275
 -- Name: refund_requests_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4361,7 +4527,7 @@ SELECT pg_catalog.setval('public.refund_requests_id_seq', 1, false);
 
 
 --
--- TOC entry 6039 (class 0 OID 0)
+-- TOC entry 6075 (class 0 OID 0)
 -- Dependencies: 281
 -- Name: refund_transactions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4370,16 +4536,16 @@ SELECT pg_catalog.setval('public.refund_transactions_id_seq', 1, false);
 
 
 --
--- TOC entry 6040 (class 0 OID 0)
+-- TOC entry 6076 (class 0 OID 0)
 -- Dependencies: 221
 -- Name: roles_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.roles_id_seq', 1, true);
+SELECT pg_catalog.setval('public.roles_id_seq', 3, true);
 
 
 --
--- TOC entry 6041 (class 0 OID 0)
+-- TOC entry 6077 (class 0 OID 0)
 -- Dependencies: 241
 -- Name: services_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4388,7 +4554,7 @@ SELECT pg_catalog.setval('public.services_id_seq', 1, false);
 
 
 --
--- TOC entry 6042 (class 0 OID 0)
+-- TOC entry 6078 (class 0 OID 0)
 -- Dependencies: 255
 -- Name: slot_locks_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4397,16 +4563,25 @@ SELECT pg_catalog.setval('public.slot_locks_id_seq', 1, false);
 
 
 --
--- TOC entry 6043 (class 0 OID 0)
+-- TOC entry 6079 (class 0 OID 0)
+-- Dependencies: 347
+-- Name: social_accounts_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+--
+
+SELECT pg_catalog.setval('public.social_accounts_id_seq', 2, true);
+
+
+--
+-- TOC entry 6080 (class 0 OID 0)
 -- Dependencies: 235
 -- Name: student_profiles_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.student_profiles_id_seq', 1, false);
+SELECT pg_catalog.setval('public.student_profiles_id_seq', 3, true);
 
 
 --
--- TOC entry 6044 (class 0 OID 0)
+-- TOC entry 6081 (class 0 OID 0)
 -- Dependencies: 249
 -- Name: student_schedule_attendances_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4415,7 +4590,7 @@ SELECT pg_catalog.setval('public.student_schedule_attendances_id_seq', 1, false)
 
 
 --
--- TOC entry 6045 (class 0 OID 0)
+-- TOC entry 6082 (class 0 OID 0)
 -- Dependencies: 231
 -- Name: system_rules_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4424,7 +4599,7 @@ SELECT pg_catalog.setval('public.system_rules_id_seq', 1, false);
 
 
 --
--- TOC entry 6046 (class 0 OID 0)
+-- TOC entry 6083 (class 0 OID 0)
 -- Dependencies: 259
 -- Name: training_attendances_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4433,7 +4608,7 @@ SELECT pg_catalog.setval('public.training_attendances_id_seq', 1, false);
 
 
 --
--- TOC entry 6047 (class 0 OID 0)
+-- TOC entry 6084 (class 0 OID 0)
 -- Dependencies: 337
 -- Name: training_programs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4442,7 +4617,7 @@ SELECT pg_catalog.setval('public.training_programs_id_seq', 1, false);
 
 
 --
--- TOC entry 6048 (class 0 OID 0)
+-- TOC entry 6085 (class 0 OID 0)
 -- Dependencies: 257
 -- Name: training_sessions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4451,7 +4626,7 @@ SELECT pg_catalog.setval('public.training_sessions_id_seq', 1, false);
 
 
 --
--- TOC entry 6049 (class 0 OID 0)
+-- TOC entry 6086 (class 0 OID 0)
 -- Dependencies: 261
 -- Name: training_test_attempts_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4460,7 +4635,7 @@ SELECT pg_catalog.setval('public.training_test_attempts_id_seq', 1, false);
 
 
 --
--- TOC entry 6050 (class 0 OID 0)
+-- TOC entry 6087 (class 0 OID 0)
 -- Dependencies: 339
 -- Name: training_topics_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4469,7 +4644,7 @@ SELECT pg_catalog.setval('public.training_topics_id_seq', 1, false);
 
 
 --
--- TOC entry 6051 (class 0 OID 0)
+-- TOC entry 6088 (class 0 OID 0)
 -- Dependencies: 229
 -- Name: user_invitations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4478,16 +4653,16 @@ SELECT pg_catalog.setval('public.user_invitations_id_seq', 1, false);
 
 
 --
--- TOC entry 6052 (class 0 OID 0)
+-- TOC entry 6089 (class 0 OID 0)
 -- Dependencies: 219
 -- Name: users_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.users_id_seq', 1, true);
+SELECT pg_catalog.setval('public.users_id_seq', 6, true);
 
 
 --
--- TOC entry 6053 (class 0 OID 0)
+-- TOC entry 6090 (class 0 OID 0)
 -- Dependencies: 271
 -- Name: voucher_issuances_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4496,7 +4671,7 @@ SELECT pg_catalog.setval('public.voucher_issuances_id_seq', 1, false);
 
 
 --
--- TOC entry 6054 (class 0 OID 0)
+-- TOC entry 6091 (class 0 OID 0)
 -- Dependencies: 269
 -- Name: vouchers_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4505,7 +4680,7 @@ SELECT pg_catalog.setval('public.vouchers_id_seq', 1, false);
 
 
 --
--- TOC entry 6055 (class 0 OID 0)
+-- TOC entry 6092 (class 0 OID 0)
 -- Dependencies: 251
 -- Name: workshop_proposals_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
@@ -4514,7 +4689,7 @@ SELECT pg_catalog.setval('public.workshop_proposals_id_seq', 1, false);
 
 
 --
--- TOC entry 5411 (class 2606 OID 16466)
+-- TOC entry 5428 (class 2606 OID 16466)
 -- Name: audit_logs audit_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4523,7 +4698,7 @@ ALTER TABLE ONLY public.audit_logs
 
 
 --
--- TOC entry 5451 (class 2606 OID 16652)
+-- TOC entry 5468 (class 2606 OID 16652)
 -- Name: class_change_logs class_change_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4532,7 +4707,7 @@ ALTER TABLE ONLY public.class_change_logs
 
 
 --
--- TOC entry 5491 (class 2606 OID 16885)
+-- TOC entry 5508 (class 2606 OID 16885)
 -- Name: class_feedback_answers class_feedback_answers_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4541,7 +4716,7 @@ ALTER TABLE ONLY public.class_feedback_answers
 
 
 --
--- TOC entry 5485 (class 2606 OID 16851)
+-- TOC entry 5502 (class 2606 OID 16851)
 -- Name: class_feedbacks class_feedbacks_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4550,7 +4725,7 @@ ALTER TABLE ONLY public.class_feedbacks
 
 
 --
--- TOC entry 5443 (class 2606 OID 16611)
+-- TOC entry 5460 (class 2606 OID 16611)
 -- Name: class_participations class_participations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4559,7 +4734,7 @@ ALTER TABLE ONLY public.class_participations
 
 
 --
--- TOC entry 5441 (class 2606 OID 16597)
+-- TOC entry 5458 (class 2606 OID 16597)
 -- Name: class_schedules class_schedules_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4568,7 +4743,7 @@ ALTER TABLE ONLY public.class_schedules
 
 
 --
--- TOC entry 5433 (class 2606 OID 16554)
+-- TOC entry 5450 (class 2606 OID 16554)
 -- Name: class_types class_types_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4577,7 +4752,7 @@ ALTER TABLE ONLY public.class_types
 
 
 --
--- TOC entry 5439 (class 2606 OID 16584)
+-- TOC entry 5456 (class 2606 OID 16584)
 -- Name: classes classes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4586,7 +4761,7 @@ ALTER TABLE ONLY public.classes
 
 
 --
--- TOC entry 5527 (class 2606 OID 17084)
+-- TOC entry 5544 (class 2606 OID 17084)
 -- Name: coaching_assignments coaching_assignments_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4595,7 +4770,7 @@ ALTER TABLE ONLY public.coaching_assignments
 
 
 --
--- TOC entry 5533 (class 2606 OID 17124)
+-- TOC entry 5550 (class 2606 OID 17124)
 -- Name: complaint_resolutions complaint_resolutions_complaint_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4604,7 +4779,7 @@ ALTER TABLE ONLY public.complaint_resolutions
 
 
 --
--- TOC entry 5535 (class 2606 OID 17122)
+-- TOC entry 5552 (class 2606 OID 17122)
 -- Name: complaint_resolutions complaint_resolutions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4613,7 +4788,7 @@ ALTER TABLE ONLY public.complaint_resolutions
 
 
 --
--- TOC entry 5531 (class 2606 OID 17111)
+-- TOC entry 5548 (class 2606 OID 17111)
 -- Name: complaints complaints_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4622,7 +4797,7 @@ ALTER TABLE ONLY public.complaints
 
 
 --
--- TOC entry 5509 (class 2606 OID 16985)
+-- TOC entry 5526 (class 2606 OID 16985)
 -- Name: disc_answers disc_answers_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4631,7 +4806,7 @@ ALTER TABLE ONLY public.disc_answers
 
 
 --
--- TOC entry 5513 (class 2606 OID 17008)
+-- TOC entry 5530 (class 2606 OID 17008)
 -- Name: disc_groups disc_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4640,7 +4815,7 @@ ALTER TABLE ONLY public.disc_groups
 
 
 --
--- TOC entry 5501 (class 2606 OID 16939)
+-- TOC entry 5518 (class 2606 OID 16939)
 -- Name: disc_options disc_options_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4649,7 +4824,7 @@ ALTER TABLE ONLY public.disc_options
 
 
 --
--- TOC entry 5503 (class 2606 OID 16950)
+-- TOC entry 5520 (class 2606 OID 16950)
 -- Name: disc_question_import_logs disc_question_import_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4658,7 +4833,7 @@ ALTER TABLE ONLY public.disc_question_import_logs
 
 
 --
--- TOC entry 5499 (class 2606 OID 16929)
+-- TOC entry 5516 (class 2606 OID 16929)
 -- Name: disc_questions disc_questions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4667,7 +4842,7 @@ ALTER TABLE ONLY public.disc_questions
 
 
 --
--- TOC entry 5511 (class 2606 OID 16996)
+-- TOC entry 5528 (class 2606 OID 16996)
 -- Name: disc_result_payments disc_result_payments_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4676,7 +4851,7 @@ ALTER TABLE ONLY public.disc_result_payments
 
 
 --
--- TOC entry 5505 (class 2606 OID 16962)
+-- TOC entry 5522 (class 2606 OID 16962)
 -- Name: disc_scoring_rules disc_scoring_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4685,7 +4860,7 @@ ALTER TABLE ONLY public.disc_scoring_rules
 
 
 --
--- TOC entry 5507 (class 2606 OID 16977)
+-- TOC entry 5524 (class 2606 OID 16977)
 -- Name: disc_test_attempts disc_test_attempts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4694,7 +4869,7 @@ ALTER TABLE ONLY public.disc_test_attempts
 
 
 --
--- TOC entry 5495 (class 2606 OID 16915)
+-- TOC entry 5512 (class 2606 OID 16915)
 -- Name: disc_tests disc_tests_code_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4703,7 +4878,7 @@ ALTER TABLE ONLY public.disc_tests
 
 
 --
--- TOC entry 5497 (class 2606 OID 16913)
+-- TOC entry 5514 (class 2606 OID 16913)
 -- Name: disc_tests disc_tests_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4712,7 +4887,7 @@ ALTER TABLE ONLY public.disc_tests
 
 
 --
--- TOC entry 5421 (class 2606 OID 16511)
+-- TOC entry 5438 (class 2606 OID 16511)
 -- Name: feature_flags feature_flags_feature_key_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4721,7 +4896,7 @@ ALTER TABLE ONLY public.feature_flags
 
 
 --
--- TOC entry 5423 (class 2606 OID 16509)
+-- TOC entry 5440 (class 2606 OID 16509)
 -- Name: feature_flags feature_flags_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4730,7 +4905,7 @@ ALTER TABLE ONLY public.feature_flags
 
 
 --
--- TOC entry 5489 (class 2606 OID 16875)
+-- TOC entry 5506 (class 2606 OID 16875)
 -- Name: feedback_form_questions feedback_form_questions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4739,7 +4914,7 @@ ALTER TABLE ONLY public.feedback_form_questions
 
 
 --
--- TOC entry 5487 (class 2606 OID 16864)
+-- TOC entry 5504 (class 2606 OID 16864)
 -- Name: feedback_forms feedback_forms_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4748,7 +4923,7 @@ ALTER TABLE ONLY public.feedback_forms
 
 
 --
--- TOC entry 5461 (class 2606 OID 16713)
+-- TOC entry 5478 (class 2606 OID 16713)
 -- Name: instructor_applications instructor_applications_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4757,7 +4932,7 @@ ALTER TABLE ONLY public.instructor_applications
 
 
 --
--- TOC entry 5465 (class 2606 OID 16735)
+-- TOC entry 5482 (class 2606 OID 16735)
 -- Name: instructor_availabilities instructor_availabilities_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4766,7 +4941,7 @@ ALTER TABLE ONLY public.instructor_availabilities
 
 
 --
--- TOC entry 5463 (class 2606 OID 16725)
+-- TOC entry 5480 (class 2606 OID 16725)
 -- Name: instructor_evaluations instructor_evaluations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4775,7 +4950,7 @@ ALTER TABLE ONLY public.instructor_evaluations
 
 
 --
--- TOC entry 5493 (class 2606 OID 16897)
+-- TOC entry 5510 (class 2606 OID 16897)
 -- Name: instructor_internal_ratings instructor_internal_ratings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4784,7 +4959,7 @@ ALTER TABLE ONLY public.instructor_internal_ratings
 
 
 --
--- TOC entry 5429 (class 2606 OID 16539)
+-- TOC entry 5446 (class 2606 OID 16539)
 -- Name: instructor_profiles instructor_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4793,7 +4968,7 @@ ALTER TABLE ONLY public.instructor_profiles
 
 
 --
--- TOC entry 5431 (class 2606 OID 16541)
+-- TOC entry 5448 (class 2606 OID 16541)
 -- Name: instructor_profiles instructor_profiles_user_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4802,7 +4977,7 @@ ALTER TABLE ONLY public.instructor_profiles
 
 
 --
--- TOC entry 5537 (class 2606 OID 17135)
+-- TOC entry 5554 (class 2606 OID 17135)
 -- Name: instructor_rating_alerts instructor_rating_alerts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4811,7 +4986,7 @@ ALTER TABLE ONLY public.instructor_rating_alerts
 
 
 --
--- TOC entry 5549 (class 2606 OID 17202)
+-- TOC entry 5566 (class 2606 OID 17202)
 -- Name: internal_questions internal_questions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4820,7 +4995,7 @@ ALTER TABLE ONLY public.internal_questions
 
 
 --
--- TOC entry 5551 (class 2606 OID 17213)
+-- TOC entry 5568 (class 2606 OID 17213)
 -- Name: internal_test_attempts internal_test_attempts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4829,7 +5004,7 @@ ALTER TABLE ONLY public.internal_test_attempts
 
 
 --
--- TOC entry 5547 (class 2606 OID 17192)
+-- TOC entry 5564 (class 2606 OID 17192)
 -- Name: internal_test_banks internal_test_banks_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4838,7 +5013,16 @@ ALTER TABLE ONLY public.internal_test_banks
 
 
 --
--- TOC entry 5529 (class 2606 OID 17097)
+-- TOC entry 5573 (class 2606 OID 17745)
+-- Name: invalidated_tokens invalidated_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.invalidated_tokens
+    ADD CONSTRAINT invalidated_tokens_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5546 (class 2606 OID 17097)
 -- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4847,7 +5031,25 @@ ALTER TABLE ONLY public.notifications
 
 
 --
--- TOC entry 5473 (class 2606 OID 16778)
+-- TOC entry 5575 (class 2606 OID 17758)
+-- Name: password_reset_tokens password_reset_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5577 (class 2606 OID 17760)
+-- Name: password_reset_tokens password_reset_tokens_token_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_token_key UNIQUE (token);
+
+
+--
+-- TOC entry 5490 (class 2606 OID 16778)
 -- Name: payment_transactions payment_transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4856,7 +5058,7 @@ ALTER TABLE ONLY public.payment_transactions
 
 
 --
--- TOC entry 5403 (class 2606 OID 16435)
+-- TOC entry 5420 (class 2606 OID 16435)
 -- Name: permissions permissions_code_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4865,7 +5067,7 @@ ALTER TABLE ONLY public.permissions
 
 
 --
--- TOC entry 5405 (class 2606 OID 16433)
+-- TOC entry 5422 (class 2606 OID 16433)
 -- Name: permissions permissions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4874,7 +5076,7 @@ ALTER TABLE ONLY public.permissions
 
 
 --
--- TOC entry 5539 (class 2606 OID 17148)
+-- TOC entry 5556 (class 2606 OID 17148)
 -- Name: recruitment_criteria recruitment_criteria_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4883,7 +5085,7 @@ ALTER TABLE ONLY public.recruitment_criteria
 
 
 --
--- TOC entry 5541 (class 2606 OID 17161)
+-- TOC entry 5558 (class 2606 OID 17161)
 -- Name: recruitment_sessions recruitment_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4892,7 +5094,7 @@ ALTER TABLE ONLY public.recruitment_sessions
 
 
 --
--- TOC entry 5521 (class 2606 OID 17047)
+-- TOC entry 5538 (class 2606 OID 17047)
 -- Name: referral_campaigns referral_campaigns_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4901,7 +5103,7 @@ ALTER TABLE ONLY public.referral_campaigns
 
 
 --
--- TOC entry 5515 (class 2606 OID 17023)
+-- TOC entry 5532 (class 2606 OID 17023)
 -- Name: referral_codes referral_codes_code_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4910,7 +5112,7 @@ ALTER TABLE ONLY public.referral_codes
 
 
 --
--- TOC entry 5517 (class 2606 OID 17021)
+-- TOC entry 5534 (class 2606 OID 17021)
 -- Name: referral_codes referral_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4919,7 +5121,7 @@ ALTER TABLE ONLY public.referral_codes
 
 
 --
--- TOC entry 5519 (class 2606 OID 17034)
+-- TOC entry 5536 (class 2606 OID 17034)
 -- Name: referral_events referral_events_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4928,7 +5130,7 @@ ALTER TABLE ONLY public.referral_events
 
 
 --
--- TOC entry 5523 (class 2606 OID 17061)
+-- TOC entry 5540 (class 2606 OID 17061)
 -- Name: referral_reward_rules referral_reward_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4937,7 +5139,7 @@ ALTER TABLE ONLY public.referral_reward_rules
 
 
 --
--- TOC entry 5525 (class 2606 OID 17072)
+-- TOC entry 5542 (class 2606 OID 17072)
 -- Name: referral_rewards referral_rewards_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4946,7 +5148,7 @@ ALTER TABLE ONLY public.referral_rewards
 
 
 --
--- TOC entry 5477 (class 2606 OID 16803)
+-- TOC entry 5494 (class 2606 OID 16803)
 -- Name: refund_decisions refund_decisions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4955,7 +5157,7 @@ ALTER TABLE ONLY public.refund_decisions
 
 
 --
--- TOC entry 5483 (class 2606 OID 16839)
+-- TOC entry 5500 (class 2606 OID 16839)
 -- Name: refund_payout_batches refund_payout_batches_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4964,7 +5166,7 @@ ALTER TABLE ONLY public.refund_payout_batches
 
 
 --
--- TOC entry 5479 (class 2606 OID 16815)
+-- TOC entry 5496 (class 2606 OID 16815)
 -- Name: refund_payouts refund_payouts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4973,7 +5175,7 @@ ALTER TABLE ONLY public.refund_payouts
 
 
 --
--- TOC entry 5475 (class 2606 OID 16792)
+-- TOC entry 5492 (class 2606 OID 16792)
 -- Name: refund_requests refund_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4982,7 +5184,7 @@ ALTER TABLE ONLY public.refund_requests
 
 
 --
--- TOC entry 5481 (class 2606 OID 16827)
+-- TOC entry 5498 (class 2606 OID 16827)
 -- Name: refund_transactions refund_transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4991,7 +5193,7 @@ ALTER TABLE ONLY public.refund_transactions
 
 
 --
--- TOC entry 5409 (class 2606 OID 16454)
+-- TOC entry 5426 (class 2606 OID 16454)
 -- Name: role_permissions role_permissions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5000,7 +5202,7 @@ ALTER TABLE ONLY public.role_permissions
 
 
 --
--- TOC entry 5399 (class 2606 OID 16421)
+-- TOC entry 5416 (class 2606 OID 16421)
 -- Name: roles roles_name_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5009,7 +5211,7 @@ ALTER TABLE ONLY public.roles
 
 
 --
--- TOC entry 5401 (class 2606 OID 16419)
+-- TOC entry 5418 (class 2606 OID 16419)
 -- Name: roles roles_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5018,7 +5220,7 @@ ALTER TABLE ONLY public.roles
 
 
 --
--- TOC entry 5435 (class 2606 OID 16570)
+-- TOC entry 5452 (class 2606 OID 16570)
 -- Name: services services_code_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5027,7 +5229,7 @@ ALTER TABLE ONLY public.services
 
 
 --
--- TOC entry 5437 (class 2606 OID 16568)
+-- TOC entry 5454 (class 2606 OID 16568)
 -- Name: services services_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5036,7 +5238,7 @@ ALTER TABLE ONLY public.services
 
 
 --
--- TOC entry 5453 (class 2606 OID 16665)
+-- TOC entry 5470 (class 2606 OID 16665)
 -- Name: slot_locks slot_locks_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5045,7 +5247,16 @@ ALTER TABLE ONLY public.slot_locks
 
 
 --
--- TOC entry 5425 (class 2606 OID 16523)
+-- TOC entry 5570 (class 2606 OID 17717)
+-- Name: social_accounts social_accounts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.social_accounts
+    ADD CONSTRAINT social_accounts_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5442 (class 2606 OID 16523)
 -- Name: student_profiles student_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5054,7 +5265,7 @@ ALTER TABLE ONLY public.student_profiles
 
 
 --
--- TOC entry 5427 (class 2606 OID 16525)
+-- TOC entry 5444 (class 2606 OID 16525)
 -- Name: student_profiles student_profiles_user_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5063,7 +5274,7 @@ ALTER TABLE ONLY public.student_profiles
 
 
 --
--- TOC entry 5445 (class 2606 OID 16625)
+-- TOC entry 5462 (class 2606 OID 16625)
 -- Name: student_schedule_attendances student_schedule_attendances_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5072,7 +5283,7 @@ ALTER TABLE ONLY public.student_schedule_attendances
 
 
 --
--- TOC entry 5447 (class 2606 OID 16627)
+-- TOC entry 5464 (class 2606 OID 16627)
 -- Name: student_schedule_attendances student_schedule_attendances_schedule_id_student_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5081,7 +5292,7 @@ ALTER TABLE ONLY public.student_schedule_attendances
 
 
 --
--- TOC entry 5417 (class 2606 OID 16493)
+-- TOC entry 5434 (class 2606 OID 16493)
 -- Name: system_rules system_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5090,7 +5301,7 @@ ALTER TABLE ONLY public.system_rules
 
 
 --
--- TOC entry 5419 (class 2606 OID 16495)
+-- TOC entry 5436 (class 2606 OID 16495)
 -- Name: system_rules system_rules_rule_key_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5099,7 +5310,7 @@ ALTER TABLE ONLY public.system_rules
 
 
 --
--- TOC entry 5457 (class 2606 OID 16688)
+-- TOC entry 5474 (class 2606 OID 16688)
 -- Name: training_attendances training_attendances_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5108,7 +5319,7 @@ ALTER TABLE ONLY public.training_attendances
 
 
 --
--- TOC entry 5543 (class 2606 OID 17172)
+-- TOC entry 5560 (class 2606 OID 17172)
 -- Name: training_programs training_programs_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5117,7 +5328,7 @@ ALTER TABLE ONLY public.training_programs
 
 
 --
--- TOC entry 5455 (class 2606 OID 16677)
+-- TOC entry 5472 (class 2606 OID 16677)
 -- Name: training_sessions training_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5126,7 +5337,7 @@ ALTER TABLE ONLY public.training_sessions
 
 
 --
--- TOC entry 5459 (class 2606 OID 16700)
+-- TOC entry 5476 (class 2606 OID 16700)
 -- Name: training_test_attempts training_test_attempts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5135,7 +5346,7 @@ ALTER TABLE ONLY public.training_test_attempts
 
 
 --
--- TOC entry 5545 (class 2606 OID 17182)
+-- TOC entry 5562 (class 2606 OID 17182)
 -- Name: training_topics training_topics_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5144,7 +5355,7 @@ ALTER TABLE ONLY public.training_topics
 
 
 --
--- TOC entry 5413 (class 2606 OID 16480)
+-- TOC entry 5430 (class 2606 OID 16480)
 -- Name: user_invitations user_invitations_invite_token_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5153,7 +5364,7 @@ ALTER TABLE ONLY public.user_invitations
 
 
 --
--- TOC entry 5415 (class 2606 OID 16478)
+-- TOC entry 5432 (class 2606 OID 16478)
 -- Name: user_invitations user_invitations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5162,7 +5373,7 @@ ALTER TABLE ONLY public.user_invitations
 
 
 --
--- TOC entry 5407 (class 2606 OID 16445)
+-- TOC entry 5424 (class 2606 OID 16445)
 -- Name: user_roles user_roles_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5171,7 +5382,7 @@ ALTER TABLE ONLY public.user_roles
 
 
 --
--- TOC entry 5395 (class 2606 OID 16406)
+-- TOC entry 5412 (class 2606 OID 16406)
 -- Name: users users_email_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5180,7 +5391,7 @@ ALTER TABLE ONLY public.users
 
 
 --
--- TOC entry 5397 (class 2606 OID 16404)
+-- TOC entry 5414 (class 2606 OID 16404)
 -- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5189,7 +5400,7 @@ ALTER TABLE ONLY public.users
 
 
 --
--- TOC entry 5471 (class 2606 OID 16764)
+-- TOC entry 5488 (class 2606 OID 16764)
 -- Name: voucher_issuances voucher_issuances_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5198,7 +5409,7 @@ ALTER TABLE ONLY public.voucher_issuances
 
 
 --
--- TOC entry 5467 (class 2606 OID 16752)
+-- TOC entry 5484 (class 2606 OID 16752)
 -- Name: vouchers vouchers_code_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5207,7 +5418,7 @@ ALTER TABLE ONLY public.vouchers
 
 
 --
--- TOC entry 5469 (class 2606 OID 16750)
+-- TOC entry 5486 (class 2606 OID 16750)
 -- Name: vouchers vouchers_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5216,7 +5427,7 @@ ALTER TABLE ONLY public.vouchers
 
 
 --
--- TOC entry 5449 (class 2606 OID 16640)
+-- TOC entry 5466 (class 2606 OID 16640)
 -- Name: workshop_proposals workshop_proposals_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5225,7 +5436,15 @@ ALTER TABLE ONLY public.workshop_proposals
 
 
 --
--- TOC entry 5556 (class 2606 OID 17234)
+-- TOC entry 5571 (class 1259 OID 17746)
+-- Name: idx_invalidated_tokens_expiry; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idx_invalidated_tokens_expiry ON public.invalidated_tokens USING btree (expiry_time);
+
+
+--
+-- TOC entry 5582 (class 2606 OID 17234)
 -- Name: audit_logs fk_audit_actor; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5234,7 +5453,7 @@ ALTER TABLE ONLY public.audit_logs
 
 
 --
--- TOC entry 5633 (class 2606 OID 17629)
+-- TOC entry 5659 (class 2606 OID 17629)
 -- Name: coaching_assignments fk_ca_cons; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5243,7 +5462,7 @@ ALTER TABLE ONLY public.coaching_assignments
 
 
 --
--- TOC entry 5634 (class 2606 OID 17624)
+-- TOC entry 5660 (class 2606 OID 17624)
 -- Name: coaching_assignments fk_ca_instr; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5252,7 +5471,7 @@ ALTER TABLE ONLY public.coaching_assignments
 
 
 --
--- TOC entry 5635 (class 2606 OID 17619)
+-- TOC entry 5661 (class 2606 OID 17619)
 -- Name: coaching_assignments fk_ca_stud; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5261,7 +5480,7 @@ ALTER TABLE ONLY public.coaching_assignments
 
 
 --
--- TOC entry 5575 (class 2606 OID 17329)
+-- TOC entry 5601 (class 2606 OID 17329)
 -- Name: class_change_logs fk_ccl_class; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5270,7 +5489,7 @@ ALTER TABLE ONLY public.class_change_logs
 
 
 --
--- TOC entry 5576 (class 2606 OID 17334)
+-- TOC entry 5602 (class 2606 OID 17334)
 -- Name: class_change_logs fk_ccl_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5279,7 +5498,7 @@ ALTER TABLE ONLY public.class_change_logs
 
 
 --
--- TOC entry 5602 (class 2606 OID 17464)
+-- TOC entry 5628 (class 2606 OID 17464)
 -- Name: class_feedbacks fk_cf_class; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5288,7 +5507,7 @@ ALTER TABLE ONLY public.class_feedbacks
 
 
 --
--- TOC entry 5603 (class 2606 OID 17479)
+-- TOC entry 5629 (class 2606 OID 17479)
 -- Name: class_feedbacks fk_cf_form; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5297,7 +5516,7 @@ ALTER TABLE ONLY public.class_feedbacks
 
 
 --
--- TOC entry 5604 (class 2606 OID 17469)
+-- TOC entry 5630 (class 2606 OID 17469)
 -- Name: class_feedbacks fk_cf_sch; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5306,7 +5525,7 @@ ALTER TABLE ONLY public.class_feedbacks
 
 
 --
--- TOC entry 5605 (class 2606 OID 17474)
+-- TOC entry 5631 (class 2606 OID 17474)
 -- Name: class_feedbacks fk_cf_stud; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5315,7 +5534,7 @@ ALTER TABLE ONLY public.class_feedbacks
 
 
 --
--- TOC entry 5607 (class 2606 OID 17489)
+-- TOC entry 5633 (class 2606 OID 17489)
 -- Name: class_feedback_answers fk_cfa_feed; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5324,7 +5543,7 @@ ALTER TABLE ONLY public.class_feedback_answers
 
 
 --
--- TOC entry 5608 (class 2606 OID 17494)
+-- TOC entry 5634 (class 2606 OID 17494)
 -- Name: class_feedback_answers fk_cfa_ques; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5333,7 +5552,7 @@ ALTER TABLE ONLY public.class_feedback_answers
 
 
 --
--- TOC entry 5563 (class 2606 OID 17289)
+-- TOC entry 5589 (class 2606 OID 17289)
 -- Name: classes fk_cls_conf; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5342,7 +5561,7 @@ ALTER TABLE ONLY public.classes
 
 
 --
--- TOC entry 5564 (class 2606 OID 17284)
+-- TOC entry 5590 (class 2606 OID 17284)
 -- Name: classes fk_cls_fb; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5351,7 +5570,7 @@ ALTER TABLE ONLY public.classes
 
 
 --
--- TOC entry 5565 (class 2606 OID 17274)
+-- TOC entry 5591 (class 2606 OID 17274)
 -- Name: classes fk_cls_instr; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5360,7 +5579,7 @@ ALTER TABLE ONLY public.classes
 
 
 --
--- TOC entry 5566 (class 2606 OID 17279)
+-- TOC entry 5592 (class 2606 OID 17279)
 -- Name: classes fk_cls_svc; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5369,7 +5588,7 @@ ALTER TABLE ONLY public.classes
 
 
 --
--- TOC entry 5567 (class 2606 OID 17269)
+-- TOC entry 5593 (class 2606 OID 17269)
 -- Name: classes fk_cls_type; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5378,7 +5597,7 @@ ALTER TABLE ONLY public.classes
 
 
 --
--- TOC entry 5637 (class 2606 OID 17644)
+-- TOC entry 5663 (class 2606 OID 17644)
 -- Name: complaints fk_comp_class; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5387,7 +5606,7 @@ ALTER TABLE ONLY public.complaints
 
 
 --
--- TOC entry 5638 (class 2606 OID 17649)
+-- TOC entry 5664 (class 2606 OID 17649)
 -- Name: complaints fk_comp_stf; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5396,7 +5615,7 @@ ALTER TABLE ONLY public.complaints
 
 
 --
--- TOC entry 5639 (class 2606 OID 17639)
+-- TOC entry 5665 (class 2606 OID 17639)
 -- Name: complaints fk_comp_stud; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5405,7 +5624,7 @@ ALTER TABLE ONLY public.complaints
 
 
 --
--- TOC entry 5569 (class 2606 OID 17299)
+-- TOC entry 5595 (class 2606 OID 17299)
 -- Name: class_participations fk_cp_class; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5414,7 +5633,7 @@ ALTER TABLE ONLY public.class_participations
 
 
 --
--- TOC entry 5570 (class 2606 OID 17304)
+-- TOC entry 5596 (class 2606 OID 17304)
 -- Name: class_participations fk_cp_stud; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5423,7 +5642,7 @@ ALTER TABLE ONLY public.class_participations
 
 
 --
--- TOC entry 5640 (class 2606 OID 17654)
+-- TOC entry 5666 (class 2606 OID 17654)
 -- Name: complaint_resolutions fk_cr_comp; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5432,7 +5651,7 @@ ALTER TABLE ONLY public.complaint_resolutions
 
 
 --
--- TOC entry 5641 (class 2606 OID 17659)
+-- TOC entry 5667 (class 2606 OID 17659)
 -- Name: complaint_resolutions fk_cr_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5441,7 +5660,7 @@ ALTER TABLE ONLY public.complaint_resolutions
 
 
 --
--- TOC entry 5568 (class 2606 OID 17294)
+-- TOC entry 5594 (class 2606 OID 17294)
 -- Name: class_schedules fk_cs_class; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5450,7 +5669,7 @@ ALTER TABLE ONLY public.class_schedules
 
 
 --
--- TOC entry 5618 (class 2606 OID 17544)
+-- TOC entry 5644 (class 2606 OID 17544)
 -- Name: disc_answers fk_da_atmpt; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5459,7 +5678,7 @@ ALTER TABLE ONLY public.disc_answers
 
 
 --
--- TOC entry 5619 (class 2606 OID 17554)
+-- TOC entry 5645 (class 2606 OID 17554)
 -- Name: disc_answers fk_da_opt; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5468,7 +5687,7 @@ ALTER TABLE ONLY public.disc_answers
 
 
 --
--- TOC entry 5620 (class 2606 OID 17549)
+-- TOC entry 5646 (class 2606 OID 17549)
 -- Name: disc_answers fk_da_ques; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5477,7 +5696,7 @@ ALTER TABLE ONLY public.disc_answers
 
 
 --
--- TOC entry 5623 (class 2606 OID 17569)
+-- TOC entry 5649 (class 2606 OID 17569)
 -- Name: disc_groups fk_dg_owner; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5486,7 +5705,7 @@ ALTER TABLE ONLY public.disc_groups
 
 
 --
--- TOC entry 5612 (class 2606 OID 17514)
+-- TOC entry 5638 (class 2606 OID 17514)
 -- Name: disc_options fk_do_ques; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5495,7 +5714,7 @@ ALTER TABLE ONLY public.disc_options
 
 
 --
--- TOC entry 5611 (class 2606 OID 17509)
+-- TOC entry 5637 (class 2606 OID 17509)
 -- Name: disc_questions fk_dq_dt; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5504,7 +5723,7 @@ ALTER TABLE ONLY public.disc_questions
 
 
 --
--- TOC entry 5613 (class 2606 OID 17519)
+-- TOC entry 5639 (class 2606 OID 17519)
 -- Name: disc_question_import_logs fk_dqil_dt; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5513,7 +5732,7 @@ ALTER TABLE ONLY public.disc_question_import_logs
 
 
 --
--- TOC entry 5614 (class 2606 OID 17524)
+-- TOC entry 5640 (class 2606 OID 17524)
 -- Name: disc_question_import_logs fk_dqil_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5522,7 +5741,7 @@ ALTER TABLE ONLY public.disc_question_import_logs
 
 
 --
--- TOC entry 5621 (class 2606 OID 17559)
+-- TOC entry 5647 (class 2606 OID 17559)
 -- Name: disc_result_payments fk_drp_atmpt; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5531,7 +5750,7 @@ ALTER TABLE ONLY public.disc_result_payments
 
 
 --
--- TOC entry 5622 (class 2606 OID 17564)
+-- TOC entry 5648 (class 2606 OID 17564)
 -- Name: disc_result_payments fk_drp_pt; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5540,7 +5759,7 @@ ALTER TABLE ONLY public.disc_result_payments
 
 
 --
--- TOC entry 5615 (class 2606 OID 17529)
+-- TOC entry 5641 (class 2606 OID 17529)
 -- Name: disc_scoring_rules fk_dsr_dt; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5549,7 +5768,7 @@ ALTER TABLE ONLY public.disc_scoring_rules
 
 
 --
--- TOC entry 5616 (class 2606 OID 17534)
+-- TOC entry 5642 (class 2606 OID 17534)
 -- Name: disc_scoring_rules fk_dsr_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5558,7 +5777,7 @@ ALTER TABLE ONLY public.disc_scoring_rules
 
 
 --
--- TOC entry 5610 (class 2606 OID 17504)
+-- TOC entry 5636 (class 2606 OID 17504)
 -- Name: disc_tests fk_dt_parent; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5567,7 +5786,7 @@ ALTER TABLE ONLY public.disc_tests
 
 
 --
--- TOC entry 5617 (class 2606 OID 17539)
+-- TOC entry 5643 (class 2606 OID 17539)
 -- Name: disc_test_attempts fk_dta_dt; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5576,7 +5795,7 @@ ALTER TABLE ONLY public.disc_test_attempts
 
 
 --
--- TOC entry 5606 (class 2606 OID 17484)
+-- TOC entry 5632 (class 2606 OID 17484)
 -- Name: feedback_form_questions fk_ffq_form; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5585,7 +5804,7 @@ ALTER TABLE ONLY public.feedback_form_questions
 
 
 --
--- TOC entry 5583 (class 2606 OID 17369)
+-- TOC entry 5609 (class 2606 OID 17369)
 -- Name: instructor_applications fk_ia_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5594,7 +5813,7 @@ ALTER TABLE ONLY public.instructor_applications
 
 
 --
--- TOC entry 5586 (class 2606 OID 17384)
+-- TOC entry 5612 (class 2606 OID 17384)
 -- Name: instructor_availabilities fk_iav_instr; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5603,7 +5822,7 @@ ALTER TABLE ONLY public.instructor_availabilities
 
 
 --
--- TOC entry 5584 (class 2606 OID 17374)
+-- TOC entry 5610 (class 2606 OID 17374)
 -- Name: instructor_evaluations fk_ie_app; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5612,7 +5831,7 @@ ALTER TABLE ONLY public.instructor_evaluations
 
 
 --
--- TOC entry 5585 (class 2606 OID 17379)
+-- TOC entry 5611 (class 2606 OID 17379)
 -- Name: instructor_evaluations fk_ie_rev; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5621,7 +5840,7 @@ ALTER TABLE ONLY public.instructor_evaluations
 
 
 --
--- TOC entry 5609 (class 2606 OID 17499)
+-- TOC entry 5635 (class 2606 OID 17499)
 -- Name: instructor_internal_ratings fk_iir_instr; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5630,7 +5849,7 @@ ALTER TABLE ONLY public.instructor_internal_ratings
 
 
 --
--- TOC entry 5557 (class 2606 OID 17239)
+-- TOC entry 5583 (class 2606 OID 17239)
 -- Name: user_invitations fk_inv_role; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5639,7 +5858,7 @@ ALTER TABLE ONLY public.user_invitations
 
 
 --
--- TOC entry 5558 (class 2606 OID 17244)
+-- TOC entry 5584 (class 2606 OID 17244)
 -- Name: user_invitations fk_inv_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5648,7 +5867,7 @@ ALTER TABLE ONLY public.user_invitations
 
 
 --
--- TOC entry 5561 (class 2606 OID 17259)
+-- TOC entry 5587 (class 2606 OID 17259)
 -- Name: instructor_profiles fk_ip_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5657,7 +5876,7 @@ ALTER TABLE ONLY public.instructor_profiles
 
 
 --
--- TOC entry 5647 (class 2606 OID 17689)
+-- TOC entry 5673 (class 2606 OID 17689)
 -- Name: internal_questions fk_iq_bank; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5666,7 +5885,7 @@ ALTER TABLE ONLY public.internal_questions
 
 
 --
--- TOC entry 5642 (class 2606 OID 17664)
+-- TOC entry 5668 (class 2606 OID 17664)
 -- Name: instructor_rating_alerts fk_ira_instr; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5675,7 +5894,7 @@ ALTER TABLE ONLY public.instructor_rating_alerts
 
 
 --
--- TOC entry 5648 (class 2606 OID 17699)
+-- TOC entry 5674 (class 2606 OID 17699)
 -- Name: internal_test_attempts fk_ita_bank; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5684,7 +5903,7 @@ ALTER TABLE ONLY public.internal_test_attempts
 
 
 --
--- TOC entry 5649 (class 2606 OID 17694)
+-- TOC entry 5675 (class 2606 OID 17694)
 -- Name: internal_test_attempts fk_ita_instr; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5693,7 +5912,7 @@ ALTER TABLE ONLY public.internal_test_attempts
 
 
 --
--- TOC entry 5646 (class 2606 OID 17684)
+-- TOC entry 5672 (class 2606 OID 17684)
 -- Name: internal_test_banks fk_itb_topic; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5702,7 +5921,7 @@ ALTER TABLE ONLY public.internal_test_banks
 
 
 --
--- TOC entry 5636 (class 2606 OID 17634)
+-- TOC entry 5662 (class 2606 OID 17634)
 -- Name: notifications fk_not_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5711,7 +5930,7 @@ ALTER TABLE ONLY public.notifications
 
 
 --
--- TOC entry 5589 (class 2606 OID 17409)
+-- TOC entry 5615 (class 2606 OID 17409)
 -- Name: payment_transactions fk_pt_class; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5720,7 +5939,7 @@ ALTER TABLE ONLY public.payment_transactions
 
 
 --
--- TOC entry 5590 (class 2606 OID 17414)
+-- TOC entry 5616 (class 2606 OID 17414)
 -- Name: payment_transactions fk_pt_ref; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5729,7 +5948,7 @@ ALTER TABLE ONLY public.payment_transactions
 
 
 --
--- TOC entry 5591 (class 2606 OID 17399)
+-- TOC entry 5617 (class 2606 OID 17399)
 -- Name: payment_transactions fk_pt_stud; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5738,7 +5957,7 @@ ALTER TABLE ONLY public.payment_transactions
 
 
 --
--- TOC entry 5592 (class 2606 OID 17404)
+-- TOC entry 5618 (class 2606 OID 17404)
 -- Name: payment_transactions fk_pt_vi; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5747,7 +5966,7 @@ ALTER TABLE ONLY public.payment_transactions
 
 
 --
--- TOC entry 5624 (class 2606 OID 17574)
+-- TOC entry 5650 (class 2606 OID 17574)
 -- Name: referral_codes fk_rc_own; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5756,7 +5975,7 @@ ALTER TABLE ONLY public.referral_codes
 
 
 --
--- TOC entry 5595 (class 2606 OID 17429)
+-- TOC entry 5621 (class 2606 OID 17429)
 -- Name: refund_decisions fk_rd_req; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5765,7 +5984,7 @@ ALTER TABLE ONLY public.refund_decisions
 
 
 --
--- TOC entry 5596 (class 2606 OID 17434)
+-- TOC entry 5622 (class 2606 OID 17434)
 -- Name: refund_decisions fk_rd_stf; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5774,7 +5993,7 @@ ALTER TABLE ONLY public.refund_decisions
 
 
 --
--- TOC entry 5625 (class 2606 OID 17579)
+-- TOC entry 5651 (class 2606 OID 17579)
 -- Name: referral_events fk_re_code; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5783,7 +6002,7 @@ ALTER TABLE ONLY public.referral_events
 
 
 --
--- TOC entry 5626 (class 2606 OID 17594)
+-- TOC entry 5652 (class 2606 OID 17594)
 -- Name: referral_events fk_re_pt; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5792,7 +6011,7 @@ ALTER TABLE ONLY public.referral_events
 
 
 --
--- TOC entry 5627 (class 2606 OID 17589)
+-- TOC entry 5653 (class 2606 OID 17589)
 -- Name: referral_events fk_re_ree; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5801,7 +6020,7 @@ ALTER TABLE ONLY public.referral_events
 
 
 --
--- TOC entry 5628 (class 2606 OID 17584)
+-- TOC entry 5654 (class 2606 OID 17584)
 -- Name: referral_events fk_re_rfr; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5810,7 +6029,7 @@ ALTER TABLE ONLY public.referral_events
 
 
 --
--- TOC entry 5597 (class 2606 OID 17439)
+-- TOC entry 5623 (class 2606 OID 17439)
 -- Name: refund_payouts fk_rp_dec; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5819,7 +6038,7 @@ ALTER TABLE ONLY public.refund_payouts
 
 
 --
--- TOC entry 5554 (class 2606 OID 17229)
+-- TOC entry 5580 (class 2606 OID 17229)
 -- Name: role_permissions fk_rp_perm; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5828,7 +6047,7 @@ ALTER TABLE ONLY public.role_permissions
 
 
 --
--- TOC entry 5598 (class 2606 OID 17444)
+-- TOC entry 5624 (class 2606 OID 17444)
 -- Name: refund_payouts fk_rp_proc; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5837,7 +6056,7 @@ ALTER TABLE ONLY public.refund_payouts
 
 
 --
--- TOC entry 5555 (class 2606 OID 17224)
+-- TOC entry 5581 (class 2606 OID 17224)
 -- Name: role_permissions fk_rp_role; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5846,7 +6065,7 @@ ALTER TABLE ONLY public.role_permissions
 
 
 --
--- TOC entry 5601 (class 2606 OID 17459)
+-- TOC entry 5627 (class 2606 OID 17459)
 -- Name: refund_payout_batches fk_rpb_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5855,7 +6074,7 @@ ALTER TABLE ONLY public.refund_payout_batches
 
 
 --
--- TOC entry 5593 (class 2606 OID 17419)
+-- TOC entry 5619 (class 2606 OID 17419)
 -- Name: refund_requests fk_rr_pt; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5864,7 +6083,7 @@ ALTER TABLE ONLY public.refund_requests
 
 
 --
--- TOC entry 5594 (class 2606 OID 17424)
+-- TOC entry 5620 (class 2606 OID 17424)
 -- Name: refund_requests fk_rr_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5873,7 +6092,7 @@ ALTER TABLE ONLY public.refund_requests
 
 
 --
--- TOC entry 5629 (class 2606 OID 17599)
+-- TOC entry 5655 (class 2606 OID 17599)
 -- Name: referral_reward_rules fk_rrr_camp; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5882,7 +6101,7 @@ ALTER TABLE ONLY public.referral_reward_rules
 
 
 --
--- TOC entry 5643 (class 2606 OID 17674)
+-- TOC entry 5669 (class 2606 OID 17674)
 -- Name: recruitment_sessions fk_rs_cand; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5891,7 +6110,7 @@ ALTER TABLE ONLY public.recruitment_sessions
 
 
 --
--- TOC entry 5644 (class 2606 OID 17669)
+-- TOC entry 5670 (class 2606 OID 17669)
 -- Name: recruitment_sessions fk_rs_intv; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5900,7 +6119,7 @@ ALTER TABLE ONLY public.recruitment_sessions
 
 
 --
--- TOC entry 5599 (class 2606 OID 17454)
+-- TOC entry 5625 (class 2606 OID 17454)
 -- Name: refund_transactions fk_rt_dec; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5909,7 +6128,7 @@ ALTER TABLE ONLY public.refund_transactions
 
 
 --
--- TOC entry 5600 (class 2606 OID 17449)
+-- TOC entry 5626 (class 2606 OID 17449)
 -- Name: refund_transactions fk_rt_pt; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5918,7 +6137,7 @@ ALTER TABLE ONLY public.refund_transactions
 
 
 --
--- TOC entry 5559 (class 2606 OID 17249)
+-- TOC entry 5585 (class 2606 OID 17249)
 -- Name: system_rules fk_rule_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5927,7 +6146,7 @@ ALTER TABLE ONLY public.system_rules
 
 
 --
--- TOC entry 5630 (class 2606 OID 17614)
+-- TOC entry 5656 (class 2606 OID 17614)
 -- Name: referral_rewards fk_rw_ben; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5936,7 +6155,7 @@ ALTER TABLE ONLY public.referral_rewards
 
 
 --
--- TOC entry 5631 (class 2606 OID 17604)
+-- TOC entry 5657 (class 2606 OID 17604)
 -- Name: referral_rewards fk_rw_evt; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5945,7 +6164,7 @@ ALTER TABLE ONLY public.referral_rewards
 
 
 --
--- TOC entry 5632 (class 2606 OID 17609)
+-- TOC entry 5658 (class 2606 OID 17609)
 -- Name: referral_rewards fk_rw_vi; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5954,7 +6173,7 @@ ALTER TABLE ONLY public.referral_rewards
 
 
 --
--- TOC entry 5577 (class 2606 OID 17339)
+-- TOC entry 5603 (class 2606 OID 17339)
 -- Name: slot_locks fk_sl_class; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5963,7 +6182,7 @@ ALTER TABLE ONLY public.slot_locks
 
 
 --
--- TOC entry 5578 (class 2606 OID 17344)
+-- TOC entry 5604 (class 2606 OID 17344)
 -- Name: slot_locks fk_sl_stud; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5972,7 +6191,7 @@ ALTER TABLE ONLY public.slot_locks
 
 
 --
--- TOC entry 5560 (class 2606 OID 17254)
+-- TOC entry 5586 (class 2606 OID 17254)
 -- Name: student_profiles fk_sp_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5981,7 +6200,7 @@ ALTER TABLE ONLY public.student_profiles
 
 
 --
--- TOC entry 5571 (class 2606 OID 17309)
+-- TOC entry 5597 (class 2606 OID 17309)
 -- Name: student_schedule_attendances fk_ssa_sch; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5990,7 +6209,7 @@ ALTER TABLE ONLY public.student_schedule_attendances
 
 
 --
--- TOC entry 5572 (class 2606 OID 17314)
+-- TOC entry 5598 (class 2606 OID 17314)
 -- Name: student_schedule_attendances fk_ssa_stud; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5999,7 +6218,7 @@ ALTER TABLE ONLY public.student_schedule_attendances
 
 
 --
--- TOC entry 5562 (class 2606 OID 17264)
+-- TOC entry 5588 (class 2606 OID 17264)
 -- Name: services fk_svc_type; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6008,7 +6227,7 @@ ALTER TABLE ONLY public.services
 
 
 --
--- TOC entry 5580 (class 2606 OID 17359)
+-- TOC entry 5606 (class 2606 OID 17359)
 -- Name: training_attendances fk_ta_instr; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6017,7 +6236,7 @@ ALTER TABLE ONLY public.training_attendances
 
 
 --
--- TOC entry 5581 (class 2606 OID 17354)
+-- TOC entry 5607 (class 2606 OID 17354)
 -- Name: training_attendances fk_ta_sess; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6026,7 +6245,7 @@ ALTER TABLE ONLY public.training_attendances
 
 
 --
--- TOC entry 5579 (class 2606 OID 17349)
+-- TOC entry 5605 (class 2606 OID 17349)
 -- Name: training_sessions fk_ts_topic; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6035,7 +6254,7 @@ ALTER TABLE ONLY public.training_sessions
 
 
 --
--- TOC entry 5645 (class 2606 OID 17679)
+-- TOC entry 5671 (class 2606 OID 17679)
 -- Name: training_topics fk_tt_prog; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6044,7 +6263,7 @@ ALTER TABLE ONLY public.training_topics
 
 
 --
--- TOC entry 5582 (class 2606 OID 17364)
+-- TOC entry 5608 (class 2606 OID 17364)
 -- Name: training_test_attempts fk_tta_instr; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6053,7 +6272,16 @@ ALTER TABLE ONLY public.training_test_attempts
 
 
 --
--- TOC entry 5552 (class 2606 OID 17219)
+-- TOC entry 5676 (class 2606 OID 17718)
+-- Name: social_accounts fk_ua_social; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.social_accounts
+    ADD CONSTRAINT fk_ua_social FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- TOC entry 5578 (class 2606 OID 17219)
 -- Name: user_roles fk_ur_role; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6062,7 +6290,7 @@ ALTER TABLE ONLY public.user_roles
 
 
 --
--- TOC entry 5553 (class 2606 OID 17214)
+-- TOC entry 5579 (class 2606 OID 17214)
 -- Name: user_roles fk_ur_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6071,7 +6299,7 @@ ALTER TABLE ONLY public.user_roles
 
 
 --
--- TOC entry 5587 (class 2606 OID 17394)
+-- TOC entry 5613 (class 2606 OID 17394)
 -- Name: voucher_issuances fk_vi_stud; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6080,7 +6308,7 @@ ALTER TABLE ONLY public.voucher_issuances
 
 
 --
--- TOC entry 5588 (class 2606 OID 17389)
+-- TOC entry 5614 (class 2606 OID 17389)
 -- Name: voucher_issuances fk_vi_vouch; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6089,7 +6317,7 @@ ALTER TABLE ONLY public.voucher_issuances
 
 
 --
--- TOC entry 5573 (class 2606 OID 17324)
+-- TOC entry 5599 (class 2606 OID 17324)
 -- Name: workshop_proposals fk_wp_class; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6098,7 +6326,7 @@ ALTER TABLE ONLY public.workshop_proposals
 
 
 --
--- TOC entry 5574 (class 2606 OID 17319)
+-- TOC entry 5600 (class 2606 OID 17319)
 -- Name: workshop_proposals fk_wp_instr; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6106,11 +6334,20 @@ ALTER TABLE ONLY public.workshop_proposals
     ADD CONSTRAINT fk_wp_instr FOREIGN KEY (instructor_id) REFERENCES public.instructor_profiles(id);
 
 
--- Completed on 2026-01-12 10:11:44
+--
+-- TOC entry 5677 (class 2606 OID 17761)
+-- Name: password_reset_tokens password_reset_tokens_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+-- Completed on 2026-01-14 22:36:48
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict EGr8b749MCDuIDrUP2gDGiVLewUwHQ8wCgOuXBl7YH57ERc5S3Jt9FIRKPTfBuY
+\unrestrict grWMZK4WOXPcFo0FNoPR9bU1qxhfnBztekTlgrEKtsUNof0Uh0nz5XZquUjGj7T
 
