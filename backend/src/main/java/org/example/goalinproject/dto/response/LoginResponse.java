@@ -3,10 +3,11 @@ package org.example.goalinproject.dto.response;
 import lombok.*;
 
 @Data
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
 public class LoginResponse {
-    private String token;
+    private String accessToken;  // Đổi tên token -> accessToken cho rõ
+    private String refreshToken; // Thêm dòng này
     private boolean authenticated;
 }
