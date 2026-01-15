@@ -1,0 +1,102 @@
+/* ui-utilities.css — visual skin and micro interactions */
+
+/* ========= Helpers & tokens ========== */
+/* assumes :root tokens in variables.css (colors, spacing, radius, shadow) */
+
+:root {
+  /* fallback tokens if variables.css not loaded */
+  --color-primary: #0A6ED1;
+  --bg-body: #F6F8FA;
+  --bg-surface: #FFFFFF;
+  --text-primary: #161616;
+  --text-secondary: #525252;
+  --border-color: #D6DEE8;
+  --radius-md: 10px;
+  --shadow-sm: 0 6px 18px rgba(2,6,23,0.06);
+}
+
+/* Page layout */
+.page {
+  min-height: 100vh;
+  background: var(--bg-body);
+  color: var(--text-primary);
+  font-family: var(--font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial);
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+/* Containers */
+.container {
+  max-width: 1440px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+/* Card */
+.ui-card {
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+  transition: transform .22s cubic-bezier(.2,.9,.2,1), box-shadow .22s;
+}
+.ui-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 18px 40px rgba(2,6,23,0.10);
+}
+
+/* Header / menubar helpers */
+.header {
+  background: rgba(255,255,255,0.8);
+  backdrop-filter: blur(4px);
+  border-bottom: 1px solid var(--border-color);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+/* Buttons */
+.focus-ring { outline: none; }
+.focus-ring:focus {
+  box-shadow: 0 8px 24px rgba(10,110,209,0.12);
+  border-radius: 8px;
+  outline: 2px solid rgba(10,110,209,0.06);
+  outline-offset: 2px;
+}
+
+/* Smooth transitions */
+.transition-smooth {
+  transition: all .22s cubic-bezier(.2,.9,.2,1);
+}
+
+/* Hover lift */
+.hover-lift:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(2,6,23,0.08); }
+
+/* Underline indicator helper (tabs) */
+.underline-indicator {
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(10,110,209,0.08);
+  transition: transform .35s cubic-bezier(.4,0,.2,1), width .35s cubic-bezier(.4,0,.2,1);
+}
+
+/* Dropdown animation */
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(-8px) scale(.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.pop-in { animation: popIn .18s cubic-bezier(.2,.9,.2,1); }
+
+/* Hide scrollbar but keep scrollable */
+.hide-scrollbar::-webkit-scrollbar { height: 6px; width: 6px; }
+.hide-scrollbar::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.08); border-radius: 999px; }
+.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: thin; }
+
+/* Small utility */
+.flex-between { display:flex; justify-content:space-between; align-items:center; }
+.mb-4 { margin-bottom: 16px; }
+.mt-4 { margin-top: 16px; }
