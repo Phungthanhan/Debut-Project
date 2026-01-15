@@ -5,87 +5,87 @@
   /* ==========================================================
      1. BRAND PALETTE (Màu thương hiệu & Cao cấp)
      ========================================================== */
-  
+
   /* Primary: Xanh dương đậm (Royal Blue) - Tin cậy */
-  --color-primary:       #0F62FE; 
-  --color-primary-hover: #0043CE;
-  --color-primary-bg:    #E5F6FF; /* Nền nhạt */
+  --color-primary: #0f62fe;
+  --color-primary-hover: #0043ce;
+  --color-primary-bg: #e5f6ff; /* Nền nhạt */
 
   /* Accent: Vàng cam (Amber) - Mục tiêu/Booking */
-  --color-accent:        #F59E0B;
-  --color-accent-hover:  #D97706;
-  --color-accent-bg:     #FFFBEB;
+  --color-accent: #f59e0b;
+  --color-accent-hover: #d97706;
+  --color-accent-bg: #fffbeb;
 
   /* Royal: Tím (Purple) - Cao cấp / Sáng tạo */
-  --color-royal:         #4F378B; /* Tím đậm */
-  --color-royal-bg:      #F5F0FF; /* Tím rất nhạt */
+  --color-royal: #4f378b; /* Tím đậm */
+  --color-royal-bg: #f5f0ff; /* Tím rất nhạt */
 
   /* ==========================================================
      2. DISC PALETTE (Màu định danh tính cách / Trạng thái)
      ========================================================== */
 
   /* D - ĐỎ (Mạnh mẽ / Danger / Error) */
-  --color-disc-d:        #DA1E28;
-  --color-disc-d-bg:     #FFF1F1;
+  --color-disc-d: #da1e28;
+  --color-disc-d-bg: #fff1f1;
 
   /* I - VÀNG (Năng lượng / Warning / Rating) */
-  --color-disc-i:        #F1C21B; 
-  --color-disc-i-bg:     #FDF6DD;
+  --color-disc-i: #f1c21b;
+  --color-disc-i-bg: #fdf6dd;
 
   /* S - XANH LÁ (Kiên định / Success / Safe) */
-  --color-disc-s:        #198038;
-  --color-disc-s-bg:     #DEFBE6;
+  --color-disc-s: #198038;
+  --color-disc-s-bg: #defbe6;
 
   /* C - XANH DƯƠNG (Logic / Info) */
-  --color-disc-c:        #0043CE;
-  --color-disc-c-bg:     #EDF5FF;
+  --color-disc-c: #0043ce;
+  --color-disc-c-bg: #edf5ff;
 
   /* ==========================================================
      3. NEUTRAL PALETTE (Màu trung tính - Nền & Chữ)
      ========================================================== */
-  
+
   /* Background (Màu nền) */
-  --bg-body:        #F4F4F4; /* Xám rất nhạt - Nền web */
-  --bg-surface:     #FFFFFF; /* Trắng tinh - Nền Card, Bảng */
-  --bg-hover:       #F8F9FA; /* Nền khi di chuột vào */
+  --bg-body: #f4f4f4; /* Xám rất nhạt - Nền web */
+  --bg-surface: #ffffff; /* Trắng tinh - Nền Card, Bảng */
+  --bg-hover: #f8f9fa; /* Nền khi di chuột vào */
 
   /* Text (Màu chữ) */
-  --text-primary:   #161616; /* Chữ chính */
+  --text-primary: #161616; /* Chữ chính */
   --text-secondary: #525252; /* Chữ phụ */
-  --text-disabled:  #A8A8A8; /* Chữ mờ */
-  --text-white:     #FFFFFF; /* Chữ trên nền tối */
+  --text-disabled: #a8a8a8; /* Chữ mờ */
+  --text-white: #ffffff; /* Chữ trên nền tối */
 
   /* Border (Đường viền) */
-  --border-color:   #E0E0E0;
+  --border-color: #e0e0e0;
 
   /* ==========================================================
      4. TYPOGRAPHY (Font chữ & Cỡ chữ)
      ========================================================== */
-  
-  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* Font Size */
-  --text-xs:   12px; /* Label nhỏ */
-  --text-sm:   14px; /* Body text chuẩn */
+  --text-xs: 12px; /* Label nhỏ */
+  --text-sm: 14px; /* Body text chuẩn */
   --text-base: 16px; /* Button, Input */
-  --text-lg:   18px; /* Tiêu đề Card */
-  --text-xl:   24px; /* H2 */
-  --text-2xl:  32px; /* H1 */
+  --text-lg: 18px; /* Tiêu đề Card */
+  --text-xl: 24px; /* H2 */
+  --text-2xl: 32px; /* H1 */
 
   /* Font Weight */
-  --fw-regular:  400;
-  --fw-medium:   500;
+  --fw-regular: 400;
+  --fw-medium: 500;
   --fw-semibold: 600;
-  --fw-bold:     700;
+  --fw-bold: 700;
 
   /* ==========================================================
      5. EFFECTS (Hiệu ứng)
      ========================================================== */
-  
+
   /* Border Radius (Bo góc) */
-  --radius-sm:   4px;
-  --radius-md:   8px;
-  --radius-lg:   16px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
   --radius-full: 9999px;
 
   /* Box Shadow (Đổ bóng) */
@@ -96,18 +96,21 @@
   /* ==========================================================
      6. SPACING SYSTEM (Hệ thống khoảng cách - Base 4px)
      ========================================================== */
-  
-  --spacing-0:   0px;
-  --spacing-1:   4px;
-  --spacing-2:   8px;
-  --spacing-3:   12px;
-  --spacing-4:   16px; /* Chuẩn */
-  --spacing-5:   20px;
-  --spacing-6:   24px;
-  --spacing-8:   32px;
-  --spacing-10:  40px;
-  --spacing-12:  48px;
-  --spacing-16:  64px;
+
+  --spacing-0: 0px;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px; /* Chuẩn */
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-10: 40px;
+  --spacing-12: 48px;
+  --spacing-16: 64px;
+  --muted: 210 40% 96.1%;
+  --muted-foreground: 215.4 16.3% 46.9%;
+  /* Các biến khác... */
 }
 
 /* Global Reset Style */

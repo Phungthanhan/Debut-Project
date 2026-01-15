@@ -8,7 +8,9 @@ import { RouterView } from 'vue-router'
 
 <style>
 /* CSS Reset cơ bản để đảm bảo App full màn hình */
-html, body, #app {
+html,
+body,
+#app {
   height: 100%;
   width: 100%;
   margin: 0;
