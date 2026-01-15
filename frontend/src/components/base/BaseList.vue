@@ -4,9 +4,17 @@ import { h } from 'vue'
 // 1. Thành phần ListItem
 export const ListItem = {
     props: {
+        // Thêm props title và description để hỗ trợ truyền string trực tiếp
+        title: { type: [String, Object], default: '' },
+        description: { type: [String, Object], default: '' },
         onClick: { type: Function, default: null }
     },
     setup(props, { slots }) {
+        // Helper: Ưu tiên Slot -> Nếu không có thì hiển thị Prop
+        const renderContent = (slotName, propValue) => {
+            return slots[slotName] ? slots[slotName]() : propValue
+        }
+
         return () => h(
             'div',
             {
@@ -22,8 +30,13 @@ export const ListItem = {
 
                 // Content Area
                 h('div', { class: 'flex-1 min-w-0' }, [
-                    h('div', { class: 'font-medium text-slate-900' }, slots.title ? slots.title() : null),
-                    slots.description ? h('div', { class: 'text-sm text-slate-600 mt-1' }, slots.description()) : null
+                    // Title: Hỗ trợ cả Slot và Prop
+                    h('div', { class: 'font-medium text-slate-900' }, renderContent('title', props.title)),
+
+                    // Description: Hỗ trợ cả Slot và Prop (chỉ render nếu có dữ liệu)
+                    (slots.description || props.description)
+                        ? h('div', { class: 'text-sm text-slate-600 mt-1' }, renderContent('description', props.description))
+                        : null
                 ]),
 
                 // Extra slot
@@ -36,7 +49,8 @@ export const ListItem = {
 // 2. Thành phần CustomList (Vỏ bọc ngoài)
 export const CustomList = {
     props: {
-        className: { type: String, default: '' },
+        className: { type: String, default: '' }, // React dùng className
+        class: { type: String, default: '' },     // Vue dùng class
         bordered: { type: Boolean, default: true }
     },
     setup(props, { slots }) {
@@ -46,7 +60,9 @@ export const CustomList = {
                 class: [
                     'bg-white rounded-lg overflow-hidden',
                     props.bordered ? 'border border-slate-200' : '',
-                    props.className
+                    // Gộp cả props.className (từ React convert sang) và props.class (chuẩn Vue)
+                    props.className,
+                    props.class
                 ]
             },
             slots.default ? slots.default() : null
@@ -54,6 +70,5 @@ export const CustomList = {
     }
 }
 
-// Xuất mặc định là danh sách chính
 export default CustomList
 </script>

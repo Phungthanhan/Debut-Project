@@ -1,3 +1,89 @@
+<script setup>
+import { h, ref, computed, onMounted, onUnmounted } from 'vue';
+import {
+    Clock, Users, ChevronLeft, ChevronRight,
+    ChevronDown, ChevronUp, Star
+} from 'lucide-vue-next';
+
+// --- PHẦN ĐỊNH NGHĨA CARD UI COMPONENTS (NỘI BỘ) ---
+const renderCard = (tag, dataSlot, defaultClass, props, slots) => {
+    return h(
+        tag,
+        {
+            ...props,
+            'data-slot': dataSlot,
+            class: [defaultClass, props.class]
+        },
+        slots.default ? slots.default() : null
+    )
+}
+
+const Card = (props, { slots }) => renderCard('div', 'card', 'bg-card text-card-foreground flex flex-col gap-6 rounded-xl border shadow-sm', props, slots)
+const CardHeader = (props, { slots }) => renderCard('div', 'card-header', '@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-1.5 px-6 pt-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6', props, slots)
+const CardContent = (props, { slots }) => renderCard('div', 'card-content', 'px-6 [&:last-child]:pb-6', props, slots)
+const CardFooter = (props, { slots }) => renderCard('div', 'card-footer', 'flex items-center px-6 pb-6 [.border-t]:pt-6', props, slots)
+
+// --- PHẦN LOGIC COURSE CARD ---
+// Import các component phụ trợ khác
+import Badge from '../badge/Badge.vue';
+import CustomAvatar from '../avatar/CustomAvatar.vue';
+
+const props = defineProps({
+    title: String,
+    description: String,
+    image: [String, Array],
+    price: Number,
+    originalPrice: Number,
+    rating: { type: Number, default: 0 },
+    reviewCount: { type: Number, default: 0 },
+    instructor: {
+        type: Object,
+        default: () => ({ name: '', avatar: '', title: '' })
+    },
+    category: String,
+    duration: String,
+    students: Number,
+    level: String,
+    fullDescription: String
+});
+
+defineEmits(['click']);
+
+const currentImageIndex = ref(0);
+const isExpanded = ref(false);
+const images = computed(() => Array.isArray(props.image) ? props.image : [props.image]);
+
+const hasDiscount = computed(() => props.originalPrice && props.originalPrice > props.price);
+const discountPercent = computed(() => hasDiscount.value
+    ? Math.round(((props.originalPrice - props.price) / props.originalPrice) * 100)
+    : 0);
+
+// Auto-slide logic
+let interval;
+onMounted(() => {
+    if (images.value.length > 1) {
+        interval = setInterval(() => {
+            currentImageIndex.value = (currentImageIndex.value + 1) % images.value.length;
+        }, 5000);
+    }
+});
+onUnmounted(() => clearInterval(interval));
+
+const handlePrevImage = () => {
+    currentImageIndex.value = (currentImageIndex.value - 1 + images.value.length) % images.value.length;
+};
+const handleNextImage = () => {
+    currentImageIndex.value = (currentImageIndex.value + 1) % images.value.length;
+};
+
+const formatPrice = (amount) => {
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+};
+const formatNumber = (num) => {
+    return num >= 1000 ? `${(num / 1000).toFixed(1)}K` : num.toString();
+};
+</script>
+
 <template>
     <Card class="group cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-lg"
         @click="$emit('click')">
@@ -94,71 +180,3 @@
         </CardFooter>
     </Card>
 </template>
-
-<script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
-import {
-    Clock, Users, ChevronLeft, ChevronRight,
-    ChevronDown, ChevronUp, Star
-} from 'lucide-vue-next';
-import { Card, CardHeader, CardContent, CardFooter } from './Card.vue';
-
-// Import 2 thành phần bạn yêu cầu sửa
-import Badge from '../badge/Badge.vue';
-import CustomAvatar from '../avatar/CustomAvatar.vue';
-
-const props = defineProps({
-    title: String,
-    description: String,
-    image: [String, Array],
-    price: Number,
-    originalPrice: Number,
-    rating: { type: Number, default: 0 },
-    reviewCount: { type: Number, default: 0 },
-    instructor: {
-        type: Object,
-        default: () => ({ name: '', avatar: '', title: '' })
-    },
-    category: String,
-    duration: String,
-    students: Number,
-    level: String,
-    fullDescription: String
-});
-
-defineEmits(['click']);
-
-const currentImageIndex = ref(0);
-const isExpanded = ref(false);
-const images = computed(() => Array.isArray(props.image) ? props.image : [props.image]);
-
-const hasDiscount = computed(() => props.originalPrice && props.originalPrice > props.price);
-const discountPercent = computed(() => hasDiscount.value
-    ? Math.round(((props.originalPrice - props.price) / props.originalPrice) * 100)
-    : 0);
-
-// Auto-slide logic
-let interval;
-onMounted(() => {
-    if (images.value.length > 1) {
-        interval = setInterval(() => {
-            currentImageIndex.value = (currentImageIndex.value + 1) % images.value.length;
-        }, 5000);
-    }
-});
-onUnmounted(() => clearInterval(interval));
-
-const handlePrevImage = () => {
-    currentImageIndex.value = (currentImageIndex.value - 1 + images.value.length) % images.value.length;
-};
-const handleNextImage = () => {
-    currentImageIndex.value = (currentImageIndex.value + 1) % images.value.length;
-};
-
-const formatPrice = (amount) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
-};
-const formatNumber = (num) => {
-    return num >= 1000 ? `${(num / 1000).toFixed(1)}K` : num.toString();
-};
-</script>

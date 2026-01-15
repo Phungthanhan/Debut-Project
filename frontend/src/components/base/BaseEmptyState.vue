@@ -1,17 +1,21 @@
 <template>
   <div :class="['flex flex-col items-center justify-center py-12 px-4 text-center', props.class]">
     <div :class="['w-20 h-20 rounded-full flex items-center justify-center mb-4', config.bgColor]">
-      <slot name="icon">
-        <component 
-          :is="config.icon" 
-          :class="['w-10 h-10', config.iconColor]" 
-        />
-      </slot>
+      
+      <div v-if="$slots.icon" :class="config.iconColor">
+        <slot name="icon" />
+      </div>
+
+      <component 
+        v-else
+        :is="config.icon" 
+        :class="['w-10 h-10', config.iconColor]" 
+      />
     </div>
     
     <h3 class="text-lg font-medium text-slate-900 mb-2">{{ title }}</h3>
     
-    <p v-if="description" class="text-sm text-slate-600 max-w-sm mb-6">
+    <p v-if="description" class="text-sm text-slate-600 max-w-md mb-6">
       {{ description }}
     </p>
     
@@ -28,6 +32,8 @@
 <script setup>
 import { computed } from 'vue';
 import { Inbox, SearchX, FileX, AlertCircle } from 'lucide-vue-next';
+// QUAN TRỌNG: Import Button (Hãy kiểm tra đường dẫn thực tế trong project của bạn)
+import { Button } from '@/components/ui/button'; 
 
 const props = defineProps({
   title: { type: String, required: true },
