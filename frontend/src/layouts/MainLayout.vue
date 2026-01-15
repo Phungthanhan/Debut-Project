@@ -2,6 +2,8 @@
 import { computed } from 'vue';
 import { useRoute, useRouter, type RouteLocationMatched } from 'vue-router';
 import { useAppStore } from '@/stores/app';
+import { useAuthStore } from '@/stores/auth'; // [MỚI] Import Auth Store
+
 import {
   Expand,
   Fold,
@@ -16,17 +18,12 @@ import {
 
 // --- Init ---
 const appStore = useAppStore();
+const authStore = useAuthStore(); // [MỚI] Init Auth Store
 const route = useRoute();
 const router = useRouter();
 
-// --- Types ---
-// (Optional) Nếu dự án bạn chưa định nghĩa RouteMeta toàn cục, 
-// TypeScript có thể cảnh báo `title` không tồn tại.
-// Đoạn code dưới đây hoạt động tốt với setup mặc định của Vue Router.
-
 // --- Computed & Logic ---
 const breadcrumbs = computed(() => {
-  // Lọc các route có meta.title để hiển thị
   return route.matched.filter((item: RouteLocationMatched) => 
     item.meta && item.meta.title
   );
@@ -34,10 +31,13 @@ const breadcrumbs = computed(() => {
 
 const activeMenu = computed<string>(() => route.path);
 
-// Xử lý đăng xuất
-const handleLogout = () => {
-  console.log('User logged out');
-  router.push('/login');
+// [MỚI] Lấy thông tin user từ Store
+const currentUser = computed(() => authStore.user);
+
+// [MỚI] Xử lý đăng xuất xịn
+const handleLogout = async () => {
+  await authStore.logout(); // Xóa token, role
+  router.push('/auth/login'); // Đá về trang login
 };
 </script>
 
@@ -94,7 +94,7 @@ const handleLogout = () => {
       <el-header class="main-header flex items-center justify-between px-5 h-[60px] bg-white shadow-sm relative z-10">
         <div class="flex items-center gap-5">
           <el-icon 
-            class="cursor-pointer text-xl hover:text-blue-500 transition-colors" 
+            class="cursor-pointer text-xl hover:text-[var(--color-primary)] transition-colors" 
             @click="appStore.toggleSidebar"
           >
             <component :is="appStore.isCollapse ? Expand : Fold" />
@@ -125,14 +125,23 @@ const handleLogout = () => {
 
           <el-dropdown trigger="click" class="cursor-pointer">
             <div class="flex items-center gap-2 outline-none">
-              <el-avatar :size="32" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" />
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Admin User</span>
+              <el-avatar :size="32" :src="currentUser?.profile?.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'" />
+              <div class="flex flex-col text-right">
+                <span class="text-sm font-medium text-gray-700 dark:text-gray-200 leading-none">
+                  {{ currentUser?.fullName || 'User' }}
+                </span>
+                <span class="text-[10px] text-gray-500 mt-1">
+                  {{ authStore.isInstructor ? 'Giảng viên' : (authStore.isStudent ? 'Học viên' : 'Admin') }}
+                </span>
+              </div>
             </div>
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item>Hồ sơ cá nhân</el-dropdown-item>
                 <el-dropdown-item>Đổi mật khẩu</el-dropdown-item>
-                <el-dropdown-item divided @click="handleLogout">Đăng xuất</el-dropdown-item>
+                <el-dropdown-item divided @click="handleLogout">
+                  <span class="text-red-500">Đăng xuất</span>
+                </el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -191,12 +200,10 @@ const handleLogout = () => {
 }
 
 /* --- Transition Effects --- */
-/* Sidebar Width Transition */
 .transition-width {
   transition: width 0.3s cubic-bezier(0.2, 0, 0, 1) 0s;
 }
 
-/* Router View Fade-Slide Effect */
 .fade-transform-enter-active,
 .fade-transform-leave-active {
   transition: all 0.3s;
@@ -213,7 +220,6 @@ const handleLogout = () => {
 }
 
 /* --- Dark Mode Overrides --- */
-/* Nếu bạn dùng class .dark ở html tag */
 :global(.dark) .main-header {
   background: #1d1e1f;
   color: #fff;

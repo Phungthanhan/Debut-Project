@@ -313,6 +313,7 @@ public class AuthenticationService {
                 .email(user.getEmail())
                 .status(user.getStatus().name())
                 .roles(Set.of("STUDENT")) // Hardcode hoặc map từ entity
+                .authProvider("LOCAL") // Set authProvider to LOCAL
                 .build();
     }
 
@@ -362,6 +363,7 @@ public class AuthenticationService {
                 .status(user.getStatus().name())
                 .roles(Set.of("INSTRUCTOR"))
                 .applicationStatus("pending") // Trả về status hồ sơ
+                .authProvider("LOCAL") // Set authProvider to LOCAL
                 .build();
     }
 
@@ -456,7 +458,7 @@ public class AuthenticationService {
 
         // 5. Gửi Email (Frontend URL)
         // Giả sử link Frontend là: http://localhost:3000/reset-password?token=...
-        String link = "http://localhost:3000/reset-password?token=" + token;
+        String link = "http://localhost:5173/auth/reset-password?token=" + token;
         System.out.println(">>> CLICK VÀO ĐÂY ĐỂ RESET PASSWORD: " + link);
 
         String emailContent = "<p>Xin chào,</p>"

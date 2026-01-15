@@ -1,25 +1,36 @@
-// stores/app.ts
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
 
-export const useAppStore = defineStore('app', () => {
-  // Định nghĩa kiểu rõ ràng <boolean>
-  const isCollapse = ref<boolean>(false);
-  const isDark = ref<boolean>(false);
+export const useAppStore = defineStore('app', {
+  state: () => ({
+    sidebar: {
+      opened: true,
+      withoutAnimation: false,
+    },
+    device: 'desktop',
+    isDark: false, // Quản lý Dark mode
+  }),
 
-  function toggleSidebar() {
-    isCollapse.value = !isCollapse.value;
-  }
+  getters: {
+    isCollapse: (state) => !state.sidebar.opened,
+  },
 
-  function toggleTheme() {
-    isDark.value = !isDark.value;
-    const htmlEl = document.documentElement;
-    if (isDark.value) {
-      htmlEl.classList.add('dark');
-    } else {
-      htmlEl.classList.remove('dark');
+  actions: {
+    toggleSidebar() {
+      this.sidebar.opened = !this.sidebar.opened;
+    },
+    closeSidebar(withoutAnimation: boolean) {
+      this.sidebar.opened = false;
+      this.sidebar.withoutAnimation = withoutAnimation;
+    },
+    toggleTheme() {
+      this.isDark = !this.isDark;
+      // Logic add class 'dark' vào thẻ html để Tailwind/Element Plus nhận diện
+      const html = document.documentElement;
+      if (this.isDark) {
+        html.classList.add('dark');
+      } else {
+        html.classList.remove('dark');
+      }
     }
   }
-
-  return { isCollapse, isDark, toggleSidebar, toggleTheme };
 });

@@ -17,6 +17,8 @@ public class UserResponse {
     private String status;
     private Set<String> roles;
 
+    private String authProvider; // "GOOGLE" or "LOCAL"
+
     // Dành cho Instructor
     private String applicationStatus;
 
