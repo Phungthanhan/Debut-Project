@@ -2,25 +2,39 @@
 import { computed } from 'vue';
 import { cva, type VariantProps } from 'class-variance-authority';
 
-// --- PHẦN 1: ĐỊNH NGHĨA BADGE CORE ---
+// --- CẤU HÌNH STYLE SỬ DỤNG VARIABLES.CSS ---
 const badgeVariants = cva(
-  "inline-flex items-center justify-center rounded-md border px-2 py-0.5 text-xs font-medium w-fit whitespace-nowrap shrink-0 transition-colors overflow-hidden",
+  // Sử dụng var(--radius-md) cho rounded và var(--fw-medium) cho font weight
+  "inline-flex items-center justify-center rounded-[var(--radius-md)] border px-2 py-0.5 text-xs font-[var(--fw-medium)] w-fit whitespace-nowrap shrink-0 transition-colors overflow-hidden",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-[#A435F0] text-white hover:bg-[#A435F0]/90",
-        secondary: "border-transparent bg-gray-100 text-gray-800 hover:bg-gray-200",
-        destructive: "border-transparent bg-red-600 text-white hover:bg-red-700",
-        outline: "text-gray-900 border-gray-300 hover:bg-gray-50",
-        // Các variant custom của bạn
-        blue: 'bg-blue-600 text-white hover:bg-blue-700 border-transparent',
-        purple: 'bg-purple-600 text-white hover:bg-purple-700 border-transparent',
-        dark: 'bg-slate-900 text-white hover:bg-slate-800 border-transparent',
+        // Default: Dùng màu Primary (Xanh dương đậm)
+        default: "border-transparent bg-[var(--color-primary)] text-[var(--text-white)] hover:opacity-90",
+
+        // Secondary: Dùng nền xám nhạt (bg-hover) và chữ chính
+        secondary: "border-transparent bg-[var(--bg-hover)] text-[var(--text-primary)] hover:bg-[var(--border-color)]",
+
+        // Destructive: Dùng màu DISC-D (Đỏ)
+        destructive: "border-transparent bg-[var(--color-disc-d)] text-[var(--text-white)] hover:opacity-90",
+
+        // Outline: Viền màu border và chữ chính
+        outline: "text-[var(--text-primary)] border-[var(--border-color)] hover:bg-[var(--bg-hover)]",
+
+        // --- Custom Variants theo bảng màu ---
+        // Blue: Dùng màu DISC-C (Xanh dương Logic)
+        blue: 'bg-[var(--color-disc-c)] text-[var(--text-white)] border-transparent hover:opacity-90',
+
+        // Purple: Dùng màu Royal (Tím cao cấp)
+        purple: 'bg-[var(--color-royal)] text-[var(--text-white)] border-transparent hover:opacity-90',
+
+        // Dark: Dùng màu Text Primary làm nền
+        dark: 'bg-[var(--text-primary)] text-[var(--text-white)] border-transparent hover:opacity-90',
       },
       size: {
-        sm: 'text-xs px-1.5 py-0.5',
-        md: 'text-sm px-2 py-1',
-        lg: 'text-base px-3 py-1.5',
+        sm: 'text-[var(--text-xs)] px-1.5 py-0.5',
+        md: 'text-[var(--text-sm)] px-2 py-1',
+        lg: 'text-[var(--text-base)] px-3 py-1.5',
       }
     },
     defaultVariants: {
@@ -30,7 +44,7 @@ const badgeVariants = cva(
   }
 );
 
-// --- PHẦN 2: LOGIC CUSTOM BADGE ---
+// --- LOGIC COMPONENT ---
 const props = defineProps({
   count: Number,
   dot: Boolean,
@@ -45,14 +59,18 @@ const props = defineProps({
   class: { type: String, default: '' }
 });
 
-const computedClass = computed(() => badgeVariants({ variant: props.variant as any, size: props.size as any }) + ' ' + props.class);
+const computedClass = computed(() => {
+  return badgeVariants({ variant: props.variant as any, size: props.size as any }) + ' ' + props.class;
+});
 
+// Cập nhật màu cho chấm Dot sử dụng variables
 const dotColorClass = computed(() => {
   switch (props.variant) {
-    case 'blue': return 'bg-blue-600';
-    case 'purple': return 'bg-purple-600';
-    case 'dark': return 'bg-slate-900';
-    default: return 'bg-red-600';
+    case 'blue': return 'bg-[var(--color-disc-c)]';
+    case 'purple': return 'bg-[var(--color-royal)]';
+    case 'dark': return 'bg-[var(--text-primary)]';
+    // Default và Destructive dùng màu đỏ (DISC-D)
+    default: return 'bg-[var(--color-disc-d)]';
   }
 });
 </script>
@@ -60,7 +78,8 @@ const dotColorClass = computed(() => {
 <template>
   <div v-if="dot" class="relative inline-block">
     <slot />
-    <span :class="['absolute top-0 right-0 block h-2.5 w-2.5 rounded-full ring-2 ring-white', dotColorClass]" />
+    <span
+      :class="['absolute top-0 right-0 block h-2.5 w-2.5 rounded-full ring-2 ring-[var(--bg-surface)]', dotColorClass]" />
   </div>
 
   <span v-else :class="computedClass" data-slot="badge">

@@ -17,8 +17,8 @@ import {
   CalendarPrev, // SỬA: Đổi tên từ CalendarPrevTrigger
 } from 'radix-vue'
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
-import { cn } from './utils' // Đảm bảo đường dẫn đúng
-import { buttonVariants } from './button' // Đảm bảo đường dẫn đúng
+import { cn } from '@/utils/cn' // Đảm bảo đường dẫn đúng
+import { buttonVariants } from './BaseButton.vue' // Đảm bảo đường dẫn đúng
 
 const props = defineProps<CalendarRootProps & { class?: HTMLAttributes['class'] }>()
 

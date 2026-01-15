@@ -1,6 +1,6 @@
 <template>
     <span :class="[
-        'inline-flex items-center gap-1.5 rounded-md border font-medium transition-colors',
+        'inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border font-[var(--fw-medium)] transition-colors',
         variantClasses[variant],
         sizeClasses[size],
         props.class
@@ -15,9 +15,8 @@
 </template>
 
 <script setup>
-import { X } from 'lucide-vue-next'; // Sử dụng thư viện cho Vue
+import { X } from 'lucide-vue-next';
 
-// Định nghĩa props với giá trị mặc định (giống TagProps)
 const props = defineProps({
     variant: {
         type: String,
@@ -39,7 +38,6 @@ const props = defineProps({
     }
 });
 
-// Định nghĩa emits để báo hiệu sự kiện đóng cho component cha
 const emit = defineEmits(['close']);
 
 const emitClose = (event) => {
@@ -49,17 +47,25 @@ const emitClose = (event) => {
     emit('close', event);
 };
 
-// Mapping các class Tailwind
+// CẬP NHẬT: Mapping sử dụng Variables
 const variantClasses = {
-    blue: 'bg-blue-100 text-blue-800 border-blue-200',
-    purple: 'bg-purple-100 text-purple-800 border-purple-200',
-    dark: 'bg-slate-100 text-slate-800 border-slate-200',
-    light: 'bg-white text-slate-700 border-slate-300',
+    // Blue: Dùng màu DISC-C (Xanh dương)
+    blue: 'bg-[var(--color-disc-c-bg)] text-[var(--color-disc-c)] border-[var(--color-disc-c)]/20',
+
+    // Purple: Dùng màu Royal (Tím)
+    purple: 'bg-[var(--color-royal-bg)] text-[var(--color-royal)] border-[var(--color-royal)]/20',
+
+    // Dark: Dùng màu Text Primary (Đen/Xám đậm)
+    dark: 'bg-[var(--bg-hover)] text-[var(--text-primary)] border-[var(--border-color)]',
+
+    // Light: Dùng màu nền trắng
+    light: 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-color)]',
 };
 
+// Cập nhật font size từ variables
 const sizeClasses = {
-    sm: 'text-xs px-2 py-0.5',
-    md: 'text-sm px-2.5 py-1',
-    lg: 'text-base px-3 py-1.5',
+    sm: 'text-[var(--text-xs)] px-2 py-0.5',
+    md: 'text-[var(--text-sm)] px-2.5 py-1',
+    lg: 'text-[var(--text-base)] px-3 py-1.5',
 };
 </script>

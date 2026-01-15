@@ -5,7 +5,7 @@ import {
     ChevronDown, ChevronUp, Star
 } from 'lucide-vue-next';
 
-// --- PHẦN ĐỊNH NGHĨA CARD UI COMPONENTS (NỘI BỘ) ---
+// --- PHẦN 1: ĐỊNH NGHĨA CARD UI COMPONENTS (NỘI BỘ) ---
 const renderCard = (tag, dataSlot, defaultClass, props, slots) => {
     return h(
         tag,
@@ -18,15 +18,16 @@ const renderCard = (tag, dataSlot, defaultClass, props, slots) => {
     )
 }
 
-const Card = (props, { slots }) => renderCard('div', 'card', 'bg-card text-card-foreground flex flex-col gap-6 rounded-xl border shadow-sm', props, slots)
+// Cập nhật Card Container: dùng bg-surface, rounded-lg, shadow-sm
+const Card = (props, { slots }) => renderCard('div', 'card', 'bg-[var(--bg-surface)] text-[var(--text-primary)] flex flex-col gap-6 rounded-[var(--radius-lg)] border border-[var(--border-color)] shadow-[var(--shadow-sm)]', props, slots)
+
 const CardHeader = (props, { slots }) => renderCard('div', 'card-header', '@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-1.5 px-6 pt-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6', props, slots)
 const CardContent = (props, { slots }) => renderCard('div', 'card-content', 'px-6 [&:last-child]:pb-6', props, slots)
 const CardFooter = (props, { slots }) => renderCard('div', 'card-footer', 'flex items-center px-6 pb-6 [.border-t]:pt-6', props, slots)
 
-// --- PHẦN LOGIC COURSE CARD ---
-// Import các component phụ trợ khác
-import Badge from '../badge/Badge.vue';
-import CustomAvatar from '../avatar/CustomAvatar.vue';
+// --- PHẦN 2: LOGIC COURSE CARD ---
+import Badge from './BaseBadge.vue';
+import CustomAvatar from './BaseAvatar.vue';
 
 const props = defineProps({
     title: String,
@@ -85,14 +86,15 @@ const formatNumber = (num) => {
 </script>
 
 <template>
-    <Card class="group cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-lg"
+    <Card class="group cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-[var(--shadow-lg)]"
         @click="$emit('click')">
         <CardHeader class="p-0 relative">
-            <div class="relative aspect-video overflow-hidden bg-gray-100">
+            <div class="relative aspect-video overflow-hidden bg-[var(--bg-hover)]">
                 <img :src="images[currentImageIndex]" :alt="title"
                     class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
 
-                <Badge v-if="category" variant="outline" class="absolute top-3 left-3 bg-white/90">
+                <Badge v-if="category" variant="outline"
+                    class="absolute top-3 left-3 bg-[var(--bg-surface)]/90 text-[var(--text-primary)]">
                     {{ category }}
                 </Badge>
 
@@ -120,16 +122,16 @@ const formatNumber = (num) => {
         <CardContent class="p-4 space-y-3">
             <div>
                 <h3
-                    class="line-clamp-2 min-h-[3rem] font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                    class="line-clamp-2 min-h-[3rem] font-[var(--fw-bold)] text-[var(--text-primary)] group-hover:text-[var(--color-primary)] transition-colors">
                     {{ title }}
                 </h3>
                 <div v-if="description" class="mt-1">
-                    <p :class="['text-sm text-gray-600', !isExpanded && 'line-clamp-2']">
+                    <p :class="['text-[var(--text-sm)] text-[var(--text-secondary)]', !isExpanded && 'line-clamp-2']">
                         {{ isExpanded && fullDescription ? fullDescription : description }}
                     </p>
                     <button v-if="fullDescription && fullDescription !== description"
                         @click.stop="isExpanded = !isExpanded"
-                        class="mt-1 flex items-center text-xs font-semibold text-blue-600 hover:text-blue-700">
+                        class="mt-1 flex items-center text-[var(--text-xs)] font-[var(--fw-semibold)] text-[var(--color-primary)] hover:text-[var(--color-primary-hover)]">
                         {{ isExpanded ? 'Thu gọn' : 'Xem thêm' }}
                         <ChevronUp v-if="isExpanded" class="w-3 h-3 ml-1" />
                         <ChevronDown v-else class="w-3 h-3 ml-1" />
@@ -137,7 +139,7 @@ const formatNumber = (num) => {
                 </div>
             </div>
 
-            <div class="flex items-center gap-4 text-xs text-gray-500">
+            <div class="flex items-center gap-4 text-[var(--text-xs)] text-[var(--text-secondary)]">
                 <div v-if="duration" class="flex items-center gap-1">
                     <Clock :size="14" />
                     <span>{{ duration }}</span>
@@ -149,19 +151,24 @@ const formatNumber = (num) => {
             </div>
 
             <div class="flex items-center gap-1.5">
-                <div class="flex text-yellow-400">
+                <div class="flex text-[var(--color-disc-i)]">
                     <Star v-for="i in 5" :key="i" :size="14"
                         :fill="i <= Math.round(rating) ? 'currentColor' : 'none'" />
                 </div>
-                <span class="text-xs font-bold">{{ rating.toFixed(1) }}</span>
-                <span v-if="reviewCount" class="text-xs text-gray-400">({{ formatNumber(reviewCount) }})</span>
+                <span class="text-[var(--text-xs)] font-[var(--fw-bold)] text-[var(--text-primary)]">{{
+                    rating.toFixed(1)
+                    }}</span>
+                <span v-if="reviewCount" class="text-[var(--text-xs)] text-[var(--text-disabled)]">({{
+                    formatNumber(reviewCount)
+                    }})</span>
             </div>
 
-            <div class="flex items-center gap-2 pt-2 border-t border-slate-50">
+            <div class="flex items-center gap-2 pt-2 border-t border-[var(--border-color)]">
                 <CustomAvatar :src="instructor.avatar" :name="instructor.name" size="sm" />
                 <div class="flex-1 min-w-0">
-                    <p class="text-xs font-medium truncate text-slate-900">{{ instructor.name }}</p>
-                    <p v-if="instructor.title" class="text-[10px] text-gray-500 truncate">
+                    <p class="text-[var(--text-xs)] font-[var(--fw-medium)] truncate text-[var(--text-primary)]">{{
+                        instructor.name }}</p>
+                    <p v-if="instructor.title" class="text-[10px] text-[var(--text-secondary)] truncate">
                         {{ instructor.title }}
                     </p>
                 </div>
@@ -170,10 +177,10 @@ const formatNumber = (num) => {
 
         <CardFooter class="p-4 pt-0">
             <div class="flex items-baseline gap-2">
-                <span class="text-lg font-bold text-slate-900">
+                <span class="text-[var(--text-lg)] font-[var(--fw-bold)] text-[var(--text-primary)]">
                     {{ formatPrice(price) }}
                 </span>
-                <span v-if="hasDiscount" class="text-xs text-gray-400 line-through">
+                <span v-if="hasDiscount" class="text-[var(--text-xs)] text-[var(--text-disabled)] line-through">
                     {{ formatPrice(originalPrice) }}
                 </span>
             </div>

@@ -1,6 +1,6 @@
 <template>
     <div :class="[
-        'relative flex shrink-0 overflow-hidden rounded-full bg-gray-200',
+        'relative flex shrink-0 overflow-hidden rounded-full bg-[var(--bg-hover)]',
         sizeClasses[size],
         props.class
     ]" data-slot="avatar">
@@ -8,8 +8,9 @@
             data-slot="avatar-image" @error="handleImageError" />
 
         <div v-else :class="[
-            'flex h-full w-full items-center justify-center rounded-full text-sm font-medium',
-            name ? getRandomColor(name) : 'bg-slate-200 text-slate-600'
+            'flex h-full w-full items-center justify-center rounded-full font-[var(--fw-medium)]',
+            // Nếu có tên thì lấy màu random, không thì dùng màu mặc định (bg-hover + text-secondary)
+            name ? getRandomColor(name) : 'bg-[var(--bg-hover)] text-[var(--text-secondary)]'
         ]" data-slot="avatar-fallback">
             <span v-if="name">{{ getInitials(name) }}</span>
             <User v-else class="w-1/2 h-1/2" />
@@ -21,7 +22,6 @@
 import { ref, watch } from 'vue';
 import { User } from 'lucide-vue-next';
 
-// Định nghĩa Props
 const props = defineProps({
     src: { type: String, default: '' },
     alt: { type: String, default: '' },
@@ -34,10 +34,8 @@ const props = defineProps({
     class: { type: String, default: '' }
 });
 
-// State xử lý lỗi ảnh
 const imageError = ref(false);
 
-// Reset lỗi khi src thay đổi (để load lại ảnh mới nếu src đổi)
 watch(() => props.src, () => {
     imageError.value = false;
 });
@@ -46,7 +44,6 @@ const handleImageError = () => {
     imageError.value = true;
 };
 
-// Logic: Lấy chữ cái đầu (VD: Nguyen Van An -> NA)
 const getInitials = (name) => {
     if (!name) return '';
     const parts = name.trim().split(' ');
@@ -54,26 +51,25 @@ const getInitials = (name) => {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
-// Logic: Tạo màu nền ngẫu nhiên dựa trên tên
+// Cập nhật danh sách màu sử dụng CSS Variables
 const getRandomColor = (name) => {
     const colors = [
-        'bg-blue-600 text-white',
-        'bg-indigo-600 text-white',
-        'bg-purple-600 text-white',
-        'bg-slate-700 text-white',
-        'bg-emerald-600 text-white',
-        'bg-orange-600 text-white',
+        'bg-[var(--color-primary)] text-[var(--text-white)]', // Primary Blue
+        'bg-[var(--color-royal)] text-[var(--text-white)]',   // Royal Purple
+        'bg-[var(--color-disc-d)] text-[var(--text-white)]',  // DISC D (Red)
+        'bg-[var(--color-disc-i)] text-[var(--text-primary)]', // DISC I (Yellow - chữ màu tối)
+        'bg-[var(--color-disc-s)] text-[var(--text-white)]',  // DISC S (Green)
+        'bg-[var(--color-disc-c)] text-[var(--text-white)]',  // DISC C (Blue)
     ];
-    // Tính hash đơn giản từ tên để luôn ra cùng một màu cho một tên
     const hash = name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
     return colors[hash % colors.length];
 };
 
-// Mapping kích thước
+// Cập nhật kích thước font chữ theo variables
 const sizeClasses = {
-    sm: 'w-8 h-8 text-xs',
-    md: 'w-10 h-10 text-sm',
-    lg: 'w-16 h-16 text-lg',
-    xl: 'w-24 h-24 text-2xl',
+    sm: 'w-8 h-8 text-[var(--text-xs)]',
+    md: 'w-10 h-10 text-[var(--text-sm)]',
+    lg: 'w-16 h-16 text-[var(--text-lg)]',
+    xl: 'w-24 h-24 text-[var(--text-xl)]',
 };
 </script>

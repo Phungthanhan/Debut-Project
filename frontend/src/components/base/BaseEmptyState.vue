@@ -1,29 +1,22 @@
 <template>
   <div :class="['flex flex-col items-center justify-center py-12 px-4 text-center', props.class]">
     <div :class="['w-20 h-20 rounded-full flex items-center justify-center mb-4', config.bgColor]">
-      
+
       <div v-if="$slots.icon" :class="config.iconColor">
         <slot name="icon" />
       </div>
 
-      <component 
-        v-else
-        :is="config.icon" 
-        :class="['w-10 h-10', config.iconColor]" 
-      />
+      <component v-else :is="config.icon" :class="['w-10 h-10', config.iconColor]" />
     </div>
-    
-    <h3 class="text-lg font-medium text-slate-900 mb-2">{{ title }}</h3>
-    
-    <p v-if="description" class="text-sm text-slate-600 max-w-md mb-6">
+
+    <h3 class="text-[var(--text-lg)] font-[var(--fw-medium)] text-[var(--text-primary)] mb-2">{{ title }}</h3>
+
+    <p v-if="description" class="text-[var(--text-sm)] text-[var(--text-secondary)] max-w-md mb-6">
       {{ description }}
     </p>
-    
-    <Button 
-      v-if="action" 
-      @click="action.onClick" 
-      class="bg-blue-600 hover:bg-blue-700 text-white"
-    >
+
+    <Button v-if="action" @click="action.onClick"
+      class="bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-[var(--text-white)]">
       {{ action.label }}
     </Button>
   </div>
@@ -32,15 +25,14 @@
 <script setup>
 import { computed } from 'vue';
 import { Inbox, SearchX, FileX, AlertCircle } from 'lucide-vue-next';
-// QUAN TRỌNG: Import Button (Hãy kiểm tra đường dẫn thực tế trong project của bạn)
-import { Button } from '@/components/ui/button'; 
+import Button from '@/components/base/BaseButton.vue';
 
 const props = defineProps({
   title: { type: String, required: true },
   description: { type: String, default: '' },
   action: {
     type: Object,
-    default: null // { label: string, onClick: () => void }
+    default: null
   },
   variant: {
     type: String,
@@ -50,26 +42,27 @@ const props = defineProps({
   class: { type: String, default: '' }
 });
 
+// CẬP NHẬT: Mapping màu variants
 const variantConfig = {
   default: {
     icon: Inbox,
-    iconColor: 'text-slate-400',
-    bgColor: 'bg-slate-100',
+    iconColor: 'text-[var(--text-disabled)]',
+    bgColor: 'bg-[var(--bg-hover)]',
   },
   search: {
     icon: SearchX,
-    iconColor: 'text-blue-400',
-    bgColor: 'bg-blue-50',
+    iconColor: 'text-[var(--color-disc-c)]', // Màu xanh DISC-C
+    bgColor: 'bg-[var(--color-disc-c-bg)]',
   },
   error: {
     icon: AlertCircle,
-    iconColor: 'text-red-400',
-    bgColor: 'bg-red-50',
+    iconColor: 'text-[var(--color-disc-d)]', // Màu đỏ DISC-D
+    bgColor: 'bg-[var(--color-disc-d-bg)]',
   },
   file: {
     icon: FileX,
-    iconColor: 'text-purple-400',
-    bgColor: 'bg-purple-50',
+    iconColor: 'text-[var(--color-royal)]', // Màu tím Royal
+    bgColor: 'bg-[var(--color-royal-bg)]',
   },
 };
 
