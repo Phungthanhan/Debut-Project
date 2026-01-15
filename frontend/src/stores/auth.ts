@@ -7,8 +7,9 @@ export interface UserProfile {
   id: number;
   email: string;
   fullName: string;
-  status: 'ACTIVE' | 'INACTIVE' | 'LOCKED';
+  status: 'active' | 'suspended' | 'deleted';
   roles: string[];
+  authProvider: string;
   profile?: any;
   applicationStatus?: string;
 }

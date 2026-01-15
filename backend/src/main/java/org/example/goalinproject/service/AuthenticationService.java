@@ -313,6 +313,7 @@ public class AuthenticationService {
                 .email(user.getEmail())
                 .status(user.getStatus().name())
                 .roles(Set.of("STUDENT")) // Hardcode hoặc map từ entity
+                .authProvider("LOCAL") // Set authProvider to LOCAL
                 .build();
     }
 
@@ -362,6 +363,7 @@ public class AuthenticationService {
                 .status(user.getStatus().name())
                 .roles(Set.of("INSTRUCTOR"))
                 .applicationStatus("pending") // Trả về status hồ sơ
+                .authProvider("LOCAL") // Set authProvider to LOCAL
                 .build();
     }
 

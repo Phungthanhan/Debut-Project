@@ -10,6 +10,8 @@ const RegisterStudentView = () => import('@/views/auth/RegisterStudentView.vue')
 const RegisterInstructorView = () => import('@/views/auth/RegisterInstructorView.vue')
 const ForgotPasswordView = () => import('@/views/auth/ForgotPasswordView.vue')
 const ResetPasswordView = () => import('@/views/auth/ResetPasswordView.vue')
+const ProfileView = () => import('@/views/user/ProfileView.vue');
+const ChangePasswordView = () => import('@/views/user/ChangePasswordView.vue');
 
 // --- Nhóm Main ---
 const DashboardView = () => import('@/views/DashboardView.vue')
@@ -70,13 +72,19 @@ const routes: RouteRecordRaw[] = [
         component: DashboardView,
         meta: { title: 'Tổng quan' }
       },
-      // Ví dụ trang user profile
-      // {
-      //   path: 'profile',
-      //   name: 'profile',
-      //   component: () => import('@/views/users/ProfileView.vue'),
-      //   meta: { title: 'Thông tin cá nhân' }
-      // }
+      {
+        path: 'profile', // URL: /profile
+        name: 'profile',
+        component: ProfileView,
+        meta: { title: 'Thông tin cá nhân' }
+      },
+      // [MỚI] Change Password Route (Có thể để con của profile hoặc ngang cấp)
+      {
+        path: 'user/change-password', 
+        name: 'change-password',
+        component: ChangePasswordView,
+        meta: { title: 'Đổi mật khẩu' }
+      }
     ]
   },
 

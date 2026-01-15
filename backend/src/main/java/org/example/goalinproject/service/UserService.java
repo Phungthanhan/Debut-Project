@@ -43,6 +43,7 @@ public class UserService {
                 .roles(user.getRoles().stream()
                         .map(Role::getName)
                         .collect(Collectors.toSet()))
+                .authProvider((user.getPassword() == null || user.getPassword().isEmpty()) ? "GOOGLE" : "LOCAL")
                 .build();
 
         // 4. Kiểm tra Role để lấy thông tin chi tiết (Profile)
