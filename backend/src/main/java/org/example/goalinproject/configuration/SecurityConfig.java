@@ -1,5 +1,6 @@
 package org.example.goalinproject.configuration;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -14,6 +15,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter; // Import thêm
 
 import java.util.Arrays;
 
@@ -30,6 +32,9 @@ public class SecurityConfig {
             "/api-docs/**"
     };
 
+    @Autowired
+    private CustomJwtAuthenticationConverter customJwtAuthenticationConverter;
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
@@ -43,9 +48,11 @@ public class SecurityConfig {
 
         // SỬA ĐỔI QUAN TRỌNG TẠI ĐÂY:
         // Không cần gọi .decoder(jwtDecoder()) thủ công nữa.
-        // Spring Security sẽ tự đi tìm Bean JwtDecoder ở file cấu hình kia.
-        http.oauth2ResourceServer(oauth2 ->
-                oauth2.jwt(Customizer.withDefaults())
+        // Cập nhật cấu hình OAuth2 Resource Server
+        http.oauth2ResourceServer(oauth2 -> oauth2
+                .jwt(jwt -> jwt
+                        .jwtAuthenticationConverter(customJwtAuthenticationConverter) // <--- DÙNG CÁI MỚI Ở ĐÂY
+                )
         );
 
         return http.build();
