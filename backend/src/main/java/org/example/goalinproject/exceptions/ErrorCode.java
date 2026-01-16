@@ -12,6 +12,8 @@ public enum ErrorCode {
     INVALID_TOKEN(1004, "Token không hợp lệ hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
     PASSWORD_INCORRECT(1005, "Mật khẩu cũ không chính xác", HttpStatus.BAD_REQUEST),
     PASSWORD_EXISTED(1006, "Mật khẩu mới không được trùng với mật khẩu cũ", HttpStatus.BAD_REQUEST),
+    DISC_TEST_EXISTED(1007, "Mã bài test đã tồn tại", HttpStatus.BAD_REQUEST), // Thêm dòng này
+    DISC_TEST_NOT_FOUND(1008, "Bài test không tồn tại", HttpStatus.NOT_FOUND),
     ;
 
     private int code;

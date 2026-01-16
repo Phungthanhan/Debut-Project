@@ -242,21 +242,59 @@ public class AuthenticationService {
     // ==========================================
 
     // Hàm tạo Token chung (dùng cho cả Access và Refresh)
+//    private String generateToken(User user, long durationSeconds) {
+//        var secretKeyBytes = SIGNER_KEY.getBytes();
+//        var secretKey = Keys.hmacShaKeyFor(secretKeyBytes);
+//
+//        return Jwts.builder()
+//                .setId(UUID.randomUUID().toString())
+//                .setSubject(user.getEmail())
+//                .setIssuer("GoalinProject")
+//                .setIssuedAt(new Date())
+//                // Quan trọng: Tính thời gian hết hạn dựa trên tham số truyền vào
+//                .setExpiration(new Date(
+//                        Instant.now().plusSeconds(durationSeconds).toEpochMilli()
+//                ))
+//                .claim("userId", user.getId())
+//                .claim("roles", user.getRoles())
+//                .claim("scope", user.getStatus())
+//                .signWith(secretKey, SignatureAlgorithm.HS512)
+//                .compact();
+//    }
+
     private String generateToken(User user, long durationSeconds) {
         var secretKeyBytes = SIGNER_KEY.getBytes();
         var secretKey = Keys.hmacShaKeyFor(secretKeyBytes);
+
+        // 1. Chuẩn bị chuỗi Scope: Chỉ chứa tên ROLE (để converter đọc)
+        // Ví dụ output: "ROLE_ADMIN ROLE_INSTRUCTOR"
+        StringJoiner roleScopeJoiner = new StringJoiner(" ");
+
+        if (user.getRoles() != null) {
+            for (Role role : user.getRoles()) {
+                // Lưu ý: Đảm bảo role.getName() trả về chuỗi như "ADMIN", "STUDENT"
+                // Ta thêm tiền tố ROLE_ để Spring Security nhận diện chuẩn
+                roleScopeJoiner.add("ROLE_" + role.getName());
+            }
+        }
 
         return Jwts.builder()
                 .setId(UUID.randomUUID().toString())
                 .setSubject(user.getEmail())
                 .setIssuer("GoalinProject")
                 .setIssuedAt(new Date())
-                // Quan trọng: Tính thời gian hết hạn dựa trên tham số truyền vào
                 .setExpiration(new Date(
                         Instant.now().plusSeconds(durationSeconds).toEpochMilli()
                 ))
+                // 2. Claim chuẩn
                 .claim("userId", user.getId())
-                .claim("scope", user.getStatus())
+
+                // QUAN TRỌNG: Đưa danh sách Role vào scope
+                .claim("scope", roleScopeJoiner.toString())
+
+                // Status nên để ra một claim riêng, không dùng scope
+                .claim("status", user.getStatus())
+
                 .signWith(secretKey, SignatureAlgorithm.HS512)
                 .compact();
     }
