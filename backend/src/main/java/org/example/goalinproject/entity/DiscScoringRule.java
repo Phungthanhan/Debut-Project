@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 @Entity
-@Table(name = "disc_scoring_rule")
+@Table(name = "disc_scoring_rules")
 @Getter
 @Setter
 @NoArgsConstructor
