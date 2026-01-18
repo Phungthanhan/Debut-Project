@@ -2,9 +2,7 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.example.goalinproject.enums.DiscQuestionStatus;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
+import org.example.goalinproject.disc.enums.DiscQuestionStatus;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;

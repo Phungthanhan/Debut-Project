@@ -2,9 +2,9 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.example.goalinproject.enums.AccessLevel;
-import org.example.goalinproject.enums.DiscTargetType;
-import org.example.goalinproject.enums.DiscTestStatus;
+import org.example.goalinproject.disc.enums.AccessLevel;
+import org.example.goalinproject.disc.enums.DiscTargetType;
+import org.example.goalinproject.disc.enums.DiscTestStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

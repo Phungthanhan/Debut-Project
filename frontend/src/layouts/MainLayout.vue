@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRoute, useRouter, type RouteLocationMatched } from 'vue-router';
-import { useAppStore } from '@/stores/app';
-import { useAuthStore } from '@/stores/auth'; // [MỚI] Import Auth Store
+import { useAppStore } from '@/stores/app.store';
+import { useAuthStore } from '@/modules/auth/stores/auth.store'; // [MỚI] Import Auth Store
 
 import {
   Expand,

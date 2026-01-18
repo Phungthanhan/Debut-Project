@@ -2,7 +2,7 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.example.goalinproject.enums.StudentStatus;
+import org.example.goalinproject.user.enums.StudentStatus;
 
 import java.time.LocalDateTime;
 
