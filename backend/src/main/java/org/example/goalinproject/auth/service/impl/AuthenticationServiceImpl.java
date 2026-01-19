@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.NonFinal;
 import org.example.goalinproject.auth.dto.request.*;
 import org.example.goalinproject.auth.dto.response.LoginResponse;
+import org.example.goalinproject.entity.InstructorProfile;
 import org.example.goalinproject.repository.InvalidatedTokenRepository;
 import org.example.goalinproject.repository.PasswordResetTokenRepository;
 import org.example.goalinproject.repository.SocialAccountRepository;

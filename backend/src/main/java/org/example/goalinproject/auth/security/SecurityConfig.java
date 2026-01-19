@@ -24,7 +24,8 @@ public class SecurityConfig {
 
     // Lưu ý: Nếu Controller của bạn có prefix /api/v1 thì nhớ sửa ở đây cho khớp
     private final String[] PUBLIC_ENDPOINTS = {
-            "/auth/**",  // <--- Đã sửa lại theo chuẩn API của bạn
+            "/auth/**",
+            "/invitations/**",
             "/swagger-ui/**",
             "/v3/api-docs/**",
             "/api-docs/**"

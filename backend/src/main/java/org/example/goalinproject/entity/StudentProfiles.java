@@ -24,6 +24,9 @@ public class StudentProfiles {
     @Column(name = "phone")
     private String phone;
 
+    @Column(name = "avatar")
+    private String avatar;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status")
     private StudentStatus status;

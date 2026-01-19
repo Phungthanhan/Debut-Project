@@ -11,17 +11,17 @@ import org.example.goalinproject.user.dto.response.UserResponse;
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.user.dto.request.RegisterInstructorRequest;
 import org.example.goalinproject.user.dto.request.RegisterStudentRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/auth")
 @RequiredArgsConstructor
 public class AuthenticationController {
-
+    @Autowired
     private final AuthenticationService authenticationService;
 
     @PostMapping("/social-login")
@@ -30,8 +30,9 @@ public class AuthenticationController {
                 .result(authenticationService.loginWithSocial(request))
                 .build();
     }
+
     @PostMapping("/login")
-    public ApiResponse<LoginResponse> login(@RequestBody LoginRequest request){
+    public ApiResponse<LoginResponse> login(@RequestBody LoginRequest request) {
         var result = authenticationService.authenticate(request);
 
         return ApiResponse.<LoginResponse>builder()
@@ -96,7 +97,7 @@ public class AuthenticationController {
     }
 
     @PostMapping("/change-password")
-    @PreAuthorize("isAuthenticated()") // Bạn có thể thêm dòng này để chắc chắn API này yêu cầu đăng nhập, dù SecurityConfig đang để public cho /auth/**
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<Void> changePassword(
             @CurrentUser User user,
             @RequestBody @Valid ChangePasswordRequest request
@@ -105,6 +106,17 @@ public class AuthenticationController {
         return ApiResponse.<Void>builder()
                 .code(1000)
                 .message("Đổi mật khẩu thành công")
+                .build();
+    }
+
+    @GetMapping("/password-policy")
+    public ApiResponse<Map<String, Object>> getPasswordPolicy() {
+        return ApiResponse.<Map<String, Object>>builder()
+                .result(Map.of(
+                        "minLength", 8,
+                        "requireSpecialChar", true,
+                        "requireDigit", true
+                ))
                 .build();
     }
 }

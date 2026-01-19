@@ -6,6 +6,7 @@ import {
 } from 'lucide-vue-next';
 
 // --- PHẦN 1: ĐỊNH NGHĨA CARD UI COMPONENTS (NỘI BỘ) ---
+// Giữ nguyên logic render card kiểu Shadcn/Tailwind này vì nó rất linh hoạt
 const renderCard = (tag, dataSlot, defaultClass, props, slots) => {
     return h(
         tag,
@@ -18,9 +19,7 @@ const renderCard = (tag, dataSlot, defaultClass, props, slots) => {
     )
 }
 
-// Cập nhật Card Container: dùng bg-surface, rounded-lg, shadow-sm
 const Card = (props, { slots }) => renderCard('div', 'card', 'bg-[var(--bg-surface)] text-[var(--text-primary)] flex flex-col gap-6 rounded-[var(--radius-lg)] border border-[var(--border-color)] shadow-[var(--shadow-sm)]', props, slots)
-
 const CardHeader = (props, { slots }) => renderCard('div', 'card-header', '@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-1.5 px-6 pt-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6', props, slots)
 const CardContent = (props, { slots }) => renderCard('div', 'card-content', 'px-6 [&:last-child]:pb-6', props, slots)
 const CardFooter = (props, { slots }) => renderCard('div', 'card-footer', 'flex items-center px-6 pb-6 [.border-t]:pt-6', props, slots)
@@ -52,7 +51,12 @@ defineEmits(['click']);
 
 const currentImageIndex = ref(0);
 const isExpanded = ref(false);
-const images = computed(() => Array.isArray(props.image) ? props.image : [props.image]);
+
+// [FIX 3] Check an toàn cho ảnh để tránh lỗi undefined
+const images = computed(() => {
+    if (!props.image) return ['/placeholder-image.jpg']; // Ảnh mặc định nếu không có ảnh
+    return Array.isArray(props.image) ? props.image : [props.image];
+});
 
 const hasDiscount = computed(() => props.originalPrice && props.originalPrice > props.price);
 const discountPercent = computed(() => hasDiscount.value
@@ -77,10 +81,14 @@ const handleNextImage = () => {
     currentImageIndex.value = (currentImageIndex.value + 1) % images.value.length;
 };
 
+// [FIX 2] Sửa lỗi NaN đ
 const formatPrice = (amount) => {
+    if (amount === undefined || amount === null || isNaN(amount)) return '0 ₫';
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
 };
+
 const formatNumber = (num) => {
+    if (!num) return '0';
     return num >= 1000 ? `${(num / 1000).toFixed(1)}K` : num.toString();
 };
 </script>
@@ -107,14 +115,15 @@ const formatNumber = (num) => {
                 </Badge>
 
                 <template v-if="images.length > 1">
-                    <Button variant="ghost" size="sm" @click.stop="handlePrevImage"
-                        class="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 text-white hover:bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity rounded-full w-8 h-8 p-0">
+                    <button type="button" @click.stop="handlePrevImage"
+                        class="absolute flex items-center justify-center left-2 top-1/2 -translate-y-1/2 bg-black/50 text-white hover:bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity rounded-full w-8 h-8 p-0 border-0 cursor-pointer z-10">
                         <ChevronLeft class="w-4 h-4" />
-                    </Button>
-                    <Button variant="ghost" size="sm" @click.stop="handleNextImage"
-                        class="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 text-white hover:bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity rounded-full w-8 h-8 p-0">
+                    </button>
+
+                    <button type="button" @click.stop="handleNextImage"
+                        class="absolute flex items-center justify-center right-2 top-1/2 -translate-y-1/2 bg-black/50 text-white hover:bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity rounded-full w-8 h-8 p-0 border-0 cursor-pointer z-10">
                         <ChevronRight class="w-4 h-4" />
-                    </Button>
+                    </button>
                 </template>
             </div>
         </CardHeader>
@@ -131,7 +140,7 @@ const formatNumber = (num) => {
                     </p>
                     <button v-if="fullDescription && fullDescription !== description"
                         @click.stop="isExpanded = !isExpanded"
-                        class="mt-1 flex items-center text-[var(--text-xs)] font-[var(--fw-semibold)] text-[var(--color-primary)] hover:text-[var(--color-primary-hover)]">
+                        class="mt-1 flex items-center text-[var(--text-xs)] font-[var(--fw-semibold)] text-[var(--color-primary)] hover:text-[var(--color-primary-hover)] bg-transparent border-0 cursor-pointer p-0">
                         {{ isExpanded ? 'Thu gọn' : 'Xem thêm' }}
                         <ChevronUp v-if="isExpanded" class="w-3 h-3 ml-1" />
                         <ChevronDown v-else class="w-3 h-3 ml-1" />
@@ -155,19 +164,20 @@ const formatNumber = (num) => {
                     <Star v-for="i in 5" :key="i" :size="14"
                         :fill="i <= Math.round(rating) ? 'currentColor' : 'none'" />
                 </div>
-                <span class="text-[var(--text-xs)] font-[var(--fw-bold)] text-[var(--text-primary)]">{{
-                    rating.toFixed(1)
-                    }}</span>
-                <span v-if="reviewCount" class="text-[var(--text-xs)] text-[var(--text-disabled)]">({{
-                    formatNumber(reviewCount)
-                    }})</span>
+                <span class="text-[var(--text-xs)] font-[var(--fw-bold)] text-[var(--text-primary)]">
+                    {{ rating.toFixed(1) }}
+                </span>
+                <span v-if="reviewCount" class="text-[var(--text-xs)] text-[var(--text-disabled)]">
+                    ({{ formatNumber(reviewCount) }})
+                </span>
             </div>
 
             <div class="flex items-center gap-2 pt-2 border-t border-[var(--border-color)]">
                 <CustomAvatar :src="instructor.avatar" :name="instructor.name" size="sm" />
                 <div class="flex-1 min-w-0">
-                    <p class="text-[var(--text-xs)] font-[var(--fw-medium)] truncate text-[var(--text-primary)]">{{
-                        instructor.name }}</p>
+                    <p class="text-[var(--text-xs)] font-[var(--fw-medium)] truncate text-[var(--text-primary)]">
+                        {{ instructor.name }}
+                    </p>
                     <p v-if="instructor.title" class="text-[10px] text-[var(--text-secondary)] truncate">
                         {{ instructor.title }}
                     </p>

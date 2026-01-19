@@ -8,7 +8,7 @@ import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 import './assets/styles/variables.css'
 import './assets/styles/ui-utilities.css'
-import vue3GoogleLogin from 'vue3-google-login' // <--- Import này
+import vue3GoogleLogin from 'vue3-google-login' 
 
 // 2. Import tất cả Icon
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
@@ -22,9 +22,8 @@ app.use(router)
 app.use(ElementPlus)
 
 app.use(vue3GoogleLogin, {
-  clientId: '588311571316-vp04f6hlr3eeh4qqpp6tj588ca2n22r2.apps.googleusercontent.com' 
-  // Tốt nhất nên để trong import.meta.env.VITE_GOOGLE_CLIENT_ID
-})
+  clientId: import.meta.env.VITE_GOOGLE_CLIENT_ID
+});
 
 // 4. Đăng ký toàn bộ Icon (để dùng được thẻ <el-icon> khắp nơi)
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {

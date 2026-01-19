@@ -3,6 +3,8 @@ package org.example.goalinproject.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.goalinproject.user.enums.TeachingStatus;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -33,6 +35,12 @@ public class InstructorProfile {
 
     @Column(name = "phone")
     private String phone;
+
+    @Column(name = "avatar")
+    private String avatar;
+
+    @Column(name = "address")
+    private String address;
 
     /**
      * Link CV
@@ -67,4 +75,9 @@ public class InstructorProfile {
 
     @Column(name = "updated_at", insertable = false, updatable = false) // DB tự sinh
     private LocalDateTime updatedAt;
+    /**
+     * Certificates của giảng viên
+     */
+    @Column(name = "certificates", columnDefinition = "TEXT")
+    private String certificates;
 }
