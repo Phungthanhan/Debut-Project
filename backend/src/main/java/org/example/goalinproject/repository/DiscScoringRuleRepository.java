@@ -9,4 +9,6 @@ import java.util.List;
 @Repository
 public interface DiscScoringRuleRepository extends JpaRepository<DiscScoringRule, Long> {
     List<DiscScoringRule> findAllByDiscTestId(Long discTestId);
+
+    List<DiscScoringRule> findAllByDiscTestIdAndIsActiveTrue(Long discTestId);
 }

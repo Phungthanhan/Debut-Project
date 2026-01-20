@@ -14,6 +14,11 @@ public enum ErrorCode {
     PASSWORD_EXISTED(1006, "Mật khẩu mới không được trùng với mật khẩu cũ", HttpStatus.BAD_REQUEST),
     DISC_TEST_EXISTED(1007, "Mã bài test đã tồn tại", HttpStatus.BAD_REQUEST), // Thêm dòng này
     DISC_TEST_NOT_FOUND(1008, "Bài test không tồn tại", HttpStatus.NOT_FOUND),
+    DISC_QUESTION_NOT_FOUND(1009, "Câu hỏi không tồn tại", HttpStatus.NOT_FOUND),
+    INVALID_DISC_STRUCTURE(1010, "Cấu trúc bài test không đúng", HttpStatus.BAD_REQUEST),
+    DISC_OPTION_LIMIT_EXCEEDED(1011, "Câu hỏi đã có đủ 4 đáp án (DISC), không thể thêm nữa", HttpStatus.BAD_REQUEST),
+    DISC_FACTOR_DUPLICATED(1012, "Nhóm tính cách này đã tồn tại trong câu hỏi", HttpStatus.BAD_REQUEST),
+    DISC_OPTION_NOT_FOUND(1013, "Lựa chọn (Option) không tồn tại", HttpStatus.NOT_FOUND),
     ;
 
     private int code;

@@ -1,5 +1,5 @@
 package org.example.goalinproject.disc.enums;
 
 public enum DiscQuestionStatus {
-    draft, active, disable
+    draft, active, disabled
 }
