@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  postgres:
+    # Cập nhật lên bản 18 (bản alpine cho nhẹ, khoảng 200MB)
+    image: postgres:18-alpine 
+    container_name: goalin_postgres_container
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 123456
+      POSTGRES_DB: goalin_db
+    ports:
+      - "5432:5432"
+    volumes:
+      # Nhớ thêm dòng này vào .gitignore nhé!
+      - ./postgres-data:/var/lib/postgresql/data
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: goalin_pgadmin_container
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@goalin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
