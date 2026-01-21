@@ -2,17 +2,19 @@ package org.example.goalinproject.admin.dto.request;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class CreateOfficeAdminRequest {
-    // Đã bỏ fullName và phone vì trong Entity User không có 2 cột này
-
-    @NotBlank(message = "EMAIL_REQUIRED")
-    @Email(message = "EMAIL_INVALID")
+    @NotBlank(message = "Email không được để trống")
+    @Email(message = "Email không đúng định dạng")
     private String email;
 
-    private String status; // Mặc định ACTIVE nếu null
-
-    private Boolean sendInviteEmail; // true/false
+    private String status;
 }

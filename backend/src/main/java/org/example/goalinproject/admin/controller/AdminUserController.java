@@ -9,35 +9,31 @@ import org.example.goalinproject.admin.dto.request.UpdateUserStatusRequest;
 import org.example.goalinproject.admin.dto.response.*;
 import org.example.goalinproject.admin.service.AuditService;
 import org.example.goalinproject.common.response.ApiResponse;
-import org.example.goalinproject.user.dto.response.UserResponse;
 import org.example.goalinproject.user.service.UserService;
-// Removed unused import: UserServiceImpl
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/admin") // URL: /admin/users
+@RequestMapping("/admin")
 @RequiredArgsConstructor
 public class AdminUserController {
-
+    @Autowired
     private final UserService userService;
+    @Autowired
     private final AuditService auditService;
 
-    // ================== 1. USER MANAGEMENT (/admin/users) ==================
-
-    @GetMapping("/users/me")
-    public ApiResponse<UserResponse> getMyInfo() {
-        return ApiResponse.<UserResponse>builder()
-                .code(1000)
-                .result(userService.getMyInfo())
+    @GetMapping("/users")
+    public ApiResponse<List<UserDetailResponse>> getAllUsers() {
+        return ApiResponse.<List<UserDetailResponse>>builder()
+                .result(userService.getAllUsers())
                 .build();
     }
 
     @GetMapping("/users/{id}")
-    @PreAuthorize("hasAnyAuthority('SUPER_ADMIN', 'OFFICE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN', 'ROLE_OFFICE_ADMIN')")
     public ApiResponse<UserDetailResponse> getUserDetail(@PathVariable Long id) {
         return ApiResponse.<UserDetailResponse>builder()
                 .code(1000)
@@ -46,10 +42,10 @@ public class AdminUserController {
     }
 
     @PatchMapping("/users/{id}/status")
-    @PreAuthorize("hasAnyAuthority('SUPER_ADMIN', 'OFFICE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN', 'ROLE_OFFICE_ADMIN')")
     public ApiResponse<UpdateUserStatusResponse> updateUserStatus(
             @PathVariable Long id,
-            @RequestBody UpdateUserStatusRequest request
+            @RequestBody @Valid UpdateUserStatusRequest request
     ) {
         return ApiResponse.<UpdateUserStatusResponse>builder()
                 .code(1000)
@@ -59,7 +55,7 @@ public class AdminUserController {
     }
 
     @PutMapping("/users/{id}/roles")
-    @PreAuthorize("hasAnyAuthority('SUPER_ADMIN')") // Chỉ Super Admin mới được gán quyền
+    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN')")
     public ApiResponse<AssignRoleResponse> assignUserRole(
             @PathVariable Long id,
             @RequestBody @Valid AssignRoleRequest request
@@ -72,19 +68,21 @@ public class AdminUserController {
     }
 
     @GetMapping("/users/{id}/audit-logs")
-    @PreAuthorize("hasAnyAuthority('SUPER_ADMIN', 'OFFICE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN', 'ROLE_OFFICE_ADMIN')")
     public ApiResponse<List<AuditLogResponse>> getUserRoleAuditLogs(
             @PathVariable Long id,
             @RequestParam(value = "entity", defaultValue = "user_role") String entity
     ) {
         return ApiResponse.<List<AuditLogResponse>>builder()
                 .code(1000)
-                .result(auditService.getUserRoleAuditLogs(id, entity))
+                .result(auditService.getLogsByEntityAndId(entity, id.toString()))
                 .build();
     }
 
-    @GetMapping("/users/roles")
-    @PreAuthorize("hasAnyAuthority('SUPER_ADMIN', 'OFFICE_ADMIN')")
+    // ================== 2. ROLE MANAGEMENT ==================
+
+    @GetMapping("/roles")
+    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN', 'ROLE_OFFICE_ADMIN')")
     public ApiResponse<List<RoleResponse>> getAllRoles(
             @RequestParam(required = false, defaultValue = "false") Boolean includePermissions,
             @RequestParam(required = false) String status
@@ -95,10 +93,10 @@ public class AdminUserController {
                 .build();
     }
 
-    // ================== 2. OFFICE ADMIN MANAGEMENT (/admin/admins) ==================
+    // ================== 3. OFFICE ADMIN MANAGEMENT ==================
 
     @PostMapping("/admins")
-    @PreAuthorize("hasAnyAuthority('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN')")
     public ApiResponse<CreateOfficeAdminResponse> createOfficeAdmin(@RequestBody @Valid CreateOfficeAdminRequest request) {
         return ApiResponse.<CreateOfficeAdminResponse>builder()
                 .code(1000)
@@ -107,8 +105,8 @@ public class AdminUserController {
                 .build();
     }
 
-    @DeleteMapping("/admins/{id}/revoke")
-    @PreAuthorize("hasAnyAuthority('SUPER_ADMIN')")
+    @PatchMapping("/admins/{id}/revoke")
+    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN')")
     public ApiResponse<RevokeAdminRoleResponse> revokeOfficeAdmin(@PathVariable Long id) {
         return ApiResponse.<RevokeAdminRoleResponse>builder()
                 .code(1000)

@@ -25,7 +25,6 @@ public class PublicInvitationController {
                     "valid", true
             ));
         } catch (Exception e) {
-            // [THÊM DÒNG NÀY] Để in lỗi chi tiết ra cửa sổ Run của IntelliJ
             e.printStackTrace();
             System.out.println(">>> LỖI VALIDATE: " + e.getMessage());
 

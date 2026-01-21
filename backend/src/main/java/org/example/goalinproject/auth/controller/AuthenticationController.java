@@ -11,10 +11,13 @@ import org.example.goalinproject.user.dto.response.UserResponse;
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.user.dto.request.RegisterInstructorRequest;
 import org.example.goalinproject.user.dto.request.RegisterStudentRequest;
+import org.example.goalinproject.user.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -22,8 +25,17 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AuthenticationController {
     @Autowired
+    private final UserService userService;
+    @Autowired
     private final AuthenticationService authenticationService;
-
+    @GetMapping("/me/authorities")
+    public ApiResponse<Object> getMyAuthorities() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        return ApiResponse.builder()
+                .code(1000)
+                .result(authentication.getAuthorities())
+                .build();
+    }
     @PostMapping("/social-login")
     public ApiResponse<LoginResponse> socialLogin(@RequestBody SocialLoginRequest request) {
         return ApiResponse.<LoginResponse>builder()
@@ -117,6 +129,13 @@ public class AuthenticationController {
                         "requireSpecialChar", true,
                         "requireDigit", true
                 ))
+                .build();
+    }
+    @GetMapping("/me/permissions")
+    public ApiResponse<List<String>> getMyPermissions() {
+        return ApiResponse.<List<String>>builder()
+                .code(1000)
+                .result(userService.getMyPermissions())
                 .build();
     }
 }

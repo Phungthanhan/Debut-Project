@@ -19,8 +19,6 @@ public class AdminInvitationController {
     private InvitationService invitationService;
     @Autowired
     private UserInvitationRepository invitationRepository;
-
-    // Lấy danh sách (Bạn tự implement phần get list nhé, dùng JPA findAll đơn giản)
     @GetMapping
     public ResponseEntity<?> getAll() {
         List<UserInvitation> list = invitationRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"));
@@ -32,7 +30,7 @@ public class AdminInvitationController {
 
     @PostMapping
     public ResponseEntity<?> create(@RequestBody InvitationCreateRequest request) {
-        Long currentUserId = 1L; // Mock ID
+        Long currentUserId = 1L;
         return ResponseEntity.ok(invitationService.createInvitation(request, currentUserId));
     }
 

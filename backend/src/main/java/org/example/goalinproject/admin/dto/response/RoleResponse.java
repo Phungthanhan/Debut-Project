@@ -11,13 +11,8 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class RoleResponse {
-    private Long roleId;
-
-    // Phải là 'roleCode' để khớp với .roleCode(...) trong Service
-    private String roleCode;
-
-    // Phải là 'roleName' để khớp với .roleName(...) trong Service
-    private String roleName;
-
+    private Long roleId;        // Optional: Có thể null nếu không cần
+    private String roleCode;    // VD: SUPER_ADMIN (Mapping từ entity.name)
+    private String roleName;    // VD: Quản trị viên cấp cao (Mapping từ entity.description)
     private List<PermissionResponse> permissions;
 }

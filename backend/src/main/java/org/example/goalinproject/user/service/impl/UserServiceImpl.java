@@ -5,16 +5,18 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.admin.dto.request.AssignRoleRequest;
 import org.example.goalinproject.admin.dto.request.CreateOfficeAdminRequest;
 import org.example.goalinproject.admin.dto.request.UpdateUserStatusRequest;
-import org.example.goalinproject.admin.dto.response.*; // Import RoleResponse, PermissionResponse
+import org.example.goalinproject.admin.dto.response.*;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
 
+import org.example.goalinproject.email.service.EmailService;
 import org.example.goalinproject.entity.*;
 
 import org.example.goalinproject.repository.*;
 import org.example.goalinproject.user.dto.response.UserResponse;
 import org.example.goalinproject.user.enums.UserStatus;
 import org.example.goalinproject.user.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,48 +27,70 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.Map; // Import thêm Map
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class UserServiceImpl implements UserService {
-
     private final UserRepository userRepository;
     private final StudentProfileRepository studentProfileRepository;
     private final InstructorProfileRepository instructorProfileRepository;
     private final InstructorApplicationRepository instructorApplicationRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EmailService emailService;
+    private final AuditLogRepository auditLogRepository;
 
     // ========================================================================
     // 1. SELF SERVICE (USER TỰ THAO TÁC)
     // ========================================================================
+    @Override
+    public List<String> getMyPermissions() {
+        var context = SecurityContextHolder.getContext();
+        String email = context.getAuthentication().getName();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        return user.getRoles().stream()
+                .map(role -> role.getName())
+                .collect(Collectors.toList());
+    }
 
     @Override
     public UserResponse getMyInfo(User user) {
-        // Hàm này nếu chưa dùng thì có thể return null hoặc implement giống hàm dưới
         return null;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UserDetailResponse> getAllUsers() {
+        List<User> users = userRepository.findAll();
+        return users.stream().map(user -> UserDetailResponse.builder()
+                .userId(user.getId())
+                .email(user.getEmail())
+                .status(user.getStatus() != null ? user.getStatus().name() : "UNKNOWN")
+                .roles(user.getRoles().stream().map(Role::getName).collect(Collectors.toList()))
+                .createdAt(user.getCreatedAt())
+                .lastLoginAt(user.getLastLoginAt())
+                .build()
+        ).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     @Override
     public UserResponse getMyInfo() {
-        // 1. Lấy email từ SecurityContext (User đang đăng nhập)
         var context = SecurityContextHolder.getContext();
         String email = context.getAuthentication().getName();
 
-        // Debug log
-        // log.info(">>> Email from Token: {}", email);
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
-        // 3. Khởi tạo Response cơ bản
         var response = UserResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
-                .fullName(null) // Mặc định null, sẽ điền sau
+                .fullName(null)
                 .status(user.getStatus().name())
                 .roles(user.getRoles().stream()
                         .map(Role::getName)
@@ -74,7 +98,6 @@ public class UserServiceImpl implements UserService {
                 .authProvider((user.getPassword() == null || user.getPassword().isEmpty()) ? "GOOGLE" : "LOCAL")
                 .build();
 
-        // 4. Kiểm tra Role để lấy thông tin chi tiết (Profile)
         Set<String> roles = response.getRoles();
 
         if (roles.contains("STUDENT")) {
@@ -83,7 +106,6 @@ public class UserServiceImpl implements UserService {
             handleInstructorProfile(user, response);
         }
 
-        // Fallback: Nếu không tìm thấy profile thì set tên mặc định
         if (response.getFullName() == null) {
             String defaultName = email.split("@")[0];
             response.setFullName(defaultName);
@@ -105,7 +127,7 @@ public class UserServiceImpl implements UserService {
         return UserDetailResponse.builder()
                 .userId(user.getId())
                 .email(user.getEmail())
-                .fullName(null) // Có thể cải thiện lấy từ profile nếu cần
+                .fullName(null)
                 .status(user.getStatus() != null ? user.getStatus().name() : "UNKNOWN")
                 .createdAt(user.getCreatedAt())
                 .lastLoginAt(user.getLastLoginAt())
@@ -128,12 +150,11 @@ public class UserServiceImpl implements UserService {
         UserStatus status = UserStatus.active;
         if (request.getStatus() != null && !request.getStatus().isEmpty()) {
             try {
-                status = UserStatus.valueOf(request.getStatus().toUpperCase());
+                status = UserStatus.valueOf(request.getStatus().toLowerCase());
             } catch (IllegalArgumentException e) {
                 throw new AppException(ErrorCode.STATUS_INVALID);
             }
         }
-
         String randomPassword = java.util.UUID.randomUUID().toString().substring(0, 8);
 
         User newUser = new User();
@@ -147,15 +168,51 @@ public class UserServiceImpl implements UserService {
         newUser.setRoles(roles);
 
         userRepository.save(newUser);
-
-        // TODO: Gửi email chứa password cho user thay vì in ra console
-        System.out.println(">>> MẬT KHẨU ADMIN MỚI (" + newUser.getEmail() + "): " + randomPassword);
+        emailService.sendNewAdminPassword(newUser.getEmail(), randomPassword);
 
         return CreateOfficeAdminResponse.builder()
                 .userId(newUser.getId())
                 .email(newUser.getEmail())
                 .role("OFFICE_ADMIN")
                 .status(newUser.getStatus().name())
+                .build();
+    }
+
+    @Transactional
+    @Override
+    public RevokeAdminRoleResponse revokeOfficeAdmin(Long userId) {
+        User targetUser = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        boolean isSuperAdmin = targetUser.getRoles().stream()
+                .anyMatch(role -> role.getName().equals("SUPER_ADMIN"));
+
+        if (isSuperAdmin) {
+            throw new AppException(ErrorCode.SUPER_ADMIN_IMMUTABLE);
+        }
+        Role officeAdminRole = roleRepository.findByName("OFFICE_ADMIN")
+                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
+
+        if (!targetUser.getRoles().contains(officeAdminRole)) {
+            throw new AppException(ErrorCode.NOT_AN_ADMIN);
+        }
+
+        Role userRole = roleRepository.findByName("USER")
+                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
+        targetUser.getRoles().remove(officeAdminRole);
+        targetUser.getRoles().add(userRole);
+
+        userRepository.save(targetUser);
+
+        String currentRoleNames = targetUser.getRoles().stream()
+                .map(Role::getName)
+                .collect(Collectors.joining(", "));
+
+        return RevokeAdminRoleResponse.builder()
+                .userId(targetUser.getId())
+                .previousRole("OFFICE_ADMIN")
+                .currentRole(currentRoleNames)
+                .revokedAt(LocalDateTime.now())
                 .build();
     }
 
@@ -171,7 +228,7 @@ public class UserServiceImpl implements UserService {
 
         UserStatus newStatus;
         try {
-            newStatus = UserStatus.valueOf(request.getStatus().toUpperCase());
+            newStatus = UserStatus.valueOf(request.getStatus().toLowerCase());
         } catch (IllegalArgumentException e) {
             throw new AppException(ErrorCode.STATUS_INVALID);
         }
@@ -194,6 +251,8 @@ public class UserServiceImpl implements UserService {
         targetUser.setStatus(newStatus);
         targetUser.setUpdatedAt(LocalDateTime.now());
         userRepository.save(targetUser);
+        saveAuditLog(currentAdmin, "UPDATE_STATUS", targetUser.getId().toString(),
+                "Changed status from " + oldStatus + " to " + newStatus);
 
         return UpdateUserStatusResponse.builder()
                 .userId(targetUser.getId())
@@ -216,7 +275,10 @@ public class UserServiceImpl implements UserService {
 
         Role newRole = roleRepository.findByName(request.getRoleCode().toUpperCase())
                 .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_EXISTED));
-
+        if (newRole.getName().equals("SUPER_ADMIN") || newRole.getName().equals("OFFICE_ADMIN")) {
+            // Bạn có thể dùng ErrorCode.PERMISSION_DENIED hoặc tạo mới ErrorCode.ACTION_NOT_ALLOWED
+            throw new AppException(ErrorCode.PERMISSION_DENIED);
+        }
         if (targetUser.getId().equals(currentAdmin.getId())) {
             throw new AppException(ErrorCode.SELF_ACTION_NOT_ALLOWED);
         }
@@ -247,6 +309,9 @@ public class UserServiceImpl implements UserService {
 
         userRepository.save(targetUser);
 
+        saveAuditLog(currentAdmin, "ASSIGN_ROLE", targetUser.getId().toString(),
+                "Changed role from " + previousRoleStr + " to " + newRole.getName());
+
         return AssignRoleResponse.builder()
                 .userId(targetUser.getId())
                 .previousRole(previousRoleStr)
@@ -255,40 +320,6 @@ public class UserServiceImpl implements UserService {
                 .updatedAt(LocalDateTime.now())
                 .build();
     }
-
-    @Transactional
-    @Override
-    public RevokeAdminRoleResponse revokeOfficeAdmin(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-
-        Role officeAdminRole = roleRepository.findByName("OFFICE_ADMIN")
-                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
-
-        Role userRole = roleRepository.findByName("USER")
-                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
-
-        if (!user.getRoles().contains(officeAdminRole)) {
-            throw new AppException(ErrorCode.NOT_AN_ADMIN);
-        }
-
-        user.getRoles().remove(officeAdminRole);
-        user.getRoles().add(userRole);
-
-        userRepository.save(user);
-
-        String currentRoleNames = user.getRoles().stream()
-                .map(Role::getName)
-                .collect(Collectors.joining(", "));
-
-        return RevokeAdminRoleResponse.builder()
-                .userId(user.getId())
-                .previousRole("OFFICE_ADMIN")
-                .currentRole(currentRoleNames)
-                .revokedAt(LocalDateTime.now())
-                .build();
-    }
-
     // ========================================================================
     // 3. ROLE MANAGEMENT (ĐÃ SỬA VÀ KIỂM TRA)
     // ========================================================================
@@ -304,7 +335,6 @@ public class UserServiceImpl implements UserService {
             if (Boolean.TRUE.equals(includePermissions)) {
                 permissionResponses = role.getPermissions().stream()
                         .map(perm -> PermissionResponse.builder()
-                                // ✅ SỬA 1: Map từ Entity.name (VD: USER_CREATE) -> DTO.code
                                 .code(perm.getName())
                                 .description(perm.getDescription())
                                 .build())
@@ -312,12 +342,8 @@ public class UserServiceImpl implements UserService {
             }
 
             return RoleResponse.builder()
-                    // ✅ SỬA 2: Map từ Entity.name (VD: ADMIN) -> DTO.roleCode (theo code cũ của bạn)
                     .roleCode(role.getName())
-                    // Map từ Entity.description (VD: Quản trị viên) -> DTO.roleName
                     .roleName(role.getDescription())
-                    // Nếu DTO RoleResponse có trường roleId thì bỏ comment dòng dưới
-                    // .roleId(role.getId())
                     .permissions(permissionResponses)
                     .build();
         }).collect(Collectors.toList());
@@ -331,7 +357,6 @@ public class UserServiceImpl implements UserService {
         studentProfileRepository.findByUserId(user.getId())
                 .ifPresent(profile -> {
                     response.setFullName(profile.getFullName());
-                    // Fix: Dùng Map thay vì Object nặc danh để tránh lỗi serialization
                     response.setProfile(Map.of("phone", profile.getPhone()));
                 });
     }
@@ -344,5 +369,23 @@ public class UserServiceImpl implements UserService {
                 .ifPresent(application ->
                         response.setApplicationStatus(String.valueOf(application.getStatus()))
                 );
+    }
+
+    private void saveAuditLog(User admin, String action, String targetEntityId, String details) {
+        try {
+            AuditLog auditLog = new AuditLog();
+            auditLog.setAction(action);
+            auditLog.setEntityType("user_role");
+            auditLog.setEntityId(Long.valueOf(targetEntityId));
+
+            auditLog.setPerformedBy(admin.getId());
+            auditLog.setPerformedByEmail(admin.getEmail());
+            auditLog.setDetails(details);
+            auditLog.setCreatedAt(LocalDateTime.now());
+
+            auditLogRepository.save(auditLog);
+        } catch (Exception e) {
+            log.error("Failed to save audit log: " + e.getMessage());
+        }
     }
 }

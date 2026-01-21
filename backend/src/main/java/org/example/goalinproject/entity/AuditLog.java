@@ -48,5 +48,12 @@ public class AuditLog {
 
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
+
+    private Long performedBy;
+
+    private String performedByEmail;
+
+    private String details;
+
 }
 

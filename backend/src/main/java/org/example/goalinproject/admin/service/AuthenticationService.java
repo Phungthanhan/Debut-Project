@@ -69,7 +69,6 @@ public class AuthenticationService {
     @Value("${jwt.refresh-token-valid-duration}")
     protected long REFRESH_TOKEN_VALIDITY; // ví dụ: 604800 giây
 
-    // URL để verify token của Google
     private static final String GOOGLE_USER_INFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo?access_token=";
 
     @Transactional
@@ -81,7 +80,6 @@ public class AuthenticationService {
         String email = (String) googleUserInfo.get("email");
         String providerId = (String) googleUserInfo.get("sub");
         String name = (String) googleUserInfo.get("name");
-        // String picture = (String) googleUserInfo.get("picture"); // Dùng nếu muốn lưu avatar
 
         if (email == null) {
             throw new RuntimeException("Token không hợp lệ hoặc không có quyền truy cập email");
@@ -92,19 +90,13 @@ public class AuthenticationService {
 
         User user;
         if (socialAccountOpt.isPresent()) {
-            // CASE 1: Đã từng đăng nhập Google -> Lấy user ra
             user = socialAccountOpt.get().getUser();
         } else {
-            // CASE 2: Chưa có Social Account -> Kiểm tra xem email có trong bảng User chưa
             Optional<User> userOpt = userRepository.findByEmail(email);
 
             if (userOpt.isPresent()) {
-                // Email đã tồn tại (do đăng ký thủ công từ trước) -> Chỉ cần Link tài khoản
                 user = userOpt.get();
             } else {
-                // CASE 3: User mới hoàn toàn -> Tạo User + Role + Profile
-
-                // A. Xác định Role (Mặc định là STUDENT nếu không gửi lên)
                 String roleName = request.getRole() != null ? request.getRole().toUpperCase() : "STUDENT";
 
                 Role userRole = roleRepository.findByName(roleName)

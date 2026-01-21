@@ -1,229 +1,109 @@
-import { defineStore } from 'pinia';
-import request from '@/modules/auth/utils/request';
-import { useAppStore } from '@/stores/app.store';
+import { defineStore } from "pinia";
+import request from "@/shared/services/request"; // Hoặc đường dẫn request của bạn
+import type { ApiResponse } from "@/modules/auth/stores/auth.store";
 
-// --- 1. DEFINITIONS (INTERFACES) ---
-
-// Khớp với Java: UserDetailResponse
-export interface UserDetail {
-  userId: number;
-  email: string;
-  fullName?: string;
-  status: 'active' | 'inactive' | 'banned' | 'pending' | string;
-  roles: string[];
-  createdAt: string;
-  lastLoginAt: string;
-}
-
-// Khớp với Java: RoleResponse
-export interface RoleResponse {
-  roleCode: string; // VD: SUPER_ADMIN
-  roleName: string; // VD: Quản trị viên cấp cao
-  permissions?: {
-      code: string;
-      description: string;
-  }[];
-}
-
-// Khớp với Java: AuditLogResponse
-export interface AuditLog {
-  id: number;
-  action: string;
-  entityName: string;
-  entityId: string;
-  details: string;
-  modifiedBy: string;
-  timestamp: string;
-}
-
-// Cấu trúc response trả về từ backend
-interface ApiResponse<T> {
-  code: number;
-  message: string;
-  result: T;
-}
-
-// --- 2. STORE IMPLEMENTATION ---
-
-export const useAdminStore = defineStore('admin', {
+export const useAdminStore = defineStore("admin", {
   state: () => ({
-    roles: [] as RoleResponse[],           // Danh sách Role để hiển thị trong Select box
-    currentUserDetail: null as UserDetail | null, // User đang được xem chi tiết
-    auditLogs: [] as AuditLog[],           // Lịch sử thay đổi của User đang xem
-    isLoading: false,                      // Loading cục bộ (cho các vùng nhỏ)
+    users: [] as any[], // Thêm state users
+    userDetail: null as any,
+    auditLogs: [] as any[],
+    roles: [] as any[],
+    isLoading: false,
   }),
 
   actions: {
-    // ----------------------------------------------------------------
-    // 1. XEM CHI TIẾT USER
-    // ----------------------------------------------------------------
-    async fetchUserDetail(userId: number) {
-      const appStore = useAppStore();
+    // 1. Lấy danh sách Users (BỔ SUNG)
+    async fetchUsers() {
       this.isLoading = true;
-
       try {
-        const res = await request.get<any, ApiResponse<UserDetail>>(`/admin/users/${userId}`);
-        
+        const res = await request.get<any, ApiResponse<any[]>>("/admin/users");
         if (res.code === 1000) {
-          this.currentUserDetail = res.result;
+          this.users = res.result;
         }
-      } catch (err: any) {
-        console.error("Fetch User Detail Error:", err);
-        appStore.notifyError(err.response?.data?.message || 'Không thể tải thông tin user.');
+      } catch (error) {
+        console.error("Lỗi lấy danh sách user:", error);
       } finally {
         this.isLoading = false;
       }
     },
 
-    // ----------------------------------------------------------------
-    // 2. CẬP NHẬT TRẠNG THÁI (KHÓA/MỞ)
-    // ----------------------------------------------------------------
-    async updateUserStatus(userId: number, status: string) {
-      const appStore = useAppStore();
-      appStore.startLoading(); // Loading toàn màn hình
-
+    // 2. Lấy chi tiết User
+    async fetchUserDetail(id: number) {
+      this.isLoading = true;
       try {
-        const res = await request.patch<any, ApiResponse<any>>(`/admin/users/${userId}/status`, { status });
-        
+        const res = await request.get<any, ApiResponse<any>>(`/admin/users/${id}`);
         if (res.code === 1000) {
-          appStore.notifySuccess('Cập nhật trạng thái thành công!');
-          
-          // Cập nhật ngay vào state để UI đổi màu (không cần load lại trang)
-          if (this.currentUserDetail) {
-            this.currentUserDetail.status = res.result.newStatus;
-          }
-          
-          // Ghi thêm log mới vào danh sách log hiện tại (Optional)
-          this.fetchAuditLogs(userId);
+          this.userDetail = res.result;
         }
-      } catch (err: any) {
-        console.error("Update Status Error:", err);
-        appStore.notifyError(err.response?.data?.message || 'Lỗi cập nhật trạng thái.');
+      } catch (error) {
+        console.error("Lỗi lấy chi tiết user:", error);
       } finally {
-        appStore.stopLoading();
+        this.isLoading = false;
       }
     },
 
-    // ----------------------------------------------------------------
-    // 3. GÁN QUYỀN (ASSIGN ROLE)
-    // ----------------------------------------------------------------
-    async assignRole(userId: number, roleCode: string) {
-      const appStore = useAppStore();
-      if (!roleCode) {
-        appStore.notifyError('Vui lòng chọn quyền cần gán.');
-        return;
-      }
-
-      appStore.startLoading();
-
-      try {
-        const res = await request.put<any, ApiResponse<any>>(`/admin/users/${userId}/roles`, { roleCode });
-
-        if (res.code === 1000) {
-          appStore.notifySuccess('Phân quyền thành công!');
-          
-          // Refresh lại thông tin User và Log để thấy sự thay đổi
-          await Promise.all([
-            this.fetchUserDetail(userId),
-            this.fetchAuditLogs(userId)
-          ]);
-        }
-      } catch (err: any) {
-        console.error("Assign Role Error:", err);
-        appStore.notifyError(err.response?.data?.message || 'Lỗi phân quyền.');
-      } finally {
-        appStore.stopLoading();
-      }
-    },
-
-    // ----------------------------------------------------------------
-    // 4. LẤY LỊCH SỬ LOG (AUDIT LOGS)
-    // ----------------------------------------------------------------
+    // 3. Lấy Audit Logs (ĐÃ SỬA URL)
     async fetchAuditLogs(userId: number) {
+      this.isLoading = true;
       try {
-        const res = await request.get<any, ApiResponse<AuditLog[]>>(`/admin/users/${userId}/audit-logs`, {
-          params: { entity: 'user_role' }
-        });
+        // ✅ FIX: Bỏ /api/v1 dư thừa, dùng đúng endpoint BE
+        const res = await request.get<any, ApiResponse<any>>(
+          `/admin/users/${userId}/audit-logs`
+        );
 
         if (res.code === 1000) {
           this.auditLogs = res.result;
         }
-      } catch (err) {
-        console.error("Fetch Audit Logs Error:", err);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        this.isLoading = false;
       }
     },
 
-    // ----------------------------------------------------------------
-    // 5. LẤY DANH SÁCH ROLE (CHO DROPDOWN)
-    // ----------------------------------------------------------------
+    // 4. Khóa/Mở User (Status)
+    async updateUserStatus(id: number, status: "active" | "suspended") {
+      await request.patch<any, ApiResponse<any>>(`/admin/users/${id}/status`, {
+        status, // Gửi 'active' hoặc 'suspended' (chữ thường)
+      });
+      await this.fetchUserDetail(id); // Reload lại để thấy thay đổi
+      // Lưu lại log ngay (nếu muốn reload log luôn)
+      await this.fetchAuditLogs(id);
+    },
+
+    // 5. Lấy danh sách Roles
     async fetchRoles() {
-      // Chỉ gọi nếu list đang rỗng để đỡ tốn API
-      if (this.roles.length > 0) return; 
-
-      try {
-        const res = await request.get<any, ApiResponse<RoleResponse[]>>('/admin/users/roles', {
-            params: { includePermissions: false } // Chỉ cần tên Role, ko cần permission chi tiết
-        });
-
-        if (res.code === 1000) {
-          this.roles = res.result;
-        }
-      } catch (err) {
-        console.error("Fetch Roles Error:", err);
+      const res = await request.get<any, ApiResponse<any[]>>("/admin/roles");
+      if (res.code === 1000) {
+        this.roles = res.result;
       }
     },
 
-    // ----------------------------------------------------------------
-    // 6. TẠO OFFICE ADMIN
-    // ----------------------------------------------------------------
+    // 6. Gán Role
+    async assignRole(id: number, roleCode: string) {
+      await request.put<any, ApiResponse<any>>(`/admin/users/${id}/roles`, {
+        roleCode,
+      });
+      // Reload cả thông tin user lẫn log
+      await Promise.all([
+        this.fetchUserDetail(id),
+        this.fetchAuditLogs(id),
+      ]);
+      // Reload cả danh sách user tổng bên ngoài nếu cần
+      await this.fetchUsers();
+    },
+
+    // 7. Tạo Office Admin
     async createOfficeAdmin(email: string) {
-      const appStore = useAppStore();
-      appStore.startLoading();
-
-      try {
-        const res = await request.post<any, ApiResponse<any>>('/admin/admins', { 
-            email, 
-            status: 'ACTIVE' 
-        });
-
-        if (res.code === 1000) {
-          appStore.notifySuccess('Tạo Office Admin thành công!');
-          appStore.notifyImportant('Chú ý', 'Mật khẩu đã được gửi về Console của Server (Backend Log).');
-        }
-      } catch (err: any) {
-        console.error("Create Admin Error:", err);
-        appStore.notifyError(err.response?.data?.message || 'Lỗi tạo admin.');
-      } finally {
-        appStore.stopLoading();
-      }
+      return await request.post<any, ApiResponse<any>>("/admin/admins", {
+        email,
+        status: "active" // Mặc định active chữ thường
+      });
     },
 
-    // ----------------------------------------------------------------
-    // 7. THU HỒI QUYỀN ADMIN
-    // ----------------------------------------------------------------
-    async revokeOfficeAdmin(userId: number) {
-      const appStore = useAppStore();
-      
-      if (!confirm("Bạn có chắc chắn muốn thu hồi quyền Admin của người này? Họ sẽ trở thành USER thường.")) {
-          return;
-      }
-
-      appStore.startLoading();
-
-      try {
-        const res = await request.delete<any, ApiResponse<any>>(`/admin/admins/${userId}/revoke`);
-
-        if (res.code === 1000) {
-          appStore.notifySuccess('Đã thu hồi quyền Admin.');
-          // Refresh lại trang chi tiết user hiện tại
-          await this.fetchUserDetail(userId);
-        }
-      } catch (err: any) {
-        console.error("Revoke Admin Error:", err);
-        appStore.notifyError(err.response?.data?.message || 'Lỗi thu hồi quyền.');
-      } finally {
-        appStore.stopLoading();
-      }
+    // 8. Thu hồi quyền Admin
+    async revokeAdmin(id: number) {
+      await request.patch<any, ApiResponse<any>>(`/admin/admins/${id}/revoke`);
     }
-  }
+  },
 });
