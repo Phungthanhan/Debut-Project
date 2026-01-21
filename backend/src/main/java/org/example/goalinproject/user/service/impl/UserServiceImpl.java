@@ -2,20 +2,30 @@ package org.example.goalinproject.user.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.admin.dto.request.AssignRoleRequest;
+import org.example.goalinproject.admin.dto.request.CreateOfficeAdminRequest;
+import org.example.goalinproject.admin.dto.request.UpdateUserStatusRequest;
+import org.example.goalinproject.admin.dto.response.*; // Import RoleResponse, PermissionResponse
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
+
 import org.example.goalinproject.entity.*;
-import org.example.goalinproject.repository.InstructorApplicationRepository;
-import org.example.goalinproject.repository.InstructorProfileRepository;
-import org.example.goalinproject.repository.StudentProfileRepository;
-import org.example.goalinproject.repository.UserRepository;
+
+import org.example.goalinproject.repository.*;
 import org.example.goalinproject.user.dto.response.UserResponse;
+import org.example.goalinproject.user.enums.UserStatus;
 import org.example.goalinproject.user.service.UserService;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.Map; // Import thêm Map
 
 @Service
 @RequiredArgsConstructor
@@ -26,14 +36,37 @@ public class UserServiceImpl implements UserService {
     private final StudentProfileRepository studentProfileRepository;
     private final InstructorProfileRepository instructorProfileRepository;
     private final InstructorApplicationRepository instructorApplicationRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    // ========================================================================
+    // 1. SELF SERVICE (USER TỰ THAO TÁC)
+    // ========================================================================
 
     @Override
     public UserResponse getMyInfo(User user) {
+        // Hàm này nếu chưa dùng thì có thể return null hoặc implement giống hàm dưới
+        return null;
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public UserResponse getMyInfo() {
+        // 1. Lấy email từ SecurityContext (User đang đăng nhập)
+        var context = SecurityContextHolder.getContext();
+        String email = context.getAuthentication().getName();
+
+        // Debug log
+        // log.info(">>> Email from Token: {}", email);
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
         // 3. Khởi tạo Response cơ bản
         var response = UserResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
+                .fullName(null) // Mặc định null, sẽ điền sau
                 .status(user.getStatus().name())
                 .roles(user.getRoles().stream()
                         .map(Role::getName)
@@ -46,35 +79,263 @@ public class UserServiceImpl implements UserService {
 
         if (roles.contains("STUDENT")) {
             handleStudentProfile(user, response);
-        }
-        else if (roles.contains("INSTRUCTOR")) {
+        } else if (roles.contains("INSTRUCTOR")) {
             handleInstructorProfile(user, response);
         }
 
-        // Fallback: Nếu không tìm thấy profile
+        // Fallback: Nếu không tìm thấy profile thì set tên mặc định
         if (response.getFullName() == null) {
-            response.setFullName("Unknown User");
+            String defaultName = email.split("@")[0];
+            response.setFullName(defaultName);
         }
 
         return response;
     }
 
-    /**
-     * Hỗ trợ tách logic xử lý profile Student để method chính gọn hơn
-     */
+    // ========================================================================
+    // 2. ADMIN MANAGEMENT (QUẢN TRỊ VIÊN THAO TÁC)
+    // ========================================================================
+
+    @Transactional(readOnly = true)
+    @Override
+    public UserDetailResponse getUserDetail(Long id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        return UserDetailResponse.builder()
+                .userId(user.getId())
+                .email(user.getEmail())
+                .fullName(null) // Có thể cải thiện lấy từ profile nếu cần
+                .status(user.getStatus() != null ? user.getStatus().name() : "UNKNOWN")
+                .createdAt(user.getCreatedAt())
+                .lastLoginAt(user.getLastLoginAt())
+                .roles(user.getRoles().stream()
+                        .map(Role::getName)
+                        .toList())
+                .build();
+    }
+
+    @Transactional
+    @Override
+    public CreateOfficeAdminResponse createOfficeAdmin(CreateOfficeAdminRequest request) {
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new AppException(ErrorCode.EMAIL_EXISTED);
+        }
+
+        Role officeAdminRole = roleRepository.findByName("OFFICE_ADMIN")
+                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
+
+        UserStatus status = UserStatus.active;
+        if (request.getStatus() != null && !request.getStatus().isEmpty()) {
+            try {
+                status = UserStatus.valueOf(request.getStatus().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new AppException(ErrorCode.STATUS_INVALID);
+            }
+        }
+
+        String randomPassword = java.util.UUID.randomUUID().toString().substring(0, 8);
+
+        User newUser = new User();
+        newUser.setEmail(request.getEmail());
+        newUser.setPassword(passwordEncoder.encode(randomPassword));
+        newUser.setStatus(status);
+        newUser.setMustChangePassword(true);
+
+        Set<Role> roles = new HashSet<>();
+        roles.add(officeAdminRole);
+        newUser.setRoles(roles);
+
+        userRepository.save(newUser);
+
+        // TODO: Gửi email chứa password cho user thay vì in ra console
+        System.out.println(">>> MẬT KHẨU ADMIN MỚI (" + newUser.getEmail() + "): " + randomPassword);
+
+        return CreateOfficeAdminResponse.builder()
+                .userId(newUser.getId())
+                .email(newUser.getEmail())
+                .role("OFFICE_ADMIN")
+                .status(newUser.getStatus().name())
+                .build();
+    }
+
+    @Transactional
+    @Override
+    public UpdateUserStatusResponse updateUserStatus(Long userId, UpdateUserStatusRequest request) {
+        User targetUser = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        String currentEmail = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentAdmin = userRepository.findByEmail(currentEmail)
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
+
+        UserStatus newStatus;
+        try {
+            newStatus = UserStatus.valueOf(request.getStatus().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new AppException(ErrorCode.STATUS_INVALID);
+        }
+
+        UserStatus oldStatus = targetUser.getStatus();
+
+        if (targetUser.getId().equals(currentAdmin.getId()) && newStatus != UserStatus.active) {
+            throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
+        }
+
+        boolean isTargetSuperAdmin = targetUser.getRoles().stream()
+                .anyMatch(role -> role.getName().equals("SUPER_ADMIN"));
+        if (isTargetSuperAdmin && newStatus != UserStatus.active) {
+            long activeSuperAdmins = userRepository.countByRoleNameAndStatus("SUPER_ADMIN", UserStatus.active);
+            if (activeSuperAdmins <= 1) {
+                throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
+            }
+        }
+
+        targetUser.setStatus(newStatus);
+        targetUser.setUpdatedAt(LocalDateTime.now());
+        userRepository.save(targetUser);
+
+        return UpdateUserStatusResponse.builder()
+                .userId(targetUser.getId())
+                .oldStatus(oldStatus.name())
+                .newStatus(newStatus.name())
+                .updatedAt(LocalDateTime.now())
+                .updatedBy(currentAdmin.getId())
+                .build();
+    }
+
+    @Transactional
+    @Override
+    public AssignRoleResponse assignUserRole(Long targetUserId, AssignRoleRequest request) {
+        String adminEmail = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentAdmin = userRepository.findByEmail(adminEmail)
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
+
+        User targetUser = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        Role newRole = roleRepository.findByName(request.getRoleCode().toUpperCase())
+                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_EXISTED));
+
+        if (targetUser.getId().equals(currentAdmin.getId())) {
+            throw new AppException(ErrorCode.SELF_ACTION_NOT_ALLOWED);
+        }
+
+        boolean isTargetSuperAdmin = targetUser.getRoles().stream()
+                .anyMatch(r -> r.getName().equals("SUPER_ADMIN"));
+        if (isTargetSuperAdmin) {
+            throw new AppException(ErrorCode.SUPER_ADMIN_IMMUTABLE);
+        }
+
+        boolean isAdminSuper = currentAdmin.getRoles().stream()
+                .anyMatch(r -> r.getName().equals("SUPER_ADMIN"));
+
+        if (!isAdminSuper) {
+            if (newRole.getName().equals("SUPER_ADMIN") || newRole.getName().equals("OFFICE_ADMIN")) {
+                throw new AppException(ErrorCode.PERMISSION_DENIED);
+            }
+        }
+
+        String previousRoleStr = targetUser.getRoles().stream()
+                .map(Role::getName)
+                .collect(Collectors.joining(","));
+
+        Set<Role> roles = new HashSet<>();
+        roles.add(newRole);
+        targetUser.setRoles(roles);
+        targetUser.setUpdatedAt(LocalDateTime.now());
+
+        userRepository.save(targetUser);
+
+        return AssignRoleResponse.builder()
+                .userId(targetUser.getId())
+                .previousRole(previousRoleStr)
+                .newRole(newRole.getName())
+                .updatedBy(currentAdmin.getId())
+                .updatedAt(LocalDateTime.now())
+                .build();
+    }
+
+    @Transactional
+    @Override
+    public RevokeAdminRoleResponse revokeOfficeAdmin(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        Role officeAdminRole = roleRepository.findByName("OFFICE_ADMIN")
+                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
+
+        Role userRole = roleRepository.findByName("USER")
+                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
+
+        if (!user.getRoles().contains(officeAdminRole)) {
+            throw new AppException(ErrorCode.NOT_AN_ADMIN);
+        }
+
+        user.getRoles().remove(officeAdminRole);
+        user.getRoles().add(userRole);
+
+        userRepository.save(user);
+
+        String currentRoleNames = user.getRoles().stream()
+                .map(Role::getName)
+                .collect(Collectors.joining(", "));
+
+        return RevokeAdminRoleResponse.builder()
+                .userId(user.getId())
+                .previousRole("OFFICE_ADMIN")
+                .currentRole(currentRoleNames)
+                .revokedAt(LocalDateTime.now())
+                .build();
+    }
+
+    // ========================================================================
+    // 3. ROLE MANAGEMENT (ĐÃ SỬA VÀ KIỂM TRA)
+    // ========================================================================
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<RoleResponse> getAllRoles(Boolean includePermissions, String status) {
+        List<Role> roles = roleRepository.findAll();
+
+        return roles.stream().map(role -> {
+            List<PermissionResponse> permissionResponses = null;
+
+            if (Boolean.TRUE.equals(includePermissions)) {
+                permissionResponses = role.getPermissions().stream()
+                        .map(perm -> PermissionResponse.builder()
+                                // ✅ SỬA 1: Map từ Entity.name (VD: USER_CREATE) -> DTO.code
+                                .code(perm.getName())
+                                .description(perm.getDescription())
+                                .build())
+                        .collect(Collectors.toList());
+            }
+
+            return RoleResponse.builder()
+                    // ✅ SỬA 2: Map từ Entity.name (VD: ADMIN) -> DTO.roleCode (theo code cũ của bạn)
+                    .roleCode(role.getName())
+                    // Map từ Entity.description (VD: Quản trị viên) -> DTO.roleName
+                    .roleName(role.getDescription())
+                    // Nếu DTO RoleResponse có trường roleId thì bỏ comment dòng dưới
+                    // .roleId(role.getId())
+                    .permissions(permissionResponses)
+                    .build();
+        }).collect(Collectors.toList());
+    }
+
+    // ========================================================================
+    // 4. PRIVATE HELPERS
+    // ========================================================================
+
     private void handleStudentProfile(User user, UserResponse response) {
         studentProfileRepository.findByUserId(user.getId())
                 .ifPresent(profile -> {
                     response.setFullName(profile.getFullName());
-                    response.setProfile(new Object() {
-                        public final String phone = profile.getPhone();
-                    });
+                    // Fix: Dùng Map thay vì Object nặc danh để tránh lỗi serialization
+                    response.setProfile(Map.of("phone", profile.getPhone()));
                 });
     }
 
-    /**
-     * Hỗ trợ tách logic xử lý profile Instructor
-     */
     private void handleInstructorProfile(User user, UserResponse response) {
         instructorProfileRepository.findByUserId(user.getId())
                 .ifPresent(profile -> response.setFullName(profile.getFullName()));

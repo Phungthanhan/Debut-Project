@@ -1,145 +1,224 @@
 import { defineStore } from 'pinia';
-import { useAppStore } from '@/stores/app.store'; // Import Store tổng
-import AuthService, { 
-  type LoginPayload, 
-  type SocialLoginPayload, 
-  type UserProfile 
-} from '../services/auth.service';
+import request from '@/modules/auth/utils/request';
+import { useAppStore } from '@/stores/app.store'; // ✅ Import AppStore để thông báo
+
+// --- 1. ĐỊNH NGHĨA KIỂU DỮ LIỆU (TYPES) ---
+
+export interface UserProfile {
+  id: number;
+  email: string;
+  fullName: string;
+  status: 'active' | 'suspended' | 'deleted';
+  roles: string[];
+  authProvider: string;
+  profile?: any;
+  applicationStatus?: string;
+}
+
+export interface ApiResponse<T> {
+  code: number;
+  message: string;
+  result: T;
+}
+
+interface AuthResult {
+  accessToken: string;
+  refreshToken: string;
+  authenticated: boolean;
+}
+
+export interface LoginPayload {
+  email: string;
+  password?: string;
+}
+
+export interface SocialLoginPayload {
+  provider: string;
+  token: string;
+  role?: string;
+}
+
+// --- 2. DEFINE STORE ---
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     user: null as UserProfile | null,
     accessToken: localStorage.getItem('accessToken') || '',
     refreshToken: localStorage.getItem('refreshToken') || '',
-    
-    // Role dự phòng
     savedRole: localStorage.getItem('userRole') || '',
+
+    // ✅ MỚI: Lưu danh sách quyền cụ thể (VD: ['USER_CREATE', 'COURSE_VIEW'])
+    permissions: [] as string[], 
     
-    // Loading cục bộ (chỉ dùng cho nút bấm Đăng nhập)
-    isLoading: false, 
+    isLoading: false,
   }),
 
   getters: {
     isAuthenticated: (state) => !!state.accessToken,
-    
+
+    // Kiểm tra Role (dựa trên Role lớn)
     isStudent: (state) => {
       if (state.user?.roles) return state.user.roles.includes('STUDENT');
       return state.savedRole === 'STUDENT';
     },
-    
+
     isInstructor: (state) => {
       if (state.user?.roles) return state.user.roles.includes('INSTRUCTOR');
       return state.savedRole === 'INSTRUCTOR';
     },
+
+    isAdmin: (state) => {
+      if (state.user?.roles) return state.user.roles.some(r => ['SUPER_ADMIN', 'OFFICE_ADMIN'].includes(r));
+      return ['SUPER_ADMIN', 'OFFICE_ADMIN'].includes(state.savedRole);
+    },
+
+    // ✅ MỚI: Kiểm tra Permission cụ thể (dùng cho v-if trên UI)
+    // Cách dùng: authStore.hasPermission('USER_DELETE')
+    hasPermission: (state) => (permissionCode: string) => {
+      return state.permissions.includes(permissionCode);
+    }
   },
 
   actions: {
-    // 1. LOGIN
+    // =================================================================
+    // 1. LOGIN (LOCAL)
+    // =================================================================
     async login(payload: LoginPayload) {
-      const appStore = useAppStore(); // Khởi tạo AppStore
-      this.isLoading = true; // Bật loading nút bấm
+      const appStore = useAppStore(); // Khởi tạo để bắn thông báo
+      this.isLoading = true;
 
       try {
-        const res = await AuthService.login(payload);
-
+const res = await request.post<any, ApiResponse<AuthResult>>('/api/v1/auth/login', payload);
         if (res.code === 1000) {
-          // Lưu token
           this.accessToken = res.result.accessToken;
           this.refreshToken = res.result.refreshToken;
+
           localStorage.setItem('accessToken', this.accessToken);
           localStorage.setItem('refreshToken', this.refreshToken);
 
-          // Lấy thông tin user
+          // Lấy thông tin User và Permission ngay sau khi có Token
           await this.fetchUserProfile();
-
-          // Thông báo thành công qua AppStore
+          
           appStore.notifySuccess('Đăng nhập thành công!');
         }
-        
         return res;
       } catch (error: any) {
-        // Thông báo lỗi qua AppStore
-        const msg = error.response?.data?.message || 'Đăng nhập thất bại, vui lòng thử lại.';
+        const msg = error.response?.data?.message || 'Đăng nhập thất bại.';
         appStore.notifyError(msg);
         throw error;
       } finally {
-        this.isLoading = false; // Tắt loading nút bấm
+        this.isLoading = false;
       }
     },
 
-    // 2. GET USER INFO
+    // =================================================================
+    // 2. FETCH USER PROFILE & PERMISSIONS (QUAN TRỌNG)
+    // =================================================================
     async fetchUserProfile() {
+      // Nếu không có token thì thôi
+      if (!this.accessToken) {
+        this.user = null;
+        this.permissions = [];
+        return;
+      }
+
       try {
-        if (!this.accessToken) return;
-
-        const res = await AuthService.getMe();
+        // ✅ Gọi song song 2 API: Lấy Profile và Lấy Permissions
+        // API 1: /users/me (Thông tin chung)
+        // API 2: /users/user/permissions (Danh sách quyền - Bạn vừa tạo ở Controller)
         
-        if (res.code === 1000) {
-          this.user = res.result;
+        const [resProfile, resPerm] = await Promise.all([
+            request.get<any, ApiResponse<UserProfile>>('/users/me'),
+            request.get<any, ApiResponse<string[]>>('/users/user/permissions')
+        ]);
 
-          // Cập nhật role vào LocalStorage
+        // 1. Xử lý Profile
+        if (resProfile.code === 1000 && resProfile.result) {
+          this.user = resProfile.result;
+
+          // Lưu role chính để dùng khi refresh trang
           if (this.user.roles && this.user.roles.length > 0) {
-            const primaryRole = this.user.roles[0] || '';
+            const primaryRole = this.user.roles[0] || ''; 
             this.savedRole = primaryRole;
             localStorage.setItem('userRole', primaryRole);
           }
+        } else {
+          console.warn('Backend trả về thành công nhưng thiếu dữ liệu User!');
+          this.user = null;
         }
-      } catch (error) {
-        console.error('Lỗi ngầm (silent) khi lấy profile:', error);
-        // Không cần notify lỗi ở đây để tránh spam thông báo mỗi khi F5
+
+        // 2. Xử lý Permissions
+        if (resPerm.code === 1000 && resPerm.result) {
+            this.permissions = resPerm.result;
+            // console.log(">>> Quyền hiện tại của User:", this.permissions);
+        }
+
+      } catch (error: any) {
+        // Xử lý riêng lỗi 401 (Token hết hạn)
+        if (error.response && error.response.status === 401) {
+          console.warn('Token hết hạn. Đang logout...');
+          await this.logout(); 
+        } else {
+          console.error('Lỗi khi lấy profile:', error);
+          // Không set null user ở đây để tránh flicker giao diện nếu mạng lag nhẹ
+        }
       }
     },
 
+    // =================================================================
     // 3. LOGOUT
+    // =================================================================
     async logout() {
       const appStore = useAppStore();
       try {
         if (this.accessToken) {
-            await AuthService.logout(this.accessToken);
+          await request.post('/auth/logout', { token: this.accessToken });
         }
         appStore.notifySuccess('Đã đăng xuất.');
       } catch (error) {
-        console.warn('Logout API error', error);
+        console.warn('Logout API lỗi nhẹ, vẫn tiếp tục clear storage');
       } finally {
-        // Reset State & Storage
+        // Clear toàn bộ State
         this.user = null;
+        this.permissions = [];
         this.accessToken = '';
         this.refreshToken = '';
         this.savedRole = '';
 
+        // Clear Storage
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('userRole');
         
-        // Có thể redirect về trang login tại đây hoặc ở component
+        // Redirect về login (Tuỳ logic router của bạn)
+        // window.location.href = '/login';
       }
     },
 
+    // =================================================================
     // 4. LOGIN VỚI GOOGLE
+    // =================================================================
     async loginWithGoogle(token: string) {
       const appStore = useAppStore();
-      
-      // Dùng Global Loading vì quá trình này chuyển hướng phức tạp hơn
-      appStore.startLoading(); 
+      appStore.startLoading(); // Dùng loading toàn màn hình cho social login
 
       try {
         const payload: SocialLoginPayload = {
           provider: 'google',
-          token: token, 
-          role: 'STUDENT' // Hoặc lấy từ UI
+          token: token,
+          role: 'STUDENT'
         };
 
-        const res = await AuthService.loginSocial(payload);
+        const res = await request.post<any, ApiResponse<any>>('/auth/social-login', payload);
 
         if (res.code === 1000) {
           this.accessToken = res.result.accessToken;
           this.refreshToken = res.result.refreshToken;
-          
+
           localStorage.setItem('accessToken', this.accessToken);
           localStorage.setItem('refreshToken', this.refreshToken);
 
           await this.fetchUserProfile();
-          
           appStore.notifySuccess('Đăng nhập Google thành công!');
         }
         return res;
@@ -148,8 +227,19 @@ export const useAuthStore = defineStore('auth', {
         appStore.notifyError(msg);
         throw error;
       } finally {
-        appStore.stopLoading(); // Tắt Global Loading
+        this.isLoading = false;
+        appStore.stopLoading();
       }
     }
   }
 });
+
+// --- 3. EXPORT CÁC API KHÁC (NẾU CẦN) ---
+export const authApi = {
+  // Giữ lại hàm này nếu bạn muốn gọi nhanh ở nơi khác mà không qua Store
+  getAllRolesAndPermissions() {
+    return request.get('/admin/users/roles', {
+      params: { includePermissions: true }
+    });
+  }
+};

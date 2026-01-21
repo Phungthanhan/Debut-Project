@@ -33,7 +33,6 @@ const routes: RouteRecordRaw[] = [
         component: () => import("@/modules/DashboardView.vue"),
         meta: { title: "Tổng quan" },
       },
-
       // Nối dây module User vào children của MainLayout
       ...userRoutes,
       ...lecturerRoutes,

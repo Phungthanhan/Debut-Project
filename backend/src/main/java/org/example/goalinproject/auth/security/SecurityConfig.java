@@ -1,9 +1,11 @@
 package org.example.goalinproject.auth.security;
 
+import org.example.goalinproject.auth.security.CustomJwtAuthenticationConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -22,8 +24,11 @@ import java.util.Arrays;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    // Lưu ý: Nếu Controller của bạn có prefix /api/v1 thì nhớ sửa ở đây cho khớp
-    private final String[] PUBLIC_ENDPOINTS = {
+    /**
+     * ✅ GỘP TẤT CẢ ENDPOINT PUBLIC
+     * (giữ nguyên chức năng của cả 2 file cũ)
+     */
+    private static final String[] PUBLIC_ENDPOINTS = {
             "/auth/**",
             "/invitations/**",
             "/swagger-ui/**",
@@ -31,38 +36,62 @@ public class SecurityConfig {
             "/api-docs/**"
     };
 
+    /**
+     * ✅ Converter JWT custom (lấy role/authority theo logic riêng)
+     */
     @Autowired
     private CustomJwtAuthenticationConverter customJwtAuthenticationConverter;
 
+    /**
+     * ✅ Cấu hình Security chính
+     */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
+                // CORS
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .csrf(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(request -> request
-                        .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
-                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .anyRequest().authenticated()
-                );
 
-        // SỬA ĐỔI QUAN TRỌNG TẠI ĐÂY:
-        // Không cần gọi .decoder(jwtDecoder()) thủ công nữa.
-        // Cập nhật cấu hình OAuth2 Resource Server
-        http.oauth2ResourceServer(oauth2 -> oauth2
-                .jwt(jwt -> jwt
-                        .jwtAuthenticationConverter(customJwtAuthenticationConverter) // <--- DÙNG CÁI MỚI Ở ĐÂY
+                // CSRF (disable cho REST API)
+                .csrf(AbstractHttpConfigurer::disable)
+
+                // Authorization
+                .authorizeHttpRequests(request -> request
+                        // Public endpoints
+                        .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+
+                        // Preflight CORS
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+                        // Các API khác bắt buộc JWT
+                        .anyRequest().authenticated()
                 )
-        );
+
+                // OAuth2 Resource Server + JWT
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt
+                                .jwtAuthenticationConverter(customJwtAuthenticationConverter)
+                        )
+                );
 
         return http.build();
     }
 
+    /**
+     * ✅ CORS Configuration
+     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.asList("http://localhost:5173", "http://localhost:3000"));
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "x-no-retry"));
+        configuration.setAllowedOrigins(Arrays.asList(
+                "http://localhost:5173",
+                "http://localhost:3000"
+        ));
+        configuration.setAllowedMethods(Arrays.asList(
+                "GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"
+        ));
+        configuration.setAllowedHeaders(Arrays.asList(
+                "Authorization", "Content-Type", "x-no-retry"
+        ));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 
@@ -71,10 +100,11 @@ public class SecurityConfig {
         return source;
     }
 
+    /**
+     * ✅ Password Encoder
+     */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
-
-    // ĐÃ XÓA BEAN jwtDecoder() KHỎI ĐÂY
 }

@@ -65,7 +65,7 @@ export const useAppStore = defineStore('app', {
     },
     
     // Dùng cho thông báo quan trọng (góc màn hình)
-    notifyImportat(title: string, message: string) {
+    notifyImportant(title: string, message: string) {
         ElNotification({
             title: title,
             message: message,
