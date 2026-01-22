@@ -16,7 +16,7 @@
     </div>
 
     <div v-if="showCreateModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 backdrop-blur-sm">
-      <div class="bg-white p-6 rounded-lg shadow-xl w-96 space-y-4">
+      <div class="bg-white p-6 rounded-lg shadow-xl w-96 space-y-4 animate-in fade-in zoom-in duration-200">
         <h3 class="text-lg font-bold">Tạo Office Admin Mới</h3>
         <p class="text-sm text-gray-500">Mật khẩu ngẫu nhiên sẽ được gửi về email này.</p>
 
@@ -27,6 +27,7 @@
             type="email" 
             class="w-full border p-2 rounded-md focus:ring-2 focus:ring-indigo-500 outline-none"
             placeholder="admin@goalin.com"
+            @keyup.enter="handleCreateAdmin"
           >
         </div>
 
@@ -42,7 +43,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, h } from 'vue';
+import { ref, computed, onMounted, h, watch } from 'vue'; 
 import { useAdminStore } from '@/modules/admin/admin.store';
 import { useAppStore } from '@/stores/app.store';
 import DataTable from '@/shared/components/base/BaseTable.vue';
@@ -55,7 +56,12 @@ const showCreateModal = ref(false);
 const newAdminEmail = ref('');
 const isLoading = ref(false);
 
-// Filter ra admin từ danh sách user tổng
+watch(showCreateModal, (newVal) => {
+  if (!newVal) {
+    newAdminEmail.value = ''; 
+  }
+});
+
 const adminList = computed(() => {
   return adminStore.users.filter((u: any) => 
     u.roles.some((r: any) => {
@@ -65,9 +71,8 @@ const adminList = computed(() => {
   );
 });
 
-// Cấu hình cột
 const columns = [
-  { key: 'userId', label: 'ID', sortable: true }, // ✅ FIX: userId
+  { key: 'userId', label: 'ID', sortable: true },
   { key: 'email', label: 'Email', sortable: true, filterable: true },
   { 
     key: 'roles', 
@@ -108,12 +113,11 @@ const handleCreateAdmin = async () => {
   isLoading.value = true;
   try {
     await adminStore.createOfficeAdmin(newAdminEmail.value);
-    appStore.notifySuccess(`Đã tạo admin ${newAdminEmail.value}`);
-    showCreateModal.value = false;
-    newAdminEmail.value = '';
+    appStore.notifySuccess(`Đã gửi thông báo đến ${newAdminEmail.value}`);
+    showCreateModal.value = false; // Khi dòng này chạy -> watch sẽ kích hoạt reset form
     await adminStore.fetchUsers(); 
   } catch (error) {
-    appStore.notifyError('Tạo thất bại. Email có thể đã tồn tại.');
+    appStore.notifyError('Tạo thất bại.');
   } finally {
     isLoading.value = false;
   }
@@ -122,7 +126,7 @@ const handleCreateAdmin = async () => {
 const handleRevoke = async (user: any) => {
   if (!confirm(`Tước quyền Admin của ${user.email}?`)) return;
   try {
-    await adminStore.revokeAdmin(user.userId); 
+    await adminStore.revokeAdmin(user.userId);
     appStore.notifySuccess(`Đã thu hồi quyền.`);
     await adminStore.fetchUsers(); 
   } catch (error) {

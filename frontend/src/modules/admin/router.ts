@@ -2,8 +2,7 @@ import type { RouteRecordRaw } from "vue-router";
 
 const adminRoutes: RouteRecordRaw[] = [
   {
-    // Đường dẫn: /admin/invitations
-    path: "admin/invitations",
+    path: "/admin/invitations",
     name: "AdminInvitations",
     component: () => import("@/modules/admin/pages/AdminInvitations.vue"),
     meta: {
