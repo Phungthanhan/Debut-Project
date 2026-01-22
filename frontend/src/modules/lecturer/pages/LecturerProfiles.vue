@@ -101,8 +101,6 @@ const handleUpdate = async () => {
         submitting.value = true;
         const cleanCertificates = editForm.certificates.filter(c => c.name);
         // [SỬA 4] Stringify Certificates trước khi gửi về BE
-        // Vì Entity Java của bạn đang lưu certificates dạng String
-
         const payload = {
             fullName: editForm.fullName,
             phone: editForm.phone,

@@ -8,8 +8,7 @@ const lecturerRoutes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
     children: [
       {
-        // Đường dẫn cuối cùng: /lecturer/profile
-        path: "profile",
+        path: "profile", 
         name: "LecturerProfile",
         component: () => import("@/modules/lecturer/pages/LecturerProfiles.vue"),
         meta: {

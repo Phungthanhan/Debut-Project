@@ -22,7 +22,6 @@ public class LecturerController {
     public ResponseEntity<?> getProfile() {
         try {
             LecturerProfileResponse response = lecturerService.getCurrentLecturerProfile();
-            // Wrap response vào structure chuẩn nếu cần, ở đây trả về thẳng DataWrapper như code cũ của bạn
             return ResponseEntity.ok(new DataWrapper<>(response));
         } catch (Exception e) {
             e.printStackTrace();
@@ -31,7 +30,6 @@ public class LecturerController {
     }
 
     // 2. API Cập nhật thông tin (PUT)
-    // [QUAN TRỌNG] Thay đổi kiểu trả về từ InstructorProfile (Entity) -> LecturerProfileResponse (DTO)
     @PutMapping("/profile")
     public ApiResponse<LecturerProfileResponse> updateProfile(@RequestBody LecturerUpdateRequest request) {
 
@@ -47,8 +45,6 @@ public class LecturerController {
                 .result(response) // Trả về DTO, không trả về Entity
                 .build();
     }
-
-    // --- Các Class phụ trợ ---
     @Data
     @AllArgsConstructor
     static class DataWrapper<T> { private T data; }
