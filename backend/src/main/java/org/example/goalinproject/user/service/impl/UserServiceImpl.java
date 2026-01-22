@@ -23,11 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
-import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -140,41 +137,46 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public CreateOfficeAdminResponse createOfficeAdmin(CreateOfficeAdminRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new AppException(ErrorCode.EMAIL_EXISTED);
+        // 1. Tìm xem email này đã có trong hệ thống chưa (bất kể vai trò gì)
+        Optional<User> existingUserOpt = userRepository.findByEmail(request.getEmail());
+
+        User user;
+        if (existingUserOpt.isPresent()) {
+            user = existingUserOpt.get();
+
+            boolean isAlreadyAdmin = user.getRoles().stream()
+                    .anyMatch(r -> r.getName().equals("OFFICE_ADMIN") || r.getName().equals("SUPER_ADMIN"));
+            if (isAlreadyAdmin) {
+                throw new AppException(ErrorCode.EMAIL_EXISTED); // Hoặc return luôn user cũ
+            }
+        } else {
+            user = new User();
+            user.setEmail(request.getEmail());
+            user.setStatus(UserStatus.active);
+            user.setRoles(new HashSet<>());
         }
 
+        // 2. Lấy Role OFFICE_ADMIN
         Role officeAdminRole = roleRepository.findByName("OFFICE_ADMIN")
                 .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
 
-        UserStatus status = UserStatus.active;
-        if (request.getStatus() != null && !request.getStatus().isEmpty()) {
-            try {
-                status = UserStatus.valueOf(request.getStatus().toLowerCase());
-            } catch (IllegalArgumentException e) {
-                throw new AppException(ErrorCode.STATUS_INVALID);
-            }
-        }
+        // 3. Gán (hoặc thêm) Role Admin cho user
+        if (user.getRoles() == null) user.setRoles(new HashSet<>());
+        user.getRoles().add(officeAdminRole);
+
+        // 4. Tạo mật khẩu mới & Gửi Email
         String randomPassword = java.util.UUID.randomUUID().toString().substring(0, 8);
+        user.setPassword(passwordEncoder.encode(randomPassword));
+        user.setMustChangePassword(true);
 
-        User newUser = new User();
-        newUser.setEmail(request.getEmail());
-        newUser.setPassword(passwordEncoder.encode(randomPassword));
-        newUser.setStatus(status);
-        newUser.setMustChangePassword(true);
-
-        Set<Role> roles = new HashSet<>();
-        roles.add(officeAdminRole);
-        newUser.setRoles(roles);
-
-        userRepository.save(newUser);
-        emailService.sendNewAdminPassword(newUser.getEmail(), randomPassword);
+        userRepository.save(user);
+        emailService.sendNewAdminPassword(user.getEmail(), randomPassword);
 
         return CreateOfficeAdminResponse.builder()
-                .userId(newUser.getId())
-                .email(newUser.getEmail())
+                .userId(user.getId())
+                .email(user.getEmail())
                 .role("OFFICE_ADMIN")
-                .status(newUser.getStatus().name())
+                .status(user.getStatus() != null ? user.getStatus().name() : "active")
                 .build();
     }
 

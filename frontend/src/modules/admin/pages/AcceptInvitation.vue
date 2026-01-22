@@ -1,13 +1,14 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-// Đảm bảo đường dẫn import service đúng với dự án của bạn
 import { InvitationService } from '@/modules/admin/services/invitation.service';
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 import { ElMessage } from 'element-plus';
 import { GoogleLogin, decodeCredential } from 'vue3-google-login';
 
 const route = useRoute();
 const router = useRouter();
+const authStore = useAuthStore();
 const token = route.query.token;
 
 const isValid = ref(false);
@@ -26,7 +27,6 @@ onMounted(async () => {
 
     try {
         const res = await InvitationService.validateToken(token);
-        // Xử lý dữ liệu trả về linh hoạt (phòng trường hợp interceptor đã bóc data hoặc chưa)
         const data = res.data || res;
 
         if (data.valid) {
@@ -50,27 +50,17 @@ onMounted(async () => {
 const handleGoogleLogin = async (response) => {
     console.log("👉 Google Response:", response);
 
-    // Kiểm tra xem có Token (credential) không
     if (response.credential) {
         try {
-            // Giải mã Token để lấy thông tin user
-            const userData = decodeCredential(response.credential);
-            console.log("✅ User Info:", userData);
+            // ✅ GỌI AUTH STORE: Truyền cả credential và token lời mời
+            // Hàm này sẽ gọi API /auth/social-login
+            await authStore.loginWithGoogle(response.credential, token);
 
-            // Gọi API Backend
-            await InvitationService.acceptGoogle({
-                token: token,
-                googleIdToken: response.credential,
-                googleEmail: userData.email,
-                fullName: userData.name,
-                avatarUrl: userData.picture,
-                googleId: userData.sub
-            });
-
-            ElMessage.success('Kích hoạt tài khoản thành công! Đang chuyển hướng...');
-
+            ElMessage.success('Kích hoạt và Đăng nhập thành công!');
+            
+            // Chuyển hướng về Dashboard (hoặc trang chủ)
             setTimeout(() => {
-                router.push('/auth/login');
+                router.push('/'); 
             }, 1500);
 
         } catch (e) {
@@ -78,7 +68,6 @@ const handleGoogleLogin = async (response) => {
             ElMessage.error(e.response?.data?.message || 'Email Google không khớp với lời mời!');
         }
     } else {
-        // Trường hợp lỗi (Ví dụ: người dùng tắt popup hoặc Google trả về Code)
         ElMessage.error("Đăng nhập thất bại. Vui lòng thử lại!");
     }
 };
@@ -136,10 +125,8 @@ const handleSubmit = async () => {
 
                 <div class="bg-blue-50 border border-blue-100 p-4 rounded-lg mb-6 text-sm">
                     <div class="flex flex-col gap-1">
-                        <p><span class="text-gray-500">Email:</span> <span class="font-medium text-gray-900">{{ email
-                                }}</span></p>
-                        <p><span class="text-gray-500">Vai trò:</span> <span
-                                class="font-bold text-blue-600 uppercase">{{ roleName }}</span></p>
+                        <p><span class="text-gray-500">Email:</span> <span class="font-medium text-gray-900">{{ email }}</span></p>
+                        <p><span class="text-gray-500">Vai trò:</span> <span class="font-bold text-blue-600 uppercase">{{ roleName }}</span></p>
                     </div>
                 </div>
 
