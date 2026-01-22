@@ -12,7 +12,7 @@ import MainLayout from "@/layouts/MainLayout.vue";
 import authRoutes from "@/modules/auth/router";
 import userRoutes from "@/modules/user/router";
 import lecturerRoutes from "@/modules/lecturer/router";
-import adminRoutes from '@/modules/admin/router';
+import adminRoutes from "@/modules/admin/router";
 
 // 3. Define Routes Tổng
 const routes: RouteRecordRaw[] = [
@@ -23,9 +23,9 @@ const routes: RouteRecordRaw[] = [
     path: "/invite/accept",
     name: "invite-accept",
     component: () => import("@/modules/admin/pages/AcceptInvitation.vue"),
-    meta: { 
-      title: "Kích hoạt tài khoản", 
-      requiresAuth: false // Cho phép truy cập không cần đăng nhập
+    meta: {
+      title: "Kích hoạt tài khoản",
+      requiresAuth: false,
     },
   },
 
@@ -66,7 +66,8 @@ const router = createRouter({
 
 // --- 4. Guards ---
 router.beforeEach(async (to, from, next) => {
-  document.title = (to.meta.title as string) + " - GoalIn" || "GoalIn Education";
+  document.title =
+    (to.meta.title as string) + " - GoalIn" || "GoalIn Education";
 
   const authStore = useAuthStore();
 
@@ -81,7 +82,7 @@ router.beforeEach(async (to, from, next) => {
   }
 
   const isAuthenticated = authStore.isAuthenticated;
-  const userRoles = authStore.user?.roles || []; 
+  const userRoles = authStore.user?.roles || [];
 
   // --- LOGIC CHECK QUYỀN ---
 
@@ -95,17 +96,17 @@ router.beforeEach(async (to, from, next) => {
   }
   // Case 3: Check Quyền (Role)
   else if (to.meta.role) {
-    if (userRoles.includes('SUPER_ADMIN')) {
-        next();
-        return;
+    if (userRoles.includes("SUPER_ADMIN")) {
+      next();
+      return;
     }
     const requiredRole = to.meta.role as string;
-    
+
     if (!userRoles.includes(requiredRole)) {
       alert("Bạn không có quyền truy cập trang này!");
       next({ name: "dashboard" });
     } else {
-      next(); 
+      next();
     }
   }
   // Case 4: Hợp lệ -> Cho qua
