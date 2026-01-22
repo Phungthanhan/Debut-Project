@@ -36,7 +36,7 @@ public class InstructorProfile {
     @Column(name = "phone")
     private String phone;
 
-    @Column(name = "avatar")
+    @Column(name = "avatar", columnDefinition = "TEXT")
     private String avatar;
 
     @Column(name = "address")
@@ -45,7 +45,7 @@ public class InstructorProfile {
     /**
      * Link CV
      */
-    @Column(name = "cv_url")
+    @Column(name = "cv_url", columnDefinition = "TEXT")
     private String cvUrl;
 
     /**

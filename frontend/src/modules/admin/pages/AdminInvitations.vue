@@ -1,14 +1,17 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, h, computed } from 'vue';
 import { InvitationService } from '@/modules/admin/services/invitation.service';
-import { ElMessage, ElMessageBox } from 'element-plus';
 
+// Import Custom Components
+import BaseTable from '@/shared/components/base/BaseTable.vue';
+import BaseButton from '@/shared/components/base/BaseButton.vue';
+
+// State
 const invitations = ref([]);
 const loading = ref(false);
-const submitting = ref(false); // [MỚI] Biến để xoay nút Gửi
+const submitting = ref(false);
 const showModal = ref(false);
 
-// Mặc định role là INSTRUCTOR (id=3) hoặc tùy bạn chỉnh
 const form = ref({ email: '', roleId: 3 });
 
 const roles = [
@@ -16,65 +19,128 @@ const roles = [
     { id: 3, name: 'INSTRUCTOR' }
 ];
 
+// --- CẤU HÌNH CỘT CHO BASETABLE ---
+const columns = [
+    {
+        key: 'email',
+        label: 'Email được mời',
+        sortable: true,
+        filterable: true
+    },
+    {
+        key: 'invitedRole',
+        label: 'Vai trò',
+        sortable: true,
+        // [SỬA LỖI] Bọc text trong h('span', ...)
+        render: (role) => h('span', role?.name || '-')
+    },
+    {
+        key: 'status',
+        label: 'Trạng thái',
+        sortable: true,
+        render: (status) => {
+            let className = 'px-2 py-1 rounded text-xs font-bold ';
+            let text = status;
+
+            if (status === 'accepted') {
+                className += 'bg-green-100 text-green-700';
+                text = 'Đã chấp nhận';
+            } else if (status === 'pending') {
+                className += 'bg-yellow-100 text-yellow-700';
+                text = 'Đang chờ';
+            } else {
+                className += 'bg-gray-100 text-gray-700';
+            }
+
+            return h('span', { class: className }, text);
+        }
+    },
+    {
+        key: 'expiresAt',
+        label: 'Ngày hết hạn',
+        sortable: true,
+        // [SỬA LỖI] Bọc ngày tháng trong h('span', ...)
+        // Lỗi cũ: trả về string '26/1/2026' -> Vue tưởng là thẻ HTML <26/1/2026> -> Lỗi
+        render: (date) => h('span', new Date(date).toLocaleDateString('vi-VN'))
+    },
+    {
+        key: 'actions',
+        label: 'Hành động',
+        render: (_, row) => {
+            if (row.status !== 'pending') return null;
+
+            return h('div', { class: 'flex gap-2' }, [
+                h(BaseButton, {
+                    size: 'sm',
+                    variant: 'outline',
+                    onClick: () => handleResend(row.id)
+                }, () => 'Gửi lại'),
+
+                h(BaseButton, {
+                    size: 'sm',
+                    variant: 'destructive',
+                    onClick: () => handleDelete(row.id)
+                }, () => 'Hủy')
+            ]);
+        }
+    }
+];
+
+// --- LOGIC API (Giữ nguyên) ---
+
 const loadData = async () => {
     loading.value = true;
     try {
-        const res = await InvitationService.getAll(); 
-        const responseData = res.data || res; 
-        invitations.value = responseData.result || []; 
+        const res = await InvitationService.getAll();
+        const responseData = res.data || res;
+        invitations.value = responseData.result || [];
     } catch (e) {
         console.error(e);
-        ElMessage.error("Không tải được dữ liệu");
+        alert("Không tải được dữ liệu");
     } finally {
         loading.value = false;
     }
 };
 
 const handleInvite = async () => {
-    // 1. Validate đơn giản
     if (!form.value.email) {
-        ElMessage.warning('Vui lòng nhập Email');
+        alert('Vui lòng nhập Email');
         return;
     }
 
-    submitting.value = true; // Bắt đầu xoay loading
+    submitting.value = true;
     try {
         await InvitationService.create(form.value);
-        ElMessage.success('Đã gửi lời mời thành công!');
-        
-        // 2. Tắt Modal
+        alert('Đã gửi lời mời thành công!');
+
         showModal.value = false;
-        
-        // 3. [QUAN TRỌNG] Reset form về trắng
         form.value = { email: '', roleId: 3 };
-        
-        // 4. Load lại bảng
-        loadData(); 
+        loadData();
     } catch (e) {
-        // Nếu lỗi (ví dụ trùng email), form VẪN MỞ để user sửa
-        ElMessage.error(e.response?.data?.message || 'Lỗi gửi lời mời');
+        alert(e.response?.data?.message || 'Lỗi gửi lời mời');
     } finally {
-        submitting.value = false; // Tắt xoay loading
+        submitting.value = false;
     }
 };
 
 const handleResend = async (id) => {
     try {
         await InvitationService.resend(id);
-        ElMessage.success('Đã gửi lại email!');
+        alert('Đã gửi lại email!');
     } catch (e) {
-        ElMessage.error('Lỗi khi gửi lại');
+        alert('Lỗi khi gửi lại');
     }
 };
 
 const handleDelete = async (id) => {
+    if (!confirm('Bạn có chắc muốn hủy lời mời này?')) return;
+
     try {
-        await ElMessageBox.confirm('Bạn có chắc muốn hủy lời mời này?', 'Cảnh báo');
         await InvitationService.delete(id);
-        ElMessage.success('Đã hủy lời mời');
+        alert('Đã hủy lời mời');
         loadData();
     } catch (e) {
-        // Cancelled or Error
+        console.error(e);
     }
 };
 
@@ -82,67 +148,62 @@ onMounted(loadData);
 </script>
 
 <template>
-    <div class="p-6">
-        <div class="flex justify-between mb-4 items-center">
-            <h2 class="text-xl font-bold text-gray-700">Quản lý Lời mời nhân sự</h2>
-            <el-button type="primary" @click="showModal = true">+ Mời nhân sự mới</el-button>
+    <div class="p-6 space-y-6">
+        <div class="flex justify-between items-center">
+            <h2 class="text-xl font-bold text-[var(--text-primary)]">Quản lý Lời mời nhân sự</h2>
+            <BaseButton @click="showModal = true">
+                + Mời nhân sự mới
+            </BaseButton>
         </div>
 
-        <el-table :data="invitations" v-loading="loading" style="width: 100%" border>
-            <el-table-column prop="email" label="Email được mời" />
-            
-            <el-table-column label="Vai trò">
-                <template #default="{ row }">
-                    <span v-if="row.invitedRole">{{ row.invitedRole.name }}</span>
-                </template>
-            </el-table-column>
+        <div class="bg-white rounded-lg shadow-sm border border-[var(--border-color)] p-4">
+            <BaseTable :data="invitations" :columns="columns" :page-size="10" />
+        </div>
 
-            <el-table-column prop="status" label="Trạng thái">
-                <template #default="{ row }">
-                    <el-tag v-if="row.status === 'accepted'" type="success">Đã chấp nhận</el-tag>
-                    <el-tag v-else-if="row.status === 'pending'" type="warning">Đang chờ</el-tag>
-                    <el-tag v-else type="info">{{ row.status }}</el-tag>
-                </template>
-            </el-table-column>
+        <div v-if="showModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-md overflow-hidden flex flex-col">
+                <div class="px-6 py-4 border-b flex justify-between items-center bg-gray-50">
+                    <h3 class="font-bold text-lg text-gray-800">Gửi lời mời tham gia</h3>
+                    <button @click="showModal = false"
+                        class="text-gray-400 hover:text-red-500 text-xl font-bold">✕</button>
+                </div>
 
-            <el-table-column label="Ngày hết hạn">
-                <template #default="{ row }">
-                    {{ new Date(row.expiresAt).toLocaleDateString('vi-VN') }}
-                </template>
-            </el-table-column>
-
-            <el-table-column label="Hành động" width="200">
-                <template #default="{ row }">
-                    <div v-if="row.status === 'pending'" class="flex gap-2">
-                        <el-button size="small" @click="handleResend(row.id)">Gửi lại</el-button>
-                        <el-button type="danger" size="small" @click="handleDelete(row.id)">Hủy</el-button>
+                <div class="p-6 space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1 text-gray-700">Email người nhận</label>
+                        <input v-model="form.email" type="email" placeholder="example@goalin.com"
+                            class="w-full h-10 px-3 rounded-[var(--radius-md)] border border-[var(--border-color)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] transition-all">
                     </div>
-                </template>
-            </el-table-column>
-        </el-table>
 
-        <el-dialog v-model="showModal" title="Gửi lời mời tham gia hệ thống" width="500px">
-            <el-form :model="form" label-position="top">
-                <el-form-item label="Email người nhận">
-                    <el-input v-model="form.email" placeholder="example@goalin.com" />
-                </el-form-item>
-                <el-form-item label="Vai trò hệ thống">
-                    <el-select v-model="form.roleId" class="w-full">
-                        <el-option v-for="role in roles" :key="role.id" :label="role.name" :value="role.id" />
-                    </el-select>
-                </el-form-item>
-            </el-form>
-            <template #footer>
-                <el-button @click="showModal = false" :disabled="submitting">Hủy</el-button>
-                <el-button 
-                    type="primary" 
-                    @click="handleInvite" 
-                    :loading="submitting"
-                    :disabled="submitting"
-                >
-                    Gửi lời mời
-                </el-button>
-            </template>
-        </el-dialog>
+                    <div>
+                        <label class="block text-sm font-medium mb-1 text-gray-700">Vai trò hệ thống</label>
+                        <div class="relative">
+                            <select v-model="form.roleId"
+                                class="w-full h-10 px-3 appearance-none rounded-[var(--radius-md)] border border-[var(--border-color)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] transition-all">
+                                <option v-for="role in roles" :key="role.id" :value="role.id">
+                                    {{ role.name }}
+                                </option>
+                            </select>
+                            <div
+                                class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none text-gray-500">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M19 9l-7 7-7-7"></path>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="px-6 py-4 bg-gray-50 flex justify-end gap-3 border-t">
+                    <BaseButton variant="ghost" @click="showModal = false">Hủy</BaseButton>
+                    <BaseButton @click="handleInvite" :disabled="submitting"
+                        :class="submitting ? 'opacity-70 cursor-not-allowed' : ''">
+                        {{ submitting ? 'Đang gửi...' : 'Gửi lời mời' }}
+                    </BaseButton>
+                </div>
+            </div>
+        </div>
     </div>
 </template>

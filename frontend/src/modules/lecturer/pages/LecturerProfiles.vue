@@ -2,11 +2,10 @@
 import { ref, onMounted, computed, reactive } from 'vue';
 import request from '@/shared/services/request';
 
-// [SỬA 1] Bỏ import Card vì BaseCard là thẻ khóa học, không dùng để bọc hồ sơ
-// import Card from '@/shared/components/base/BaseCard.vue'; 
+// Import components
 import Avatar from '@/shared/components/base/BaseAvatar.vue';
 import Badge from '@/shared/components/base/BaseBadge.vue';
-import Button from '@/shared/components/base/BaseButton.vue'; // Đảm bảo đường dẫn đúng hoặc dùng <el-button>
+import Button from '@/shared/components/base/BaseButton.vue';
 import Skeleton from '@/shared/components/base/BaseSkeleton.vue';
 
 const profile = ref(null);
@@ -23,17 +22,10 @@ const fetchProfile = async () => {
         if (rawData.data) rawData = rawData.data;
         profile.value = rawData;
 
-        // [QUAN TRỌNG] Nếu Backend đã trả về Array thì không cần parse nữa.
-        // Chỉ parse nếu nó vẫn là String (đề phòng dữ liệu cũ)
-        if (typeof profile.value.certificates === 'string') {
-            try {
-                profile.value.certificates = JSON.parse(profile.value.certificates);
-            } catch (e) {
-                profile.value.certificates = [];
-            }
-        }
-        // Đảm bảo luôn là mảng
+        // ✅ [SỬA] Đảm bảo certificates luôn là mảng
+        // Backend trả về List<Map> nên FE nhận được là Array luôn, không cần parse nữa
         if (!Array.isArray(profile.value.certificates)) {
+            // Phòng hờ nếu BE trả về null thì gán mảng rỗng
             profile.value.certificates = [];
         }
 
@@ -82,8 +74,11 @@ const openEditModal = () => {
         editForm.address = profile.value.address || '';
         editForm.cvUrl = profile.value.cvUrl || '';
         editForm.avatar = profile.value.avatar || '';
-        // Deep copy mảng certificates
+        
+        // Clone mảng để không ảnh hưởng dữ liệu gốc khi đang sửa
+        // Dùng JSON.parse(JSON.stringify) là cách deep clone đơn giản nhất cho object thuần
         editForm.certificates = JSON.parse(JSON.stringify(profile.value.certificates || []));
+        
         showEditModal.value = true;
     }
 };
@@ -99,26 +94,26 @@ const removeCertificate = (index) => {
 const handleUpdate = async () => {
     try {
         submitting.value = true;
-        const cleanCertificates = editForm.certificates.filter(c => c.name);
-        // [SỬA 4] Stringify Certificates trước khi gửi về BE
+        
+        const cleanCertificates = editForm.certificates.filter(c => c.name && c.name.trim() !== '');
         const payload = {
             fullName: editForm.fullName,
             phone: editForm.phone,
             address: editForm.address,
             cvUrl: editForm.cvUrl,
             avatar: editForm.avatar,
-            certificates: cleanCertificates // Gửi chuỗi JSON
+            certificates: cleanCertificates 
         };
 
         await request.put('/lecturer/profile', payload);
-        await fetchProfile();
+        
+        await fetchProfile(); 
         showEditModal.value = false;
-        // Có thể dùng ElMessage.success thay vì alert
         alert("Cập nhật thành công!");
 
     } catch (err) {
         console.error(err);
-        alert("Lỗi cập nhật. Vui lòng thử lại.");
+        alert("Lỗi cập nhật. Vui lòng kiểm tra lại thông tin.");
     } finally {
         submitting.value = false;
     }

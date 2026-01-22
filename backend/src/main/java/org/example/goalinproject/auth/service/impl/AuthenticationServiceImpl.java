@@ -82,8 +82,12 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         if (!authenticated)
             throw new AppException(ErrorCode.UNAUTHENTICATED);
 
-        if (user.getStatus() != UserStatus.active) {
-            throw new AppException(ErrorCode.USER_LOCKED);
+        if (user.getStatus() == UserStatus.suspended) {
+            throw new AppException(ErrorCode.USER_LOCKED); // Báo lỗi: Tài khoản bị khóa
+        }
+
+        if (user.getStatus() == UserStatus.deleted) {
+            throw new RuntimeException("Tài khoản không tồn tại");
         }
 
         user.setLastLoginAt(LocalDateTime.now());
