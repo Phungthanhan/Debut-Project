@@ -10,11 +10,12 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @Builder
 public class SocialLoginRequest {
-
-    // Token nhận được từ Google (bắt buộc)
     private String token;
-
     // Role người dùng muốn đăng ký nếu đây là lần đầu đăng nhập
-    // Giá trị: "STUDENT" hoặc "INSTRUCTOR"
+
     private String role;
+
+    private String invitationToken;
+
+    private String provider;
 }

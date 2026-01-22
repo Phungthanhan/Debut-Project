@@ -24,18 +24,8 @@ import java.util.Map;
 @RequestMapping("/auth")
 @RequiredArgsConstructor
 public class AuthenticationController {
-    @Autowired
     private final UserService userService;
-    @Autowired
     private final AuthenticationService authenticationService;
-    @GetMapping("/me/authorities")
-    public ApiResponse<Object> getMyAuthorities() {
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        return ApiResponse.builder()
-                .code(1000)
-                .result(authentication.getAuthorities())
-                .build();
-    }
     @PostMapping("/social-login")
     public ApiResponse<LoginResponse> socialLogin(@RequestBody SocialLoginRequest request) {
         return ApiResponse.<LoginResponse>builder()
@@ -45,10 +35,8 @@ public class AuthenticationController {
 
     @PostMapping("/login")
     public ApiResponse<LoginResponse> login(@RequestBody LoginRequest request) {
-        var result = authenticationService.authenticate(request);
-
         return ApiResponse.<LoginResponse>builder()
-                .result(result)
+                .result(authenticationService.authenticate(request))
                 .build();
     }
 
@@ -71,27 +59,15 @@ public class AuthenticationController {
 
     @PostMapping("/refresh")
     public ApiResponse<LoginResponse> refresh(@RequestBody RefreshRequest request) {
-        var result = authenticationService.refreshToken(request);
-
         return ApiResponse.<LoginResponse>builder()
                 .code(1000)
-                .result(result)
-                .build();
-    }
-
-    @PostMapping("/logout")
-    public ApiResponse<Void> logout(@RequestBody LogoutRequest request) {
-        authenticationService.logout(request);
-        return ApiResponse.<Void>builder()
-                .code(1000)
-                .message("Đăng xuất thành công")
+                .result(authenticationService.refreshToken(request))
                 .build();
     }
 
     @PostMapping("/forgot-password")
     public ApiResponse<Void> forgotPassword(@RequestBody ForgotPasswordRequest request) {
         authenticationService.forgotPassword(request.getEmail());
-
         return ApiResponse.<Void>builder()
                 .code(1000)
                 .message("Nếu email tồn tại, hệ thống đã gửi hướng dẫn đặt lại mật khẩu")
@@ -101,10 +77,27 @@ public class AuthenticationController {
     @PostMapping("/reset-password")
     public ApiResponse<Void> resetPassword(@RequestBody @Valid ResetPasswordRequest request) {
         authenticationService.resetPassword(request);
-
         return ApiResponse.<Void>builder()
                 .code(1000)
                 .message("Đặt lại mật khẩu thành công")
+                .build();
+    }
+
+    @GetMapping("/password-policy")
+    public ApiResponse<Map<String, Object>> getPasswordPolicy() {
+        return ApiResponse.<Map<String, Object>>builder()
+                .result(Map.of("minLength", 8, "requireSpecialChar", true, "requireDigit", true))
+                .build();
+    }
+
+    // --- NHÓM API RIÊNG TƯ (CẦN TOKEN) ---
+
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout(@RequestBody LogoutRequest request) {
+        authenticationService.logout(request);
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đăng xuất thành công")
                 .build();
     }
 
@@ -121,21 +114,22 @@ public class AuthenticationController {
                 .build();
     }
 
-    @GetMapping("/password-policy")
-    public ApiResponse<Map<String, Object>> getPasswordPolicy() {
-        return ApiResponse.<Map<String, Object>>builder()
-                .result(Map.of(
-                        "minLength", 8,
-                        "requireSpecialChar", true,
-                        "requireDigit", true
-                ))
-                .build();
-    }
     @GetMapping("/me/permissions")
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<List<String>> getMyPermissions() {
         return ApiResponse.<List<String>>builder()
                 .code(1000)
                 .result(userService.getMyPermissions())
+                .build();
+    }
+
+    @GetMapping("/me/authorities")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<Object> getMyAuthorities() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        return ApiResponse.builder()
+                .code(1000)
+                .result(authentication.getAuthorities())
                 .build();
     }
 }
