@@ -29,6 +29,7 @@ public class SecurityConfig {
      * (giữ nguyên chức năng của cả 2 file cũ)
      */
     private static final String[] PUBLIC_ENDPOINTS = {
+            "/uploads/**",
             "/auth/**",
             "/invitations/**",
             "/swagger-ui/**",

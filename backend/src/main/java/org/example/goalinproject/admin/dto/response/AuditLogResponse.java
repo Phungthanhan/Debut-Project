@@ -16,12 +16,6 @@ public class AuditLogResponse {
 
     private String details;
 
-    @JsonProperty("performed_by")
-    private Long performedBy;
-
-    @JsonProperty("performed_by_email")
-    private String performedByEmail;
-
     @JsonProperty("createdAt")
     private LocalDateTime createdAt;
 

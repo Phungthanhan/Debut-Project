@@ -46,4 +46,5 @@ public interface UserService {
     List<String> getMyPermissions();
 
     List<UserDetailResponse> getAllUsers();
+
 }

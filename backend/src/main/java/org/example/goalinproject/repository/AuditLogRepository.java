@@ -11,5 +11,6 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
 
     // Tìm lịch sử của một đối tượng cụ thể (ví dụ user_id = 1, type = user_role)
     // Sắp xếp giảm dần theo ngày tạo (mới nhất lên đầu)
-    List<AuditLog> findByEntityIdAndEntityTypeOrderByCreatedAtDesc(Long entityId, String entityType);
+    List<AuditLog> findAllByOrderByCreatedAtDesc();
+    List<AuditLog> findByEntityTypeAndEntityIdOrderByCreatedAtDesc(String entityType, Long entityId);
 }

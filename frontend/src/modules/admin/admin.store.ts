@@ -31,7 +31,9 @@ export const useAdminStore = defineStore("admin", {
     async fetchUserDetail(id: number) {
       this.isLoading = true;
       try {
-        const res = await request.get<any, ApiResponse<any>>(`/admin/users/${id}`);
+        const res = await request.get<any, ApiResponse<any>>(
+          `/admin/users/${id}`,
+        );
         if (res.code === 1000) {
           this.userDetail = res.result;
         }
@@ -46,16 +48,18 @@ export const useAdminStore = defineStore("admin", {
     async fetchAuditLogs(userId: number) {
       this.isLoading = true;
       try {
-        // ✅ FIX: Bỏ /api/v1 dư thừa, dùng đúng endpoint BE
-        const res = await request.get<any, ApiResponse<any>>(
-          `/admin/users/${userId}/audit-logs`
+        // Backend trả về mảng trực tiếp, không bọc trong ApiResponse
+        const res = await request.get<any, any[]>(
+          `/admin/users/${userId}/audit-logs`,
         );
 
-        if (res.code === 1000) {
-          this.auditLogs = res.result;
-        }
+        // Gán trực tiếp res cho auditLogs vì res chính là mảng dữ liệu
+        this.auditLogs = res;
+
+        console.log("Dữ liệu log nhận được:", this.auditLogs);
       } catch (error) {
-        console.error(error);
+        console.error("Lỗi khi fetch audit logs:", error);
+        this.auditLogs = []; // Reset về mảng rỗng nếu lỗi
       } finally {
         this.isLoading = false;
       }
@@ -80,30 +84,31 @@ export const useAdminStore = defineStore("admin", {
     },
 
     // 6. Gán Role
-    async assignRole(id: number, roleCode: string) {
-      await request.put<any, ApiResponse<any>>(`/admin/users/${id}/roles`, {
-        roleCode,
-      });
-      // Reload cả thông tin user lẫn log
-      await Promise.all([
-        this.fetchUserDetail(id),
-        this.fetchAuditLogs(id),
-      ]);
-      // Reload cả danh sách user tổng bên ngoài nếu cần
-      await this.fetchUsers();
-    },
+    async assignRole(userId: number, roleCodes: string[]) {
+  try {
+    await request.post(`/admin/users/${userId}/assign-role`, { 
+      roleCodes: roleCodes 
+    });
+    
+    await this.fetchAuditLogs(userId);
+    
+    await this.fetchUserDetail(userId);
+  } catch (error) {
+    throw error;
+  }
+},
 
     // 7. Tạo Office Admin
     async createOfficeAdmin(email: string) {
       return await request.post<any, ApiResponse<any>>("/admin/admins", {
         email,
-        status: "active" // Mặc định active chữ thường
+        status: "active", // Mặc định active chữ thường
       });
     },
 
     // 8. Thu hồi quyền Admin
     async revokeAdmin(id: number) {
       await request.patch<any, ApiResponse<any>>(`/admin/admins/${id}/revoke`);
-    }
+    },
   },
 });

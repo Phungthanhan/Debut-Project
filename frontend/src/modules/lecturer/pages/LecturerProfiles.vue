@@ -22,10 +22,8 @@ const fetchProfile = async () => {
         if (rawData.data) rawData = rawData.data;
         profile.value = rawData;
 
-        // ✅ [SỬA] Đảm bảo certificates luôn là mảng
-        // Backend trả về List<Map> nên FE nhận được là Array luôn, không cần parse nữa
+        // Đảm bảo certificates luôn là mảng
         if (!Array.isArray(profile.value.certificates)) {
-            // Phòng hờ nếu BE trả về null thì gán mảng rỗng
             profile.value.certificates = [];
         }
 
@@ -54,17 +52,17 @@ const statusText = computed(() => {
     return map[profile.value.status.toUpperCase()] || profile.value.status;
 });
 
-// --- 2. LOGIC UPDATE ---
+// --- 2. LOGIC UPDATE & VALIDATE ---
 const showEditModal = ref(false);
 const submitting = ref(false);
+const isUploading = ref(false);
 
 const editForm = reactive({
-    fullName: '',
-    phone: '',
-    address: '',
-    cvUrl: '',
-    avatar: '',
-    certificates: []
+    fullName: '', phone: '', address: '', cvUrl: '', avatar: '', certificates: []
+});
+
+const errors = reactive({
+    fullName: '', phone: '', address: '', cvUrl: ''
 });
 
 const openEditModal = () => {
@@ -74,12 +72,95 @@ const openEditModal = () => {
         editForm.address = profile.value.address || '';
         editForm.cvUrl = profile.value.cvUrl || '';
         editForm.avatar = profile.value.avatar || '';
-        
-        // Clone mảng để không ảnh hưởng dữ liệu gốc khi đang sửa
-        // Dùng JSON.parse(JSON.stringify) là cách deep clone đơn giản nhất cho object thuần
+        // Deep clone certificates
         editForm.certificates = JSON.parse(JSON.stringify(profile.value.certificates || []));
-        
+
+        // Reset lỗi
+        Object.keys(errors).forEach(key => errors[key] = '');
         showEditModal.value = true;
+    }
+};
+
+const validateForm = () => {
+    let isValid = true;
+    Object.keys(errors).forEach(key => errors[key] = '');
+
+    if (!editForm.fullName || editForm.fullName.trim().length < 6) {
+        errors.fullName = 'Họ tên phải từ 6 ký tự trở lên';
+        isValid = false;
+    }
+
+    const phoneRegex = /(84|0[3|5|7|8|9])+([0-9]{8})\b/g;
+    if (!editForm.phone || !phoneRegex.test(editForm.phone)) {
+        errors.phone = 'Số điện thoại không đúng định dạng VN';
+        isValid = false;
+    }
+
+    if (!editForm.address || editForm.address.trim() === '') {
+        errors.address = 'Địa chỉ không được để trống';
+        isValid = false;
+    }
+
+    return isValid;
+};
+
+// Logic Upload File (Chung cho Avatar & CV)
+const handleUpload = async (event, type) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    // 1. Validate Size (< 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+        alert("File quá lớn! Dung lượng tối đa là 5MB.");
+        return;
+    }
+
+    // 2. Validate Loại file (Chặn JSON)
+    const fileName = file.name.toLowerCase();
+    if (fileName.endsWith('.json') || file.type === 'application/json') {
+        alert("Không được phép upload file JSON!");
+        return;
+    }
+
+    if (type === 'avatar' && !file.type.match('image.*')) {
+        alert("Vui lòng chọn file ảnh!");
+        return;
+    }
+
+    isUploading.value = true;
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+        // Gọi API Upload
+        const res = await request.post('/files', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        });
+
+        // ✅ SỬA LỖI Ở ĐÂY: Dùng Optional Chaining (?.) để tránh crash nếu res.data undefined
+        // Ưu tiên res.url (nếu interceptor trả về body trực tiếp)
+        // Sau đó mới check res.data.url (nếu trả về axios response chuẩn)
+        const uploadedUrl = res?.url || res?.data?.url; 
+
+        if (!uploadedUrl) {
+            console.error("Response upload không hợp lệ:", res);
+            alert("Lỗi: Server không trả về đường dẫn file.");
+            return;
+        }
+
+        if (type === 'avatar') {
+            editForm.avatar = uploadedUrl;
+        } else {
+            editForm.cvUrl = uploadedUrl;
+            errors.cvUrl = ''; // Xóa lỗi nếu có
+        }
+    } catch (e) {
+        console.error("Lỗi upload:", e);
+        alert("Lỗi upload file. Vui lòng thử lại.");
+    } finally {
+        isUploading.value = false;
+        // Reset input file để có thể chọn lại file cũ nếu muốn
+        event.target.value = null; 
     }
 };
 
@@ -92,22 +173,25 @@ const removeCertificate = (index) => {
 };
 
 const handleUpdate = async () => {
+    if (!validateForm()) return;
+
     try {
         submitting.value = true;
-        
+
         const cleanCertificates = editForm.certificates.filter(c => c.name && c.name.trim() !== '');
+
         const payload = {
             fullName: editForm.fullName,
             phone: editForm.phone,
             address: editForm.address,
             cvUrl: editForm.cvUrl,
             avatar: editForm.avatar,
-            certificates: cleanCertificates 
+            certificates: cleanCertificates
         };
 
         await request.put('/lecturer/profile', payload);
-        
-        await fetchProfile(); 
+
+        await fetchProfile();
         showEditModal.value = false;
         alert("Cập nhật thành công!");
 
@@ -165,12 +249,9 @@ const handleUpdate = async () => {
 
             <div class="px-8 py-8">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-
                     <div class="space-y-6">
-                        <h3 class="text-lg font-semibold text-[var(--text-primary)] border-b pb-2">
-                            Thông tin liên hệ
+                        <h3 class="text-lg font-semibold text-[var(--text-primary)] border-b pb-2">Thông tin liên hệ
                         </h3>
-
                         <div class="flex items-start gap-3">
                             <div
                                 class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 shrink-0">
@@ -180,7 +261,6 @@ const handleUpdate = async () => {
                                 <p class="font-medium break-all">{{ profile.email }}</p>
                             </div>
                         </div>
-
                         <div class="flex items-start gap-3">
                             <div
                                 class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 shrink-0">
@@ -190,7 +270,6 @@ const handleUpdate = async () => {
                                 <p class="font-medium">{{ profile.phone || 'Chưa cập nhật' }}</p>
                             </div>
                         </div>
-
                         <div class="flex items-start gap-3">
                             <div
                                 class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 shrink-0">
@@ -203,10 +282,7 @@ const handleUpdate = async () => {
                     </div>
 
                     <div class="space-y-6">
-                        <h3 class="text-lg font-semibold text-[var(--text-primary)] border-b pb-2">
-                            Hồ sơ chuyên môn
-                        </h3>
-
+                        <h3 class="text-lg font-semibold text-[var(--text-primary)] border-b pb-2">Hồ sơ chuyên môn</h3>
                         <div v-if="profile.certificates && profile.certificates.length > 0" class="space-y-3">
                             <div v-for="(cert, idx) in profile.certificates" :key="idx"
                                 class="p-3 bg-[var(--bg-body)] rounded border border-[var(--border-color)] flex gap-3">
@@ -236,7 +312,6 @@ const handleUpdate = async () => {
                             </div>
                         </div>
                     </div>
-
                 </div>
             </div>
         </div>
@@ -251,35 +326,66 @@ const handleUpdate = async () => {
 
                 <div class="p-6 space-y-5 overflow-y-auto">
                     <div class="space-y-4">
-                        <div>
-                            <label class="block text-sm font-medium mb-1">Họ và tên</label>
-                            <input v-model="editForm.fullName" type="text"
-                                class="w-full px-3 py-2 border rounded outline-none focus:border-blue-500">
+
+                        <div class="flex flex-col items-center gap-3 mb-4">
+                            <img :src="editForm.avatar || 'https://via.placeholder.com/150'"
+                                class="w-24 h-24 rounded-full object-cover border border-gray-300 shadow-sm" />
+                            <div class="relative overflow-hidden">
+                                <button
+                                    class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded text-sm font-medium transition-colors">
+                                    {{ isUploading ? 'Đang tải...' : '📷 Đổi ảnh đại diện' }}
+                                </button>
+                                <input type="file" @change="(e) => handleUpload(e, 'avatar')"
+                                    class="absolute inset-0 opacity-0 cursor-pointer" accept="image/*" />
+                            </div>
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium mb-1">Avatar URL</label>
-                            <input v-model="editForm.avatar" type="text"
-                                class="w-full px-3 py-2 border rounded outline-none focus:border-blue-500">
+                            <label class="block text-sm font-medium mb-1">Họ và tên <span
+                                    class="text-red-500">*</span></label>
+                            <input v-model="editForm.fullName" type="text"
+                                class="w-full px-3 py-2 border rounded outline-none focus:border-blue-500"
+                                :class="{ 'border-red-500': errors.fullName }">
+                            <p v-if="errors.fullName" class="text-red-500 text-xs mt-1">{{ errors.fullName }}</p>
                         </div>
 
                         <div class="grid grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-sm font-medium mb-1">Số điện thoại</label>
+                                <label class="block text-sm font-medium mb-1">Số điện thoại <span
+                                        class="text-red-500">*</span></label>
                                 <input v-model="editForm.phone" type="text"
-                                    class="w-full px-3 py-2 border rounded outline-none focus:border-blue-500">
+                                    class="w-full px-3 py-2 border rounded outline-none focus:border-blue-500"
+                                    :class="{ 'border-red-500': errors.phone }">
+                                <p v-if="errors.phone" class="text-red-500 text-xs mt-1">{{ errors.phone }}</p>
                             </div>
                             <div>
-                                <label class="block text-sm font-medium mb-1">Địa chỉ</label>
+                                <label class="block text-sm font-medium mb-1">Địa chỉ <span
+                                        class="text-red-500">*</span></label>
                                 <input v-model="editForm.address" type="text"
-                                    class="w-full px-3 py-2 border rounded outline-none focus:border-blue-500">
+                                    class="w-full px-3 py-2 border rounded outline-none focus:border-blue-500"
+                                    :class="{ 'border-red-500': errors.address }">
+                                <p v-if="errors.address" class="text-red-500 text-xs mt-1">{{ errors.address }}</p>
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium mb-1">Link CV</label>
-                            <input v-model="editForm.cvUrl" type="text"
-                                class="w-full px-3 py-2 border rounded outline-none focus:border-blue-500">
+                            <label class="block text-sm font-medium mb-1">CV (PDF/Word)</label>
+                            <div class="flex items-center gap-2 mt-1">
+                                <div class="flex-1 px-3 py-2 border rounded bg-gray-50 text-sm text-gray-600 truncate">
+                                    {{ editForm.cvUrl ? editForm.cvUrl.split('/').pop() : 'Chưa có file CV' }}
+                                </div>
+                                <div class="relative">
+                                    <button
+                                        class="bg-blue-50 text-blue-600 px-4 py-2 rounded text-sm font-bold border border-blue-100 hover:bg-blue-100">
+                                        {{ isUploading ? '...' : 'Upload' }}
+                                    </button>
+                                    <input type="file" @change="(e) => handleUpload(e, 'cv')"
+                                        class="absolute inset-0 opacity-0 cursor-pointer" accept=".pdf,.doc,.docx" />
+                                </div>
+                            </div>
+                            <p v-if="errors.cvUrl" class="text-red-500 text-xs mt-1">{{ errors.cvUrl }}</p>
+                            <a v-if="editForm.cvUrl" :href="editForm.cvUrl" target="_blank"
+                                class="text-xs text-blue-500 mt-1 hover:underline">Xem file hiện tại</a>
                         </div>
                     </div>
 
@@ -311,7 +417,7 @@ const handleUpdate = async () => {
 
                 <div class="px-6 py-4 bg-gray-50 flex justify-end gap-3 border-t">
                     <Button variant="ghost" @click="showEditModal = false">Hủy bỏ</Button>
-                    <Button @click="handleUpdate" :disabled="submitting">
+                    <Button @click="handleUpdate" :disabled="submitting || isUploading">
                         {{ submitting ? 'Đang lưu...' : 'Lưu thay đổi' }}
                     </Button>
                 </div>

@@ -3,7 +3,9 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode; // Nếu dùng Hibernate 6
+import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;           // Nếu dùng Hibernate 6
 
 import java.time.LocalDateTime;
@@ -20,10 +22,8 @@ public class AuditLog {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 1. Map quan hệ để lấy thông tin Admin từ ID
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "actor_user_id", nullable = false)
-    private User actor;
+    @Column(name = "actor_user_id")
+    private Long actorUserId;
 
     @Column(name = "entity_type")
     private String entityType;
@@ -31,29 +31,29 @@ public class AuditLog {
     @Column(name = "entity_id")
     private Long entityId;
 
+    @Column(name = "action")
     private String action;
 
-    // 2. Map JSONB: Đọc về dạng String để dễ xử lý
-    // Lưu ý: columnDefinition = "jsonb" giúp Hibernate hiểu đây là cột JSON
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "actor_user_id", insertable = false, updatable = false)
+    private User actor;
+
+    // 🔥 2. THÊM ANNOTATION @JdbcTypeCode(SqlTypes.JSON) VÀO ĐÂY
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "before_data", columnDefinition = "jsonb")
-    @JdbcTypeCode(SqlTypes.JSON) // Dùng cái này nếu bạn chạy Spring Boot 3 / Hibernate 6
     private String beforeData;
 
-    @Column(name = "after_data", columnDefinition = "jsonb")
+    // 🔥 3. THÊM ANNOTATION @JdbcTypeCode(SqlTypes.JSON) VÀO ĐÂY
     @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "after_data", columnDefinition = "jsonb")
     private String afterData;
 
-    @Column(name = "created_at", insertable = false, updatable = false)
+    @CreationTimestamp
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", insertable = false, updatable = false)
+    @UpdateTimestamp
+    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
-
-    private Long performedBy;
-
-    private String performedByEmail;
-
-    private String details;
-
 }
 

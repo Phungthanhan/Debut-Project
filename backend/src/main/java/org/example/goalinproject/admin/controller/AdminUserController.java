@@ -8,9 +8,10 @@ import org.example.goalinproject.admin.dto.request.CreateOfficeAdminRequest;
 import org.example.goalinproject.admin.dto.request.UpdateUserStatusRequest;
 import org.example.goalinproject.admin.dto.response.*;
 import org.example.goalinproject.admin.service.AuditService;
+import org.example.goalinproject.admin.service.impl.AuditServiceIMPL;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.user.service.UserService;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,10 +21,9 @@ import java.util.List;
 @RequestMapping("/admin")
 @RequiredArgsConstructor
 public class AdminUserController {
-    @Autowired
     private final UserService userService;
-    @Autowired
     private final AuditService auditService;
+
 
     @GetMapping("/users")
     public ApiResponse<List<UserDetailResponse>> getAllUsers() {
@@ -54,29 +54,16 @@ public class AdminUserController {
                 .build();
     }
 
-    @PutMapping("/users/{id}/roles")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN')")
-    public ApiResponse<AssignRoleResponse> assignUserRole(
-            @PathVariable Long id,
-            @RequestBody @Valid AssignRoleRequest request
-    ) {
-        return ApiResponse.<AssignRoleResponse>builder()
-                .code(1000)
-                .message("Phân quyền thành công")
-                .result(userService.assignUserRole(id, request))
-                .build();
+    @PostMapping("/users/{id}/assign-role")
+    public ResponseEntity<AssignRoleResponse> assignUserRole(@PathVariable Long id,
+                                                             @RequestBody @Valid AssignRoleRequest request) {
+        return ResponseEntity.ok(userService.assignUserRole(id, request));
     }
 
+
     @GetMapping("/users/{id}/audit-logs")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN', 'ROLE_OFFICE_ADMIN')")
-    public ApiResponse<List<AuditLogResponse>> getUserRoleAuditLogs(
-            @PathVariable Long id,
-            @RequestParam(value = "entity", defaultValue = "user_role") String entity
-    ) {
-        return ApiResponse.<List<AuditLogResponse>>builder()
-                .code(1000)
-                .result(auditService.getLogsByEntityAndId(entity, id.toString()))
-                .build();
+    public ResponseEntity<List<AuditLogResponse>> getUserAuditLogs(@PathVariable Long id) {
+        return ResponseEntity.ok(auditService.getAuditLogsByUser(id));
     }
 
     // ================== 2. ROLE MANAGEMENT ==================
@@ -114,4 +101,10 @@ public class AdminUserController {
                 .result(userService.revokeOfficeAdmin(id))
                 .build();
     }
+    @GetMapping("/audit-logs/all")
+    @PreAuthorize("hasRole('SUPER_ADMIN')") // Chỉ Super Admin mới xem được tất cả
+    public ResponseEntity<List<AuditLogResponse>> getAllSystemAuditLogs() {
+        return ResponseEntity.ok(auditService.getAllAuditLogs());
+    }
+
 }
