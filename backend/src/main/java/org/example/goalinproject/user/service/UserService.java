@@ -43,4 +43,6 @@ public interface UserService {
 
     List<UserDetailResponse> getAllUsers();
 
+    User findByEmail(String email);
+
 }

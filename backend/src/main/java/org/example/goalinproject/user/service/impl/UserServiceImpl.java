@@ -140,7 +140,6 @@ public class UserServiceImpl implements UserService {
         User currentAdmin = userRepository.findByEmail(adminEmail)
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
 
-        // ✅ BƯỚC 1: KHÓA TOÀN BỘ OFFICE ADMIN CŨ
         List<User> oldAdmins = userRepository.findAll().stream()
                 .filter(u -> u.getRoles().stream().anyMatch(r -> r.getName().equals("OFFICE_ADMIN")))
                 .filter(u -> u.getStatus() == UserStatus.active)
@@ -151,10 +150,13 @@ public class UserServiceImpl implements UserService {
                 oldAdmin.setStatus(UserStatus.suspended); // Khóa tài khoản
                 userRepository.save(oldAdmin);
 
-                auditService.saveAuditLog(
-                        currentAdmin.getId(), "USER", oldAdmin.getId(),
+                auditService.logAction(
+                        currentAdmin.getId(),
                         "Hệ thống tự động khóa Admin cũ: " + oldAdmin.getEmail(),
-                        UserStatus.active, UserStatus.suspended
+                        "USER",
+                        oldAdmin.getId(),
+                        UserStatus.active,
+                        UserStatus.suspended
                 );
             }
         }
@@ -178,10 +180,21 @@ public class UserServiceImpl implements UserService {
         user.setMustChangePassword(true);
         userRepository.save(user);
 
-        auditService.saveAuditLog(currentAdmin.getId(), "USER", user.getId(), "Thiết lập Office Admin mới: " + user.getEmail(), null, user);
-        emailService.sendNewAdminPassword(user.getEmail(), randomPassword);
+        auditService.logAction(
+                currentAdmin.getId(),
+                "Thiết lập Office Admin mới: " + user.getEmail(),
+                "USER",
+                user.getId(),
+                null,
+                user
+        );        emailService.sendNewAdminPassword(user.getEmail(), randomPassword);
 
         return CreateOfficeAdminResponse.builder().userId(user.getId()).email(user.getEmail()).role("OFFICE_ADMIN").status("active").build();
+    }
+
+    @Override
+    public User findByEmail(String email){
+        return userRepository.findByEmail(email).orElse(null);
     }
 
 //    @Transactional
@@ -270,15 +283,14 @@ public class UserServiceImpl implements UserService {
         targetUser.setUpdatedAt(LocalDateTime.now());
         userRepository.save(targetUser);
 
-        auditService.saveAuditLog(
+        auditService.logAction(
                 currentAdmin.getId(),
+                "Đã cập nhật trạng thái thành " + newStatus,
                 "USER",
                 targetUser.getId(),
-                "Đã cập nhật trạng thái thành " + newStatus,
                 oldStatus,
                 newStatus
         );
-
         return UpdateUserStatusResponse.builder()
                 .userId(targetUser.getId())
                 .oldStatus(oldStatus.name())
@@ -334,11 +346,11 @@ public class UserServiceImpl implements UserService {
                 .map(Role::getName)
                 .collect(Collectors.joining(","));
 
-        auditService.saveAuditLog(
+        auditService.logAction(
                 currentAdmin.getId(),
+                "Đã gán Role mới: " + newRoleStr,
                 "USER",
                 targetUser.getId(),
-                "Đã gán Role mới: " + newRoleStr,
                 previousRoleStr,
                 newRoleStr
         );
