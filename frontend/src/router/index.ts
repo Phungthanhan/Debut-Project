@@ -11,8 +11,8 @@ import MainLayout from "@/layouts/MainLayout.vue";
 // 2. Import Router Con
 import authRoutes from "@/modules/auth/router";
 import userRoutes from "@/modules/user/router";
-import lecturerRoutes from "@/modules/lecturer/router";
-import adminRoutes from "@/modules/admin/router";
+import lecturerRoutes from "@/modules/lecturer_profiles/router";
+import adminRoutes from "@/modules/user_management/router";
 
 // 3. Define Routes Tổng
 const routes: RouteRecordRaw[] = [
@@ -22,7 +22,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: "/invite/accept",
     name: "invite-accept",
-    component: () => import("@/modules/admin/pages/AcceptInvitation.vue"),
+    component: () => import("@/modules/user_management/pages/AcceptInvitation.vue"),
     meta: {
       title: "Kích hoạt tài khoản",
       requiresAuth: false,

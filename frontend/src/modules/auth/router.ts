@@ -44,7 +44,7 @@ const authRoutes: RouteRecordRaw[] = [
       {
         path: "/invite/accept",
         name: "AcceptInvitation",
-        component: () => import("@/modules/admin/pages/AcceptInvitation.vue"),
+        component: () => import("@/modules/user_management/pages/AcceptInvitation.vue"),
         meta: {
           title: "Kích hoạt tài khoản",
           layout: "empty", 

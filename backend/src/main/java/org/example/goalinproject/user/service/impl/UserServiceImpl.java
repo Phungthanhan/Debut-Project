@@ -2,15 +2,15 @@ package org.example.goalinproject.user.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.goalinproject.admin.dto.request.AssignRoleRequest;
-import org.example.goalinproject.admin.dto.request.CreateOfficeAdminRequest;
-import org.example.goalinproject.admin.dto.request.UpdateUserStatusRequest;
-import org.example.goalinproject.admin.dto.response.*;
-import org.example.goalinproject.admin.service.AuditService;
+import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.user_management.dto.request.AssignRoleRequest;
+import org.example.goalinproject.user_management.dto.request.CreateOfficeAdminRequest;
+import org.example.goalinproject.user_management.dto.request.UpdateUserStatusRequest;
+import org.example.goalinproject.user_management.dto.response.*;
+import org.example.goalinproject.user_management.service.AuditService;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
 
-import org.example.goalinproject.email.service.EmailService;
 import org.example.goalinproject.entity.*;
 
 import org.example.goalinproject.repository.*;
@@ -136,105 +136,103 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public CreateOfficeAdminResponse createOfficeAdmin(CreateOfficeAdminRequest request) {
-        Optional<User> existingUserOpt = userRepository.findByEmail(request.getEmail());
+        String adminEmail = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentAdmin = userRepository.findByEmail(adminEmail)
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
 
-        User user;
-        if (existingUserOpt.isPresent()) {
-            user = existingUserOpt.get();
-            boolean isAlreadyAdmin = user.getRoles().stream()
-                    .anyMatch(r -> r.getName().equals("OFFICE_ADMIN") || r.getName().equals("SUPER_ADMIN"));
-            if (isAlreadyAdmin) {
-                throw new AppException(ErrorCode.EMAIL_EXISTED);
+        // ✅ BƯỚC 1: KHÓA TOÀN BỘ OFFICE ADMIN CŨ
+        List<User> oldAdmins = userRepository.findAll().stream()
+                .filter(u -> u.getRoles().stream().anyMatch(r -> r.getName().equals("OFFICE_ADMIN")))
+                .filter(u -> u.getStatus() == UserStatus.active)
+                .toList();
+
+        for (User oldAdmin : oldAdmins) {
+            if (!oldAdmin.getEmail().equalsIgnoreCase(request.getEmail())) {
+                oldAdmin.setStatus(UserStatus.suspended); // Khóa tài khoản
+                userRepository.save(oldAdmin);
+
+                auditService.saveAuditLog(
+                        currentAdmin.getId(), "USER", oldAdmin.getId(),
+                        "Hệ thống tự động khóa Admin cũ: " + oldAdmin.getEmail(),
+                        UserStatus.active, UserStatus.suspended
+                );
             }
-        } else {
-            user = new User();
-            user.setEmail(request.getEmail());
-            user.setStatus(UserStatus.active);
-            user.setRoles(new HashSet<>());
         }
 
+        // ✅ BƯỚC 2: KÍCH HOẠT ADMIN MỚI
+        Optional<User> existingUserOpt = userRepository.findByEmail(request.getEmail());
+        User user = existingUserOpt.orElseGet(() -> {
+            User newUser = new User();
+            newUser.setEmail(request.getEmail());
+            newUser.setRoles(new HashSet<>());
+            return newUser;
+        });
+
+        user.setStatus(UserStatus.active); // Luôn đảm bảo Admin mới là Active
         Role officeAdminRole = roleRepository.findByName("OFFICE_ADMIN")
                 .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
-
-        if (user.getRoles() == null) user.setRoles(new HashSet<>());
         user.getRoles().add(officeAdminRole);
 
         String randomPassword = java.util.UUID.randomUUID().toString().substring(0, 8);
         user.setPassword(passwordEncoder.encode(randomPassword));
         user.setMustChangePassword(true);
-
         userRepository.save(user);
-        String adminEmail = SecurityContextHolder.getContext().getAuthentication().getName();
-        User currentAdmin = userRepository.findByEmail(adminEmail).orElse(null);
-        if (currentAdmin != null) {
-            auditService.saveAuditLog(
-                    currentAdmin.getId(),
-                    "USER",
-                    user.getId(),
-                    "Đã tạo Admin mới: " + user.getEmail(),
-                    null,
-                    user
-            );
-        }
+
+        auditService.saveAuditLog(currentAdmin.getId(), "USER", user.getId(), "Thiết lập Office Admin mới: " + user.getEmail(), null, user);
         emailService.sendNewAdminPassword(user.getEmail(), randomPassword);
 
-        return CreateOfficeAdminResponse.builder()
-                .userId(user.getId())
-                .email(user.getEmail())
-                .role("OFFICE_ADMIN")
-                .status(user.getStatus() != null ? user.getStatus().name() : "active")
-                .build();
+        return CreateOfficeAdminResponse.builder().userId(user.getId()).email(user.getEmail()).role("OFFICE_ADMIN").status("active").build();
     }
 
-    @Transactional
-    @Override
-    public RevokeAdminRoleResponse revokeOfficeAdmin(Long userId) {
-        User targetUser = userRepository.findById(userId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-
-        boolean isSuperAdmin = targetUser.getRoles().stream()
-                .anyMatch(role -> role.getName().equals("SUPER_ADMIN"));
-
-        if (isSuperAdmin) {
-            throw new AppException(ErrorCode.SUPER_ADMIN_IMMUTABLE);
-        }
-        Role officeAdminRole = roleRepository.findByName("OFFICE_ADMIN")
-                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
-
-        if (!targetUser.getRoles().contains(officeAdminRole)) {
-            throw new AppException(ErrorCode.NOT_AN_ADMIN);
-        }
-
-        Role userRole = roleRepository.findByName("USER")
-                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
-        targetUser.getRoles().remove(officeAdminRole);
-        targetUser.getRoles().add(userRole);
-
-        userRepository.save(targetUser);
-        String adminEmail = SecurityContextHolder.getContext().getAuthentication().getName();
-        User currentAdmin = userRepository.findByEmail(adminEmail).orElse(null);
-        if (currentAdmin != null) {
-            auditService.saveAuditLog(
-                    currentAdmin.getId(),
-                    "USER",
-                    targetUser.getId(),
-                    "Đã thu hồi quyền Admin của: " + targetUser.getEmail(),
-                    "OFFICE_ADMIN",
-                    "USER"
-            );
-        }
-
-        String currentRoleNames = targetUser.getRoles().stream()
-                .map(Role::getName)
-                .collect(Collectors.joining(", "));
-
-        return RevokeAdminRoleResponse.builder()
-                .userId(targetUser.getId())
-                .previousRole("OFFICE_ADMIN")
-                .currentRole(currentRoleNames)
-                .revokedAt(LocalDateTime.now())
-                .build();
-    }
+//    @Transactional
+//    @Override
+//    public RevokeAdminRoleResponse revokeOfficeAdmin(Long userId) {
+//        User targetUser = userRepository.findById(userId)
+//                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+//
+//        boolean isSuperAdmin = targetUser.getRoles().stream()
+//                .anyMatch(role -> role.getName().equals("SUPER_ADMIN"));
+//
+//        if (isSuperAdmin) {
+//            throw new AppException(ErrorCode.SUPER_ADMIN_IMMUTABLE);
+//        }
+//        Role officeAdminRole = roleRepository.findByName("OFFICE_ADMIN")
+//                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
+//
+//        if (!targetUser.getRoles().contains(officeAdminRole)) {
+//            throw new AppException(ErrorCode.NOT_AN_ADMIN);
+//        }
+//
+//        Role userRole = roleRepository.findByName("USER")
+//                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
+//        targetUser.getRoles().remove(officeAdminRole);
+//        targetUser.getRoles().add(userRole);
+//
+//        userRepository.save(targetUser);
+//        String adminEmail = SecurityContextHolder.getContext().getAuthentication().getName();
+//        User currentAdmin = userRepository.findByEmail(adminEmail).orElse(null);
+//        if (currentAdmin != null) {
+//            auditService.saveAuditLog(
+//                    currentAdmin.getId(),
+//                    "USER",
+//                    targetUser.getId(),
+//                    "Đã thu hồi quyền Admin của: " + targetUser.getEmail(),
+//                    "OFFICE_ADMIN",
+//                    "USER"
+//            );
+//        }
+//
+//        String currentRoleNames = targetUser.getRoles().stream()
+//                .map(Role::getName)
+//                .collect(Collectors.joining(", "));
+//
+//        return RevokeAdminRoleResponse.builder()
+//                .userId(targetUser.getId())
+//                .previousRole("OFFICE_ADMIN")
+//                .currentRole(currentRoleNames)
+//                .revokedAt(LocalDateTime.now())
+//                .build();
+//    }
 
     @Transactional
     @Override
