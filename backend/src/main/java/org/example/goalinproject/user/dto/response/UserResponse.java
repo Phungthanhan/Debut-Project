@@ -25,4 +25,6 @@ public class UserResponse {
     // Dành cho Student (chứa phone, studentCode...)
     // Để kiểu Object để linh động, hoặc tạo class StudentProfileDTO riêng
     private Object profile;
+
+
 }

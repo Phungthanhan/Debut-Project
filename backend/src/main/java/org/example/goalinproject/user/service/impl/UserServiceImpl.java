@@ -14,6 +14,7 @@ import org.example.goalinproject.user.service.UserService;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -83,5 +84,25 @@ public class UserServiceImpl implements UserService {
                 .ifPresent(application ->
                         response.setApplicationStatus(String.valueOf(application.getStatus()))
                 );
+    }
+
+    @Override
+    public List<User> findAllById(List<Long> userIds){
+        return userRepository.findAllById(userIds);
+    }
+
+    @Override
+    public User findById(Long id){
+        return userRepository.findById(id).orElse(null);
+    }
+
+    @Override
+    public User findByEmail(String email){
+        return userRepository.findByEmail(email).orElse(null);
+    }
+
+    @Override
+    public Boolean existsById(Long id){
+        return userRepository.existsById(id);
     }
 }

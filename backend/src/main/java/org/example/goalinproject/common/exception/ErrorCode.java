@@ -19,6 +19,9 @@ public enum ErrorCode {
     DISC_OPTION_LIMIT_EXCEEDED(1011, "Câu hỏi đã có đủ 4 đáp án (DISC), không thể thêm nữa", HttpStatus.BAD_REQUEST),
     DISC_FACTOR_DUPLICATED(1012, "Nhóm tính cách này đã tồn tại trong câu hỏi", HttpStatus.BAD_REQUEST),
     DISC_OPTION_NOT_FOUND(1013, "Lựa chọn (Option) không tồn tại", HttpStatus.NOT_FOUND),
+    DISC_RULE_NOT_FOUND(1014, "Quy tắc chấm điểm không tồn tại", HttpStatus.NOT_FOUND),
+    ATTEMPT_NOT_FOUND(1015, "Attempt không tồn tại", HttpStatus.NOT_FOUND),
+    DISC_NOT_PRIVATE(1016, "DISC not private", HttpStatus.BAD_REQUEST),
     ;
 
     private int code;

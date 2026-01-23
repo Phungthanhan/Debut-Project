@@ -13,7 +13,10 @@ import {
   UserFilled,
   Monitor,
   Setting,
-  House
+  House,
+  DataAnalysis, // <--- [MỚI] Icon cho DISC
+  Document,      // <--- [MỚI] Icon cho Bài thi
+  Trophy         // <--- [MỚI] Icon cho Kết quả
 } from '@element-plus/icons-vue';
 
 // --- Init ---
@@ -29,7 +32,14 @@ const breadcrumbs = computed(() => {
   );
 });
 
-const activeMenu = computed<string>(() => route.path);
+const activeMenu = computed<string>(() => {
+  const { meta, path } = route;
+  // Nếu trong router có khai báo meta.activeMenu thì ưu tiên dùng nó
+  if (meta.activeMenu) {
+    return meta.activeMenu as string;
+  }
+  return path;
+});
 
 // [MỚI] Lấy thông tin user từ Store
 const currentUser = computed(() => authStore.user);
@@ -67,6 +77,23 @@ const handleLogout = async () => {
           <el-icon><House /></el-icon>
           <template #title>Dashboard</template>
         </el-menu-item>
+
+        <el-sub-menu index="/admin/disc">
+          <template #title>
+            <el-icon><DataAnalysis /></el-icon>
+            <span>Quản lý DISC</span>
+          </template>
+          
+          <el-menu-item index="/admin/disc/templates">
+            <el-icon><Document /></el-icon>
+            <span>Danh sách Đề thi</span>
+          </el-menu-item>
+
+          <el-menu-item index="/admin/disc/attempts">
+             <el-icon><Trophy /></el-icon>
+             <span>Kết quả thi</span>
+          </el-menu-item>
+        </el-sub-menu>
 
         <el-sub-menu index="/users">
           <template #title>

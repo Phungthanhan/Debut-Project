@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.NonFinal;
 import org.example.goalinproject.auth.dto.request.*;
 import org.example.goalinproject.auth.dto.response.LoginResponse;
+import org.example.goalinproject.common.AuditlogService;
 import org.example.goalinproject.repository.InvalidatedTokenRepository;
 import org.example.goalinproject.repository.PasswordResetTokenRepository;
 import org.example.goalinproject.repository.SocialAccountRepository;
@@ -53,6 +54,21 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
+
+    // 1. Inject Service ghi log
+    private final AuditlogService auditlogService;
+
+    // --- Hàm phụ trợ: Tạo bản sao User an toàn (Không chứa password) ---
+    private Map<String, Object> sanitizeUserForLog(User user) {
+        Map<String, Object> safeData = new HashMap<>();
+        safeData.put("id", user.getId());
+        safeData.put("email", user.getEmail());
+        safeData.put("status", user.getStatus());
+        safeData.put("mustChangePassword", user.isMustChangePassword());
+        safeData.put("passwordSetAt", user.getPasswordSetAt());
+        // KHÔNG put "password" vào đây
+        return safeData;
+    }
 
     @NonFinal
     @Value("${jwt.signerKey}")
@@ -396,6 +412,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     }
 
     @Override
+    @Transactional
     public void resetPassword(ResetPasswordRequest request) {
         // 1. Tìm Token trong DB
         PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(request.getToken())
@@ -412,6 +429,8 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         // 3. Lấy User từ Token
         User user = resetToken.getUser();
 
+        Map<String, Object> beforeData = sanitizeUserForLog(user);
+
         // 4. Cập nhật mật khẩu mới
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
 
@@ -419,11 +438,20 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         user.setMustChangePassword(false); // Đã đổi pass rồi thì tắt cờ này đi
         user.setPasswordSetAt(LocalDateTime.now()); // Ghi nhận thời điểm đổi pass
 
-        userRepository.save(user);
+        User savedUser = userRepository.save(user);
 
         // 6. Xóa Token sau khi dùng xong (One-time use)
         // Để user không thể dùng lại link cũ
         passwordResetTokenRepository.delete(resetToken);
+
+        auditlogService.logAction(
+                user.getId(),
+                "RESET_PASSWORD",
+                "User",
+                user.getId(),
+                beforeData,
+                sanitizeUserForLog(savedUser)
+        );
     }
 
     @Override
@@ -440,12 +468,23 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             throw new AppException(ErrorCode.PASSWORD_EXISTED);
         }
 
+        Map<String, Object> beforeData = sanitizeUserForLog(user);
+
         // 4. Cập nhật mật khẩu mới
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         user.setPasswordSetAt(LocalDateTime.now()); // Cập nhật thời gian đổi pass
         user.setMustChangePassword(false); // Tắt cờ bắt buộc đổi pass (nếu có)
 
-        userRepository.save(user);
+        User savedUser = userRepository.save(user);
+
+        auditlogService.logAction(
+                null,
+                "RESET_PASSWORD",
+                "User",
+                user.getId(),
+                beforeData,
+                sanitizeUserForLog(savedUser)
+        );
     }
 
     // ===== PRIVATE SUPPORT METHODS =====

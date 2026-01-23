@@ -52,6 +52,9 @@ public class DiscTest {
     @Column(name = "is_active")
     private Boolean isActive;
 
+    @Column(name = "share_token")
+    private String shareToken;
+
     @Column(name = "created_at", insertable = false, updatable = false) // DB tự sinh
     private LocalDateTime createdAt;
 
