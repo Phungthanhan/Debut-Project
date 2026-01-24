@@ -1,174 +1,309 @@
 <template>
-  <div>
-    <h2 class="text-[var(--text-xl)] font-[var(--fw-semibold)] mb-6 text-center text-[var(--text-primary)]">
-      Đăng nhập
-    </h2>
-
-    <div v-if="errorMessage" class="mb-6 [&_button]:hidden"> 
-      <BaseAlert 
-        :title="errorTitle"
-        :description="errorMessage"
-        :closable="false"
-        @close="errorMessage = ''"
-      />
+  <div class="login-view">
+    <div class="login-header">
+      <h2 class="title">Chào mừng trở lại! 👋</h2>
+      <p class="subtitle">Nhập thông tin bên dưới để truy cập vào Goalin.</p>
     </div>
 
-    <form @submit.prevent="handleLogin" class="space-y-5">
-      
-      <BaseInput 
-        v-model="form.email" 
-        label="Email" 
-        placeholder="student@example.com" 
-        type="email"
-        required
+    <el-form
+      ref="ruleFormRef"
+      :model="loginForm"
+      :rules="rules"
+      class="login-form"
+      label-position="top"
+      size="large"
+      @keyup.enter="handleLogin(ruleFormRef)"
+      @submit.prevent
+    >
+      <el-alert
+        v-if="errorMessage"
+        :title="errorMessage"
+        type="error"
+        show-icon
+        :closable="false"
+        style="margin-bottom: 20px"
       />
 
-      <div class="space-y-1">
-        <BaseInputPassword 
-          v-model="form.password" 
-          label="Mật khẩu" 
-          placeholder="Nhập mật khẩu"
-          required
+      <el-form-item label="Email" prop="email">
+        <el-input
+          v-model="loginForm.email"
+          placeholder="admin@goalin.com"
+          :prefix-icon="Message"
         />
-        
-        <div class="flex justify-end pt-1">
-          <router-link 
-            to="/auth/forgot-password" 
-            class="text-[var(--text-xs)] text-[var(--color-primary)] hover:text-[var(--color-primary-hover)] hover:underline font-[var(--fw-medium)]"
-          >
-            Quên mật khẩu?
-          </router-link>
-        </div>
+      </el-form-item>
+
+      <el-form-item label="Mật khẩu" prop="password">
+        <el-input
+          v-model="loginForm.password"
+          type="password"
+          placeholder="••••••••"
+          show-password
+          :prefix-icon="Lock"
+        />
+      </el-form-item>
+
+      <div class="form-actions">
+        <el-checkbox v-model="loginForm.remember" label="Ghi nhớ đăng nhập" />
+        <a href="#" class="forgot-password">Quên mật khẩu?</a>
       </div>
 
-      <BaseButton 
-        type="submit" 
-        variant="default" 
-        class="w-full mt-2"
-        :disabled="isLoading"
+      <el-button
+        type="primary"
+        native-type="button"
+        class="btn-submit"
+        :loading="isLoading"
+        @click="handleLogin(ruleFormRef)"
       >
-        <span v-if="isLoading" class="flex items-center gap-2">
-          <svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          Đang xử lý...
-        </span>
-        <span v-else>Đăng nhập</span>
-      </BaseButton>
+        {{ isLoading ? "Đang xử lý..." : "Đăng nhập" }}
+      </el-button>
 
-      <div class="relative flex py-2 items-center">
-        <div class="flex-grow border-t border-[var(--border-color)]"></div>
-        <span class="flex-shrink-0 mx-4 text-[var(--text-disabled)] text-[var(--text-xs)]">Hoặc</span>
-        <div class="flex-grow border-t border-[var(--border-color)]"></div>
+      <div class="separator">
+        <span class="line"></span>
+        <span class="text">Hoặc</span>
+        <span class="line"></span>
       </div>
 
-      <BaseButton 
-        type="button" 
-        variant="outline" 
-        class="w-full gap-2"
-        @click="handleGoogleLogin"
-      >
-        <svg class="w-5 h-5" viewBox="0 0 24 24">
-          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.26.81-.58z"/>
-          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-        </svg>
+      <el-button class="btn-google" @click="handleGoogleLogin">
+        <img
+          src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg"
+          alt="G"
+          class="google-icon"
+        />
         Đăng nhập bằng Google
-      </BaseButton>
+      </el-button>
+    </el-form>
 
-    </form>
-
-    <p class="mt-6 text-center text-[var(--text-sm)] text-[var(--text-secondary)]">
-      Chưa có tài khoản? 
-      <router-link to="/auth/register/student" class="text-[var(--color-accent)] font-[var(--fw-bold)] hover:text-[var(--color-accent-hover)] hover:underline">
-        Đăng ký ngay
-      </router-link>
+    <p class="register-text">
+      Bạn chưa có tài khoản?
+      <router-link to="/register" class="register-link"
+        >Đăng ký ngay</router-link
+      >
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
-import { googleTokenLogin } from 'vue3-google-login';
-
-// Imports Components
-import BaseInput from '@/shared/components/base/BaseInput.vue';
-import BaseInputPassword from '@/shared/components/base/BaseInputPassword.vue';
-import BaseButton from '@/shared/components/base/BaseButton.vue';
-import BaseAlert from '@/shared/components/base/BaseAlert.vue';
-
-// Import Store
-import { useAuthStore } from '@/modules/auth/stores/auth.store';
+import { reactive, ref } from "vue";
+import { useRouter, useRoute } from "vue-router";
+import { ElMessage } from "element-plus";
+import type { FormInstance, FormRules } from "element-plus";
+import { Message, Lock } from "@element-plus/icons-vue";
+import { useAuthStore } from '@/modules/system_governance/stores/auth';
 
 const router = useRouter();
+const route = useRoute();
 const authStore = useAuthStore();
+const ruleFormRef = ref<FormInstance>();
 const isLoading = ref(false);
-const errorMessage = ref('');
-const errorTitle = ref('Đăng nhập thất bại');
+const errorMessage = ref("");
 
-const form = reactive({
-  email: '',
-  password: ''
+const loginForm = reactive({
+  email: "",
+  password: "",
+  remember: false,
 });
 
-const handleLogin = async () => {
-  isLoading.value = true;
-  errorMessage.value = '';
-  
-  try {
-    const res = await authStore.login(form); 
-    
-    // Check code 1000 = Success
-    if (res && res.code === 1000) {
-      router.push('/'); 
-    } else {
-       // Xử lý lỗi nghiệp vụ (VD: User chưa active, sai pass)
-       errorTitle.value = 'Lỗi đăng nhập';
-       errorMessage.value = res.message || 'Vui lòng kiểm tra lại thông tin.';
-    }
-  } catch (error: any) {
-    // Xử lý lỗi hệ thống / Network
-    console.error(error);
-    errorTitle.value = 'Có lỗi xảy ra';
-    // Nếu axios interceptor trả về message thì lấy, không thì mặc định
-    errorMessage.value = error.response?.data?.message || error.message || 'Không thể kết nối đến máy chủ.';
-  } finally {
-    isLoading.value = false;
-  }
-};
+const rules = reactive<FormRules>({
+  email: [
+    { required: true, message: "Vui lòng nhập email", trigger: "blur" },
+    { type: "email", message: "Email không đúng định dạng", trigger: "blur" },
+  ],
+  password: [
+    { required: true, message: "Vui lòng nhập mật khẩu", trigger: "blur" },
+    { min: 6, message: "Mật khẩu phải từ 6 ký tự trở lên", trigger: "blur" },
+  ],
+});
 
+const handleLogin = async (formEl: FormInstance | undefined) => {
+  console.log("👉 1. Bắt đầu ấn nút đăng nhập"); // LOG BƯỚC 1
 
+  if (!formEl) return;
 
-const handleGoogleLogin = () => {
-  isLoading.value = true;
-  
-  // Hàm này sẽ mở Popup chọn tài khoản Google
-  googleTokenLogin().then(async (response) => {
-    // response.access_token chính là chuỗi "ya29..." mà backend cần
-    console.log("Google Access Token:", response.access_token);
+  await formEl.validate(async (valid) => {
+    if (valid) {
+      console.log("👉 2. Validate Form OK -> Chuẩn bị gọi API"); // LOG BƯỚC 2
+      isLoading.value = true;
+      errorMessage.value = "";
 
-    try {
-      // Gọi Store để gửi token về Backend
-      const res = await authStore.loginWithGoogle(response.access_token);
-      
-      if (res && res.code === 1000) {
-        router.push('/');
-      } else {
-        // Trường hợp API trả về lỗi (ví dụ thiếu role)
-        errorMessage.value = res.message || 'Đăng nhập Google thất bại';
+      try {
+        // BƯỚC 3: LOGIN
+        console.log("👉 3. Đang gọi API Login...");
+        await authStore.login({
+          email: loginForm.email,
+          password: loginForm.password,
+        });
+        console.log("✅ 3.1 Login thành công! Token đã về.");
+
+        // BƯỚC 4: LẤY USER INFO
+        console.log("👉 4. Đang gọi API lấy User Profile...");
+        await authStore.fetchUserProfile();
+        console.log("✅ 4.1 Lấy User Profile thành công!");
+
+        // --- BƯỚC 5: SOI DỮ LIỆU QUAN TRỌNG NHẤT ---
+        console.log("🔥🔥🔥 DỮ LIỆU USER TỪ BACKEND 🔥🔥🔥");
+        // Log user để kiểm tra role nhận được
+        console.log(JSON.stringify(authStore.user, null, 2));
+        // ---------------------------------------------
+
+        ElMessage.success("Đăng nhập thành công!");
+
+        // BƯỚC 6: CHUYỂN HƯỚNG
+        const redirectPath = route.query.redirect as string;
+        if (redirectPath) {
+          router.push(redirectPath);
+          return;
+        }
+
+        const userRoles = authStore.user?.roles || [];
+        const rolesString = JSON.stringify(userRoles).toUpperCase();
+        console.log("👉 6. Roles User đang có:", rolesString);
+
+        if (rolesString.includes("SUPER_ADMIN")) {
+          console.log("🚀 Chuyển hướng -> SUPER ADMIN");
+          router.push("/super-admin/referrals");
+        } else {
+          console.log("🚗 Chuyển hướng -> USER THƯỜNG");
+          router.push("/");
+        }
+      } catch (error: any) {
+        // NẾU CODE NHẢY VÀO ĐÂY -> CÓ LỖI TỪ API
+        console.error("❌ LỖI XẢY RA Ở BƯỚC TRÊN:", error);
+        errorMessage.value = "Đăng nhập thất bại. Vui lòng kiểm tra lại.";
+      } finally {
+        isLoading.value = false;
       }
-    } catch (error: any) {
-      console.error(error);
-      errorMessage.value = error.response?.data?.message || 'Lỗi kết nối Server';
-    } finally {
-      isLoading.value = false;
+    } else {
+      console.log("❌ Validate Form thất bại");
     }
-  }).catch((err) => {
-    console.error("Popup Google closed or error:", err);
-    isLoading.value = false;
   });
 };
+
+const handleGoogleLogin = () => {
+  ElMessage.info("Tính năng đang phát triển...");
+};
 </script>
+
+<style scoped>
+/* =========================================
+   STYLE THEO DESIGN SYSTEM
+   ========================================= */
+
+.login-view {
+  width: 100%;
+}
+
+/* --- Header --- */
+.login-header {
+  text-align: center;
+  margin-bottom: var(--spacing-8);
+}
+.title {
+  font-size: var(--text-2xl);
+  font-weight: var(--fw-bold);
+  color: var(--text-primary);
+  margin-bottom: var(--spacing-2);
+}
+.subtitle {
+  font-size: var(--text-base);
+  color: var(--text-secondary);
+}
+
+/* --- Form Adjustments --- */
+:deep(.el-form-item__label) {
+  font-weight: var(--fw-medium);
+  color: var(--text-primary);
+}
+:deep(.el-input__wrapper) {
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+  box-shadow: 0 0 0 1px var(--border-color) inset;
+}
+:deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px var(--color-primary) inset !important;
+}
+
+/* --- Actions Area --- */
+.form-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--spacing-6);
+}
+.forgot-password {
+  font-size: var(--text-sm);
+  color: var(--color-primary);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+}
+.forgot-password:hover {
+  text-decoration: underline;
+}
+
+/* --- Buttons --- */
+.btn-submit {
+  width: 100%;
+  height: 44px;
+  font-size: var(--text-base);
+  font-weight: var(--fw-bold);
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.btn-submit:hover {
+  background-color: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+
+.btn-google {
+  width: 100%;
+  height: 44px;
+  font-size: var(--text-base);
+  font-weight: var(--fw-medium);
+  border-radius: var(--radius-md);
+  margin-left: 0 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-2);
+}
+.google-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* --- Separator --- */
+.separator {
+  display: flex;
+  align-items: center;
+  margin: var(--spacing-6) 0;
+  color: var(--text-disabled);
+}
+.line {
+  flex: 1;
+  height: 1px;
+  background-color: var(--border-color);
+}
+.text {
+  padding: 0 var(--spacing-3);
+  font-size: var(--text-xs);
+  font-weight: var(--fw-medium);
+  text-transform: uppercase;
+}
+
+/* --- Footer Register Link --- */
+.register-text {
+  text-align: center;
+  margin-top: var(--spacing-8);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+.register-link {
+  color: var(--color-primary);
+  font-weight: var(--fw-bold);
+  text-decoration: none;
+  margin-left: var(--spacing-1);
+}
+.register-link:hover {
+  text-decoration: underline;
+}
+</style>

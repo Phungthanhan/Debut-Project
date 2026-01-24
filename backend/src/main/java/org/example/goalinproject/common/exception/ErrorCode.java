@@ -22,6 +22,7 @@ public enum ErrorCode {
     DISC_RULE_NOT_FOUND(1014, "Quy tắc chấm điểm không tồn tại", HttpStatus.NOT_FOUND),
     ATTEMPT_NOT_FOUND(1015, "Attempt không tồn tại", HttpStatus.NOT_FOUND),
     DISC_NOT_PRIVATE(1016, "DISC not private", HttpStatus.BAD_REQUEST),
+    INVALID_OTP(1001, "Mã OTP không chính xác hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
     ;
 
     private int code;

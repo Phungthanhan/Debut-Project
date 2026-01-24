@@ -7,7 +7,8 @@ import java.util.Set;
 
 @Entity
 @Table(name = "roles")
-@Data
+@Getter
+@Setter // Changed from @Data to @Getter/@Setter for JPA safety
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -23,7 +24,7 @@ public class Role {
     private String description;
 
     @Column(name = "is_system_role")
-    private boolean isSystemRole;
+    private Boolean isSystemRole;
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
