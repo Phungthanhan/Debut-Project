@@ -56,6 +56,14 @@ public class SuperAdminController {
             @RequestParam(defaultValue = "20") int limit,
             @RequestParam(required = false) String search
     ) {
+        // --- 🔍 DEBUG LOG ---
+        System.out.println(">>> [DEBUG Controller] getAdmins Called");
+        System.out.println("   + Page: " + page);
+        System.out.println("   + Limit: " + limit);
+        System.out.println("   + Search Raw: '" + search + "'");
+        System.out.println("   + Search Type: " + (search == null ? "NULL" : search.getClass().getSimpleName()));
+        // --------------------
+
         return success(superAdminService.getAdmins(search, page, limit));
     }
 

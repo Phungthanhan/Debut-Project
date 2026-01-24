@@ -13,15 +13,15 @@ import java.util.Optional;
 @Repository
 public interface VerificationCodeRepository extends JpaRepository<VerificationCode, Long> {
 
-    // Thay thế cái hàm dài ngoằng bằng @Query này cho an toàn và dễ debug
-    @Query("SELECT v FROM VerificationCode v " +
+    @Query(value = "SELECT * FROM verification_codes v " +
             "WHERE v.identifier = :identifier " +
             "AND v.code = :code " +
-            "AND v.channel = :channel " +
-            "AND (v.isUsed = false OR v.isUsed IS NULL) " + // Handle cả trường hợp null cho chắc
-            "AND v.expiryTime > :now " +
-            "ORDER BY v.createdAt DESC " +
-            "LIMIT 1")
+            "AND v.channel = :#{#channel.name()} " +
+            "AND (v.is_used = false OR v.is_used IS NULL) " +
+            "AND v.expiry_time > :now " +
+            "ORDER BY v.created_at DESC " +
+            "LIMIT 1",
+            nativeQuery = true)
     Optional<VerificationCode> findValidCode(
             @Param("identifier") String identifier,
             @Param("code") String code,

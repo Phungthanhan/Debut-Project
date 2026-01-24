@@ -10,12 +10,24 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface SAUserRepository extends JpaRepository<User, Long> {
-    // Tìm Admin (những user có role không phải STUDENT/INSTRUCTOR - logic giả định) (SA-010)
-    @Query("SELECT DISTINCT u FROM User u JOIN u.roles r WHERE r.name NOT IN ('STUDENT', 'INSTRUCTOR') " +
-            "AND (:search IS NULL OR lower(u.email) LIKE lower(concat('%', :search, '%')))")
-    Page<User> findAdmins(String search, Pageable pageable);
 
-    // 2. Đếm số lượng user có role cụ thể (Dùng để chặn xóa Super Admin cuối cùng)
+    // ✅ FIX LỖI "could not determine data type":
+    // Bổ sung CAST(:search AS text) vào ngay chỗ kiểm tra IS NULL.
+    // Giờ đây dù truyền NULL, Postgres vẫn hiểu đó là "Một cái Text đang bị Null", chứ không ngáo ngơ nữa.
+    @Query(value = "SELECT DISTINCT u.* FROM users u " +
+            "INNER JOIN user_roles ur ON u.id = ur.user_id " +
+            "INNER JOIN roles r ON ur.role_id = r.id " +
+            "WHERE r.name NOT IN ('STUDENT', 'INSTRUCTOR') " +
+            "AND (CAST(:search AS text) IS NULL OR u.email ILIKE CONCAT('%', CAST(:search AS text), '%')) " +
+            "ORDER BY u.id DESC",
+            countQuery = "SELECT COUNT(DISTINCT u.id) FROM users u " +
+                    "INNER JOIN user_roles ur ON u.id = ur.user_id " +
+                    "INNER JOIN roles r ON ur.role_id = r.id " +
+                    "WHERE r.name NOT IN ('STUDENT', 'INSTRUCTOR') " +
+                    "AND (CAST(:search AS text) IS NULL OR u.email ILIKE CONCAT('%', CAST(:search AS text), '%'))",
+            nativeQuery = true)
+    Page<User> findAdmins(@Param("search") String search, Pageable pageable);
+
     @Query("SELECT COUNT(u) FROM User u JOIN u.roles r WHERE r.name = :roleName")
     long countByRoleName(@Param("roleName") String roleName);
 }

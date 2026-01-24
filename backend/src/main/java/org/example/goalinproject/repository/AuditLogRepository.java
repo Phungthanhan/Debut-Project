@@ -14,24 +14,37 @@ import java.util.List;
 @Repository
 public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
 
-
-    @Query("SELECT a FROM AuditLog a " +
-            "LEFT JOIN a.actor u " +
-            "WHERE " +
-            "(:action IS NULL OR :action = '' OR a.action = :action) " +
-            "AND (a.createdAt >= COALESCE(:fromDate, a.createdAt)) " +
-            "AND (a.createdAt <= COALESCE(:toDate, a.createdAt)) " +
-            "AND (:search IS NULL OR :search = '' OR " +
-            "   lower(a.action) LIKE lower(concat('%', :search, '%')) OR " +
-            "   lower(CAST(a.entityType AS string)) LIKE lower(concat('%', CAST(:search AS string), '%')) OR " +
-            "   lower(u.email) LIKE lower(concat('%', :search, '%'))" +
-            ")")
-    Page<AuditLog> searchLogs(@Param("search") String search,
-                              @Param("action") String action,
-                              @Param("fromDate") LocalDateTime fromDate,
-                              @Param("toDate") LocalDateTime toDate,
-                              Pageable pageable);
-
-    @Query("SELECT DISTINCT a.action FROM AuditLog a WHERE a.action IS NOT NULL ORDER BY a.action")
+    // 1. Lấy danh sách Action (Distinct) để đổ vào Dropdown
+    @Query("SELECT DISTINCT a.action FROM AuditLog a")
     List<String> findDistinctActions();
+
+    // 2. Tìm kiếm Audit Log (Dùng Native Query để tránh lỗi ép kiểu)
+    // Lưu ý: CAST(:search AS text) để tránh lỗi "could not determine data type"
+    @Query(value = "SELECT a.* FROM audit_logs a " +
+            "LEFT JOIN users u ON a.actor_user_id = u.id " +
+            "WHERE (CAST(:search AS text) IS NULL OR " +
+            "       a.entity_type ILIKE CONCAT('%', CAST(:search AS text), '%') OR " +
+            "       a.action ILIKE CONCAT('%', CAST(:search AS text), '%') OR " +
+            "       u.email ILIKE CONCAT('%', CAST(:search AS text), '%')) " +
+            "AND (CAST(:actionType AS text) IS NULL OR a.action = CAST(:actionType AS text)) " +
+            "AND (CAST(:fromDate AS timestamp) IS NULL OR a.created_at >= CAST(:fromDate AS timestamp)) " +
+            "AND (CAST(:toDate AS timestamp) IS NULL OR a.created_at <= CAST(:toDate AS timestamp)) " +
+            "ORDER BY a.created_at DESC",
+            countQuery = "SELECT COUNT(a.id) FROM audit_logs a " +
+                    "LEFT JOIN users u ON a.actor_user_id = u.id " +
+                    "WHERE (CAST(:search AS text) IS NULL OR " +
+                    "       a.entity_type ILIKE CONCAT('%', CAST(:search AS text), '%') OR " +
+                    "       a.action ILIKE CONCAT('%', CAST(:search AS text), '%') OR " +
+                    "       u.email ILIKE CONCAT('%', CAST(:search AS text), '%')) " +
+                    "AND (CAST(:actionType AS text) IS NULL OR a.action = CAST(:actionType AS text)) " +
+                    "AND (CAST(:fromDate AS timestamp) IS NULL OR a.created_at >= CAST(:fromDate AS timestamp)) " +
+                    "AND (CAST(:toDate AS timestamp) IS NULL OR a.created_at <= CAST(:toDate AS timestamp))",
+            nativeQuery = true)
+    Page<AuditLog> searchLogs(
+            @Param("search") String search,
+            @Param("actionType") String actionType,
+            @Param("fromDate") LocalDateTime fromDate,
+            @Param("toDate") LocalDateTime toDate,
+            Pageable pageable
+    );
 }

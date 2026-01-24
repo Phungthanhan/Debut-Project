@@ -14,11 +14,19 @@ import java.util.List;
 @Repository
 public interface SAReferralCodeRepository extends JpaRepository<ReferralCode, Long> {
 
-    // 1. Tìm kiếm (Giữ nguyên)
-    @Query("SELECT r FROM ReferralCode r WHERE " +
-            "(:keyword IS NULL OR lower(r.code) LIKE lower(concat('%', :keyword, '%'))) AND " +
-            "(:isActive IS NULL OR r.isActive = :isActive)")
+    // ✅ FIX LỖI 400: Dùng Native Query + CAST để tránh lỗi bytea/null của Postgres
+    // Tìm theo mã Code (r.code) không phân biệt hoa thường (ILIKE)
+    @Query(value = "SELECT r.* FROM referral_codes r WHERE " +
+            "(CAST(:keyword AS text) IS NULL OR r.code ILIKE CONCAT('%', CAST(:keyword AS text), '%')) AND " +
+            "(:isActive IS NULL OR r.is_active = :isActive) " +
+            "ORDER BY r.id DESC",
+            countQuery = "SELECT COUNT(r.id) FROM referral_codes r WHERE " +
+                    "(CAST(:keyword AS text) IS NULL OR r.code ILIKE CONCAT('%', CAST(:keyword AS text), '%')) AND " +
+                    "(:isActive IS NULL OR r.is_active = :isActive)",
+            nativeQuery = true)
     Page<ReferralCode> search(@Param("keyword") String keyword, @Param("isActive") Boolean isActive, Pageable pageable);
+
+    // --- CÁC HÀM DƯỚI GIỮ NGUYÊN (JPQL vẫn chạy tốt với logic thống kê) ---
 
     // 2. Lấy top mã giới thiệu (Dựa trên số đơn hàng thành công)
     @Query("SELECT p.referralCode FROM PaymentTransaction p " +
@@ -43,13 +51,11 @@ public interface SAReferralCodeRepository extends JpaRepository<ReferralCode, Lo
     @Query("SELECT COUNT(p) FROM PaymentTransaction p WHERE p.referralCode IS NOT NULL AND p.status = 'paid'")
     Long countSuccessfulReferrals();
 
-    // --- 🔥 CÁC HÀM MỚI (Để tính chi tiết cho từng người) ---
-
     // 7. Đếm số khách giới thiệu thành công của MỘT mã cụ thể
     @Query("SELECT COUNT(p) FROM PaymentTransaction p WHERE p.referralCode.id = :codeId AND p.status = 'paid'")
     Long countTransactionsByCode(@Param("codeId") Long codeId);
 
-    // 8. Tính tổng hoa hồng đã trả cho MỘT mã cụ thể (Join: Reward -> Event -> Code)
+    // 8. Tính tổng hoa hồng đã trả cho MỘT mã cụ thể
     @Query("SELECT COALESCE(SUM(rw.rewardValue), 0) FROM ReferralReward rw " +
             "WHERE rw.referralEvent.referralCode.id = :codeId")
     BigDecimal sumCommissionByCode(@Param("codeId") Long codeId);

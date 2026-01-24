@@ -11,7 +11,6 @@ import org.example.goalinproject.system_governance.service.AuditLogService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -39,15 +38,19 @@ public class AuditLogServiceImpl implements AuditLogService {
             Long actorId = null;
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
 
-            // [DEBUG]
             if (auth != null && auth.isAuthenticated()) {
                 Object principal = auth.getPrincipal();
-                     if (principal instanceof Jwt) {
+
+                if (principal instanceof Jwt) {
                     Jwt jwt = (Jwt) principal;
-                    Long userIdFromToken = jwt.getClaim("userId");
-                    if (userIdFromToken != null) {
-                        actorId = userIdFromToken;
-                    } else {
+                    Object userIdClaim = jwt.getClaims().get("userId");
+                    if (userIdClaim instanceof Long) {
+                        actorId = (Long) userIdClaim;
+                    } else if (userIdClaim instanceof Integer) {
+                        actorId = ((Integer) userIdClaim).longValue();
+                    }
+
+                    if (actorId == null) {
                         String email = jwt.getSubject();
                         if (email != null) {
                             var user = userRepository.findByEmail(email).orElse(null);
@@ -56,7 +59,6 @@ public class AuditLogServiceImpl implements AuditLogService {
                     }
                 }
                 else if (principal instanceof UserDetails) {
-                    // Trường hợp 3: UserDetails mặc định
                     String email = ((UserDetails) principal).getUsername();
                     User user = userRepository.findByEmail(email).orElse(null);
                     if (user != null) {
@@ -65,7 +67,6 @@ public class AuditLogServiceImpl implements AuditLogService {
                 }
             }
 
-            // Convert data sang JSON
             String beforeData = oldVal != null ? objectMapper.writeValueAsString(oldVal) : null;
             String afterData = newVal != null ? objectMapper.writeValueAsString(newVal) : null;
 
@@ -91,7 +92,16 @@ public class AuditLogServiceImpl implements AuditLogService {
 
     @Override
     public ResponseObject<?> getAuditLogs(String search, String action, LocalDate fromDate, LocalDate toDate, int page, int limit) {
-        Pageable pageable = PageRequest.of(page - 1, limit, Sort.by("createdAt").descending());
+
+        // 1. Xử lý chuỗi rỗng
+        if (search != null && search.trim().isEmpty()) search = null;
+        if (action != null && action.trim().isEmpty()) action = null;
+
+        // 🔥 FIX LỖI 42703: Bỏ Sort.by(...) đi.
+        // Vì trong Repository (SQL) ta đã hardcode "ORDER BY a.created_at DESC" rồi.
+        // Nếu để Sort ở đây, nó sẽ chèn thêm "ORDER BY ... createdAt" -> Gây lỗi sai tên cột.
+        Pageable pageable = PageRequest.of(page - 1, limit);
+
         LocalDateTime fromDateTime = (fromDate != null) ? fromDate.atStartOfDay() : null;
         LocalDateTime toDateTime = (toDate != null) ? toDate.atTime(23, 59, 59) : null;
 
@@ -104,30 +114,24 @@ public class AuditLogServiceImpl implements AuditLogService {
             map.put("action", log.getAction());
 
             String target = log.getEntityType();
-            if (log.getEntityId() != null);
+            if (log.getEntityId() != null) {
+                // target += " #" + log.getEntityId();
+            }
             map.put("targetEntity", target);
-
             map.put("beforeData", log.getBeforeData());
             map.put("afterData", log.getAfterData());
 
-            // Xử lý Email và Role
             String email = "Hệ thống";
-            String roleName = "System"; // Mặc định là System nếu không có user
+            String roleName = "System";
 
-            User user = log.getActor(); // Lấy user từ quan hệ @ManyToOne
-
-            // Nếu không join được nhưng có ID, thử tìm thủ công (Fallback)
+            User user = log.getActor();
             if (user == null && log.getActorUserId() != null) {
                 user = userRepository.findById(log.getActorUserId()).orElse(null);
             }
 
             if (user != null) {
                 email = user.getEmail();
-
-                // 🔥 LẤY ROLE TỪ DB
-                // Giả sử User có quan hệ getRoles() trả về Set<Role>
                 if (user.getRoles() != null && !user.getRoles().isEmpty()) {
-                    // Lấy tên role đầu tiên tìm thấy
                     roleName = user.getRoles().iterator().next().getName();
                 } else {
                     roleName = "Unknown";
@@ -135,7 +139,7 @@ public class AuditLogServiceImpl implements AuditLogService {
             }
 
             map.put("actorEmail", email);
-            map.put("actorRole", roleName); // 🔥 Gửi thêm trường này về FE
+            map.put("actorRole", roleName);
 
             return map;
         });
