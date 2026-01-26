@@ -21,14 +21,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-<<<<<<< HEAD
 import java.util.List;
 import java.util.Set;
-=======
 import java.time.LocalDateTime;
 import java.util.*;
->>>>>>> d8161f14d7d380b36187e43f1aab1ba5a4dbdac6
 import java.util.stream.Collectors;
 
 @Service
@@ -414,7 +410,6 @@ public class UserServiceImpl implements UserService {
                         response.setApplicationStatus(String.valueOf(application.getStatus()))
                 );
     }
-<<<<<<< HEAD
 
     @Override
     public List<User> findAllById(List<Long> userIds){
@@ -427,15 +422,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public User findByEmail(String email){
-        return userRepository.findByEmail(email).orElse(null);
-    }
-
-    @Override
     public Boolean existsById(Long id){
         return userRepository.existsById(id);
     }
 }
-=======
-}
->>>>>>> d8161f14d7d380b36187e43f1aab1ba5a4dbdac6

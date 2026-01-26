@@ -13,25 +13,17 @@ import authRoutes from "@/modules/auth/router";
 import userRoutes from "@/modules/user/router";
 import lecturerRoutes from "@/modules/lecturer_profiles/router";
 import adminRoutes from "@/modules/user_management/router";
+import superAdminRoutes from '@/modules/system_governance/router';
+
 
 // A. Auth & User Views (User thường)
 // Nếu auth module chưa có router riêng, ta import view trực tiếp ở đây
 // Giả sử LoginView nằm trong modules/auth/pages/LoginView.vue (Kiểm tra lại đường dẫn thực tế của bạn)
 // Folder 'user' nằm ở src/user chứ không phải src/modules/user
 const UserDashboardView = () => import("@/modules/DashboardView.vue");
-
+const AdminLayout = () => import("@/layouts/AdminLayout.vue"); 
 // NotFoundView cũng nằm trong folder user (theo ảnh bạn gửi)
 const NotFoundView = () => import("@/modules/NotFoundView.vue");
-
-// Tạm thời dùng Dashboard của user cho Admin luôn (hoặc trỏ về file Dashboard riêng nếu bạn tạo rồi)
-const AdminDashboard = () => import("@/layouts/AdminLayout.vue");
-
-const LoginView = () => import('@/modules/auth/pages/LoginView.vue')
-const AdminUserView = () => import('@/modules/system_governance/pages/AdminUserView.vue')
-const RolePermissionView = () => import('@/modules/system_governance/pages/RolePermissionView.vue')
-const AuditLogView = () => import('@/modules/system_governance/pages/AuditLogView.vue')
-const SystemConfigView = () => import('@/modules/system_governance/pages/SystemConfigView.vue')
-const ReferralView = () => import('@/modules/system_governance/pages/ReferralView.vue')
 
 
 // =============================================================================
@@ -65,6 +57,18 @@ const routes: RouteRecordRaw[] = [
       ...userRoutes,
       ...lecturerRoutes,
       ...adminRoutes,
+      ...superAdminRoutes
+    ],
+    },
+    {
+    path: '/super-admin', // Đường dẫn gốc
+    component: AdminLayout, // Dùng Layout riêng cho Admin
+    meta: { 
+      requiresAuth: true, // Bắt buộc đăng nhập
+      roles: ['SUPER_ADMIN'] // Chỉ Super Admin mới được vào
+    },
+    children: [
+      ...superAdminRoutes
     ],
     },
     {

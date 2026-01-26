@@ -148,16 +148,16 @@ public class SuperAdminServiceImpl implements SuperAdminService {
         }
 
         UserInvitation invitation = new UserInvitation();
-        invitation.setEmail(request.getEmail());
-        invitation.setToken(UUID.randomUUID().toString());
-        invitation.setRoleIds(request.getRoleIds());
-        invitation.setExpiresAt(LocalDateTime.now().plusDays(2));
-        invitation.setStatus("PENDING");
+//        invitation.setEmail(request.getEmail());
+//        invitation.setToken(UUID.randomUUID().toString());
+//        invitation.setRoleIds(request.getRoleIds());
+//        invitation.setExpiresAt(LocalDateTime.now().plusDays(2));
+//        invitation.setStatus("PENDING");
         invitationRepository.save(invitation);
 
         auditLogService.logAction("INVITE_ADMIN", "UserInvitation", invitation.getId(), null, request.getEmail());
 
-        return new ResponseObject<>("Đã tạo lời mời. Token: " + invitation.getToken(), HttpStatus.CREATED, "Success");
+        return new ResponseObject<>("Đã tạo lời mời. Token: " + invitation.getInviteToken(), HttpStatus.CREATED, "Success");
     }
 
     @Override

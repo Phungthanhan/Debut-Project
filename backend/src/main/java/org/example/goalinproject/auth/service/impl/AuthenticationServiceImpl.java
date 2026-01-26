@@ -383,19 +383,34 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     @Override
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
+        // 1. Tìm Token trong DB
         PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(request.getToken())
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_TOKEN));
 
+        // 2. Kiểm tra hạn sử dụng (Expiry Time)
+        // Nếu thời gian hết hạn nằm TRƯỚC thời gian hiện tại -> Đã hết hạn
         if (resetToken.getExpiryTime().before(new Date())) {
+            // Có thể xóa luôn token hết hạn cho sạch DB
             passwordResetTokenRepository.delete(resetToken);
             throw new AppException(ErrorCode.INVALID_TOKEN);
         }
 
+        // 3. Lấy User từ Token
         User user = resetToken.getUser();
+
+        Map<String, Object> beforeData = sanitizeUserForLog(user);
+
+        // 4. Cập nhật mật khẩu mới
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
-        user.setMustChangePassword(false);
-        user.setPasswordSetAt(LocalDateTime.now());
-        userRepository.save(user);
+
+        // 5. Cập nhật các thông tin phụ (theo DB schema của bạn)
+        user.setMustChangePassword(false); // Đã đổi pass rồi thì tắt cờ này đi
+        user.setPasswordSetAt(LocalDateTime.now()); // Ghi nhận thời điểm đổi pass
+
+        User savedUser = userRepository.save(user);
+
+        // 6. Xóa Token sau khi dùng xong (One-time use)
+        // Để user không thể dùng lại link cũ
         passwordResetTokenRepository.delete(resetToken);
 
         auditlogService.logAction(
@@ -407,6 +422,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 sanitizeUserForLog(savedUser)
         );
     }
+
 
     @Override
     public void changePassword(User user, ChangePasswordRequest request) {

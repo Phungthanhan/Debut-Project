@@ -19,8 +19,6 @@ public interface UserService {
      * @return UserResponse chứa thông tin cá nhân và profile tương ứng (Student/Instructor)
      */
     UserResponse getMyInfo(User user);
-
-<<<<<<< HEAD
     List<User> findAllById(List<Long> userIds);
 
     User findById(Long id);
@@ -28,7 +26,6 @@ public interface UserService {
     User findByEmail(String email);
 
     Boolean existsById(Long id);
-=======
     @Transactional(readOnly = true)
     UserResponse getMyInfo();
 
@@ -53,8 +50,4 @@ public interface UserService {
     List<String> getMyPermissions();
 
     List<UserDetailResponse> getAllUsers();
-
-    User findByEmail(String email);
-
->>>>>>> d8161f14d7d380b36187e43f1aab1ba5a4dbdac6
 }

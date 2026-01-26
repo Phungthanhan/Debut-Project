@@ -87,7 +87,7 @@ export const useAuthStore = defineStore("auth", {
 
       try {
         const res = await request.post<any, ApiResponse<AuthResult>>(
-          "/api/v1/auth/login",
+          "auth/login",
           payload,
         );
         if (res.code === 1000) {

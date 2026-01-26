@@ -63,8 +63,9 @@
         <span class="line"></span>
       </div>
 
-      <el-button class="btn-google" @click="handleGoogleLogin">
+      <el-button class="btn-google" @click="handleGoogleLogin" :loading="isGoogleLoading">
         <img
+          v-if="!isGoogleLoading"
           src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg"
           alt="G"
           class="google-icon"
@@ -75,9 +76,9 @@
 
     <p class="register-text">
       Bạn chưa có tài khoản?
-      <router-link to="/register" class="register-link"
-        >Đăng ký ngay</router-link
-      >
+      <router-link to="/register" class="register-link">
+        Đăng ký ngay
+      </router-link>
     </p>
   </div>
 </template>
@@ -88,13 +89,21 @@ import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import type { FormInstance, FormRules } from "element-plus";
 import { Message, Lock } from "@element-plus/icons-vue";
+
+// Import từ File 1 (Quan trọng để chạy OAuth)
+import { googleTokenLogin } from 'vue3-google-login';
+
+// Import Store (Dùng path của File 2)
 import { useAuthStore } from '@/modules/system_governance/stores/auth';
 
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
 const ruleFormRef = ref<FormInstance>();
+
+// State
 const isLoading = ref(false);
+const isGoogleLoading = ref(false); // Thêm loading riêng cho Google
 const errorMessage = ref("");
 
 const loginForm = reactive({
@@ -103,6 +112,7 @@ const loginForm = reactive({
   remember: false,
 });
 
+// Validate rules từ File 2
 const rules = reactive<FormRules>({
   email: [
     { required: true, message: "Vui lòng nhập email", trigger: "blur" },
@@ -114,78 +124,115 @@ const rules = reactive<FormRules>({
   ],
 });
 
-const handleLogin = async (formEl: FormInstance | undefined) => {
-  console.log("👉 1. Bắt đầu ấn nút đăng nhập"); // LOG BƯỚC 1
+/**
+ * Hàm xử lý chung sau khi Login thành công (Dùng cho cả Normal và Google)
+ * Logic này lấy từ File 2 để đảm bảo redirect đúng role.
+ */
+const handleAuthSuccess = async () => {
+  try {
+    // Lấy User Info
+    console.log("👉 Đang gọi API lấy User Profile...");
+    await authStore.fetchUserProfile();
+    
+    ElMessage.success("Đăng nhập thành công!");
 
+    // Check redirect param từ URL trước
+    const redirectPath = route.query.redirect as string;
+    if (redirectPath) {
+      router.push(redirectPath);
+      return;
+    }
+
+    // Check Role để redirect
+    const userRoles = authStore.user?.roles || [];
+    const rolesString = JSON.stringify(userRoles).toUpperCase();
+    console.log("👉 Roles User đang có:", rolesString);
+
+    if (rolesString.includes("SUPER_ADMIN")) {
+      console.log("🚀 Chuyển hướng -> SUPER ADMIN");
+      router.push("/super-admin/referrals");
+    } else {
+      console.log("🚗 Chuyển hướng -> USER THƯỜNG");
+      router.push("/");
+    }
+  } catch (error) {
+    console.error("Lỗi khi fetch profile hoặc redirect:", error);
+    // Vẫn cho vào trang chủ nếu lỗi fetch profile nhưng đã có token
+    router.push("/"); 
+  }
+};
+
+/**
+ * LOGIC 1: Đăng nhập thường (Giữ nguyên logic File 2)
+ */
+const handleLogin = async (formEl: FormInstance | undefined) => {
   if (!formEl) return;
 
   await formEl.validate(async (valid) => {
     if (valid) {
-      console.log("👉 2. Validate Form OK -> Chuẩn bị gọi API"); // LOG BƯỚC 2
       isLoading.value = true;
       errorMessage.value = "";
 
       try {
-        // BƯỚC 3: LOGIN
-        console.log("👉 3. Đang gọi API Login...");
         await authStore.login({
           email: loginForm.email,
           password: loginForm.password,
         });
-        console.log("✅ 3.1 Login thành công! Token đã về.");
+        
+        // Gọi hàm xử lý thành công chung
+        await handleAuthSuccess();
 
-        // BƯỚC 4: LẤY USER INFO
-        console.log("👉 4. Đang gọi API lấy User Profile...");
-        await authStore.fetchUserProfile();
-        console.log("✅ 4.1 Lấy User Profile thành công!");
-
-        // --- BƯỚC 5: SOI DỮ LIỆU QUAN TRỌNG NHẤT ---
-        console.log("🔥🔥🔥 DỮ LIỆU USER TỪ BACKEND 🔥🔥🔥");
-        // Log user để kiểm tra role nhận được
-        console.log(JSON.stringify(authStore.user, null, 2));
-        // ---------------------------------------------
-
-        ElMessage.success("Đăng nhập thành công!");
-
-        // BƯỚC 6: CHUYỂN HƯỚNG
-        const redirectPath = route.query.redirect as string;
-        if (redirectPath) {
-          router.push(redirectPath);
-          return;
-        }
-
-        const userRoles = authStore.user?.roles || [];
-        const rolesString = JSON.stringify(userRoles).toUpperCase();
-        console.log("👉 6. Roles User đang có:", rolesString);
-
-        if (rolesString.includes("SUPER_ADMIN")) {
-          console.log("🚀 Chuyển hướng -> SUPER ADMIN");
-          router.push("/super-admin/referrals");
-        } else {
-          console.log("🚗 Chuyển hướng -> USER THƯỜNG");
-          router.push("/");
-        }
       } catch (error: any) {
-        // NẾU CODE NHẢY VÀO ĐÂY -> CÓ LỖI TỪ API
-        console.error("❌ LỖI XẢY RA Ở BƯỚC TRÊN:", error);
-        errorMessage.value = "Đăng nhập thất bại. Vui lòng kiểm tra lại.";
+        console.error("Login Error:", error);
+        errorMessage.value = error.response?.data?.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại.";
       } finally {
         isLoading.value = false;
       }
-    } else {
-      console.log("❌ Validate Form thất bại");
     }
   });
 };
 
+/**
+ * LOGIC 2: Đăng nhập Google (Lấy logic File 1 nhúng vào đây)
+ */
 const handleGoogleLogin = () => {
-  ElMessage.info("Tính năng đang phát triển...");
+  isGoogleLoading.value = true;
+  errorMessage.value = "";
+  
+  // Hàm mở Popup chọn tài khoản Google
+  googleTokenLogin().then(async (response) => {
+    // response.access_token chính là chuỗi "ya29..."
+    console.log("Google Access Token:", response.access_token);
+
+    try {
+      // Gọi Store để gửi token về Backend 
+      // (Lưu ý: Store ở File 2 phải có action loginWithGoogle giống logic store File 1)
+      const res = await authStore.loginWithGoogle(response.access_token);
+      
+      // Kiểm tra response (Logic File 1)
+      if (res && res.code === 1000) {
+        // Nếu thành công -> Gọi hàm xử lý điều hướng chung (Logic File 2)
+        await handleAuthSuccess();
+      } else {
+        errorMessage.value = res.message || 'Đăng nhập Google thất bại';
+      }
+    } catch (error: any) {
+      console.error(error);
+      errorMessage.value = error.response?.data?.message || 'Lỗi kết nối Server với Google';
+    } finally {
+      isGoogleLoading.value = false;
+    }
+  }).catch((err) => {
+    console.error("Popup Google closed or error:", err);
+    isGoogleLoading.value = false;
+  });
 };
 </script>
 
 <style scoped>
 /* =========================================
-   STYLE THEO DESIGN SYSTEM
+   STYLE CỦA FILE 2 (ELEMENT PLUS DESIGN)
+   Giữ nguyên để đảm bảo đẹp
    ========================================= */
 
 .login-view {
