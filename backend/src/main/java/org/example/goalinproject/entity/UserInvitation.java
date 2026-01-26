@@ -22,21 +22,31 @@ public class UserInvitation {
     @Column(nullable = false)
     private String email;
 
-    @Column(nullable = false)
-    private String token;
+    // Map quan hệ với bảng Roles
+    @ManyToOne
+    @JoinColumn(name = "invited_role_id", nullable = false)
+    private Role invitedRole;
 
-    // Lưu danh sách ID các role muốn gán dưới dạng chuỗi (VD: "1,2,5")
-    // Hoặc dùng @ElementCollection nếu muốn chuẩn JPA
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "invitation_role_ids", joinColumns = @JoinColumn(name = "invitation_id"))
-    @Column(name = "role_id")
-    private List<Long> roleIds;
+    @Column(name = "invited_by")
+    private Long invitedBy;
+
+    @Column(name = "invite_token", unique = true, nullable = false)
+    private String inviteToken;
 
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
 
-    private String status; // PENDING, ACCEPTED, EXPIRED
+    @Column(name = "accepted_at")
+    private LocalDateTime acceptedAt;
 
-    @CreationTimestamp
+    @Column(nullable = false)
+    private String status;
+
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+    }
 }

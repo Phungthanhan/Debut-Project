@@ -47,4 +47,9 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
             @Param("toDate") LocalDateTime toDate,
             Pageable pageable
     );
+
+    // Tìm lịch sử của một đối tượng cụ thể (ví dụ user_id = 1, type = user_role)
+    // Sắp xếp giảm dần theo ngày tạo (mới nhất lên đầu)
+    List<AuditLog> findAllByOrderByCreatedAtDesc();
+    List<AuditLog> findByEntityTypeAndEntityIdOrderByCreatedAtDesc(String entityType, Long entityId);
 }

@@ -8,4 +8,6 @@ import java.util.Optional;
 @Repository
 public interface InstructorProfileRepository extends JpaRepository<InstructorProfile, Long> {
     Optional<InstructorProfile> findByUserId(Long userId);
+
+    Optional<InstructorProfile> findByUser_Email(String email);
 }

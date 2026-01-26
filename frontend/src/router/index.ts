@@ -1,17 +1,18 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import { useAuthStore } from '@/modules/system_governance/stores/auth' // Đảm bảo bạn có store này
+// src/router/index.ts
+import {
+  createRouter,
+  createWebHistory,
+  type RouteRecordRaw,
+} from "vue-router";
+import { useAuthStore } from "@/modules/auth/stores/auth.store";
+// 1. Import Layout Chính
+import MainLayout from "@/layouts/MainLayout.vue";
 
-// =============================================================================
-// 1. IMPORT LAYOUTS (Theo cấu trúc mới)
-// =============================================================================
-const MainLayout = () => import('@/layouts/MainLayout.vue')
-const AuthLayout = () => import('@/layouts/AuthLayout.vue')
-// AdminLayout bạn đã có trong src/layouts/AdminLayout.vue (theo ảnh)
-const AdminLayout = () => import('@/layouts/AdminLayout.vue')
-
-// =============================================================================
-// 2. IMPORT MODULES & VIEWS
-// =============================================================================
+// 2. Import Router Con
+import authRoutes from "@/modules/auth/router";
+import userRoutes from "@/modules/user/router";
+import lecturerRoutes from "@/modules/lecturer_profiles/router";
+import adminRoutes from "@/modules/user_management/router";
 
 // A. Auth & User Views (User thường)
 // Nếu auth module chưa có router riêng, ta import view trực tiếp ở đây
@@ -37,162 +38,112 @@ const ReferralView = () => import('@/modules/system_governance/pages/ReferralVie
 // 3. DEFINE ROUTES
 // =============================================================================
 const routes: RouteRecordRaw[] = [
-    // --- AUTH ---
-    {
-        path: '/auth',
-        component: AuthLayout,
-        children: [
-            { 
-                path: 'login', 
-                name: 'login', 
-                component: LoginView, 
-                meta: { title: 'Đăng nhập' } 
-            }
-        ]
-    },
+  // --- A. Nhóm Auth (Đã bao gồm Layout trong file con) ---
+  ...authRoutes,
 
-    // --- USER MAIN ---
-    {
-        path: '/',
-        component: MainLayout,
-        meta: { requiresAuth: true }, // Yêu cầu đăng nhập cho toàn bộ MainLayout
-        children: [
-            {
-                path: '',
-                name: 'dashboard',
-                component: UserDashboardView,
-                meta: { title: 'Tổng quan' }
-            },
-            // Nối thêm router của User module vào đây nếu có
-            // ...userRoutes
-        ]
+  {
+    path: "/invite/accept",
+    name: "invite-accept",
+    component: () => import("@/modules/user_management/pages/AcceptInvitation.vue"),
+    meta: {
+      title: "Kích hoạt tài khoản",
+      requiresAuth: false,
     },
+  },
 
-    // --- SUPER ADMIN (SYSTEM GOVERNANCE) ---
-    {
-        path: '/super-admin',
-        component: AdminLayout,
-        meta: { 
-            requiresAuth: true, 
-            role: 'SUPER_ADMIN' // Chỉ Super Admin mới vào được
-        },
-        redirect: '/super-admin/dashboard',
-        children: [
-            {
-                path: 'dashboard',
-                name: 'AdminDashboard',
-                component: AdminDashboard,
-                meta: { title: 'Tổng quan Admin' }
-            },
-            {
-                path: 'users',
-                name: 'AdminUserManagement',
-                component: AdminUserView,
-                meta: { title: 'Quản lý người dùng' }
-            },
-            {
-                path: 'roles',
-                name: 'RoleManagement',
-                component: RolePermissionView,
-                meta: { title: 'Phân quyền & Vai trò' }
-            },
-            {
-                path: 'audit-logs',
-                name: 'AuditLogs',
-                component: AuditLogView,
-                meta: { title: 'Nhật ký hệ thống' }
-            },
-            {
-                path: 'system-config',
-                name: 'SystemConfig',
-                component: SystemConfigView,
-                meta: { title: 'Cấu hình hệ thống' }
-            },
-            {
-                path: 'referrals',
-                name: 'ReferralManagement',
-                component: ReferralView,
-                meta: { title: 'Quản lý Referral' }
-            }
-        ]
+   {
+    path: "/",
+    component: MainLayout,
+    meta: { requiresAuth: true },
+    children: [
+      {
+        path: "",
+        name: "dashboard",
+        component: () => import("@/modules/DashboardView.vue"),
+        meta: { title: "Tổng quan" },
+      },
+      ...userRoutes,
+      ...lecturerRoutes,
+      ...adminRoutes,
+    ],
     },
-
-    // --- 404 CATCH ALL ---
     {
         path: '/:pathMatch(.*)*',
         name: 'NotFound',
         component: NotFoundView,
         meta: { title: 'Không tìm thấy trang' }
-    }
-]
+    },
+  // --- B. Nhóm Main (Gom các module dùng chung MainLayout vào đây) ---
+  
+  // --- C. Catch All (404) ---
+  {
+    path: "/:pathMatch(.*)*",
+    name: "not-found",
+    component: () => import("@/modules/NotFoundView.vue"),
+    meta: { title: "Không tìm thấy trang" },
+  },
+];
 
 // =============================================================================
 // 4. CREATE ROUTER
 // =============================================================================
 const router = createRouter({
-    history: createWebHistory(import.meta.env.BASE_URL),
-    routes,
-    scrollBehavior(to, from, savedPosition) {
-        return savedPosition || { top: 0 }
-    }
-})
-
-// =============================================================================
-// 5. NAVIGATION GUARDS (Middleware bảo vệ)
-// =============================================================================
-router.beforeEach(async (to, from, next) => {
-    // 1. Cập nhật tiêu đề trang
-    document.title = (to.meta.title as string) 
-        ? `${to.meta.title} - GoalIn` 
-        : 'GoalIn Education';
-
-    // 2. Lấy Auth Store
-    const authStore = useAuthStore();
-
-    // 3. Kiểm tra yêu cầu đăng nhập
-    if (to.meta.requiresAuth) {
-        // Chưa có token -> Đá về login
-        if (!authStore.accessToken) {
-            return next({ name: 'login', query: { redirect: to.fullPath } });
-        }
-        
-        // Có token nhưng chưa có info user -> Fetch profile
-        if (!authStore.user) {
-            try { 
-                await authStore.fetchUserProfile(); 
-            } catch (e) { 
-                // Token hết hạn hoặc lỗi -> Logout & về login
-                authStore.logout(); 
-                return next({ name: 'login' }); 
-            }
-        }
-
-        // Kiểm tra quyền (Role)
-        if (to.meta.role) {
-            const requiredRole = to.meta.role as string;
-            // Chuyển role user thành chuỗi viết hoa để so sánh
-            const userRoles = authStore.user?.roles || []; // Giả sử roles là mảng string hoặc object
-            // Logic so sánh role (Tùy cấu trúc dữ liệu roles của bạn)
-            // Ví dụ đơn giản: Check xem trong mảng role có chứa SUPER_ADMIN không
-            const hasRole = JSON.stringify(userRoles).toUpperCase().includes(requiredRole.toUpperCase());
-            
-            if (!hasRole) {
-                // Đăng nhập rồi nhưng không đủ quyền -> Về trang 404 hoặc trang báo lỗi quyền
-                return next({ name: 'NotFound' }); // Hoặc trang 'Forbidden'
-            }
-        }
-    }
-
-    // 4. Chặn User đã đăng nhập quay lại trang Login
-    if (to.path.startsWith('/auth') && authStore.accessToken) {
-        const rolesString = JSON.stringify(authStore.user?.roles || []).toUpperCase();
-        if (rolesString.includes('SUPER_ADMIN')) {
-            return next({ name: 'AdminDashboard' });
-        }
-        return next({ name: 'dashboard' });
-    }
-
-    next();
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes,
+  scrollBehavior(to, from, savedPosition) {
+    return savedPosition || { top: 0 };
+  },
 });
 
-export default router
+// --- 4. Guards ---
+router.beforeEach(async (to, from, next) => {
+  document.title =
+    (to.meta.title as string) + " - GoalIn" || "GoalIn Education";
+
+  const authStore = useAuthStore();
+
+  if (authStore.accessToken && !authStore.user) {
+    try {
+      await authStore.fetchUserProfile();
+    } catch (error) {
+      console.error("Token không hợp lệ hoặc hết hạn");
+      await authStore.logout();
+      return next({ name: "login" });
+    }
+  }
+
+  const isAuthenticated = authStore.isAuthenticated;
+  const userRoles = authStore.user?.roles || [];
+
+  // --- LOGIC CHECK QUYỀN ---
+
+  // Case 1: Trang yêu cầu login mà chưa login
+  if (to.meta.requiresAuth && !isAuthenticated) {
+    next({ name: "login" });
+  }
+  // Case 2: Đã login mà cố vào trang login/register -> Đẩy về Dashboard
+  else if (to.path.startsWith("/auth") && isAuthenticated) {
+    next({ name: "dashboard" });
+  }
+  // Case 3: Check Quyền (Role)
+  else if (to.meta.role) {
+    if (userRoles.includes("SUPER_ADMIN")) {
+      next();
+      return;
+    }
+    const requiredRole = to.meta.role as string;
+
+    if (!userRoles.includes(requiredRole)) {
+      alert("Bạn không có quyền truy cập trang này!");
+      next({ name: "dashboard" });
+    } else {
+      next();
+    }
+  }
+  // Case 4: Hợp lệ -> Cho qua
+  else {
+    next();
+  }
+});
+
+export default router;

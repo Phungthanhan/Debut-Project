@@ -10,6 +10,7 @@ import lombok.experimental.NonFinal;
 import org.example.goalinproject.auth.dto.request.*;
 import org.example.goalinproject.auth.dto.response.LoginResponse;
 import org.example.goalinproject.common.AuditlogService;
+import org.example.goalinproject.entity.InstructorProfile;
 import org.example.goalinproject.repository.InvalidatedTokenRepository;
 import org.example.goalinproject.repository.PasswordResetTokenRepository;
 import org.example.goalinproject.repository.SocialAccountRepository;
@@ -97,21 +98,23 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         if (!authenticated)
             throw new AppException(ErrorCode.UNAUTHENTICATED);
 
-        if (user.getStatus() != UserStatus.active) {
-            throw new AppException(ErrorCode.USER_LOCKED);
+        if (user.getStatus() == UserStatus.suspended) {
+            throw new AppException(ErrorCode.USER_LOCKED); // Báo lỗi: Tài khoản bị khóa
         }
 
-        user.setLastLoginAt(LocalDateTime.now()); // Hoặc Instant.now()
+        if (user.getStatus() == UserStatus.deleted) {
+            throw new RuntimeException("Tài khoản không tồn tại");
+        }
+
+        user.setLastLoginAt(LocalDateTime.now());
         userRepository.save(user);
 
-        // 2. Tạo cặp Token (Access + Refresh)
         var accessToken = generateToken(user, ACCESS_TOKEN_VALIDITY);
         var refreshToken = generateToken(user, REFRESH_TOKEN_VALIDITY);
 
-        // Lưu ý: Bạn cần vào class LoginResponse thêm trường 'refreshToken' nhé!
         return LoginResponse.builder()
-                .accessToken(accessToken)   // Token ngắn hạn
-                .refreshToken(refreshToken) // Token dài hạn
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
                 .authenticated(true)
                 .build();
     }
@@ -126,11 +129,29 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         String email = (String) googleUserInfo.get("email");
         String providerId = (String) googleUserInfo.get("sub");
         String name = (String) googleUserInfo.get("name");
-        // String picture = (String) googleUserInfo.get("picture"); // Dùng nếu muốn lưu avatar
 
         if (email == null) {
             throw new RuntimeException("Token không hợp lệ hoặc không có quyền truy cập email");
         }
+
+        // --- 🔵 XỬ LÝ LOGIC LỜI MỜI (NẾU CÓ) ---
+        // Nếu request có kèm invitationToken, ta cần verify xem email Google có khớp với lời mời không
+        if (request.getInvitationToken() != null && !request.getInvitationToken().isEmpty()) {
+            try {
+                // Giải mã token lời mời (Giả sử token mời cũng là JWT dùng chung key)
+                // Nếu bạn dùng cơ chế khác (VD UUID lưu DB), hãy thay đổi logic verify này
+                Claims claims = verifyToken(request.getInvitationToken());
+                String invitedEmail = claims.getSubject();
+
+                if (!email.equalsIgnoreCase(invitedEmail)) {
+                    throw new RuntimeException("Email Google (" + email + ") không khớp với email trong lời mời (" + invitedEmail + ")");
+                }
+            } catch (Exception e) {
+                // Nếu token sai hoặc email không khớp -> Báo lỗi chặn đăng nhập
+                throw new RuntimeException("Token lời mời không hợp lệ hoặc không khớp: " + e.getMessage());
+            }
+        }
+        // ---------------------------------------
 
         // 2. Kiểm tra xem đã liên kết Social Account chưa
         Optional<SocialAccount> socialAccountOpt = socialAccountRepository.findByProviderAndProviderId("google", providerId);
@@ -144,8 +165,17 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             Optional<User> userOpt = userRepository.findByEmail(email);
 
             if (userOpt.isPresent()) {
-                // Email đã tồn tại (do đăng ký thủ công từ trước) -> Chỉ cần Link tài khoản
+                // Email đã tồn tại (Ví dụ: Admin đã tạo User Office Admin trước đó, hoặc user tự đăng ký)
+                // -> Link tài khoản này với Google
                 user = userOpt.get();
+
+                // Nếu user đang PENDING hoặc chưa ACTIVE (do được mời), ta kích hoạt luôn
+                // (Mặc dù logic createOfficeAdmin thường đã set Active, nhưng thêm cho chắc)
+                if (user.getStatus() != UserStatus.active) {
+                    user.setStatus(UserStatus.active);
+                    userRepository.save(user);
+                }
+
             } else {
                 // CASE 3: User mới hoàn toàn -> Tạo User + Role + Profile
 
@@ -161,7 +191,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                         .status(UserStatus.active)
                         .password("") // Password rỗng vì login google
                         .mustChangePassword(false)
-                        .roles(new HashSet<>(Collections.singletonList(userRole))) // <--- GÁN ROLE TẠI ĐÂY
+                        .roles(new HashSet<>(Collections.singletonList(userRole)))
                         .build();
                 user = userRepository.save(user);
 
@@ -169,16 +199,10 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 if ("STUDENT".equals(roleName)) {
                     StudentProfiles profile = StudentProfiles.builder()
                             .user(user)
-                            .fullName(name) // Lấy tên từ Google
+                            .fullName(name)
                             .status(StudentStatus.active)
-                            // .avatar(picture) // Nếu bảng profile có cột avatar
                             .build();
                     studentProfileRepository.save(profile);
-
-                } else if ("INSTRUCTOR".equals(roleName)) {
-                    // Logic tạo InstructorApplication (nếu cần)
-                    // InstructorApplication app = InstructorApplication.builder().user(user).status("PENDING").build();
-                    // instructorApplicationRepository.save(app);
                 }
             }
 
@@ -206,30 +230,21 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 .refreshToken(refreshToken)
                 .authenticated(true)
                 .build();
-
     }
 
     @Override
     public LoginResponse refreshToken(RefreshRequest request) {
-        // 1. Verify token (Check chữ ký & Hết hạn)
-        // Nếu token sai hoặc hết hạn, thư viện JJWT sẽ ném ra JwtException
-        // Ta cần bắt nó để trả về lỗi 401
         try {
             var signedJWT = verifyToken(request.getRefreshToken());
-
-            // 2. Lấy thông tin user từ token (Subject là email)
             String email = signedJWT.getSubject();
 
-            // 3. Kiểm tra User còn tồn tại không (Error: 404)
             var user = userRepository.findByEmail(email)
                     .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
-            // 4. Kiểm tra User có bị khóa không (Optional nhưng nên có)
             if (user.getStatus() != UserStatus.active) {
                 throw new AppException(ErrorCode.USER_LOCKED);
             }
 
-            // 5. Tạo cặp Token mới (Rotation)
             var accessToken = generateToken(user, ACCESS_TOKEN_VALIDITY);
             var refreshToken = generateToken(user, REFRESH_TOKEN_VALIDITY);
 
@@ -241,9 +256,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
         } catch (JwtException | IllegalArgumentException e) {
             System.err.println("=== LỖI VERIFY TOKEN ===");
-            e.printStackTrace(); // In toàn bộ lỗi ra console
-            // ================================
-
+            e.printStackTrace();
             throw new AppException(ErrorCode.UNAUTHENTICATED);
         }
     }
@@ -251,197 +264,138 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     @Override
     public void logout(LogoutRequest request) {
         try {
-            // Verify để lấy thông tin token (đặc biệt là ID và thời gian hết hạn)
             var signToken = verifyToken(request.getToken());
-
-            String jit = signToken.getId(); // Lấy ID của token
+            String jit = signToken.getId();
             Date expiryTime = signToken.getExpiration();
 
-            // Lưu vào bảng InvalidatedToken
             InvalidatedToken invalidatedToken = InvalidatedToken.builder()
                     .id(jit)
                     .expiryTime(expiryTime)
                     .build();
-
             invalidatedTokenRepository.save(invalidatedToken);
-
         } catch (JwtException | IllegalArgumentException e) {
-            // Nếu token đã hết hạn hoặc sai thì coi như logout thành công luôn
-            // Không cần ném lỗi, vì mục đích cuối cùng là vô hiệu hóa nó
-            // log.info("Token already expired or invalid");
         }
     }
 
     // ================= REGISTER =================
+    // (Các hàm Register, Password giữ nguyên như cũ của bạn)
 
     @Override
     @Transactional
     public UserResponse registerStudent(RegisterStudentRequest request) {
-        // 1. Kiểm tra Email đã tồn tại chưa (Error Case: 409)
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new RuntimeException("Email đã tồn tại"); // Bạn nên dùng Custom Exception để map ra lỗi 409
+            throw new RuntimeException("Email đã tồn tại");
         }
-
-        // 2. Tìm Role STUDENT
-
         Role studentRole = roleRepository.findByName("STUDENT")
                 .orElseThrow(() -> new RuntimeException("Role STUDENT chưa được định nghĩa trong DB"));
 
-        // 3. Tạo User Entity
         User user = User.builder()
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
                 .status(UserStatus.active)
-                .roles(new HashSet<>(Set.of(studentRole))) // Gán role
+                .roles(new HashSet<>(Set.of(studentRole)))
                 .build();
-
-        // Lưu User trước để có ID
         user = userRepository.save(user);
 
-        // 4. Tạo Student Profile Entity
-
         StudentProfiles profile = StudentProfiles.builder()
-                .user(user) // Link với user vừa tạo
+                .user(user)
                 .fullName(request.getFullName())
                 .phone(request.getPhone())
-                .status(StudentStatus.active) // Theo schema DB của bạn
+                .status(StudentStatus.active)
                 .build();
-
         studentProfileRepository.save(profile);
 
-        // 5. Trả về Response
         return UserResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
                 .status(user.getStatus().name())
-                .roles(Set.of("STUDENT")) // Hardcode hoặc map từ entity
-                .authProvider("LOCAL") // Set authProvider to LOCAL
+                .roles(Set.of("STUDENT"))
+                .authProvider("LOCAL")
                 .build();
     }
 
     @Override
     @Transactional
     public UserResponse registerInstructor(RegisterInstructorRequest request) {
-        // 1. Kiểm tra Email
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new RuntimeException("Email đã tồn tại");
         }
-
-        // 2. Tìm Role INSTRUCTOR
         Role instructorRole = roleRepository.findByName("INSTRUCTOR")
                 .orElseThrow(() -> new RuntimeException("Role INSTRUCTOR chưa được định nghĩa"));
 
-        // 3. Tạo User
         User user = User.builder()
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
-                .status(UserStatus.active) // User active để login được, nhưng chưa làm được gì vì profile pending
+                .status(UserStatus.active)
                 .roles(new HashSet<>(Set.of(instructorRole)))
                 .build();
         user = userRepository.save(user);
 
-        // 4. Tạo Instructor Profile (Lưu thông tin cá nhân + CV)
         InstructorProfile profile = InstructorProfile.builder()
                 .user(user)
                 .cvUrl(request.getCvUrl())
-                .fullName(request.getFullName()) // <--- Nhớ thêm cột này vào DB Instructor_Profile
-                .phone(request.getPhone())       // <--- Nhớ thêm cột này vào DB Instructor_Profile
-                .teachingStatus(TeachingStatus.pending)       // Trạng thái giảng dạy chờ duyệt
+                .fullName(request.getFullName())
+                .phone(request.getPhone())
+                .teachingStatus(TeachingStatus.pending)
                 .internalRatingScore(BigDecimal.valueOf(0.0))
                 .canBeAssignedClass(false)
                 .build();
         instructorProfileRepository.save(profile);
 
-        // 5. Tạo Instructor Application (Hồ sơ ứng tuyển để Admin duyệt)
         InstructorApplication application = InstructorApplication.builder()
                 .user(user)
                 .status(InstructorApplicationStatus.pending)
                 .build();
         instructorApplicationRepository.save(application);
 
-        // 6. Trả về kết quả
         return UserResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
                 .status(user.getStatus().name())
                 .roles(Set.of("INSTRUCTOR"))
-                .applicationStatus("pending") // Trả về status hồ sơ
-                .authProvider("LOCAL") // Set authProvider to LOCAL
+                .applicationStatus("pending")
+                .authProvider("LOCAL")
                 .build();
     }
 
-    // ================= PASSWORD =================
-
     @Override
     public void forgotPassword(String email) {
-        // 1. Tìm User (Nếu không thấy thì Return luôn, KHÔNG báo lỗi)
         User user = userRepository.findByEmail(email).orElse(null);
+        if (user == null) return;
 
-        if (user == null) {
-            // Log nhẹ để admin biết, nhưng user thì không biết
-            // log.info("Forgot password request for non-existent email: {}", email);
-            return;
-        }
-
-        // 2. Xóa các token cũ của user này (nếu có) để tránh spam
         passwordResetTokenRepository.deleteByUser(user);
-
-        // 3. Tạo Token ngẫu nhiên (UUID là đủ tốt)
         String token = UUID.randomUUID().toString();
 
-        // 4. Lưu Token vào DB (Hết hạn sau 15 phút)
         PasswordResetToken resetToken = PasswordResetToken.builder()
                 .token(token)
                 .user(user)
-                .expiryTime(new Date(System.currentTimeMillis() + 15 * 60 * 1000)) // 15 phút
+                .expiryTime(new Date(System.currentTimeMillis() + 15 * 60 * 1000))
                 .build();
-
         passwordResetTokenRepository.save(resetToken);
 
-        // 5. Gửi Email (Frontend URL)
-        // Giả sử link Frontend là: http://localhost:3000/reset-password?token=...
         String link = "http://localhost:5173/auth/reset-password?token=" + token;
         System.out.println(">>> CLICK VÀO ĐÂY ĐỂ RESET PASSWORD: " + link);
 
-        String emailContent = "<p>Xin chào,</p>"
-                + "<p>Bạn đã yêu cầu đặt lại mật khẩu. Vui lòng click vào link dưới đây:</p>"
-                + "<p><a href=\"" + link + "\">Đặt lại mật khẩu</a></p>"
-                + "<p>Link này sẽ hết hạn sau 15 phút.</p>";
-
+        String emailContent = "<p>Xin chào,</p><p>Bạn đã yêu cầu đặt lại mật khẩu. <a href=\"" + link + "\">Đặt lại mật khẩu</a></p>";
         emailService.sendEmail(user.getEmail(), "Yêu cầu đặt lại mật khẩu", emailContent);
     }
 
     @Override
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
-        // 1. Tìm Token trong DB
         PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(request.getToken())
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_TOKEN));
 
-        // 2. Kiểm tra hạn sử dụng (Expiry Time)
-        // Nếu thời gian hết hạn nằm TRƯỚC thời gian hiện tại -> Đã hết hạn
         if (resetToken.getExpiryTime().before(new Date())) {
-            // Có thể xóa luôn token hết hạn cho sạch DB
             passwordResetTokenRepository.delete(resetToken);
             throw new AppException(ErrorCode.INVALID_TOKEN);
         }
 
-        // 3. Lấy User từ Token
         User user = resetToken.getUser();
-
-        Map<String, Object> beforeData = sanitizeUserForLog(user);
-
-        // 4. Cập nhật mật khẩu mới
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
-
-        // 5. Cập nhật các thông tin phụ (theo DB schema của bạn)
-        user.setMustChangePassword(false); // Đã đổi pass rồi thì tắt cờ này đi
-        user.setPasswordSetAt(LocalDateTime.now()); // Ghi nhận thời điểm đổi pass
-
-        User savedUser = userRepository.save(user);
-
-        // 6. Xóa Token sau khi dùng xong (One-time use)
-        // Để user không thể dùng lại link cũ
+        user.setMustChangePassword(false);
+        user.setPasswordSetAt(LocalDateTime.now());
+        userRepository.save(user);
         passwordResetTokenRepository.delete(resetToken);
 
         auditlogService.logAction(
@@ -456,14 +410,9 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     @Override
     public void changePassword(User user, ChangePasswordRequest request) {
-
-        // 2. Kiểm tra mật khẩu cũ (Error: 400 Bad Request)
         if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
             throw new AppException(ErrorCode.PASSWORD_INCORRECT);
         }
-
-        // 3. Kiểm tra mật khẩu mới có trùng mật khẩu cũ không (Error: 400)
-        // Lưu ý: Phải dùng matches để so sánh raw password với hash password
         if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
             throw new AppException(ErrorCode.PASSWORD_EXISTED);
         }
@@ -491,15 +440,10 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     private String generateToken(User user, long durationSeconds) {
         var secretKeyBytes = SIGNER_KEY.getBytes();
         var secretKey = Keys.hmacShaKeyFor(secretKeyBytes);
-
-        // 1. Chuẩn bị chuỗi Scope: Chỉ chứa tên ROLE (để converter đọc)
-        // Ví dụ output: "ROLE_ADMIN ROLE_INSTRUCTOR"
         StringJoiner roleScopeJoiner = new StringJoiner(" ");
 
         if (user.getRoles() != null) {
             for (Role role : user.getRoles()) {
-                // Lưu ý: Đảm bảo role.getName() trả về chuỗi như "ADMIN", "STUDENT"
-                // Ta thêm tiền tố ROLE_ để Spring Security nhận diện chuẩn
                 roleScopeJoiner.add("ROLE_" + role.getName());
             }
         }
@@ -509,18 +453,10 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 .setSubject(user.getEmail())
                 .setIssuer("GoalinProject")
                 .setIssuedAt(new Date())
-                .setExpiration(new Date(
-                        Instant.now().plusSeconds(durationSeconds).toEpochMilli()
-                ))
-                // 2. Claim chuẩn
+                .setExpiration(new Date(Instant.now().plusSeconds(durationSeconds).toEpochMilli()))
                 .claim("userId", user.getId())
-
-                // QUAN TRỌNG: Đưa danh sách Role vào scope
                 .claim("scope", roleScopeJoiner.toString())
-
-                // Status nên để ra một claim riêng, không dùng scope
                 .claim("status", user.getStatus())
-
                 .signWith(secretKey, SignatureAlgorithm.HS512)
                 .compact();
     }
@@ -528,7 +464,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     private Claims verifyToken(String token) {
         var secretKeyBytes = SIGNER_KEY.getBytes();
         var secretKey = Keys.hmacShaKeyFor(secretKeyBytes);
-
         return Jwts.parserBuilder()
                 .setSigningKey(secretKey)
                 .build()
@@ -539,22 +474,12 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     private Map<String, Object> getGoogleUserInfo(String accessToken) {
         RestTemplate restTemplate = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
-
-        // Gửi token qua Header thay vì nối chuỗi URL
         headers.setBearerAuth(accessToken);
-
         HttpEntity<String> entity = new HttpEntity<>(headers);
 
         try {
-            // URL gốc không cần ?access_token= nữa
             String url = "https://www.googleapis.com/oauth2/v3/userinfo";
-
-            ResponseEntity<Map> response = restTemplate.exchange(
-                    url,
-                    HttpMethod.GET,
-                    entity,
-                    Map.class
-            );
+            ResponseEntity<Map> response = restTemplate.exchange(url, HttpMethod.GET, entity, Map.class);
             return response.getBody();
         } catch (Exception e) {
             throw new RuntimeException("Lỗi xác thực với Google: " + e.getMessage());

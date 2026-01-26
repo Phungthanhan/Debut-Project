@@ -28,35 +28,46 @@ public class SecurityConfig {
     private final String[] PUBLIC_ENDPOINTS = {
             "/api/v1/auth/**",
             "/auth/**",
+            "/uploads/**",
+            "/auth/**",
+            "/invitations/**",
             "/swagger-ui/**",
             "/v3/api-docs/**",
             "/api-docs/**",
             "/api/v1/public/**" // Thêm public endpoint nếu có
     };
 
+    /**
+     * ✅ Converter JWT custom (lấy role/authority theo logic riêng)
+     */
     @Autowired
     private CustomJwtAuthenticationConverter customJwtAuthenticationConverter;
 
+    /**
+     * ✅ Cấu hình Security chính
+     */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-                // 1. Cấu hình CORS (Để Vue gọi được API)
+                // CORS
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
-                // 2. TẮT CSRF (QUAN TRỌNG: Sửa lỗi 401 khi POST/PUT)
+                // CSRF (disable cho REST API)
                 .csrf(AbstractHttpConfigurer::disable)
 
-                // 3. Chuyển sang STATELESS (Vì dùng JWT, không cần lưu Session)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-
-                // 4. Phân quyền Request
+                // Authorization
                 .authorizeHttpRequests(request -> request
+                        // Public endpoints
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
-                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // Cho phép pre-flight request
-                        .anyRequest().authenticated() // Còn lại phải có Token
+
+                        // Preflight CORS
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+                        // Các API khác bắt buộc JWT
+                        .anyRequest().authenticated()
                 )
 
-                // 5. Cấu hình Resource Server (JWT)
+                // OAuth2 Resource Server + JWT
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt
                                 .jwtAuthenticationConverter(customJwtAuthenticationConverter)
@@ -66,6 +77,9 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * ✅ CORS Configuration
+     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
@@ -86,6 +100,9 @@ public class SecurityConfig {
         return source;
     }
 
+    /**
+     * ✅ Password Encoder
+     */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
