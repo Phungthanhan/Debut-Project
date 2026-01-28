@@ -105,4 +105,9 @@ public class UserServiceImpl implements UserService {
     public Boolean existsById(Long id){
         return userRepository.existsById(id);
     }
+
+    @Override
+    public List<Long> findUserIdsByEmailContaining(String keyword){
+        return userRepository.findUserIdsByEmailContaining(keyword);
+    }
 }

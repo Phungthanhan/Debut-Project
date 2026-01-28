@@ -7,6 +7,7 @@ import MainLayout from '@/layouts/MainLayout.vue'
 // 2. Import Router Con
 import authRoutes from '@/modules/auth/router'
 import userRoutes from '@/modules/user/router'
+import discRoutes from '@/modules/disc_manager/router'
 // import discRoutes from '@/modules/disc/router' (Ví dụ cho module Disc sau này)
 
 // 3. Define Routes Tổng
@@ -30,11 +31,15 @@ const routes: RouteRecordRaw[] = [
             
             // Nối dây module User vào children của MainLayout
             ...userRoutes,
+            ...discRoutes,
+            
 
             // Nối dây module Disc (Sau này)
             // ...discRoutes
         ]
     },
+
+    
 
     // --- C. Catch All (404) ---
     {

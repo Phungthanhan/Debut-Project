@@ -6,7 +6,8 @@ import lombok.Data;
 @Data
 @Builder
 public class DiscTestStatsResponse {
-    private long totalAttempts;   // Tổng số lượt tham gia
-    private long completed;       // Số lượt đã hoàn thành (status = scored)
-    private String averageType;   // Nhóm tính cách phổ biến nhất (D, I, S, C)
+    private long totalAttempts;      // Tổng lượt tham gia
+    private long completed;          // Số lượt hoàn thành
+    private double completionRate;   // Tỷ lệ hoàn thành (%)
+    private String popularType;
 }

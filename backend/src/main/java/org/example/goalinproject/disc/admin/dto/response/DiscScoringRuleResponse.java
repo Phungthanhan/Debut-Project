@@ -9,6 +9,14 @@ import java.time.LocalDateTime;
 public class DiscScoringRuleResponse {
     private Long id;
     private Integer version;
+
+
+    // [THÊM TRƯỜNG NÀY]
+    private String type;
+
     private Boolean isActive;
-    private LocalDateTime createdAt; // Thêm ngày tạo để biết rule này cũ hay mới
+    private LocalDateTime createdAt;
+
+    // Có thể thêm name/description nếu muốn hiển thị thêm
+    private String name;
 }

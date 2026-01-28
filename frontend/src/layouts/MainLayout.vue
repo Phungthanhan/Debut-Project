@@ -89,7 +89,7 @@ const handleLogout = async () => {
             <span>Danh sách Đề thi</span>
           </el-menu-item>
 
-          <el-menu-item index="/admin/disc/attempts">
+          <el-menu-item index="/admin/disc/results">
              <el-icon><Trophy /></el-icon>
              <span>Kết quả thi</span>
           </el-menu-item>

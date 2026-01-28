@@ -34,6 +34,9 @@ public class InstructorProfile {
     @Column(name = "phone")
     private String phone;
 
+    @Column(name = "disc_type")
+    private String discType;
+
     /**
      * Link CV
      */

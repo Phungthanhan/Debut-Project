@@ -7,7 +7,7 @@ import org.example.goalinproject.user.enums.StudentStatus;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "student_profiles")
+@Table(name = "student_profiles") // Lưu ý: Đảm bảo tên bảng khớp với DB (student_profile hay student_profiles)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -18,7 +18,7 @@ public class StudentProfiles {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "full_name ")
+    @Column(name = "full_name") // Đã sửa lỗi typo dư khoảng trắng "full_name "
     private String fullName;
 
     @Column(name = "phone")
@@ -28,13 +28,20 @@ public class StudentProfiles {
     @Column(name = "status")
     private StudentStatus status;
 
-    @Column(name = "created_at", insertable = false, updatable = false) // DB tự sinh
+    // --- [MỚI] BỔ SUNG THEO SQL ---
+    @Column(name = "latest_disc_type")
+    private String latestDiscType; // VD: "D", "DI"
+
+    @Column(name = "latest_disc_date")
+    private LocalDateTime latestDiscDate;
+    // ------------------------------
+
+    @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", insertable = false, updatable = false) // DB tự sinh
+    @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
 
-    // Quan hệ N-1 với User
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;

@@ -3,6 +3,8 @@ package org.example.goalinproject.repository;
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.user.dto.response.UserResponse;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -18,4 +20,8 @@ public interface UserRepository extends JpaRepository<User, Long> { // Long ch�
     boolean existsByEmail(String email);
 
     List<UserResponse> findAllById(Long id);
+
+    // Tìm ID của user có email chứa keyword
+    @Query("SELECT u.id FROM User u WHERE LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%'))")
+    List<Long> findUserIdsByEmailContaining(@Param("keyword") String keyword);
 }

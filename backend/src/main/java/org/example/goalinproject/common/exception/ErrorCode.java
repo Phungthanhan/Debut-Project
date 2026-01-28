@@ -22,6 +22,10 @@ public enum ErrorCode {
     DISC_RULE_NOT_FOUND(1014, "Quy tắc chấm điểm không tồn tại", HttpStatus.NOT_FOUND),
     ATTEMPT_NOT_FOUND(1015, "Attempt không tồn tại", HttpStatus.NOT_FOUND),
     DISC_NOT_PRIVATE(1016, "DISC not private", HttpStatus.BAD_REQUEST),
+    DISC_CODE_EXISTED(1017, "Mã bài test đã tồn tại", HttpStatus.BAD_REQUEST), // Thêm dòng này
+    DISC_QUESTION_INVALID(1018, "Câu hỏi không tồn tại", HttpStatus.BAD_REQUEST),
+    RULE_NOT_FOUND(1019, "Rule không tồn tại", HttpStatus.BAD_REQUEST),
+    RULE_INVALID_TEMPLATE(1020, "Rule không tồn tại trong template", HttpStatus.BAD_REQUEST),
     ;
 
     private int code;

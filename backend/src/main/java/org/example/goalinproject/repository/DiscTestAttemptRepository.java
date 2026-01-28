@@ -5,6 +5,7 @@ import org.example.goalinproject.disc.enums.DiscAttemptStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -13,7 +14,7 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Repository
-public interface DiscTestAttemptRepository extends JpaRepository<DiscTestAttempt, Long> {
+public interface DiscTestAttemptRepository extends JpaRepository<DiscTestAttempt, Long>, JpaSpecificationExecutor<DiscTestAttempt> {
 
     // --- 1. NHÓM QUERY CHO DANH SÁCH (MODULE 4.2) ---
 
@@ -62,23 +63,6 @@ public interface DiscTestAttemptRepository extends JpaRepository<DiscTestAttempt
         """, nativeQuery = true)
     String findMostCommonType(@Param("discTestId") Long discTestId);
 
-    @Query("SELECT a FROM DiscTestAttempt a " +
-            "WHERE (a.userId = COALESCE(:userId, a.userId)) " +
-            "AND (a.discTest.id = COALESCE(:templateId, a.discTest.id)) " +
-            "AND (a.status = COALESCE(:status, a.status)) " +
-            // Với so sánh lớn hơn/nhỏ hơn, ta dùng logic chặn đầu/đuôi
-            // Nếu fromDate NULL -> lấy ngày siêu nhỏ (hoặc chính createdAt) để luôn đúng
-            "AND (a.createdAt >= COALESCE(:fromDate, a.createdAt)) " +
-            "AND (a.createdAt <= COALESCE(:toDate, a.createdAt))")
-    Page<DiscTestAttempt> searchAttempts(
-            @Param("userId") Long userId,
-            @Param("templateId") Long templateId,
-            @Param("status") DiscAttemptStatus status,
-            @Param("fromDate") LocalDateTime fromDate,
-            @Param("toDate") LocalDateTime toDate,
-            Pageable pageable
-    );
-
 
     // --- 3. NHÓM QUERY HỖ TRỢ NGHIỆP VỤ KHÁC ---
 
@@ -91,4 +75,5 @@ public interface DiscTestAttemptRepository extends JpaRepository<DiscTestAttempt
      * Tìm bài làm mới nhất của User cho bài test này (để resume nếu đang làm dở)
      */
     Optional<DiscTestAttempt> findTopByUserIdAndDiscTestIdOrderByCreatedAtDesc(Long userId, Long discTestId);
+
 }

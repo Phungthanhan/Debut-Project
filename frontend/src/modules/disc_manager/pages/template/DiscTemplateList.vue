@@ -82,6 +82,8 @@ const handleStatusChange = async (row: DiscTemplate, newVal: boolean) => {
 };
 
 // Clone Template
+// Thay thế hàm handleClone cũ bằng hàm này:
+
 const handleClone = (row: DiscTemplate) => {
   ElMessageBox.confirm(
     `Tạo bản sao mới từ bài test "${row.title}"?`,
@@ -93,14 +95,54 @@ const handleClone = (row: DiscTemplate) => {
     }
   ).then(async () => {
     try {
+      // --- LẦN 1: Thử nhân bản tự động ---
       const res = await DiscService.cloneTemplate(row.id);
+      
       if (res.code === 1000) {
         ElMessage.success('Nhân bản thành công!');
-        fetchData(); // Reload lại list từ Store
+        fetchData(); 
       }
-    } catch (e) {
-      ElMessage.error('Có lỗi xảy ra khi nhân bản');
+    } catch (error: any) {
+      // --- XỬ LÝ LỖI TRÙNG MÃ ---
+      
+      // TODO: Bạn cần check đúng mã lỗi do Backend trả về. 
+      // Ví dụ: error.response?.status === 409 hoặc error.code === 1001
+      const isDuplicateError = error.response?.status === 400 || error.message?.includes('exist');
+
+      if (isDuplicateError) {
+        // Hiện hộp thoại nhập mã mới
+        try {
+          const { value: newCode } = await ElMessageBox.prompt(
+            `Mã tự sinh bị trùng. Vui lòng nhập mã mới cho bản sao:`, 
+            'Xung đột mã đề thi',
+            {
+              confirmButtonText: 'Lưu & Nhân bản',
+              cancelButtonText: 'Hủy',
+              inputValue: `${row.code}_COPY_${Date.now().toString().slice(-4)}`, // Gợi ý mã mới
+              inputPattern: /^[A-Za-z0-9-_]+$/, // Validate mã (tuỳ bạn)
+              inputErrorMessage: 'Mã không được chứa ký tự đặc biệt hoặc để trống',
+            }
+          );
+
+          // --- LẦN 2: Gọi lại API với mã mới người dùng vừa nhập ---
+          if (newCode) {
+            const retryRes = await DiscService.cloneTemplate(row.id, newCode);
+            if (retryRes.code === 1000) {
+              ElMessage.success(`Nhân bản thành công với mã: ${newCode}`);
+              fetchData();
+            }
+          }
+        } catch (promptError) {
+          // Người dùng bấm Hủy ở hộp thoại nhập mã -> Không làm gì cả
+          ElMessage.info('Đã hủy nhân bản');
+        }
+      } else {
+        // Các lỗi khác (Mạng, Server sập, v.v...)
+        ElMessage.error(error.message || 'Có lỗi xảy ra khi nhân bản');
+      }
     }
+  }).catch(() => {
+    // Catch của ElMessageBox.confirm ban đầu (Người dùng hủy ngay từ đầu)
   });
 };
 

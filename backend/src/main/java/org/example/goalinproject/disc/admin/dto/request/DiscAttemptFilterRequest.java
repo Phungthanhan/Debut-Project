@@ -8,7 +8,8 @@ import java.time.LocalDate;
 
 @Data
 public class DiscAttemptFilterRequest {
-    private Long userId;            // Lọc theo người làm bài
+    private Long userId;
+    private String keyword;// Lọc theo người làm bài
     private Long templateId;        // (Optional) Lọc theo bài test nào
     private DiscAttemptStatus status; // Lọc trạng thái (SCORED, DRAFT...)
 

@@ -8,5 +8,6 @@ import java.util.List;
 
 @Repository
 public interface DiscQuestionRepository extends JpaRepository<DiscQuestion, Long> {
-    List<DiscQuestion> findAllByDiscTestIdOrderByOrderIndexAsc(Long discTestId);
+    List<DiscQuestion> findAllByDiscTestIdOrderByIdAsc(Long discTestId);
+
 }

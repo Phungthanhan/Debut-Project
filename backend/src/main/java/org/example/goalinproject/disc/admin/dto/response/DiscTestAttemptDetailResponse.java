@@ -3,6 +3,8 @@ package org.example.goalinproject.disc.admin.dto.response;
 import lombok.Builder;
 import lombok.Data;
 import org.example.goalinproject.disc.enums.DiscAttemptStatus;
+import org.example.goalinproject.disc.enums.DiscResultLevel;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +27,7 @@ public class DiscTestAttemptDetailResponse {
     private Map<String, Object> rawScore;
     private Map<String, Object> basicResult;
     private Map<String, Object> detailedResult;
+    private DiscResultLevel resultLevel;
 
     // Danh sách câu trả lời chi tiết
     private List<DiscAnswerResponse> answers;

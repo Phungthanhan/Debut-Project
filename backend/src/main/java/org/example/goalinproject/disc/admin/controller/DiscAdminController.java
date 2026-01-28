@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -79,16 +80,21 @@ public class DiscAdminController {
 
     @PostMapping("/templates/{templateId}/clone")
     @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_CREATE + "')")
-    public ApiResponse<Map<String, Object>> cloneTemplate(@PathVariable Long templateId) {
+        public ApiResponse<Map<String, Object>> cloneTemplate(
+                // 2. Phải có ("id") ở đây và khớp tên với bên trên
+                @PathVariable("templateId") Long id,
 
-        Map<String, Object> result = discTestService.cloneTemplate(templateId);
+                @RequestBody(required = false) CloneDiscTestRequest request
+        ) {
+            String customCode = (request != null) ? request.getNewCode() : null;
+            Map<String, Object> result = discTestService.cloneTemplate(id, customCode);
 
-        return ApiResponse.<Map<String, Object>>builder()
-                .code(1000)
-                .message("Sao chép template thành công")
-                .result(result)
-                .build();
-    }
+            return ApiResponse.<Map<String, Object>>builder()
+                    .code(1000)
+                    .result(result)
+                    .message("Nhân bản thành công")
+                    .build();
+        }
 
     @PatchMapping("/templates/{templateId}/status")
     @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
@@ -304,6 +310,18 @@ public class DiscAdminController {
                         "url", newFullUrl,
                         "qrCode", qrImageSrc
                 ))
+                .build();
+    }
+
+    @GetMapping("/templates/{id}/questions")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_VIEW + "')") // Cần quyền UPDATE thay vì VIEW
+    public ApiResponse<List<DiscQuestionResponse>> getQuestions(@PathVariable Long id) {
+        List<DiscQuestionResponse> result = discTestService.getQuestionsByTemplateId(id);
+
+        return ApiResponse.<List<DiscQuestionResponse>>builder()
+                .code(1000)
+                .message("Lấy danh sách câu hỏi thành công")
+                .result(result)
                 .build();
     }
 }

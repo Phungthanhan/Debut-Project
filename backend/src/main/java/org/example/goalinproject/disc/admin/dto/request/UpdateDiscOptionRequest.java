@@ -7,6 +7,11 @@ import lombok.Data;
 @Data
 public class UpdateDiscOptionRequest {
 
+    // [QUAN TRỌNG] Thêm trường này để Backend biết đang sửa option nào
+    // Nếu null -> Backend hiểu là thêm mới (Insert)
+    // Nếu có giá trị -> Backend tìm trong DB để sửa (Update)
+    private Long id;
+
     @NotBlank(message = "Nội dung không được để trống")
     private String content;
 

@@ -46,6 +46,7 @@ public class DiscQuestion {
 
     // Quan hệ 1-N để xóa câu hỏi thì xóa luôn options (Cascade)
     @OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC")
     @Builder.Default
     private List<DiscOption> options = new ArrayList<>();
 }

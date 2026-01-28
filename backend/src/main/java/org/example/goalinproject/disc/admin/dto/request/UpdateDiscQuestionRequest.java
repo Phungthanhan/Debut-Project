@@ -3,6 +3,7 @@ package org.example.goalinproject.disc.admin.dto.request;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import java.util.List;
 
 @Data
 public class UpdateDiscQuestionRequest {
@@ -17,4 +18,7 @@ public class UpdateDiscQuestionRequest {
 
     // (Optional) Nếu bạn muốn cho sửa cả mã câu hỏi thì thêm field này
     private String code;
+
+    // [QUAN TRỌNG] Phải thêm trường này để hứng danh sách đáp án từ Frontend gửi lên
+    private List<UpdateDiscOptionRequest> options;
 }
