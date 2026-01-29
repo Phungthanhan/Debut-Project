@@ -36,6 +36,11 @@ public class StudentProfiles {
 
     @Column(name = "updated_at", insertable = false, updatable = false) // DB tự sinh
     private LocalDateTime updatedAt;
+    @Column(name = "latest_disc_type", length = 5)
+    private String latestDiscType; // VD: "D", "DI"
+
+    @Column(name = "latest_disc_date")
+    private LocalDateTime latestDiscDate;
 
     // Quan hệ N-1 với User
     @OneToOne(fetch = FetchType.LAZY)

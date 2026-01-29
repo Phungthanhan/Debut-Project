@@ -60,6 +60,8 @@ public class InstructorProfile {
      */
     @Column(name = "internal_rating_score", precision = 10, scale = 2)
     private BigDecimal internalRatingScore;
+    @Column(name = "disc_type", length = 5)
+    private String discType;
 
     /**
      * Có được phân lớp hay không
