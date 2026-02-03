@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "service") // Map đúng tên bảng trong ERD (số 13)
+@Table(name = "services") // Map đúng tên bảng trong ERD (số 13)
 @Data
 @Builder
 @NoArgsConstructor
@@ -19,6 +19,7 @@ public class ServiceEntity { // Đặt tên Class là ServiceEntity để tránh
     @Column(unique = true)
     private String code;
 
+    @Column(name = "name", length = 255, nullable = false)
     private String name;
 
     @Column(columnDefinition = "TEXT")

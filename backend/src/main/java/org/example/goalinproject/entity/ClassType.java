@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(name = "class_type")
+@Table(name = "class_types")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

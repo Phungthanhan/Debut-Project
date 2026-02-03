@@ -1,42 +1,80 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+import { cva } from 'class-variance-authority';
+import { cn } from '@/shared/utils/cn'; // Hàm merge tailwind (giả định bạn đã có)
+
+// 1. Định nghĩa Props
 interface AlertProps {
   title?: string;
   description?: string;
+  variant?: 'info' | 'success' | 'warning' | 'error';
   closable?: boolean;
 }
 
-withDefaults(defineProps<AlertProps>(), {
-  title: 'Cảnh báo',
-  description: 'Đây là thông tin cảnh báo!',
+const props = withDefaults(defineProps<AlertProps>(), {
+  variant: 'info',
   closable: true,
 });
 
 const emit = defineEmits<{
-  (e: 'exit'): void;
   (e: 'close'): void;
 }>();
 
-const closeIcon = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0nMjAnIGhlaWdodD0nMjAnIHZpZXdCb3g9JzAgMCAyMCAyMCcgZmlsbD0nbm9uZScgeG1sbnM9J2h0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnJz4KPHBhdGggZD0nTTE1IDVMNSAxNU01IDVMMTUgMTUnIHN0cm9rZT0nIzFFMUUxRScgc3Ryb2tlLXdpZHRoPScxLjYnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcgc3Ryb2tlLWxpbmVqb2luPSdyb3VuZCcvPgo8L3N2Zz4K";
+// 2. Cấu hình màu sắc theo Theme Giáo Dục
+const alertVariants = cva(
+  "relative w-full rounded-lg border-l-4 p-4 shadow-sm transition-all duration-300 dark:bg-gray-900", // Base style
+  {
+    variants: {
+      variant: {
+        // Theme Giáo dục (Xanh dương chủ đạo)
+        info: "bg-blue-50 border-blue-600 text-blue-900 dark:bg-blue-900/20 dark:text-blue-100 dark:border-blue-500",
+        
+        // Thành công (Xanh lá đậm)
+        success: "bg-emerald-50 border-emerald-600 text-emerald-900 dark:bg-emerald-900/20 dark:text-emerald-100 dark:border-emerald-500",
+        
+        // Cảnh báo (Vàng cam)
+        warning: "bg-amber-50 border-amber-500 text-amber-900 dark:bg-amber-900/20 dark:text-amber-100 dark:border-amber-500",
+        
+        // Lỗi (Đỏ đậm)
+        error: "bg-red-50 border-red-600 text-red-900 dark:bg-red-900/20 dark:text-red-100 dark:border-red-500",
+      },
+    },
+    defaultVariants: {
+      variant: "info",
+    },
+  }
+);
+
+// Icon đóng (SVG inline cho gọn)
+const closeIconClass = computed(() => {
+  switch (props.variant) {
+    case 'error': return 'text-red-500 hover:bg-red-200 dark:hover:bg-red-800';
+    case 'success': return 'text-emerald-500 hover:bg-emerald-200 dark:hover:bg-emerald-800';
+    case 'warning': return 'text-amber-500 hover:bg-amber-200 dark:hover:bg-amber-800';
+    default: return 'text-blue-500 hover:bg-blue-200 dark:hover:bg-blue-800';
+  }
+});
 </script>
 
 <template>
-  <div class="flex flex-col items-start gap-6 p-8 rounded-lg border border-[rgba(255,56,60,0.5)] bg-white shadow-sm relative">
-    <div class="flex flex-col gap-3 w-full">
-      <span class="text-2xl font-bold text-[#EB221E] leading-[120%]">{{ title }}</span>
-      <span class="text-base font-normal text-[#EB221E] leading-[140%]">{{ description }}</span>
-    </div>
+  <div :class="cn(alertVariants({ variant }), 'mb-4')">
+    <div class="flex items-start gap-4">
+      <div class="flex-1">
+        <h5 v-if="title" class="mb-1 font-bold leading-none tracking-tight">
+          {{ title }}
+        </h5>
+        <div v-if="description" class="text-sm opacity-90 leading-relaxed">
+          {{ description }}
+        </div>
+      </div>
 
-    <div class="flex justify-end items-center gap-4 w-full z-10">
       <button 
-        @click="emit('exit')"
-        class="flex justify-center items-center gap-2 px-3 py-3 rounded-lg border-2 border-[rgba(255,56,60,0.5)] bg-[rgba(202,196,208,0.08)] text-[#FF5F57] hover:bg-red-50 transition-colors"
+        v-if="closable" 
+        @click="emit('close')"
+        :class="cn('absolute top-3 right-3 p-1.5 rounded-full transition-colors', closeIconClass)"
       >
-        <span class="text-base font-medium leading-none">Exit</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
       </button>
     </div>
-
-    <button v-if="closable" @click="emit('close')" class="absolute top-4 right-4 p-2 rounded-full hover:bg-gray-100 z-20">
-      <img :src="closeIcon" alt="Close" class="w-5 h-5" />
-    </button>
   </div>
 </template>

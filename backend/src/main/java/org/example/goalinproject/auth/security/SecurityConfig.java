@@ -34,7 +34,8 @@ public class SecurityConfig {
             "/swagger-ui/**",
             "/v3/api-docs/**",
             "/api-docs/**",
-            "/api/v1/public/**" // Thêm public endpoint nếu có
+            "/api/v1/public/**",
+            "/api/v1/enrollment/packages"// Thêm public endpoint nếu có
     };
 
     /**

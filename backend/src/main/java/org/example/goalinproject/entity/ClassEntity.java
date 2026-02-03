@@ -2,16 +2,18 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.enrollment.enums.ClassStatus;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "class") // Tên bảng trong DB là 'class'
+@Table(name = "classes") // Tên bảng trong DB là 'class'
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class TeachingClass {
+public class ClassEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -70,7 +72,7 @@ public class TeachingClass {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
-    public enum ClassStatus { DRAFT, OPEN, CONFIRMED, CANCELLED, COMPLETED }
+
 
     @PrePersist protected void onCreate() { createdAt = LocalDateTime.now(); }
 }

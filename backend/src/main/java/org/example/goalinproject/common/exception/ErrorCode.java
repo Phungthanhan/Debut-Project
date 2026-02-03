@@ -45,6 +45,16 @@ public enum ErrorCode {
     ATTEMPT_NOT_FOUND(1015, "Attempt không tồn tại", HttpStatus.NOT_FOUND),
     DISC_NOT_PRIVATE(1016, "DISC not private", HttpStatus.BAD_REQUEST),
     INVALID_OTP(1001, "Mã OTP không chính xác hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
+
+    //enrollment
+    RESOURCE_NOT_FOUND(1044, "Không tìm thấy dữ liệu yêu cầu.", HttpStatus.NOT_FOUND),
+    CLASS_IS_FULL(1045, "Lớp học đã hết chỗ.", HttpStatus.BAD_REQUEST),
+    ALREADY_ENROLLED(1046, "Bạn đã đăng ký lớp học này rồi.", HttpStatus.BAD_REQUEST),
+    INVALID_VOUCHER(1047, "Mã giảm giá không hợp lệ.", HttpStatus.BAD_REQUEST),
+    CANNOT_CANCEL(1007, "Cannot cancel booking (Already completed or invalid status)", HttpStatus.BAD_REQUEST),
+    ACCESS_DENIED(1008, "Access denied", HttpStatus.FORBIDDEN),
+    INVALID_REQUEST(1002, "Invalid request parameters", HttpStatus.BAD_REQUEST),
+    TOO_MANY_REQUESTS(1029, "Bạn thao tác quá nhanh, vui lòng thử lại sau 3 giây.", HttpStatus.TOO_MANY_REQUESTS),
     ;
 
     private final int code;

@@ -8,7 +8,6 @@ import java.time.LocalDateTime;
 public interface SlotLockRepository extends JpaRepository<SlotLock, Long> {
     // Đếm số lượng lock của một lớp (để check full chỗ)
     long countByTeachingClassIdAndExpiredAtAfter(Long classId, LocalDateTime now);
-
-    // Xóa các lock đã hết hạn (cho Cronjob sau này)
+    void deleteByStudentIdAndTeachingClassId(Long studentId, Long classId);
     void deleteByExpiredAtBefore(LocalDateTime now);
 }

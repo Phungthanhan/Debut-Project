@@ -1,4 +1,4 @@
-package org.example.goalinproject.sales.model.response; // 👈 Package chuẩn
+package org.example.goalinproject.enrollment.model.response; // 👈 Package chuẩn
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;

@@ -1,3 +1,4 @@
+//frontend/src/shared/services/request.ts
 import axios, { type AxiosInstance, type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
 // 1. Cấu hình chung

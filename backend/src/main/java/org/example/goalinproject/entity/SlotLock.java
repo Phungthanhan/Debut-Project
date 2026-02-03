@@ -2,10 +2,12 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.enrollment.enums.LockType;
+
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "slot_lock")
+@Table(name = "slot_locks")
 @Data
 @Builder
 @NoArgsConstructor
@@ -17,7 +19,7 @@ public class SlotLock {
 
     @ManyToOne
     @JoinColumn(name = "class_id")
-    private TeachingClass teachingClass;
+    private ClassEntity teachingClass;
 
     @ManyToOne
     @JoinColumn(name = "student_id")
@@ -31,8 +33,6 @@ public class SlotLock {
     private LocalDateTime expiredAt;
 
     private LocalDateTime createdAt;
-
-    public enum LockType { REGISTER, CHANGE_CLASS }
 
     @PrePersist protected void onCreate() { createdAt = LocalDateTime.now(); }
 }

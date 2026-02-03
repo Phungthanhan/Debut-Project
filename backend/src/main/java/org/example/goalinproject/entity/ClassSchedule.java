@@ -16,7 +16,7 @@ public class ClassSchedule {
 
     @ManyToOne
     @JoinColumn(name = "class_id")
-    private TeachingClass teachingClass;
+    private ClassEntity teachingClass;
 
     @Column(name = "start_time")
     private LocalDateTime startTime;

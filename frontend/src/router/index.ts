@@ -1,49 +1,55 @@
-// src/router/index.ts
 import {
   createRouter,
   createWebHistory,
   type RouteRecordRaw,
 } from "vue-router";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
-// 1. Import Layout Chính
-import MainLayout from "@/layouts/MainLayout.vue";
 
-// 2. Import Router Con
+// 1. IMPORT LAYOUTS
+import MainLayout from "@/layouts/MainLayout.vue";
+import UserLayout from "@/layouts/UserLayout.vue"; // Layout mới cho người dùng
+const AdminLayout = () => import("@/layouts/AdminLayout.vue"); 
+
+// 2. IMPORT ROUTES CON
 import authRoutes from "@/modules/auth/router";
 import userRoutes from "@/modules/user/router";
 import lecturerRoutes from "@/modules/lecturer_profiles/router";
 import adminRoutes from "@/modules/user_management/router";
 import superAdminRoutes from '@/modules/system_governance/router';
+import { enrollmentRoutes } from '@/modules/enrollment/router'; // Import routes vừa sửa
 
-
-// A. Auth & User Views (User thường)
-// Nếu auth module chưa có router riêng, ta import view trực tiếp ở đây
-// Giả sử LoginView nằm trong modules/auth/pages/LoginView.vue (Kiểm tra lại đường dẫn thực tế của bạn)
-// Folder 'user' nằm ở src/user chứ không phải src/modules/user
-const UserDashboardView = () => import("@/modules/DashboardView.vue");
-const AdminLayout = () => import("@/layouts/AdminLayout.vue"); 
-// NotFoundView cũng nằm trong folder user (theo ảnh bạn gửi)
 const NotFoundView = () => import("@/modules/NotFoundView.vue");
-
 
 // =============================================================================
 // 3. DEFINE ROUTES
 // =============================================================================
 const routes: RouteRecordRaw[] = [
-  // --- A. Nhóm Auth (Đã bao gồm Layout trong file con) ---
+  // --- A. Nhóm Auth (Giữ nguyên) ---
   ...authRoutes,
 
   {
     path: "/invite/accept",
     name: "invite-accept",
     component: () => import("@/modules/user_management/pages/AcceptInvitation.vue"),
-    meta: {
-      title: "Kích hoạt tài khoản",
-      requiresAuth: false,
-    },
+    meta: { title: "Kích hoạt tài khoản", requiresAuth: false },
   },
 
-   {
+  // --- B. USER PORTAL (KHU VỰC NGƯỜI DÙNG) ---
+  // Định nghĩa một nhánh riêng dùng UserLayout
+  // Tất cả đường dẫn bắt đầu bằng /enrollment sẽ đi qua Layout này
+  {
+    path: "/enrollment",
+    component: UserLayout,
+    meta: { requiresAuth: true },
+    children: [
+      // Nhúng toàn bộ routes của enrollment vào đây
+      ...enrollmentRoutes
+    ]
+  },
+
+  // --- C. INTERNAL SYSTEM (MainLayout cũ) ---
+  // Tôi giữ nguyên cấu trúc này của bạn, CHỈ BỎ enrollmentRoutes ra khỏi đây
+  {
     path: "/",
     component: MainLayout,
     meta: { requiresAuth: true },
@@ -57,33 +63,29 @@ const routes: RouteRecordRaw[] = [
       ...userRoutes,
       ...lecturerRoutes,
       ...adminRoutes,
-      ...superAdminRoutes
+      ...superAdminRoutes, // Bạn đang để ở đây thì tôi giữ nguyên (dù bạn có define riêng ở dưới)
+      // ĐÃ XÓA ...enrollmentRoutes Ở ĐÂY để chuyển lên trên
     ],
-    },
-    {
-    path: '/super-admin', // Đường dẫn gốc
-    component: AdminLayout, // Dùng Layout riêng cho Admin
+  },
+
+  // --- D. Super Admin Layout (Giữ nguyên) ---
+  {
+    path: '/super-admin',
+    component: AdminLayout,
     meta: { 
-      requiresAuth: true, // Bắt buộc đăng nhập
-      roles: ['SUPER_ADMIN'] // Chỉ Super Admin mới được vào
+      requiresAuth: true, 
+      roles: ['SUPER_ADMIN'] 
     },
     children: [
       ...superAdminRoutes
     ],
-    },
-    {
-        path: '/:pathMatch(.*)*',
-        name: 'NotFound',
-        component: NotFoundView,
-        meta: { title: 'Không tìm thấy trang' }
-    },
-  // --- B. Nhóm Main (Gom các module dùng chung MainLayout vào đây) ---
-  
-  // --- C. Catch All (404) ---
+  },
+
+  // --- E. Catch All (404) ---
   {
     path: "/:pathMatch(.*)*",
     name: "not-found",
-    component: () => import("@/modules/NotFoundView.vue"),
+    component: NotFoundView,
     meta: { title: "Không tìm thấy trang" },
   },
 ];
@@ -99,11 +101,9 @@ const router = createRouter({
   },
 });
 
-// --- 4. Guards ---
+// Guards (Giữ nguyên logic của bạn)
 router.beforeEach(async (to, from, next) => {
-  document.title =
-    (to.meta.title as string) + " - GoalIn" || "GoalIn Education";
-
+  document.title = (to.meta.title as string) + " - GoalIn" || "GoalIn Education";
   const authStore = useAuthStore();
 
   if (authStore.accessToken && !authStore.user) {
@@ -119,33 +119,23 @@ router.beforeEach(async (to, from, next) => {
   const isAuthenticated = authStore.isAuthenticated;
   const userRoles = authStore.user?.roles || [];
 
-  // --- LOGIC CHECK QUYỀN ---
-
-  // Case 1: Trang yêu cầu login mà chưa login
   if (to.meta.requiresAuth && !isAuthenticated) {
     next({ name: "login" });
-  }
-  // Case 2: Đã login mà cố vào trang login/register -> Đẩy về Dashboard
-  else if (to.path.startsWith("/auth") && isAuthenticated) {
+  } else if (to.path.startsWith("/auth") && isAuthenticated) {
     next({ name: "dashboard" });
-  }
-  // Case 3: Check Quyền (Role)
-  else if (to.meta.role) {
+  } else if (to.meta.role) {
     if (userRoles.includes("SUPER_ADMIN")) {
       next();
       return;
     }
     const requiredRole = to.meta.role as string;
-
     if (!userRoles.includes(requiredRole)) {
       alert("Bạn không có quyền truy cập trang này!");
       next({ name: "dashboard" });
     } else {
       next();
     }
-  }
-  // Case 4: Hợp lệ -> Cho qua
-  else {
+  } else {
     next();
   }
 });
