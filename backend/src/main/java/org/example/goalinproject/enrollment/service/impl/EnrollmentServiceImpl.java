@@ -195,14 +195,65 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .build();
     }
 
-    // ========================================================================
-    // 3. XỬ LÝ CALLBACK & IPN (VNPAY)
-    // ========================================================================
+    // =================================================================
+    // 3. XỬ LÝ CALLBACK TỪ VNPAY (RETURN URL - QUAN TRỌNG KHI CHẠY LOCALHOST)
+    // =================================================================
     @Override
     @Transactional
     public void handlePaymentCallback(HttpServletRequest request) {
-        // Logic callback frontend giữ nguyên (thường ít dùng hơn IPN)
-        // ... (Giữ nguyên logic cũ nếu cần, hoặc bỏ qua nếu đã dùng IPN)
+        // A. Lấy tham số
+        String vnp_ResponseCode = request.getParameter("vnp_ResponseCode");
+        String vnp_TxnRef = request.getParameter("vnp_TxnRef");
+
+        // B. Tìm giao dịch
+        PaymentTransaction txn = transactionRepository.findByTxnRef(vnp_TxnRef)
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        // C. Check Idempotency (Nếu đã xử lý rồi thì thôi)
+        // Tránh trường hợp IPN đã xử lý trước đó (nếu chạy trên Server thật)
+        if (txn.getStatus() == PaymentStatus.PAID || txn.getStatus() == PaymentStatus.FAILED) {
+            return;
+        }
+
+        // D. Xử lý kết quả
+        if ("00".equals(vnp_ResponseCode)) {
+            // --- THÀNH CÔNG ---
+
+            // 1. Update Transaction
+            txn.setStatus(PaymentStatus.PAID);
+            txn.setPaymentTime(LocalDateTime.now());
+            transactionRepository.save(txn);
+
+            // 2. 🔥 TẠO CLASS PARTICIPATION (ĐÂY LÀ BƯỚC BỊ THIẾU)
+            // Kiểm tra xem đã có chưa để tránh duplicate (dù xác suất thấp)
+            if (!participationRepository.existsByStudentIdAndTeachingClassId(
+                    txn.getStudent().getId(), txn.getTeachingClass().getId())) {
+
+                ClassParticipation participation = new ClassParticipation();
+                participation.setStudent(txn.getStudent());
+                participation.setTeachingClass(txn.getTeachingClass());
+                participation.setStatus(ParticipationStatus.REGISTERED); // Enum REGISTERED
+
+                participationRepository.save(participation);
+            }
+
+            // 3. Xóa Slot Lock (Giải phóng chỗ)
+            slotLockRepository.deleteByStudentIdAndTeachingClassId(
+                    txn.getStudent().getId(),
+                    txn.getTeachingClass().getId()
+            );
+
+        } else {
+            // --- THẤT BẠI ---
+            txn.setStatus(PaymentStatus.FAILED);
+            transactionRepository.save(txn);
+
+            // Xóa lock để người khác mua
+            slotLockRepository.deleteByStudentIdAndTeachingClassId(
+                    txn.getStudent().getId(),
+                    txn.getTeachingClass().getId()
+            );
+        }
     }
 
     @Override
