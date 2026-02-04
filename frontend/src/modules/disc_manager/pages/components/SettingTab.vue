@@ -2,8 +2,8 @@
 import { ref, reactive, watch, computed } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { CopyDocument, Refresh, Link } from '@element-plus/icons-vue';
-import { useDiscStore } from '../../../stores/disc.store';
-import DiscService, { DiscAccessLevel } from '../../../services/disc.service';
+import { useDiscStore } from '../../stores/disc.store';
+import DiscService, { DiscAccessLevel } from '../../services/disc.service';
 
 const discStore = useDiscStore();
 const loading = ref(false);

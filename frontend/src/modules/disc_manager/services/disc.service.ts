@@ -4,6 +4,7 @@ import { pa } from 'element-plus/es/locale/index.mjs';
 // --- Types ---
 export enum DiscStatus {
   DRAFT = 'draft',
+  PENDING_REVIEW = 'pending_review',
   PUBLISHED = 'published',
   DEPRECATED = 'deprecated'
 }
@@ -27,6 +28,7 @@ export interface DiscTemplate {
   accessLevel: DiscAccessLevel;
   price: number;
   updatedAt: string;
+  createdBy?: string;
 }
 
 // [MỚI] Interface cho Câu hỏi & Đáp án
@@ -69,9 +71,10 @@ export interface PageResult<T> {
 export interface DiscScoringRule {
   id: number;
   name: string,
+  description: string,
   version: number;
   type: string;        // Ví dụ: '28_POINTS'
-  config: string;      // Chuỗi JSON cấu hình
+  ruleConfig: string;      // Chuỗi JSON cấu hình
   isActive: boolean;
   createdAt: string;
 }
@@ -155,10 +158,38 @@ export interface DiscAttemptDetail {
   createdAt: string;
   rawScore: any;       // JSON
   basicResult: any;    // JSON
-  detailedResult: any; // JSON
   answers: DiscAnswerDetail[];
   resultLevel: 'none' | 'basic' | 'full';
   score: { D: number; I: number; S: number; C: number }; // Mapping từ rawScore để vẽ biểu đồ
+}
+
+export interface AdminReportItem {
+  report_id: number;       // Sửa từ id -> report_id
+  attempt_id: number;      // Thêm mới
+  user_name: string;
+  target_type: string;     // Thêm mới (student/professional)
+  created_at: string;
+  status: string;
+  
+  // Những trường này JSON Backend hiện tại ĐANG THIẾU
+  // Bạn cần báo Backend bổ sung nếu muốn hiển thị
+  email?: string;          
+  dominant_type?: string;  
+}
+
+export interface AdminReportDetail {
+  id: number;
+  report_id: number; // Mapping ID
+  user_name: string;
+  target_type: string;
+  status: string;
+  
+  // Hai trường quan trọng nhất
+  ai_generated_content: Record<string, any>;
+  human_edited_content: Record<string, any>;
+  
+  created_at: string;
+  updated_at: string;
 }
 
 // --- Service Class ---
@@ -312,6 +343,47 @@ createScoringRule(templateId: number, data: { name: string; type: string; ruleCo
   unlockResult(attemptId: number, level: string = 'full') {
     // Method POST thì gửi body bình thường
     return request.post<any, ApiResponse<any>>(`/admin/disc/attempts/${attemptId}/unlock`, { level });
+  }
+
+  updateScoringRule(templateId: number, ruleId: number, data: any): Promise<ApiResponse<DiscScoringRule>> {
+    return request.put(`/admin/disc/templates/${templateId}/scoring-rules/${ruleId}`, data);
+  }
+
+  getPendingReports(params: { page?: number; limit?: number; status?: string } = {}) {
+    // Mặc định status là pending_review nếu không truyền
+    const queryParams = { 
+        status: 'pending_review',
+        ...params 
+    };
+    return request.get<any, ApiResponse<AdminReportItem[]>>('/admin/disc/reports', { params: queryParams });
+  }
+
+  getReportDetail(id: number) {
+    return request.get<any, ApiResponse<AdminReportDetail>>(`/admin/disc/reports/${id}`);
+  }
+
+  // API 17: Cập nhật nội dung (Lưu nháp hoặc Publish)
+  updateReport(id: number, data: { human_edited_content: any; action: string }) {
+    return request.put<any, ApiResponse<any>>(`/admin/disc/reports/${id}`, data);
+  }
+
+  // API 18: Yêu cầu AI viết lại (Regenerate)
+  regenerateReport(id: number) {
+    return request.post<any, ApiResponse<any>>(`/admin/disc/reports/${id}/regenerate`);
+  }
+
+  // API 19: Xin khóa báo cáo (Gọi khi bấm nút Review)
+  acquireLock(id: number) {
+    return request.post<any, ApiResponse<string>>(`/admin/disc/reports/${id}/acquire-lock`);
+  }
+
+  // API 20: Nhả khóa báo cáo (Gọi khi thoát trang hoặc lưu xong)
+  releaseLock(id: number) {
+    return request.post<any, ApiResponse<string>>(`/admin/disc/reports/${id}/release-lock`);
+  }
+
+  approveTemplate(id: number, payload: { approved: boolean, rejectReason?: string }) {
+    return request.post(`/admin/disc/templates/${id}/approval`, payload);
   }
 }
 

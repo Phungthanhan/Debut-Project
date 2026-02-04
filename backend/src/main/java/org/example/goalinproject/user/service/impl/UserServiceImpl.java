@@ -67,6 +67,7 @@ public class UserServiceImpl implements UserService {
         studentProfileRepository.findByUserId(user.getId())
                 .ifPresent(profile -> {
                     response.setFullName(profile.getFullName());
+                    response.setAvatar(profile.getAvatar());
                     response.setProfile(new Object() {
                         public final String phone = profile.getPhone();
                     });
@@ -78,7 +79,11 @@ public class UserServiceImpl implements UserService {
      */
     private void handleInstructorProfile(User user, UserResponse response) {
         instructorProfileRepository.findByUserId(user.getId())
-                .ifPresent(profile -> response.setFullName(profile.getFullName()));
+                .ifPresent(profile -> {
+                    response.setFullName(profile.getFullName());
+                    response.setAvatar(profile.getAvatar());
+                    response.setDiscType(profile.getDiscType());
+                });
 
         instructorApplicationRepository.findByUserId(user.getId())
                 .ifPresent(application ->

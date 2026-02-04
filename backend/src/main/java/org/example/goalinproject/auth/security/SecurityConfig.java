@@ -26,8 +26,10 @@ public class SecurityConfig {
     private final String[] PUBLIC_ENDPOINTS = {
             "/auth/**",  // <--- Đã sửa lại theo chuẩn API của bạn
             "/swagger-ui/**",
+            "/public/**",
             "/v3/api-docs/**",
-            "/api-docs/**"
+            "/api-docs/**",
+            "/disc/**"
     };
 
     @Autowired

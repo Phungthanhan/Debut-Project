@@ -21,6 +21,9 @@ public class StudentProfiles {
     @Column(name = "full_name") // Đã sửa lỗi typo dư khoảng trắng "full_name "
     private String fullName;
 
+    @Column(name = "avatar") // Đã sửa lỗi typo dư khoảng trắng "full_name "
+    private String avatar;
+
     @Column(name = "phone")
     private String phone;
 

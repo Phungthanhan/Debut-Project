@@ -1,27 +1,30 @@
 // src/router/index.ts
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
-// 1. Import Layout Chính
+// 1. Import Layout Chính (Dành cho Admin)
 import MainLayout from '@/layouts/MainLayout.vue'
 
 // 2. Import Router Con
 import authRoutes from '@/modules/auth/router'
 import userRoutes from '@/modules/user/router'
-import discRoutes from '@/modules/disc_manager/router'
-// import discRoutes from '@/modules/disc/router' (Ví dụ cho module Disc sau này)
+import discManagerRoutes from '@/modules/disc_manager/router' // Đổi tên biến cho rõ nghĩa là quản lý
+import discTestRoutes from '@/modules/disc_test/router'; // Module Client làm bài
 
 // 3. Define Routes Tổng
 const routes: RouteRecordRaw[] = [
-    // --- A. Nhóm Auth (Đã bao gồm Layout trong file con) ---
+    // --- A. Nhóm Auth (Login/Register - Layout riêng) ---
     ...authRoutes,
 
-    // --- B. Nhóm Main (Gom các module dùng chung MainLayout vào đây) ---
+    // --- B. Nhóm Client Disc Test (Layout Client/Focus riêng) ---
+    // [QUAN TRỌNG] Đặt ở đây để nó dùng Layout riêng, không dính Sidebar Admin
+    ...discTestRoutes,
+
+    // --- C. Nhóm Admin/Main (Dùng MainLayout có Sidebar) ---
     {
         path: '/',
         component: MainLayout,
         meta: { requiresAuth: true },
         children: [
-            // Dashboard (Thường ít khi tách module, để luôn ở đây cũng được)
             {
                 path: '',
                 name: 'dashboard',
@@ -29,19 +32,15 @@ const routes: RouteRecordRaw[] = [
                 meta: { title: 'Tổng quan' }
             },
             
-            // Nối dây module User vào children của MainLayout
+            // Module User
             ...userRoutes,
-            ...discRoutes,
             
-
-            // Nối dây module Disc (Sau này)
-            // ...discRoutes
+            // Module Quản lý DISC (Admin)
+            ...discManagerRoutes, 
         ]
     },
 
-    
-
-    // --- C. Catch All (404) ---
+    // --- D. Catch All (404) ---
     {
         path: '/:pathMatch(.*)*',
         name: 'not-found',
@@ -58,16 +57,23 @@ const router = createRouter({
     }
 })
 
-// --- 4. Guards (Giữ nguyên logic của bạn) ---
+// --- 4. Guards ---
 router.beforeEach((to, from, next) => {
-    document.title = `${to.meta.title} - GoalIn` || 'GoalIn Education'
+    document.title = (to.meta.title as string) 
+        ? `${to.meta.title} - GoalIn` 
+        : 'GoalIn Education';
+        
     const isAuthenticated = localStorage.getItem('accessToken')
 
+    // Logic chặn Login
     if (to.meta.requiresAuth && !isAuthenticated) {
         next({ name: 'login' })
     } 
+    // Logic chặn user đã login quay lại trang login
     else if (to.path.startsWith('/auth') && isAuthenticated) {
-        next({ name: 'dashboard' })
+        // Nếu là user thường thì về trang thư viện, Admin thì về dashboard
+        // Tạm thời cứ về dashboard hoặc trang chủ
+        next({ path: '/' }) 
     } 
     else {
         next()

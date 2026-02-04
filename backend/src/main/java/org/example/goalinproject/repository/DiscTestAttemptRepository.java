@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -76,4 +77,12 @@ public interface DiscTestAttemptRepository extends JpaRepository<DiscTestAttempt
      */
     Optional<DiscTestAttempt> findTopByUserIdAndDiscTestIdOrderByCreatedAtDesc(Long userId, Long discTestId);
 
+    long countByUserIdAndStatus(Long userId, DiscAttemptStatus status);
+
+    Optional<DiscTestAttempt> findTopByUserIdAndStatusOrderByCreatedAtDesc(Long userId, DiscAttemptStatus status);
+
+    List<DiscTestAttempt> findAllByUserIdOrderByCreatedAtDesc(Long userId);
+
+
+    DiscTestAttempt findByIdAndUserId(Long id, Long userId);
 }

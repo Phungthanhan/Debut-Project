@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
+    "@types/lodash": "^4.17.23",
     "axios": "^1.13.2",
     "chart.js": "^4.5.1",
     "class-variance-authority": "^0.7.1",
@@ -22,6 +23,7 @@
     "dayjs": "^1.11.19",
     "element-plus": "^2.13.1",
     "embla-carousel-vue": "^8.6.0",
+    "lodash": "^4.17.23",
     "lucide-vue-next": "^0.562.0",
     "pinia": "^3.0.4",
     "radix-vue": "^1.9.17",

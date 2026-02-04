@@ -47,9 +47,9 @@ public class DiscTestAttempt {
     @JdbcTypeCode(SqlTypes.JSON)
     private Map<String, Object> basicResult;
 
-    @Column(name = "detailed_result", columnDefinition = "jsonb")
+    @Column(name = "draft_data", columnDefinition = "jsonb")
     @JdbcTypeCode(SqlTypes.JSON)
-    private Map<String, Object> detailedResult;
+    private Map<String, Object> draftData;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "result_level")
@@ -60,6 +60,9 @@ public class DiscTestAttempt {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(name = "report_pdf_path")
+    private String reportPdfPath;
 
     @PrePersist
     protected void onCreate() {

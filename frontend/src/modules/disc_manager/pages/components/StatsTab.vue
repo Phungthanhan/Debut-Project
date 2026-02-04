@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue';
 import { View, DataLine, Close, Monitor, Iphone } from '@element-plus/icons-vue';
-import { useDiscStore } from '../../../stores/disc.store';
-import DiscService from '../../../services/disc.service';
+import { useDiscStore } from '../../stores/disc.store';
+import DiscService from '../../services/disc.service';
 import DiscTestRunner from './DiscTestRunner.vue'; 
 
 const discStore = useDiscStore();

@@ -5,11 +5,11 @@ import { useDiscStore } from '../../stores/disc.store';
 import { Back } from '@element-plus/icons-vue';
 
 // Import các Tab con
-import GeneralTab from './components/GeneralTab.vue';
-import QuestionTab from './components/QuestionTab.vue';
-import ScoringTab from './components/ScoringTab.vue';
-import SettingTab from './components/SettingTab.vue';
-import StatsTab from './components/StatsTab.vue';
+import GeneralTab from '../components/GeneralTab.vue';
+import QuestionTab from '../components/QuestionTab.vue';
+import ScoringTab from '../components/ScoringTab.vue';
+import SettingTab from '../components/SettingTab.vue';
+import StatsTab from '../components/StatsTab.vue';
 
 // Init
 const route = useRoute();

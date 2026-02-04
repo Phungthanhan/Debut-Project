@@ -91,7 +91,8 @@
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+// 1. [QUAN TRỌNG] Import thêm useRoute để lấy tham số trên URL
+import { useRouter, useRoute } from 'vue-router'; 
 import { googleTokenLogin } from 'vue3-google-login';
 
 // Imports Components
@@ -104,7 +105,9 @@ import BaseAlert from '@/shared/components/base/BaseAlert.vue';
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
 
 const router = useRouter();
+const route = useRoute(); // 2. [QUAN TRỌNG] Khởi tạo route
 const authStore = useAuthStore();
+
 const isLoading = ref(false);
 const errorMessage = ref('');
 const errorTitle = ref('Đăng nhập thất bại');
@@ -121,43 +124,38 @@ const handleLogin = async () => {
   try {
     const res = await authStore.login(form); 
     
-    // Check code 1000 = Success
     if (res && res.code === 1000) {
-      router.push('/'); 
+      // 3. [SỬA ĐOẠN NÀY] Kiểm tra redirect param
+      // Nếu có query ?redirect=/public/disc/invite... thì lấy nó, nếu không thì về '/'
+      const redirectPath = (route.query.redirect as string) || '/';
+      router.push(redirectPath); 
     } else {
-       // Xử lý lỗi nghiệp vụ (VD: User chưa active, sai pass)
        errorTitle.value = 'Lỗi đăng nhập';
        errorMessage.value = res.message || 'Vui lòng kiểm tra lại thông tin.';
     }
   } catch (error: any) {
-    // Xử lý lỗi hệ thống / Network
     console.error(error);
     errorTitle.value = 'Có lỗi xảy ra';
-    // Nếu axios interceptor trả về message thì lấy, không thì mặc định
     errorMessage.value = error.response?.data?.message || error.message || 'Không thể kết nối đến máy chủ.';
   } finally {
     isLoading.value = false;
   }
 };
 
-
-
 const handleGoogleLogin = () => {
   isLoading.value = true;
   
-  // Hàm này sẽ mở Popup chọn tài khoản Google
   googleTokenLogin().then(async (response) => {
-    // response.access_token chính là chuỗi "ya29..." mà backend cần
     console.log("Google Access Token:", response.access_token);
 
     try {
-      // Gọi Store để gửi token về Backend
       const res = await authStore.loginWithGoogle(response.access_token);
       
       if (res && res.code === 1000) {
-        router.push('/');
+        // 4. [SỬA CẢ ĐOẠN NÀY NỮA] Áp dụng logic tương tự cho Google Login
+        const redirectPath = (route.query.redirect as string) || '/';
+        router.push(redirectPath);
       } else {
-        // Trường hợp API trả về lỗi (ví dụ thiếu role)
         errorMessage.value = res.message || 'Đăng nhập Google thất bại';
       }
     } catch (error: any) {

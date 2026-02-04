@@ -26,7 +26,6 @@ public class DiscTestAttemptDetailResponse {
     // Kết quả tính toán (JSON Map)
     private Map<String, Object> rawScore;
     private Map<String, Object> basicResult;
-    private Map<String, Object> detailedResult;
     private DiscResultLevel resultLevel;
 
     // Danh sách câu trả lời chi tiết

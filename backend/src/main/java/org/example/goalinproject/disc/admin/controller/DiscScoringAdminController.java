@@ -27,7 +27,7 @@ public class DiscScoringAdminController {
 
     @PostMapping("/templates/{templateId}/scoring-rules")
     // Có thể dùng quyền UPDATE TEMPLATE hoặc tạo quyền mới DISC_SCORING_UPDATE
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_SCORING_MANAGE + "')")
     public ApiResponse<Map<String, Object>> createScoringRule(
             @CurrentUser User user,
             @PathVariable Long templateId,
@@ -44,7 +44,7 @@ public class DiscScoringAdminController {
 
     // [SỬA LẠI] Thêm {templateId} vào URL để chuẩn RESTful
     @PatchMapping("/templates/{templateId}/scoring-rules/{ruleId}/activate")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_SCORING_ACTIVATE + "')")
     public ApiResponse<Void> activateScoringRule(
             @CurrentUser User user,
             @PathVariable Long templateId, // Thêm biến này
@@ -61,7 +61,7 @@ public class DiscScoringAdminController {
 
     // [SỬA LẠI] Tương tự cho Update (nên sửa luôn cho đồng bộ)
     @PutMapping("/templates/{templateId}/scoring-rules/{ruleId}")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_SCORING_MANAGE + "')")
     public ApiResponse<Void> updateScoringRule(
             @CurrentUser User user,
             @PathVariable Long templateId,
@@ -77,7 +77,7 @@ public class DiscScoringAdminController {
     }
 
     @GetMapping("/templates/{templateId}/scoring-rules")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_VIEW + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_SCORING_VIEW + "')")
     public ApiResponse<List<DiscScoringRuleResponse>> getScoringRules(@PathVariable Long templateId) {
 
         List<DiscScoringRuleResponse> result = discTestService.getScoringRules(templateId);

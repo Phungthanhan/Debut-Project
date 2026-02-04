@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, reactive, watch } from 'vue';
 import { ElMessage, type FormInstance } from 'element-plus';
-import { useDiscStore } from '../../../stores/disc.store';
-import DiscService from '../../../services/disc.service';
+import { useDiscStore } from '../../stores/disc.store';
+import DiscService from '../../services/disc.service';
 
 const props = defineProps<{ isCreate: boolean }>();
 const emit = defineEmits(['saved']);
@@ -106,7 +106,8 @@ const handleSave = async (formEl: FormInstance | undefined) => {
             prop="accessLevel"
             :rules="{ required: true, message: 'Bắt buộc chọn', trigger: 'change' }"
           >
-            <el-select v-model="form.accessLevel" class="w-full">
+            <el-select v-model="form.accessLevel" class="w-full" :disabled="!props.isCreate" 
+              placeholder="Chỉ có thể sửa ở tab Cài đặt">
               <el-option label="Công khai (Open)" value="open" />
               <el-option label="Nội bộ (Internal)" value="internal" />
               <el-option label="Link riêng (Private Link)" value="private_link" />
@@ -122,6 +123,7 @@ const handleSave = async (formEl: FormInstance | undefined) => {
               :step="10000" 
               class="w-full"
               controls-position="right"
+              :disabled="!props.isCreate"
             />
           </el-form-item>
         </el-col>

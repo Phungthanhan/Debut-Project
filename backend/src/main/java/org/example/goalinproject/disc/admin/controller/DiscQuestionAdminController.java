@@ -24,8 +24,7 @@ public class DiscQuestionAdminController {
 
     @PutMapping("/questions/{questionId}")
     // Vẫn dùng quyền UPDATE template vì sửa câu hỏi là sửa nội dung bài test
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
-    public ApiResponse<Void> updateQuestion(
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_QUESTION_MANAGE + "')")    public ApiResponse<Void> updateQuestion(
             @PathVariable Long questionId,
             @RequestBody @Valid UpdateDiscQuestionRequest request) {
 
@@ -38,7 +37,7 @@ public class DiscQuestionAdminController {
     }
 
     @PatchMapping("/questions/{questionId}/status")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_QUESTION_MANAGE + "')")
     public ApiResponse<Void> updateQuestionStatus(
             @PathVariable Long questionId,
             @RequestBody @Valid UpdateDiscQuestionStatusRequest request) {
@@ -52,7 +51,7 @@ public class DiscQuestionAdminController {
     }
 
     @DeleteMapping("/templates/{templateId}/questions/{questionId}")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_QUESTION_MANAGE + "')")
     public ApiResponse<Void> deleteQuestion(
             @PathVariable Long templateId,
             @PathVariable Long questionId) {

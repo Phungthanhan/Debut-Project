@@ -10,8 +10,8 @@ import {
   Download
 } from '@element-plus/icons-vue';
 import * as XLSX from 'xlsx'; // [THÊM MỚI] Import thư viện xử lý Excel
-import { useDiscStore } from '../../../stores/disc.store';
-import DiscService, { type Question, type QuestionOption } from '../../../services/disc.service';
+import { useDiscStore } from '../../stores/disc.store';
+import DiscService, { type Question, type QuestionOption } from '../../services/disc.service';
 
 const discStore = useDiscStore();
 const questions = ref<Question[]>([]);

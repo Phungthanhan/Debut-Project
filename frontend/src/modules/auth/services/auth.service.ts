@@ -9,6 +9,8 @@ export interface UserProfile {
   fullName: string;
   status: 'active' | 'suspended' | 'deleted';
   roles: string[];
+  // mục đích để lấy avatar
+  avatar: string;
   authProvider: string;
   profile?: any;
   applicationStatus?: string;
@@ -47,6 +49,7 @@ class AuthService {
 
   // 2. API Lấy thông tin User
   getMe() {
+    // sửa lại api này để lấy avatar
     return request.get<any, ApiResponse<UserProfile>>('/users/me');
   }
 

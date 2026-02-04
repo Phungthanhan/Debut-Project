@@ -8,6 +8,7 @@ import org.example.goalinproject.disc.enums.DiscTestStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Entity
 @Table(name = "disc_tests")
@@ -60,4 +61,17 @@ public class DiscTest {
 
     @Column(name = "updated_at", insertable = false, updatable = false) // DB tự sinh
     private LocalDateTime updatedAt;
+
+    @Column(name = "created_by", updatable = false)
+    private Long createdBy;
+
+    // Bỏ @LastModifiedBy
+    @Column(name = "updated_by")
+    private Long updatedBy;
+
+    @Column(name = "published_at")
+    private LocalDateTime publishedAt;
+
+    @OneToMany(mappedBy = "discTest", fetch = FetchType.LAZY)
+    private List<DiscQuestion> questions;
 }

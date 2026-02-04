@@ -1,71 +1,93 @@
+import { RouterView } from 'vue-router'; // [QUAN TRỌNG 1] Import cái này
 import type { RouteRecordRaw } from 'vue-router';
 
 const discRoutes: RouteRecordRaw[] = [
   // ===========================================
-  // 1. QUẢN LÝ ĐỀ THI (TEMPLATES)
+  // GROUP 1: ADMIN MODULE (/admin/disc)
   // ===========================================
   {
-    path: 'admin/disc/templates', 
-    name: 'DiscTemplateList',
-    // Hãy đảm bảo đường dẫn import đúng với folder thực tế của bạn
-    component: () => import('./pages/template/DiscTemplateList.vue'),
-    meta: { title: 'Danh sách đề thi DISC' }
-  },
-  {
-    // URL: /admin/disc/templates/create HOẶC /admin/disc/templates/123
-    path: 'admin/disc/templates/:id', 
-    name: 'DiscTemplateForm',
-    component: () => import('./pages/template/DiscTemplateForm.vue'),
-    meta: { 
-      title: 'Cấu hình đề thi',
-      activeMenu: '/admin/disc/templates' // Giữ sáng menu cha khi vào chi tiết
-    }
+    path: '/admin/disc',
+    // Dùng một RouterView rỗng làm wrapper để render các route con
+    component: RouterView,
+    meta: { requiresAuth: true }, // Check quyền Admin cả cụm này
+    children: [
+      { path: '', redirect: 'templates' }, // Mặc định vào danh sách đề
+
+      // --- 1. Quản lý Đề thi (Templates) ---
+      {
+        path: 'templates',
+        name: 'DiscTemplateList',
+        component: () => import('./pages/template/DiscTemplateList.vue'),
+        meta: { title: 'Danh sách đề thi' }
+      },
+      {
+        path: 'templates/:id',
+        name: 'DiscTemplateForm',
+        component: () => import('./pages/template/DiscTemplateForm.vue'),
+        meta: { 
+          title: 'Cấu hình đề thi',
+          activeMenu: 'DiscTemplateList' // Giữ sáng menu cha
+        }
+      },
+      // Preview (Admin xem trước)
+      {
+        path: 'templates/:id/preview',
+        name: 'DiscPreview',
+        component: () => import('./pages/components/DiscTestRunner.vue'),
+        props: { mode: 'preview' }
+      },
+
+      // --- 2. Quản lý Kết quả (Results) ---
+      {
+        path: 'results',
+        name: 'DiscResultList',
+        component: () => import('./pages/template/DiscResultList.vue'),
+        meta: { title: 'Quản lý kết quả thi' }
+      },
+      {
+        path: 'results/:id',
+        name: 'DiscResultDetail',
+        component: () => import('./pages/template/DiscResultDetail.vue'),
+        meta: { 
+          title: 'Chi tiết bài làm',
+          activeMenu: 'DiscResultList'
+        }
+      },
+
+      // --- 3. Duyệt Báo cáo (Review Queue - Màn hình 10) ---
+      // (Tôi thêm vào đây luôn để bạn đỡ quên, đường dẫn file giả định theo folder của bạn)
+      {
+        path: 'queue',
+        name: 'DiscReviewQueue',
+        component: () => import('./pages/template/DiscReviewQueuePage.vue'), 
+        meta: { title: 'Duyệt báo cáo AI' }
+      },
+      {
+        path: 'reports/:id/review',
+        name: 'AdminReportEdit',
+        component: () => import('./pages/template/DiscReportEditPage.vue'),
+        meta: { 
+          title: 'Chỉnh sửa báo cáo',
+          activeMenu: 'DiscReviewQueue'
+        }
+      }
+    ]
   },
 
   // ===========================================
-  // 2. QUẢN LÝ KẾT QUẢ (RESULTS) - [MỚI THÊM]
+  // GROUP 2: PUBLIC MODULE (Người dùng làm bài)
   // ===========================================
   {
-    // Màn hình 3: Danh sách kết quả
-    path: 'admin/disc/results',
-    name: 'DiscResultList',
-    // Lưu ý: Sửa lại đường dẫn import nếu bạn đặt file ở chỗ khác
-    component: () => import('./pages/template/DiscResultList.vue'), 
-    meta: { title: 'Quản lý kết quả thi' }
-  },
-  {
-    // Màn hình 4: Chi tiết kết quả
-    path: 'admin/disc/results/:id',
-    name: 'DiscResultDetail',
-    component: () => import('./pages/template/DiscResultDetail.vue'),
-    meta: {
-      title: 'Chi tiết bài làm',
-      activeMenu: '/admin/disc/results' // Quan trọng: Để menu trái vẫn sáng ở mục "Quản lý kết quả"
-    }
-  },
-
-  // ===========================================
-  // 3. PREVIEW & PUBLIC TEST
-  // ===========================================
-  {
-    // Admin xem trước (Có thể giữ trong layout Admin hoặc mở tab mới)
-    path: 'admin/disc/templates/:id/preview',
-    name: 'DiscPreview',
-    component: () => import('./pages/template/components/DiscTestRunner.vue'),
-    props: { mode: 'preview' }
-  },
-  
-  // User làm bài (Public)
-  // Lưu ý: Route này thường KHÔNG nằm trong children của AdminLayout 
-  // mà nên nằm ở root router (cùng cấp với Login/404). 
-  // Nhưng nếu bạn để tạm ở đây cũng được, chỉ là nó sẽ hiện cả Header/Sidebar của Admin.
-  {
-    path: 'disc/test/:code', // Bỏ chữ 'admin/' đi cho chuyên nghiệp
+    path: '/disc/test/:code',
     name: 'PublicDiscTest',
-    component: () => import('./pages/template/components/DiscTestRunner.vue'),
+    // Giữ nguyên đường dẫn component của bạn
+    component: () => import('./pages/components/DiscTestRunner.vue'),
     props: { mode: 'public' },
-    meta: { layout: 'blank' } // Gợi ý: Nếu bạn có cơ chế layout, set cái này để ẩn Sidebar đi
-  },
+    meta: { 
+      layout: 'blank', // Báo hiệu ẩn Sidebar/Header (tùy setup dự án của bạn)
+      title: 'Bài trắc nghiệm DISC'
+    }
+  }
 ];
 
 export default discRoutes;

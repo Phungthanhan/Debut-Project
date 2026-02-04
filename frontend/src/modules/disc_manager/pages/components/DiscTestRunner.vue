@@ -3,7 +3,7 @@ import { ref, onMounted, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { Check, Warning, Trophy } from '@element-plus/icons-vue';
-import DiscService, { type DiscPreviewResult } from '../../../services/disc.service';
+import DiscService, { type DiscPreviewResult } from '../../services/disc.service';
 
 // --- PROPS & STATE ---
 const props = defineProps<{

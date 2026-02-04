@@ -5,6 +5,9 @@ import org.example.goalinproject.disc.admin.dto.response.*;
 import org.example.goalinproject.disc.enums.AccessLevel;
 import org.example.goalinproject.disc.enums.DiscQuestionStatus;
 import org.example.goalinproject.disc.enums.DiscTestStatus;
+import org.example.goalinproject.disc.enums.ReportStatus;
+import org.example.goalinproject.disc.test.dto.response.DiscReportListResponse;
+import org.example.goalinproject.disc.test.dto.response.DiscTemplateResponse;
 import org.example.goalinproject.entity.DiscTest;
 import org.example.goalinproject.entity.User;
 import org.springframework.data.domain.Page;
@@ -15,15 +18,15 @@ import java.util.List;
 import java.util.Map;
 
 public interface DiscTestService {
-    DiscTest createTemplate(CreateDiscTestRequest request);
+    DiscTest createTemplate(Long currentUserId, CreateDiscTestRequest request);
 
-    DiscTest updateTemplate(Long templateId, UpdateDiscTestRequest request);
+    DiscTest updateTemplate(Long currentUserId,Long templateId, UpdateDiscTestRequest request);
 
-    Map<String, Object> cloneTemplate(Long templateId, String newCode);
+    Map<String, Object> cloneTemplate(Long currentUserId, Long templateId, String newCode);
 
     void updateStatus(Long templateId, DiscTestStatus newStatus);
 
-    Page<DiscTestResponse> getTemplates(int page, int limit, DiscTestStatus status, String keyword, AccessLevel accessLevel);
+    Page<DiscTestResponse> getTemplates(int page, int limit, DiscTestStatus status, String keyword, AccessLevel accessLevel, Long filterByCreator);
 
     DiscTestDetailResponse getTemplateDetail(Long templateId);
 
@@ -62,5 +65,23 @@ public interface DiscTestService {
     String regenerateShareToken(Long templateId);
 
     void deleteQuestion(Long templateId, Long questionId);
+
+    Page<DiscReportListResponse> getReports(String statusStr, int page, int size, Long currentUserId);
+
+    // Thêm hàm này vào interface
+    AdminDiscReportDetailResponse getReportDetail(Long reportId);
+
+    void updateReport(Long reportId, AdminUpdateReportRequest request, Long adminId);
+
+    // Thêm hàm này
+    void regenerateReport(Long reportId);
+
+    List<DiscTemplateResponse> getInternalTemplates();
+
+    void acquireLock(Long reportId, Long adminId);
+
+    void releaseLock(Long reportId, Long adminId);
+
+    void approveTemplate(Long templateId, ApprovalRequest request);
 
 }
