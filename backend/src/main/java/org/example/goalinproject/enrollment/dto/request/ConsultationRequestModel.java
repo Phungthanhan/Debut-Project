@@ -1,4 +1,4 @@
-package org.example.goalinproject.enrollment.model.request;
+package org.example.goalinproject.enrollment.dto.request;
 
 import lombok.Data;
 

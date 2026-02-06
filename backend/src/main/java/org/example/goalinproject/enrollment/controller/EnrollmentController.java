@@ -2,10 +2,12 @@ package org.example.goalinproject.enrollment.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.response.ApiResponse;
-import org.example.goalinproject.enrollment.model.request.BookingRequest;
-import org.example.goalinproject.enrollment.model.request.ConsultationRequestModel;
+import org.example.goalinproject.enrollment.dto.request.BookingRequest;
+import org.example.goalinproject.enrollment.dto.request.ConsultationRequestModel;
 import org.example.goalinproject.enrollment.service.EnrollmentService;
+import org.example.goalinproject.entity.User;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,7 +21,7 @@ public class EnrollmentController {
 
     private final EnrollmentService enrollmentService;
 
-    // API-032: Lấy danh sách gói
+    // API-032: Lấy danh sách gói (Public - Không cần User)
     @GetMapping("/packages")
     public ResponseEntity<?> getPackages(
             @RequestParam(defaultValue = "1") int page,
@@ -34,26 +36,25 @@ public class EnrollmentController {
                 .build());
     }
 
-    // API-036: Booking Class -> Trả về Link VNPAY
+    // API-036: Booking Class -> Trả về Link VNPAY (Cần User)
     @PostMapping("/bookings")
     public ResponseEntity<?> createBooking(
             @RequestBody BookingRequest request,
-            HttpServletRequest httpServletRequest // Để lấy IP
+            @CurrentUser User currentUser, // 🔥 Inject User từ Token
+            HttpServletRequest httpServletRequest
     ) {
         String clientIp = getClientIp(httpServletRequest);
         return ResponseEntity.ok(ApiResponse.builder()
                 .code(201)
                 .message("Booking Initialized")
-                .result(enrollmentService.createBooking(request, clientIp))
+                .result(enrollmentService.createBooking(request, currentUser, clientIp)) // 🔥 Truyền User xuống
                 .build());
     }
 
-    // API Callback từ VNPAY (Server to Server)
+    // API Callback từ VNPAY (Server to Server - Public)
     @GetMapping("/vnpay-return")
     public ResponseEntity<?> vnPayReturn(HttpServletRequest request) {
         enrollmentService.handlePaymentCallback(request);
-
-        // Trả về trang kết quả (Hoặc Redirect về Frontend)
         return ResponseEntity.ok(ApiResponse.builder()
                 .code(200)
                 .message("Payment Processed Successfully")
@@ -68,12 +69,13 @@ public class EnrollmentController {
         }
         return ipAddress;
     }
+
     @GetMapping("/packages/{packageId}")
     public ResponseEntity<?> getPackageDetail(@PathVariable Long packageId) {
         return ResponseEntity.ok(ApiResponse.success(enrollmentService.getPackageDetail(packageId)));
     }
 
-    // API-034: Danh sách lớp
+    // API-034: Danh sách lớp (Public)
     @GetMapping("/classes")
     public ResponseEntity<?> getClasses(
             @RequestParam(required = false) Long service_id,
@@ -87,45 +89,53 @@ public class EnrollmentController {
         ));
     }
 
-    // API-035: Chi tiết lớp
+    // API-035: Chi tiết lớp (Public)
     @GetMapping("/classes/{classId}")
     public ResponseEntity<?> getClassDetail(@PathVariable Long classId) {
         return ResponseEntity.ok(ApiResponse.success(enrollmentService.getClassDetail(classId)));
     }
 
-    // API-038: Hủy Booking
+    // API-038: Hủy Booking (Cần User)
     @DeleteMapping("/class-bookings/{bookingId}")
     public ResponseEntity<?> cancelBooking(
             @PathVariable Long bookingId,
-            @RequestBody(required = false) Map<String, String> body
+            @RequestBody(required = false) Map<String, String> body,
+            @CurrentUser User currentUser // 🔥 Inject User
     ) {
         String reason = body != null ? body.get("reason") : "";
-        enrollmentService.cancelBooking(bookingId, reason);
+        enrollmentService.cancelBooking(bookingId, reason, currentUser); // 🔥 Truyền User
         return ResponseEntity.ok(ApiResponse.success("Cancelled successfully"));
     }
 
-    // API-042: Lớp học của tôi
+    // API-042: Lớp học của tôi (Cần User)
     @GetMapping("/my/classes")
     public ResponseEntity<?> getMyClasses(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int limit,
-            @RequestParam(required = false) String status
+            @RequestParam(required = false) String status,
+            @CurrentUser User currentUser // 🔥 Inject User
     ) {
         return ResponseEntity.ok(ApiResponse.success(
-                enrollmentService.getMyClasses(page, limit, status)
+                enrollmentService.getMyClasses(page, limit, status, currentUser) // 🔥 Truyền User
         ));
     }
 
-    // API-043: Lấy link vào học
+    // API-043: Lấy link vào học (Cần User)
     @GetMapping("/classes/{classId}/join-info")
-    public ResponseEntity<?> getJoinInfo(@PathVariable Long classId) {
-        return ResponseEntity.ok(ApiResponse.success(enrollmentService.getJoinInfo(classId)));
+    public ResponseEntity<?> getJoinInfo(
+            @PathVariable Long classId,
+            @CurrentUser User currentUser // 🔥 Inject User
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(enrollmentService.getJoinInfo(classId, currentUser)));
     }
 
-    // API-044: Gửi yêu cầu tư vấn
+    // API-044: Gửi yêu cầu tư vấn (User Optional - Nếu login thì lấy, không thì thôi)
     @PostMapping("/consultation-requests")
-    public ResponseEntity<?> createConsultation(@RequestBody ConsultationRequestModel req) {
-        enrollmentService.createConsultationRequest(req);
+    public ResponseEntity<?> createConsultation(
+            @RequestBody ConsultationRequestModel req,
+            @CurrentUser User currentUser // 🔥 Có thể null nếu chưa login (Tùy logic Resolver)
+    ) {
+        enrollmentService.createConsultationRequest(req, currentUser);
         return ResponseEntity.ok(ApiResponse.created("Request submitted"));
     }
 }

@@ -1,4 +1,4 @@
-package org.example.goalinproject.enrollment.model.response;
+package org.example.goalinproject.enrollment.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;

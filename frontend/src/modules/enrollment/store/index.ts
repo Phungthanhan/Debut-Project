@@ -33,7 +33,7 @@ export const useEnrollmentStore = defineStore('enrollment', {
     // 🧠 Logic lọc thông minh tại Frontend giúp trải nghiệm mượt mà tức thì
     filteredPackages: (state) => {
       if (state.activeFilter === 'popular') {
-        return state.packages.filter(p => p.is_popular); // Cần backend trả field này hoặc tự quy định logic
+        return state.packages.filter(p => p.isPopular); // Cần backend trả field này hoặc tự quy định logic
       }
       if (state.activeFilter === 'student') {
         // Giả lập logic lọc theo tên hoặc category
@@ -45,7 +45,7 @@ export const useEnrollmentStore = defineStore('enrollment', {
       return state.packages;
     },
     
-    popularPackages: (state) => state.packages.filter(p => p.is_popular).slice(0, 3)
+    popularPackages: (state) => state.packages.filter(p => p.isPopular).slice(0, 3)
   },
 
   actions: {
@@ -117,8 +117,7 @@ export const useEnrollmentStore = defineStore('enrollment', {
       }
     },
 
-    // 2. Check Referral
-    async checkReferral(code: string) {
+    async checkReferral(code: string, classId: number) {
       this.isCheckingPromo = true;
       this.promoError = null;
       
@@ -127,15 +126,32 @@ export const useEnrollmentStore = defineStore('enrollment', {
         const result = res.data?.result || (res as any).result;
 
         if (result && result.valid) {
-          this.referralCode = code;
-          this.referralDiscount = result.discountAmount;
-          this.promoSuccess = `Mã giới thiệu hợp lệ! -${new Intl.NumberFormat('vi-VN').format(result.discountAmount)}đ`;
-        } else {
-          this.promoError = result.message || 'Mã giới thiệu không tồn tại';
-          this.referralDiscount = 0;
-          this.referralCode = '';
+            
+          // CASE 1: MÃ GIỚI THIỆU THẬT
+          if (result.type === 'REFERRAL' || !result.type) {
+              this.referralCode = code;
+              this.referralDiscount = result.discountAmount;
+              this.promoSuccess = `Mã giới thiệu hợp lệ! -${new Intl.NumberFormat('vi-VN').format(result.discountAmount)}đ`;
+          } 
+          
+          // CASE 2: MÃ VOUCHER ẨN (SPECIAL GUEST)
+          else if (result.type === 'VOUCHER') {
+              this.referralCode = ''; // Xóa khỏi ô referral
+              this.referralDiscount = 0;
+              
+              // Điền vào ô Voucher
+              this.voucherCode = code; 
+              
+              // Gọi validate voucher chính thức để tính tiền
+              await this.checkVoucher(code, classId); 
+              
+              this.promoSuccess = `Đã kích hoạt mã bí mật: ${code}`;
+              return 'IS_VOUCHER'; 
+          }
+
         }
       } catch (err: any) {
+        // 🔥 Hiển thị lỗi từ Backend (VD: "Đây là mã công khai...")
         this.promoError = err.response?.data?.message || 'Lỗi mã giới thiệu';
         this.referralDiscount = 0;
         this.referralCode = '';
@@ -165,31 +181,42 @@ export const useEnrollmentStore = defineStore('enrollment', {
       this.error = null;
       try {
         const payload = {
-          class_id: classId,
-          voucher_code: this.voucherCode || undefined,
-          referral_code: this.referralCode || undefined
+          classId: classId,
+          voucherCode: this.voucherCode || undefined,
+          referralCode: this.referralCode || undefined
         };
-        const res = await EnrollmentAPI.createBooking(payload);
-        console.log("Response từ Backend:", res.data);
         
-        // Logic lấy link thanh toán (VNPAY)
-       const result = res.data?.result || (res as any).result;
-        if (result?.payment_url) return result.payment_url;
-        if ((res as any).payment_url) return (res as any).payment_url;
-        throw new Error("Không tìm thấy link thanh toán!");
+        console.log("Payload gửi đi:", payload);
+        const res = await EnrollmentAPI.createBooking(payload);
+        const responseData = res as any;
+        const result = responseData.result || responseData.data?.result;
+
+        if (!result) {
+            console.error("Response Full:", responseData);
+            throw new Error("Không nhận được kết quả từ server");
+        }
+        const url = result.payment_url || result.paymentUrl;
+
+        if (url) {
+          return url;
+        }
+        
+        throw new Error("Không tìm thấy link thanh toán (payment_url) trong phản hồi!");
 
       } catch (err: any) {
+        console.error("Lỗi Booking:", err);
         const msg = err.response?.data?.message || err.message;
+        
         if (msg.includes('User not existed')) this.error = 'Lỗi tài khoản: Chưa có hồ sơ học viên.';
         else if (msg.includes('full')) this.error = 'Lớp đã hết chỗ.';
         else if (msg.includes('already enrolled')) this.error = 'Bạn đã đăng ký lớp này rồi.';
         else this.error = msg || 'Có lỗi xảy ra.';
+        
         throw err;
       } finally {
         this.isLoading = false;
       }
     },
-
     async fetchMyClasses() {
       this.isFetchingClasses = true;
       try {

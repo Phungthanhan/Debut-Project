@@ -1,4 +1,4 @@
-package org.example.goalinproject.enrollment.model.response;
+package org.example.goalinproject.enrollment.dto.response;
 
 import lombok.Builder;
 import lombok.Data;
@@ -12,16 +12,19 @@ public class ClassResponse {
     private String title;
     private String thumbnail;
     private BigDecimal price;
-    private String status; // OPEN, CONFIRMED...
+    private String status;
 
-    // Info Giảng viên
+    // Info Giảng viên (Giữ lại nếu sau này cần, hiện tại Frontend có thể ẩn)
     private Long instructorId;
     private String instructorName;
     private String instructorAvatar;
 
-    // Info Lịch học
-    private LocalDateTime startDate;
-    private String scheduleDesc; // VD: "Thứ 2, 4 (19:30)"
+    // 🔥 INFO LỊCH HỌC (QUAN TRỌNG)
+    private LocalDateTime startDate; // Ngày khai giảng
+
+    // Thêm trường này để hiển thị giờ (VD: "19:30 - 21:00")
+    // Backend sẽ tự tính toán dựa trên buổi học đầu tiên
+    private String scheduleTime;
 
     // Info Chỗ ngồi
     private Integer capacity;

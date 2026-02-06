@@ -2,11 +2,12 @@ package org.example.goalinproject.system_governance.controller;
 
 import lombok.RequiredArgsConstructor;
 
+import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.response.ApiResponse;
+import org.example.goalinproject.entity.User;
 import org.example.goalinproject.system_governance.model.request.*;
 import org.example.goalinproject.system_governance.service.SuperAdminService;
-import org.example.goalinproject.utils.SecurityUtil;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -217,20 +218,17 @@ public class SuperAdminController {
     }
 
     // --- 3. SYSTEM CONFIG & FEATURE FLAGS ---
-    // 🔥 API 1: Yêu cầu gửi OTP (Mới)
     @PostMapping("/feature-flags/request-otp")
-    public ResponseEntity<?> requestOtpForToggle() {
-        String currentUserEmail = SecurityUtil.getCurrentUserEmail();
-
-        System.out.println("DEBUG: Request OTP for user: " + currentUserEmail);
-
-        if (currentUserEmail == null || currentUserEmail.isEmpty()) {
+    public ResponseEntity<?> requestOtpForToggle(
+            @CurrentUser User currentUser // 🔥 Inject User
+    ) {
+        if (currentUser == null) {
             return ResponseEntity.status(401)
-                    .body(ApiResponse.builder()
-                            .code(401)
-                            .message("Phiên đăng nhập hết hạn hoặc không hợp lệ.")
-                            .build());
+                    .body(ApiResponse.builder().code(401).message("Phiên đăng nhập hết hạn.").build());
         }
+
+        String currentUserEmail = currentUser.getEmail(); // ✅ Lấy từ Object User
+        System.out.println("DEBUG: Request OTP for user: " + currentUserEmail);
 
         superAdminService.sendOtpToEmail(currentUserEmail);
         return success("Mã OTP đã được gửi đến email: " + currentUserEmail);
@@ -239,28 +237,28 @@ public class SuperAdminController {
     @PatchMapping("/feature-flags/{key}")
     public ResponseEntity<?> toggleFeatureFlag(
             @PathVariable String key,
-            @RequestBody ToggleFeatureRequest request
+            @RequestBody ToggleFeatureRequest request,
+            @CurrentUser User currentUser // 🔥 Inject User
     ) {
-        System.out.println("DEBUG: Key=" + key + ", Enabled=" + request.getIsEnabled() + ", OTP=" + request.getOtp());
+        // 1. Check User
+        if (currentUser == null) {
+            throw new RuntimeException("User not found (Unauthorized)");
+        }
+        String currentUserEmail = currentUser.getEmail(); // ✅ Lấy từ Object User
 
-        // 1. Check dữ liệu đầu vào
+        // 2. Check Input
         if (request.getIsEnabled() == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.builder().code(400).message("Lỗi: isEnabled bị null (Kiểm tra lại @JsonProperty)").build());
+            return ResponseEntity.badRequest().body(ApiResponse.builder().code(400).message("Lỗi: isEnabled bị null").build());
         }
 
-        String currentUserEmail = SecurityUtil.getCurrentUserEmail();
-        if (currentUserEmail == null) throw new RuntimeException("User not found");
-
         try {
-            // 2. Gọi Service
+            // 3. Gọi Service
             superAdminService.toggleFeatureFlag(key, request.getIsEnabled(), request.getOtp(), currentUserEmail);
             return success("Cập nhật thành công!");
         } catch (AppException e) {
-            // Lỗi do Logic (OTP sai, hết hạn...)
-            e.printStackTrace(); // In lỗi ra console để xem
+            e.printStackTrace();
             return ResponseEntity.badRequest().body(ApiResponse.builder().code(400).message(e.getMessage()).build());
         } catch (Exception e) {
-            // Lỗi hệ thống khác
             e.printStackTrace();
             return ResponseEntity.internalServerError().body(ApiResponse.builder().code(500).message(e.getMessage()).build());
         }

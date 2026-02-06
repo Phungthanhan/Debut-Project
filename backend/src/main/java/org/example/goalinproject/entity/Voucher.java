@@ -24,22 +24,22 @@ public class Voucher {
     @Column(name = "code", unique = true, nullable = false)
     private String code;
 
-    @Enumerated(EnumType.STRING) // 🔥 Bắt buộc dòng này để lưu "PERCENT" vào DB
+    @Enumerated(EnumType.STRING)
     @Column(name = "discount_type", nullable = false)
     private DiscountType discountType;
 
-    @Enumerated(EnumType.STRING) // 🔥 Bắt buộc dòng này
+    @Enumerated(EnumType.STRING)
     @Column(name = "status")
-    private VoucherStatus status; // 'PERCENT' hoặc 'FIXED'
+    private VoucherStatus status;
 
     @Column(name = "discount_value", nullable = false)
     private BigDecimal discountValue;
 
     @Column(name = "max_discount_amount")
-    private BigDecimal maxDiscountAmount; // Giảm tối đa bao nhiêu (cho loại PERCENT)
+    private BigDecimal maxDiscountAmount;
 
     @Column(name = "min_order_amount")
-    private BigDecimal minOrderAmount; // Đơn hàng tối thiểu
+    private BigDecimal minOrderAmount;
 
     @Column(name = "valid_from")
     private LocalDateTime validFrom;
@@ -52,6 +52,11 @@ public class Voucher {
 
     @Column(name = "used_count")
     private Integer usedCount = 0;
+
+    // 🔥 [MỚI] Trường ẩn/hiện voucher
+    @Column(name = "is_visible")
+    @Builder.Default
+    private Boolean isVisible = true;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

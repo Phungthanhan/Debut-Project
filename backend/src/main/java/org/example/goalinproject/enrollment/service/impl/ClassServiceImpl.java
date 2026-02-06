@@ -1,14 +1,13 @@
 package org.example.goalinproject.enrollment.service.impl;
 
 import lombok.RequiredArgsConstructor;
-
-import org.example.goalinproject.enrollment.model.response.JoinInfoResponse;
+import org.example.goalinproject.enrollment.dto.response.JoinInfoResponse;
 import org.example.goalinproject.entity.ClassEntity;
-import org.example.goalinproject.entity.StudentProfiles; // Import StudentProfiles
+import org.example.goalinproject.entity.StudentProfiles;
+import org.example.goalinproject.entity.User; // Import User
 import org.example.goalinproject.enrollment.repository.EnrollmentClassParticipationRepository;
 import org.example.goalinproject.repository.ClassRepository;
-import org.example.goalinproject.repository.StudentProfileRepository; // Import Repo này
-import org.example.goalinproject.utils.SecurityUtil;
+import org.example.goalinproject.repository.StudentProfileRepository;
 import org.springframework.stereotype.Service;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 
@@ -20,27 +19,29 @@ public class ClassServiceImpl {
 
     private final ClassRepository classRepository;
     private final EnrollmentClassParticipationRepository participationRepo;
-
-    // 🔥 1. INJECT THÊM REPO NÀY
     private final StudentProfileRepository studentProfileRepository;
 
-    public JoinInfoResponse getJoinInfo(Long classId) {
-        // 1. Lấy User ID từ Token (Ví dụ: 7)
-        Long userId = SecurityUtil.getCurrentUserId();
+    // 🔥 SỬA: Thêm tham số User currentUser vào đây
+    public JoinInfoResponse getJoinInfo(Long classId, User currentUser) {
 
-        // 🔥 2. TÌM STUDENT PROFILE TƯƠNG ỨNG (Ví dụ: Tìm ra Student ID 4)
+        // 1. Kiểm tra User (Đã được inject từ Controller, nhưng check null cho chắc)
+        if (currentUser == null) {
+            throw new RuntimeException("Bạn cần đăng nhập để truy cập.");
+        }
+        Long userId = currentUser.getId(); // ✅ Lấy ID từ object User, không dùng SecurityUtil
+
+        // 2. Tìm Student Profile
         StudentProfiles student = studentProfileRepository.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy hồ sơ học viên."));
 
-        // 🔥 3. DÙNG STUDENT ID ĐỂ CHECK (Thay vì dùng userId)
+        // 3. Check quyền tham gia
         boolean canJoin = participationRepo.existsByClassIdAndStudentIdAndStatusIn(
                 classId,
-                student.getId(), // <-- Fix quan trọng nhất ở đây
+                student.getId(),
                 List.of(ParticipationStatus.REGISTERED, ParticipationStatus.STUDYING)
         );
 
         if (!canJoin) {
-            // Đây chính là nguyên nhân gây lỗi 400 trước đó
             throw new RuntimeException("Bạn chưa đăng ký lớp học này hoặc chưa đến giờ vào lớp.");
         }
 
@@ -53,7 +54,7 @@ public class ClassServiceImpl {
                 .status("studying")
                 .joinInfo(JoinInfoResponse.JoinInfoDetail.builder()
                         .platform("Google Meet")
-                        .meetingUrl("https://meet.google.com/abc-xyz-123") // Mockup link
+                        .meetingUrl("https://meet.google.com/abc-xyz-123")
                         .sessionTitle("Buổi học: Tư duy phản biện")
                         .build())
                 .build();

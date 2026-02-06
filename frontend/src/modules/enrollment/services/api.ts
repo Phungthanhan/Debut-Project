@@ -10,7 +10,8 @@ import type {
   PageResponse,
   PackageSearchParams, 
   JoinInfo,
-  ClassDetail
+  ClassDetail,
+  Voucher
 } from '../models';
 
 export const EnrollmentAPI = {
@@ -28,36 +29,38 @@ export const EnrollmentAPI = {
     return request.get<ApiResponse<PackageDetail>>(`/enrollment/packages/${id}`);
   },
 
-  createBooking(payload: BookingPayload) {
-    // Mapping: Frontend (snake_case) -> Backend Request (camelCase)
-    const body = {
-      classId: payload.class_id, 
-      voucherCode: payload.voucher_code,
-      referralCode: payload.referral_code
-    };
-    return request.post<ApiResponse<BookingResponse>>('/enrollment/bookings', body);
+  // 🔥 THÊM HÀM NÀY CHO BOOKING WIZARD
+  getAvailableVouchers(orderAmount: number) {
+    return request.get<ApiResponse<Voucher[]>>('/promotion/available-vouchers', { 
+      params: { orderAmount } 
+    });
   },
 
-  verifyPayment(params: any) {
-    return request.get('/enrollment/vnpay-return', { params });
+  createBooking(payload: BookingPayload) {
+    return request.post<ApiResponse<BookingResponse>>('/enrollment/bookings', payload);
   },
   validateVoucher(code: string, classId: number) {
     return request.get(`/promotion/validate-voucher`, { 
-      params: { code, classId } 
+      params: { code, classId } // Lưu ý: Backend có thể cần check theo amount chứ không phải classId, tùy logic PromotionService
     });
   },
+
   validateReferral(code: string) {
     return request.get(`/promotion/validate-referral`, { 
       params: { code } 
     });
   },
-  getMyClasses() {
-    return request.get<ApiResponse<PageResponse<MyClass>>>('/enrollment/my/classes');
+
+  // 🔥 FIX LỖI TẠI ĐÂY: Thêm params vào hàm này
+  getMyClasses(params: { page?: number; limit?: number } = {}) {
+    return request.get<ApiResponse<PageResponse<MyClass>>>('/enrollment/my/classes', { params });
   },
-  getClassDetail(classId: number) {
-    return request.get<ApiResponse<ClassDetail>>(`/classes/${classId}`);
-  },
+
   getJoinInfo(classId: number) {
     return request.get<ApiResponse<JoinInfo>>(`/classes/${classId}/join-info`);
+  },
+
+  getClassDetail(classId: number) {
+    return request.get<ApiResponse<ClassDetail>>(`/classes/${classId}`);
   }
 };

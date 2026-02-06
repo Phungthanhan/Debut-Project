@@ -1,4 +1,4 @@
-package org.example.goalinproject.enrollment.model.response;
+package org.example.goalinproject.enrollment.dto.response;
 import lombok.Builder;
 import lombok.Data;
 
