@@ -239,15 +239,18 @@ export const useEnrollmentStore = defineStore('enrollment', {
       try {
         const res = await EnrollmentAPI.getJoinInfo(classId);
         const data = res.data?.result || (res as any).result;
-        
-        if (data?.join_info?.meeting_url) {
-          // Mở link trong tab mới
-          window.open(data.join_info.meeting_url, '_blank');
-          return true;
-        } else {
-          alert("Chưa có link phòng học. Vui lòng quay lại sau.");
-          return false;
-        }
+
+    // 🔥 FIX: Check cả 2 trường hợp camelCase và snake_case để chắc chắn bắt được dữ liệu
+    const joinData = data?.joinInfo;
+    const meetingUrl = joinData?.meetingUrl;
+
+    if (meetingUrl) {
+      window.open(meetingUrl, '_blank');
+      return true;
+    } else {
+      alert("Chưa có link phòng học (Data missing).");
+      return false;
+    }
       } catch (err: any) {
         alert(err.response?.data?.message || "Không thể vào lớp lúc này.");
         return false;
@@ -286,8 +289,8 @@ export const useEnrollmentStore = defineStore('enrollment', {
       }
     },
     openMeeting() {
-      if (this.currentJoinInfo?.join_info?.meeting_url) {
-         window.open(this.currentJoinInfo.join_info.meeting_url, '_blank');
+      if (this.currentJoinInfo?.joinInfo?.meetingUrl) {
+         window.open(this.currentJoinInfo.joinInfo.meetingUrl, '_blank');
       } else {
         alert("Chưa có link phòng học hoặc chưa đến giờ.");
       }

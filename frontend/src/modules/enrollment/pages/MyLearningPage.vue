@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-// 1. Import useRouter để chuyển trang
+import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router'; 
 import { useEnrollmentStore } from '../store';
-import { Clock, User, PlayCircle, BookOpen, AlertCircle } from 'lucide-vue-next';
+import { Clock, User, PlayCircle, BookOpen, AlertCircle, Loader2 } from 'lucide-vue-next';
 
 const store = useEnrollmentStore();
-const router = useRouter(); // 2. Khởi tạo router
+const router = useRouter(); 
 
 onMounted(() => {
   store.fetchMyClasses();
@@ -14,19 +13,31 @@ onMounted(() => {
 
 // Format ngày giờ
 const formatDateTime = (isoStr: string) => {
-  if (!isoStr) return 'Đang cập nhật lịch'; // Handle null
+  if (!isoStr) return 'Đang cập nhật lịch'; 
   const d = new Date(isoStr);
-  // Thêm padStart cho phút để không bị lỗi hiển thị kiểu 19:5 (thay vì 19:05)
   return `${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')} - ${d.getDate()}/${d.getMonth() + 1}`;
 };
 
-// 3. SỬA HÀM NÀY: Thay vì gọi store.joinClass, ta chuyển hướng sang Dashboard
-const handleJoinClass = (classId: number) => {
-  // Chuyển sang trang CourseDashboard với tham số id
-  router.push({ 
-    name: 'CourseDashboard', 
-    params: { id: classId } 
-  });
+// State loading cục bộ để hiện icon xoay xoay khi đang gọi API join
+const joiningClassId = ref<number | null>(null);
+
+// 🔥 HÀM XỬ LÝ VÀO LỚP (GỌI API ĐIỂM DANH & MỞ TAB)
+const handleJoinClass = async (classId: number) => {
+  if (joiningClassId.value) return; // Chặn double click
+  joiningClassId.value = classId;
+
+  try {
+    // Gọi action joinClass trong store (Action này sẽ gọi API POST /join)
+    const success = await store.joinClass(classId);
+    
+    // Nếu thành công (đã mở tab), ta có thể reload lại list để cập nhật trạng thái nếu cần
+    // if (success) store.fetchMyClasses();
+
+  } catch (error) {
+    console.error("Lỗi join class:", error);
+  } finally {
+    joiningClassId.value = null;
+  }
 };
 </script>
 
@@ -110,14 +121,15 @@ const handleJoinClass = (classId: number) => {
           <div class="p-4 border-t border-border bg-muted/10">
             <button 
               @click="handleJoinClass(item.classId)"
-              :disabled="item.participationStatus === 'COMPLETED'"
+              :disabled="item.participationStatus === 'COMPLETED' || joiningClassId === item.classId"
               class="w-full py-2.5 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-all"
               :class="item.participationStatus === 'COMPLETED' 
                 ? 'bg-muted text-muted-foreground cursor-not-allowed' 
                 : 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg shadow-primary/20'"
             >
-              <PlayCircle class="w-4 h-4" />
-              {{ item.participationStatus === 'COMPLETED' ? 'Đã kết thúc' : 'Vào lớp học' }}
+              <Loader2 v-if="joiningClassId === item.classId" class="w-4 h-4 animate-spin" />
+              <PlayCircle v-else class="w-4 h-4" />
+              {{ joiningClassId === item.classId ? 'Đang vào lớp...' : (item.participationStatus === 'COMPLETED' ? 'Đã kết thúc' : 'Vào lớp học') }}
             </button>
           </div>
         </div>

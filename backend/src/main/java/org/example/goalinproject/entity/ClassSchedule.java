@@ -5,7 +5,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "class_schedule")
+@Table(name = "class_schedules")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -33,4 +33,6 @@ public class ClassSchedule {
 
     @Column(name = "is_completed")
     private Boolean isCompleted;
+    @Column(name = "meeting_url")
+    private String meetingUrl;
 }

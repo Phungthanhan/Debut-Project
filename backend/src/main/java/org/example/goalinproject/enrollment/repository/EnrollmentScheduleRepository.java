@@ -32,4 +32,10 @@ public interface EnrollmentScheduleRepository extends JpaRepository<ClassSchedul
             "WHERE s.teachingClass.id = :classId " +
             "ORDER BY s.startTime ASC LIMIT 1")
     Optional<ClassSchedule> findFirstSession(@Param("classId") Long classId);
+
+    @Query("SELECT s FROM ClassSchedule s " +
+            "WHERE s.teachingClass.id = :classId " +
+            "AND s.endTime >= :now " +
+            "ORDER BY s.startTime ASC LIMIT 1")
+    Optional<ClassSchedule> findRelevantSession(@Param("classId") Long classId, @Param("now") LocalDateTime now);
 }

@@ -57,7 +57,7 @@ export const EnrollmentAPI = {
   },
 
   getJoinInfo(classId: number) {
-    return request.get<ApiResponse<JoinInfo>>(`/classes/${classId}/join-info`);
+    return request.post<ApiResponse<JoinInfo>>(`/classes/${classId}/join`);
   },
 
   getClassDetail(classId: number) {

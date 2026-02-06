@@ -99,21 +99,22 @@ export interface MyClass {
 }
 
 export interface JoinInfo {
-  class_id: number;
-  class_title: string;
+  classId: number;       // Backend: classId
+  classTitle: string;    // Backend: classTitle
   status: string;
-  join_info: {
+  
+  joinInfo: {            // Backend: joinInfo
     platform: string;
-    meeting_url: string;
-    session_title: string;
+    meetingUrl: string;  // Backend: meetingUrl (Quan trọng nhất)
+    sessionTitle: string;// Backend: sessionTitle
   };
+  
   materials: {
     type: string;
     name: string;
     url: string;
   }[];
 }
-
 export interface ScheduleItem {
   id: number;
   start_time: string;
