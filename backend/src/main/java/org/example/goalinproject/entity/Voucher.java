@@ -2,12 +2,15 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.promotion.dto.request.VoucherCondition;
 import org.example.goalinproject.promotion.enums.DiscountType;
 import org.example.goalinproject.promotion.enums.VoucherStatus;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "vouchers")
@@ -65,4 +68,12 @@ public class Voucher {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "conditions", columnDefinition = "jsonb")
+    private VoucherCondition conditions;
+
+    // 🔥 OPTIMISTIC LOCKING
+    @Version
+    private Long version;
 }

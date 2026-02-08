@@ -1,5 +1,5 @@
 // File: VoucherValidateResult.java
-package org.example.goalinproject.promotion.dto;
+package org.example.goalinproject.promotion.dto.response;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

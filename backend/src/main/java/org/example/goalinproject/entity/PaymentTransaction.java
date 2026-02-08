@@ -2,8 +2,9 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.example.goalinproject.enrollment.enums.PaymentStatus;
 import org.example.goalinproject.enrollment.enums.TransactionType;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -16,57 +17,84 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 public class PaymentTransaction {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // 🔥 QUAN TRỌNG: Link tới User (Tài khoản login) thay vì StudentProfile
+    // Lý do: Để check lịch sử mua hàng ngay cả khi chưa cập nhật Profile
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    // 🔥 OPTIONAL: Vẫn giữ link tới Student để tiện query cho module LMS (nếu có)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "student_id")
     private StudentProfiles student;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "class_id")
-    private ClassEntity teachingClass;
+    // --- CÁC LOẠI SẢN PHẨM (POLYMORPHIC) ---
+    // Giao dịch này trả tiền cho cái gì? (Chỉ 1 trong các cái này được not null)
 
-    @Column(name = "txn_ref", unique = true)
-    private String txnRef;
+    @Column(name = "class_id")
+    private Long classId; // Lưu ID lớp nếu mua lớp
+
+    @Column(name = "disc_test_attempt_id")
+    private Long discTestAttemptId; // Lưu ID bài test nếu mua bài test
+
+    // --- THÔNG TIN TIỀN TỆ ---
+
+    @Column(name = "amount", nullable = false)
+    private BigDecimal amount; // 🔥 Số tiền thực tế user phải trả (Final Amount)
+
+    @Column(name = "original_amount")
+    private BigDecimal originalAmount; // Giá gốc trước khi giảm (để hiện report: "Đã tiết kiệm được bao nhiêu")
+
+    @Column(name = "currency")
+    private String currency = "VND";
+
+    // --- THÔNG TIN KHUYẾN MÃI ---
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "voucher_issuance_id")
+    private VoucherIssuance voucherIssuance; // Voucher đã dùng
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "referral_code_id")
-    private ReferralCode referralCode;
+    private ReferralCode referralCode; // Mã giới thiệu đã dùng
 
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "voucher_issuance_id")
-    private VoucherIssuance voucherIssuance;
+    // --- CỔNG THANH TOÁN (VNPAY/MOMO) ---
 
-    @Column(name = "amount")
-    private BigDecimal amount; // Giá gốc
+    @Column(name = "provider")
+    private String provider; // VNPAY, MOMO, BANK_TRANSFER
 
-    // 🔥 [MỚI 1] Giá thực tế phải trả (Sau khi trừ voucher/referral)
-    @Column(name = "final_amount")
-    private BigDecimal finalAmount;
+    @Column(name = "txn_ref", unique = true)
+    private String txnRef; // Mã đơn hàng nội bộ gửi sang VNPAY (VD: ORD_170238123)
 
-    // 🔥 [MỚI 2] Phương thức thanh toán (VNPAY, MOMO,...)
-    @Column(name = "payment_method")
-    private String paymentMethod;
+    @Column(name = "transaction_no")
+    private String transactionNo; // Mã giao dịch phía VNPAY trả về (VD: 12345678)
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "transaction_type")
-    private TransactionType transactionType;
+    @Column(name = "bank_code")
+    private String bankCode; // Ngân hàng thanh toán (VD: NCB, VCB)
+
+    // --- TRẠNG THÁI ---
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status")
-    private PaymentStatus status;
+    @Column(name = "transaction_type", nullable = false)
+    private TransactionType transactionType; // CLASS, DISC, WORKSHOP...
 
-    @Column(name = "created_at")
-    private LocalDateTime createdAt;
-
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private org.example.goalinproject.promotion.enums.TransactionStatus status; // PENDING, PAID, FAILED...
 
     @Column(name = "payment_time")
-    private LocalDateTime paymentTime;
+    private LocalDateTime paymentTime; // Thời gian thanh toán thành công
 
-    @PrePersist protected void onCreate() { createdAt = LocalDateTime.now(); }
-    @PreUpdate protected void onUpdate() { updatedAt = LocalDateTime.now(); }
+    @CreationTimestamp
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
 }

@@ -4,20 +4,21 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
-import org.example.goalinproject.enrollment.enums.*;
+import org.example.goalinproject.entity.*;
 import org.example.goalinproject.enrollment.dto.request.BookingRequest;
 import org.example.goalinproject.enrollment.dto.request.ConsultationRequestModel;
 import org.example.goalinproject.enrollment.dto.response.*;
+import org.example.goalinproject.enrollment.enums.*; // Import Enum cũ (ParticipationStatus...)
 import org.example.goalinproject.enrollment.repository.*;
 import org.example.goalinproject.enrollment.service.EnrollmentService;
 import org.example.goalinproject.enrollment.service.VnPayService;
-import org.example.goalinproject.entity.*;
-import org.example.goalinproject.promotion.dto.ReferralValidateResult;
-import org.example.goalinproject.promotion.dto.VoucherValidateResult;
+import org.example.goalinproject.promotion.dto.response.ReferralValidateResult;
+import org.example.goalinproject.promotion.dto.response.VoucherValidateResult;
+import org.example.goalinproject.promotion.enums.TransactionStatus;
+import org.example.goalinproject.promotion.enums.VoucherStatus;
 import org.example.goalinproject.promotion.service.PromotionService;
-import org.example.goalinproject.repository.SlotLockRepository;
-import org.example.goalinproject.repository.StudentProfileRepository;
-// ❌ Đã xóa import SecurityUtil
+import org.example.goalinproject.repository.*; // Import SlotLock, RefundRequest...
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -29,15 +30,16 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class EnrollmentServiceImpl implements EnrollmentService {
 
-    // Các Repository
+    // Repository
     private final EnrollmentServiceRepository serviceRepository;
     private final EnrollmentClassRepository classRepository;
-    private final EnrollmentTransactionRepository transactionRepository;
+    private final PaymentTransactionRepository transactionRepository; // Đã đổi tên Repo
     private final SlotLockRepository slotLockRepository;
     private final EnrollmentClassParticipationRepository participationRepository;
     private final StudentProfileRepository studentRepository;
@@ -45,15 +47,17 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private final ConsultationRequestRepository consultationRepository;
     private final RefundRequestRepository refundRepository;
 
-    // Service VNPAY & Promotion
+    // Services
     private final VnPayService vnPayService;
     private final PromotionService promotionService;
+    private final VoucherRepository voucherRepository;
+    private final VoucherIssuanceRepository issuanceRepository;
 
-    // In-memory Rate Limiter (Chống Spam)
+    // In-memory Rate Limiter
     private final Map<Long, Long> bookingRateLimit = new ConcurrentHashMap<>();
 
     // ========================================================================
-    // 1. API LẤY DANH SÁCH GÓI (PACKAGES) - Logic giữ nguyên
+    // 1. LẤY DANH SÁCH GÓI
     // ========================================================================
     @Override
     public Page<PackageResponse> getPackages(int page, int limit, String typeCode, String search) {
@@ -77,93 +81,78 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     }
 
     // ========================================================================
-    // 2. API TẠO BOOKING (ĐÃ SỬA: NHẬN USER TỪ CONTROLLER)
+    // 2. TẠO BOOKING (ĐÃ FIX CHO ENTITY TRANSACTION MỚI)
     // ========================================================================
     @Override
     @Transactional
     public BookingResponse createBooking(BookingRequest request, User currentUser, String clientIp) {
-        // [A] Validate Input
-        if (request.getClassId() == null) {
-            throw new AppException(ErrorCode.INVALID_REQUEST);
-        }
+        // [A] Validate
+        if (request.getClassId() == null) throw new AppException(ErrorCode.INVALID_REQUEST);
+        if (currentUser == null) throw new AppException(ErrorCode.UNAUTHORIZED);
+        Long userId = currentUser.getId();
 
-        // [B] Validate User (Được inject từ Controller)
-        if (currentUser == null) {
-            throw new AppException(ErrorCode.UNAUTHORIZED);
-        }
-        Long userId = currentUser.getId(); // 🔥 Dùng ID trực tiếp từ User object
-
-        // Rate Limit Check
+        // Rate Limit
         long currentTime = System.currentTimeMillis();
         if (bookingRateLimit.containsKey(userId)) {
-            long lastTime = bookingRateLimit.get(userId);
-            if (currentTime - lastTime < 3000) {
-                throw new AppException(ErrorCode.TOO_MANY_REQUESTS);
-            }
+            if (currentTime - bookingRateLimit.get(userId) < 3000) throw new AppException(ErrorCode.TOO_MANY_REQUESTS);
         }
         bookingRateLimit.put(userId, currentTime);
 
-        // Tìm Profile Học viên
+        // [B] Get Data
         StudentProfiles student = studentRepository.findByUserId(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-
-        // [C] Lấy Class & Service (Package)
         ClassEntity clazz = classRepository.findById(request.getClassId())
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
-
         ServiceEntity parentPackage = clazz.getService();
-        if (parentPackage == null) {
-            throw new AppException(ErrorCode.RESOURCE_NOT_FOUND);
-        }
+        if (parentPackage == null) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND);
 
-        // [D] Check Slot
+        // [C] Check Slots
         long confirmed = participationRepository.countConfirmedParticipants(clazz.getId());
         long locked = slotLockRepository.countByTeachingClassIdAndExpiredAtAfter(clazz.getId(), LocalDateTime.now());
+        if (confirmed + locked >= clazz.getTargetStudentCount()) throw new AppException(ErrorCode.CLASS_IS_FULL);
+        if (participationRepository.existsByStudentIdAndTeachingClassId(student.getId(), clazz.getId())) throw new AppException(ErrorCode.ALREADY_ENROLLED);
 
-        if (confirmed + locked >= clazz.getTargetStudentCount()) {
-            throw new AppException(ErrorCode.CLASS_IS_FULL);
-        }
-
-        if (participationRepository.existsByStudentIdAndTeachingClassId(student.getId(), clazz.getId())) {
-            throw new AppException(ErrorCode.ALREADY_ENROLLED);
-        }
-
-        // [E] Tính toán giá
+        // [D] Calculate Price & Apply Voucher
         BigDecimal originalPrice = parentPackage.getDefaultPrice();
         BigDecimal finalAmount = originalPrice;
+        VoucherIssuance issuance = null; // Biến lưu bản ghi cấp phát voucher
 
-        // 1. Voucher
+        // 1. Voucher Logic
         if (request.getVoucherCode() != null && !request.getVoucherCode().isEmpty()) {
-            try {
-                VoucherValidateResult vRes = promotionService.validateVoucher(request.getVoucherCode(), originalPrice);
-                if (vRes.isValid()) {
-                    finalAmount = finalAmount.subtract(vRes.getDiscountAmount());
-                } else {
-                    throw new AppException(ErrorCode.INVALID_VOUCHER);
-                }
-            } catch (Exception e) {
-                throw new RuntimeException(e.getMessage());
+            VoucherValidateResult vRes = promotionService.validateVoucher(
+                    request.getVoucherCode(), originalPrice, clazz.getService().getId(), currentUser
+            );
+
+            if (vRes.isValid()) {
+                finalAmount = finalAmount.subtract(vRes.getDiscountAmount());
+
+                // 🔥 TẠO VOUCHER ISSUANCE (Trạng thái: Chưa dùng)
+                Voucher voucherEntity = voucherRepository.findByCode(request.getVoucherCode())
+                        .orElseThrow(() -> new AppException(ErrorCode.INVALID_VOUCHER));
+
+                issuance = new VoucherIssuance();
+                issuance.setVoucher(voucherEntity);
+                issuance.setStudent(student);
+                issuance.setIssuedReason("Booking Class: " + clazz.getTitle());
+                issuance.setUsedAt(null); // NULL = Chưa dùng thật (chỉ giữ chỗ)
+                issuanceRepository.save(issuance);
+
+            } else {
+                throw new AppException(ErrorCode.INVALID_VOUCHER);
             }
         }
 
-        // 2. Referral
+        // 2. Referral Logic
         if (request.getReferralCode() != null && !request.getReferralCode().isEmpty()) {
-            try {
-                ReferralValidateResult rRes = promotionService.validateReferral(request.getReferralCode(), userId);
-                if (rRes.isValid()) {
-                    finalAmount = finalAmount.subtract(rRes.getDiscountAmount());
-                }
-            } catch (Exception e) {
-                throw new RuntimeException(e.getMessage());
+            ReferralValidateResult rRes = promotionService.validateReferral(request.getReferralCode(), userId);
+            if (rRes.isValid()) {
+                finalAmount = finalAmount.subtract(rRes.getDiscountAmount());
             }
         }
 
-        // 3. Chốt không âm
-        if (finalAmount.compareTo(BigDecimal.ZERO) < 0) {
-            finalAmount = BigDecimal.ZERO;
-        }
+        if (finalAmount.compareTo(BigDecimal.ZERO) < 0) finalAmount = BigDecimal.ZERO;
 
-        // [F] Tạo Slot Lock
+        // [E] Slot Lock
         SlotLock lock = SlotLock.builder()
                 .teachingClass(clazz)
                 .student(student)
@@ -172,23 +161,26 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .build();
         slotLockRepository.save(lock);
 
-        // [G] Lưu Transaction
+        // [F] Create Transaction
         String txnRef = "ORD-" + System.currentTimeMillis() + "-" + userId;
 
         PaymentTransaction txn = PaymentTransaction.builder()
+                .user(currentUser)
                 .student(student)
-                .teachingClass(clazz)
+                .classId(clazz.getId())
                 .txnRef(txnRef)
-                .amount(originalPrice)
-                .finalAmount(finalAmount)
+                .amount(finalAmount)
+                .originalAmount(originalPrice)
                 .transactionType(TransactionType.CLASS)
-                .status(PaymentStatus.PENDING)
-                .paymentMethod("VNPAY")
+                .status(TransactionStatus.PENDING)
+                .provider("VNPAY")
+                .currency("VND")
+                .voucherIssuance(issuance) // 🔥 Link Voucher vào Transaction
                 .build();
 
         transactionRepository.save(txn);
 
-        // [H] Tạo link VNPAY
+        // [G] VNPAY URL
         String paymentUrl = vnPayService.createPaymentUrl(finalAmount.longValue(), txnRef, clientIp);
 
         return BookingResponse.builder()
@@ -199,121 +191,161 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     }
 
     // =================================================================
-    // 3. XỬ LÝ CALLBACK TỪ VNPAY (Public - Không cần User)
+    // 3. CALLBACK VNPAY
     // =================================================================
     @Override
     @Transactional
     public void handlePaymentCallback(HttpServletRequest request) {
-        // A. Lấy tham số
         String vnp_ResponseCode = request.getParameter("vnp_ResponseCode");
         String vnp_TxnRef = request.getParameter("vnp_TxnRef");
 
-        // B. Tìm giao dịch
         PaymentTransaction txn = transactionRepository.findByTxnRef(vnp_TxnRef)
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
 
-        // C. Check Idempotency
-        if (txn.getStatus() == PaymentStatus.PAID || txn.getStatus() == PaymentStatus.FAILED) {
-            return;
-        }
+        // Idempotency Check
+        if (txn.getStatus() == TransactionStatus.PAID || txn.getStatus() == TransactionStatus.FAILED) return;
 
-        // D. Xử lý kết quả
+        StudentProfiles student = txn.getStudent();
+        if(student == null) student = studentRepository.findByUserId(txn.getUser().getId()).orElse(null);
+        ClassEntity clazz = classRepository.findById(txn.getClassId()).orElseThrow();
+
         if ("00".equals(vnp_ResponseCode)) {
-            // SUCCESS
-            txn.setStatus(PaymentStatus.PAID);
+            // === SUCCESS ===
+            txn.setStatus(TransactionStatus.PAID);
             txn.setPaymentTime(LocalDateTime.now());
             transactionRepository.save(txn);
 
-            if (!participationRepository.existsByStudentIdAndTeachingClassId(
-                    txn.getStudent().getId(), txn.getTeachingClass().getId())) {
+            // Add to Class
+            if (student != null && !participationRepository.existsByStudentIdAndTeachingClassId(student.getId(), clazz.getId())) {
+                ClassParticipation p = new ClassParticipation();
+                p.setStudent(student);
+                p.setTeachingClass(clazz);
+                p.setStatus(ParticipationStatus.REGISTERED);
+                participationRepository.save(p);
+            }
+            if(student != null) slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
 
-                ClassParticipation participation = new ClassParticipation();
-                participation.setStudent(txn.getStudent());
-                participation.setTeachingClass(txn.getTeachingClass());
-                participation.setStatus(ParticipationStatus.REGISTERED);
-                participationRepository.save(participation);
+            // 🔥 CONFIRM VOUCHER USAGE
+            if (txn.getVoucherIssuance() != null) {
+                VoucherIssuance issuance = txn.getVoucherIssuance();
+                Voucher voucher = issuance.getVoucher();
+
+                // Chỉ trừ nếu chưa trừ
+                if (issuance.getUsedAt() == null) {
+                    issuance.setUsedAt(LocalDateTime.now());
+                    issuanceRepository.save(issuance);
+
+                    // Trừ lượt dùng
+                    voucher.setUsedCount(voucher.getUsedCount() + 1);
+                    if (voucher.getUsageLimit() != null && voucher.getUsedCount() >= voucher.getUsageLimit()) {
+                        voucher.setStatus(VoucherStatus.DISABLED);
+                    }
+                    voucherRepository.save(voucher);
+                }
             }
 
-            slotLockRepository.deleteByStudentIdAndTeachingClassId(
-                    txn.getStudent().getId(),
-                    txn.getTeachingClass().getId()
-            );
-
         } else {
-            // FAILED
-            txn.setStatus(PaymentStatus.FAILED);
+            // === FAILED ===
+            txn.setStatus(TransactionStatus.FAILED);
+            // 🔥 RELEASE VOUCHER: Gỡ voucher ra để user dùng lại được
+            if (txn.getVoucherIssuance() != null) {
+                VoucherIssuance issuance = txn.getVoucherIssuance();
+                txn.setVoucherIssuance(null); // Gỡ link transaction
+                issuanceRepository.delete(issuance); // Xóa bản ghi giữ chỗ
+            }
             transactionRepository.save(txn);
-            slotLockRepository.deleteByStudentIdAndTeachingClassId(
-                    txn.getStudent().getId(),
-                    txn.getTeachingClass().getId()
-            );
+
+            if(student != null) slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
         }
     }
 
+    // =================================================================
+    // 4. VNPAY IPN (Server-to-Server)
+    // =================================================================
     @Override
     @Transactional
     public VnPayIpnResponse processVnPayIPN(HttpServletRequest request) {
         try {
-            if (!vnPayService.validateSignature(request)) {
-                return new VnPayIpnResponse("97", "Invalid Checksum");
-            }
+            if (!vnPayService.validateSignature(request)) return new VnPayIpnResponse("97", "Invalid Checksum");
 
             String vnp_TxnRef = request.getParameter("vnp_TxnRef");
             String vnp_ResponseCode = request.getParameter("vnp_ResponseCode");
             String vnp_Amount = request.getParameter("vnp_Amount");
 
             PaymentTransaction txn = transactionRepository.findByTxnRef(vnp_TxnRef).orElse(null);
-
             if (txn == null) return new VnPayIpnResponse("01", "Order not found");
 
             long vnpAmount = Long.parseLong(vnp_Amount) / 100;
-            if (vnpAmount != txn.getFinalAmount().longValue()) {
-                return new VnPayIpnResponse("04", "Invalid Amount");
-            }
+            if (vnpAmount != txn.getAmount().longValue()) return new VnPayIpnResponse("04", "Invalid Amount");
+            if (txn.getStatus() == TransactionStatus.PAID) return new VnPayIpnResponse("02", "Order already confirmed");
 
-            if (txn.getStatus() == PaymentStatus.PAID) {
-                return new VnPayIpnResponse("02", "Order already confirmed");
-            }
+            ClassEntity clazz = classRepository.findById(txn.getClassId()).orElse(null);
+            StudentProfiles student = (txn.getStudent() != null) ? txn.getStudent() : studentRepository.findByUserId(txn.getUser().getId()).orElse(null);
+
+            if (clazz == null || student == null) return new VnPayIpnResponse("99", "Data Integrity Error");
 
             if ("00".equals(vnp_ResponseCode)) {
-                ClassEntity clazz = txn.getTeachingClass();
+                // Check Full Slot -> Refund Needed
                 long currentConfirmed = participationRepository.countConfirmedParticipants(clazz.getId());
-
                 if (currentConfirmed >= clazz.getTargetStudentCount()) {
-                    txn.setStatus(PaymentStatus.REFUND_NEEDED);
-                    txn.setPaymentTime(LocalDateTime.now());
+                    txn.setStatus(TransactionStatus.REFUNDED);
                     transactionRepository.save(txn);
                     return new VnPayIpnResponse("00", "Confirm Success (Refund Needed)");
                 }
 
-                txn.setStatus(PaymentStatus.PAID);
+                // SUCCESS
+                txn.setStatus(TransactionStatus.PAID);
                 txn.setPaymentTime(LocalDateTime.now());
                 transactionRepository.save(txn);
 
-                ClassParticipation participation = new ClassParticipation();
-                participation.setStudent(txn.getStudent());
-                participation.setTeachingClass(txn.getTeachingClass());
-                participation.setStatus(ParticipationStatus.REGISTERED);
-                participationRepository.save(participation);
+                ClassParticipation p = new ClassParticipation();
+                p.setStudent(student);
+                p.setTeachingClass(clazz);
+                p.setStatus(ParticipationStatus.REGISTERED);
+                participationRepository.save(p);
 
-                slotLockRepository.deleteByStudentIdAndTeachingClassId(
-                        txn.getStudent().getId(), txn.getTeachingClass().getId());
+                slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
+
+                // 🔥 CONFIRM VOUCHER USAGE (IPN)
+                if (txn.getVoucherIssuance() != null) {
+                    VoucherIssuance issuance = txn.getVoucherIssuance();
+                    Voucher voucher = issuance.getVoucher();
+
+                    if (issuance.getUsedAt() == null) {
+                        issuance.setUsedAt(LocalDateTime.now());
+                        issuanceRepository.save(issuance);
+
+                        voucher.setUsedCount(voucher.getUsedCount() + 1);
+                        if (voucher.getUsageLimit() != null && voucher.getUsedCount() >= voucher.getUsageLimit()) {
+                            voucher.setStatus(VoucherStatus.DISABLED);
+                        }
+                        voucherRepository.save(voucher);
+                    }
+                }
+
             } else {
-                txn.setStatus(PaymentStatus.FAILED);
+                // FAILED
+                txn.setStatus(TransactionStatus.FAILED);
+                // 🔥 RELEASE VOUCHER
+                if (txn.getVoucherIssuance() != null) {
+                    VoucherIssuance issuance = txn.getVoucherIssuance();
+                    txn.setVoucherIssuance(null);
+                    issuanceRepository.delete(issuance);
+                }
                 transactionRepository.save(txn);
-                slotLockRepository.deleteByStudentIdAndTeachingClassId(
-                        txn.getStudent().getId(), txn.getTeachingClass().getId());
+                slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
             }
 
             return new VnPayIpnResponse("00", "Confirm Success");
 
         } catch (Exception e) {
+            e.printStackTrace();
             return new VnPayIpnResponse("99", "Unknown Error");
         }
     }
 
     // =================================================================
-    // 4. CÁC API KHÁC (ĐÃ SỬA NHẬN USER)
+    // 4. CÁC API KHÁC
     // =================================================================
 
     @Override
@@ -322,7 +354,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
 
         List<ClassResponse> classes = classRepository.findByServiceIdAndStatus(packageId, ClassStatus.OPEN)
-                .stream().map(this::mapToClassResponse).toList();
+                .stream().map(this::mapToClassResponse).collect(Collectors.toList());
 
         return PackageDetailResponse.builder()
                 .id(pkg.getId())
@@ -350,9 +382,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
         if (firstSession != null) {
             startDate = firstSession.getStartTime();
-            String startStr = String.format("%02d:%02d", firstSession.getStartTime().getHour(), firstSession.getStartTime().getMinute());
-            String endStr = String.format("%02d:%02d", firstSession.getEndTime().getHour(), firstSession.getEndTime().getMinute());
-            scheduleTime = startStr + " - " + endStr;
+            scheduleTime = String.format("%02d:%02d - %02d:%02d",
+                    firstSession.getStartTime().getHour(), firstSession.getStartTime().getMinute(),
+                    firstSession.getEndTime().getHour(), firstSession.getEndTime().getMinute());
         }
 
         long enrolled = participationRepository.countConfirmedParticipants(tc.getId());
@@ -388,7 +420,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                         .startTime(s.getStartTime())
                         .endTime(s.getEndTime())
                         .content(s.getRecapContent())
-                        .build()).toList();
+                        .build()).collect(Collectors.toList());
 
         return ClassDetailResponse.builder()
                 .basicInfo(basicInfo)
@@ -398,28 +430,30 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     }
 
     @Override
-    public Page<Object> getMyBookings(int page, int limit) {
-        return Page.empty();
-    }
-
-    @Override
     @Transactional
     public void cancelBooking(Long bookingId, String reason, User currentUser) {
         if (currentUser == null) throw new AppException(ErrorCode.UNAUTHORIZED);
-        Long userId = currentUser.getId();
 
         PaymentTransaction txn = transactionRepository.findById(bookingId)
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
 
-        if (!txn.getStudent().getUser().getId().equals(userId)) {
+        if (!txn.getUser().getId().equals(currentUser.getId())) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
 
-        if (txn.getStatus() == PaymentStatus.PENDING) {
-            txn.setStatus(PaymentStatus.FAILED);
-            slotLockRepository.deleteByStudentIdAndTeachingClassId(txn.getStudent().getId(), txn.getTeachingClass().getId());
+        ClassEntity clazz = classRepository.findById(txn.getClassId()).orElse(null);
+        if(clazz == null) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND);
+
+        StudentProfiles student = txn.getStudent();
+        if(student == null) student = studentRepository.findByUserId(txn.getUser().getId()).orElse(null);
+
+        if (txn.getStatus() == TransactionStatus.PENDING) {
+            txn.setStatus(TransactionStatus.FAILED);
+            if(student != null) {
+                slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
+            }
             transactionRepository.save(txn);
-        } else if (txn.getStatus() == PaymentStatus.PAID) {
+        } else if (txn.getStatus() == TransactionStatus.PAID) {
             RefundRequest req = RefundRequest.builder()
                     .transaction(txn)
                     .amount(txn.getAmount())
@@ -434,9 +468,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     @Override
     public Page<MyClassResponse> getMyClasses(int page, int limit, String statusStr, User currentUser) {
         if (currentUser == null) throw new AppException(ErrorCode.UNAUTHORIZED);
-        Long userId = currentUser.getId();
-
-        StudentProfiles student = studentRepository.findByUserId(userId).orElseThrow();
+        StudentProfiles student = studentRepository.findByUserId(currentUser.getId()).orElseThrow();
         Pageable pageable = PageRequest.of(page - 1, limit);
         String dbStatus = statusStr != null && !statusStr.isEmpty() ? statusStr.toUpperCase() : null;
 
@@ -446,7 +478,6 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                     LocalDateTime start = scheduleRepository.findStartDateByClassId(tc.getId());
                     LocalDateTime end = scheduleRepository.findEndDateByClassId(tc.getId());
                     LocalDateTime nextSession = scheduleRepository.findNextSession(tc.getId(), LocalDateTime.now()).orElse(null);
-                    int progress = (p.getStatus() == ParticipationStatus.COMPLETED) ? 100 : 0;
 
                     return MyClassResponse.builder()
                             .classId(tc.getId())
@@ -457,30 +488,19 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                             .endTime(end)
                             .nextSession(nextSession)
                             .participationStatus(p.getStatus().name())
-                            .progressPercent(progress)
+                            .progressPercent((p.getStatus() == ParticipationStatus.COMPLETED) ? 100 : 0)
                             .isRated(false)
                             .build();
                 });
     }
 
+    // Logic này đã chuyển sang ClassServiceImpl.java, giữ lại để tương thích nếu cần
     @Override
     public Map<String, Object> getJoinInfo(Long classId, User currentUser) {
-        if (currentUser == null) throw new AppException(ErrorCode.UNAUTHORIZED);
-        Long userId = currentUser.getId();
-
-        StudentProfiles student = studentRepository.findByUserId(userId).orElseThrow();
-
-        var participation = participationRepository.findByStudentIdAndTeachingClassIdAndStatusIn(
-                student.getId(), classId, List.of(ParticipationStatus.REGISTERED, ParticipationStatus.STUDYING)
-        ).orElseThrow(() -> new AppException(ErrorCode.ACCESS_DENIED));
-
-        return Map.of(
-                "class_id", classId,
-                "meeting_url", "https://meet.google.com/demo-link",
-                "materials_url", "https://drive.google.com/demo-folder"
-        );
+        return Map.of("message", "Please use ClassService.joinClass() instead");
     }
 
+    // ... Giữ nguyên các hàm Consultation ...
     @Override
     public void createConsultationRequest(ConsultationRequestModel req, User currentUser) {
         ConsultationRequest entity = ConsultationRequest.builder()
@@ -490,14 +510,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .content(req.getContent())
                 .preferredTime(req.getPreferredTime())
                 .build();
-
-        // Nếu user đã login thì link vào profile student
         if (currentUser != null) {
-            try {
-                studentRepository.findByUserId(currentUser.getId()).ifPresent(entity::setStudent);
-            } catch (Exception e) {}
+            studentRepository.findByUserId(currentUser.getId()).ifPresent(entity::setStudent);
         }
-
         if (req.getServiceId() != null) {
             serviceRepository.findById(req.getServiceId()).ifPresent(entity::setService);
         }
@@ -506,8 +521,11 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
     @Override
     public Page<ConsultationRequest> getMyConsultationRequests(int page, int limit) {
-        // Hàm này logic cũ dùng SecurityUtil, nhưng trong Controller chưa thấy gọi.
-        // Tạm thời để null hoặc refactor sau nếu cần.
+        return Page.empty();
+    }
+
+    @Override
+    public Page<Object> getMyBookings(int page, int limit) {
         return Page.empty();
     }
 }

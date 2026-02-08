@@ -17,7 +17,7 @@ import lecturerRoutes from "@/modules/lecturer_profiles/router";
 import adminRoutes from "@/modules/user_management/router";
 import superAdminRoutes from '@/modules/system_governance/router';
 import { enrollmentRoutes } from '@/modules/enrollment/router'; // Import routes vừa sửa
-
+import adminPromotionRoutes from '@/modules/promotion/router';
 const NotFoundView = () => import("@/modules/NotFoundView.vue");
 
 // =============================================================================
@@ -64,7 +64,7 @@ const routes: RouteRecordRaw[] = [
       ...lecturerRoutes,
       ...adminRoutes,
       ...superAdminRoutes, // Bạn đang để ở đây thì tôi giữ nguyên (dù bạn có define riêng ở dưới)
-      // ĐÃ XÓA ...enrollmentRoutes Ở ĐÂY để chuyển lên trên
+      ...adminPromotionRoutes,
     ],
   },
 

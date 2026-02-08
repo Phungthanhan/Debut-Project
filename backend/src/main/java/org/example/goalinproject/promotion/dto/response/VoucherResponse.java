@@ -1,5 +1,6 @@
-package org.example.goalinproject.promotion.dto;
+package org.example.goalinproject.promotion.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
 import lombok.Data;
 import java.math.BigDecimal;
@@ -12,6 +13,7 @@ public class VoucherResponse {
     private BigDecimal discountValue;
     private String type; // PERCENT / FIXED
     private BigDecimal minOrderAmount;
+    @JsonProperty("isEligible")
     private boolean isEligible; // Có đủ điều kiện dùng cho đơn này không?
     private String reason; // Tại sao không dùng được
 }

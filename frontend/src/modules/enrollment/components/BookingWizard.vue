@@ -250,9 +250,10 @@ const handlePayment = async () => {
               <div class="relative">
                 <select v-model="selectedVoucherCode" @change="handleVoucherSelect" class="w-full pl-3 pr-10 py-3 border border-gray-300 rounded-xl bg-white text-sm focus:ring-2 focus:ring-primary/20 outline-none appearance-none cursor-pointer" :disabled="store.isCheckingPromo">
                   <option value="">-- Chọn mã giảm giá --</option>
-                  <option v-for="v in myVouchers" :key="v.code" :value="v.code" :disabled="!v.isEligible" class="py-2">
-                    {{ v.code }} - {{ v.description }} {{ !v.isEligible ? `(${v.reason})` : '' }}
-                  </option>
+                 <option v-for="v in myVouchers" :key="v.code" :value="v.code" :disabled="!v.isEligible" class="py-2">
+  {{ v.code }} - {{ v.description }}
+  {{ (!v.isEligible && v.reason) ? `(${v.reason})` : (!v.isEligible ? '(Không đủ điều kiện)' : '') }}
+</option>
                 </select>
                 <div class="absolute right-3 top-3.5 pointer-events-none text-gray-500"><ChevronRight class="w-4 h-4 rotate-90"/></div>
               </div>
