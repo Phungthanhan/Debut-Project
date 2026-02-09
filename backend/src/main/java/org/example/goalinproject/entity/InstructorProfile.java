@@ -28,10 +28,10 @@ public class InstructorProfile {
     @JoinColumn(name = "user_id", unique = true, nullable = false)
     private User user;
 
-    @Column(name = "full_name ")
+    @Column(name = "full_name")
     private String fullName;
 
-    @Column(name = "avatar ")
+    @Column(name = "avatar")
     private String avatar;
 
     @Column(name = "phone")

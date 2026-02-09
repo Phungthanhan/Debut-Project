@@ -219,7 +219,7 @@ onMounted(() => {
                         <div v-for="(ans, idx) in detail.answers" :key="idx" class="border border-slate-100 rounded-xl p-4">
                             <div class="font-medium text-slate-800 mb-4 flex gap-3">
                                 <span class="flex-shrink-0 w-6 h-6 rounded bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold">{{ idx + 1 }}</span>
-                                <span>{{ ans.questionContent }}</span>
+                                <span>{{ ans.questionContent }} {{ console.log(ans) }}</span>
                             </div>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                                 <div class="bg-emerald-50/50 border border-emerald-100 p-3 rounded-lg relative overflow-hidden">

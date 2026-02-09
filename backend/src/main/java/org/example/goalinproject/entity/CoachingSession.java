@@ -1,0 +1,78 @@
+package org.example.goalinproject.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "coaching_sessions")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@EntityListeners(AuditingEntityListener.class) // Tự động cập nhật created_at
+public class CoachingSession {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "title", length = 255)
+    private String title;
+
+    @Column(name = "description", columnDefinition = "TEXT")
+    private String description;
+
+    // --- FOREIGN KEYS (Dạng Long - No Relation Style) ---
+
+    @Column(name = "student_id", nullable = false)
+    private Long studentId; // Học viên
+
+    @Column(name = "instructor_id", nullable = false)
+    private Long instructorId; // Người hướng dẫn (Quan trọng để logic tìm tên GV hoạt động)
+
+    // --- TIME & INFO ---
+
+    @Column(name = "start_time")
+    private LocalDateTime startTime;
+
+    @Column(name = "end_time")
+    private LocalDateTime endTime;
+
+    @Column(name = "meeting_link", length = 255)
+    private String meetingLink;
+
+    @Column(name = "status", length = 255)
+    private String status; // VD: ACTIVE, COMPLETED, CANCELLED
+
+    // --- PAYMENT & AUDIT ---
+
+    @Column(name = "cost")
+    @Builder.Default
+    private Double cost = 0.0; // Dùng Double theo schema (hoặc BigDecimal nếu muốn chuẩn tiền tệ)
+
+    @Column(name = "is_paid")
+    @Builder.Default
+    private Boolean isPaid = false;
+
+    @Column(name = "cancel_reason", columnDefinition = "TEXT")
+    private String cancelReason;
+
+    @Column(name = "created_by", length = 255)
+    private String createdBy; // Lưu User ID hoặc Email người tạo
+
+    @CreatedDate
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+
+    // Entity: CoachingSession
+    @Column(name = "operator_id")
+    private Long operatorId; // Người phụ trách chính
+
+    @Column(name = "operator_status")
+    private String operatorStatus; // PENDING / ACCEPTED / REJECTED
+}

@@ -1,0 +1,35 @@
+package org.example.goalinproject.repository;
+
+import org.example.goalinproject.entity.ClassSchedule;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Repository
+public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Long> {
+
+    @Query("SELECT s FROM ClassSchedule s " +
+            "WHERE s.operatorId = :operatorId " +
+            "AND s.operatorStatus = :status " +
+            "AND s.startTime BETWEEN :startOfDay AND :endOfDay")
+    List<ClassSchedule> findByOperatorAndDate(
+            @Param("operatorId") Long operatorId,
+            @Param("status") String status, // Hoặc Enum nếu bạn dùng Enum
+            @Param("startOfDay") LocalDateTime startOfDay,
+            @Param("endOfDay") LocalDateTime endOfDay
+    );
+
+    // Thêm hàm này vào
+    List<ClassSchedule> findByOperatorIdAndOperatorStatusAndStartTimeBetween(
+            Long operatorId,
+            String operatorStatus,
+            LocalDateTime startOfDay,
+            LocalDateTime endOfDay
+    );
+
+    List<ClassSchedule> findByIsCompletedFalseAndEndTimeBefore(LocalDateTime now);
+}

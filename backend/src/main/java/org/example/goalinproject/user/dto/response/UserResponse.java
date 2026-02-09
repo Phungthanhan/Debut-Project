@@ -16,6 +16,7 @@ public class UserResponse {
     private String fullName;
     private String avatar;
     private String status;
+    private String phone;
     private String discType;
     private Set<String> roles;
 

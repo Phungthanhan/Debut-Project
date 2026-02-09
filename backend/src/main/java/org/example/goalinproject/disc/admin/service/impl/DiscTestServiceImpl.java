@@ -1229,7 +1229,6 @@ public class DiscTestServiceImpl implements DiscTestService {
 
         // 3. Lấy danh sách câu trả lời (Chỉ có ID)
         List<DiscAnswer> answers = discAnswerRepository.findAllByDiscTestAttemptId(attemptId);
-
         // --- BẮT ĐẦU KỸ THUẬT BULK FETCH ---
 
         // B3.1: Gom tất cả questionId cần lấy
@@ -1245,6 +1244,7 @@ public class DiscTestServiceImpl implements DiscTestService {
         Map<Long, DiscQuestion> questionMap = discQuestionRepository.findAllById(questionIds).stream()
                 .collect(Collectors.toMap(DiscQuestion::getId, q -> q));
 
+
         Map<Long, DiscOption> optionMap = discOptionRepository.findAllById(optionIds).stream()
                 .collect(Collectors.toMap(DiscOption::getId, o -> o));
 
@@ -1254,6 +1254,7 @@ public class DiscTestServiceImpl implements DiscTestService {
         List<DiscAnswerResponse> answerResponses = answers.stream()
                 .map(ans -> {
                     DiscQuestion q = questionMap.get(ans.getQuestionId());
+
                     DiscOption most = optionMap.get(ans.getMostOptionId());
                     DiscOption least = optionMap.get(ans.getLeastOptionId());
 

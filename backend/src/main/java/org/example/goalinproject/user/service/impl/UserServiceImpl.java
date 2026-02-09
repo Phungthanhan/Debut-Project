@@ -81,6 +81,7 @@ public class UserServiceImpl implements UserService {
         instructorProfileRepository.findByUserId(user.getId())
                 .ifPresent(profile -> {
                     response.setFullName(profile.getFullName());
+                    response.setPhone(profile.getPhone());
                     response.setAvatar(profile.getAvatar());
                     response.setDiscType(profile.getDiscType());
                 });

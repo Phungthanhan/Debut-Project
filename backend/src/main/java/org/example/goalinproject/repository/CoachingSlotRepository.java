@@ -1,0 +1,36 @@
+package org.example.goalinproject.repository;
+
+import org.example.goalinproject.entity.CoachingSlot;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Repository
+public interface CoachingSlotRepository extends JpaRepository<CoachingSlot, Long> {
+
+    @Query("SELECT s FROM CoachingSlot s " +
+            "WHERE s.operatorId = :operatorId " + // Lưu ý: Entity CoachingSlot phải có field operatorId
+            "AND s.operatorStatus = :status " +
+            "AND s.startTime BETWEEN :startOfDay AND :endOfDay")
+    List<CoachingSlot> findByOperatorAndDate(
+            @Param("operatorId") Long operatorId,
+            @Param("status") String status,
+            @Param("startOfDay") LocalDateTime startOfDay,
+            @Param("endOfDay") LocalDateTime endOfDay
+    );
+
+    List<CoachingSlot> findByOperatorIdAndOperatorStatusAndStartTimeBetween(
+            Long operatorId,
+            String operatorStatus,
+            LocalDateTime startOfDay,
+            LocalDateTime endOfDay
+    );
+
+    List<CoachingSlot> findBySessionId(Long sessionId);
+
+    List<CoachingSlot> findByStatusAndEndTimeBefore(String status, LocalDateTime endTime);
+}

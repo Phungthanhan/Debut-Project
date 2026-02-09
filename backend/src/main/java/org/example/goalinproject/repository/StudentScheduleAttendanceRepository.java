@@ -1,0 +1,18 @@
+package org.example.goalinproject.repository;
+
+import org.example.goalinproject.entity.StudentScheduleAttendance;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface StudentScheduleAttendanceRepository extends JpaRepository<StudentScheduleAttendance, Long> {
+
+    // Lấy danh sách điểm danh của một buổi học
+    List<StudentScheduleAttendance> findByScheduleId(Long scheduleId);
+
+    // Tìm record của 1 học sinh cụ thể trong buổi học (để update)
+    Optional<StudentScheduleAttendance> findByScheduleIdAndStudentId(Long scheduleId, Long studentId);
+}

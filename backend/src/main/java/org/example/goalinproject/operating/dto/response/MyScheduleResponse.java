@@ -1,0 +1,41 @@
+package org.example.goalinproject.operating.dto.response;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty; // <-- Import cái này
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class MyScheduleResponse {
+    private Long id;
+
+    @JsonProperty("type")
+    private String type;
+
+    @JsonProperty("class_name") // Map thành class_name cho Frontend
+    private String className;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    @JsonProperty("start_time") // <-- QUAN TRỌNG: Sửa dòng này
+    private LocalDateTime startTime;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    @JsonProperty("end_time")   // <-- QUAN TRỌNG: Sửa dòng này
+    private LocalDateTime endTime;
+
+    @JsonProperty("teacher_name") // Map thành teacher_name
+    private String teacherName;
+
+    @JsonProperty("operator_status") // Map thành operator_status
+    private String operatorStatus;
+
+    @JsonProperty("schedule_status") // Map thành schedule_status
+    private String scheduleStatus;
+}

@@ -9,6 +9,7 @@ import authRoutes from '@/modules/auth/router'
 import userRoutes from '@/modules/user/router'
 import discManagerRoutes from '@/modules/disc_manager/router' // Đổi tên biến cho rõ nghĩa là quản lý
 import discTestRoutes from '@/modules/disc_test/router'; // Module Client làm bài
+import operatingRoutes from '@/modules/operator/router';
 
 // 3. Define Routes Tổng
 const routes: RouteRecordRaw[] = [
@@ -37,6 +38,10 @@ const routes: RouteRecordRaw[] = [
             
             // Module Quản lý DISC (Admin)
             ...discManagerRoutes, 
+
+            // [MỚI] Module Vận hành (Operator)
+            // Nhúng vào đây để hưởng chung Layout Admin (Sidebar, Header)
+            ...operatingRoutes,
         ]
     },
 

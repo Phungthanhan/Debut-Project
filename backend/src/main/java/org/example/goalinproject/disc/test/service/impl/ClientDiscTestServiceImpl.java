@@ -302,6 +302,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
         for (var reqAns : request.getAnswers()) {
             DiscAnswer entityAns = new DiscAnswer();
             entityAns.setDiscTestAttemptId(attempt.getId());
+            entityAns.setQuestionId(reqAns.getQuestionId());
 
             // Xử lý MOST (Cộng điểm Graph 1)
             if (reqAns.getMostOptionId() != null) {

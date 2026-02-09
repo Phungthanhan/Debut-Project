@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, onUnmounted } from 'vue';
+import { ref, onMounted, computed, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useDiscStore } from '../../stores/disc.store';
 import { Back } from '@element-plus/icons-vue';
@@ -20,19 +20,29 @@ const activeTab = ref('general');
 const templateId = computed(() => route.params.id as string);
 const isCreateMode = computed(() => templateId.value === 'create');
 
-// Lifecycle
-onMounted(async () => {
+const loadData = async () => {
   if (!isCreateMode.value) {
     // Nếu là chế độ Edit -> Load dữ liệu vào Store
     await discStore.fetchTemplateDetail(Number(templateId.value));
   } else {
-    // Nếu là Create -> Reset Store để form trắng
+    // Nếu là Create -> Reset Store
     discStore.resetState();
+  }
+};
+
+onMounted(() => {
+  loadData();
+});
+
+// Lifecycle
+watch(templateId, async (newId, oldId) => {
+  if (newId !== oldId) {
+    await loadData(); // Load lại dữ liệu mới ngay lập tức
   }
 });
 
 onUnmounted(() => {
-  discStore.resetState(); // Dọn dẹp khi thoát
+  discStore.resetState(); 
 });
 
 const goBack = () => router.push('/admin/disc/templates');
