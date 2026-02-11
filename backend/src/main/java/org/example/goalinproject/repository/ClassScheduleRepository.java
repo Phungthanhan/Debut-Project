@@ -32,4 +32,15 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
     );
 
     List<ClassSchedule> findByIsCompletedFalseAndEndTimeBefore(LocalDateTime now);
+
+    @Query("SELECT s FROM ClassSchedule s " +
+            "WHERE s.classId IN (" +
+            "SELECT c.id FROM ClassEntity c WHERE c.instructorId = :instructorId" +
+            ") " +
+            "AND s.startTime BETWEEN :fromTime AND :toTime")
+    List<ClassSchedule> findByInstructorAndDateRange(
+            @Param("instructorId") Long instructorId,
+            @Param("fromTime") LocalDateTime fromTime,
+            @Param("toTime") LocalDateTime toTime
+    );
 }

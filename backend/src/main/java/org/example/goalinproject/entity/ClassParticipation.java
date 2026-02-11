@@ -2,6 +2,7 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.class_preparation.enums.LeadStatus;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
@@ -36,6 +37,13 @@ public class ClassParticipation {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 20)
     private ParticipationStatus status;
+
+    @Column(name = "lead_status")
+    @Enumerated(EnumType.STRING) // Quan trọng: Lưu vào DB dưới dạng chữ ("NEW"), không phải số (0)
+    private LeadStatus leadStatus;
+
+    @Column(name = "registration_data", columnDefinition = "jsonb")
+    private String registrationData;
 
     @Column(name = "change_count")
     @Builder.Default

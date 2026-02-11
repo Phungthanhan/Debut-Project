@@ -1,0 +1,74 @@
+<template>
+  <el-card shadow="never">
+    <template #header>
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-gray-700">Danh sách học viên ({{ students.length }})</h3>
+        <el-input v-model="search" placeholder="Tìm tên..." style="width: 200px" size="small" prefix-icon="Search" />
+      </div>
+    </template>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      <div 
+        v-for="s in filteredStudents" 
+        :key="s.student_id"
+        class="border rounded-lg p-4 hover:shadow-lg transition cursor-pointer bg-white relative group"
+        @click="$emit('select', s.student_id)"
+      >
+        <div v-if="s.is_hot_lead" class="absolute top-2 right-2">
+           <el-tag type="danger" effect="dark" size="small" round>🔥 Hot</el-tag>
+        </div>
+
+        <div class="flex items-center gap-3 mb-3">
+          <el-avatar :size="40" :src="s.avatar" class="bg-blue-100 text-blue-600 font-bold">
+            {{ s.full_name.charAt(0) }}
+          </el-avatar>
+          <div>
+            <div class="font-bold text-gray-800 truncate">{{ s.full_name }}</div>
+            <div class="text-xs text-gray-500 truncate">{{ s.school_name }}</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 text-xs">
+          <el-tag size="small" effect="plain">{{ formatGrade(s.grade) }}</el-tag>
+          <el-tag size="small" :type="getDiscColor(s.disc_type)" effect="light">
+            {{ s.disc_type }}
+          </el-tag>
+        </div>
+      </div>
+    </div>
+    
+    <el-empty v-if="filteredStudents.length === 0" description="Không tìm thấy học viên" />
+  </el-card>
+</template>
+
+<script setup lang="ts">
+import { ref, computed } from 'vue';
+import type { StudentCardResponse } from '../../services/class_preparation.service';
+
+const props = defineProps<{
+  students: StudentCardResponse[]
+}>();
+
+const emit = defineEmits(['select']);
+const search = ref('');
+
+const filteredStudents = computed(() => {
+  if (!search.value) return props.students;
+  return props.students.filter(s => s.full_name.toLowerCase().includes(search.value.toLowerCase()));
+});
+
+const formatGrade = (val: string) => {
+  if (val === 'GRADE_12') return 'Lớp 12';
+  if (val === 'GRADE_11') return 'Lớp 11';
+  if (val === 'UNIVERSITY') return 'Đại học';
+  return val;
+};
+
+const getDiscColor = (type: string) => {
+  if (type.startsWith('D')) return 'danger';
+  if (type.startsWith('I')) return 'warning';
+  if (type.startsWith('S')) return 'success';
+  if (type.startsWith('C')) return 'info';
+  return '';
+};
+</script>

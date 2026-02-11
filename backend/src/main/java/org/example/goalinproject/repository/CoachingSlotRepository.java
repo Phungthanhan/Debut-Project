@@ -33,4 +33,18 @@ public interface CoachingSlotRepository extends JpaRepository<CoachingSlot, Long
     List<CoachingSlot> findBySessionId(Long sessionId);
 
     List<CoachingSlot> findByStatusAndEndTimeBefore(String status, LocalDateTime endTime);
+
+    @Query("SELECT s FROM CoachingSlot s " +
+            "WHERE s.sessionId IN (" +
+            "SELECT cs.id FROM CoachingSession cs WHERE cs.instructorId = :instructorId" +
+            ") " +
+            "AND s.startTime BETWEEN :fromTime AND :toTime " +
+            "AND s.status != 'CANCELLED'")
+    List<CoachingSlot> findByInstructorAndDateRange(
+            @Param("instructorId") Long instructorId,
+            @Param("fromTime") LocalDateTime fromTime,
+            @Param("toTime") LocalDateTime toTime
+    );
+
+
 }

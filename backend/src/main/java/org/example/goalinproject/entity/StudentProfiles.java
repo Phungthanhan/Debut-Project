@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.example.goalinproject.user.enums.StudentStatus;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -37,6 +38,12 @@ public class StudentProfiles {
 
     @Column(name = "latest_disc_date")
     private LocalDateTime latestDiscDate;
+
+    @Column(name = "date_of_birth")
+    private LocalDate dateOfBirth; // [MỚI]
+
+    @Column(name = "school_name")
+    private String schoolName;     // [MỚI]
     // ------------------------------
 
     @Column(name = "created_at", insertable = false, updatable = false)

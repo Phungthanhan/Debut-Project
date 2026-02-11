@@ -23,4 +23,9 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
 
     // Tìm lớp public sắp diễn ra
     Page<ClassEntity> findByStatus(ClassStatus status, Pageable pageable);
+
+    @Query("SELECT c FROM ClassEntity c " +
+            "WHERE c.instructorId = :instructorId " +
+            "AND c.status IN ('CONFIRMED', 'OPEN')")
+    List<ClassEntity> findActiveClassesByInstructor(@Param("instructorId") Long instructorId);
 }

@@ -59,6 +59,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
     private final DiscScoringRuleRepository discScoringRuleRepository;
     private final DiscTestMapper discTestMapper;
     private final TemplateEngine templateEngine;
+    private final StudentProfileRepository studentProfileRepository;
 
     @Override
     public List<DiscTemplateResponse> getAvailableTemplates() {
@@ -446,11 +447,33 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
         attempt.setBasicResult(basicResult);
 
         discTestAttemptRepository.save(attempt);
+        this.updateUserDiscProfile(userId, dominantType);
 
         return SubmitTestResponse.builder()
                 .message("Submitted successfully")
                 .resultId(attempt.getId())
                 .build();
+    }
+
+    private void updateUserDiscProfile(Long userId, String discType) {
+        try {
+            // Tìm profile của user (Giả sử bạn có hàm findByUserId)
+            Optional<StudentProfiles> profileOpt = studentProfileRepository.findByUserId(userId);
+
+            if (profileOpt.isPresent()) {
+                StudentProfiles profile = profileOpt.get();
+                profile.setLatestDiscType(discType);
+                profile.setLatestDiscDate(LocalDateTime.now()); // Cập nhật cả ngày test mới nhất
+                studentProfileRepository.save(profile);
+                log.info("Đã cập nhật DISC Type {} cho User ID {}", discType, userId);
+            } else {
+                // Tùy logic: Nếu chưa có profile thì có thể bỏ qua hoặc tạo mới
+                log.warn("Không tìm thấy StudentProfile cho User ID {}", userId);
+            }
+        } catch (Exception e) {
+            log.error("Lỗi khi cập nhật StudentProfile: {}", e.getMessage());
+            // Không throw exception để tránh rollback việc nộp bài thi
+        }
     }
 
     @Override

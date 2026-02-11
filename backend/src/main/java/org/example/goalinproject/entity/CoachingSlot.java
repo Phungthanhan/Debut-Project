@@ -77,6 +77,9 @@ public class CoachingSlot {
     @Column(name = "recap_status", length = 20)
     private String recapStatus; // "DRAFT" hoặc "SENT"
 
+    @Column(name = "student_mood_rating")
+    private Integer studentMoodRating; // Điểm 1-10
+
     // --- AUDIT ---
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt; // Nên thêm cả created_at nếu chưa có
