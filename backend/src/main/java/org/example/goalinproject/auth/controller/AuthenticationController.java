@@ -11,31 +11,32 @@ import org.example.goalinproject.user.dto.response.UserResponse;
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.user.dto.request.RegisterInstructorRequest;
 import org.example.goalinproject.user.dto.request.RegisterStudentRequest;
+import org.example.goalinproject.user.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/auth")
 @RequiredArgsConstructor
 public class AuthenticationController {
-
+    private final UserService userService;
     private final AuthenticationService authenticationService;
-
     @PostMapping("/social-login")
     public ApiResponse<LoginResponse> socialLogin(@RequestBody SocialLoginRequest request) {
         return ApiResponse.<LoginResponse>builder()
                 .result(authenticationService.loginWithSocial(request))
                 .build();
     }
-    @PostMapping("/login")
-    public ApiResponse<LoginResponse> login(@RequestBody LoginRequest request){
-        var result = authenticationService.authenticate(request);
 
+    @PostMapping("/login")
+    public ApiResponse<LoginResponse> login(@RequestBody LoginRequest request) {
         return ApiResponse.<LoginResponse>builder()
-                .result(result)
+                .result(authenticationService.authenticate(request))
                 .build();
     }
 
@@ -58,13 +59,38 @@ public class AuthenticationController {
 
     @PostMapping("/refresh")
     public ApiResponse<LoginResponse> refresh(@RequestBody RefreshRequest request) {
-        var result = authenticationService.refreshToken(request);
-
         return ApiResponse.<LoginResponse>builder()
                 .code(1000)
-                .result(result)
+                .result(authenticationService.refreshToken(request))
                 .build();
     }
+
+    @PostMapping("/forgot-password")
+    public ApiResponse<Void> forgotPassword(@RequestBody ForgotPasswordRequest request) {
+        authenticationService.forgotPassword(request.getEmail());
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Nếu email tồn tại, hệ thống đã gửi hướng dẫn đặt lại mật khẩu")
+                .build();
+    }
+
+    @PostMapping("/reset-password")
+    public ApiResponse<Void> resetPassword(@RequestBody @Valid ResetPasswordRequest request) {
+        authenticationService.resetPassword(request);
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đặt lại mật khẩu thành công")
+                .build();
+    }
+
+    @GetMapping("/password-policy")
+    public ApiResponse<Map<String, Object>> getPasswordPolicy() {
+        return ApiResponse.<Map<String, Object>>builder()
+                .result(Map.of("minLength", 8, "requireSpecialChar", true, "requireDigit", true))
+                .build();
+    }
+
+    // --- NHÓM API RIÊNG TƯ (CẦN TOKEN) ---
 
     @PostMapping("/logout")
     public ApiResponse<Void> logout(@RequestBody LogoutRequest request) {
@@ -75,28 +101,8 @@ public class AuthenticationController {
                 .build();
     }
 
-    @PostMapping("/forgot-password")
-    public ApiResponse<Void> forgotPassword(@RequestBody ForgotPasswordRequest request) {
-        authenticationService.forgotPassword(request.getEmail());
-
-        return ApiResponse.<Void>builder()
-                .code(1000)
-                .message("Nếu email tồn tại, hệ thống đã gửi hướng dẫn đặt lại mật khẩu")
-                .build();
-    }
-
-    @PostMapping("/reset-password")
-    public ApiResponse<Void> resetPassword(@RequestBody @Valid ResetPasswordRequest request) {
-        authenticationService.resetPassword(request);
-
-        return ApiResponse.<Void>builder()
-                .code(1000)
-                .message("Đặt lại mật khẩu thành công")
-                .build();
-    }
-
     @PostMapping("/change-password")
-    @PreAuthorize("isAuthenticated()") // Bạn có thể thêm dòng này để chắc chắn API này yêu cầu đăng nhập, dù SecurityConfig đang để public cho /auth/**
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<Void> changePassword(
             @CurrentUser User user,
             @RequestBody @Valid ChangePasswordRequest request
@@ -105,6 +111,25 @@ public class AuthenticationController {
         return ApiResponse.<Void>builder()
                 .code(1000)
                 .message("Đổi mật khẩu thành công")
+                .build();
+    }
+
+    @GetMapping("/me/permissions")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<List<String>> getMyPermissions() {
+        return ApiResponse.<List<String>>builder()
+                .code(1000)
+                .result(userService.getMyPermissions())
+                .build();
+    }
+
+    @GetMapping("/me/authorities")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<Object> getMyAuthorities() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        return ApiResponse.builder()
+                .code(1000)
+                .result(authentication.getAuthorities())
                 .build();
     }
 }

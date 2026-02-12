@@ -3,6 +3,8 @@ package org.example.goalinproject.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.goalinproject.user.enums.UserStatus;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -40,9 +42,11 @@ public class User {
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
 
+    @CreationTimestamp
     @Column(name = "created_at", insertable = false, updatable = false) // DB tự sinh
     private LocalDateTime createdAt;
 
+    @UpdateTimestamp
     @Column(name = "updated_at", insertable = false, updatable = false) // DB tự sinh
     private LocalDateTime updatedAt;
 
@@ -54,4 +58,24 @@ public class User {
             inverseJoinColumns = @JoinColumn(name = "role_id")
     )
     private Set<Role> roles = new HashSet<>();
+    @OneToOne(mappedBy = "user", fetch = FetchType.LAZY)
+    private StudentProfiles studentProfile;
+
+    // Liên kết với Instructor Profile (1-1)
+    @OneToOne(mappedBy = "user", fetch = FetchType.LAZY)
+    private InstructorProfile instructorProfile;
+
+    // Helper method để lấy Tên hiển thị (vì bảng users không có full_name)
+    public String getFullName() {
+        if (studentProfile != null) return studentProfile.getFullName();
+        if (instructorProfile != null) return instructorProfile.getFullName();
+        return this.email; // Fallback
+    }
+
+    // Helper method để lấy Avatar
+    public String getAvatar() {
+        if (studentProfile != null) return studentProfile.getAvatar();
+        if (instructorProfile != null) return instructorProfile.getAvatar();
+        return null;
+    }
 }

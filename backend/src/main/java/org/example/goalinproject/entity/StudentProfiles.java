@@ -28,6 +28,9 @@ public class StudentProfiles {
     @Column(name = "phone")
     private String phone;
 
+    @Column(name = "avatar")
+    private String avatar;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status")
     private StudentStatus status;
@@ -51,6 +54,11 @@ public class StudentProfiles {
 
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
+    @Column(name = "latest_disc_type", length = 5)
+    private String latestDiscType; // VD: "D", "DI"
+
+    @Column(name = "latest_disc_date")
+    private LocalDateTime latestDiscDate;
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)

@@ -11,5 +11,9 @@ import java.util.Optional;
 public interface InstructorProfileRepository extends JpaRepository<InstructorProfile, Long> {
     Optional<InstructorProfile> findByUserId(Long userId);
 
+<<<<<<< HEAD
     List<InstructorProfile> findByUserIdIn(Collection<Long> userIds);
+=======
+    Optional<InstructorProfile> findByUser_Email(String email);
+>>>>>>> origin/feature/enrollment
 }

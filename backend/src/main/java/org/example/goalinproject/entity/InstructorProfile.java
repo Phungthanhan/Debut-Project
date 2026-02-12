@@ -3,6 +3,8 @@ package org.example.goalinproject.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.goalinproject.user.enums.TeachingStatus;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -43,7 +45,7 @@ public class InstructorProfile {
     /**
      * Link CV
      */
-    @Column(name = "cv_url")
+    @Column(name = "cv_url", columnDefinition = "TEXT")
     private String cvUrl;
 
     /**
@@ -58,6 +60,8 @@ public class InstructorProfile {
      */
     @Column(name = "internal_rating_score", precision = 10, scale = 2)
     private BigDecimal internalRatingScore;
+    @Column(name = "disc_type", length = 5)
+    private String discType;
 
     /**
      * Có được phân lớp hay không
@@ -73,4 +77,9 @@ public class InstructorProfile {
 
     @Column(name = "updated_at", insertable = false, updatable = false) // DB tự sinh
     private LocalDateTime updatedAt;
+    /**
+     * Certificates của giảng viên
+     */
+    @Column(name = "certificates", columnDefinition = "TEXT")
+    private String certificates;
 }

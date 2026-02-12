@@ -1,0 +1,46 @@
+import type { RouteRecordRaw } from 'vue-router';
+
+// Lazy Load Components
+const ServicePackages = () => import('./pages/ServicePackages.vue');
+const PackageDetail = () => import('./pages/PackageDetailPage.vue');
+const PaymentResult = () => import('./pages/PaymentResult.vue');
+const MyLearning = () => import('./pages/MyLearningPage.vue');
+const CourseDashboard = () => import('./pages/CourseDashboardPage.vue');
+
+export const enrollmentRoutes: RouteRecordRaw[] = [
+  {
+    path: 'packages', // Đường dẫn tương đối (sẽ nối với path cha)
+    name: 'EnrollmentPackages',
+    component: ServicePackages,
+    meta: { title: 'Gói dịch vụ' }
+  },
+  {
+    path: 'packages/:id',
+    name: 'PackageDetail',
+    component: PackageDetail,
+    meta: { title: 'Chi tiết khóa học' }
+  },
+  {
+    path: 'payment-result', 
+    name: 'PaymentResult',
+    component: PaymentResult,
+    meta: { title: 'Kết quả thanh toán' }
+  },
+  {
+    path: 'my-learning',
+    name: 'MyLearning',
+    component: MyLearning,
+    meta: { title: 'Khóa học của tôi' }
+  },
+  {
+    path: 'course/:id',
+    name: 'CourseDashboard',
+    component: CourseDashboard,
+    meta: { title: 'Lớp học trực tuyến' }
+  },
+  // Redirect mặc định nếu vào /enrollment/
+  {
+    path: '',
+    redirect: { name: 'EnrollmentPackages' }
+  }
+];

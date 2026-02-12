@@ -1,5 +1,6 @@
 package org.example.goalinproject.repository;
 
+<<<<<<< HEAD
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.ClassParticipation;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -27,3 +28,13 @@ public interface ClassParticipationRepository extends JpaRepository<ClassPartici
 
 
 }
+=======
+import org.example.goalinproject.entity.ClassParticipation;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface ClassParticipationRepository extends JpaRepository<ClassParticipation, Long> {
+}
+>>>>>>> origin/feature/enrollment

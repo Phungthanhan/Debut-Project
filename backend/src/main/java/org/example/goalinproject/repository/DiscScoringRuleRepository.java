@@ -15,9 +15,13 @@ public interface DiscScoringRuleRepository extends JpaRepository<DiscScoringRule
     List<DiscScoringRule> findAllByDiscTestIdOrderByIdAsc(Long templateId);
 
     List<DiscScoringRule> findAllByDiscTestIdAndIsActiveTrue(Long discTestId);
+<<<<<<< HEAD
 
     @Query("SELECT MAX(r.version) FROM DiscScoringRule r WHERE r.discTest.id = :testId")
     Integer findMaxVersionByTestId(@Param("testId") Long testId);
 
     DiscScoringRule findTopByDiscTestIdAndIsActiveTrue(Long discTestId);
 }
+=======
+}
+>>>>>>> origin/feature/enrollment

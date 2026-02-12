@@ -1,4 +1,5 @@
 package org.example.goalinproject.repository;
+<<<<<<< HEAD
 
 import org.example.goalinproject.entity.ClassSchedule;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -7,10 +8,16 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+=======
+import org.example.goalinproject.entity.ClassSchedule;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+>>>>>>> origin/feature/enrollment
 import java.util.List;
 
 @Repository
 public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Long> {
+<<<<<<< HEAD
 
     @Query("SELECT s FROM ClassSchedule s " +
             "WHERE s.operatorId = :operatorId " +
@@ -44,3 +51,7 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
             @Param("toTime") LocalDateTime toTime
     );
 }
+=======
+    List<ClassSchedule> findByTeachingClassIdOrderByStartTimeAsc(Long classId);
+}
+>>>>>>> origin/feature/enrollment

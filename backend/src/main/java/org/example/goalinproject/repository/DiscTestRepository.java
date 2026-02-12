@@ -97,6 +97,7 @@ public interface DiscTestRepository extends JpaRepository<DiscTest, Long>, JpaSp
             @Param("createdBy") Long createdBy, // <--- THÊM THAM SỐ NÀY
             Pageable pageable
     );
+<<<<<<< HEAD
 
     // Query lấy danh sách bài test hiển thị cho Client (Người dùng cuối)
     @Query("SELECT d FROM DiscTest d WHERE" +
@@ -111,4 +112,6 @@ public interface DiscTestRepository extends JpaRepository<DiscTest, Long>, JpaSp
     Optional<DiscTest> findByShareToken(String shareToken);
 
     List<DiscTest> findAllByAccessLevelAndStatus(AccessLevel accessLevel, DiscTestStatus status);
+=======
+>>>>>>> origin/feature/enrollment
 }
