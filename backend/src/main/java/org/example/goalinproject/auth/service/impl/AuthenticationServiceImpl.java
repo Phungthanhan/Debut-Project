@@ -170,7 +170,11 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 user = userOpt.get();
 
                 // Nếu user đang PENDING hoặc chưa ACTIVE (do được mời), ta kích hoạt luôn
+<<<<<<< HEAD
                 // (Mặc dù logic createOfficeAdmin thường đã set Active, nhưng thêm cho chắc)
+=======
+                // (Mặc dù logic createOfficeAdmin thường đã set ACTIVE, nhưng thêm cho chắc)
+>>>>>>> 9cc0fe5b4fa8522d9758081d4536d866a9249782
                 if (user.getStatus() != UserStatus.ACTIVE) {
                     user.setStatus(UserStatus.ACTIVE);
                     userRepository.save(user);
