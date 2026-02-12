@@ -11,11 +11,14 @@ import java.util.List;
 
 @Repository
 public interface ReferralEventRepository extends JpaRepository<ReferralEvent, Long> {
-    // Lấy danh sách leads của 1 người giới thiệu
+
+    // 🔥 FIX: Đổi tên hàm cho khớp với Entity (referrerId)
     List<ReferralEvent> findByReferrerIdOrderByCreatedAtDesc(Long referrerId);
 
-    // Check xem user A đã từng được user B giới thiệu chưa (tránh spam reward)
+    // 🔥 FIX: Đổi tên hàm cho khớp (referrerId, refereeId)
     boolean existsByReferrerIdAndRefereeId(Long referrerId, Long refereeId);
+
+    // Query JPQL này đã đúng field name, giữ nguyên
     @Query("SELECT COUNT(e) FROM ReferralEvent e WHERE e.referrerId = :referrerId AND e.createdAt >= :startDate AND e.createdAt <= :endDate")
     Long countByReferrerAndDateRange(@Param("referrerId") Long referrerId,
                                      @Param("startDate") LocalDateTime startDate,

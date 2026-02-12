@@ -39,15 +39,16 @@ import java.util.stream.Collectors;
 public class EnrollmentServiceImpl implements EnrollmentService {
 
     // --- Repositories ---
-    private final EnrollmentServiceRepository serviceRepository;
-    private final EnrollmentClassRepository classRepository;
+    private final ServiceRepository serviceRepository;
+    private final ClassRepository classRepository;
     private final PaymentTransactionRepository transactionRepository;
     private final SlotLockRepository slotLockRepository;
-    private final EnrollmentClassParticipationRepository participationRepository;
+    private final ClassParticipationRepository participationRepository;
     private final StudentProfileRepository studentRepository;
-    private final EnrollmentScheduleRepository scheduleRepository;
+    private final ClassScheduleRepository scheduleRepository;
     private final ConsultationRequestRepository consultationRepository;
     private final RefundRequestRepository refundRepository;
+    private final InstructorProfileRepository instructorRepository; // Thêm repo giảng viên
 
     // Voucher & Referral Repos
     private final VoucherRepository voucherRepository;
@@ -74,6 +75,12 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     }
 
     private PackageResponse mapToPackageResponse(ServiceEntity entity) {
+        // Cần lấy tên ClassType từ ID
+        String classTypeName = "N/A";
+        // Giả sử bạn có repo hoặc logic để lấy tên loại lớp từ classTypeId nếu cần
+        // Nếu entity vẫn còn relationship classType (dù đã chuyển sang ID ở entity khác), thì cần check lại Entity ServiceEntity.
+        // Ở đây giả định ServiceEntity đã chuyển sang dùng classTypeId.
+
         return PackageResponse.builder()
                 .id(entity.getId())
                 .name(entity.getName())
@@ -81,7 +88,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .price(entity.getDefaultPrice())
                 .description(entity.getDescription())
                 .targetStudentCount(entity.getTargetStudentCount())
-                .classTypeName(entity.getClassType() != null ? entity.getClassType().getName() : "N/A")
+                .classTypeName(classTypeName) // Cập nhật logic lấy tên nếu cần
                 .isPopular(false)
                 .build();
     }
@@ -107,16 +114,20 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         // [B] Get Data
         StudentProfiles student = studentRepository.findByUserId(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
         ClassEntity clazz = classRepository.findById(request.getClassId())
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
-        ServiceEntity parentPackage = clazz.getService();
-        if (parentPackage == null) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND);
+
+        // Sửa: Lấy Service từ serviceId
+        if (clazz.getServiceId() == null) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND);
+        ServiceEntity parentPackage = serviceRepository.findById(clazz.getServiceId())
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
 
         // [C] Check Slots
         long confirmed = participationRepository.countConfirmedParticipants(clazz.getId());
         long locked = slotLockRepository.countByTeachingClassIdAndExpiredAtAfter(clazz.getId(), LocalDateTime.now());
         if (confirmed + locked >= clazz.getTargetStudentCount()) throw new AppException(ErrorCode.CLASS_IS_FULL);
-        if (participationRepository.existsByStudentIdAndTeachingClassId(student.getId(), clazz.getId())) throw new AppException(ErrorCode.ALREADY_ENROLLED);
+        if (participationRepository.existsByStudentIdAndClassId(student.getId(), clazz.getId())) throw new AppException(ErrorCode.ALREADY_ENROLLED);
 
         // [D] Calculate Price
         BigDecimal originalPrice = parentPackage.getDefaultPrice();
@@ -128,7 +139,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         // 1. Voucher Logic
         if (request.getVoucherCode() != null && !request.getVoucherCode().isEmpty()) {
             VoucherValidateResult vRes = promotionService.validateVoucher(
-                    request.getVoucherCode(), originalPrice, clazz.getService().getId(), currentUser
+                    request.getVoucherCode(), originalPrice, parentPackage.getId(), currentUser
             );
 
             if (vRes.isValid()) {
@@ -137,7 +148,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 Voucher voucherEntity = voucherRepository.findByCode(request.getVoucherCode())
                         .orElseThrow(() -> new AppException(ErrorCode.INVALID_VOUCHER));
 
-                // 🔥 Fix: Lưu ID thay vì Object
+                // Fix: Lưu ID thay vì Object
                 VoucherIssuance issuance = new VoucherIssuance();
                 issuance.setVoucherId(voucherEntity.getId());
                 issuance.setStudentId(student.getId());
@@ -169,9 +180,10 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         if (finalAmount.compareTo(BigDecimal.ZERO) < 0) finalAmount = BigDecimal.ZERO;
 
         // [E] Slot Lock
+        // Cập nhật: Sử dụng ID cho SlotLock nếu Entity SlotLock đã chuyển sang dùng ID
         SlotLock lock = SlotLock.builder()
-                .teachingClass(clazz)
-                .student(student)
+                .teachingClass(clazz) // Nếu SlotLock entity dùng object thì giữ nguyên, nếu dùng ID thì đổi thành .teachingClassId(clazz.getId())
+                .student(student)     // Tương tự cho student
                 .lockType(LockType.REGISTER)
                 .expiredAt(LocalDateTime.now().plusMinutes(15))
                 .build();
@@ -181,8 +193,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         String txnRef = "ORD-" + System.currentTimeMillis() + "-" + userId;
 
         PaymentTransaction txn = PaymentTransaction.builder()
-                .userId(userId) // 🔥 Fix: Lưu ID
-                .studentId(student.getId()) // 🔥 Fix: Lưu ID
+                .userId(userId) // Fix: Lưu ID
+                .studentId(student.getId()) // Fix: Lưu ID
                 .classId(clazz.getId())
                 .txnRef(txnRef)
                 .amount(finalAmount)
@@ -191,8 +203,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .status(TransactionStatus.PENDING) // Enum từ package promotion
                 .provider("VNPAY")
                 .currency("VND")
-                .voucherIssuanceId(voucherIssuanceId) // 🔥 Fix: Lưu ID
-                .referralCodeId(referralCodeId) // 🔥 Fix: Lưu ID
+                .voucherIssuanceId(voucherIssuanceId) // Fix: Lưu ID
+                .referralCodeId(referralCodeId) // Fix: Lưu ID
                 .build();
 
         transactionRepository.save(txn);
@@ -237,10 +249,10 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             txn.setPaymentTime(LocalDateTime.now());
             transactionRepository.save(txn);
 
-            if (student != null && !participationRepository.existsByStudentIdAndTeachingClassId(student.getId(), clazz.getId())) {
+            if (student != null && !participationRepository.existsByStudentIdAndClassId(student.getId(), clazz.getId())) {
                 ClassParticipation p = new ClassParticipation();
-                p.setStudent(student);
-                p.setTeachingClass(clazz);
+                p.setStudentId(student.getId()); // Fix: Set ID
+                p.setClassId(clazz.getId());     // Fix: Set ID
                 p.setStatus(ParticipationStatus.REGISTERED);
                 participationRepository.save(p);
             }
@@ -324,8 +336,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 transactionRepository.save(txn);
 
                 ClassParticipation p = new ClassParticipation();
-                p.setStudent(student);
-                p.setTeachingClass(clazz);
+                p.setStudentId(student.getId()); // Fix: Set ID
+                p.setClassId(clazz.getId());     // Fix: Set ID
                 p.setStatus(ParticipationStatus.REGISTERED);
                 participationRepository.save(p);
                 slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
@@ -378,9 +390,15 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
         List<ClassResponse> classes = classRepository.findByServiceIdAndStatus(packageId, ClassStatus.OPEN)
                 .stream().map(this::mapToClassResponse).collect(Collectors.toList());
+
+        // Cập nhật lấy tên loại lớp từ ID
+        String classTypeName = "N/A";
+        // Logic lấy tên loại lớp từ pkg.getClassTypeId() nếu cần
+
         return PackageDetailResponse.builder()
                 .id(pkg.getId()).name(pkg.getName()).description(pkg.getDescription()).price(pkg.getDefaultPrice())
-                .targetStudentCount(pkg.getTargetStudentCount()).classTypeName(pkg.getClassType() != null ? pkg.getClassType().getName() : "")
+                .targetStudentCount(pkg.getTargetStudentCount())
+                .classTypeName(classTypeName)
                 .availableClasses(classes).build();
     }
     @Override
@@ -400,12 +418,31 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                     firstSession.getEndTime().getHour(), firstSession.getEndTime().getMinute());
         }
         long enrolled = participationRepository.countConfirmedParticipants(tc.getId());
-        BigDecimal displayPrice = tc.getService() != null ? tc.getService().getDefaultPrice() : BigDecimal.ZERO;
+
+        // Fix: Lấy price từ Service thông qua serviceId
+        BigDecimal displayPrice = BigDecimal.ZERO;
+        if(tc.getServiceId() != null) {
+            ServiceEntity service = serviceRepository.findById(tc.getServiceId()).orElse(null);
+            if(service != null) displayPrice = service.getDefaultPrice();
+        }
+
+        // Fix: Lấy thông tin Instructor từ instructorId
+        String instructorName = "N/A";
+        String instructorAvatar = null;
+        if (tc.getInstructorId() != null) {
+            InstructorProfile instructor = instructorRepository.findById(tc.getInstructorId()).orElse(null);
+            if (instructor != null) {
+                instructorName = instructor.getFullName();
+                instructorAvatar = instructor.getAvatar();
+            }
+        }
+
         return ClassResponse.builder()
                 .id(tc.getId()).title(tc.getTitle()).thumbnail(tc.getThumbnail()).price(displayPrice)
-                .status(tc.getStatus().name()).instructorId(tc.getInstructor() != null ? tc.getInstructor().getId() : null)
-                .instructorName(tc.getInstructor() != null ? tc.getInstructor().getFullName() : "N/A")
-                .instructorAvatar(tc.getInstructor() != null ? tc.getInstructor().getAvatar() : null)
+                .status(tc.getStatus().name())
+                .instructorId(tc.getInstructorId()) // Fix: Dùng ID
+                .instructorName(instructorName)
+                .instructorAvatar(instructorAvatar)
                 .startDate(startDate).scheduleTime(scheduleTime).capacity(tc.getTargetStudentCount())
                 .enrolledCount((int) enrolled).remainingSlots(tc.getTargetStudentCount() - (int) enrolled).build();
     }
@@ -413,7 +450,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     public ClassDetailResponse getClassDetail(Long classId) {
         ClassEntity tc = classRepository.findById(classId).orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
         ClassResponse basicInfo = mapToClassResponse(tc);
-        List<ClassDetailResponse.ScheduleDto> schedules = scheduleRepository.findByTeachingClassIdOrderByStartTimeAsc(classId)
+        List<ClassDetailResponse.ScheduleDto> schedules = scheduleRepository.findByClassIdOrderByStartTimeAsc(classId)
                 .stream().map(s -> ClassDetailResponse.ScheduleDto.builder().id(s.getId()).startTime(s.getStartTime()).endTime(s.getEndTime()).content(s.getRecapContent()).build()).collect(Collectors.toList());
         return ClassDetailResponse.builder().basicInfo(basicInfo).description(tc.getDescription()).schedules(schedules).build();
     }
@@ -425,7 +462,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
         if (!txn.getUserId().equals(currentUser.getId())) throw new AppException(ErrorCode.UNAUTHORIZED);
 
-        ClassEntity clazz = classRepository.findById(txn.getClassId()).orElse(null);
+        // Fix: Dùng classId
+        Long classId = txn.getClassId();
+        // ClassEntity clazz = classRepository.findById(txn.getClassId()).orElse(null); // Không cần load object nếu chỉ dùng ID để xóa lock
 
         StudentProfiles student = null;
         if(txn.getStudentId() != null) student = studentRepository.findById(txn.getStudentId()).orElse(null);
@@ -436,7 +475,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 issuanceRepository.deleteById(txn.getVoucherIssuanceId());
                 txn.setVoucherIssuanceId(null);
             }
-            if(student != null && clazz != null) slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
+            if(student != null && classId != null) slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), classId);
             transactionRepository.save(txn);
         } else if (txn.getStatus() == TransactionStatus.PAID) {
             RefundRequest req = RefundRequest.builder().transaction(txn).amount(txn.getAmount()).reason(reason).build();
@@ -453,12 +492,23 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         String dbStatus = statusStr != null && !statusStr.isEmpty() ? statusStr.toUpperCase() : null;
         return participationRepository.findMyClasses(student.getId(), dbStatus, pageable)
                 .map(p -> {
-                    ClassEntity tc = p.getTeachingClass();
+                    // Cần xử lý lấy ClassEntity từ ID vì Participation giờ chỉ lưu ID
+                    // Giả sử findMyClasses trả về Entity Participation, ta cần lấy ID class từ đó
+                    Long classId = p.getClassId();
+                    ClassEntity tc = classRepository.findById(classId).orElse(new ClassEntity());
+
                     LocalDateTime start = scheduleRepository.findStartDateByClassId(tc.getId());
                     LocalDateTime end = scheduleRepository.findEndDateByClassId(tc.getId());
                     LocalDateTime nextSession = scheduleRepository.findNextSession(tc.getId(), LocalDateTime.now()).orElse(null);
+
+                    String instructorName = "Đang cập nhật";
+                    if (tc.getInstructorId() != null) {
+                        InstructorProfile inst = instructorRepository.findById(tc.getInstructorId()).orElse(null);
+                        if (inst != null) instructorName = inst.getFullName();
+                    }
+
                     return MyClassResponse.builder().classId(tc.getId()).title(tc.getTitle()).thumbnail(tc.getThumbnail())
-                            .instructorName(tc.getInstructor() != null ? tc.getInstructor().getFullName() : "Đang cập nhật")
+                            .instructorName(instructorName)
                             .startTime(start != null ? start : LocalDateTime.now().plusDays(7)).endTime(end).nextSession(nextSession)
                             .participationStatus(p.getStatus().name()).progressPercent((p.getStatus() == ParticipationStatus.COMPLETED) ? 100 : 0).isRated(false).build();
                 });

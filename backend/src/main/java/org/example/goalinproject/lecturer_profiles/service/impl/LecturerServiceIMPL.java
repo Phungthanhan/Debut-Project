@@ -8,7 +8,6 @@ import org.example.goalinproject.lecturer_profiles.dto.request.LecturerUpdateReq
 import org.example.goalinproject.lecturer_profiles.dto.response.LecturerProfileResponse;
 import org.example.goalinproject.lecturer_profiles.service.LecturerService;
 import org.example.goalinproject.repository.InstructorProfileRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,9 +20,8 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class LecturerServiceIMPL implements LecturerService {
-    @Autowired
-    private final InstructorProfileRepository instructorProfileRepository;
 
+    private final InstructorProfileRepository instructorProfileRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
@@ -39,8 +37,7 @@ public class LecturerServiceIMPL implements LecturerService {
             try {
                 certList = objectMapper.readValue(
                         profile.getCertificates(),
-                        new TypeReference<List<Map<String, Object>>>() {
-                        }
+                        new TypeReference<List<Map<String, Object>>>() {}
                 );
             } catch (Exception e) {
                 System.err.println("Lỗi parse JSON: " + e.getMessage());
@@ -54,7 +51,8 @@ public class LecturerServiceIMPL implements LecturerService {
                 .phone(profile.getPhone())
                 .cvUrl(profile.getCvUrl())
                 .avatar(profile.getAvatar())
-                .address(profile.getAddress())
+                // 🔥 FIX: Bỏ address vì Entity không còn field này
+                // .address(profile.getAddress())
                 .certificates(certList)
                 .status(profile.getTeachingStatus() != null ? profile.getTeachingStatus().name() : null)
                 .rating(profile.getInternalRatingScore() != null ? profile.getInternalRatingScore() : BigDecimal.ZERO)
@@ -71,15 +69,20 @@ public class LecturerServiceIMPL implements LecturerService {
 
         if (request.getFullName() != null) profile.setFullName(request.getFullName());
         if (request.getPhone() != null) profile.setPhone(request.getPhone());
-        if (request.getAddress() != null) profile.setAddress(request.getAddress());
+
+        // 🔥 FIX: Bỏ address
+        // if (request.getAddress() != null) profile.setAddress(request.getAddress());
+
         if (request.getCvUrl() != null) profile.setCvUrl(request.getCvUrl());
         if (request.getAvatar() != null) profile.setAvatar(request.getAvatar());
+
         if (request.getCertificates() != null) {
             try {
                 String certString = objectMapper.writeValueAsString(request.getCertificates());
                 profile.setCertificates(certString);
             } catch (Exception e) {
                 e.printStackTrace();
+                // Nếu lỗi thì giữ nguyên hoặc set rỗng tùy logic, ở đây set rỗng để an toàn
                 profile.setCertificates("[]");
             }
         }

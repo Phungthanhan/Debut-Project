@@ -1,23 +1,50 @@
 package org.example.goalinproject.repository;
+
 import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.entity.ClassEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Repository
 public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
-    // API 034: Tìm lớp theo Gói và Thời gian
-    @Query("SELECT c FROM ClassEntity c JOIN c.service s " +
-            "WHERE s.id = :packageId " +
-            "AND c.status = 'OPEN' " + // Chỉ lấy lớp đang mở
-            "AND c.createdAt BETWEEN :fromDate AND :toDate")
-    List<ClassEntity> findClassesByPackage(Long packageId, LocalDateTime fromDate, LocalDateTime toDate);
 
-    // Tìm lớp public sắp diễn ra
+    // 1. Tìm lớp theo Gói và Thời gian (Dùng cho API User xem detail gói)
+    @Query("SELECT c FROM ClassEntity c " +
+            "WHERE c.serviceId = :packageId " +
+            "AND c.status = 'OPEN' " +
+            "AND c.createdAt BETWEEN :fromDate AND :toDate")
+    List<ClassEntity> findClassesByPackage(@Param("packageId") Long packageId,
+                                           @Param("fromDate") LocalDateTime fromDate,
+                                           @Param("toDate") LocalDateTime toDate);
+
+    // 2. Tìm lớp public sắp diễn ra (Logic đơn giản)
     Page<ClassEntity> findByStatus(ClassStatus status, Pageable pageable);
+
+    // 3. Tìm theo serviceId (Logic đơn giản)
+    List<ClassEntity> findByServiceIdAndStatus(Long serviceId, ClassStatus status);
+
+    // 4. Tìm kiếm nâng cao (SEARCH - Native Query)
+    // 🔥 MERGED TỪ ENROLLMENT REPO
+    @Query(value = "SELECT * FROM classes c WHERE " +
+            "(:serviceId IS NULL OR c.service_id = :serviceId) AND " +
+            "(:instructorId IS NULL OR c.instructor_id = :instructorId) AND " +
+            "(CAST(:status AS TEXT) IS NULL OR c.status = CAST(:status AS TEXT))",
+            countQuery = "SELECT count(*) FROM classes c WHERE " +
+                    "(:serviceId IS NULL OR c.service_id = :serviceId) AND " +
+                    "(:instructorId IS NULL OR c.instructor_id = :instructorId) AND " +
+                    "(CAST(:status AS TEXT) IS NULL OR c.status = CAST(:status AS TEXT))",
+            nativeQuery = true)
+    Page<ClassEntity> searchClasses(
+            @Param("serviceId") Long serviceId,
+            @Param("instructorId") Long instructorId,
+            @Param("status") String status,
+            Pageable pageable
+    );
 }

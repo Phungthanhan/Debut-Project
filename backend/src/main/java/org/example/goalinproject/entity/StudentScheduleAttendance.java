@@ -2,41 +2,47 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.example.goalinproject.enrollment.enums.CheckInMethod; // 🔥 Import Enum
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
+import org.example.goalinproject.enrollment.enums.CheckInMethod;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "student_schedule_attendances", uniqueConstraints = {
-        @UniqueConstraint(columnNames = {"schedule_id", "student_id"})
-})
+@Table(
+        name = "student_schedule_attendances",
+        uniqueConstraints = {
+                @UniqueConstraint(columnNames = {"schedule_id", "student_id"})
+        }
+)
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@EntityListeners(AuditingEntityListener.class)
 public class StudentScheduleAttendance {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Giữ nguyên ID (không dùng Relation) theo yêu cầu
+    // --- Foreign Keys (No-Relation Style) ---
     @Column(name = "schedule_id", nullable = false)
     private Long scheduleId;
 
     @Column(name = "student_id", nullable = false)
     private Long studentId;
 
+    // --- Thông tin điểm danh ---
     @Column(name = "is_checked_in")
-    private Boolean isCheckedIn;
+    @Builder.Default
+    private Boolean isCheckedIn = false;
 
     @Column(name = "check_in_time")
     private LocalDateTime checkInTime;
 
-    // 🔥 SỬA: Dùng Enum thay vì String
     @Enumerated(EnumType.STRING)
     @Column(name = "check_in_method")
     private CheckInMethod checkInMethod;
@@ -44,11 +50,12 @@ public class StudentScheduleAttendance {
     @Column(name = "note")
     private String note;
 
-    @CreationTimestamp
+    // --- Audit ---
+    @CreatedDate
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @UpdateTimestamp
+    @LastModifiedDate
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 }

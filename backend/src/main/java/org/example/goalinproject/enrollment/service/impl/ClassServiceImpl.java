@@ -6,9 +6,7 @@ import org.example.goalinproject.enrollment.enums.CheckInMethod;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.enrollment.repository.*;
-import org.example.goalinproject.repository.ClassRepository;
-import org.example.goalinproject.repository.StudentProfileRepository;
-import org.example.goalinproject.repository.StudentScheduleAttendanceRepository;
+import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,10 +19,10 @@ public class ClassServiceImpl {
 
     private final ClassRepository classRepository;
     private final StudentProfileRepository studentProfileRepository;
-    private final EnrollmentClassParticipationRepository participationRepo;
+    private final ClassParticipationRepository participationRepo;
 
     // Repo mới thêm
-    private final EnrollmentScheduleRepository scheduleRepository;
+    private final ClassScheduleRepository scheduleRepository;
     private final StudentScheduleAttendanceRepository attendanceRepository;
 
     @Transactional
@@ -37,12 +35,10 @@ public class ClassServiceImpl {
         Long studentId = student.getId();
 
         // 2. Validate Quyền
-        boolean canJoin = participationRepo.existsByClassIdAndStudentIdAndStatusIn(
-                classId, studentId,
+        participationRepo.findByStudentIdAndClassIdAndStatusIn(
+                studentId, classId,
                 List.of(ParticipationStatus.REGISTERED, ParticipationStatus.STUDYING)
-        );
-        if (!canJoin) throw new RuntimeException("Bạn chưa đăng ký lớp học này.");
-
+        ).orElseThrow(() -> new RuntimeException("Bạn chưa đăng ký lớp học này."));
         // 3. Tìm buổi học
         LocalDateTime now = LocalDateTime.now();
         var sessionOpt = scheduleRepository.findRelevantSession(classId, now);

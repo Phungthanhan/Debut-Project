@@ -4,11 +4,13 @@ import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.ClassEntity;
+import org.example.goalinproject.entity.ServiceEntity; // Import thêm
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.promotion.dto.response.ReferralValidateResult;
 import org.example.goalinproject.promotion.dto.response.VoucherValidateResult;
 import org.example.goalinproject.promotion.service.PromotionService;
 import org.example.goalinproject.repository.ClassRepository;
+import org.example.goalinproject.repository.ServiceRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,24 +23,30 @@ public class PromotionController {
 
     private final PromotionService promotionService;
     private final ClassRepository classRepository;
-
+    private final ServiceRepository serviceRepository; // 🔥 FIX: Inject thêm repo này
 
     // --- 1. VALIDATE VOUCHER ---
     @GetMapping("/validate-voucher")
     public ResponseEntity<?> validateVoucher(
             @RequestParam String code,
-            @RequestParam Long classId, // Frontend gửi lên classId
-            @CurrentUser User currentUser // 🔥 [FIX 1] Inject User để check điều kiện "User mới" hoặc "Domain Email"
+            @RequestParam Long classId,
+            @CurrentUser User currentUser
     ) {
         ClassEntity clazz = classRepository.findById(classId)
                 .orElseThrow(() -> new RuntimeException("Lớp học không tồn tại"));
 
         BigDecimal originalPrice = clazz.getPrice() != null ? clazz.getPrice() : BigDecimal.ZERO;
 
-        // 🔥 [FIX 2] Lấy PackageID (Service ID) từ Class để check điều kiện "Áp dụng cho gói nào"
-        Long packageId = (clazz.getService() != null) ? clazz.getService().getId() : null;
+        // 🔥 [FIX QUAN TRỌNG] Lấy PackageID từ serviceId (Long) thay vì getService().getId()
+        Long packageId = null;
+        if (clazz.getServiceId() != null) {
+            // Kiểm tra xem service có tồn tại không (optional, nhưng nên làm để chắc chắn)
+            ServiceEntity service = serviceRepository.findById(clazz.getServiceId()).orElse(null);
+            if (service != null) {
+                packageId = service.getId();
+            }
+        }
 
-        // 🔥 [FIX 3] Gọi hàm với đủ 4 tham số
         VoucherValidateResult result = promotionService.validateVoucher(
                 code,
                 originalPrice,
@@ -82,7 +90,8 @@ public class PromotionController {
                 .result(promotionService.getAvailableVouchers(orderAmount))
                 .build());
     }
-    // API-MỚI: Lấy danh sách voucher của tôi
+
+    // --- 4. LẤY DANH SÁCH VOUCHER CỦA TÔI ---
     @GetMapping("/my-vouchers")
     public ResponseEntity<?> getMyVouchers(@CurrentUser User currentUser) {
         if (currentUser == null) throw new RuntimeException("Vui lòng đăng nhập");

@@ -6,12 +6,13 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "services") // Map đúng tên bảng trong ERD (số 13)
-@Data
+@Table(name = "services")
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ServiceEntity { // Đặt tên Class là ServiceEntity để tránh trùng tên với @Service của Spring
+public class ServiceEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -23,11 +24,11 @@ public class ServiceEntity { // Đặt tên Class là ServiceEntity để tránh
     private String name;
 
     @Column(columnDefinition = "TEXT")
-    private String description; // 🔥 LƯU Ý: Sẽ chứa HTML mô tả quyền lợi
+    private String description;
 
-    @ManyToOne
-    @JoinColumn(name = "class_type_id")
-    private ClassType classType;
+    // 🔥 REFACTOR: Dùng ID thay vì Object
+    @Column(name = "class_type_id")
+    private Long classTypeId;
 
     @Column(name = "default_price")
     private BigDecimal defaultPrice;
@@ -44,8 +45,18 @@ public class ServiceEntity { // Đặt tên Class là ServiceEntity để tránh
     @Column(name = "is_active")
     private Boolean isActive;
 
+    @Column(name = "created_at")
     private LocalDateTime createdAt;
+
+    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-    @PrePersist protected void onCreate() { createdAt = LocalDateTime.now(); }
+    @PrePersist protected void onCreate() {
+        createdAt = LocalDateTime.now();
+        updatedAt = LocalDateTime.now();
+    }
+
+    @PreUpdate protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
 }

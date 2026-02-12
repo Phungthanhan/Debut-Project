@@ -2,9 +2,11 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.example.goalinproject.enrollment.enums.TransactionType;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
+import org.example.goalinproject.promotion.enums.TransactionStatus; // Enum status
+import org.example.goalinproject.enrollment.enums.TransactionType; // Enum type
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -13,20 +15,19 @@ import java.time.LocalDateTime;
 @Table(name = "payment_transactions")
 @Getter
 @Setter
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
+@EntityListeners(AuditingEntityListener.class)
 public class PaymentTransaction {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 🔥 REFACTOR: Chỉ lưu userId (Long)
+    // 🔥 NO-RELATION FIELDS
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    // 🔥 REFACTOR: Chỉ lưu studentId (Long)
     @Column(name = "student_id")
     private Long studentId;
 
@@ -36,6 +37,14 @@ public class PaymentTransaction {
     @Column(name = "disc_test_attempt_id")
     private Long discTestAttemptId;
 
+    // 🔥 PROMOTION FIELDS
+    @Column(name = "voucher_issuance_id")
+    private Long voucherIssuanceId;
+
+    @Column(name = "referral_code_id")
+    private Long referralCodeId;
+
+    // --- PAYMENT INFO ---
     @Column(name = "amount", nullable = false)
     private BigDecimal amount;
 
@@ -43,29 +52,17 @@ public class PaymentTransaction {
     private BigDecimal originalAmount;
 
     @Column(name = "currency")
+    @Builder.Default
     private String currency = "VND";
 
-    // 🔥 REFACTOR: Chỉ lưu ID của VoucherIssuance
-    @Column(name = "voucher_issuance_id")
-    private Long voucherIssuanceId;
-
-    // 🔥 REFACTOR: Chỉ lưu ID của ReferralCode (Bảng referral_codes)
-    // Hoặc lưu mã String code (VD: "KHANG123") tùy logic, nhưng ở đây tôi map theo ID bảng referral_codes
-    @Column(name = "referral_code_id")
-    private Long referralCodeId;
-
-    // Nếu muốn lưu String code trực tiếp để dễ đọc (Denormalization) thì dùng:
-    // @Column(name = "referral_code")
-    // private String referralCode;
-
     @Column(name = "provider")
-    private String provider;
+    private String provider; // VNPAY, MOMO...
 
     @Column(name = "txn_ref", unique = true)
-    private String txnRef;
+    private String txnRef; // Mã đơn hàng phía mình
 
     @Column(name = "transaction_no")
-    private String transactionNo;
+    private String transactionNo; // Mã giao dịch phía VNPAY
 
     @Column(name = "bank_code")
     private String bankCode;
@@ -76,16 +73,17 @@ public class PaymentTransaction {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
-    private org.example.goalinproject.promotion.enums.TransactionStatus status;
+    private TransactionStatus status;
 
     @Column(name = "payment_time")
     private LocalDateTime paymentTime;
 
-    @CreationTimestamp
+    // --- AUDIT ---
+    @CreatedDate
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @UpdateTimestamp
+    @LastModifiedDate
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 }

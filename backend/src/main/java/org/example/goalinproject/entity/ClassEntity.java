@@ -3,39 +3,41 @@ package org.example.goalinproject.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "classes") // Tên bảng trong DB là 'class'
+@Table(name = "classes")
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@EntityListeners(AuditingEntityListener.class)
 public class ClassEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne
-    @JoinColumn(name = "class_type_id")
-    private ClassType classType;
+    // --- REFACTOR: DÙNG ID ---
+    @Column(name = "class_type_id")
+    private Long classTypeId;
 
-    @ManyToOne
-    @JoinColumn(name = "instructor_id")
-    private InstructorProfile instructor;
+    @Column(name = "instructor_id")
+    private Long instructorId;
 
-    @ManyToOne
-    @JoinColumn(name = "service_id")
-    private ServiceEntity service; // Link tới bảng Service
+    @Column(name = "service_id")
+    private Long serviceId;
 
-    // Feedback form ID tạm thời để Long hoặc map Entity nếu có
     @Column(name = "feedback_form_id")
     private Long feedbackFormId;
 
+    // --- INFO ---
     @Enumerated(EnumType.STRING)
-    private ClassStatus status; // DRAFT, OPEN, CONFIRMED, CANCELLED, COMPLETED
+    private ClassStatus status;
 
     private BigDecimal price;
     private String title;
@@ -48,31 +50,28 @@ public class ClassEntity {
     @Column(name = "target_student_count")
     private Integer targetStudentCount;
 
-    // --- CÁC TRƯỜNG MỚI ĐỂ ỔN ĐỊNH HỆ THỐNG (Note lại) ---
-    // Mặc dù ERD không ghi rõ, nhưng để hiện Link Meet cho học viên, ta cần chỗ lưu
-    // Tạm thời tôi map vào description hoặc giả định có bảng schedule chi tiết.
-    // Nhưng tốt nhất nên thêm field này vào DB nếu được.
-    // Nếu không được sửa DB, ta sẽ dùng bảng Class_Schedule.
-
     @Column(name = "registration_deadline")
     private LocalDateTime registrationDeadline;
 
     @Column(name = "requires_payment_before_confirm")
     private Boolean requiresPaymentBeforeConfirm;
 
+    @Column(name = "confirmed_at")
     private LocalDateTime confirmedAt;
 
     @Column(name = "confirmed_by")
-    private Long confirmedBy; // User ID
+    private Long confirmedBy;
 
-    // 🔥 OPTIMISTIC LOCKING (Bổ sung để hệ thống ổn định)
+    // --- OPTIMISTIC LOCKING ---
     @Version
     private Long version;
 
+    // --- AUDIT ---
+    @CreatedDate
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    @LastModifiedDate
+    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
-
-
-
-    @PrePersist protected void onCreate() { createdAt = LocalDateTime.now(); }
 }

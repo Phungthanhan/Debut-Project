@@ -16,13 +16,14 @@ public class ReferralEvent {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 🔥 REFACTOR: Lưu ID thay vì Object
     @Column(name = "referral_code_id")
     private Long referralCodeId;
 
+    // 🔥 QUAN TRỌNG: Tên biến là referrerId (khớp với Repo bên dưới)
     @Column(name = "referrer_user_id")
     private Long referrerId;
 
+    // 🔥 QUAN TRỌNG: Tên biến là refereeId
     @Column(name = "referee_user_id")
     private Long refereeId;
 

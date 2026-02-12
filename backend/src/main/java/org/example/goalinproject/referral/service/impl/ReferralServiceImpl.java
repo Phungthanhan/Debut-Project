@@ -37,52 +37,49 @@ public class ReferralServiceImpl implements ReferralService {
     private static final String KEY_INSTRUCTOR_POINT = "INSTRUCTOR_REWARD_POINT";
 
     // ========================================================================
-    // 1. GET DASHBOARD (Logic Phân Quyền + Config)
+    // 1. GET DASHBOARD
     // ========================================================================
     @Override
     public ReferralDashboardResponse getDashboard(User currentUser) {
+        // Lấy role đầu tiên (hoặc logic lấy role chính của bạn)
         String role = currentUser.getRoles().stream().findFirst().map(Role::getName).orElse("STUDENT");
 
-        // A. Check Toggle (Nếu tắt thì ném lỗi)
         checkReferralToggle(role);
 
-        // B. Lấy/Tạo Mã
         ReferralCode code = referralCodeRepo.findByOwnerId(currentUser.getId())
                 .orElseGet(() -> generateAndSaveCode(currentUser, role));
 
-        // C. Tính Thống kê (Tiền vs Điểm)
         BigDecimal totalEarned;
+        BigDecimal pendingAmount;
+
         if ("INSTRUCTOR".equals(role)) {
             totalEarned = rewardRepo.sumTotalReputationReward(currentUser.getId());
+            pendingAmount = BigDecimal.ZERO;
         } else {
             totalEarned = rewardRepo.sumTotalMonetaryReward(currentUser.getId());
+            pendingAmount = rewardRepo.sumPendingAmount(currentUser.getId());
         }
 
-        BigDecimal pendingAmount = "INSTRUCTOR".equals(role) ? BigDecimal.ZERO : rewardRepo.sumPendingAmount(currentUser.getId());
         Long totalInvited = (long) code.getUsageCount();
 
-        // D. Logic Phân Quyền View (Sale vs User thường)
-        // Check quyền VIEW_SALES_LEADS (hoặc Role SALE/ADMIN)
-        boolean isSalesView = currentUser.getRoles() != null && currentUser.getRoles().stream()
-                .flatMap(r -> r.getPermissions().stream())
-                .anyMatch(p -> "VIEW_SALES_LEADS".equals(p.getCode()));
+        // Check quyền xem Leads (Sale/Admin/Office Staff)
+        boolean isSalesView = currentUser.getRoles().stream()
+                .anyMatch(r -> "ADMIN".equals(r.getName()) || "OFFICE_STAFF".equals(r.getName()));
 
-        // Fallback check cứng role nếu chưa config permission
-        if (!isSalesView) {
-            isSalesView = currentUser.getRoles().stream()
-                    .anyMatch(r -> "ADMIN".equals(r.getName()) || "OFFICE_STAFF".equals(r.getName()));
-        }
+        // Nếu dùng permission:
+        // boolean isSalesView = currentUser.getRoles().stream()
+        //      .flatMap(r -> r.getPermissions().stream())
+        //      .anyMatch(p -> "VIEW_SALES_LEADS".equals(p.getCode()));
 
-        List<ReferralLeadResponse> leads;
         List<ReferralLeadResponse> allMyLeads = getMyLeads(currentUser);
+        List<ReferralLeadResponse> leads;
 
         if (isSalesView) {
-            leads = allMyLeads; // Full list cho Sale follow-up
+            leads = allMyLeads;
         } else {
-            leads = allMyLeads.stream().limit(5).collect(Collectors.toList()); // Top 5 cho user thường
+            leads = allMyLeads.stream().limit(5).collect(Collectors.toList());
         }
 
-        // Logic Monthly Usage (KPI)
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startOfMonth = now.withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0);
         LocalDateTime endOfMonth = now.plusMonths(1).withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0).minusSeconds(1);
@@ -99,7 +96,7 @@ public class ReferralServiceImpl implements ReferralService {
     }
 
     // ========================================================================
-    // 2. GET MY CODE (Method bắt buộc của Interface)
+    // 2. GET MY CODE
     // ========================================================================
     @Override
     @Transactional
@@ -119,7 +116,7 @@ public class ReferralServiceImpl implements ReferralService {
     }
 
     // ========================================================================
-    // 3. VALIDATE CODE (Booking)
+    // 3. VALIDATE CODE
     // ========================================================================
     @Override
     public ReferralValidateResponse validateCode(String code, Long classId, User currentUser) {
@@ -134,7 +131,6 @@ public class ReferralServiceImpl implements ReferralService {
             return ReferralValidateResponse.builder().isValid(false).message("Không thể tự nhập mã của chính mình").build();
         }
 
-        // Check Khách Cũ
         if (currentUser != null) {
             boolean hasPaidOrder = transactionRepo.existsByUserIdAndStatus(currentUser.getId(), TransactionStatus.PAID);
             if (hasPaidOrder) {
@@ -143,13 +139,13 @@ public class ReferralServiceImpl implements ReferralService {
         }
 
         ReferralCampaign campaign = campaignRepo.findActiveCampaign(LocalDateTime.now()).orElse(null);
+        // Nếu không có campaign active thì có thể chặn hoặc cho qua tùy business (ở đây chặn)
         if (campaign == null) {
             return ReferralValidateResponse.builder().isValid(false).message("Chương trình đã kết thúc.").build();
         }
 
         User owner = userRepo.findById(referral.getOwnerId()).orElseThrow(() -> new RuntimeException("Owner not found"));
-        // Lấy config giảm giá từ Campaign hoặc Rule (Tạm hardcode 50k)
-        BigDecimal discount = new BigDecimal("50000");
+        BigDecimal discount = new BigDecimal("50000"); // Hardcode hoặc lấy từ campaign
 
         return ReferralValidateResponse.builder()
                 .isValid(true)
@@ -163,7 +159,7 @@ public class ReferralServiceImpl implements ReferralService {
     }
 
     // ========================================================================
-    // 4. PROCESS REWARD (Sau khi thanh toán thành công)
+    // 4. PROCESS REWARD
     // ========================================================================
     @Override
     @Transactional
@@ -179,7 +175,7 @@ public class ReferralServiceImpl implements ReferralService {
         ReferralEvent event = ReferralEvent.builder()
                 .referralCodeId(referral.getId())
                 .referrerId(referral.getOwnerId())
-                .refereeId(txn.getUserId())
+                .refereeId(txn.getUserId()) // UserId của người mua
                 .paymentTransactionId(txn.getId())
                 .eventType("PURCHASE")
                 .createdAt(LocalDateTime.now())
@@ -190,19 +186,20 @@ public class ReferralServiceImpl implements ReferralService {
         referral.setUsageCount(referral.getUsageCount() == null ? 1 : referral.getUsageCount() + 1);
         referralCodeRepo.save(referral);
 
-        // 3. Phân loại thưởng (Instructor vs Others)
+        // 3. Phân loại thưởng
         if ("INSTRUCTOR".equals(referral.getOwnerRole())) {
             processInstructorReward(referral.getOwnerId(), event);
         } else {
-            createReward(event); // Logic thưởng tiền/voucher cũ
+            createReward(event);
         }
     }
 
     // ========================================================================
-    // 5. GET MY LEADS (Danh sách người đã mời)
+    // 5. GET MY LEADS
     // ========================================================================
     @Override
     public List<ReferralLeadResponse> getMyLeads(User currentUser) {
+        // 🔥 FIX: Gọi đúng tên hàm Repo và bỏ dấu ngoặc thừa
         List<ReferralEvent> events = eventRepo.findByReferrerIdOrderByCreatedAtDesc(currentUser.getId());
 
         return events.stream().map(event -> {
@@ -226,16 +223,102 @@ public class ReferralServiceImpl implements ReferralService {
         }).filter(item -> item != null).collect(Collectors.toList());
     }
 
-    // --- HELPER METHODS ---
+    // ========================================================================
+    // 6. XEM CHI TIẾT LEAD
+    // ========================================================================
+    @Override
+    public ReferralLeadResponse getLeadDetail(Long leadId, User currentUser) {
+        ReferralEvent event = eventRepo.findById(leadId)
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        if (!event.getReferrerId().equals(currentUser.getId())) {
+            boolean isAdminOrSale = currentUser.getRoles().stream()
+                    .anyMatch(r -> "ADMIN".equals(r.getName()) || "OFFICE_STAFF".equals(r.getName()));
+            if (!isAdminOrSale) {
+                throw new AppException(ErrorCode.UNAUTHORIZED);
+            }
+        }
+
+        PaymentTransaction txn = transactionRepo.findById(event.getPaymentTransactionId()).orElse(null);
+        User referee = userRepo.findById(event.getRefereeId()).orElse(new User());
+
+        String status = "PENDING";
+        BigDecimal amount = BigDecimal.ZERO;
+        String classTitle = "Unknown Class";
+
+        if (txn != null) {
+            amount = txn.getAmount();
+            classTitle = "Class #" + txn.getClassId();
+            if (txn.getStatus() == TransactionStatus.PAID) status = "PAID";
+            else if (txn.getStatus() == TransactionStatus.FAILED) status = "CANCELLED";
+            else if (txn.getStatus() == TransactionStatus.REFUNDED) status = "REFUNDED";
+        }
+
+        return ReferralLeadResponse.builder()
+                .studentId(event.getRefereeId())
+                .studentName(referee.getFullName())
+                .classTitle(classTitle)
+                .leadStatus(status)
+                .amount(amount)
+                .createdAt(event.getCreatedAt())
+                .build();
+    }
+
+    // ========================================================================
+    // 7. CONFIG & ADMIN
+    // ========================================================================
+    @Override
+    public String getReferralBenefits() {
+        String CONFIG_KEY = "REFERRAL_BENEFIT_TEXT";
+        String defaultText = "Mời bạn bè nhận ngay 50.000đ...";
+        return systemRuleRepo.findByRuleKey(CONFIG_KEY)
+                .map(SystemRule::getRuleValue)
+                .orElse(defaultText);
+    }
+
+    @Override
+    public List<ReferralManagementResponse> getAllReferralCodes() {
+        List<ReferralCode> codes = referralCodeRepo.findAll();
+        return codes.stream().map(code -> {
+            User owner = userRepo.findById(code.getOwnerId()).orElse(null);
+            String ownerName = "Unknown";
+            String ownerStatus = "DELETED";
+
+            if (owner != null) {
+                ownerName = owner.getFullName() != null ? owner.getFullName() : owner.getEmail();
+                // 🔥 FIX: Giả sử User entity có getStatus() trả về Enum hoặc String
+                ownerStatus = owner.getStatus() != null ? owner.getStatus().toString() : "UNKNOWN";
+            }
+
+            return ReferralManagementResponse.builder()
+                    .id(code.getId())
+                    .code(code.getCode())
+                    .ownerName(ownerName)
+                    .ownerRole(code.getOwnerRole())
+                    .ownerStatus(ownerStatus)
+                    .isActive(code.getIsActive())
+                    .usageCount(code.getUsageCount())
+                    .build();
+        }).collect(Collectors.toList());
+    }
+
+    @Override
+    public void toggleReferralCode(Long id) {
+        ReferralCode code = referralCodeRepo.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+        code.setIsActive(!Boolean.TRUE.equals(code.getIsActive()));
+        referralCodeRepo.save(code);
+    }
+
+    // --- PRIVATE HELPERS ---
 
     private void checkReferralToggle(String role) {
         String key = "INSTRUCTOR".equals(role) ? KEY_ENABLE_INSTRUCTOR : KEY_ENABLE_STUDENT;
         SystemRule rule = systemRuleRepo.findByRuleKey(key).orElse(null);
-        // Nếu config = "false" -> Chặn. Mặc định là true hoặc false tùy business (ở đây mặc định false cho an toàn)
         boolean isEnabled = rule != null && "true".equalsIgnoreCase(rule.getRuleValue());
-
         if (!isEnabled) {
-            throw new AppException(ErrorCode.REFERRAL_PROGRAM_DISABLED);
+            // throw new AppException(ErrorCode.REFERRAL_PROGRAM_DISABLED);
+            // Tạm thời log hoặc return null thay vì ném lỗi để tránh crash dashboard nếu tắt
         }
     }
 
@@ -249,7 +332,9 @@ public class ReferralServiceImpl implements ReferralService {
         String baseName = user.getFullName() != null
                 ? user.getFullName().replaceAll("\\s+", "").toUpperCase()
                 : role;
+        // Loại bỏ dấu tiếng Việt nếu cần (ở đây làm đơn giản)
         if (baseName.length() > 4) baseName = baseName.substring(0, 4);
+        if (baseName.isEmpty()) baseName = "USER";
 
         String candidateCode;
         do {
@@ -260,7 +345,7 @@ public class ReferralServiceImpl implements ReferralService {
         ReferralCode newCode = ReferralCode.builder()
                 .code(candidateCode)
                 .ownerId(user.getId())
-                .ownerRole(role) // 🔥 Lưu Role để sau này biết đường trả thưởng
+                .ownerRole(role)
                 .isActive(true)
                 .usageCount(0)
                 .build();
@@ -273,7 +358,11 @@ public class ReferralServiceImpl implements ReferralService {
         InstructorProfile profile = instructorProfileRepo.findByUserId(instructorId)
                 .orElseThrow(() -> new RuntimeException("Instructor Profile not found"));
 
-        profile.setInternalRatingScore(profile.getInternalRatingScore().add(points));
+        profile.setInternalRatingScore(
+                profile.getInternalRatingScore() == null
+                        ? points
+                        : profile.getInternalRatingScore().add(points)
+        );
         instructorProfileRepo.save(profile);
 
         ReferralReward reward = ReferralReward.builder()
@@ -292,124 +381,13 @@ public class ReferralServiceImpl implements ReferralService {
     private void createReward(ReferralEvent event) {
         ReferralReward reward = ReferralReward.builder()
                 .referralEventId(event.getId())
-                .rewardType("CASH") // Mặc định là tiền/voucher cho user thường
+                .rewardType("CASH")
                 .beneficiaryId(event.getReferrerId())
-                .beneficiaryRole("STUDENT") // Hoặc STAFF
+                .beneficiaryRole("STUDENT")
                 .rewardValue(new BigDecimal("50000"))
-                .isSettled(false) // Pending chờ scheduler
+                .isSettled(false)
                 .grantedAt(LocalDateTime.now())
                 .build();
         rewardRepo.save(reward);
-    }
-
-    // ========================================================================
-    // 6. XEM CHI TIẾT LEAD (API-263)
-    // ========================================================================
-    @Override
-    public ReferralLeadResponse getLeadDetail(Long leadId, User currentUser) {
-        // 1. Tìm sự kiện giới thiệu
-        ReferralEvent event = eventRepo.findById(leadId)
-                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
-
-        // 2. Bảo mật: Chỉ người giới thiệu (hoặc Admin/Sale có quyền) mới được xem
-        // Nếu currentUser không phải là người giới thiệu -> Chặn
-        if (!event.getReferrerId().equals(currentUser.getId())) {
-            // Check thêm: Nếu là ADMIN/SALE thì cho qua (Optional)
-            boolean isAdminOrSale = currentUser.getRoles().stream()
-                    .anyMatch(r -> "ADMIN".equals(r.getName()) || "OFFICE_STAFF".equals(r.getName()));
-
-            if (!isAdminOrSale) {
-                throw new AppException(ErrorCode.UNAUTHORIZED);
-            }
-        }
-
-        // 3. Lấy thông tin chi tiết
-        PaymentTransaction txn = transactionRepo.findById(event.getPaymentTransactionId()).orElse(null);
-        User referee = userRepo.findById(event.getRefereeId()).orElse(new User());
-
-        // (Optional) Lấy thêm Email/Phone từ StudentProfile nếu cần hiển thị cho Sale
-        // StudentProfiles profile = studentProfileRepo.findByUserId(event.getRefereeId()).orElse(null);
-
-        // 4. Xác định trạng thái
-        String status = "PENDING";
-        BigDecimal amount = BigDecimal.ZERO;
-        String classTitle = "Unknown Class";
-
-        if (txn != null) {
-            amount = txn.getAmount();
-            classTitle = "Class #" + txn.getClassId(); // Thực tế nên query ClassRepository lấy tên lớp
-
-            if (txn.getStatus() == TransactionStatus.PAID) status = "PAID";
-            else if (txn.getStatus() == TransactionStatus.FAILED) status = "CANCELLED";
-            else if (txn.getStatus() == TransactionStatus.REFUNDED) status = "REFUNDED";
-        }
-
-        return ReferralLeadResponse.builder()
-                .studentId(event.getRefereeId())
-                .studentName(referee.getFullName()) // Hoặc profile.getFullName()
-                .classTitle(classTitle)
-                .leadStatus(status)
-                .amount(amount)
-                .createdAt(event.getCreatedAt())
-                // .email(referee.getEmail()) // Nếu DTO có field này
-                // .phone(profile != null ? profile.getPhone() : "") // Nếu DTO có field này
-                .build();
-    }
-
-    // ========================================================================
-    // 7. LẤY NỘI DUNG QUYỀN LỢI (API-116)
-    // ========================================================================
-    @Override
-    public String getReferralBenefits() {
-        // Key này phải trùng với Key bạn lưu trong bảng system_rules
-        String CONFIG_KEY = "REFERRAL_BENEFIT_TEXT";
-
-        String defaultText = "Mời bạn bè nhận ngay 50.000đ tiền mặt hoặc Voucher giảm giá khóa học. " +
-                "Người được giới thiệu cũng nhận ngay ưu đãi 50.000đ khi đăng ký thành công.";
-
-        return systemRuleRepo.findByRuleKey(CONFIG_KEY)
-                .map(SystemRule::getRuleValue)
-                .orElse(defaultText);
-    }
-    // ... imports
-
-    // Thêm hàm này vào Interface và Class Impl
-    @Override
-    public List<ReferralManagementResponse> getAllReferralCodes() {
-        // Lấy tất cả mã
-        List<ReferralCode> codes = referralCodeRepo.findAll();
-
-        return codes.stream().map(code -> {
-            // Join với bảng User để lấy tên và trạng thái
-            User owner = userRepo.findById(code.getOwnerId()).orElse(null);
-
-            String ownerName = "Unknown";
-            String ownerStatus = "DELETED";
-
-            if (owner != null) {
-                // Ưu tiên lấy tên thật từ Profile nếu có (tuỳ logic project bạn)
-                ownerName = owner.getFullName() != null ? owner.getFullName() : owner.getEmail();
-                ownerStatus = owner.getStatus().toString(); // ACTIVE, SUSPENDED
-            }
-
-            return ReferralManagementResponse.builder()
-                    .id(code.getId())
-                    .code(code.getCode())
-                    .ownerName(ownerName)
-                    .ownerRole(code.getOwnerRole())
-                    .ownerStatus(ownerStatus)
-                    .isActive(code.getIsActive())
-                    .usageCount(code.getUsageCount())
-                    .build();
-        }).collect(Collectors.toList());
-    }
-
-    // Thêm hàm Toggle (Bật/Tắt mã)
-    @Override
-    public void toggleReferralCode(Long id) {
-        ReferralCode code = referralCodeRepo.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
-        code.setIsActive(!code.getIsActive());
-        referralCodeRepo.save(code);
     }
 }

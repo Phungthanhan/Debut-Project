@@ -5,9 +5,13 @@ import lombok.*;
 import org.example.goalinproject.disc.enums.AccessLevel;
 import org.example.goalinproject.disc.enums.DiscTargetType;
 import org.example.goalinproject.disc.enums.DiscTestStatus;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Entity
 @Table(name = "disc_tests")
@@ -16,8 +20,8 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@EntityListeners(AuditingEntityListener.class)
 public class DiscTest {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -35,7 +39,7 @@ public class DiscTest {
     private DiscTargetType targetType;
 
     @Column(name = "parent_template_id")
-    private Long parentTemplateId;
+    private Long parentTemplateId; // ID tham chiếu
 
     private Integer version;
 
@@ -55,9 +59,25 @@ public class DiscTest {
     @Column(name = "share_token")
     private String shareToken;
 
-    @Column(name = "created_at", insertable = false, updatable = false) // DB tự sinh
+    @Column(name = "published_at")
+    private LocalDateTime publishedAt;
+
+    // Audit
+    @CreatedDate
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", insertable = false, updatable = false) // DB tự sinh
+    @LastModifiedDate
+    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(name = "created_by", updatable = false)
+    private Long createdBy;
+
+    @Column(name = "updated_by")
+    private Long updatedBy;
+
+    // List câu hỏi vẫn giữ quan hệ OneToMany để tiện query
+    @OneToMany(mappedBy = "discTest", fetch = FetchType.LAZY)
+    private List<DiscQuestion> questions;
 }
