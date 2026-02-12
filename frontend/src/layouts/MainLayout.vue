@@ -17,7 +17,9 @@ import {
   DataAnalysis, // <--- [MỚI] Icon cho DISC
   Document,      // <--- [MỚI] Icon cho Bài thi
   Trophy,
-  CircleCheck         // <--- [MỚI] Icon cho Kết quả
+  CircleCheck,
+  Clock,
+  Calendar         // <--- [MỚI] Icon cho Kết quả
 } from '@element-plus/icons-vue';
 
 // --- Init ---
@@ -97,6 +99,18 @@ const handleLogout = async () => {
           <el-menu-item index="/admin/disc/queue">
              <el-icon><CircleCheck /></el-icon>
              <span>Kết quả chi tiết</span>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <el-sub-menu index="/class-preparation">
+          <template #title>
+            <el-icon><Calendar /></el-icon>
+            <span>Quản lý lịch training</span>
+          </template>
+          
+          <el-menu-item index="/class-preparation/schedule">
+            <el-icon><Clock /></el-icon>
+            <span>Lịch training của tôi</span>
           </el-menu-item>
         </el-sub-menu>
 

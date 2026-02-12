@@ -3,7 +3,7 @@ import type { RouteRecordRaw } from 'vue-router';
 const classPrepRoutes: RouteRecordRaw[] = [
     {
         // [MỚI] Trang Lịch dạy (Màn hình 0)
-        path: 'schedule', // URL: /class-preparation/schedule
+        path: '/class-preparation/schedule', // URL: /class-preparation/schedule
         name: 'TeachingSchedule',
         component: () => import('./pages/TeachingSchedulePage.vue'),
         meta: { 
