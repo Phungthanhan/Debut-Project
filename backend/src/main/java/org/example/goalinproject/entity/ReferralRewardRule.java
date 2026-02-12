@@ -16,21 +16,21 @@ public class ReferralRewardRule {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "campaign_id")
-    private ReferralCampaign campaign;
+    // 🔥 REFACTOR
+    @Column(name = "campaign_id")
+    private Long campaignId;
 
     @Column(name = "beneficiary_type")
-    private String beneficiaryType; // referrer (người GT), referee (người đc GT)
+    private String beneficiaryType;
 
     @Column(name = "reward_type")
-    private String rewardType; // cash, voucher, point
+    private String rewardType;
 
     @Column(name = "reward_value")
     private BigDecimal rewardValue;
 
     @Column(name = "condition_json", columnDefinition = "TEXT")
-    private String conditionJson; // Điều kiện kích hoạt
+    private String conditionJson;
 
     @Column(name = "is_active")
     private Boolean isActive;

@@ -1,20 +1,20 @@
 package org.example.goalinproject.system_governance.service.impl;
 
 import lombok.RequiredArgsConstructor;
-
-
-// 🔥 IMPORT MỚI CHO OTP (Đảm bảo đường dẫn đúng với project của bạn)
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.disc.enums.VerificationChannel;
 import org.example.goalinproject.entity.*;
+import org.example.goalinproject.repository.ReferralCampaignRepository;
+import org.example.goalinproject.repository.ReferralCodeRepository;
+import org.example.goalinproject.repository.ReferralRewardRuleRepository;
 import org.example.goalinproject.repository.UserRepository;
 import org.example.goalinproject.common.response.ResponseObject;
-import org.example.goalinproject.system_governance.model.request.*;
-import org.example.goalinproject.system_governance.model.response.AdminUserResponse;
-import org.example.goalinproject.system_governance.model.response.PermissionGroupResponse;
-import org.example.goalinproject.system_governance.model.response.RoleResponse;
+import org.example.goalinproject.system_governance.dto.request.*;
+import org.example.goalinproject.system_governance.dto.response.AdminUserResponse;
+import org.example.goalinproject.system_governance.dto.response.PermissionGroupResponse;
+import org.example.goalinproject.system_governance.dto.response.RoleResponse;
 import org.example.goalinproject.system_governance.repository.*;
 import org.example.goalinproject.system_governance.service.AuditLogService;
 import org.example.goalinproject.system_governance.service.SuperAdminService;
@@ -44,12 +44,11 @@ public class SuperAdminServiceImpl implements SuperAdminService {
     private final UserRepository userRepository;
     private final AuditLogService auditLogService;
     private final SAUserInvitationRepository invitationRepository;
-    private final SAReferralCampaignRepository campaignRepository;
-    private final SAReferralRewardRuleRepository ruleRepository;
-    private final SAReferralCodeRepository referralCodeRepository;
+    private final ReferralCampaignRepository campaignRepository;
+    private final ReferralRewardRuleRepository ruleRepository;
+    private final ReferralCodeRepository referralCodeRepository;
     private final SAUserRepository SAdminRepository;
 
-    // 🔥 INJECT THÊM 2 REPOSITORY/SERVICE MỚI
     private final VerificationCodeRepository verificationCodeRepository;
     private final EmailService emailService;
 
@@ -148,11 +147,12 @@ public class SuperAdminServiceImpl implements SuperAdminService {
         }
 
         UserInvitation invitation = new UserInvitation();
-//        invitation.setEmail(request.getEmail());
-//        invitation.setToken(UUID.randomUUID().toString());
-//        invitation.setRoleIds(request.getRoleIds());
-//        invitation.setExpiresAt(LocalDateTime.now().plusDays(2));
-//        invitation.setStatus("PENDING");
+        invitation.setEmail(request.getEmail());
+        invitation.setInviteToken(UUID.randomUUID().toString());
+        // Fix: Lưu roleIds (cần entity hỗ trợ hoặc lưu json) - Ở đây demo giả định entity UserInvitation có field roleIds
+        // invitation.setRoleIds(request.getRoleIds());
+        invitation.setExpiresAt(LocalDateTime.now().plusDays(2));
+        invitation.setStatus("PENDING");
         invitationRepository.save(invitation);
 
         auditLogService.logAction("INVITE_ADMIN", "UserInvitation", invitation.getId(), null, request.getEmail());
@@ -336,21 +336,34 @@ public class SuperAdminServiceImpl implements SuperAdminService {
     @Override
     public ResponseObject<?> getTopReferrers(int limit, String period) {
         Pageable pageable = PageRequest.of(0, limit);
-        List<ReferralCode> topCodes = referralCodeRepository.findTopReferrers(pageable);
 
-        List<Map<String, Object>> response = topCodes.stream().map(code -> {
+        // Bước 1: Lấy danh sách ID của top code
+        List<Long> topCodeIds = referralCodeRepository.findTopReferrerIds(pageable);
+
+        // Bước 2: Query lấy thông tin chi tiết (N+1 query nhẹ, chấp nhận được với limit nhỏ)
+        // Hoặc dùng findAllByIds nếu muốn tối ưu hơn.
+        List<Map<String, Object>> response = topCodeIds.stream().map(codeId -> {
+            ReferralCode code = referralCodeRepository.findById(codeId).orElse(null);
+            if (code == null) return null;
+
             Map<String, Object> map = new HashMap<>();
+
+            // Lấy email owner (từ ID)
             String fullName = "Unknown";
-            if (code.getOwner() != null) {
-                fullName = code.getOwner().getEmail();
+            if (code.getOwnerId() != null) {
+                User owner = userRepository.findById(code.getOwnerId()).orElse(null);
+                if (owner != null) fullName = owner.getEmail();
             }
             map.put("fullName", fullName);
-            Long totalReferred = referralCodeRepository.countTransactionsByCode(code.getId());
+
+            Long totalReferred = referralCodeRepository.countTransactionsByCode(codeId);
             map.put("totalReferred", totalReferred);
-            BigDecimal totalCommission = referralCodeRepository.sumCommissionByCode(code.getId());
+
+            BigDecimal totalCommission = referralCodeRepository.sumCommissionByCode(codeId);
             map.put("totalCommission", totalCommission);
+
             return map;
-        }).collect(Collectors.toList());
+        }).filter(Objects::nonNull).collect(Collectors.toList());
 
         return new ResponseObject<>(response, HttpStatus.OK, "Success");
     }
@@ -377,26 +390,22 @@ public class SuperAdminServiceImpl implements SuperAdminService {
     // 🔥 CÁC HÀM MỚI CHO OTP & TOGGLE FEATURE (ĐÃ IMPLEMENT)
     // ========================================================
 
-
     @Override
     @Transactional
     public void sendOtpToEmail(String email) {
-        // 1. Sinh mã ngẫu nhiên
         String otp = String.valueOf(new Random().nextInt(900000) + 100000);
 
-        // 2. Lưu vào DB theo cấu trúc MỚI
         VerificationCode vc = VerificationCode.builder()
-                .identifier(email)              // Lưu email vào cột identifier
-                .channel(VerificationChannel.EMAIL) // Đánh dấu là kênh EMAIL
+                .identifier(email)
+                .channel(VerificationChannel.EMAIL)
                 .code(otp)
-                .isUsed(false)                  // Mặc định chưa dùng
-                .attemptCount(0)                // Mặc định sai 0 lần
+                .isUsed(false)
+                .attemptCount(0)
                 .expiryTime(LocalDateTime.now().plusMinutes(5))
                 .build();
 
         verificationCodeRepository.save(vc);
 
-        // 3. Gửi Email (Giữ nguyên logic cũ)
         String subject = "[Goalin System] Xác nhận thay đổi hệ thống";
         String htmlBody = "<h3>Mã xác nhận (OTP) của bạn là: <span style='color:red'>" + otp + "</span></h3>"
                 + "<p>Mã này có hiệu lực trong 5 phút.</p>";
@@ -407,22 +416,13 @@ public class SuperAdminServiceImpl implements SuperAdminService {
     @Override
     @Transactional
     public void toggleFeatureFlag(String key, boolean isEnabled, String otp, String email) {
-        // 1. CHECK OTP (Logic Mới)
-        // Tìm mã khớp Email, khớp Code, Kênh Email, Chưa dùng, Còn hạn
-        // Trong SuperAdminServiceImpl.java
         VerificationCode validCode = verificationCodeRepository.findValidCode(
-                email,
-                otp,
-                VerificationChannel.EMAIL,
-                LocalDateTime.now()
+                email, otp, VerificationChannel.EMAIL, LocalDateTime.now()
         ).orElseThrow(() -> new AppException(ErrorCode.INVALID_OTP));
 
-        // 2. ĐÁNH DẤU ĐÃ DÙNG (Thay vì xóa)
-        // Logic mới: Cập nhật is_used = true để không dùng lại được nữa
         validCode.setIsUsed(true);
         verificationCodeRepository.save(validCode);
 
-        // 3. Toggle Feature Flag (Giữ nguyên)
         FeatureFlag feature = featureFlagRepository.findByFeatureKey(key)
                 .orElseThrow(() -> new RuntimeException("Feature Flag not found: " + key));
 
@@ -430,7 +430,6 @@ public class SuperAdminServiceImpl implements SuperAdminService {
         feature.setIsEnabled(isEnabled);
         featureFlagRepository.save(feature);
 
-        // 4. Audit Log (Giữ nguyên)
         auditLogService.logAction("TOGGLE_FEATURE", "FeatureFlag", feature.getId(), oldVal, isEnabled);
     }
 }

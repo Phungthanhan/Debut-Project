@@ -6,7 +6,7 @@ import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.User;
-import org.example.goalinproject.system_governance.model.request.*;
+import org.example.goalinproject.system_governance.dto.request.*;
 import org.example.goalinproject.system_governance.service.SuperAdminService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

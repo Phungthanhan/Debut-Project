@@ -16,20 +16,17 @@ public class VoucherIssuance {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Quan hệ N-1: Một lần cấp thuộc về 1 Voucher cụ thể
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "voucher_id")
-    private Voucher voucher;
+    // 🔥 REFACTOR: Thay Voucher object bằng voucherId
+    @Column(name = "voucher_id", nullable = false)
+    private Long voucherId;
 
-    // Quan hệ N-1: Một lần cấp thuộc về 1 Học viên
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "student_id")
-    private StudentProfiles student;
+    // 🔥 REFACTOR: Thay StudentProfiles object bằng studentId
+    @Column(name = "student_id", nullable = false)
+    private Long studentId;
 
     @Column(name = "issued_reason")
     private String issuedReason;
 
-    // Thời điểm sử dụng (Nếu null nghĩa là chưa dùng)
     @Column(name = "used_at")
     private LocalDateTime usedAt;
 

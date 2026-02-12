@@ -22,73 +22,64 @@ public class PaymentTransaction {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 🔥 QUAN TRỌNG: Link tới User (Tài khoản login) thay vì StudentProfile
-    // Lý do: Để check lịch sử mua hàng ngay cả khi chưa cập nhật Profile
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    // 🔥 REFACTOR: Chỉ lưu userId (Long)
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
 
-    // 🔥 OPTIONAL: Vẫn giữ link tới Student để tiện query cho module LMS (nếu có)
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "student_id")
-    private StudentProfiles student;
-
-    // --- CÁC LOẠI SẢN PHẨM (POLYMORPHIC) ---
-    // Giao dịch này trả tiền cho cái gì? (Chỉ 1 trong các cái này được not null)
+    // 🔥 REFACTOR: Chỉ lưu studentId (Long)
+    @Column(name = "student_id")
+    private Long studentId;
 
     @Column(name = "class_id")
-    private Long classId; // Lưu ID lớp nếu mua lớp
+    private Long classId;
 
     @Column(name = "disc_test_attempt_id")
-    private Long discTestAttemptId; // Lưu ID bài test nếu mua bài test
-
-    // --- THÔNG TIN TIỀN TỆ ---
+    private Long discTestAttemptId;
 
     @Column(name = "amount", nullable = false)
-    private BigDecimal amount; // 🔥 Số tiền thực tế user phải trả (Final Amount)
+    private BigDecimal amount;
 
     @Column(name = "original_amount")
-    private BigDecimal originalAmount; // Giá gốc trước khi giảm (để hiện report: "Đã tiết kiệm được bao nhiêu")
+    private BigDecimal originalAmount;
 
     @Column(name = "currency")
     private String currency = "VND";
 
-    // --- THÔNG TIN KHUYẾN MÃI ---
+    // 🔥 REFACTOR: Chỉ lưu ID của VoucherIssuance
+    @Column(name = "voucher_issuance_id")
+    private Long voucherIssuanceId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "voucher_issuance_id")
-    private VoucherIssuance voucherIssuance; // Voucher đã dùng
+    // 🔥 REFACTOR: Chỉ lưu ID của ReferralCode (Bảng referral_codes)
+    // Hoặc lưu mã String code (VD: "KHANG123") tùy logic, nhưng ở đây tôi map theo ID bảng referral_codes
+    @Column(name = "referral_code_id")
+    private Long referralCodeId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "referral_code_id")
-    private ReferralCode referralCode; // Mã giới thiệu đã dùng
-
-    // --- CỔNG THANH TOÁN (VNPAY/MOMO) ---
+    // Nếu muốn lưu String code trực tiếp để dễ đọc (Denormalization) thì dùng:
+    // @Column(name = "referral_code")
+    // private String referralCode;
 
     @Column(name = "provider")
-    private String provider; // VNPAY, MOMO, BANK_TRANSFER
+    private String provider;
 
     @Column(name = "txn_ref", unique = true)
-    private String txnRef; // Mã đơn hàng nội bộ gửi sang VNPAY (VD: ORD_170238123)
+    private String txnRef;
 
     @Column(name = "transaction_no")
-    private String transactionNo; // Mã giao dịch phía VNPAY trả về (VD: 12345678)
+    private String transactionNo;
 
     @Column(name = "bank_code")
-    private String bankCode; // Ngân hàng thanh toán (VD: NCB, VCB)
-
-    // --- TRẠNG THÁI ---
+    private String bankCode;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "transaction_type", nullable = false)
-    private TransactionType transactionType; // CLASS, DISC, WORKSHOP...
+    private TransactionType transactionType;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
-    private org.example.goalinproject.promotion.enums.TransactionStatus status; // PENDING, PAID, FAILED...
+    private org.example.goalinproject.promotion.enums.TransactionStatus status;
 
     @Column(name = "payment_time")
-    private LocalDateTime paymentTime; // Thời gian thanh toán thành công
+    private LocalDateTime paymentTime;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

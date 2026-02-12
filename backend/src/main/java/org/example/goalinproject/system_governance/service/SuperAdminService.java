@@ -2,7 +2,7 @@ package org.example.goalinproject.system_governance.service;
 
 
 import org.example.goalinproject.common.response.ResponseObject;
-import org.example.goalinproject.system_governance.model.request.*;
+import org.example.goalinproject.system_governance.dto.request.*;
 
 import java.util.List;
 

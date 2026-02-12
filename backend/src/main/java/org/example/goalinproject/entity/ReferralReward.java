@@ -17,29 +17,22 @@ public class ReferralReward {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // SỬA: Đổi thành ManyToOne vì 1 Event có thể tạo ra 2 Reward (cho Referrer và Referee)
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "referral_event_id")
-    private ReferralEvent referralEvent;
+    // 🔥 REFACTOR: Lưu ID thay vì Object
+    @Column(name = "referral_event_id")
+    private Long referralEventId;
 
     @Column(name = "reward_type")
-    private String rewardType; // 'cash', 'voucher', 'point'
+    private String rewardType;
 
-    // THÊM: Liên kết với bảng voucher_issuances (nếu reward_type là 'voucher')
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "voucher_issuance_id")
-    private VoucherIssuance voucherIssuance;
+    @Column(name = "voucher_issuance_id")
+    private Long voucherIssuanceId;
 
-    // THÊM: Thời điểm được cấp thưởng (Thay thế cho created_at)
     @Column(name = "granted_at")
     private LocalDateTime grantedAt;
 
-    // THÊM: Người nhận thưởng (beneficiary_user_id)
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "beneficiary_user_id")
-    private User beneficiary;
+    @Column(name = "beneficiary_user_id")
+    private Long beneficiaryId;
 
-    // THÊM: Vai trò người nhận lúc đó (referrer/referee)
     @Column(name = "beneficiary_role")
     private String beneficiaryRole;
 
@@ -49,9 +42,6 @@ public class ReferralReward {
     @Column(name = "is_settled")
     private Boolean isSettled;
 
-    // THÊM: Thời điểm thanh toán/quy đổi xong (với tiền mặt)
     @Column(name = "settled_at")
     private LocalDateTime settledAt;
-
-    // LƯU Ý: Đã xóa field 'createdAt' vì trong DB không có cột này.
 }

@@ -55,6 +55,7 @@ public enum ErrorCode {
     ACCESS_DENIED(1008, "Access denied", HttpStatus.FORBIDDEN),
     INVALID_REQUEST(1002, "Invalid request parameters", HttpStatus.BAD_REQUEST),
     TOO_MANY_REQUESTS(1029, "Bạn thao tác quá nhanh, vui lòng thử lại sau 3 giây.", HttpStatus.TOO_MANY_REQUESTS),
+    REFERRAL_PROGRAM_DISABLED(1090, "Chương trình giới thiệu hiện đang tạm khóa.", HttpStatus.FORBIDDEN),
     ;
 
     private final int code;

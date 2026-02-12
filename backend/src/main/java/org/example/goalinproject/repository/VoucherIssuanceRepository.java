@@ -10,24 +10,29 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface VoucherIssuanceRepository extends JpaRepository<VoucherIssuance, Long> {
 
-    // Tìm lịch sử sử dụng của 1 voucher
+    // 🔥 SỬA: Thay findByVoucherId (nếu trước đây Spring Data tự generate từ object)
+    // thành tìm theo field voucherId trực tiếp.
     Page<VoucherIssuance> findByVoucherId(Long voucherId, Pageable pageable);
 
-    // Đếm số lần đã dùng
+    // 🔥 SỬA: Thay countByVoucherId
     long countByVoucherId(Long voucherId);
 
-    // Check xem user đã được cấp voucher này chưa (tránh cấp trùng thủ công)
+    // 🔥 SỬA: Thay existsByVoucherIdAndStudentId
     boolean existsByVoucherIdAndStudentId(Long voucherId, Long studentId);
+
     @Query("SELECT vi FROM VoucherIssuance vi WHERE vi.usedAt IS NULL AND vi.createdAt < :timeout")
     List<VoucherIssuance> findAbandonedIssuances(@Param("timeout") LocalDateTime timeout);
 
-    // 🔥 [MỚI] Check xem user đã DÙNG THẬT chưa (Chỉ tính những lần usedAt != null)
-    @Query("SELECT COUNT(vi) FROM VoucherIssuance vi WHERE vi.voucher.id = :voucherId AND vi.student.id = :studentId AND vi.usedAt IS NOT NULL")
+    // 🔥 FIX LỖI CHÍNH TẠI ĐÂY:
+    // Cũ: vi.voucher.id -> Mới: vi.voucherId
+    // Cũ: vi.student.id -> Mới: vi.studentId
+    @Query("SELECT COUNT(vi) FROM VoucherIssuance vi WHERE vi.voucherId = :voucherId AND vi.studentId = :studentId AND vi.usedAt IS NOT NULL")
     long countUsedByUser(@Param("voucherId") Long voucherId, @Param("studentId") Long studentId);
+
+    // 🔥 SỬA: Tìm theo studentId
     List<VoucherIssuance> findByStudentId(Long studentId);
 }

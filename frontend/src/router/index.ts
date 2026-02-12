@@ -1,54 +1,76 @@
-import {
-  createRouter,
-  createWebHistory,
-  type RouteRecordRaw,
-} from "vue-router";
+import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 
-// 1. IMPORT LAYOUTS
+// 1. LAYOUTS
 import MainLayout from "@/layouts/MainLayout.vue";
-import UserLayout from "@/layouts/UserLayout.vue"; // Layout mới cho người dùng
-const AdminLayout = () => import("@/layouts/AdminLayout.vue"); 
+import UserLayout from "@/layouts/UserLayout.vue"; 
+import InternalLayout from "@/layouts/InternalLayout.vue"; // Layout CRM mới
+const AdminLayout = () => import("@/layouts/AdminLayout.vue"); // Layout Super Admin
+const NotFoundView = () => import("@/modules/NotFoundView.vue");
 
-// 2. IMPORT ROUTES CON
+// 2. MODULE ROUTES
 import authRoutes from "@/modules/auth/router";
 import userRoutes from "@/modules/user/router";
 import lecturerRoutes from "@/modules/lecturer_profiles/router";
 import adminRoutes from "@/modules/user_management/router";
 import superAdminRoutes from '@/modules/system_governance/router';
-import { enrollmentRoutes } from '@/modules/enrollment/router'; // Import routes vừa sửa
+import { enrollmentRoutes } from '@/modules/enrollment/router'; 
 import adminPromotionRoutes from '@/modules/promotion/router';
-const NotFoundView = () => import("@/modules/NotFoundView.vue");
 
-// =============================================================================
+// Import Referral Routes
+import { userReferralRoutes, internalReferralRoutes } from '@/modules/referral/router';
+
 // 3. DEFINE ROUTES
-// =============================================================================
 const routes: RouteRecordRaw[] = [
-  // --- A. Nhóm Auth (Giữ nguyên) ---
+  
+  // --- A. AUTH (Login/Register) - Ưu tiên cao nhất ---
   ...authRoutes,
-
   {
     path: "/invite/accept",
     name: "invite-accept",
     component: () => import("@/modules/user_management/pages/AcceptInvitation.vue"),
-    meta: { title: "Kích hoạt tài khoản", requiresAuth: false },
+    meta: { title: "Kích hoạt tài khoản" },
   },
 
-  // --- B. USER PORTAL (KHU VỰC NGƯỜI DÙNG) ---
-  // Định nghĩa một nhánh riêng dùng UserLayout
-  // Tất cả đường dẫn bắt đầu bằng /enrollment sẽ đi qua Layout này
+  // --- B. SUPER ADMIN (Ưu tiên tiếp theo) ---
+  {
+    path: '/super-admin',
+    component: AdminLayout,
+    meta: { requiresAuth: true, roles: ['SUPER_ADMIN'] },
+    children: [
+      ...superAdminRoutes
+    ]
+  },
+
+  // --- C. INTERNAL PORTAL (CRM Mới - Staff/Admin/Instructor) ---
+  {
+    path: "/portal",
+    component: InternalLayout,
+    meta: { requiresAuth: true, roles: ['ADMIN', 'OFFICE_STAFF', 'INSTRUCTOR'] }, 
+    children: [
+      {
+        path: "dashboard",
+        name: "PortalDashboard",
+        // Nếu chưa có file StaffDashboard, hãy tạo file trống hoặc comment dòng này
+        component: () => import("@/modules/dashboard/pages/StaffDashboard.vue"),
+      },
+      ...internalReferralRoutes 
+    ]
+  },
+
+  // --- D. USER PORTAL (Học sinh) ---
   {
     path: "/enrollment",
     component: UserLayout,
     meta: { requiresAuth: true },
     children: [
-      // Nhúng toàn bộ routes của enrollment vào đây
-      ...enrollmentRoutes
+      ...enrollmentRoutes,
+      ...userReferralRoutes // /enrollment/referral
     ]
   },
 
-  // --- C. INTERNAL SYSTEM (MainLayout cũ) ---
-  // Tôi giữ nguyên cấu trúc này của bạn, CHỈ BỎ enrollmentRoutes ra khỏi đây
+  // --- E. MAIN SYSTEM (Hệ thống cũ - Dashboard chung) ---
+  // Route "/" rất "tham lam", nó dễ nuốt chửng các route khác nên phải để gần cuối
   {
     path: "/",
     component: MainLayout,
@@ -63,25 +85,12 @@ const routes: RouteRecordRaw[] = [
       ...userRoutes,
       ...lecturerRoutes,
       ...adminRoutes,
-      ...superAdminRoutes, // Bạn đang để ở đây thì tôi giữ nguyên (dù bạn có define riêng ở dưới)
+      // ...superAdminRoutes, // ⚠️ BỎ DÒNG NÀY (Vì đã khai báo ở mục B rồi, tránh trùng lặp)
       ...adminPromotionRoutes,
     ],
   },
 
-  // --- D. Super Admin Layout (Giữ nguyên) ---
-  {
-    path: '/super-admin',
-    component: AdminLayout,
-    meta: { 
-      requiresAuth: true, 
-      roles: ['SUPER_ADMIN'] 
-    },
-    children: [
-      ...superAdminRoutes
-    ],
-  },
-
-  // --- E. Catch All (404) ---
+  // --- F. 404 NOT FOUND (BẮT BUỘC PHẢI Ở CUỐI CÙNG) ---
   {
     path: "/:pathMatch(.*)*",
     name: "not-found",
@@ -90,9 +99,7 @@ const routes: RouteRecordRaw[] = [
   },
 ];
 
-// =============================================================================
-// 4. CREATE ROUTER
-// =============================================================================
+// 4. SETUP ROUTER
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
@@ -101,16 +108,16 @@ const router = createRouter({
   },
 });
 
-// Guards (Giữ nguyên logic của bạn)
+// 5. GUARDS (Check quyền)
 router.beforeEach(async (to, from, next) => {
-  document.title = (to.meta.title as string) + " - GoalIn" || "GoalIn Education";
+  document.title = (to.meta.title as string ? `${to.meta.title} - GoalIn` : "GoalIn Education");
   const authStore = useAuthStore();
 
+  // Check Session
   if (authStore.accessToken && !authStore.user) {
     try {
       await authStore.fetchUserProfile();
     } catch (error) {
-      console.error("Token không hợp lệ hoặc hết hạn");
       await authStore.logout();
       return next({ name: "login" });
     }
@@ -119,19 +126,22 @@ router.beforeEach(async (to, from, next) => {
   const isAuthenticated = authStore.isAuthenticated;
   const userRoles = authStore.user?.roles || [];
 
+  // Logic Redirect
   if (to.meta.requiresAuth && !isAuthenticated) {
     next({ name: "login" });
   } else if (to.path.startsWith("/auth") && isAuthenticated) {
     next({ name: "dashboard" });
-  } else if (to.meta.role) {
+  } else if (to.meta.roles) {
+    // Check Role mảng (portal, super-admin)
+    const requiredRoles = to.meta.roles as string[];
     if (userRoles.includes("SUPER_ADMIN")) {
       next();
       return;
     }
-    const requiredRole = to.meta.role as string;
-    if (!userRoles.includes(requiredRole)) {
+    const hasRole = requiredRoles.some(role => userRoles.includes(role));
+    if (!hasRole) {
       alert("Bạn không có quyền truy cập trang này!");
-      next({ name: "dashboard" });
+      next({ name: "dashboard" }); // Quay về trang chủ nếu không có quyền
     } else {
       next();
     }

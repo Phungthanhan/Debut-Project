@@ -14,4 +14,7 @@ public interface PromotionService {
     List<VoucherResponse> getAvailableVouchers(BigDecimal orderAmount);
     List<VoucherResponse> getMyVouchers(Long userId);
 
+
+
+
 }
