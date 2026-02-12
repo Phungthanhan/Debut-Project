@@ -1,0 +1,153 @@
+package org.example.goalinproject.system_governance.service.impl;
+
+import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.exception.AppException;
+import org.example.goalinproject.common.exception.ErrorCode;
+import org.example.goalinproject.common.response.ResponseObject;
+import org.example.goalinproject.entity.*;
+import org.example.goalinproject.repository.*;
+import org.example.goalinproject.system_governance.dto.request.*;
+import org.example.goalinproject.system_governance.dto.response.*;
+import org.example.goalinproject.system_governance.service.AuditLogService;
+import org.example.goalinproject.system_governance.service.ReferralGovernanceService;
+import org.example.goalinproject.utils.Helper;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class ReferralGovernanceServiceImpl implements ReferralGovernanceService {
+
+    private final ReferralCodeRepository referralCodeRepository;
+    private final ReferralCampaignRepository campaignRepository;
+    private final ReferralRewardRuleRepository ruleRepository;
+    private final UserRepository userRepository;
+    private final AuditLogService auditLogService;
+
+    @Override
+    public ResponseObject<?> getReferralCodes(String search, Boolean isActive, int page, int limit) {
+        Pageable pageable = Helper.createPageable(page, limit, "id", "desc");
+        Page<ReferralCode> codes = referralCodeRepository.search(search, isActive, pageable);
+
+        // Map sang DTO nếu cần thiết để lấy tên Owner
+        // Code này giả định repository đã trả về entity ReferralCode
+        return new ResponseObject<>(codes, HttpStatus.OK, "Success");
+    }
+
+    @Override
+    @Transactional
+    public ResponseObject<?> toggleReferralCode(Long id) {
+        ReferralCode code = referralCodeRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+        code.setIsActive(!Boolean.TRUE.equals(code.getIsActive()));
+        referralCodeRepository.save(code);
+
+        auditLogService.logAction("TOGGLE_REF_CODE", "ReferralCode", id, !code.getIsActive(), code.getIsActive());
+        return new ResponseObject<>(null, HttpStatus.OK, "Toggled");
+    }
+
+    @Override
+    public ResponseObject<?> getCampaigns(Boolean isActive, int page, int limit) {
+        Pageable pageable = Helper.createPageable(page, limit, "id", "desc");
+        return new ResponseObject<>(campaignRepository.findAllByFilters(isActive, pageable), HttpStatus.OK, "Success");
+    }
+
+    @Override
+    @Transactional
+    public ResponseObject<?> createCampaign(CampaignRequest request) {
+        ReferralCampaign c = new ReferralCampaign();
+        c.setName(request.getName());
+        c.setDescription(request.getDescription());
+        c.setIsActive(request.getIsActive());
+        // Parse String to LocalDateTime (Giả sử frontend gửi ISO string)
+        if(request.getStartAt() != null) c.setStartAt(LocalDateTime.parse(request.getStartAt()));
+        if(request.getEndAt() != null) c.setEndAt(LocalDateTime.parse(request.getEndAt()));
+
+        campaignRepository.save(c);
+        auditLogService.logAction("CREATE_CAMPAIGN", "ReferralCampaign", c.getId(), null, c.getName());
+        return new ResponseObject<>(c, HttpStatus.CREATED, "Created");
+    }
+
+    @Override
+    @Transactional
+    public ResponseObject<?> updateCampaign(Long id, CampaignRequest request) {
+        ReferralCampaign c = campaignRepository.findById(id).orElseThrow(() -> new RuntimeException("Not found"));
+        c.setName(request.getName());
+        c.setDescription(request.getDescription());
+        c.setIsActive(request.getIsActive());
+        if(request.getStartAt() != null) c.setStartAt(LocalDateTime.parse(request.getStartAt()));
+        if(request.getEndAt() != null) c.setEndAt(LocalDateTime.parse(request.getEndAt()));
+
+        campaignRepository.save(c);
+        return new ResponseObject<>(c, HttpStatus.OK, "Updated");
+    }
+
+    @Override
+    @Transactional
+    public ResponseObject<?> deleteCampaign(Long id) {
+        campaignRepository.deleteById(id);
+        auditLogService.logAction("DELETE_CAMPAIGN", "ReferralCampaign", id, "Exist", "Deleted");
+        return new ResponseObject<>(null, HttpStatus.OK, "Deleted");
+    }
+
+    @Override
+    public ResponseObject<?> getRewardRules(Long campaignId) {
+        return new ResponseObject<>(ruleRepository.findByCampaignId(campaignId), HttpStatus.OK, "Success");
+    }
+
+    @Override
+    @Transactional
+    public ResponseObject<?> updateRewardRule(Long id, RewardRuleRequest request) {
+        // Implement update rule logic
+        return new ResponseObject<>(null, HttpStatus.OK, "Coming soon");
+    }
+
+    // --- REPORTS ---
+
+    @Override
+    public ResponseObject<?> getRevenueSummary(String from, String to, String groupBy) {
+        BigDecimal revenue = referralCodeRepository.calculateTotalRevenue();
+        BigDecimal commission = referralCodeRepository.calculateTotalCommission();
+        Map<String, Object> res = Map.of("revenue", revenue, "commission", commission);
+        return new ResponseObject<>(res, HttpStatus.OK, "Success");
+    }
+
+    @Override
+    public ResponseObject<?> getTopReferrers(int limit, String period) {
+        Pageable pageable = PageRequest.of(0, limit);
+        List<Long> topIds = referralCodeRepository.findTopReferrerIds(pageable);
+
+        List<Map<String, Object>> result = topIds.stream().map(id -> {
+            ReferralCode rc = referralCodeRepository.findById(id).orElse(null);
+            if(rc == null) return null;
+
+            Map<String, Object> map = new HashMap<>();
+            map.put("code", rc.getCode());
+            map.put("totalTransactions", referralCodeRepository.countTransactionsByCode(rc.getId())); // Dùng ID ref code
+            map.put("commission", referralCodeRepository.sumCommissionByCode(rc.getId()));
+            return map;
+        }).filter(Objects::nonNull).collect(Collectors.toList());
+
+        return new ResponseObject<>(result, HttpStatus.OK, "Success");
+    }
+
+    @Override
+    public ResponseObject<?> getConversionRate(String from, String to) {
+        Long clicks = referralCodeRepository.countTotalEvents();
+        Long orders = referralCodeRepository.countSuccessfulReferrals();
+        double rate = clicks > 0 ? (double) orders / clicks * 100 : 0;
+
+        return new ResponseObject<>(Map.of("clicks", clicks, "orders", orders, "rate", rate), HttpStatus.OK, "Success");
+    }
+}
