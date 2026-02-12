@@ -14,7 +14,10 @@ public class UserResponse {
     private Long id;
     private String email;
     private String fullName;
+    private String avatar;
     private String status;
+    private String phone;
+    private String discType;
     private Set<String> roles;
 
     private String authProvider; // "GOOGLE" or "LOCAL"

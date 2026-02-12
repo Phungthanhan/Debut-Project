@@ -21,6 +21,7 @@ public class DiscTestResponse {
     private AccessLevel accessLevel;
     private BigDecimal price;
     private Integer version;
+    private String createdBy;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

@@ -21,6 +21,7 @@ import java.util.List;
 @Builder
 @EntityListeners(AuditingEntityListener.class)
 public class ClassSchedule {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

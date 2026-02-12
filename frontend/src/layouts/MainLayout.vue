@@ -16,7 +16,10 @@ import {
   House,
   DataAnalysis, // <--- [MỚI] Icon cho DISC
   Document,      // <--- [MỚI] Icon cho Bài thi
-  Trophy         // <--- [MỚI] Icon cho Kết quả
+  Trophy,
+  CircleCheck,
+  Clock,
+  Calendar         // <--- [MỚI] Icon cho Kết quả
 } from '@element-plus/icons-vue';
 
 // --- Init ---
@@ -89,9 +92,25 @@ const handleLogout = async () => {
             <span>Danh sách Đề thi</span>
           </el-menu-item>
 
-          <el-menu-item index="/admin/disc/attempts">
+          <el-menu-item index="/admin/disc/results">
              <el-icon><Trophy /></el-icon>
              <span>Kết quả thi</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/disc/queue">
+             <el-icon><CircleCheck /></el-icon>
+             <span>Kết quả chi tiết</span>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <el-sub-menu index="/class-preparation">
+          <template #title>
+            <el-icon><Calendar /></el-icon>
+            <span>Quản lý lịch training</span>
+          </template>
+          
+          <el-menu-item index="/class-preparation/schedule">
+            <el-icon><Clock /></el-icon>
+            <span>Lịch training của tôi</span>
           </el-menu-item>
         </el-sub-menu>
 
@@ -177,10 +196,10 @@ const handleLogout = async () => {
 
       <el-main class="bg-[#f0f2f5] dark:bg-[#141414] p-5 overflow-x-hidden">
         <router-view v-slot="{ Component }">
-          <transition name="fade-transform" mode="out-in">
-            <component :is="Component" />
-          </transition>
-        </router-view>
+  <transition name="fade-transform" mode="out-in">
+    <component :is="Component" />
+  </transition>
+</router-view>
       </el-main>
     </el-container>
   </el-container>

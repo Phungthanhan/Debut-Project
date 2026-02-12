@@ -2,17 +2,23 @@ package org.example.goalinproject.disc.admin.service.impl;
 
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.common.AuditlogService;
 import org.example.goalinproject.disc.admin.dto.request.*;
 import org.example.goalinproject.disc.admin.dto.response.*;
 import org.example.goalinproject.disc.admin.service.DiscTestService;
-import org.example.goalinproject.disc.enums.DiscAttemptStatus;
+import org.example.goalinproject.disc.enums.*;
+import org.example.goalinproject.disc.test.dto.projection.DiscReportProjection;
+import org.example.goalinproject.disc.test.dto.response.DiscReportListResponse;
+import org.example.goalinproject.disc.test.dto.response.DiscTemplateResponse;
+import org.example.goalinproject.disc.test.mapper.DiscTestMapper;
+import org.example.goalinproject.disc.test.service.ClientDiscTestService;
+import org.example.goalinproject.disc.test.service.DiscAiGenerationService;
 import org.example.goalinproject.entity.*;
-import org.example.goalinproject.disc.enums.AccessLevel;
-import org.example.goalinproject.disc.enums.DiscQuestionStatus;
-import org.example.goalinproject.disc.enums.DiscTestStatus;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.repository.*;
+import org.example.goalinproject.user.enums.UserStatus;
 import org.example.goalinproject.user.service.UserService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -23,15 +29,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.cache.annotation.Cacheable;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class DiscTestServiceImpl implements DiscTestService {
@@ -44,10 +56,16 @@ public class DiscTestServiceImpl implements DiscTestService {
     private final DiscTestAttemptRepository discTestAttemptRepository;
     private final DiscAnswerRepository discAnswerRepository;
     private final UserService userService;
+    private final AuditlogService auditlogService;
+    private final DiscResultRepository discResultRepository;
+    private final DiscAiGenerationService discAiGenerationService;
+    private final DiscDetailedReportRepository detailedReportRepository;
+    private final ClientDiscTestService clientDiscTestService;
+    private final DiscTestMapper discTestMapper;
 
     @Override
     @Transactional
-    public DiscTest createTemplate(CreateDiscTestRequest request) {
+    public DiscTest createTemplate(Long currentUserId,CreateDiscTestRequest request) {
         // 1. Kiểm tra trùng Code
         if (discTestRepository.existsByCode(request.getCode())) {
             throw new AppException(ErrorCode.DISC_TEST_EXISTED);
@@ -74,65 +92,115 @@ public class DiscTestServiceImpl implements DiscTestService {
                 .version(request.getVersion() != null ? request.getVersion() : 1)
                 .status(DiscTestStatus.draft)
                 .isActive(true)
+                .createdBy(currentUserId)           // Lưu người tạo
+                .updatedBy(currentUserId)           // Người tạo cũng là người sửa lần đầu
+                .createdAt(LocalDateTime.now())     // Thời gian tạo
+                .updatedAt(LocalDateTime.now())
                 .build();
 
-        return discTestRepository.save(discTest);
+        DiscTest savedTest = discTestRepository.save(discTest);
+        auditlogService.logAction(null, "CREATE_DISC_TEMPLATE", "DiscTest", savedTest.getId(), null, savedTest);
+
+        return savedTest;
     }
 
     @Override
     @Transactional
-    public DiscTest updateTemplate(Long templateId, UpdateDiscTestRequest request) {
+    public DiscTest updateTemplate(Long currentUserId,Long templateId, UpdateDiscTestRequest request) {
         DiscTest discTest = discTestRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
+        User currentUser = userService.findById(currentUserId);
+        if (discTest.getCreatedBy() != null && !discTest.getCreatedBy().equals(currentUserId) && currentUser.getRoles().stream().noneMatch(r -> r.getName().equals("ADMIN") || r.getName().equals("OFFICE_ADMIN"))) {
+
+            throw new AppException(ErrorCode.DISC_ACTION_NOT_ALLOWED);
+        }
+
+        String oldTitle = discTest.getTitle();
         discTest.setTitle(request.getTitle());
         discTest.setDescription(request.getDescription());
         discTest.setTargetType(request.getTargetType());
+        discTest.setUpdatedBy(currentUserId);
+        discTest.setUpdatedAt(LocalDateTime.now());
 
-        return discTestRepository.save(discTest);
+        DiscTest updatedTest = discTestRepository.save(discTest);
+
+        // 🔥 GHI LOG
+        // Lưu ý: oldVal mình để string đơn giản, hoặc bạn có thể tạo map
+        Map<String, Object> oldVal = Map.of("title", oldTitle);
+        auditlogService.logAction(null, "UPDATE_DISC_TEMPLATE", "DiscTest", updatedTest.getId(), oldVal, updatedTest);
+
+        return updatedTest;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> cloneTemplate(Long templateId) {
-        // ... (Giữ nguyên logic clone cũ của bạn, nó đã ổn)
+// Đổi tên tham số thành 'requestNewCode' để tránh nhầm lẫn với biến nội bộ
+    public Map<String, Object> cloneTemplate(Long currentUserId, Long templateId, String requestNewCode) {
+
+        // 1. Tìm bài test gốc
         DiscTest oldTest = discTestRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
-        int newVersion = (oldTest.getVersion() == null ? 0 : oldTest.getVersion()) + 1;
-        String newCode = oldTest.getCode() + "-v" + newVersion;
+        String finalCode;
 
+        // 2. XỬ LÝ LOGIC MÃ CODE (QUAN TRỌNG)
+        if (requestNewCode != null && !requestNewCode.isBlank()) {
+            // --- TRƯỜNG HỢP A: User đã nhập mã mới từ Frontend (Lần thử lại) ---
+            if (discTestRepository.existsByCode(requestNewCode)) {
+                // Nếu mã nhập tay vẫn trùng -> Báo lỗi tiếp
+                throw new AppException(ErrorCode.DISC_CODE_EXISTED);
+            }
+            finalCode = requestNewCode;
+        } else {
+            // --- TRƯỜNG HỢP B: Tự động sinh mã (Lần gọi đầu tiên) ---
+            int nextVersion = (oldTest.getVersion() == null ? 0 : oldTest.getVersion()) + 1;
+
+            // Logic sinh mã cũ của bạn
+            finalCode = oldTest.getCode() + "-v" + nextVersion;
+
+            // KIỂM TRA TRÙNG: Nếu mã tự sinh đã tồn tại trong DB
+            if (discTestRepository.existsByCode(finalCode)) {
+                // Ném lỗi này để Frontend hiện Popup nhập mã
+                throw new AppException(ErrorCode.DISC_CODE_EXISTED);
+            }
+        }
+
+        // 3. Tạo đối tượng mới
         DiscTest newTest = DiscTest.builder()
-                .code(newCode)
-                .title(oldTest.getTitle() + " (Copy v" + newVersion + ")")
+                .code(finalCode) // Dùng mã đã chốt ở trên
+                .title(oldTest.getTitle() + " (Copy)") // Tên nên thêm chữ Copy
                 .description(oldTest.getDescription())
                 .targetType(oldTest.getTargetType())
                 .accessLevel(oldTest.getAccessLevel())
                 .price(oldTest.getPrice())
-                .version(newVersion)
+                .version(1) // Reset version về 1 (Vì đây là một bài test định danh mới)
                 .parentTemplateId(oldTest.getId())
-                .status(DiscTestStatus.draft)
+                .status(DiscTestStatus.draft) // Luôn để Draft khi mới clone
+                .createdBy(currentUserId)           // Lưu người tạo
+                .updatedBy(currentUserId)           // Người tạo cũng là người sửa lần đầu
+                .createdAt(LocalDateTime.now())     // Thời gian tạo
+                .updatedAt(LocalDateTime.now())
                 .isActive(true)
                 .build();
 
         newTest = discTestRepository.save(newTest);
 
-        // ... (Phần clone Question/Option/Rule giữ nguyên như code cũ) ...
-        // Để tiết kiệm không gian tôi ẩn bớt phần này vì bạn đã làm đúng
+        // 4. Clone Question/Rule (Giữ nguyên logic của bạn)
         this.cloneQuestionsAndRules(oldTest, newTest);
 
+        // 5. Trả về kết quả
         Map<String, Object> result = new HashMap<>();
         result.put("oldTemplateId", oldTest.getId());
         result.put("newTemplateId", newTest.getId());
-        result.put("version", newVersion);
-        result.put("newCode", newCode);
+        result.put("newCode", finalCode);
 
         return result;
     }
 
     // Hàm tách ra để code gọn hơn (Optional)
     private void cloneQuestionsAndRules(DiscTest oldTest, DiscTest newTest) {
-        List<DiscQuestion> oldQuestions = discQuestionRepository.findAllByDiscTestIdOrderByOrderIndexAsc(oldTest.getId());
+        List<DiscQuestion> oldQuestions = discQuestionRepository.findAllByDiscTestIdOrderByIdAsc(oldTest.getId());
         for (DiscQuestion oldQ : oldQuestions) {
             if (oldQ.getStatus() == DiscQuestionStatus.disabled) continue;
             DiscQuestion newQ = DiscQuestion.builder()
@@ -159,7 +227,7 @@ public class DiscTestServiceImpl implements DiscTestService {
             }
         }
 
-        List<DiscScoringRule> oldRules = discScoringRuleRepository.findAllByDiscTestId(oldTest.getId());
+        List<DiscScoringRule> oldRules = discScoringRuleRepository.findAllByDiscTestIdOrderByIdAsc(oldTest.getId());
         for (DiscScoringRule oldRule : oldRules) {
             DiscScoringRule newRule = DiscScoringRule.builder()
                     .discTest(newTest)
@@ -177,39 +245,90 @@ public class DiscTestServiceImpl implements DiscTestService {
         DiscTest currentTest = discTestRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
-        currentTest.setStatus(newStatus);
-        currentTest.setIsActive(true);
 
         // Nếu status mới là Published, chạy logic check trùng
         if (newStatus == DiscTestStatus.published) {
-            enforceUniqueness(currentTest);
+            throw new AppException(ErrorCode.DISC_ACTION_NOT_ALLOWED);
         }
 
+        DiscTestStatus oldStatus = currentTest.getStatus();
+        currentTest.setStatus(newStatus);
+        currentTest.setIsActive(true);
+
+
         discTestRepository.save(currentTest);
+        auditlogService.logAction(null, "UPDATE_DISC_STATUS", "DiscTest", templateId, oldStatus, newStatus);
     }
 
     @Override
-    public Page<DiscTestResponse> getTemplates(int page, int limit, DiscTestStatus status, String keyword, AccessLevel accessLevel) {
-        // 1. Xử lý Pageable (Lưu ý: Page trong JPA bắt đầu từ 0, còn Frontend thường gửi từ 1)
+    public Page<DiscTestResponse> getTemplates(int page, int limit, DiscTestStatus status, String keyword, AccessLevel accessLevel, Long filterByCreator) {
+//        // 1. Xử lý Pageable (Lưu ý: Page trong JPA bắt đầu từ 0, còn Frontend thường gửi từ 1)
+//        int pageNo = (page > 0) ? page - 1 : 0;
+//        Pageable pageable = PageRequest.of(pageNo, limit, Sort.by("createdAt").descending());
+//
+//        // 2. Tạo Specification (Bộ lọc động)
+//        Specification<DiscTest> spec = (root, query, cb) -> {
+//            List<Predicate> predicates = new ArrayList<>();
+//
+//            // Lọc theo Status (nếu có)
+//            if (status != null) {
+//                predicates.add(cb.equal(root.get("status"), status));
+//            }
+//
+//            // --- MỚI: Lọc theo AccessLevel (Thêm đoạn này) ---
+//            if (accessLevel != null) {
+//                // "accessLevel" là tên thuộc tính trong Entity DiscTest
+//                predicates.add(cb.equal(root.get("accessLevel"), accessLevel));
+//            }
+//
+//            // Lọc theo Keyword (Tìm theo Code hoặc Title) - Tính năng tặng kèm để search cho tiện
+//            if (keyword != null && !keyword.isEmpty()) {
+//                String likePattern = "%" + keyword.toLowerCase() + "%";
+//                Predicate likeCode = cb.like(cb.lower(root.get("code")), likePattern);
+//                Predicate likeTitle = cb.like(cb.lower(root.get("title")), likePattern);
+//                predicates.add(cb.or(likeCode, likeTitle));
+//            }
+//
+//            // Chỉ lấy bài chưa bị xóa mềm (isActive = true) - Tùy logic của bạn
+//            predicates.add(cb.equal(root.get("isActive"), true));
+//
+//            return cb.and(predicates.toArray(new Predicate[0]));
+//        };
+//
+//        // 3. Gọi Repository
+//        Page<DiscTest> pageResult = discTestRepository.searchTemplates(
+//                keyword,
+//                accessLevel,
+//                status,
+//                filterByCreator, // Tham số quan trọng để phân quyền xem
+//                pageable
+//        );
+        // 1. Xử lý Pageable
         int pageNo = (page > 0) ? page - 1 : 0;
         Pageable pageable = PageRequest.of(pageNo, limit, Sort.by("createdAt").descending());
 
-        // 2. Tạo Specification (Bộ lọc động)
+        // 2. [FIX LỖI 42P18] Dùng Specification thay vì @Query
         Specification<DiscTest> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // Lọc theo Status (nếu có)
+            // A. Lọc theo Status (Chỉ add điều kiện khi status != null) -> Tránh lỗi SQL Parameter Type
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
 
-            // --- MỚI: Lọc theo AccessLevel (Thêm đoạn này) ---
+            // B. Lọc theo AccessLevel
             if (accessLevel != null) {
-                // "accessLevel" là tên thuộc tính trong Entity DiscTest
                 predicates.add(cb.equal(root.get("accessLevel"), accessLevel));
             }
 
-            // Lọc theo Keyword (Tìm theo Code hoặc Title) - Tính năng tặng kèm để search cho tiện
+            // C. Lọc theo Người tạo (Phân quyền)
+            // Nếu filterByCreator khác null (Nhân viên) -> Thêm điều kiện lọc
+            // Nếu filterByCreator là null (Admin) -> Không thêm điều kiện (Lấy hết)
+            if (filterByCreator != null) {
+                predicates.add(cb.equal(root.get("createdBy"), filterByCreator));
+            }
+
+            // D. Lọc theo Keyword
             if (keyword != null && !keyword.isEmpty()) {
                 String likePattern = "%" + keyword.toLowerCase() + "%";
                 Predicate likeCode = cb.like(cb.lower(root.get("code")), likePattern);
@@ -217,29 +336,48 @@ public class DiscTestServiceImpl implements DiscTestService {
                 predicates.add(cb.or(likeCode, likeTitle));
             }
 
-            // Chỉ lấy bài chưa bị xóa mềm (isActive = true) - Tùy logic của bạn
+            // E. Chỉ lấy bài chưa bị xóa (isActive = true)
             predicates.add(cb.equal(root.get("isActive"), true));
 
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        // 3. Gọi Repository
+        // 3. Gọi Repository findAll với Specification
         Page<DiscTest> pageResult = discTestRepository.findAll(spec, pageable);
 
         // 4. Map Entity sang DTO Response
-        return pageResult.map(test -> DiscTestResponse.builder()
-                .id(test.getId())
-                .code(test.getCode())
-                .title(test.getTitle())
-                .description(test.getDescription())
-                .targetType(test.getTargetType())
-                .status(test.getStatus())
-                .accessLevel(test.getAccessLevel())
-                .price(test.getPrice())
-                .version(test.getVersion())
-                .createdAt(test.getCreatedAt())
-                .updatedAt(test.getUpdatedAt())
-                .build());
+        return pageResult.map(test -> {
+
+            // --- LOGIC LẤY TÊN NGƯỜI TẠO AN TOÀN ---
+            String creatorName = "Hệ thống"; // Mặc định nếu không có người tạo (bài cũ)
+
+            if (test.getCreatedBy() != null) {
+                try {
+                    // Chỉ gọi Service khi ID khác null
+                    var u = userService.findById(test.getCreatedBy());
+                    creatorName = u.getEmail();
+                } catch (Exception e) {
+                    // Trường hợp User đã bị xóa khỏi DB nhưng ID vẫn còn trong bài Test
+                    creatorName = "User #" + test.getCreatedBy();
+                }
+            }
+            // ----------------------------------------
+
+            return DiscTestResponse.builder()
+                    .id(test.getId())
+                    .code(test.getCode())
+                    .title(test.getTitle())
+                    .description(test.getDescription())
+                    .targetType(test.getTargetType())
+                    .status(test.getStatus())
+                    .accessLevel(test.getAccessLevel())
+                    .price(test.getPrice())
+                    .version(test.getVersion())
+                    .createdAt(test.getCreatedAt())
+                    .updatedAt(test.getUpdatedAt())
+                    .createdBy(creatorName) // Sử dụng biến đã xử lý an toàn
+                    .build();
+        });
     }
 
     @Override
@@ -249,7 +387,7 @@ public class DiscTestServiceImpl implements DiscTestService {
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
         // 2. Tìm danh sách câu hỏi (Đã sort theo thứ tự)
-        List<DiscQuestion> questions = discQuestionRepository.findAllByDiscTestIdOrderByOrderIndexAsc(templateId);
+        List<DiscQuestion> questions = discQuestionRepository.findAllByDiscTestIdOrderByIdAsc(templateId);
 
         // 3. Map sang DTO (Bao gồm cả Options)
         List<DiscQuestionResponse> questionResponses = questions.stream().map(q -> {
@@ -303,6 +441,10 @@ public class DiscTestServiceImpl implements DiscTestService {
         DiscTest discTest = discTestRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
+        Map<String, Object> oldVal = new HashMap<>();
+        oldVal.put("price", discTest.getPrice());
+        oldVal.put("accessLevel", discTest.getAccessLevel());
+
         // Logic 1: Update Access Level
         discTest.setAccessLevel(request.getAccessLevel());
 
@@ -324,6 +466,8 @@ public class DiscTestServiceImpl implements DiscTestService {
         }
 
         discTestRepository.save(discTest);
+        Map<String, Object> newVal = Map.of("price", discTest.getPrice(), "accessLevel", discTest.getAccessLevel());
+        auditlogService.logAction(null, "UPDATE_DISC_PRICING", "DiscTest", discTest.getId(), oldVal, newVal);
     }
 
     private void enforceUniqueness(DiscTest currentTest) {
@@ -341,7 +485,7 @@ public class DiscTestServiceImpl implements DiscTestService {
         );
 
         for (DiscTest oldTest : oldPublishedTests) {
-            oldTest.setStatus(DiscTestStatus.deprecated);
+            oldTest.setStatus(DiscTestStatus.draft);
             oldTest.setIsActive(true);
         }
 
@@ -364,7 +508,7 @@ public class DiscTestServiceImpl implements DiscTestService {
                 .build();
 
         // 3. Lấy danh sách câu hỏi (Chỉ lấy câu ACTIVE)
-        List<DiscQuestion> questions = discQuestionRepository.findAllByDiscTestIdOrderByOrderIndexAsc(templateId);
+        List<DiscQuestion> questions = discQuestionRepository.findAllByDiscTestIdOrderByIdAsc(templateId);
 
         // 4. Map sang DTO và Filter dữ liệu rác
         List<DiscQuestionResponse> questionResponses = questions.stream()
@@ -406,87 +550,206 @@ public class DiscTestServiceImpl implements DiscTestService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> createQuestion(Long templateId, CreateDiscQuestionRequest request) {
-        // 1. Tìm Template cha
+    public void approveTemplate(Long templateId, ApprovalRequest request) {
+        // 1. Tìm bài test
         DiscTest discTest = discTestRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
-        // 2. (Optional) Check trùng mã câu hỏi trong cùng 1 bài test
-        // Cần viết thêm hàm existsByDiscTestIdAndCode trong Repository nếu muốn check kỹ
-        // if (discQuestionRepository.existsByDiscTestIdAndCode(templateId, request.getCode())) { ... }
-
-        if (request.getOptions() != null) {
-            // 1. Check số lượng: Phải đủ 4
-//            if (request.getOptions().size() != 4) {
-//                throw new AppException(ErrorCode.INVALID_DISC_STRUCTURE);
-//            }
-
-            // 2. Check trùng nhóm tính cách (D, I, S, C)
-            Set<String> factors = new HashSet<>();
-            for (CreateDiscOptionRequest opt : request.getOptions()) {
-                if (!factors.add(opt.getDiscFactor())) { // Nếu add thất bại nghĩa là đã trùng
-                    throw new AppException(ErrorCode.INVALID_DISC_STRUCTURE);
-                }
-            }
+        // 2. Validate: Chỉ được duyệt bài đang chờ
+        if (discTest.getStatus() != DiscTestStatus.pending_review) {
+            throw new AppException(ErrorCode.DISC_TEST_NOT_PENDING); // Bạn cần thêm mã lỗi này
         }
-        // 3. Tạo và Lưu Question
+
+        // --- TRƯỜNG HỢP TỪ CHỐI ---
+        if (!request.isApproved()) {
+            discTest.setStatus(DiscTestStatus.draft);
+            // Có thể lưu rejectReason vào log hoặc gửi email thông báo cho người tạo
+            auditlogService.logAction(null, "REJECT_TEMPLATE", "DiscTest", templateId, "pending_review", "draft");
+            discTestRepository.save(discTest);
+            return;
+        }
+
+        // --- TRƯỜNG HỢP ĐỒNG Ý (PUBLISH) ---
+
+        // Logic "Độc tôn": Nếu là bài OPEN hoặc INTERNAL, phải gỡ bài cũ
+        if (discTest.getAccessLevel() == AccessLevel.open || discTest.getAccessLevel() == AccessLevel.internal) {
+            deprecateOldVersions(discTest);
+        }
+
+        DiscTestStatus oldStatus = discTest.getStatus();
+        discTest.setStatus(DiscTestStatus.published);
+        discTest.setIsActive(true); // Đảm bảo bài mới được active
+
+        discTestRepository.save(discTest);
+
+        auditlogService.logAction(null, "APPROVE_TEMPLATE", "DiscTest", templateId, oldStatus, "published");
+    }
+
+    /**
+     * Hàm private xử lý việc tìm và gỡ bỏ các bài test cũ đang chạy
+     */
+    private void deprecateOldVersions(DiscTest newTest) {
+        // Sử dụng hàm có sẵn trong Repository bạn đã gửi
+        List<DiscTest> oldActiveTests = discTestRepository.findAllByTargetTypeAndAccessLevelAndStatusAndIdNot(
+                newTest.getTargetType(),
+                newTest.getAccessLevel(),
+                DiscTestStatus.published,
+                newTest.getId() // Trừ chính bài hiện tại ra (đề phòng)
+        );
+
+        if (!oldActiveTests.isEmpty()) {
+            for (DiscTest oldTest : oldActiveTests) {
+                // Chuyển sang deprecated (Hết hạn sử dụng) thay vì draft
+                // Để lưu lại lịch sử là bài này đã từng chạy
+                oldTest.setStatus(DiscTestStatus.deprecated);
+            }
+            discTestRepository.saveAll(oldActiveTests);
+
+            // Log lại việc hệ thống tự động gỡ bài
+            auditlogService.logAction(null, "AUTO_DEPRECATE_OLD_VERSIONS", "DiscTest", null, "published", "deprecated");
+        }
+    }
+
+    private Map<String, Object> convertToFullMap(DiscQuestion question) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", question.getId());
+        map.put("code", question.getCode());
+        map.put("content", question.getContent());
+        map.put("orderIndex", question.getOrderIndex());
+        map.put("isRequired", question.getRequired());
+
+        // Map options
+        if (question.getOptions() != null) {
+            List<Map<String, Object>> options = question.getOptions().stream().map(opt -> {
+                Map<String, Object> optMap = new HashMap<>();
+                optMap.put("id", opt.getId()); // Quan trọng: Trả về ID thật của option
+                optMap.put("content", opt.getContent());
+                optMap.put("discFactor", opt.getDiscFactor());
+                optMap.put("weight", opt.getWeight());
+                return optMap;
+            }).collect(Collectors.toList());
+            map.put("options", options);
+        }
+        return map;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> createQuestion(Long templateId, CreateDiscQuestionRequest request) {
+        // 1. Tìm Template
+        DiscTest discTest = discTestRepository.findById(templateId)
+                .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
+
+        // 2. Validate (Giữ nguyên logic tốt của bạn)
+        if (request.getOptions() == null || request.getOptions().size() != 4) {
+            throw new AppException(ErrorCode.INVALID_DISC_STRUCTURE); // Phải đủ 4 đáp án
+        }
+
+        // Check trùng Factor (D, I, S, C)
+        Set<String> factors = request.getOptions().stream()
+                .map(CreateDiscOptionRequest::getDiscFactor)
+                .collect(Collectors.toSet());
+        if (factors.size() != 4) {
+            throw new AppException(ErrorCode.INVALID_DISC_STRUCTURE); // Trùng factor
+        }
+
+        // 3. Tạo Question
         DiscQuestion question = DiscQuestion.builder()
-                .discTest(discTest) // Link với Template
+                .discTest(discTest)
                 .code(request.getCode())
                 .content(request.getContent())
                 .orderIndex(request.getOrderIndex())
-                .required(request.getRequired() != null ? request.getRequired() : true)
-                .status(DiscQuestionStatus.active) // Mặc định Active khi tạo mới
+                .required(true)
+                .status(DiscQuestionStatus.active)
                 .build();
 
         question = discQuestionRepository.save(question);
 
-        // 4. Tạo và Lưu Options
-        int optionsCount = 0;
-        if (request.getOptions() != null) {
-            for (CreateDiscOptionRequest optReq : request.getOptions()) {
-                DiscOption option = DiscOption.builder()
-                        .question(question) // Link với Question vừa tạo
-                        .content(optReq.getContent())
-                        .discFactor(optReq.getDiscFactor())
-                        .weight(optReq.getWeight())
-                        .isDeleted(false)
-                        .build();
-
-                discOptionRepository.save(option);
-                optionsCount++;
-            }
+        // 4. Tạo Options (Tối ưu dùng saveAll)
+        List<DiscOption> optionEntities = new ArrayList<>();
+        for (CreateDiscOptionRequest optReq : request.getOptions()) {
+            DiscOption option = DiscOption.builder()
+                    .question(question) // Quan trọng: Link ID
+                    .content(optReq.getContent())
+                    .discFactor(optReq.getDiscFactor()) // Enum hoặc String
+                    .weight(optReq.getWeight() != null ? optReq.getWeight() : 1)
+                    .isDeleted(false)
+                    .build();
+            optionEntities.add(option);
         }
+        discOptionRepository.saveAll(optionEntities); // 1 Lệnh Insert Batch tốt hơn
 
-        // 5. Trả về kết quả rút gọn
-        Map<String, Object> result = new HashMap<>();
-        result.put("id", question.getId());
-        result.put("optionsCount", optionsCount);
+        // B1: Gán danh sách options vừa lưu (đã có ID) vào object question trong bộ nhớ
+        question.setOptions(optionEntities);
 
-        return result;
+        // B2: Gọi hàm convert để trả về đầy đủ dữ liệu (ID, Content, Options...)
+        return convertToFullMap(question);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateQuestion(Long questionId, UpdateDiscQuestionRequest request) {
         // 1. Tìm câu hỏi
         DiscQuestion question = discQuestionRepository.findById(questionId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_QUESTION_NOT_FOUND));
 
-        // 2. Cập nhật thông tin
-        question.setContent(request.getContent());
-        question.setOrderIndex(request.getOrderIndex());
+        // 2. Cập nhật thông tin cơ bản của Question
+        if (request.getContent() != null) question.setContent(request.getContent());
+        if (request.getOrderIndex() != null) question.setOrderIndex(request.getOrderIndex());
+        if (request.getCode() != null) question.setCode(request.getCode());
+        if (request.getRequired() != null) question.setRequired(request.getRequired()); // Cập nhật thêm nếu cần
 
-        if (request.getRequired() != null) {
-            question.setRequired(request.getRequired());
+        // 3. CẬP NHẬT OPTIONS (Xử lý toàn diện: Thêm - Sửa - Xóa)
+        if (request.getOptions() != null) { // Bỏ check !isEmpty() để cho phép xóa hết option nếu gửi mảng rỗng
+
+            // A. Lấy danh sách hiện tại trong DB (Nên dùng getOptions() từ entity nếu có quan hệ @OneToMany)
+            List<DiscOption> currentOptions = question.getOptions();
+            // Hoặc: discOptionRepository.findAllByQuestionId(questionId);
+
+            // B. Lấy danh sách ID từ Frontend gửi lên (chỉ lấy những cái có ID - tức là cần giữ lại)
+            Set<Long> keptIds = request.getOptions().stream()
+                    .map(UpdateDiscOptionRequest::getId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+
+            // C. [QUAN TRỌNG] XÓA các option có trong DB nhưng KHÔNG có trong danh sách mới
+            List<DiscOption> toDelete = currentOptions.stream()
+                    .filter(opt -> !keptIds.contains(opt.getId()))
+                    .collect(Collectors.toList());
+
+            if (!toDelete.isEmpty()) {
+                currentOptions.removeAll(toDelete);       // Xóa khỏi danh sách liên kết
+                discOptionRepository.deleteAll(toDelete); // Xóa cứng khỏi Database
+            }
+
+            // D. DUYỆT ĐỂ THÊM MỚI HOẶC CẬP NHẬT
+            for (UpdateDiscOptionRequest optReq : request.getOptions()) {
+                if (optReq.getId() == null) {
+                    // --- TRƯỜNG HỢP 1: THÊM MỚI (ID là null) ---
+                    DiscOption newOpt = DiscOption.builder()
+                            .question(question) // Quan trọng: Phải set cha
+                            .content(optReq.getContent())
+                            .discFactor(optReq.getDiscFactor())
+                            .weight(optReq.getWeight())
+                            .build();
+                    currentOptions.add(newOpt);
+                } else {
+                    // --- TRƯỜNG HỢP 2: CẬP NHẬT (ID tồn tại) ---
+                    DiscOption existingOpt = currentOptions.stream()
+                            .filter(o -> o.getId().equals(optReq.getId()))
+                            .findFirst()
+                            .orElse(null);
+
+                    if (existingOpt != null) {
+                        existingOpt.setContent(optReq.getContent());
+                        existingOpt.setDiscFactor(optReq.getDiscFactor());
+                        existingOpt.setWeight(optReq.getWeight());
+                    }
+                }
+            }
         }
 
-        // Nếu cho phép sửa code
-        if (request.getCode() != null && !request.getCode().isBlank()) {
-            question.setCode(request.getCode());
-        }
-
-        // 3. Lưu xuống DB
+        // 4. Lưu Question (Cascade sẽ tự lưu các option mới/sửa trong currentOptions)
         discQuestionRepository.save(question);
     }
 
@@ -506,98 +769,43 @@ public class DiscTestServiceImpl implements DiscTestService {
     }
 
     @Override
-    @Transactional
-    public Map<String, Object> createOption(Long questionId, CreateDiscOptionRequest request) {
-        // 1. Tìm câu hỏi cha
-        DiscQuestion question = discQuestionRepository.findById(questionId)
-                .orElseThrow(() -> new AppException(ErrorCode.DISC_QUESTION_NOT_FOUND));
-
-        // 2. Lấy danh sách option hiện có (để validate)
-        // Chỉ lấy những cái chưa xóa (isDeleted = false)
-        List<DiscOption> currentOptions = discOptionRepository.findAllByQuestionId(questionId)
-                .stream()
-                .filter(opt -> !Boolean.TRUE.equals(opt.getIsDeleted()))
-                .toList();
-
-        // VALIDATE 1: Chặn nếu đã đủ 4 option (Chuẩn DISC Most/Least)
-        if (currentOptions.size() >= 4) {
-            throw new AppException(ErrorCode.DISC_OPTION_LIMIT_EXCEEDED);
+    @Transactional(readOnly = true) // Tối ưu hiệu năng cho thao tác đọc
+    public List<DiscQuestionResponse> getQuestionsByTemplateId(Long templateId) {
+        // 1. Kiểm tra Template tồn tại (Tuỳ chọn, để báo lỗi rõ ràng hơn)
+        if (!discTestRepository.existsById(templateId)) {
+            throw new RuntimeException("Bài test không tồn tại với ID: " + templateId);
         }
 
-        // VALIDATE 2: Chặn nếu trùng nhóm tính cách (VD: Đã có D rồi thì ko thêm D nữa)
-        boolean isFactorExist = currentOptions.stream()
-                .anyMatch(opt -> opt.getDiscFactor().equalsIgnoreCase(request.getDiscFactor()));
+        // 2. Lấy danh sách câu hỏi từ DB (đã sort theo OrderIndex)
+        List<DiscQuestion> questions = discQuestionRepository.findAllByDiscTestIdOrderByIdAsc(templateId);
 
-        if (isFactorExist) {
-            throw new AppException(ErrorCode.DISC_FACTOR_DUPLICATED);
-        }
+        // 3. Map Entity -> DTO Response
+        return questions.stream().map(question -> {
 
-        // 3. Nếu hợp lệ thì tạo Option mới
-        DiscOption option = DiscOption.builder()
-                .question(question)
-                .content(request.getContent())
-                .discFactor(request.getDiscFactor().toUpperCase()) // Luôn lưu chữ hoa cho chuẩn
-                .weight(request.getWeight())
-                .isDeleted(false)
-                .build();
+            // 3.1 Map danh sách Options con (Entity -> DTO)
+            List<DiscOptionResponse> optionResponses = question.getOptions().stream()
+                    .map(opt -> DiscOptionResponse.builder()
+                            .id(opt.getId())
+                            .content(opt.getContent())
+                            .discFactor(opt.getDiscFactor()) // Enum -> String
+                            .weight(opt.getWeight())
+                            .build())
+                    .collect(Collectors.toList());
 
-        option = discOptionRepository.save(option);
+            // 3.2 Map Question (Khớp với DiscQuestionResponse của bạn)
+            return DiscQuestionResponse.builder()
+                    .id(question.getId())
+                    .code(question.getCode())          // Map trường code
+                    .content(question.getContent())
+                    .orderIndex(question.getOrderIndex())
+                    .required(question.getRequired()) // Map isRequired (Entity) -> required (DTO)
+                    .status(question.getStatus())      // Map trường status
+                    .options(optionResponses)          // Gán danh sách options đã map ở trên
+                    .build();
 
-        Map<String, Object> result = new HashMap<>();
-        result.put("id", option.getId());
-
-        return result;
+        }).collect(Collectors.toList());
     }
 
-    @Override
-    @Transactional
-    public void updateOption(Long optionId, UpdateDiscOptionRequest request) {
-        // 1. Tìm Option cần sửa
-        DiscOption option = discOptionRepository.findById(optionId)
-                .orElseThrow(() -> new AppException(ErrorCode.DISC_OPTION_NOT_FOUND));
-
-        Long questionId = option.getQuestion().getId();
-        String newFactor = request.getDiscFactor().toUpperCase();
-
-        // 2. CHECK LOGIC: Nếu người dùng thay đổi nhóm tính cách (VD: D -> I)
-        if (!option.getDiscFactor().equals(newFactor)) {
-            // Phải kiểm tra xem trong câu hỏi này đã có thằng nào là "I" chưa (trừ chính nó ra)
-            boolean isFactorExist = discOptionRepository.findAllByQuestionId(questionId).stream()
-                    .filter(opt -> !opt.getId().equals(optionId)) // Loại trừ chính nó
-                    .filter(opt -> !Boolean.TRUE.equals(opt.getIsDeleted())) // Chỉ check cái chưa xóa
-                    .anyMatch(opt -> opt.getDiscFactor().equals(newFactor));
-
-            if (isFactorExist) {
-                throw new AppException(ErrorCode.DISC_FACTOR_DUPLICATED);
-            }
-        }
-
-        // 3. Cập nhật dữ liệu
-        option.setContent(request.getContent());
-        option.setDiscFactor(newFactor);
-        option.setWeight(request.getWeight());
-
-        // 4. Lưu xuống DB
-        discOptionRepository.save(option);
-    }
-
-    @Override
-    @Transactional
-    public void deleteOption(Long optionId) {
-        // 1. Tìm Option
-        DiscOption option = discOptionRepository.findById(optionId)
-                .orElseThrow(() -> new AppException(ErrorCode.DISC_OPTION_NOT_FOUND));
-
-        // 2. Thực hiện xóa mềm
-        option.setIsDeleted(true);
-
-        // 3. Lưu lại
-        discOptionRepository.save(option);
-
-        // (Lưu ý: Bạn có thể muốn kiểm tra xem sau khi xóa, câu hỏi có bị thiếu option không.
-        // Nhưng ở mức API xóa đơn thuần, ta cứ xóa đã. Việc validate số lượng option
-        // sẽ do Admin tự quản lý hoặc check lúc Active câu hỏi).
-    }
 
     @Override
     @Transactional
@@ -671,6 +879,12 @@ public class DiscTestServiceImpl implements DiscTestService {
 
         discQuestionImportLogRepository.save(importLog);
         // -------------------------------------
+        Map<String, Object> details = Map.of(
+                "fileName", file.getOriginalFilename(),
+                "success", success,
+                "failed", failed
+        );
+        auditlogService.logAction(user.getId(), "IMPORT_DISC_QUESTIONS", "DiscTest", templateId, null, details);
 
         return DiscImportResponse.builder()
                 .total(total)
@@ -713,109 +927,125 @@ public class DiscTestServiceImpl implements DiscTestService {
         DiscTest discTest = discTestRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
-        // 2. Logic: Nếu rule mới là Active -> Disable tất cả rule cũ của bài này
-        // (Để đảm bảo tính nhất quán: 1 bài test chỉ có 1 cách chấm điểm hiện hành)
+        // 2. Logic TỰ ĐỘNG TÍNH VERSION
+        Integer currentMaxVersion = discScoringRuleRepository.findMaxVersionByTestId(templateId);
+        int nextVersion = (currentMaxVersion != null) ? currentMaxVersion + 1 : 1;
+
+        // 3. Logic kích hoạt
         boolean isActive = request.getIsActive() != null ? request.getIsActive() : false;
 
         if (isActive) {
             List<DiscScoringRule> activeRules = discScoringRuleRepository.findAllByDiscTestIdAndIsActiveTrue(templateId);
-            for (DiscScoringRule r : activeRules) {
-                r.setIsActive(false);
+            if (!activeRules.isEmpty()) {
+                activeRules.forEach(r -> r.setIsActive(false));
+                discScoringRuleRepository.saveAll(activeRules);
             }
-            discScoringRuleRepository.saveAll(activeRules);
         }
 
-        // 3. Tạo Rule mới
+        // 4. Tạo Rule mới
         DiscScoringRule rule = DiscScoringRule.builder()
                 .discTest(discTest)
-                .version(request.getVersion() != null ? request.getVersion() : 1)
-                .ruleConfig(request.getRuleConfig()) // Map sẽ tự động được convert sang JSONB nếu Entity cấu hình đúng
+                .name(request.getName())
+                .description(request.getDescription())
+                .version(nextVersion)
+                .type(request.getType() != null ? request.getType() : "28_POINTS")
+                .ruleConfig(request.getRuleConfig())
                 .isActive(isActive)
                 .createdBy(user)
                 .build();
 
         rule = discScoringRuleRepository.save(rule);
 
-        // 4. Trả về ID
+        // [LOGGING] Ghi log hành động tạo mới
+        // oldVal = null, newVal = thông tin rule vừa tạo (dùng toString hoặc ghép chuỗi)
+        String newVal = String.format("Version: %d, Name: %s, Active: %s", rule.getVersion(), rule.getName(), rule.getIsActive());
+        auditlogService.logAction(null, "CREATE_DISC_SCORING_RULE", "DiscScoringRule", rule.getId(), null, newVal);
+
+        // 5. Trả về kết quả
         Map<String, Object> result = new HashMap<>();
         result.put("id", rule.getId());
+        result.put("version", rule.getVersion());
 
         return result;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateScoringRule(User user, Long ruleId, UpdateDiscScoringRuleRequest request) {
+    public void updateScoringRule(User user, Long templateId, Long ruleId, UpdateDiscScoringRuleRequest request) {
         // 1. Tìm Rule cần sửa
         DiscScoringRule rule = discScoringRuleRepository.findById(ruleId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_RULE_NOT_FOUND));
 
-        // 2. Cập nhật các trường thông tin (nếu có gửi lên)
-        if (request.getVersion() != null) {
-            rule.setVersion(request.getVersion());
+        // [QUAN TRỌNG] Kiểm tra xem Rule có thuộc Template này không
+        if (!rule.getDiscTest().getId().equals(templateId)) {
+            throw new AppException(ErrorCode.RULE_INVALID_TEMPLATE); // "Rule không thuộc template này"
+        }
+
+        // [LOGGING] Snapshot trạng thái cũ (nếu cần audit log)
+        // String oldVal = rule.toString();
+
+        // 2. Cập nhật thông tin cơ bản
+        if (request.getName() != null && !request.getName().isBlank()) {
+            rule.setName(request.getName());
+        }
+
+        if (request.getDescription() != null) {
+            rule.setDescription(request.getDescription());
         }
 
         if (request.getRuleConfig() != null) {
+            // (Optional) Nên validate chuỗi JSON này có đúng format không trước khi lưu
             rule.setRuleConfig(request.getRuleConfig());
         }
 
-        // 3. Logic xử lý isActive (Độc quyền - Mutual Exclusion)
+        // 3. Logic xử lý isActive (Độc quyền)
         if (request.getIsActive() != null) {
             boolean newActiveStatus = request.getIsActive();
 
-            // Nếu đang định BẬT rule này lên
+            // Nếu user muốn BẬT rule này lên -> Phải TẮT các rule khác đi
             if (newActiveStatus) {
-                Long templateId = rule.getDiscTest().getId();
-                // Tìm tất cả rule đang active của bài test này
+                // Sử dụng luôn tham số templateId đã truyền vào (Không cần lấy lại từ rule)
                 List<DiscScoringRule> activeRules = discScoringRuleRepository.findAllByDiscTestIdAndIsActiveTrue(templateId);
 
-                for (DiscScoringRule r : activeRules) {
-                    // Tắt hết các rule khác (trừ chính nó ra để đỡ update thừa)
-                    if (!r.getId().equals(ruleId)) {
-                        r.setIsActive(false);
-                    }
+                List<DiscScoringRule> rulesToDeactivate = activeRules.stream()
+                        .filter(r -> !r.getId().equals(ruleId)) // Trừ chính nó ra (dù nó chưa active nhưng cứ lọc cho chắc)
+                        .peek(r -> r.setIsActive(false))
+                        .toList();
+
+                if (!rulesToDeactivate.isEmpty()) {
+                    discScoringRuleRepository.saveAll(rulesToDeactivate);
                 }
-                discScoringRuleRepository.saveAll(activeRules);
             }
+            // Nếu user muốn TẮT rule này đi -> Thì cứ tắt thôi, không ảnh hưởng ai
 
             rule.setIsActive(newActiveStatus);
-            rule.setCreatedBy(user);
         }
 
-        // 4. Lưu lại
+        // 4. Lưu thay đổi
         discScoringRuleRepository.save(rule);
     }
 
-    // ... imports
-
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void activateScoringRule(User user, Long ruleId) {
-        // 1. Tìm Rule cần kích hoạt
-        DiscScoringRule targetRule = discScoringRuleRepository.findById(ruleId)
-                .orElseThrow(() -> new AppException(ErrorCode.DISC_RULE_NOT_FOUND));
+    @Transactional
+    public void activateScoringRule(User user, Long templateId, Long ruleId) {
+        // 1. Tìm Rule
+        DiscScoringRule rule = discScoringRuleRepository.findById(ruleId)
+                .orElseThrow(() -> new AppException(ErrorCode.RULE_NOT_FOUND));
 
-        // Nếu nó đã active rồi thì thôi, không làm gì cả
-        if (Boolean.TRUE.equals(targetRule.getIsActive())) {
-            return;
+        // 2. [AN TOÀN] Validate xem Rule này có đúng là con của Template kia không
+        if (!rule.getDiscTest().getId().equals(templateId)) {
+            throw new AppException(ErrorCode.RULE_INVALID_TEMPLATE); // "Rule không thuộc template này"
         }
 
-        // 2. Tìm tất cả các rule ĐANG ACTIVE của bài test này (để tắt đi)
-        Long templateId = targetRule.getDiscTest().getId();
-        List<DiscScoringRule> currentlyActiveRules = discScoringRuleRepository.findAllByDiscTestIdAndIsActiveTrue(templateId);
-
-        // 3. Tắt hết bọn cũ
-        for (DiscScoringRule rule : currentlyActiveRules) {
-            rule.setIsActive(false);
-        }
-        if (!currentlyActiveRules.isEmpty()) {
-            discScoringRuleRepository.saveAll(currentlyActiveRules);
+        // 3. Deactivate tất cả các rule khác CÙNG template
+        List<DiscScoringRule> allRules = discScoringRuleRepository.findAllByDiscTestIdOrderByIdAsc(templateId);
+        for (DiscScoringRule r : allRules) {
+            r.setIsActive(false); // Tắt hết
         }
 
-        // 4. Bật rule mục tiêu lên
-        targetRule.setIsActive(true);
-        targetRule.setCreatedBy(user);
-        discScoringRuleRepository.save(targetRule);
+        // 4. Activate rule hiện tại
+        rule.setIsActive(true);
+        discScoringRuleRepository.saveAll(allRules); // Lưu lại
     }
 
     @Override
@@ -828,98 +1058,148 @@ public class DiscTestServiceImpl implements DiscTestService {
         // 2. Lấy danh sách Rule từ DB
         // (Cần đảm bảo Repository có hàm findAllByDiscTestId hoặc dùng JpaSort)
         // Ở đây tôi dùng stream sorted để code demo cho gọn, tối ưu thì sort trong DB nhé.
-        List<DiscScoringRule> rules = discScoringRuleRepository.findAllByDiscTestId(templateId);
+        List<DiscScoringRule> rules = discScoringRuleRepository.findAllByDiscTestIdOrderByIdAsc(templateId);
 
         // 3. Map sang DTO và Sort (Active lên đầu, sau đó đến Version cao nhất)
-        return rules.stream()
-                .sorted((r1, r2) -> {
-                    // Ưu tiên cái Active lên đầu
-                    if (Boolean.TRUE.equals(r1.getIsActive())) return -1;
-                    if (Boolean.TRUE.equals(r2.getIsActive())) return 1;
-                    // Sau đó sort theo Version giảm dần
-                    return r2.getVersion().compareTo(r1.getVersion());
-                })
-                .map(rule -> DiscScoringRuleResponse.builder()
-                        .id(rule.getId())
-                        .version(rule.getVersion())
-                        .isActive(rule.getIsActive())
-                        .createdAt(rule.getCreatedAt())
-                        .build())
-                .toList();
+        return rules.stream().map(rule -> DiscScoringRuleResponse.builder()
+                .id(rule.getId())
+                .name(rule.getName())
+                .description(rule.getDescription())
+                .version(rule.getVersion())
+                .type(rule.getType())
+                .isActive(rule.getIsActive())
+                .createdAt(rule.getCreatedAt())
+
+                // --- [THÊM DÒNG NÀY] ---
+                .ruleConfig(rule.getRuleConfig()) // Map từ Entity sang DTO
+                // -----------------------
+
+                .build()
+        ).collect(Collectors.toList());
     }
+
     @Override
+    @Cacheable(value = "templateStats", key = "#templateId", unless = "#result == null")
     public DiscTestStatsResponse getTemplateStats(Long templateId) {
-        // 1. Kiểm tra Template tồn tại
-        if (!discTestRepository.existsById(templateId)) {
-            throw new AppException(ErrorCode.DISC_TEST_NOT_FOUND);
+        // 1. Lấy tổng số lượt thi (Dựa trên bảng DiscTestAttempt)
+        long totalAttempts = discTestAttemptRepository.countByDiscTestId(templateId);
+
+        // 2. Lấy số lượt hoàn thành
+        long completed = discTestAttemptRepository.countByDiscTestIdAndStatus(templateId, DiscAttemptStatus.submitted);
+
+        // 3. Tính tỷ lệ (Tránh chia cho 0)
+        double rate = (totalAttempts == 0) ? 0 : ((double) completed / totalAttempts) * 100;
+        // Làm tròn 1 chữ số thập phân
+        double roundedRate = Math.round(rate * 10.0) / 10.0;
+
+        // 4. Tìm nhóm tính cách phổ biến nhất
+        // Logic: Query bảng Result, Group by type, Order by count DESC, Limit 1
+        String popularType = discResultRepository.findMostPopularTypeByTemplateId(templateId);
+        if (popularType == null) {
+            popularType = "Chưa có dữ liệu";
         }
 
-        // 2. Gọi Repository để lấy số liệu
-        // Tổng số lượt tham gia (tính cả Draft)
-        long total = discTestAttemptRepository.countByDiscTestId(templateId);
-
-        // Số lượt đã hoàn thành (Lưu ý: Status phải khớp với Enum trong Java)
-        // Nếu Enum Java là SCORED (hoa) nhưng DB là 'scored' (thường), hãy kiểm tra kỹ Mapping
-        long completed = discTestAttemptRepository.countByDiscTestIdAndStatus(templateId, DiscAttemptStatus.scored);
-
-        // Nhóm tính cách phổ biến nhất (Native Query)
-        String avgType = discTestAttemptRepository.findMostCommonType(templateId);
-
-        // 3. Trả về kết quả
         return DiscTestStatsResponse.builder()
-                .totalAttempts(total)
+                .totalAttempts(totalAttempts)
                 .completed(completed)
-                .averageType(avgType != null ? avgType : "N/A") // Nếu chưa có ai làm xong thì trả về N/A
+                .completionRate(roundedRate)
+                .popularType(translateDiscType(popularType)) // Hàm dịch D,I,S,C sang tiếng Việt
                 .build();
+    }
+
+    // Hàm phụ trợ dịch (nếu cần)
+    private String translateDiscType(String type) {
+        switch (type) {
+            case "D": return "D (Người thống trị)";
+            case "I": return "I (Người ảnh hưởng)";
+            case "S": return "S (Người kiên định)";
+            case "C": return "C (Người tuân thủ)";
+            default: return type;
+        }
     }
 
     @Override
     public Page<DiscTestAttemptResponse> filterAttempts(DiscAttemptFilterRequest request, Pageable pageable) {
-        // 1. Xử lý ngày tháng (Chuyển LocalDate -> LocalDateTime)
-        LocalDateTime fromTime = request.getDateFrom() != null ? request.getDateFrom().atStartOfDay() : null;
-        LocalDateTime toTime = request.getDateTo() != null ? request.getDateTo().atTime(23, 59, 59) : null;
 
-        // 2. Gọi Repository tìm kiếm
-        Page<DiscTestAttempt> pageResult = discTestAttemptRepository.searchAttempts(
-                request.getUserId(),
-                request.getTemplateId(),
-                request.getStatus(),
-                fromTime,
-                toTime,
-                pageable
-        );
+        // 1. Xử lý Logic tìm kiếm User ID trước (Workaround cho việc không Join bảng)
+        List<Long> matchedUserIds = null;
+        if (request.getKeyword() != null && !request.getKeyword().trim().isEmpty()) {
+            // Tìm tất cả user id có email khớp keyword
+            matchedUserIds = userService.findUserIdsByEmailContaining(request.getKeyword().trim());
+
+            // Nếu tìm theo từ khóa mà không thấy user nào -> Trả về rỗng luôn (khỏi query attempt làm gì)
+            if (matchedUserIds.isEmpty()) {
+                return Page.empty(pageable);
+            }
+        }
+
+        // 2. Xây dựng Specification (Bộ lọc động)
+        // Biến final để dùng trong lambda
+        List<Long> finalMatchedUserIds = matchedUserIds;
+
+        Specification<DiscTestAttempt> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            // A. Lọc theo User ID (Chính xác) - Ưu tiên cao nhất
+            if (request.getUserId() != null) {
+                predicates.add(cb.equal(root.get("userId"), request.getUserId()));
+            }
+            // B. Lọc theo Keyword (Danh sách ID tìm được ở bước 1)
+            else if (finalMatchedUserIds != null) {
+                predicates.add(root.get("userId").in(finalMatchedUserIds));
+            }
+
+            // C. Lọc theo Template ID
+            if (request.getTemplateId() != null) {
+                predicates.add(cb.equal(root.get("discTest").get("id"), request.getTemplateId()));
+            }
+
+            // D. Lọc theo Status (Khắc phục lỗi 42P18 ở đây)
+            // Chỉ khi status KHÁC NULL thì mới add điều kiện -> Postgres không bao giờ bị lỗi type
+            if (request.getStatus() != null) {
+                predicates.add(cb.equal(root.get("status"), request.getStatus()));
+            }
+
+            // E. Lọc theo Ngày tháng
+            if (request.getDateFrom() != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), request.getDateFrom().atStartOfDay()));
+            }
+            if (request.getDateTo() != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("createdAt"), request.getDateTo().atTime(23, 59, 59)));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        // 3. Gọi Repository với Specification
+        Page<DiscTestAttempt> pageResult = discTestAttemptRepository.findAll(spec, pageable);
 
         if (pageResult.isEmpty()) {
             return Page.empty(pageable);
         }
 
-        // 3. --- TỐI ƯU PERFORMANCE: LẤY THÔNG TIN USER ---
-        // Lấy list userId từ kết quả tìm được
-        List<Long> userIds = pageResult.getContent().stream()
+        // 4. Lấy thông tin User chi tiết để hiển thị (Giữ nguyên code tối ưu cũ)
+        List<Long> userIdsToFetch = pageResult.getContent().stream()
                 .map(DiscTestAttempt::getUserId)
                 .distinct()
                 .toList();
 
-        // Query bảng User 1 lần duy nhất (SELECT * FROM users WHERE id IN (...))
-        Map<Long, User> userMap = userService.findAllById(userIds).stream()
+        Map<Long, User> userMap = userService.findAllById(userIdsToFetch).stream()
                 .collect(Collectors.toMap(User::getId, user -> user));
 
-        // 4. Map Entity -> Response DTO
+        // 5. Map Entity -> Response DTO (Giữ nguyên)
         return pageResult.map(attempt -> {
             User user = userMap.get(attempt.getUserId());
-            String userDisplayName = (user != null) ? user.getEmail() : "Unknown User (" + attempt.getUserId() + ")";
-            // Nếu User có fullName thì ưu tiên hiển thị: user.getFullName()
+            String displayEmail = (user != null) ? user.getEmail() : "Unknown";
 
             return DiscTestAttemptResponse.builder()
                     .id(attempt.getId())
-                    // --- THÊM 2 DÒNG NÀY ---
                     .templateId(attempt.getDiscTest().getId())
-                    .templateTitle(attempt.getDiscTest().getTitle()) // Hibernate sẽ tự join để lấy title
-                    // -----------------------
+                    .templateTitle(attempt.getDiscTest().getTitle())
                     .userId(attempt.getUserId())
-                    .email(userDisplayName) // Trả về Email hoặc Tên
+                    .email(displayEmail)
                     .status(attempt.getStatus())
-                    .dominantFactor(getDominantFactorFromJson(attempt.getBasicResult())) // Hàm helper lấy từ JSON
+                    .dominantFactor(getDominantFactorFromJson(attempt.getBasicResult()))
                     .resultLevel(attempt.getResultLevel() != null ? attempt.getResultLevel().name() : null)
                     .createdAt(attempt.getCreatedAt())
                     .updatedAt(attempt.getUpdatedAt())
@@ -949,7 +1229,6 @@ public class DiscTestServiceImpl implements DiscTestService {
 
         // 3. Lấy danh sách câu trả lời (Chỉ có ID)
         List<DiscAnswer> answers = discAnswerRepository.findAllByDiscTestAttemptId(attemptId);
-
         // --- BẮT ĐẦU KỸ THUẬT BULK FETCH ---
 
         // B3.1: Gom tất cả questionId cần lấy
@@ -965,6 +1244,7 @@ public class DiscTestServiceImpl implements DiscTestService {
         Map<Long, DiscQuestion> questionMap = discQuestionRepository.findAllById(questionIds).stream()
                 .collect(Collectors.toMap(DiscQuestion::getId, q -> q));
 
+
         Map<Long, DiscOption> optionMap = discOptionRepository.findAllById(optionIds).stream()
                 .collect(Collectors.toMap(DiscOption::getId, o -> o));
 
@@ -974,6 +1254,7 @@ public class DiscTestServiceImpl implements DiscTestService {
         List<DiscAnswerResponse> answerResponses = answers.stream()
                 .map(ans -> {
                     DiscQuestion q = questionMap.get(ans.getQuestionId());
+
                     DiscOption most = optionMap.get(ans.getMostOptionId());
                     DiscOption least = optionMap.get(ans.getLeastOptionId());
 
@@ -983,9 +1264,11 @@ public class DiscTestServiceImpl implements DiscTestService {
 
                             .mostOptionId(ans.getMostOptionId())
                             .mostOptionContent(most != null ? most.getContent() : null)
+                            .mostFactor(most != null ? most.getDiscFactor() : null)
 
                             .leastOptionId(ans.getLeastOptionId())
                             .leastOptionContent(least != null ? least.getContent() : null)
+                            .leastFactor(least != null ? least.getDiscFactor() : null)
                             .build();
                 })
                 .toList();
@@ -998,10 +1281,10 @@ public class DiscTestServiceImpl implements DiscTestService {
                 .templateId(attempt.getDiscTest().getId()) // Entity DiscTestAttempt vẫn giữ discTest Relation nên gọi được
                 .templateTitle(attempt.getDiscTest().getTitle())
                 .status(attempt.getStatus())
+                .resultLevel(attempt.getResultLevel())
                 .createdAt(attempt.getCreatedAt())
                 .rawScore(attempt.getRawScore())
                 .basicResult(attempt.getBasicResult())
-                .detailedResult(attempt.getDetailedResult())
                 .answers(answerResponses)
                 .build();
     }
@@ -1009,17 +1292,22 @@ public class DiscTestServiceImpl implements DiscTestService {
     @Override
     @Transactional
     public void unlockResult(Long attemptId, DiscUnlockResultRequest request) {
-        // 1. Tìm bài làm
+        // 1. Tìm & Update trạng thái Attempt
         DiscTestAttempt attempt = discTestAttemptRepository.findById(attemptId)
                 .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
 
-        // 2. Cập nhật Level mới (VD: chuyển từ BASIC -> FULL)
+        var oldLevel = attempt.getResultLevel();
         attempt.setResultLevel(request.getLevel());
-
-        // (Optional) Nếu bạn muốn lưu log ai là người mở khóa, có thể thêm logic ghi AuditLog ở đây
-
-        // 3. Lưu lại
         discTestAttemptRepository.save(attempt);
+
+        // 2. TRIGGER AI: Chỉ chạy khi nâng cấp lên FULL
+        if (request.getLevel() == DiscResultLevel.full) {
+            // Gọi Service chạy ngầm (Fire-and-forget)
+            discAiGenerationService.generateReportAsync(attemptId);
+        }
+
+        // 3. Log Audit
+        auditlogService.logAction(null, "UNLOCK_DISC_RESULT", "DiscTestAttempt", attemptId, oldLevel, request.getLevel());
     }
 
     @Override
@@ -1049,11 +1337,13 @@ public class DiscTestServiceImpl implements DiscTestService {
         DiscTest test = discTestRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
+
         // 2. Chỉ cho phép làm mới nếu là bài PRIVATE_LINK
         // (Nếu bài OPEN hoặc INTERNAL thì không cần token làm gì)
         if (test.getAccessLevel() != AccessLevel.private_link) {
             throw new AppException(ErrorCode.DISC_NOT_PRIVATE);
         }
+        String oldToken = test.getShareToken();
         // 3. Tạo Token mới (Ghi đè token cũ)
         String newToken = UUID.randomUUID().toString();
         test.setShareToken(newToken);
@@ -1061,6 +1351,247 @@ public class DiscTestServiceImpl implements DiscTestService {
         // 4. Lưu xuống DB
         discTestRepository.save(test);
 
+        auditlogService.logAction(null, "REGENERATE_SHARE_TOKEN", "DiscTest", templateId, oldToken, test.getShareToken());
+
         return newToken;
+    }
+
+    @Override
+    @Transactional
+    public void deleteQuestion(Long templateId, Long questionId) {
+        // 1. Tìm câu hỏi cần xóa
+        DiscQuestion question = discQuestionRepository.findById(questionId)
+                .orElseThrow(() -> new AppException(ErrorCode.DISC_QUESTION_NOT_FOUND));
+
+        // 2. [AN TOÀN] Kiểm tra xem câu hỏi này có đúng là thuộc về bài test templateId kia không
+        // Tránh trường hợp người dùng đoán ID và xóa câu hỏi của bài test khác
+        if (!question.getDiscTest().getId().equals(templateId)) {
+            throw new AppException(ErrorCode.DISC_QUESTION_INVALID); // Hoặc lỗi: Câu hỏi không thuộc bài test này
+        }
+
+        // 3. Thực hiện xóa
+        discQuestionRepository.delete(question);
+
+        // (Tùy chọn) Nếu bạn muốn đánh lại số thứ tự (Order Index) sau khi xóa thì làm ở đây
+        // Nhưng thường không cần thiết lắm, để lỗ hổng index cũng được.
+    }
+
+    @Override
+    public Page<DiscReportListResponse> getReports(String statusStr, int page, int size, Long currentUserId) {
+
+        Pageable pageable = PageRequest.of(page, size);
+
+        // 1. Xử lý Status (Giữ nguyên logic cũ của bạn)
+        ReportStatus statusEnum = safeConvertEnum(statusStr, ReportStatus.class);
+        String statusDbValue = (statusEnum != null) ? statusEnum.name() : null;
+
+        // 2. [THAY ĐỔI] Tính thời gian hết hạn khóa (15 phút trước)
+        LocalDateTime expiryTime = LocalDateTime.now().minusMinutes(15);
+
+        // 3. [THAY ĐỔI] Gọi Query "findAvailableReports" thay vì "findAllReports"
+        // Hàm này sẽ lọc bỏ các bài đang bị người khác khóa
+        Page<DiscReportProjection> projPage = detailedReportRepository.findAvailableReports(
+                statusDbValue,
+                currentUserId,
+                expiryTime,
+                pageable
+        );
+
+        // 4. Map Projection -> DTO Response (Giữ nguyên logic cũ của bạn)
+        return projPage.map(p -> new DiscReportListResponse(
+                p.getReportId(),
+                p.getAttemptId(),
+                p.getUserName(),
+                p.getEmail(),
+                p.getDominantType(),
+                safeConvertEnum(p.getTargetType(), DiscTargetType.class),
+                safeConvertEnum(p.getStatus(), ReportStatus.class),
+                p.getCreatedAt()
+        ));
+    }
+
+    private <T extends Enum<T>> T safeConvertEnum(String value, Class<T> enumClass) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return Enum.valueOf(enumClass, value);
+        } catch (IllegalArgumentException e) {
+            // Log warning nếu cần: log.warn("Invalid enum value: {}", value);
+            return null;
+        }
+    }
+
+    @Override
+    public AdminDiscReportDetailResponse getReportDetail(Long reportId) {
+        // 1. Tìm Report
+        DiscDetailedReport report = detailedReportRepository.findById(reportId)
+                .orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND));
+
+        // 2. Lấy thông tin phụ (User name, Attempt ID)
+        Long attemptId = report.getDiscTestAttemptId();
+        DiscTestAttempt attempt = discTestAttemptRepository.findById(attemptId).orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        // Lưu ý: Do Attempt lưu userId dạng Long, ta cần gọi repo User để lấy tên
+        // Hoặc dùng kỹ thuật Theta Join ở bước trước để tối ưu, nhưng ở đây query 1 record nên gọi UserRepository cũng không sao.
+
+        String userName = "Unknown User";
+        try {
+            var user = userService.findById(attempt.getUserId());
+            // [SỬA] Lấy tên trực tiếp, không cần check status active
+            // Admin cần biết ai làm bài kể cả khi user đó đã bị ban
+            if (user != null) {
+                // Giả định User Entity có getFullName(), hoặc gọi qua UserProfile
+                userName = userService.getMyInfo(user).getFullName();
+                // Nếu fullname nằm ở bảng profile khác thì gọi service tương ứng
+            }
+        } catch (Exception e) {
+            log.warn("Cannot fetch user name for report {}", reportId);
+        }
+
+        // 3. Xử lý logic "Pre-fill" (Điền sẵn)
+        // Nếu chưa có bản sửa của người (human == null), lấy bản AI đắp vào để Admin đỡ phải copy
+        Map<String, Object> humanContent = report.getHumanEditedContent();
+        if (humanContent == null || humanContent.isEmpty()) {
+            humanContent = report.getAiGeneratedContent();
+        }
+
+        // 4. Trả về DTO
+        return AdminDiscReportDetailResponse.builder()
+                .id(report.getId())
+                .attemptId(attempt.getId())
+                .userName(userName)
+                .status(report.getStatus().toString())
+                .aiGeneratedContent(report.getAiGeneratedContent())
+                .humanEditedContent(humanContent) // Đã xử lý fallback
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public void updateReport(Long reportId, AdminUpdateReportRequest request, Long adminId) {
+        // 1. Tìm bản ghi Report
+        DiscDetailedReport report = detailedReportRepository.findById(reportId)
+                .orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND));
+
+        // 2. Cập nhật nội dung (Human Edit)
+        if (request.getHumanEditedContent() != null) {
+            report.setHumanEditedContent(request.getHumanEditedContent());
+        }
+
+        // 3. Xử lý Action
+        String action = request.getAction() != null ? request.getAction().toLowerCase() : "save_draft";
+
+        if ("publish".equals(action)) {
+            // --- A. LOGIC PUBLISH ---
+            report.setStatus(ReportStatus.published);
+            report.setReviewedBy(adminId);
+            report.setReviewedAt(LocalDateTime.now());
+            detailedReportRepository.save(report);
+
+            // --- B. INVALIDATE CACHE (QUAN TRỌNG NHẤT) ---
+            // Lấy Attempt liên quan
+            var attempt = discTestAttemptRepository.findById(report.getDiscTestAttemptId())
+                    .orElseThrow(() -> new RuntimeException("Data integrity error: Attempt not found"));
+
+            // Kiểm tra và xóa file cũ
+            if (attempt.getReportPdfPath() != null) {
+                try {
+                    Path path = Paths.get(attempt.getReportPdfPath());
+                    // 1. Xóa file vật lý trên ổ cứng server
+                    Files.deleteIfExists(path);
+                    log.info("Admin updated report -> Deleted old PDF cache: " + path);
+                } catch (IOException e) {
+                    // Chỉ log lỗi, không throw exception để tránh rollback transaction Publish
+                    log.error("Failed to delete old PDF: " + e.getMessage());
+                }
+
+                // 2. Xóa đường dẫn trong Database để lần sau ClientService tự tạo lại
+                attempt.setReportPdfPath(null);
+                discTestAttemptRepository.save(attempt);
+            }
+
+            // --- C. GỬI EMAIL ---
+            clientDiscTestService.sendReportToEmail(attempt.getUserId(), attempt.getId());
+
+        } else {
+            // --- LOGIC SAVE DRAFT ---
+            report.setStatus(ReportStatus.pending_review);
+            detailedReportRepository.save(report);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void regenerateReport(Long reportId) {
+        // 1. Tìm bản ghi Report
+        DiscDetailedReport report = detailedReportRepository.findById(reportId)
+                .orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND));
+
+        // 2. Reset trạng thái về GENERATING
+        // Để Admin thấy giao diện loading ngay lập tức
+        report.setStatus(ReportStatus.generating);
+        report.setErrorLog(null); // Xóa log lỗi cũ (nếu có)
+        // Lưu ý: Không xóa human_edited_content để tránh mất dữ liệu nếu Admin lỡ tay bấm nhầm
+
+        detailedReportRepository.save(report);
+
+        // 3. Kích hoạt Job AI (Chạy ngầm)
+        // Hàm này cần attemptId, ta lấy từ report ra
+        Long attemptId = report.getDiscTestAttemptId(); // Hoặc report.getDiscTestAttempt().getId() tùy entity của bạn
+
+        discAiGenerationService.generateReportAsync(attemptId);
+    }
+
+    @Override
+    public List<DiscTemplateResponse> getInternalTemplates() {
+        // 1. Lấy tất cả bài test có access_level = INTERNAL và status = PUBLISHED
+        List<DiscTest> tests = discTestRepository.findAllByAccessLevelAndStatus(
+                AccessLevel.internal,
+                DiscTestStatus.published
+        );
+
+        // 2. Map sang DTO
+        return tests.stream()
+                .map(discTestMapper::toDiscTemplateResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public void acquireLock(Long reportId, Long adminId) {
+        var report = detailedReportRepository.findById(reportId)
+                .orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND));
+
+        // Nếu đã có người khóa VÀ người đó không phải tôi VÀ khóa chưa hết hạn (ví dụ 15 phút)
+        if (report.getLockedBy() != null
+                && !report.getLockedBy().equals(adminId)
+                && report.getLockedAt() != null
+                && report.getLockedAt().isAfter(LocalDateTime.now().minusMinutes(15))) {
+
+            // Tìm tên người đang khóa để báo lỗi chi tiết
+            var locker = userService.getMyInfo(userService.findById(report.getLockedBy()));
+            String lockerName = (locker != null) ? locker.getFullName() : "Admin khác";
+
+            throw new RuntimeException("Báo cáo đang được chỉnh sửa bởi: " + lockerName);
+        }
+
+        // Thực hiện khóa
+        report.setLockedBy(adminId);
+        log.info("Admin acquired report -> Acquired locker: " + adminId);
+        report.setLockedAt(LocalDateTime.now());
+        detailedReportRepository.save(report);
+    }
+
+    @Override
+    public void releaseLock(Long reportId, Long adminId) {
+        var report = detailedReportRepository.findById(reportId)
+                .orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND));
+
+        // Chỉ người đang khóa mới được mở (hoặc admin cấp cao - tùy logic)
+        if (report.getLockedBy() != null && report.getLockedBy().equals(adminId)) {
+            log.info("Admin release locker -> Released locker: " + adminId);
+            report.setLockedBy(null);
+            report.setLockedAt(null);
+            detailedReportRepository.save(report);
+        }
     }
 }

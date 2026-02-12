@@ -253,7 +253,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 ClassParticipation p = new ClassParticipation();
                 p.setStudentId(student.getId()); // Fix: Set ID
                 p.setClassId(clazz.getId());     // Fix: Set ID
-                p.setStatus(ParticipationStatus.REGISTERED);
+                p.setStatus(ParticipationStatus.registered);
                 participationRepository.save(p);
             }
             if(student != null) slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
@@ -338,7 +338,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 ClassParticipation p = new ClassParticipation();
                 p.setStudentId(student.getId()); // Fix: Set ID
                 p.setClassId(clazz.getId());     // Fix: Set ID
-                p.setStatus(ParticipationStatus.REGISTERED);
+                p.setStatus(ParticipationStatus.registered);
                 participationRepository.save(p);
                 slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
 
@@ -388,7 +388,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     public PackageDetailResponse getPackageDetail(Long packageId) {
         ServiceEntity pkg = serviceRepository.findById(packageId)
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
-        List<ClassResponse> classes = classRepository.findByServiceIdAndStatus(packageId, ClassStatus.OPEN)
+        List<ClassResponse> classes = classRepository.findByServiceIdAndStatus(packageId, ClassStatus.open)
                 .stream().map(this::mapToClassResponse).collect(Collectors.toList());
 
         // Cập nhật lấy tên loại lớp từ ID
@@ -510,7 +510,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                     return MyClassResponse.builder().classId(tc.getId()).title(tc.getTitle()).thumbnail(tc.getThumbnail())
                             .instructorName(instructorName)
                             .startTime(start != null ? start : LocalDateTime.now().plusDays(7)).endTime(end).nextSession(nextSession)
-                            .participationStatus(p.getStatus().name()).progressPercent((p.getStatus() == ParticipationStatus.COMPLETED) ? 100 : 0).isRated(false).build();
+                            .participationStatus(p.getStatus().name()).progressPercent((p.getStatus() == ParticipationStatus.completed) ? 100 : 0).isRated(false).build();
                 });
     }
     @Override

@@ -12,7 +12,6 @@ import java.util.Optional;
 
 @Repository
 public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Long> {
-
     // 1. Lấy lịch sắp xếp theo thời gian
     // 🔥 FIX: Đổi tên hàm cho khớp field classId
     List<ClassSchedule> findByClassIdOrderByStartTimeAsc(Long classId);
@@ -49,4 +48,24 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
             "AND s.endTime >= :now " +
             "ORDER BY s.startTime ASC LIMIT 1")
     Optional<ClassSchedule> findRelevantSession(@Param("classId") Long classId, @Param("now") LocalDateTime now);
+
+    @Query("SELECT s FROM ClassSchedule s " +
+            "WHERE s.classId IN (" +
+            "SELECT c.id FROM ClassEntity c WHERE c.instructorId = :instructorId" +
+            ") " +
+            "AND s.startTime BETWEEN :fromTime AND :toTime")
+    List<ClassSchedule> findByInstructorAndDateRange(
+            @Param("instructorId") Long instructorId,
+            @Param("fromTime") LocalDateTime fromTime,
+            @Param("toTime") LocalDateTime toTime
+    );
+
+    List<ClassSchedule> findByIsCompletedFalseAndEndTimeBefore(LocalDateTime now);
+
+    List<ClassSchedule> findByOperatorIdAndOperatorStatusAndStartTimeBetween(
+            Long operatorId,
+            String operatorStatus,
+            LocalDateTime startOfDay,
+            LocalDateTime endOfDay
+    );
 }

@@ -444,7 +444,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
         auditlogService.logAction(
                 null,
-                "RESET_PASSWORD",
+                "CHANGE_PASSWORD",
                 "User",
                 user.getId(),
                 beforeData,

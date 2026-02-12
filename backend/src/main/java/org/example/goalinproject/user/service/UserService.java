@@ -26,6 +26,8 @@ public interface UserService {
     User findByEmail(String email);
 
     Boolean existsById(Long id);
+
+    List<Long> findUserIdsByEmailContaining(String keyword);
     @Transactional(readOnly = true)
     UserResponse getMyInfo();
 

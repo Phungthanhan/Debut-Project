@@ -30,10 +30,12 @@ public class StudentScheduleAttendance {
 
     // --- Foreign Keys (No-Relation Style) ---
     @Column(name = "schedule_id", nullable = false)
-    private Long scheduleId;
+    private Long scheduleId; // FK -> class_schedule.id
 
     @Column(name = "student_id", nullable = false)
-    private Long studentId;
+    private Long studentId; // FK -> student_profile.id (hoặc users.id tùy mapping của bạn)
+
+    // --- Thông tin điểm danh ---
 
     // --- Thông tin điểm danh ---
     @Column(name = "is_checked_in")

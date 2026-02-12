@@ -11,6 +11,8 @@ import java.util.Optional;
 
 @Repository
 public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long> {
+    // Lấy giao dịch DISC mới nhất của User này cho bài test này
+    Optional<PaymentTransaction> findTopByUserIdAndDiscTestAttemptIdOrderByCreatedAtDesc(Long userId, Long attemptId);
 
     // ✅ ĐÚNG: Tìm theo User ID
     boolean existsByUserIdAndStatus(Long userId, TransactionStatus status);

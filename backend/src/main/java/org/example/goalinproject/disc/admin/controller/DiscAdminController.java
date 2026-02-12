@@ -2,6 +2,7 @@ package org.example.goalinproject.disc.admin.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.constant.DiscPermissions; // Import Constant
 import org.example.goalinproject.common.qrcode.QRCodeService;
@@ -11,6 +12,8 @@ import org.example.goalinproject.disc.admin.dto.response.*;
 import org.example.goalinproject.disc.admin.service.DiscTestService;
 import org.example.goalinproject.disc.enums.AccessLevel;
 import org.example.goalinproject.disc.enums.DiscTestStatus;
+import org.example.goalinproject.disc.test.dto.response.DiscReportListResponse;
+import org.example.goalinproject.disc.test.dto.response.DiscTemplateResponse;
 import org.example.goalinproject.entity.DiscTest;
 import org.example.goalinproject.entity.User;
 import org.springdoc.core.annotations.ParameterObject;
@@ -24,8 +27,10 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @RestController
 @RequestMapping("/admin/disc")
 @RequiredArgsConstructor
@@ -38,9 +43,9 @@ public class DiscAdminController {
     // SỬ DỤNG PERMISSION CONSTANT TẠI ĐÂY
     // Spring sẽ check: Trong list authority của user có chuỗi "DISC_TEMPLATE_CREATE" không?
     @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_CREATE + "')")
-    public ApiResponse<Map<String, Object>> createTemplate(@RequestBody @Valid CreateDiscTestRequest request) {
+    public ApiResponse<Map<String, Object>> createTemplate(@CurrentUser User user,@RequestBody @Valid CreateDiscTestRequest request) {
 
-        DiscTest newTest = discTestService.createTemplate(request);
+        DiscTest newTest = discTestService.createTemplate(user.getId(), request);
 
         Map<String, Object> result = new HashMap<>();
         result.put("id", newTest.getId());
@@ -58,10 +63,11 @@ public class DiscAdminController {
     // Sử dụng Permission UPDATE (Đã định nghĩa ở file Constant và DB)
     @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
     public ApiResponse<Map<String, Object>> updateTemplate(
+            @CurrentUser User user, // [THÊM]
             @PathVariable Long templateId,
             @RequestBody @Valid UpdateDiscTestRequest request) {
 
-        DiscTest updatedTest = discTestService.updateTemplate(templateId, request);
+        DiscTest updatedTest = discTestService.updateTemplate(user.getId(), templateId, request);
 
         // Map kết quả trả về rút gọn
         Map<String, Object> result = new HashMap<>();
@@ -78,20 +84,25 @@ public class DiscAdminController {
     }
 
     @PostMapping("/templates/{templateId}/clone")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_CREATE + "')")
-    public ApiResponse<Map<String, Object>> cloneTemplate(@PathVariable Long templateId) {
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_CLONE + "')")
+        public ApiResponse<Map<String, Object>> cloneTemplate(
+                // 2. Phải có ("id") ở đây và khớp tên với bên trên
+                @PathVariable("templateId") Long id,
+                @CurrentUser User user,
+                @RequestBody(required = false) CloneDiscTestRequest request
+        ) {
+            String customCode = (request != null) ? request.getNewCode() : null;
+            Map<String, Object> result = discTestService.cloneTemplate(user.getId(), id, customCode);
 
-        Map<String, Object> result = discTestService.cloneTemplate(templateId);
-
-        return ApiResponse.<Map<String, Object>>builder()
-                .code(1000)
-                .message("Sao chép template thành công")
-                .result(result)
-                .build();
-    }
+            return ApiResponse.<Map<String, Object>>builder()
+                    .code(1000)
+                    .result(result)
+                    .message("Nhân bản thành công")
+                    .build();
+        }
 
     @PatchMapping("/templates/{templateId}/status")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_PUBLISH + "')")
     public ApiResponse<Void> updateStatus(
             @PathVariable Long templateId,
             @RequestBody @Valid UpdateDiscStatusRequest request) {
@@ -112,10 +123,15 @@ public class DiscAdminController {
             @RequestParam(defaultValue = "10") int limit,
             @RequestParam(required = false) DiscTestStatus status,
             @RequestParam(required = false) String keyword, // Thêm search keyword cho tiện
-            @RequestParam(required = false) AccessLevel accessLevel
+            @RequestParam(required = false) AccessLevel accessLevel,
+            @CurrentUser User user // [THÊM]
     ) {
+        boolean isAdmin = user.getRoles().stream()
+                .anyMatch(r -> r.getName().equals("ADMIN") || r.getName().equals("OFFICE_ADMIN"));
 
-        Page<DiscTestResponse> result = discTestService.getTemplates(page, limit, status, keyword, accessLevel);
+        Long filterByCreator = isAdmin ? null : user.getId();
+
+        Page<DiscTestResponse> result = discTestService.getTemplates(page, limit, status, keyword, accessLevel, filterByCreator);
 
         return ApiResponse.<Page<DiscTestResponse>>builder()
                 .code(1000)
@@ -138,8 +154,23 @@ public class DiscAdminController {
                 .build();
     }
 
+    @PostMapping("/templates/{id}/approval")
+    // Chỉ cho phép OFFICE_ADMIN hoặc ADMIN cấp cao
+    @PreAuthorize("hasRole('OFFICE_ADMIN')")
+    public ApiResponse<String> approveTemplate(
+            @PathVariable Long id,
+            @RequestBody ApprovalRequest request
+    ) {
+        discTestService.approveTemplate(id, request);
+
+        String msg = request.isApproved() ? "Đã duyệt và xuất bản bài test." : "Đã trả về bản nháp.";
+        return ApiResponse.<String>builder()
+                .message(msg)
+                .build();
+    }
+
     @PatchMapping("/templates/{templateId}/pricing")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE_PRO + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_MANAGE_PRICING + "')")
     public ApiResponse<Void> updatePricing(
             @PathVariable Long templateId,
             @RequestBody @Valid UpdateDiscPricingRequest request) {
@@ -168,7 +199,7 @@ public class DiscAdminController {
 
     @PostMapping("/templates/{templateId}/questions")
     // Dùng quyền UPDATE template vì thêm câu hỏi là sửa nội dung template
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_QUESTION_MANAGE + "')")
     public ApiResponse<Map<String, Object>> createQuestion(
             @PathVariable Long templateId,
             @RequestBody @Valid CreateDiscQuestionRequest request) {
@@ -183,7 +214,7 @@ public class DiscAdminController {
     }
 
     @PostMapping(value = "/templates/{templateId}/questions/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_QUESTION_IMPORT + "')")
     public ApiResponse<DiscImportResponse> importQuestions(
             @CurrentUser User user,
             @PathVariable Long templateId,
@@ -199,7 +230,7 @@ public class DiscAdminController {
     }
 
     @GetMapping("/templates/{templateId}/attempts/stats") // Endpoint riêng cho thống kê
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_VIEW + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_ANALYTICS_VIEW + "')")
     public ApiResponse<DiscTestStatsResponse> getTemplateStats(@PathVariable Long templateId) {
 
         DiscTestStatsResponse result = discTestService.getTemplateStats(templateId);
@@ -212,7 +243,7 @@ public class DiscAdminController {
     }
 
     @GetMapping("/attempts") // Endpoint chung: /admin/disc/attempts
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_VIEW + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_ATTEMPT_VIEW_LIST + "')")
     public ApiResponse<Page<DiscTestAttemptResponse>> filterAttempts(
             @ParameterObject DiscAttemptFilterRequest filterRequest,
             @ParameterObject @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
@@ -227,7 +258,7 @@ public class DiscAdminController {
     }
 
     @GetMapping("/attempts/{attemptId}")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_VIEW + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_ATTEMPT_VIEW_DETAIL + "')")
     public ApiResponse<DiscTestAttemptDetailResponse> getAttemptDetail(@PathVariable Long attemptId) {
 
         DiscTestAttemptDetailResponse result = discTestService.getAttemptDetail(attemptId);
@@ -240,7 +271,7 @@ public class DiscAdminController {
     }
 
     @PostMapping("/attempts/{attemptId}/unlock")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')") // Cần quyền Update
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_ATTEMPT_UNLOCK + "')") // Cần quyền Update
     public ApiResponse<Void> unlockResult(
             @PathVariable Long attemptId,
             @RequestBody @Valid DiscUnlockResultRequest request) {
@@ -254,7 +285,7 @@ public class DiscAdminController {
     }
 
     @GetMapping("/templates/{id}/share-link")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_VIEW + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_SHARE + "')")
     public ApiResponse<Map<String, String>> getShareLink(@PathVariable Long id) {
         // 1. Cấu hình Domain Frontend (Nên lấy từ application.properties)
         String frontendBaseUrl = "https://goalin.com/disc/invite";
@@ -281,7 +312,7 @@ public class DiscAdminController {
     }
 
     @PutMapping("/templates/{id}/regenerate-token")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')") // Cần quyền UPDATE thay vì VIEW
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_SHARE + "')") // Cần quyền UPDATE thay vì VIEW
     public ApiResponse<Map<String, String>> regenerateToken(@PathVariable Long id) {
         // 1. Cấu hình Frontend URL (Lấy từ properties)
         String frontendBaseUrl = "https://goalin.com/disc/invite";
@@ -306,4 +337,102 @@ public class DiscAdminController {
                 ))
                 .build();
     }
+
+    @GetMapping("/templates/{id}/questions")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_VIEW + "')") // Cần quyền UPDATE thay vì VIEW
+    public ApiResponse<List<DiscQuestionResponse>> getQuestions(@PathVariable Long id) {
+        List<DiscQuestionResponse> result = discTestService.getQuestionsByTemplateId(id);
+
+        return ApiResponse.<List<DiscQuestionResponse>>builder()
+                .code(1000)
+                .message("Lấy danh sách câu hỏi thành công")
+                .result(result)
+                .build();
+    }
+
+    @GetMapping("/reports")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_REPORT_VIEW_QUEUE + "')")
+    public ApiResponse<Page<DiscReportListResponse>> getReports(
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @CurrentUser User user
+    ) {
+        // Service sẽ lo việc convert String status -> Enum
+        var result = discTestService.getReports(status, page, size, user.getId());
+
+        return ApiResponse.<Page<DiscReportListResponse>>builder()
+                .result(result)
+                .build();
+    }
+
+    @GetMapping("/reports/{reportId}")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_REPORT_VIEW_DETAIL + "')")
+    public ApiResponse<AdminDiscReportDetailResponse> getReportDetail(@PathVariable Long reportId) {
+        var result = discTestService.getReportDetail(reportId);
+
+        return ApiResponse.<AdminDiscReportDetailResponse>builder()
+                .result(result)
+                .build();
+    }
+
+    @PutMapping("/reports/{reportId}")
+    @PreAuthorize("hasAnyAuthority('" + DiscPermissions.DISC_REPORT_EDIT_DRAFT + "', '" + DiscPermissions.DISC_REPORT_PUBLISH + "')")
+    public ApiResponse<String> updateReport(
+            @PathVariable Long reportId,
+            @RequestBody AdminUpdateReportRequest request,
+            @CurrentUser User admin // Lấy thông tin Admin đang đăng nhập
+    ) {
+        // Gọi service
+        discTestService.updateReport(reportId, request, admin.getId());
+
+        String message = "save_draft".equalsIgnoreCase(request.getAction())
+                ? "Đã lưu bản nháp thành công."
+                : "Đã xuất bản báo cáo và gửi email cho người dùng.";
+
+        return ApiResponse.<String>builder()
+                .message(message)
+                .build();
+    }
+
+    @PostMapping("/reports/{reportId}/regenerate")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_REPORT_REGENERATE + "')")
+    public ApiResponse<String> regenerateReport(@PathVariable Long reportId) {
+
+        discTestService.regenerateReport(reportId);
+
+        return ApiResponse.<String>builder()
+                .message("Đã yêu cầu AI tạo lại nội dung. Vui lòng đợi trong giây lát.")
+                .build();
+    }
+
+    @PostMapping("/reports/{reportId}/acquire-lock")
+    @PreAuthorize("hasAnyAuthority('" + DiscPermissions.DISC_REPORT_EDIT_DRAFT + "', '" + DiscPermissions.DISC_REPORT_PUBLISH + "')")
+    public ApiResponse<String> acquireLock(
+            @PathVariable Long reportId,
+            @CurrentUser User admin // Dùng Annotation chuẩn của bạn
+    ) {
+        // Gọi service
+        discTestService.acquireLock(reportId, admin.getId());
+
+        return ApiResponse.<String>builder()
+                .message("Đã khóa báo cáo. Bạn có thể chỉnh sửa.")
+                .build();
+    }
+
+    // 2. API NHẢ KHÓA (Khi thoát trang hoặc Lưu xong)
+    @PostMapping("/reports/{reportId}/release-lock")
+    @PreAuthorize("hasAnyAuthority('" + DiscPermissions.DISC_REPORT_EDIT_DRAFT + "', '" + DiscPermissions.DISC_REPORT_PUBLISH + "')")
+    public ApiResponse<String> releaseLock(
+            @PathVariable Long reportId,
+            @CurrentUser User admin
+    ) {
+        // Gọi service release
+        discTestService.releaseLock(reportId, admin.getId());
+
+        return ApiResponse.<String>builder()
+                .message("Đã mở khóa báo cáo.")
+                .build();
+    }
+
 }

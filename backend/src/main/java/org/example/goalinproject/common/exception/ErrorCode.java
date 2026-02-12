@@ -44,6 +44,14 @@ public enum ErrorCode {
     DISC_RULE_NOT_FOUND(1014, "Quy tắc chấm điểm không tồn tại", HttpStatus.NOT_FOUND),
     ATTEMPT_NOT_FOUND(1015, "Attempt không tồn tại", HttpStatus.NOT_FOUND),
     DISC_NOT_PRIVATE(1016, "DISC not private", HttpStatus.BAD_REQUEST),
+    DISC_CODE_EXISTED(1017, "Mã bài test đã tồn tại", HttpStatus.BAD_REQUEST), // Thêm dòng này
+    DISC_QUESTION_INVALID(1018, "Câu hỏi không tồn tại", HttpStatus.BAD_REQUEST),
+    RULE_NOT_FOUND(1019, "Rule không tồn tại", HttpStatus.BAD_REQUEST),
+    RULE_INVALID_TEMPLATE(1020, "Rule không tồn tại trong template", HttpStatus.BAD_REQUEST),
+    REPORT_NOT_READY(1022, "Report chưa published", HttpStatus.BAD_REQUEST),
+    REPORT_NOT_FOUND(1023, "Không tìm thấy report", HttpStatus.BAD_REQUEST),
+    DISC_TEST_NOT_PENDING(1024, "Không tìm thấy bai test pending", HttpStatus.BAD_REQUEST),
+    DISC_ACTION_NOT_ALLOWED(1025, "Ban khong co quyen update status", HttpStatus.BAD_REQUEST),
     INVALID_OTP(1001, "Mã OTP không chính xác hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
 
     //enrollment

@@ -27,7 +27,7 @@ public class DiscScoringAdminController {
 
     @PostMapping("/templates/{templateId}/scoring-rules")
     // Có thể dùng quyền UPDATE TEMPLATE hoặc tạo quyền mới DISC_SCORING_UPDATE
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_SCORING_MANAGE + "')")
     public ApiResponse<Map<String, Object>> createScoringRule(
             @CurrentUser User user,
             @PathVariable Long templateId,
@@ -42,26 +42,16 @@ public class DiscScoringAdminController {
                 .build();
     }
 
-    @PutMapping("/scoring-rules/{ruleId}")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
-    public ApiResponse<Void> updateScoringRule(
+    // [SỬA LẠI] Thêm {templateId} vào URL để chuẩn RESTful
+    @PatchMapping("/templates/{templateId}/scoring-rules/{ruleId}/activate")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_SCORING_ACTIVATE + "')")
+    public ApiResponse<Void> activateScoringRule(
             @CurrentUser User user,
-            @PathVariable Long ruleId,
-            @RequestBody UpdateDiscScoringRuleRequest request) {
+            @PathVariable Long templateId, // Thêm biến này
+            @PathVariable Long ruleId) {
 
-        discTestService.updateScoringRule(user, ruleId, request);
-
-        return ApiResponse.<Void>builder()
-                .code(1000)
-                .message("Cập nhật rule thành công")
-                .build();
-    }
-
-    @PatchMapping("/scoring-rules/{ruleId}/activate")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_UPDATE + "')")
-    public ApiResponse<Void> activateScoringRule(@CurrentUser User user ,@PathVariable Long ruleId) {
-
-        discTestService.activateScoringRule(user, ruleId);
+        // Truyền cả 2 ID vào service để xử lý và validate
+        discTestService.activateScoringRule(user, templateId, ruleId);
 
         return ApiResponse.<Void>builder()
                 .code(1000)
@@ -69,8 +59,25 @@ public class DiscScoringAdminController {
                 .build();
     }
 
+    // [SỬA LẠI] Tương tự cho Update (nên sửa luôn cho đồng bộ)
+    @PutMapping("/templates/{templateId}/scoring-rules/{ruleId}")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_SCORING_MANAGE + "')")
+    public ApiResponse<Void> updateScoringRule(
+            @CurrentUser User user,
+            @PathVariable Long templateId,
+            @PathVariable Long ruleId,
+            @RequestBody UpdateDiscScoringRuleRequest request) {
+
+        discTestService.updateScoringRule(user, templateId, ruleId, request);
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Cập nhật rule thành công")
+                .build();
+    }
+
     @GetMapping("/templates/{templateId}/scoring-rules")
-    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_VIEW + "')")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_SCORING_VIEW + "')")
     public ApiResponse<List<DiscScoringRuleResponse>> getScoringRules(@PathVariable Long templateId) {
 
         List<DiscScoringRuleResponse> result = discTestService.getScoringRules(templateId);

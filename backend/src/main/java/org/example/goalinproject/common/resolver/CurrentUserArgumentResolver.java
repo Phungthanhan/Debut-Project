@@ -8,6 +8,7 @@ import org.springframework.core.MethodParameter;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
@@ -42,10 +43,35 @@ public class CurrentUserArgumentResolver implements HandlerMethodArgumentResolve
             return null;
         }
 
-        String email = authentication.getName();
+        Object principal = authentication.getPrincipal();
 
-        return userRepository.findByEmail(email)
-                .orElse(null);
+        // 1. Nếu là JWT (Token) -> Lấy userId từ claim
+        if (principal instanceof Jwt) {
+            Jwt jwt = (Jwt) principal;
+            Long userId = null;
+
+            // Lấy userId an toàn (tránh lỗi ClassCastException)
+            if (jwt.hasClaim("userId")) {
+                Object idObj = jwt.getClaims().get("userId");
+                if (idObj instanceof Number) {
+                    userId = ((Number) idObj).longValue();
+                }
+            }
+
+            // A. Tìm bằng ID (Nhanh nhất)
+            if (userId != null) {
+                return userRepository.findById(userId).orElse(null);
+            }
+
+            // B. Fallback: Nếu không có userId trong token thì mới tìm bằng Email (sub)
+            String email = jwt.getSubject();
+            return userRepository.findByEmail(email).orElse(null);
+        }
+
+        // 2. Các trường hợp login khác (nếu có)
+        String email = authentication.getName();
+        return userRepository.findByEmail(email).orElse(null);
+
     }
 }
 

@@ -74,10 +74,11 @@ public class DiscTest {
     @Column(name = "created_by", updatable = false)
     private Long createdBy;
 
+    // Bỏ @LastModifiedBy
     @Column(name = "updated_by")
     private Long updatedBy;
 
-    // List câu hỏi vẫn giữ quan hệ OneToMany để tiện query
+
     @OneToMany(mappedBy = "discTest", fetch = FetchType.LAZY)
     private List<DiscQuestion> questions;
 }

@@ -7,11 +7,13 @@ import lombok.Data;
 @Builder
 public class DiscAnswerResponse {
     private Long questionId;
-    private String questionContent; // Kèm nội dung để Admin dễ đọc
+    private String questionContent;
 
     private Long mostOptionId;
     private String mostOptionContent;
+    private String mostFactor; // [THÊM MỚI]
 
     private Long leastOptionId;
     private String leastOptionContent;
+    private String leastFactor; // [THÊM MỚI]
 }

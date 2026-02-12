@@ -398,13 +398,22 @@ public class UserServiceImpl implements UserService {
         studentProfileRepository.findByUserId(user.getId())
                 .ifPresent(profile -> {
                     response.setFullName(profile.getFullName());
-                    response.setProfile(Map.of("phone", profile.getPhone()));
+                    response.setAvatar(profile.getAvatar());
+                    response.setProfile(new Object() {
+                        public final String phone = profile.getPhone();
+                    });
+
                 });
     }
 
     private void handleInstructorProfile(User user, UserResponse response) {
         instructorProfileRepository.findByUserId(user.getId())
-                .ifPresent(profile -> response.setFullName(profile.getFullName()));
+                .ifPresent(profile -> {
+                    response.setFullName(profile.getFullName());
+                    response.setPhone(profile.getPhone());
+                    response.setAvatar(profile.getAvatar());
+                    response.setDiscType(profile.getDiscType());
+                });
         instructorApplicationRepository.findByUserId(user.getId())
                 .ifPresent(application ->
                         response.setApplicationStatus(String.valueOf(application.getStatus()))
@@ -425,4 +434,10 @@ public class UserServiceImpl implements UserService {
     public Boolean existsById(Long id){
         return userRepository.existsById(id);
     }
+
+    @Override
+    public List<Long> findUserIdsByEmailContaining(String keyword){
+        return userRepository.findUserIdsByEmailContaining(keyword);
+    }
 }
+

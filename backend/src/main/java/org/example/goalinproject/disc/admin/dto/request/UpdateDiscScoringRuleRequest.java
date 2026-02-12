@@ -6,10 +6,16 @@ import java.util.Map;
 @Data
 public class UpdateDiscScoringRuleRequest {
 
-    // Map JSON linh động
+    // [MỚI] Cho phép sửa tên
+    private String name;
+
+    // [MỚI] Cho phép sửa mô tả
+    private String description;
+
     private Map<String, Object> ruleConfig;
 
     private Boolean isActive;
 
-    private Integer version;
+    // [BỎ] Không cho phép sửa version của bản ghi cũ.
+    // private Integer version;
 }
