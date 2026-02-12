@@ -91,7 +91,7 @@ public class PaymentServiceImpl { // Bạn có thể implements Interface nếu 
 
                 // B. Update Bài test -> FULL (Unlock)
                 DiscTestAttempt attempt = attemptRepository.findById(resultId).orElseThrow();
-                attempt.setResultLevel(DiscResultLevel.full);
+                attempt.setResultLevel(DiscResultLevel.FULL);
                 attemptRepository.save(attempt);
 
                 // C. TRIGGER AI (Quan trọng)

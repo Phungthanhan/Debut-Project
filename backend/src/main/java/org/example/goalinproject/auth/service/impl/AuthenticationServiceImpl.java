@@ -98,11 +98,11 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         if (!authenticated)
             throw new AppException(ErrorCode.UNAUTHENTICATED);
 
-        if (user.getStatus() == UserStatus.suspended) {
+        if (user.getStatus() == UserStatus.SUSPENDED) {
             throw new AppException(ErrorCode.USER_LOCKED); // Báo lỗi: Tài khoản bị khóa
         }
 
-        if (user.getStatus() == UserStatus.deleted) {
+        if (user.getStatus() == UserStatus.DELETED) {
             throw new RuntimeException("Tài khoản không tồn tại");
         }
 
@@ -170,9 +170,9 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 user = userOpt.get();
 
                 // Nếu user đang PENDING hoặc chưa ACTIVE (do được mời), ta kích hoạt luôn
-                // (Mặc dù logic createOfficeAdmin thường đã set Active, nhưng thêm cho chắc)
-                if (user.getStatus() != UserStatus.active) {
-                    user.setStatus(UserStatus.active);
+                // (Mặc dù logic createOfficeAdmin thường đã set ACTIVE, nhưng thêm cho chắc)
+                if (user.getStatus() != UserStatus.ACTIVE) {
+                    user.setStatus(UserStatus.ACTIVE);
                     userRepository.save(user);
                 }
 
@@ -188,7 +188,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 // B. Tạo User
                 user = User.builder()
                         .email(email)
-                        .status(UserStatus.active)
+                        .status(UserStatus.ACTIVE)
                         .password("") // Password rỗng vì login google
                         .mustChangePassword(false)
                         .roles(new HashSet<>(Collections.singletonList(userRole)))
@@ -200,7 +200,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                     StudentProfiles profile = StudentProfiles.builder()
                             .user(user)
                             .fullName(name)
-                            .status(StudentStatus.active)
+                            .status(StudentStatus.ACTIVE)
                             .build();
                     studentProfileRepository.save(profile);
                 }
@@ -217,7 +217,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         }
 
         // 3. Kiểm tra user có bị khóa không
-        if (UserStatus.suspended.equals(user.getStatus()) || UserStatus.deleted.equals(user.getStatus())) {
+        if (UserStatus.SUSPENDED.equals(user.getStatus()) || UserStatus.DELETED.equals(user.getStatus())) {
             throw new RuntimeException("Tài khoản đã bị khóa");
         }
 
@@ -241,7 +241,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             var user = userRepository.findByEmail(email)
                     .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
-            if (user.getStatus() != UserStatus.active) {
+            if (user.getStatus() != UserStatus.ACTIVE) {
                 throw new AppException(ErrorCode.USER_LOCKED);
             }
 
@@ -292,7 +292,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         User user = User.builder()
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
-                .status(UserStatus.active)
+                .status(UserStatus.ACTIVE)
                 .roles(new HashSet<>(Set.of(studentRole)))
                 .build();
         user = userRepository.save(user);
@@ -301,7 +301,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 .user(user)
                 .fullName(request.getFullName())
                 .phone(request.getPhone())
-                .status(StudentStatus.active)
+                .status(StudentStatus.ACTIVE)
                 .build();
         studentProfileRepository.save(profile);
 
@@ -326,7 +326,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         User user = User.builder()
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
-                .status(UserStatus.active)
+                .status(UserStatus.ACTIVE)
                 .roles(new HashSet<>(Set.of(instructorRole)))
                 .build();
         user = userRepository.save(user);
@@ -336,7 +336,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 .cvUrl(request.getCvUrl())
                 .fullName(request.getFullName())
                 .phone(request.getPhone())
-                .teachingStatus(TeachingStatus.pending)
+                .teachingStatus(TeachingStatus.PENDING)
                 .internalRatingScore(BigDecimal.valueOf(0.0))
                 .canBeAssignedClass(false)
                 .build();
@@ -344,7 +344,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
         InstructorApplication application = InstructorApplication.builder()
                 .user(user)
-                .status(InstructorApplicationStatus.pending)
+                .status(InstructorApplicationStatus.PENDING)
                 .build();
         instructorApplicationRepository.save(application);
 

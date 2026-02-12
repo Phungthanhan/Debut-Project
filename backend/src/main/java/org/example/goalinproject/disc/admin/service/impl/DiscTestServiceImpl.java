@@ -76,7 +76,7 @@ public class DiscTestServiceImpl implements DiscTestService {
         // Private Link có thể miễn phí hoặc thu phí tùy request.
         BigDecimal finalPrice = request.getPrice();
 
-        if (request.getAccessLevel() == AccessLevel.internal) {
+        if (request.getAccessLevel() == AccessLevel.INTERNAL) {
             finalPrice = BigDecimal.ZERO;
         }
         // Nếu là private_link thì giữ nguyên giá từ request (có thể bán đề thi riêng)
@@ -90,7 +90,7 @@ public class DiscTestServiceImpl implements DiscTestService {
                 .accessLevel(request.getAccessLevel())
                 .price(finalPrice)
                 .version(request.getVersion() != null ? request.getVersion() : 1)
-                .status(DiscTestStatus.draft)
+                .status(DiscTestStatus.DRAFT)
                 .isActive(true)
                 .createdBy(currentUserId)           // Lưu người tạo
                 .updatedBy(currentUserId)           // Người tạo cũng là người sửa lần đầu
@@ -176,7 +176,7 @@ public class DiscTestServiceImpl implements DiscTestService {
                 .price(oldTest.getPrice())
                 .version(1) // Reset version về 1 (Vì đây là một bài test định danh mới)
                 .parentTemplateId(oldTest.getId())
-                .status(DiscTestStatus.draft) // Luôn để Draft khi mới clone
+                .status(DiscTestStatus.DRAFT) // Luôn để Draft khi mới clone
                 .createdBy(currentUserId)           // Lưu người tạo
                 .updatedBy(currentUserId)           // Người tạo cũng là người sửa lần đầu
                 .createdAt(LocalDateTime.now())     // Thời gian tạo
@@ -202,14 +202,14 @@ public class DiscTestServiceImpl implements DiscTestService {
     private void cloneQuestionsAndRules(DiscTest oldTest, DiscTest newTest) {
         List<DiscQuestion> oldQuestions = discQuestionRepository.findAllByDiscTestIdOrderByIdAsc(oldTest.getId());
         for (DiscQuestion oldQ : oldQuestions) {
-            if (oldQ.getStatus() == DiscQuestionStatus.disabled) continue;
+            if (oldQ.getStatus() == DiscQuestionStatus.DISABLED) continue;
             DiscQuestion newQ = DiscQuestion.builder()
                     .discTest(newTest)
                     .content(oldQ.getContent())
                     .code(oldQ.getCode())
                     .orderIndex(oldQ.getOrderIndex())
                     .required(oldQ.getRequired())
-                    .status(DiscQuestionStatus.active)
+                    .status(DiscQuestionStatus.ACTIVE)
                     .build();
             newQ = discQuestionRepository.save(newQ);
 
@@ -247,7 +247,7 @@ public class DiscTestServiceImpl implements DiscTestService {
 
 
         // Nếu status mới là Published, chạy logic check trùng
-        if (newStatus == DiscTestStatus.published) {
+        if (newStatus == DiscTestStatus.PUBLISHED) {
             throw new AppException(ErrorCode.DISC_ACTION_NOT_ALLOWED);
         }
 
@@ -449,7 +449,7 @@ public class DiscTestServiceImpl implements DiscTestService {
         discTest.setAccessLevel(request.getAccessLevel());
 
         // Logic 2: Update Price (Quy tắc nghiệp vụ)
-        if (request.getAccessLevel() == AccessLevel.internal) {
+        if (request.getAccessLevel() == AccessLevel.INTERNAL) {
             discTest.setPrice(BigDecimal.ZERO); // Internal luôn miễn phí
         } else {
             // Open hoặc Private Link thì lấy giá admin gửi lên
@@ -461,7 +461,7 @@ public class DiscTestServiceImpl implements DiscTestService {
         // Logic 3: Check lại tính duy nhất
         // Nếu bài test này ĐANG PUBLISHED, và vừa đổi AccessLevel (ví dụ Private -> Open)
         // Thì phải chạy lại check để đảm bảo không có 2 bài Open cùng chạy
-        if (discTest.getStatus() == DiscTestStatus.published) {
+        if (discTest.getStatus() == DiscTestStatus.PUBLISHED) {
             enforceUniqueness(discTest);
         }
 
@@ -473,19 +473,19 @@ public class DiscTestServiceImpl implements DiscTestService {
     private void enforceUniqueness(DiscTest currentTest) {
         // Chỉ check duy nhất với OPEN và INTERNAL.
         // PRIVATE_LINK được phép chạy song song nhiều bài.
-        if (currentTest.getAccessLevel() == AccessLevel.private_link) {
+        if (currentTest.getAccessLevel() == AccessLevel.PRIVATE_LINK) {
             return;
         }
 
         List<DiscTest> oldPublishedTests = discTestRepository.findAllByTargetTypeAndAccessLevelAndStatusAndIdNot(
                 currentTest.getTargetType(),
                 currentTest.getAccessLevel(),
-                DiscTestStatus.published,
+                DiscTestStatus.PUBLISHED,
                 currentTest.getId()
         );
 
         for (DiscTest oldTest : oldPublishedTests) {
-            oldTest.setStatus(DiscTestStatus.draft);
+            oldTest.setStatus(DiscTestStatus.DRAFT);
             oldTest.setIsActive(true);
         }
 
@@ -513,7 +513,7 @@ public class DiscTestServiceImpl implements DiscTestService {
         // 4. Map sang DTO và Filter dữ liệu rác
         List<DiscQuestionResponse> questionResponses = questions.stream()
                 // LOGIC QUAN TRỌNG: Chỉ lấy câu hỏi ACTIVE cho Preview
-                .filter(q -> q.getStatus() == DiscQuestionStatus.active)
+                .filter(q -> q.getStatus() == DiscQuestionStatus.ACTIVE)
                 .map(q -> {
                     // Lấy options
                     List<DiscOption> options = discOptionRepository.findAllByQuestionId(q.getId());
@@ -556,13 +556,13 @@ public class DiscTestServiceImpl implements DiscTestService {
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
         // 2. Validate: Chỉ được duyệt bài đang chờ
-        if (discTest.getStatus() != DiscTestStatus.pending_review) {
+        if (discTest.getStatus() != DiscTestStatus.PENDING_REVIEW) {
             throw new AppException(ErrorCode.DISC_TEST_NOT_PENDING); // Bạn cần thêm mã lỗi này
         }
 
         // --- TRƯỜNG HỢP TỪ CHỐI ---
         if (!request.isApproved()) {
-            discTest.setStatus(DiscTestStatus.draft);
+            discTest.setStatus(DiscTestStatus.DRAFT);
             // Có thể lưu rejectReason vào log hoặc gửi email thông báo cho người tạo
             auditlogService.logAction(null, "REJECT_TEMPLATE", "DiscTest", templateId, "pending_review", "draft");
             discTestRepository.save(discTest);
@@ -572,12 +572,12 @@ public class DiscTestServiceImpl implements DiscTestService {
         // --- TRƯỜNG HỢP ĐỒNG Ý (PUBLISH) ---
 
         // Logic "Độc tôn": Nếu là bài OPEN hoặc INTERNAL, phải gỡ bài cũ
-        if (discTest.getAccessLevel() == AccessLevel.open || discTest.getAccessLevel() == AccessLevel.internal) {
+        if (discTest.getAccessLevel() == AccessLevel.OPEN || discTest.getAccessLevel() == AccessLevel.INTERNAL) {
             deprecateOldVersions(discTest);
         }
 
         DiscTestStatus oldStatus = discTest.getStatus();
-        discTest.setStatus(DiscTestStatus.published);
+        discTest.setStatus(DiscTestStatus.PUBLISHED);
         discTest.setIsActive(true); // Đảm bảo bài mới được active
 
         discTestRepository.save(discTest);
@@ -593,7 +593,7 @@ public class DiscTestServiceImpl implements DiscTestService {
         List<DiscTest> oldActiveTests = discTestRepository.findAllByTargetTypeAndAccessLevelAndStatusAndIdNot(
                 newTest.getTargetType(),
                 newTest.getAccessLevel(),
-                DiscTestStatus.published,
+                DiscTestStatus.PUBLISHED,
                 newTest.getId() // Trừ chính bài hiện tại ra (đề phòng)
         );
 
@@ -601,7 +601,7 @@ public class DiscTestServiceImpl implements DiscTestService {
             for (DiscTest oldTest : oldActiveTests) {
                 // Chuyển sang deprecated (Hết hạn sử dụng) thay vì draft
                 // Để lưu lại lịch sử là bài này đã từng chạy
-                oldTest.setStatus(DiscTestStatus.deprecated);
+                oldTest.setStatus(DiscTestStatus.DEPRECATED);
             }
             discTestRepository.saveAll(oldActiveTests);
 
@@ -660,7 +660,7 @@ public class DiscTestServiceImpl implements DiscTestService {
                 .content(request.getContent())
                 .orderIndex(request.getOrderIndex())
                 .required(true)
-                .status(DiscQuestionStatus.active)
+                .status(DiscQuestionStatus.ACTIVE)
                 .build();
 
         question = discQuestionRepository.save(question);
@@ -845,7 +845,7 @@ public class DiscTestServiceImpl implements DiscTestService {
                             .content(qContent)
                             .orderIndex(total)
                             .required(true)
-                            .status(DiscQuestionStatus.active)
+                            .status(DiscQuestionStatus.ACTIVE)
                             .build();
 
                     discQuestionRepository.save(question);
@@ -1085,7 +1085,7 @@ public class DiscTestServiceImpl implements DiscTestService {
         long totalAttempts = discTestAttemptRepository.countByDiscTestId(templateId);
 
         // 2. Lấy số lượt hoàn thành
-        long completed = discTestAttemptRepository.countByDiscTestIdAndStatus(templateId, DiscAttemptStatus.submitted);
+        long completed = discTestAttemptRepository.countByDiscTestIdAndStatus(templateId, DiscAttemptStatus.SUBMITTED);
 
         // 3. Tính tỷ lệ (Tránh chia cho 0)
         double rate = (totalAttempts == 0) ? 0 : ((double) completed / totalAttempts) * 100;
@@ -1301,7 +1301,7 @@ public class DiscTestServiceImpl implements DiscTestService {
         discTestAttemptRepository.save(attempt);
 
         // 2. TRIGGER AI: Chỉ chạy khi nâng cấp lên FULL
-        if (request.getLevel() == DiscResultLevel.full) {
+        if (request.getLevel() == DiscResultLevel.FULL) {
             // Gọi Service chạy ngầm (Fire-and-forget)
             discAiGenerationService.generateReportAsync(attemptId);
         }
@@ -1317,7 +1317,7 @@ public class DiscTestServiceImpl implements DiscTestService {
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
         // Chỉ cho phép bài PRIVATE_LINK
-        if (test.getAccessLevel() != AccessLevel.private_link) {
+        if (test.getAccessLevel() != AccessLevel.PRIVATE_LINK) {
             throw new AppException(ErrorCode.DISC_NOT_PRIVATE); // Bạn cần define thêm ErrorCode này
         }
 
@@ -1340,7 +1340,7 @@ public class DiscTestServiceImpl implements DiscTestService {
 
         // 2. Chỉ cho phép làm mới nếu là bài PRIVATE_LINK
         // (Nếu bài OPEN hoặc INTERNAL thì không cần token làm gì)
-        if (test.getAccessLevel() != AccessLevel.private_link) {
+        if (test.getAccessLevel() != AccessLevel.PRIVATE_LINK) {
             throw new AppException(ErrorCode.DISC_NOT_PRIVATE);
         }
         String oldToken = test.getShareToken();
@@ -1483,7 +1483,7 @@ public class DiscTestServiceImpl implements DiscTestService {
 
         if ("publish".equals(action)) {
             // --- A. LOGIC PUBLISH ---
-            report.setStatus(ReportStatus.published);
+            report.setStatus(ReportStatus.PUBLISHED);
             report.setReviewedBy(adminId);
             report.setReviewedAt(LocalDateTime.now());
             detailedReportRepository.save(report);
@@ -1515,7 +1515,7 @@ public class DiscTestServiceImpl implements DiscTestService {
 
         } else {
             // --- LOGIC SAVE DRAFT ---
-            report.setStatus(ReportStatus.pending_review);
+            report.setStatus(ReportStatus.PENDING_REVIEW);
             detailedReportRepository.save(report);
         }
     }
@@ -1529,7 +1529,7 @@ public class DiscTestServiceImpl implements DiscTestService {
 
         // 2. Reset trạng thái về GENERATING
         // Để Admin thấy giao diện loading ngay lập tức
-        report.setStatus(ReportStatus.generating);
+        report.setStatus(ReportStatus.GENERATING);
         report.setErrorLog(null); // Xóa log lỗi cũ (nếu có)
         // Lưu ý: Không xóa human_edited_content để tránh mất dữ liệu nếu Admin lỡ tay bấm nhầm
 
@@ -1546,8 +1546,8 @@ public class DiscTestServiceImpl implements DiscTestService {
     public List<DiscTemplateResponse> getInternalTemplates() {
         // 1. Lấy tất cả bài test có access_level = INTERNAL và status = PUBLISHED
         List<DiscTest> tests = discTestRepository.findAllByAccessLevelAndStatus(
-                AccessLevel.internal,
-                DiscTestStatus.published
+                AccessLevel.INTERNAL,
+                DiscTestStatus.PUBLISHED
         );
 
         // 2. Map sang DTO

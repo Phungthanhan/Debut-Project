@@ -367,8 +367,8 @@ public class OperatingServiceImpl implements OperatingService {
         }
 
         List<ParticipationStatus> activeStatuses = Arrays.asList(
-                ParticipationStatus.registered,
-                ParticipationStatus.studying
+                ParticipationStatus.REGISTERED,
+                ParticipationStatus.STUDYING
         );
 
         // Đếm số học viên ĐANG HỌC (STUDYING)
@@ -460,8 +460,8 @@ public class OperatingServiceImpl implements OperatingService {
             // LOGIC MỚI: Lấy cả 'registered' và 'studying'
             // Bạn cần đảm bảo Repository có hàm findByClassIdAndStatusIn
             List<ParticipationStatus> activeStatuses = Arrays.asList(
-                    ParticipationStatus.registered,
-                    ParticipationStatus.studying
+                    ParticipationStatus.REGISTERED,
+                    ParticipationStatus.STUDYING
             );
 
             List<ClassParticipation> participations = classParticipationRepository.findByClassIdAndStatusIn(
@@ -618,7 +618,7 @@ public class OperatingServiceImpl implements OperatingService {
                     record = StudentScheduleAttendance.builder()
                             .scheduleId(scheduleId)
                             .studentId(req.getStudentId())
-                            .checkInMethod(CheckInMethod.manual) // Đảm bảo Enum khớp với entity
+                            .checkInMethod(CheckInMethod.MANUAL) // Đảm bảo Enum khớp với entity
                             .createdAt(LocalDateTime.now())
                             .build();
                 }
@@ -636,7 +636,7 @@ public class OperatingServiceImpl implements OperatingService {
                 record.setIsCheckedIn(newStatus);
                 record.setNote(req.getNote());
                 record.setUpdatedAt(LocalDateTime.now());
-                record.setCheckInMethod(CheckInMethod.manual);
+                record.setCheckInMethod(CheckInMethod.MANUAL);
 
                 toSaveList.add(record);
             }
@@ -903,7 +903,7 @@ public class OperatingServiceImpl implements OperatingService {
             }
 
             // Lấy danh sách Email học viên
-            List<ParticipationStatus> activeStatuses = Arrays.asList(ParticipationStatus.registered, ParticipationStatus.studying);
+            List<ParticipationStatus> activeStatuses = Arrays.asList(ParticipationStatus.REGISTERED, ParticipationStatus.STUDYING);
             List<ClassParticipation> participations = classParticipationRepository.findByClassIdAndStatusIn(schedule.getClassId(), activeStatuses);
 
             // ... (Logic lấy email từ StudentProfiles giữ nguyên - đã chuẩn) ...

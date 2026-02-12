@@ -1,5 +1,5 @@
 package org.example.goalinproject.user.enums;
 
 public enum InstructorApplicationStatus {
-    pending,reviewed,approved,rejected
+    PENDING,REVIEWED,APPROVED,REJECTED
 }

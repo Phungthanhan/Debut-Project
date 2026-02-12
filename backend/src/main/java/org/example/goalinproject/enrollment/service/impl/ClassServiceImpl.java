@@ -37,7 +37,7 @@ public class ClassServiceImpl {
         // 2. Validate Quyền
         participationRepo.findByStudentIdAndClassIdAndStatusIn(
                 studentId, classId,
-                List.of(ParticipationStatus.registered, ParticipationStatus.studying)
+                List.of(ParticipationStatus.REGISTERED, ParticipationStatus.STUDYING)
         ).orElseThrow(() -> new RuntimeException("Bạn chưa đăng ký lớp học này."));
         // 3. Tìm buổi học
         LocalDateTime now = LocalDateTime.now();
@@ -82,7 +82,7 @@ public class ClassServiceImpl {
                             .scheduleId(sessionIdForAttendance)
                             .isCheckedIn(true)
                             .checkInTime(now)
-                            .checkInMethod(CheckInMethod.link_click)
+                            .checkInMethod(CheckInMethod.LINK_CLICK)
                             .note("Checked in via Web Portal")
                             .build();
                     attendanceRepository.save(attendance);

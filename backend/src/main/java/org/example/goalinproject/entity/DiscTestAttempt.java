@@ -68,8 +68,8 @@ public class DiscTestAttempt {
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
-        if (this.status == null) this.status = DiscAttemptStatus.draft;
-        if (this.resultLevel == null) this.resultLevel = DiscResultLevel.none;
+        if (this.status == null) this.status = DiscAttemptStatus.DRAFT;
+        if (this.resultLevel == null) this.resultLevel = DiscResultLevel.NONE;
     }
 
     @PreUpdate

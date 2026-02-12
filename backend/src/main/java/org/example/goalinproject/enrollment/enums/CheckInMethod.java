@@ -1,7 +1,7 @@
 package org.example.goalinproject.enrollment.enums;
 
 public enum CheckInMethod {
-    manual,      // Giáo viên tick tay
-    link_click,  // Học viên click link
-    qr        // Quét QR
+    MANUAL,      // Giáo viên tick tay
+    LINK_CLICK,  // Học viên click link
+    QR        // Quét QR
 }

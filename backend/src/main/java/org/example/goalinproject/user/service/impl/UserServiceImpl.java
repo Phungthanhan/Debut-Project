@@ -143,12 +143,12 @@ public class UserServiceImpl implements UserService {
 
         List<User> oldAdmins = userRepository.findAll().stream()
                 .filter(u -> u.getRoles().stream().anyMatch(r -> r.getName().equals("OFFICE_ADMIN")))
-                .filter(u -> u.getStatus() == UserStatus.active)
+                .filter(u -> u.getStatus() == UserStatus.ACTIVE)
                 .toList();
 
         for (User oldAdmin : oldAdmins) {
             if (!oldAdmin.getEmail().equalsIgnoreCase(request.getEmail())) {
-                oldAdmin.setStatus(UserStatus.suspended); // Khóa tài khoản
+                oldAdmin.setStatus(UserStatus.SUSPENDED); // Khóa tài khoản
                 userRepository.save(oldAdmin);
 
                 auditService.logAction(
@@ -156,8 +156,8 @@ public class UserServiceImpl implements UserService {
                         "Hệ thống tự động khóa Admin cũ: " + oldAdmin.getEmail(),
                         "USER",
                         oldAdmin.getId(),
-                        UserStatus.active,
-                        UserStatus.suspended
+                        UserStatus.ACTIVE,
+                        UserStatus.SUSPENDED
                 );
             }
         }
@@ -171,7 +171,7 @@ public class UserServiceImpl implements UserService {
             return newUser;
         });
 
-        user.setStatus(UserStatus.active); // Luôn đảm bảo Admin mới là Active
+        user.setStatus(UserStatus.ACTIVE); // Luôn đảm bảo Admin mới là Active
         Role officeAdminRole = roleRepository.findByName("OFFICE_ADMIN")
                 .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
         user.getRoles().add(officeAdminRole);
@@ -267,14 +267,14 @@ public class UserServiceImpl implements UserService {
 
         UserStatus oldStatus = targetUser.getStatus();
 
-        if (targetUser.getId().equals(currentAdmin.getId()) && newStatus != UserStatus.active) {
+        if (targetUser.getId().equals(currentAdmin.getId()) && newStatus != UserStatus.ACTIVE) {
             throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
         }
 
         boolean isTargetSuperAdmin = targetUser.getRoles().stream()
                 .anyMatch(role -> role.getName().equals("SUPER_ADMIN"));
-        if (isTargetSuperAdmin && newStatus != UserStatus.active) {
-            long activeSuperAdmins = userRepository.countByRoleNameAndStatus("SUPER_ADMIN", UserStatus.active);
+        if (isTargetSuperAdmin && newStatus != UserStatus.ACTIVE) {
+            long activeSuperAdmins = userRepository.countByRoleNameAndStatus("SUPER_ADMIN", UserStatus.ACTIVE);
             if (activeSuperAdmins <= 1) {
                 throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
             }
