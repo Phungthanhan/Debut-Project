@@ -1,27 +1,18 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { ReferralAPI, type ReferralDashboardData } from '../services/referral.api';
+import { useReferralStore } from '../stores/referral.store';
+import { storeToRefs } from 'pinia';
 import { Copy, Check, Gift, Users, Loader2 } from 'lucide-vue-next';
 
-const data = ref<ReferralDashboardData | null>(null);
-const isLoading = ref(true);
+const referralStore = useReferralStore();
+const { dashboardData, isLoading } = storeToRefs(referralStore);
+const { fetchDashboard } = referralStore;
+
 const isCopied = ref(false);
 
-const fetchDashboard = async () => {
-  isLoading.value = true;
-  try {
-    const res: any = await ReferralAPI.getDashboard();
-    data.value = res.result; 
-  } catch (error) {
-    console.error(error);
-  } finally { 
-    isLoading.value = false; 
-  }
-};
-
 const copyCode = () => {
-  if (data.value?.myCode) {
-    navigator.clipboard.writeText(data.value.myCode);
+  if (dashboardData.value?.myCode) {
+    navigator.clipboard.writeText(dashboardData.value.myCode);
     isCopied.value = true;
     setTimeout(() => isCopied.value = false, 2000);
   }
@@ -29,7 +20,9 @@ const copyCode = () => {
 
 const formatMoney = (v: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(v);
 
-onMounted(fetchDashboard);
+onMounted(() => {
+  fetchDashboard();
+});
 </script>
 
 <template>
@@ -47,7 +40,7 @@ onMounted(fetchDashboard);
           <div class="bg-gray-50 border border-gray-200 rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
             <div class="text-center sm:text-left">
               <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Mã của bạn</p>
-              <p class="text-3xl font-mono font-bold text-gray-800 tracking-wider">{{ data?.myCode }}</p>
+              <p class="text-3xl font-mono font-bold text-gray-800 tracking-wider">{{ dashboardData?.myCode }}</p>
             </div>
             <button 
               @click="copyCode"
@@ -63,12 +56,12 @@ onMounted(fetchDashboard);
             <div class="p-4 rounded-xl border border-gray-100 text-center">
               <div class="flex justify-center mb-2 text-blue-500"><Users class="w-6 h-6" /></div>
               <p class="text-xs text-gray-500 uppercase font-bold">Đã giới thiệu</p>
-              <p class="text-2xl font-bold text-gray-800 mt-1">{{ data?.totalInvited || 0 }}</p>
+              <p class="text-2xl font-bold text-gray-800 mt-1">{{ dashboardData?.totalInvited || 0 }}</p>
             </div>
             <div class="p-4 rounded-xl border border-gray-100 text-center">
               <div class="flex justify-center mb-2 text-green-500"><Gift class="w-6 h-6" /></div>
               <p class="text-xs text-gray-500 uppercase font-bold">Tổng thưởng</p>
-              <p class="text-2xl font-bold text-green-600 mt-1">{{ formatMoney(data?.totalEarned || 0) }}</p>
+              <p class="text-2xl font-bold text-green-600 mt-1">{{ formatMoney(dashboardData?.totalEarned || 0) }}</p>
             </div>
           </div>
         </div>
