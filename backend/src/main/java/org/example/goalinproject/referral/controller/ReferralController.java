@@ -2,6 +2,7 @@ package org.example.goalinproject.referral.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.annotation.CurrentUser;
+import org.example.goalinproject.common.constant.ReferralPermissions;
 import org.example.goalinproject.common.response.ApiResponse; // Hoặc ResponseObject tùy project bạn
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.referral.dto.request.ReferralValidateRequest;
@@ -58,7 +59,7 @@ public class ReferralController {
                 .build());
     }
     @GetMapping("/admin/list")
-    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN') or hasAuthority('VIEW_SALES_LEADS')")
+    @PreAuthorize("hasAuthority('" + ReferralPermissions.REFERRAL_VIEW_ALL + "')")
     public ResponseEntity<?> getAllReferrals() {
         return ResponseEntity.ok(ApiResponse.builder()
                 .code(1000)
@@ -66,9 +67,9 @@ public class ReferralController {
                 .build());
     }
 
-    // 6. ADMIN: Bật/Tắt mã
+    // 2. Bật/Tắt mã (Chỉ dành cho người có quyền update status - VD: OFFICE_ADMIN)
     @PutMapping("/admin/{id}/toggle")
-    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('" + ReferralPermissions.REFERRAL_UPDATE_STATUS + "')")
     public ResponseEntity<?> toggleReferral(@PathVariable Long id) {
         referralService.toggleReferralCode(id);
         return ResponseEntity.ok(ApiResponse.builder().code(1000).message("Thành công").build());
