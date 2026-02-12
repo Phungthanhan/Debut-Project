@@ -71,7 +71,7 @@ public class DiscDetailedReport {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
         if (this.status == null) {
-            this.status = ReportStatus.generating; // Giá trị mặc định
+            this.status = ReportStatus.GENERATING; // Giá trị mặc định
         }
     }
 

@@ -2,6 +2,7 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.enrollment.enums.EClassType;
 
 @Entity
 @Table(name = "class_types")
@@ -25,5 +26,5 @@ public class ClassType {
     @Column(name = "is_public")
     private Boolean isPublic;
 
-    public enum EClassType { WORKSHOP, CLASS, COACHING_1_1, INTERNAL }
+
 }

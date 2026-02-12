@@ -608,7 +608,7 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
         }
 
         // 2. Lấy danh sách tham gia
-        List<ParticipationStatus> activeStatuses = Arrays.asList(ParticipationStatus.registered, ParticipationStatus.studying);
+        List<ParticipationStatus> activeStatuses = Arrays.asList(ParticipationStatus.REGISTERED, ParticipationStatus.STUDYING);
         List<ClassParticipation> participants = classParticipationRepository.findByClassIdAndStatusIn(classId, activeStatuses);
 
         // 3. Lấy thông tin Student Profile
@@ -709,7 +709,7 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
         // [SECURE] Validate quyền sở hữu Lớp
         this.validateAccess(classId, null, currentUserId);
 
-        List<ParticipationStatus> activeStatuses = Arrays.asList(ParticipationStatus.registered, ParticipationStatus.studying);
+        List<ParticipationStatus> activeStatuses = Arrays.asList(ParticipationStatus.REGISTERED, ParticipationStatus.STUDYING);
         List<ClassParticipation> participations = classParticipationRepository.findByClassIdAndStatusIn(classId, activeStatuses);
 
         if (participations.isEmpty()) {

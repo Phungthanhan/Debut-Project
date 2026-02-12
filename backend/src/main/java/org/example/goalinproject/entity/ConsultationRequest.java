@@ -2,6 +2,8 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.enrollment.enums.RequestStatus;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -46,6 +48,4 @@ public class ConsultationRequest {
     private LocalDateTime createdAt;
 
     @PrePersist protected void onCreate() { createdAt = LocalDateTime.now(); status = RequestStatus.PENDING; }
-
-    public enum RequestStatus { PENDING, PROCESSED, CANCELLED }
 }

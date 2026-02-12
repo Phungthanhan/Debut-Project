@@ -65,7 +65,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
     public List<DiscTemplateResponse> getAvailableTemplates() {
         // 1. Định nghĩa điều kiện "Khả dụng"
         // Lấy các bài Public (Open) và Nội bộ (Internal)
-        List<AccessLevel> allowedLevels = Arrays.asList(AccessLevel.open);
+        List<AccessLevel> allowedLevels = Arrays.asList(AccessLevel.OPEN);
 
         // 2. Gọi Repo lấy dữ liệu
         List<DiscTest> tests = discTestRepository.findAvailableTests(allowedLevels);
@@ -99,7 +99,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
         // 2. Logic tính toán số liệu (Thay vì lưu cứng trong DB)
 
         // Cách 1: Đếm thật từ bảng câu hỏi (Chính xác nhất)
-        int realQuestionCount = discQuestionRepository.countByDiscTestIdAndStatus(id, DiscQuestionStatus.active);
+        int realQuestionCount = discQuestionRepository.countByDiscTestIdAndStatus(id, DiscQuestionStatus.ACTIVE);
 
         // Logic thời gian: Giả sử trung bình 30 giây/câu
         // Nếu 28 câu -> 14 phút -> Làm tròn lên 15 phút
@@ -124,7 +124,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
                 .orElseThrow(() -> new RuntimeException("Bài test không tồn tại"));
 
         // Check status (bắt buộc phải published)
-        if (template.getStatus() != DiscTestStatus.published) {
+        if (template.getStatus() != DiscTestStatus.PUBLISHED) {
             throw new RuntimeException("Bài test này hiện không khả dụng.");
         }
 
@@ -152,7 +152,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
 
         // --- [LOGIC MỚI CHO INTERNAL] ---
         // Nếu bài test là INTERNAL -> Luôn luôn được FULL (bất chấp giá tiền)
-        if (template.getAccessLevel() == AccessLevel.internal) {
+        if (template.getAccessLevel() == AccessLevel.INTERNAL) {
             isEntitledToFullReport = true;
         }
 
@@ -160,14 +160,14 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
         DiscTestAttempt attempt = new DiscTestAttempt();
         attempt.setDiscTest(discTestRepository.findById(template.getId()).orElse(null));
         attempt.setUserId(user.getId());
-        attempt.setStatus(DiscAttemptStatus.draft);
+        attempt.setStatus(DiscAttemptStatus.DRAFT);
 
         // Set mức độ kết quả
         if (isEntitledToFullReport) {
-            attempt.setResultLevel(DiscResultLevel.full);
+            attempt.setResultLevel(DiscResultLevel.FULL);
         } else {
             // Dù có token nhưng giá > 0 thì vẫn chỉ là Basic
-            attempt.setResultLevel(DiscResultLevel.basic);
+            attempt.setResultLevel(DiscResultLevel.BASIC);
         }
 
         attempt.setCreatedAt(LocalDateTime.now());
@@ -247,7 +247,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
             throw new RuntimeException("Bạn không có quyền cập nhật session này");
         }
 
-        if (!attempt.getStatus().equals(DiscAttemptStatus.draft)) {
+        if (!attempt.getStatus().equals(DiscAttemptStatus.DRAFT)) {
             throw new RuntimeException("Bài test đã nộp, không thể lưu nháp");
         }
 
@@ -278,7 +278,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
             throw new RuntimeException("Bạn không có quyền nộp bài test này");
         }
 
-        if (attempt.getStatus() == DiscAttemptStatus.submitted) {
+        if (attempt.getStatus() == DiscAttemptStatus.SUBMITTED) {
             throw new RuntimeException("Bài test này đã được nộp trước đó");
         }
 
@@ -430,7 +430,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
         }
 
         // 7. Cập nhật Attempt
-        attempt.setStatus(DiscAttemptStatus.submitted);
+        attempt.setStatus(DiscAttemptStatus.SUBMITTED);
         attempt.setDraftData(null);
 
         // Lưu Raw Score chi tiết (để sau này debug hoặc tính lại)
@@ -479,11 +479,11 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
     @Override
     public DiscSummaryResponse getSummary(Long userId) {
         // 1. Đếm tổng số bài đã nộp
-        long totalTests = discTestAttemptRepository.countByUserIdAndStatus(userId, DiscAttemptStatus.submitted); // Hoặc enum của bạn là submitted
+        long totalTests = discTestAttemptRepository.countByUserIdAndStatus(userId, DiscAttemptStatus.SUBMITTED); // Hoặc enum của bạn là submitted
 
         // 2. Tìm bài mới nhất
         DiscTestAttempt latestAttempt = discTestAttemptRepository
-                .findTopByUserIdAndStatusOrderByCreatedAtDesc(userId, DiscAttemptStatus.submitted)
+                .findTopByUserIdAndStatusOrderByCreatedAtDesc(userId, DiscAttemptStatus.SUBMITTED)
                 .orElse(null);
 
         // 3. Xây dựng DTO cho bài mới nhất (nếu có)
@@ -556,7 +556,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
 
         // 2. Kiểm tra quyền lợi
         // Enum ResultLevel của bạn: NONE, BASIC, FULL
-        boolean isFullAccess = (attempt.getResultLevel() == DiscResultLevel.full);
+        boolean isFullAccess = (attempt.getResultLevel() == DiscResultLevel.FULL);
 
         return DiscEntitlementResponse.builder()
                 .accessLevel(attempt.getResultLevel().toString())
@@ -574,7 +574,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
             throw new RuntimeException("Bạn không có quyền xem kết quả này");
         }
 
-        if (!attempt.getStatus().equals(DiscAttemptStatus.submitted)) {
+        if (!attempt.getStatus().equals(DiscAttemptStatus.SUBMITTED)) {
             throw new RuntimeException("Bài test chưa được nộp");
         }
 
@@ -610,19 +610,19 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
 
         // 3. Lấy nội dung chi tiết (Giữ nguyên logic của bạn)
         Object detailedContent = null;
-        if (attempt.getResultLevel() == DiscResultLevel.full) {
+        if (attempt.getResultLevel() == DiscResultLevel.FULL) {
             DiscTargetType type = attempt.getDiscTest().getTargetType();
             Optional<DiscDetailedReport> reportOpt = reportRepository.findByDiscTestAttemptId(resultId);
 
             if (reportOpt.isPresent()) {
                 DiscDetailedReport report = reportOpt.get();
-                if (report.getStatus() == ReportStatus.published) {
+                if (report.getStatus() == ReportStatus.PUBLISHED) {
                     Object contentSrc = (report.getHumanEditedContent() != null)
                             ? report.getHumanEditedContent()
                             : report.getAiGeneratedContent();
 
                     if (contentSrc != null) {
-                        if (type == DiscTargetType.student) {
+                        if (type == DiscTargetType.STUDENT) {
                             detailedContent = objectMapper.convertValue(contentSrc, StudentReportContent.class);
                         } else {
                             detailedContent = objectMapper.convertValue(contentSrc, ProfessionalReportContent.class);
@@ -793,7 +793,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
                 .orElseThrow(() -> new RuntimeException("Link mời không hợp lệ hoặc không tồn tại.")); // Nên dùng Custom Exception
 
         // 2. Kiểm tra trạng thái bài test (Chỉ cho phép nếu Published)
-        if (test.getStatus() != DiscTestStatus.published) {
+        if (test.getStatus() != DiscTestStatus.PUBLISHED) {
             throw new RuntimeException("Bài test này hiện đang tạm ngưng hoặc chưa được xuất bản.");
         }
 

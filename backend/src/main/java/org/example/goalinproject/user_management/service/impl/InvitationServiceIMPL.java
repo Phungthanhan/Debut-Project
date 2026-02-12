@@ -153,7 +153,7 @@ public class InvitationServiceIMPL implements InvitationService {
         newUser.setEmail(invitation.getEmail());
 
         // [SỬA LỖI 1] Dùng Enum UserStatus.ACTIVE thay vì chuỗi "active"
-        newUser.setStatus(UserStatus.active);
+        newUser.setStatus(UserStatus.ACTIVE);
 
         if (password != null) {
             newUser.setPassword(passwordEncoder.encode(password));
@@ -186,7 +186,7 @@ public class InvitationServiceIMPL implements InvitationService {
             profile.setAvatar(avatarUrl);
 
             // [SỬA LỖI 3] Dùng Enum TeachingStatus.PENDING thay vì chuỗi "pending"
-            profile.setTeachingStatus(TeachingStatus.pending);
+            profile.setTeachingStatus(TeachingStatus.PENDING);
 
             instructorProfileRepository.save(profile);
         }

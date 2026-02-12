@@ -1,9 +1,9 @@
 package org.example.goalinproject.enrollment.enums;
 
 public enum ParticipationStatus {
-    registered, // Đã đăng ký (chưa học)
-    studying,   // Đang học
-    completed,  // Đã hoàn thành
-    cancelled   // Đã hủy
+    REGISTERED, // ĐÃ ĐĂNG KÝ (CHƯA HỌC)
+    STUDYING,   // ĐANG HỌC
+    COMPLETED,  // ĐÃ HOÀN THÀNH
+    CANCELLED   // Đã hủy
 }
 

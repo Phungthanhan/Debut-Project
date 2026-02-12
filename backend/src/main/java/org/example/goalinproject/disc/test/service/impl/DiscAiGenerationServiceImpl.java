@@ -56,7 +56,7 @@ public class DiscAiGenerationServiceImpl implements DiscAiGenerationService {
             // --- [UPDATE 1] BẮT ĐẦU CHẠY ---
             // Cập nhật ngay trạng thái GENERATING và lưu xuống DB
             // Để nếu Admin F5 trang quản lý sẽ thấy đang xoay vòng
-            report.setStatus(ReportStatus.generating);
+            report.setStatus(ReportStatus.GENERATING);
             report.setErrorLog(null); // Xóa log lỗi cũ nếu là retry
             reportRepository.save(report);
             log.info("bay gio in ra trang thai: " + report.getStatus());
@@ -70,7 +70,7 @@ public class DiscAiGenerationServiceImpl implements DiscAiGenerationService {
 
             // 3. Convert JSON
             Object contentObject;
-            if (type == DiscTargetType.student) {
+            if (type == DiscTargetType.STUDENT) {
                 contentObject = objectMapper.readValue(jsonResponse, StudentReportContent.class);
             } else {
                 contentObject = objectMapper.readValue(jsonResponse, ProfessionalReportContent.class);
@@ -80,7 +80,7 @@ public class DiscAiGenerationServiceImpl implements DiscAiGenerationService {
             // Lưu nội dung và đổi status sang PENDING_REVIEW (Chờ duyệt)
             report.setAiGeneratedContent(objectMapper.convertValue(contentObject, Map.class));
             report.setCreatedAt(LocalDateTime.now());
-            report.setStatus(ReportStatus.pending_review); // <--- QUAN TRỌNG
+            report.setStatus(ReportStatus.PENDING_REVIEW); // <--- QUAN TRỌNG
             log.info("bay gio in ra trang thai2: " + report.getStatus());
             reportRepository.save(report);
 
@@ -96,7 +96,7 @@ public class DiscAiGenerationServiceImpl implements DiscAiGenerationService {
             // --- [UPDATE 3] THẤT BẠI ---
             // Nếu có lỗi (AI sập, parse lỗi...), cập nhật trạng thái FAILED
             if (report != null) {
-                report.setStatus(ReportStatus.failed);
+                report.setStatus(ReportStatus.FAILED);
                 report.setErrorLog(e.getMessage()); // Lưu log để debug
                 reportRepository.save(report);
             }
@@ -110,7 +110,7 @@ public class DiscAiGenerationServiceImpl implements DiscAiGenerationService {
         sb.append("Sơ bộ: ").append(basicResult).append(". ");
         sb.append("Yêu cầu: Trả về duy nhất 1 JSON hợp lệ, không giải thích thêm, theo cấu trúc sau: ");
 
-        if (type == DiscTargetType.student) {
+        if (type == DiscTargetType.STUDENT) {
             sb.append("""
                 {
                   "overview": "Viết đoạn tổng quan dài khoảng 150 từ, giọng văn khích lệ...",

@@ -1,7 +1,7 @@
 package org.example.goalinproject.disc.enums;
 
 public enum DiscResultLevel {
-    none,       // Chưa có kết quả
-    basic,      // Kết quả cơ bản (Miễn phí)
-    full        // Kết quả chi tiết (Trả phí)
+    NONE,       // CHƯA CÓ KẾT QUẢ
+    BASIC,      // KẾT QUẢ CƠ BẢN (MIỄN PHÍ)
+    FULL        // Kết quả chi tiết (Trả phí)
 }

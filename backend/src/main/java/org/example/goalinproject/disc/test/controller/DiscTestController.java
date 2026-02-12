@@ -58,8 +58,8 @@ public class DiscTestController {
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy bài làm"));
 
         // 2. Update trạng thái lên FULL (Giả vờ đã thanh toán xong)
-        attempt.setResultLevel(DiscResultLevel.full);
-        attempt.setStatus(DiscAttemptStatus.submitted);
+        attempt.setResultLevel(DiscResultLevel.FULL);
+        attempt.setStatus(DiscAttemptStatus.SUBMITTED);
         discTestAttemptRepository.save(attempt);
 
         // 3. TRIGGER: Gọi hàm gửi mail ngay lập tức
