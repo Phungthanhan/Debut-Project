@@ -5,8 +5,11 @@ import org.example.goalinproject.promotion.enums.TransactionStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -22,4 +25,20 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
 
     // Tìm theo mã đơn hàng (để xử lý IPN VNPAY)
     Optional<PaymentTransaction> findByTxnRef(String txnRef);
+
+    long countByClassIdAndStudentId(@Param("classId") Long classId,
+                                    @Param("studentId") Long studentId);
+
+    Optional<PaymentTransaction> findByClassIdAndStudentId(@Param("classId") Long classId,
+                                                           @Param("studentId") Long studentId);
+    @Query("SELECT p FROM PaymentTransaction p WHERE p.classId = :classId AND p.studentId = :studentProfileId AND p.status = :status ORDER BY p.createdAt DESC LIMIT 1")
+    Optional<PaymentTransaction> findFirstByClassIdAndStudentIdAndStatusOrderByCreatedAtDesc(
+            @Param("classId") Long classId,
+            @Param("studentProfileId") Long studentProfileId,
+            @Param("status") String status
+    );
+    @Query("SELECT p FROM PaymentTransaction p WHERE p.studentId = :userId ORDER BY p.createdAt DESC")
+    List<PaymentTransaction> findByStudentUserIdOrderByCreatedAtDesc(Long userId);
+
+    long countByClassIdAndStudentIdAndStatus(Long classId, Long studentId, TransactionStatus status);
 }

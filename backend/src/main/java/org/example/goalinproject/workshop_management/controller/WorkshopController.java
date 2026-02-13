@@ -1,0 +1,66 @@
+package org.example.goalinproject.workshop_management.controller;
+
+import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.constant.WorkshopPermissions;
+import org.example.goalinproject.common.response.ApiResponse;
+import org.example.goalinproject.entity.WorkshopProposal;
+import org.example.goalinproject.workshop_management.dto.request.WorkshopContentRequest;
+import org.example.goalinproject.workshop_management.dto.request.WorkshopProposalRequest;
+import org.example.goalinproject.workshop_management.dto.response.WorkshopProposalResponse;
+import org.example.goalinproject.workshop_management.service.WorkshopService;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/workshops")
+@RequiredArgsConstructor
+public class WorkshopController {
+    private final WorkshopService service;
+
+    // Gửi yêu cầu mở Workshop mới
+    @PostMapping("/request")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_CREATE + "')")
+    public ApiResponse<WorkshopProposal> requestWorkshop(@RequestBody WorkshopProposalRequest req) {
+        return ApiResponse.<WorkshopProposal>builder()
+                .result(service.createProposal(req))
+                .build();
+    }
+
+    // Soạn/Cập nhật nội dung chi tiết
+    @PutMapping("/{workshop_id}/content")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_CREATE + "')")
+    public ApiResponse<WorkshopProposal> updateContent(@PathVariable Long workshop_id,
+                                                       @RequestBody WorkshopContentRequest req) {
+        return ApiResponse.<WorkshopProposal>builder()
+                .result(service.updateContent(workshop_id, req))
+                .build();
+    }
+
+    @PutMapping("/request/{id}")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_CREATE + "')")
+    public ApiResponse<WorkshopProposal> updateProposal(@PathVariable Long id,
+                                                        @RequestBody WorkshopProposalRequest req) {
+        return ApiResponse.<WorkshopProposal>builder()
+                .result(service.updateProposal(id, req))
+                .build();
+    }
+
+    // Xem danh sách đề xuất của tôi
+    @GetMapping("/my-proposals")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_CREATE + "')")
+    public ApiResponse<List<WorkshopProposalResponse>> getMyProposals() {
+        return ApiResponse.<List<WorkshopProposalResponse>>builder()
+                .result(service.getMyProposals())
+                .build();
+    }
+
+    @PostMapping("/{id}/submit")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_CREATE + "')")
+    public ApiResponse<WorkshopProposal> submitProposal(@PathVariable Long id) {
+        return ApiResponse.<WorkshopProposal>builder()
+                .result(service.submitProposal(id))
+                .build();
+    }
+}

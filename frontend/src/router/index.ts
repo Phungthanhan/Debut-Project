@@ -1,10 +1,14 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
+import {
+  createRouter,
+  createWebHistory,
+  type RouteRecordRaw,
+} from "vue-router";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 
-import discManagerRoutes from '@/modules/disc_manager/router' // Đổi tên biến cho rõ nghĩa là quản lý
-import discTestRoutes from '@/modules/disc_test/router'; // Module Client làm bài
-import operatingRoutes from '@/modules/operator/router';
-import classPrepRoutes from '@/modules/class_preparation/router';
+import discManagerRoutes from "@/modules/disc_manager/router"; // Đổi tên biến cho rõ nghĩa là quản lý
+import discTestRoutes from "@/modules/disc_test/router"; // Module Client làm bài
+import operatingRoutes from "@/modules/operator/router";
+import classPrepRoutes from "@/modules/class_preparation/router";
 // 1. LAYOUTS
 import MainLayout from "@/layouts/MainLayout.vue";
 import UserLayout from "@/layouts/UserLayout.vue";
@@ -17,117 +21,133 @@ import authRoutes from "@/modules/auth/router";
 import userRoutes from "@/modules/user/router";
 import lecturerRoutes from "@/modules/lecturer_profiles/router";
 import adminRoutes from "@/modules/user_management/router";
-import superAdminRoutes from '@/modules/system_governance/router';
-import { enrollmentRoutes } from '@/modules/enrollment/router';
-import adminPromotionRoutes from '@/modules/promotion/router';
+import superAdminRoutes from "@/modules/system_governance/router";
+import { enrollmentRoutes } from "@/modules/enrollment/router";
+import adminPromotionRoutes from "@/modules/promotion/router";
+import teachingRoutes from "@/modules/teaching_management/router";
+import interactionRoutes from "@/modules/interaction_feedback/router";
+import workshopRoutes from "@/modules/workshop_management/router";
+import classServiceRoutes from "@/modules/class_service_management/router";
 
 // Import Referral Routes
-import { userReferralRoutes, internalReferralRoutes } from '@/modules/referral/router';
+import {
+  userReferralRoutes,
+  internalReferralRoutes,
+} from "@/modules/referral/router";
 
 // 3. DEFINE ROUTES
 const routes: RouteRecordRaw[] = [
-    // --- A. Nhóm Auth (Login/Register - Layout riêng) ---
-    ...authRoutes,
+  // --- A. Nhóm Auth (Login/Register - Layout riêng) ---
+  ...authRoutes,
 
-    // --- B. Nhóm Client Disc Test (Layout Client/Focus riêng) ---
-    // [QUAN TRỌNG] Đặt ở đây để nó dùng Layout riêng, không dính Sidebar Admin
-    ...discTestRoutes,
+  // --- B. Nhóm Client Disc Test (Layout Client/Focus riêng) ---
+  // [QUAN TRỌNG] Đặt ở đây để nó dùng Layout riêng, không dính Sidebar Admin
+  ...discTestRoutes,
 
-    // --- C. Nhóm Admin/Main (Dùng MainLayout có Sidebar) ---
-    {
-        path: '/',
-        component: MainLayout,
-        meta: { requiresAuth: true },
-        children: [
-            {
-                path: '',
-                name: 'dashboard',
-                component: () => import('@/modules/DashboardView.vue'),
-                meta: { title: 'Tổng quan' }
-            },
+  // --- C. Nhóm Admin/Main (Dùng MainLayout có Sidebar) ---
+  {
+    path: "/",
+    component: MainLayout,
+    meta: { requiresAuth: true },
+    children: [
+      {
+        path: "",
+        name: "dashboard",
+        component: () => import("@/modules/DashboardView.vue"),
+        meta: { title: "Tổng quan" },
+      },
+      {
+        path: "admin",
+        children: [...classServiceRoutes],
+      },
 
-            // Module User
-            ...userRoutes,
+      // Module User
+      ...userRoutes,
 
-            // Module Quản lý DISC (Admin)
-            ...discManagerRoutes,
+      // Module Quản lý DISC (Admin)
+      ...discManagerRoutes,
 
-            // [MỚI] Module Vận hành (Operator)
-            // Nhúng vào đây để hưởng chung Layout Admin (Sidebar, Header)
-            ...operatingRoutes,
+      // [MỚI] Module Vận hành (Operator)
+      ...operatingRoutes,
 
-            ...classPrepRoutes,
-            ...lecturerRoutes,
-            ...adminRoutes,
-            // ...superAdminRoutes, // ⚠️ BỎ DÒNG NÀY (Vì đã khai báo ở mục B rồi, tránh trùng lặp)
-            ...adminPromotionRoutes,
-        ]
+      ...classPrepRoutes,
+      ...lecturerRoutes,
+      ...adminRoutes,
+      ...adminPromotionRoutes,
+      ...teachingRoutes,
+      ...workshopRoutes,
+      ...interactionRoutes,
+    ],
+  },
+  {
+    path: "/invite/accept",
+    name: "invite-accept",
+    component: () =>
+      import("@/modules/user_management/pages/AcceptInvitation.vue"),
+    meta: { title: "Kích hoạt tài khoản" },
+  },
+  // super admin
+  {
+    path: "/super-admin",
+    component: AdminLayout,
+    meta: { requiresAuth: true, roles: ["SUPER_ADMIN"] },
+    children: [...superAdminRoutes],
+  },
+  // --- C. INTERNAL PORTAL (CRM Mới - Staff/Admin/Instructor) ---
+  {
+    path: "/portal",
+    component: InternalLayout,
+    meta: {
+      requiresAuth: true,
+      roles: ["ADMIN", "OFFICE_STAFF", "INSTRUCTOR"],
     },
-    {
-        path: "/invite/accept",
-        name: "invite-accept",
-        component: () => import("@/modules/user_management/pages/AcceptInvitation.vue"),
-        meta: { title: "Kích hoạt tài khoản" },
-    },
-    // super admin
-    {
-        path: '/super-admin',
-        component: AdminLayout,
-        meta: { requiresAuth: true, roles: ['SUPER_ADMIN'] },
-        children: [
-            ...superAdminRoutes
-        ]
-    },
-    // --- C. INTERNAL PORTAL (CRM Mới - Staff/Admin/Instructor) ---
-    {
-        path: "/portal",
-        component: InternalLayout,
-        meta: { requiresAuth: true, roles: ['ADMIN', 'OFFICE_STAFF', 'INSTRUCTOR'] },
-        children: [
-            {
-                path: "dashboard",
-                name: "PortalDashboard",
-                // Nếu chưa có file StaffDashboard, hãy tạo file trống hoặc comment dòng này
-                component: () => import("@/modules/dashboard/pages/StaffDashboard.vue"),
-            },
-            ...internalReferralRoutes
-        ]
-    },
-    // --- D. USER PORTAL (Học sinh) ---
-    {
-        path: "/enrollment",
-        component: UserLayout,
-        meta: { requiresAuth: true },
-        children: [
-            ...enrollmentRoutes,
-            ...userReferralRoutes // /enrollment/referral
-        ]
-    },
-]
+    children: [
+      {
+        path: "dashboard",
+        name: "PortalDashboard",
+        // Nếu chưa có file StaffDashboard, hãy tạo file trống hoặc comment dòng này
+        component: () => import("@/modules/dashboard/pages/StaffDashboard.vue"),
+      },
+      ...internalReferralRoutes,
+    ],
+  },
+  // --- D. USER PORTAL (Học sinh) ---
+  {
+    path: "/enrollment",
+    component: UserLayout,
+    meta: { requiresAuth: true },
+    children: [
+      ...enrollmentRoutes,
+      ...userReferralRoutes, // /enrollment/referral
+    ],
+  },
+];
 
 // 4. SETUP ROUTER
 const router = createRouter({
-    history: createWebHistory(import.meta.env.BASE_URL),
-    routes,
-    scrollBehavior(to, from, savedPosition) {
-        return savedPosition || { top: 0 };
-    },
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes,
+  scrollBehavior(to, from, savedPosition) {
+    return savedPosition || { top: 0 };
+  },
 });
 
 // 5. GUARDS (Check quyền)
 router.beforeEach(async (to, from, next) => {
-    document.title = (to.meta.title as string ? `${to.meta.title} - GoalIn` : "GoalIn Education");
-    const authStore = useAuthStore();
+  document.title = (to.meta.title as string)
+    ? `${to.meta.title} - GoalIn`
+    : "GoalIn Education";
+  const authStore = useAuthStore();
 
-    // Check Session
-    if (authStore.accessToken && !authStore.user) {
-        try {
-            await authStore.fetchUserProfile();
-        } catch (error) {
-            await authStore.logout();
-            return next({ name: "login" });
-        }
+  // Check Session
+  if (authStore.accessToken && !authStore.user) {
+    try {
+      await authStore.fetchUserProfile();
+    } catch (error) {
+      await authStore.logout();
+      return next({ name: "login" });
     }
+  }
 
   const isAuthenticated = authStore.isAuthenticated;
   const userRoles = authStore.user?.roles || [];
@@ -143,17 +163,17 @@ router.beforeEach(async (to, from, next) => {
     if (userRoles.includes("SUPER_ADMIN")) {
       next();
       return;
-        }
-        const hasRole = requiredRoles.some(role => userRoles.includes(role));
-        if (!hasRole) {
-            alert("Bạn không có quyền truy cập trang này!");
-            next({ name: "dashboard" }); // Quay về trang chủ nếu không có quyền
-        } else {
-            next();
-        }
-    } else {
-        next();
     }
+    const hasRole = requiredRoles.some((role) => userRoles.includes(role));
+    if (!hasRole) {
+      alert("Bạn không có quyền truy cập trang này!");
+      next({ name: "dashboard" }); // Quay về trang chủ nếu không có quyền
+    } else {
+      next();
+    }
+  } else {
+    next();
+  }
 });
 
 export default router;

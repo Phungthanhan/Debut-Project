@@ -1,0 +1,185 @@
+<script setup lang="ts">
+import { ref, onMounted, computed, h } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { ElMessage, ElMessageBox, ElTag, ElTooltip, ElButton, ElEmpty } from "element-plus";
+import { ArrowLeft, Plus, Trash2, Edit } from "lucide-vue-next";
+
+import BaseButton from "@/shared/components/base/BaseButton.vue";
+import BaseSwitch from "@/shared/components/base/BaseSwitch.vue";
+import FeedbackInfoCard from "./components/FeedbackInfoCard.vue";
+import FeedbackQuestionModal from "./components/FeedbackQuestionModal.vue";
+import DataTable from "@/shared/components/base/BaseTable.vue";
+
+// 👇 IMPORT STORE
+import { useFeedbackFormStore } from "@/modules/class_service_management/stores/feedbackForm.store";
+import { storeToRefs } from "pinia";
+import type { FeedbackQuestion, FeedbackForm } from "../../services/feedback.service";
+
+const route = useRoute();
+const router = useRouter();
+const formId = Number(route.params.id);
+
+const store = useFeedbackFormStore();
+// Lấy state và getters từ Store
+const { currentForm: formDetail, instructorQuestion, customQuestions, loading } = storeToRefs(store);
+
+const showQModal = ref(false);
+const editingQuestion = ref<FeedbackQuestion | null>(null);
+
+// --- LOAD DATA ---
+onMounted(() => {
+  store.fetchFormFullDetail(formId);
+});
+
+// --- ACTIONS (Gọi qua Store) ---
+const handleToggleInstructor = (turnOn: boolean) => {
+  store.toggleInstructorQuestion(formId, turnOn);
+};
+
+const handleSaveInfo = async (newInfo: FeedbackForm) => {
+  // Lúc này newInfo đã là dữ liệu mới nhất nhờ v-model
+  const success = await store.updateFormInfo(formId, newInfo);
+  if (success) {
+    router.push('/admin/feedback-forms');
+  }
+};
+
+const handleDeleteQuestion = async (id: number) => {
+  try {
+    await ElMessageBox.confirm("Bạn chắc chắn muốn xóa?", "Cảnh báo", { type: 'warning', confirmButtonText: 'Xóa', cancelButtonText: 'Hủy' });
+    await store.deleteQuestion(formId, id);
+  } catch { }
+};
+
+const handleSaveQuestion = async (q: FeedbackQuestion) => {
+  const success = await store.saveQuestion(formId, q);
+  if (success) showQModal.value = false;
+};
+
+const openAdd = () => { editingQuestion.value = null; showQModal.value = true; };
+const openEdit = (q: FeedbackQuestion) => { editingQuestion.value = q; showQModal.value = true; };
+
+// --- CONFIG BẢNG CÂU HỎI ---
+const questionColumns = [
+  {
+    key: 'content',
+    label: 'Nội dung câu hỏi',
+    minWidth: '300px',
+    render: (val: string) => h('div', { class: 'font-bold text-gray-800' }, val)
+  },
+  {
+    key: 'questionType',
+    label: 'Loại',
+    width: '120px',
+    align: 'center',
+    render: (val: string) => {
+      const map: any = { 'rating': 'Đánh giá', 'text': 'Văn bản', 'multiple_choice': 'Trắc nghiệm', 'checkbox': 'Hộp kiểm' };
+      return h(ElTag, { type: 'info', effect: 'plain' }, () => map[val] || val);
+    }
+  },
+  { key: 'orderIndex', label: 'Thứ tự', width: '80px', align: 'center' },
+  {
+    key: 'isRequired',
+    label: 'Bắt buộc',
+    width: '100px',
+    align: 'center',
+    render: (_: any, row: any) => {
+      const val = row.obligatory ?? row.isRequired ?? row.is_required;
+      const isReq = (val === true || val === 'true' || val === 1 || val === '1');
+
+      return h('div', {}, [
+        isReq
+          ? h(ElTag, { type: 'danger', size: 'small', effect: 'light' }, () => 'Bắt buộc')
+          : h(ElTag, { type: 'info', size: 'small', effect: 'plain' }, () => 'Tùy chọn')
+      ]);
+    }
+  },
+  {
+    key: 'actions', label: '', width: '100px', align: 'center', fixed: 'right',
+    render: (_: any, row: any) => h('div', { class: 'flex justify-center gap-2' }, [
+      h(ElTooltip, { content: 'Sửa', placement: 'top', effect: 'dark' }, {
+        default: () => h(ElButton, { size: 'small', circle: true, plain: true, type: 'primary', onClick: () => openEdit(row) }, { default: () => h(Edit, { size: 14 }) })
+      }),
+      h(ElTooltip, { content: 'Xóa', placement: 'top', effect: 'dark' }, {
+        default: () => h(ElButton, { size: 'small', circle: true, plain: true, type: 'danger', onClick: () => handleDeleteQuestion(row.id!) }, { default: () => h(Trash2, { size: 14 }) })
+      })
+    ])
+  }
+];
+</script>
+
+<template>
+  <div class="page bg-gray-50 min-h-screen pb-10">
+    <div class="container mx-auto py-6 px-4">
+      <div class="flex items-center gap-4 mb-6">
+        <button @click="router.push('/admin/feedback-forms')"
+          class="w-10 h-10 rounded-full bg-white border border-gray-200 flex items-center justify-center text-gray-500 hover:text-blue-600 hover:border-blue-300 transition-all shadow-sm">
+          <ArrowLeft class="w-5 h-5" />
+        </button>
+        <div>
+          <h1 class="text-2xl font-bold text-gray-800">Chi tiết Mẫu Đánh Giá</h1>
+          <p class="text-sm text-gray-500">Cấu hình câu hỏi và thông tin chung</p>
+        </div>
+      </div>
+
+      <div v-loading="loading">
+        <div v-if="formDetail" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+          <div class="lg:col-span-4 space-y-6">
+
+            <FeedbackInfoCard v-model="formDetail" @save="() => handleSaveInfo(formDetail!)" />
+
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 space-y-4">
+              <h3 class="font-bold text-gray-800 text-sm uppercase tracking-wider border-b pb-2 mb-2">Cấu hình hệ thống
+              </h3>
+
+              <div
+                class="p-3 bg-gray-50 rounded-lg border border-gray-200 flex justify-between items-center opacity-75">
+                <span class="text-sm font-medium text-gray-700">1. Đánh giá chung lớp học</span>
+                <ElTag type="info" size="small">Mặc định</ElTag>
+              </div>
+
+              <div
+                class="p-3 bg-indigo-50 rounded-lg border border-indigo-100 flex justify-between items-center transition-colors"
+                :class="instructorQuestion ? 'bg-indigo-50 border-indigo-200' : 'bg-white border-gray-200'">
+                <span class="text-sm font-medium" :class="instructorQuestion ? 'text-indigo-900' : 'text-gray-500'">
+                  2. Đánh giá giảng viên
+                </span>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold" :class="instructorQuestion ? 'text-indigo-600' : 'text-gray-400'">
+                    {{ instructorQuestion ? 'Đang bật' : 'Đang tắt' }}
+                  </span>
+                  <BaseSwitch :model-value="!!instructorQuestion" @update:model-value="handleToggleInstructor"
+                    size="sm" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-8 space-y-4">
+            <div class="flex justify-between items-center bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+              <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                Danh sách câu hỏi
+                <span class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full">{{ customQuestions.length
+                  }}</span>
+              </h2>
+              <BaseButton variant="primary" @click="openAdd" class="!rounded-full !px-5 shadow-lg shadow-blue-500/20">
+                <Plus class="w-4 h-4 mr-1" /> Thêm câu hỏi
+              </BaseButton>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+              <DataTable v-if="customQuestions.length > 0" :data="customQuestions" :columns="questionColumns" />
+              <ElEmpty v-else description="Chưa có câu hỏi tùy chỉnh nào" />
+            </div>
+          </div>
+        </div>
+
+        <ElEmpty v-else-if="!loading" description="Không tìm thấy thông tin Form" />
+      </div>
+    </div>
+
+    <FeedbackQuestionModal v-model="showQModal" :edit-data="editingQuestion"
+      :next-order-index="customQuestions.length + 1" @submit="handleSaveQuestion" />
+  </div>
+</template>

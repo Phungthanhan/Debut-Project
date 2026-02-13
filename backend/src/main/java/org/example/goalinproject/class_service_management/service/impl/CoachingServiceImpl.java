@@ -1,0 +1,322 @@
+package org.example.goalinproject.class_service_management.service.impl;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.class_service_management.dto.request.CoachingCreateRequest;
+import org.example.goalinproject.class_service_management.dto.request.CoachingScheduleRequest;
+import org.example.goalinproject.class_service_management.dto.response.CoachingResponse;
+import org.example.goalinproject.class_service_management.dto.response.PageResponse;
+import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
+import org.example.goalinproject.class_service_management.service.CoachingService;
+import org.example.goalinproject.enrollment.enums.TransactionType;
+import org.example.goalinproject.entity.*;
+import org.example.goalinproject.interaction_feedback.enums.RefundType;
+import org.example.goalinproject.promotion.enums.TransactionStatus;
+import org.example.goalinproject.repository.*;
+import org.example.goalinproject.user.enums.StudentStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class CoachingServiceImpl implements CoachingService {
+    private final CoachingSessionRepository coachingRepo;
+    private final UserRepository userRepo;
+    private final PaymentTransactionRepository paymentRepo;
+    private final StudentProfileRepository studentProfileRepo;
+    private final RefundRequestRepository refundRepo;
+    private final CoachingSlotRepository coachingSlotRepo;
+
+    private User getCurrentUser() {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        return userRepo.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
+    }
+
+    private boolean isAdmin(User user) {
+        if (user.getRoles() == null || user.getRoles().isEmpty()) return false;
+
+        return user.getRoles().stream()
+                .anyMatch(role -> {
+                    String name = role.getName();
+                    return "SUPER_ADMIN".equals(name) ||
+                            "OFFICE_ADMIN".equals(name);
+                });
+    }
+
+    private CoachingSession getSessionEntity(Long id) {
+        return coachingRepo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Session not found with id: " + id));
+    }
+
+    @Override
+    public PageResponse<CoachingResponse> getAllSessions(int page, int size, String search, String statusStr, String priceRange, List<String> dateRange) {
+        PageRequest pageable = PageRequest.of(page - 1, size, Sort.by("createdAt").descending());
+
+        // 1. Search
+        if (search != null && !search.isEmpty()) {
+            search = "%" + search.toLowerCase() + "%";
+        } else {
+            search = "";
+        }
+
+        // 2. Status
+        String finalStatus = (statusStr != null && !statusStr.isEmpty()) ? statusStr : "";
+
+        // 3. Price Logic
+        Double minPrice = null;
+        Double maxPrice = null;
+        if (priceRange != null) {
+            switch (priceRange) {
+                case "free": minPrice = 0.0; maxPrice = 0.0; break;
+                case "under_500k": maxPrice = 500000.0; break;
+                case "500k_2m": minPrice = 500000.0; maxPrice = 2000000.0; break;
+                case "over_2m": minPrice = 2000000.0; break;
+            }
+        }
+
+        // 4. Date Logic
+        LocalDateTime startDate = null;
+        LocalDateTime endDate = null;
+        if (dateRange != null && dateRange.size() == 2) {
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+            startDate = LocalDate.parse(dateRange.get(0), formatter).atStartOfDay();
+            endDate = LocalDate.parse(dateRange.get(1), formatter).atTime(LocalTime.MAX);
+        }
+
+        User currentUser = getCurrentUser();
+        Long instructorIdFilter = null;
+        if (!isAdmin(currentUser)) {
+            instructorIdFilter = currentUser.getId();
+        }
+
+        Page<CoachingSession> pageData = coachingRepo.findWithFilters(
+                search, finalStatus, minPrice, maxPrice, startDate, endDate, instructorIdFilter, pageable
+        );
+
+        // Convert List<Entity> -> List<DTO>
+        List<CoachingResponse> dtoList = pageData.getContent().stream()
+                .map(this::convertToResponse)
+                .collect(Collectors.toList());
+
+        return PageResponse.<CoachingResponse>builder()
+                .content(dtoList)
+                .pageNo(page)
+                .pageSize(size)
+                .totalElements(pageData.getTotalElements())
+                .totalPages(pageData.getTotalPages())
+                .build();
+    }
+
+    @Override
+    public CoachingResponse createSession(CoachingCreateRequest req) {
+        User currentUser = getCurrentUser();
+        Long instructorIdToSave = req.getInstructorId();
+
+        if (!isAdmin(currentUser)) {
+            instructorIdToSave = currentUser.getId();
+        }
+
+        CoachingSession session = CoachingSession.builder()
+                .title(req.getTitle())
+                .description(req.getDescription())
+                .studentId(req.getStudentId())
+                .instructorId(instructorIdToSave)
+                .status(ECoachingStatus.DRAFT)
+                .isPaid(false) // Mặc định chưa thanh toán
+                .createdAt(LocalDateTime.now())
+                .build();
+        return convertToResponse(coachingRepo.save(session));
+    }
+
+    @Override
+    @Transactional
+    public void cancelSession(Long id, String reason) {
+        // ⚠️ QUAN TRỌNG: Phải lấy Entity để sửa, không dùng getSessionDetail (trả về DTO)
+        CoachingSession session = getSessionEntity(id);
+        User currentUser = getCurrentUser();
+
+        // 1. Check quyền
+        if (!isAdmin(currentUser) && !session.getInstructorId().equals(currentUser.getId())) {
+            throw new RuntimeException("Bạn không có quyền hủy lớp này");
+        }
+
+        // 2. Logic nghiệp vụ 30 phút và Refund
+        if (Boolean.TRUE.equals(session.getIsPaid())) {
+            if (session.getStartTime() != null) {
+                LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+                long minutesUntilStart = ChronoUnit.MINUTES.between(now, session.getStartTime());
+                if (minutesUntilStart < 30) {
+                    throw new RuntimeException("Đã thanh toán: Chỉ có thể hủy trước giờ học ít nhất 30 phút!");
+                }
+            }
+
+            log.info(">>> Session {} đã thanh toán. Đang tạo yêu cầu hoàn tiền...", id);
+            var studentProfile = studentProfileRepo.findByUserId(session.getStudentId())
+                    .orElseThrow(() -> new RuntimeException("Không tìm thấy profile học viên"));
+
+            PaymentTransaction transaction = paymentRepo.findFirstByClassIdAndStudentIdAndStatusOrderByCreatedAtDesc(
+                    session.getId(), studentProfile.getId(), "SUCCESS"
+            ).orElse(null);
+
+            if (transaction != null) {
+                RefundRequest refund = RefundRequest.builder()
+                        .transactionId(transaction.getId())
+                        .requesterUserId(currentUser.getId())
+                        .requestType(RefundType.CANCEL_BEFORE_CONFIRM)
+                        .reason("Hủy lớp học 1:1. Lý do: " + reason)
+                        .status(RefundRequest.RefundStatus.SUBMITTED)
+                        .createdAt(LocalDateTime.now())
+                        .updatedAt(LocalDateTime.now())
+                        .build();
+                refundRepo.save(refund);
+            }
+        }
+
+        // 3. Thực hiện hủy
+        session.setStatus(ECoachingStatus.CANCELED);
+        session.setCancelReason(reason);
+        coachingRepo.save(session);
+    }
+
+    @Override
+    public CoachingResponse getSessionDetail(Long id) {
+        return convertToResponse(getSessionEntity(id));
+    }
+
+    @Override
+    public CoachingResponse updateSession(Long id, CoachingCreateRequest req) {
+        CoachingSession session = getSessionEntity(id);
+
+        session.setTitle(req.getTitle());
+        session.setDescription(req.getDescription());
+        session.setStudentId(req.getStudentId());
+        session.setInstructorId(req.getInstructorId());
+
+        return convertToResponse(coachingRepo.save(session));
+    }
+
+    @Override
+    public void deleteSession(Long id) {
+        coachingRepo.deleteById(id);
+    }
+
+    @Override
+    @Transactional
+    public CoachingResponse scheduleSession(Long id, CoachingScheduleRequest request) {
+        CoachingSession session = getSessionEntity(id);
+
+        // 2. Cập nhật thông tin
+        session.setStartTime(request.getStartTime());
+        session.setEndTime(request.getEndTime());
+        session.setMeetingLink(request.getMeetingLink());
+        if (request.getCost() != null) {
+            session.setCost(request.getCost());
+        }
+        session.setStatus(ECoachingStatus.SCHEDULED);
+
+        // 3. Xử lý Slots
+        coachingSlotRepo.deleteBySessionId(id);
+        if (request.getSlots() != null && !request.getSlots().isEmpty()) {
+            List<CoachingSlot> newSlots = request.getSlots().stream().map(slotReq ->
+                    CoachingSlot.builder()
+                            .startTime(slotReq.getStartTime())
+                            .endTime(slotReq.getEndTime())
+                            .topic(slotReq.getTopic())
+                            .meetingLink(slotReq.getMeetingLink() != null ? slotReq.getMeetingLink() : request.getMeetingLink())
+                            .sessionId(id)
+                            .method(slotReq.getMethod())
+                            .build()
+            ).collect(Collectors.toList());
+            coachingSlotRepo.saveAll(newSlots);
+        }
+
+        // 4. Xử lý Payment Transaction
+        PaymentTransaction transaction = paymentRepo.findByClassIdAndStudentId(session.getId(), session.getStudentId())
+                .orElse(null);
+
+        if (transaction == null) {
+            StudentProfiles studentProfile = studentProfileRepo.findByUserId(session.getStudentId())
+                    .orElseGet(() -> {
+                        User user = userRepo.findById(session.getStudentId())
+                                .orElseThrow(() -> new RuntimeException("User không tồn tại!"));
+                        return studentProfileRepo.save(StudentProfiles.builder()
+                                .user(user)
+                                .fullName(user.getFullName())
+                                .createdAt(LocalDateTime.now())
+                                .status(StudentStatus.ACTIVE)
+                                .build());
+                    });
+
+            transaction = PaymentTransaction.builder()
+                    .studentId(studentProfile.getId())
+                    .classId(session.getId())
+                    .transactionType(TransactionType.COACHING_1_1)
+                    .status(TransactionStatus.PENDING)
+                    .createdAt(LocalDateTime.now())
+                    .build();
+        }
+
+        if (session.getCost() != null) {
+            transaction.setAmount(BigDecimal.valueOf(session.getCost()));
+        }
+        paymentRepo.save(transaction);
+
+        // 5. Lưu và trả về DTO
+        return convertToResponse(coachingRepo.save(session));
+    }
+
+    @Override
+    public void changeStatus(Long id, ECoachingStatus status) {
+        CoachingSession session = getSessionEntity(id);
+
+        if (status == ECoachingStatus.CONFIRMED) {
+            var studentProfile = studentProfileRepo.findByUserId(session.getStudentId())
+                    .orElseThrow(() -> new RuntimeException("Không tìm thấy hồ sơ học viên!"));
+            Long profileId = studentProfile.getId();
+
+            long count = paymentRepo.countByClassIdAndStudentIdAndStatus(
+                    session.getId(),
+                    profileId,
+                    TransactionStatus.PAID // Hoặc TransactionStatus.
+            );
+            if (count == 0) {
+                throw new RuntimeException("Sinh viên chưa thanh toán học phí!");
+            }
+            session.setIsPaid(true);
+        }
+        session.setStatus(status);
+        coachingRepo.save(session);
+    }
+
+    private CoachingResponse convertToResponse(CoachingSession session) {
+        return CoachingResponse.builder()
+                .id(session.getId())
+                .title(session.getTitle())
+                .description(session.getDescription())
+                .studentId(session.getStudentId())
+                .instructorId(session.getInstructorId())
+                .status(session.getStatus() != null ? session.getStatus().name() : null)
+                .cost(session.getCost())
+                .startTime(session.getStartTime())
+                .endTime(session.getEndTime())
+                .meetingLink(session.getMeetingLink())
+                .isPaid(session.getIsPaid())
+                .createdAt(session.getCreatedAt())
+                .build();
+    }
+}

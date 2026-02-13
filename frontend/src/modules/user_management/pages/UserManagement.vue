@@ -1,123 +1,52 @@
-<template>
-    <div class="p-6 space-y-6">
-        <div class="flex justify-between items-center">
-            <h1 class="text-2xl font-bold tracking-tight">Quản lý người dùng</h1>
-            <BaseButton variant="outline" @click="adminStore.fetchUsers">
-                Làm mới
-            </BaseButton>
-        </div>
-
-        <div class="bg-white p-4 rounded-lg shadow-sm border">
-            <DataTable :data="adminStore.users" :columns="columns" :page-size="10" />
-        </div>
-
-        <div v-if="showRoleDialog"
-            class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 backdrop-blur-sm">
-            <div class="bg-white p-6 rounded-lg shadow-xl w-[500px] space-y-5 animate-in fade-in zoom-in duration-200">
-                <div class="flex justify-between items-start">
-                    <div>
-                        <h3 class="text-lg font-bold text-gray-900">Phân quyền người dùng</h3>
-                        <p class="text-sm text-gray-500">{{ selectedUser?.email }}</p>
-                    </div>
-                    <button @click="showRoleDialog = false"
-                        class="text-gray-400 hover:text-red-500 text-xl font-bold">✕</button>
-                </div>
-
-                <div>
-                    <label class="block text-sm font-medium mb-3 text-gray-700">Chọn Vai trò (Có thể chọn nhiều)</label>
-
-                    <div class="grid grid-cols-1 gap-3 max-h-60 overflow-y-auto p-1">
-                        <template v-for="role in adminStore.roles" :key="role.roleCode">
-                            <label v-if="!['SUPER_ADMIN', 'OFFICE_ADMIN'].includes(role.roleCode)"
-                                class="flex items-center p-3 border rounded-md cursor-pointer transition-colors hover:bg-blue-50"
-                                :class="selectedRoles.includes(role.roleCode) ? 'border-blue-500 bg-blue-50' : 'border-gray-200'">
-
-                                <input type="checkbox" :value="role.roleCode" v-model="selectedRoles"
-                                    class="w-5 h-5 text-blue-600 rounded focus:ring-blue-500 border-gray-300">
-
-                                <div class="ml-3">
-                                    <span class="block text-sm font-medium text-gray-900">
-                                        {{ role.roleName }}
-                                    </span>
-                                    <span class="block text-xs text-gray-500">
-                                        Mã: {{ role.roleCode }}
-                                    </span>
-                                </div>
-                            </label>
-                        </template>
-                    </div>
-                </div>
-
-                <div class="flex justify-end gap-2 pt-2 border-t">
-                    <BaseButton variant="ghost" @click="showRoleDialog = false">Hủy</BaseButton>
-                    <BaseButton @click="handleAssignRole">Lưu thay đổi</BaseButton>
-                </div>
-            </div>
-        </div>
-    </div>
-</template>
-
 <script setup lang="ts">
-import { ref, h, onMounted } from 'vue';
+import { ref, onMounted, h } from 'vue';
 import { useRouter } from 'vue-router';
-import { useAdminStore } from '@/modules/user_management/admin.store';
-import { useAppStore } from '@/stores/app.store';
-
-import DataTable from '@/shared/components/base/BaseTable.vue';
+import { ElMessage, ElTag } from 'element-plus';
 import BaseButton from '@/shared/components/base/BaseButton.vue';
+import DataTable from '@/shared/components/base/BaseTable.vue';
 
-const adminStore = useAdminStore();
-const appStore = useAppStore();
+// Import Store
+import { useAdminStore } from '@/modules/user_management/stores/admin.store';
+import { storeToRefs } from 'pinia';
+
 const router = useRouter();
+const adminStore = useAdminStore();
+const { users, isLoading, roles } = storeToRefs(adminStore);
 
 const showRoleDialog = ref(false);
 const selectedUser = ref<any>(null);
-
-// Mảng chứa các role code được chọn
 const selectedRoles = ref<string[]>([]);
 
-// --- CẤU HÌNH CỘT CHO DATATABLE ---
+// Columns
 const columns = [
-    { key: 'userId', label: 'ID', sortable: true },
-    { key: 'email', label: 'Email', sortable: true, filterable: true },
     {
-        key: 'roles',
-        label: 'Vai trò',
+        key: 'fullName', label: 'Họ tên', render: (val: string, row: any) => h('div', { class: 'flex items-center gap-2' }, [
+            h('img', { src: row.avatar || `https://ui-avatars.com/api/?name=${val}`, class: 'w-8 h-8 rounded-full border border-gray-200' }),
+            h('span', { class: 'font-medium text-gray-900' }, val || 'No Name')
+        ])
+    },
+    { key: 'email', label: 'Email', sortable: true },
+    {
+        key: 'roles', label: 'Vai trò',
         render: (roles: any[]) => h('div', { class: 'flex gap-1 flex-wrap' },
-            roles.map(role => h('span', {
-                class: 'px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-medium border border-blue-100'
-            }, role.name || role))
+            roles.map(r => h(ElTag, { size: 'small', type: 'info', effect: 'plain' }, () => r.name || r))
         )
     },
     {
-        key: 'status',
-        label: 'Trạng thái',
-        render: (status: string) => h('span', {
-            class: status === 'active'
-                ? 'inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20'
-                : 'inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20'
-        }, status)
+        key: 'status', label: 'Trạng thái', width: '120px', align: 'center',
+        render: (val: string) => h(ElTag, { type: val === 'active' ? 'success' : 'danger', effect: 'dark', class: 'uppercase font-bold text-[10px]' }, () => val === 'active' ? 'Active' : 'Locked')
     },
     {
-        key: 'actions',
-        label: 'Hành động',
+        key: 'actions', label: '', align: 'right',
         render: (_: any, row: any) => h('div', { class: 'flex justify-end gap-2' }, [
-            h(BaseButton, {
-                variant: 'secondary',
-                size: 'sm',
-                onClick: () => openAssignRole(row)
-            }, () => 'Phân quyền'),
-
-            h(BaseButton, {
-                variant: 'ghost',
-                size: 'sm',
-                onClick: () => router.push(`/admin/users/${row.userId}`)
-            }, () => 'Chi tiết')
+            h(BaseButton, { size: 'sm', variant: 'outline', onClick: () => openAssignRole(row) }, () => 'Phân quyền'),
+            h(BaseButton, { size: 'sm', variant: 'ghost', onClick: () => router.push(`/admin/users/${row.id}`) }, () => 'Chi tiết')
         ])
     }
 ];
 
 onMounted(async () => {
+    // Gọi song song để tiết kiệm thời gian
     await Promise.all([
         adminStore.fetchRoles(),
         adminStore.fetchUsers()
@@ -126,34 +55,77 @@ onMounted(async () => {
 
 const openAssignRole = (user: any) => {
     selectedUser.value = user;
-
-    if (user.roles && Array.isArray(user.roles)) {
-        selectedRoles.value = user.roles.map((r: any) => r.name || r);
-    } else {
-        selectedRoles.value = [];
-    }
-
+    // Map mảng object role thành mảng string role name để checkbox hiểu
+    selectedRoles.value = user.roles ? user.roles.map((r: any) => r.name || r) : [];
     showRoleDialog.value = true;
 };
 
 const handleAssignRole = async () => {
     if (!selectedUser.value) return;
 
+    // Validate: Bắt buộc chọn ít nhất 1 role (KHÔI PHỤC)
     if (selectedRoles.value.length === 0) {
-        appStore.notifyError('Vui lòng chọn ít nhất một vai trò');
+        ElMessage.warning('Vui lòng chọn ít nhất một vai trò cho người dùng');
         return;
     }
 
-    try {
-        await adminStore.assignRole(selectedUser.value.userId, selectedRoles.value);
-
-        appStore.notifySuccess('Phân quyền thành công!');
+    const success = await adminStore.assignRole(selectedUser.value.id, selectedRoles.value);
+    if (success) {
         showRoleDialog.value = false;
-
-        // Refresh lại bảng để thấy thay đổi
-        await adminStore.fetchUsers();
-    } catch (e) {
-        appStore.notifyError('Lỗi khi phân quyền');
     }
 };
 </script>
+
+<template>
+    <div class="p-6 space-y-6">
+        <div class="flex justify-between items-center">
+            <h1 class="text-2xl font-bold tracking-tight text-gray-900">Quản lý người dùng</h1>
+            <BaseButton variant="outline" @click="adminStore.fetchUsers" :loading="isLoading">
+                🔄 Làm mới
+            </BaseButton>
+        </div>
+
+        <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
+            <DataTable :data="users" :columns="columns" :loading="isLoading" :page-size="10" />
+        </div>
+
+        <div v-if="showRoleDialog"
+            class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 backdrop-blur-sm animate-in fade-in duration-200">
+            <div class="bg-white p-6 rounded-lg shadow-xl w-[500px] flex flex-col max-h-[80vh]">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900">Phân quyền người dùng</h3>
+                        <p class="text-sm text-gray-500 mt-1">Tài khoản: <span class="font-medium text-blue-600">{{
+                                selectedUser?.email }}</span></p>
+                    </div>
+                    <button @click="showRoleDialog = false"
+                        class="text-gray-400 hover:text-red-500 text-xl font-bold transition-colors">✕</button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto pr-2">
+                    <label class="block text-sm font-medium mb-3 text-gray-700">Chọn Vai trò (Có thể chọn nhiều)</label>
+                    <div class="space-y-3">
+                        <label v-for="role in roles" :key="role.id"
+                            class="flex items-start gap-3 p-3 border rounded-lg hover:bg-blue-50 hover:border-blue-200 cursor-pointer transition-all"
+                            :class="selectedRoles.includes(role.name) ? 'bg-blue-50 border-blue-300 ring-1 ring-blue-300' : 'border-gray-200'">
+
+                            <input type="checkbox" :value="role.name" v-model="selectedRoles"
+                                class="mt-1 w-4 h-4 text-blue-600 rounded focus:ring-blue-500 cursor-pointer" />
+
+                            <div>
+                                <p class="font-bold text-gray-800 text-sm">{{ role.name }}</p>
+                                <p class="text-xs text-gray-500 mt-0.5">{{ role.description || 'Không có mô tả' }}</p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-100">
+                    <BaseButton variant="ghost" @click="showRoleDialog = false">Hủy</BaseButton>
+                    <BaseButton @click="handleAssignRole" class="!bg-blue-600 text-white shadow-md">Lưu thay đổi
+                    </BaseButton>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>

@@ -2,6 +2,8 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.interaction_feedback.enums.RefundType;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -16,9 +18,15 @@ public class RefundRequest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @OneToOne
-    @JoinColumn(name = "transaction_id")
-    private PaymentTransaction transaction;
+    @Column(name = "transaction_id")
+    private Long transactionId;
+
+    @Column(name = "requester_user_id")
+    private Long requesterUserId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "request_type")
+    private RefundType requestType;
 
     @Column(columnDefinition = "TEXT")
     private String reason;
@@ -28,9 +36,17 @@ public class RefundRequest {
     @Enumerated(EnumType.STRING)
     private RefundStatus status; // PENDING, APPROVED, REJECTED
 
+    @Column(name = "created_at")
     private LocalDateTime createdAt;
 
-    @PrePersist protected void onCreate() { createdAt = LocalDateTime.now(); status = RefundStatus.PENDING; }
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
 
-    public enum RefundStatus { PENDING, APPROVED, REJECTED }
+    @PrePersist
+    protected void onCreate() {
+        createdAt = LocalDateTime.now();
+        status = RefundStatus.UNDER_REVIEW;
+    }
+
+    public enum RefundStatus {SUBMITTED, UNDER_REVIEW, AWAITING_DECISION, DECIDED, CANCELLED}
 }

@@ -1,25 +1,29 @@
-<script setup>
-import { ref, onMounted, h, computed } from 'vue';
-import { InvitationService } from '@/modules/user_management/services/invitation.service';
+<script setup lang="ts">
+import { ref, onMounted, h } from 'vue';
+import { ElMessage, ElMessageBox, ElTag } from 'element-plus';
 
 // Import Custom Components
 import BaseTable from '@/shared/components/base/BaseTable.vue';
 import BaseButton from '@/shared/components/base/BaseButton.vue';
 
-// State
-const invitations = ref([]);
-const loading = ref(false);
+// 👇 IMPORT STORE (Thay thế InvitationService)
+import { useInvitationStore } from '@/modules/user_management/stores/invitation.store';
+import { storeToRefs } from 'pinia';
+
+const store = useInvitationStore();
+// Lấy state từ store (thay vì khai báo ref local)
+const { invitations, loading } = storeToRefs(store);
+
 const submitting = ref(false);
 const showModal = ref(false);
-
 const form = ref({ email: '', roleId: 3 });
 
 const roles = [
-    { id: 1, name: 'ADMIN' },
-    { id: 3, name: 'INSTRUCTOR' }
+    { id: 3, name: 'INSTRUCTOR', label: 'Giảng viên' }, // Thêm label cho dễ đọc nếu muốn
+    { id: 2, name: 'OFFICE_ADMIN', label: 'Quản trị viên' } // Thêm role khác nếu cần
 ];
 
-// --- CẤU HÌNH CỘT CHO BASETABLE ---
+// --- CẤU HÌNH CỘT (Giữ nguyên logic render của bạn) ---
 const columns = [
     {
         key: 'email',
@@ -31,45 +35,38 @@ const columns = [
         key: 'invitedRole',
         label: 'Vai trò',
         sortable: true,
-        // [SỬA LỖI] Bọc text trong h('span', ...)
-        render: (role) => h('span', role?.name || '-')
+        render: (role: any) => h('span', role?.name || '-')
     },
     {
         key: 'status',
         label: 'Trạng thái',
         sortable: true,
-        render: (status) => {
-            let className = 'px-2 py-1 rounded text-xs font-bold ';
-            let text = status;
+        render: (status: string) => {
+            // Giữ nguyên logic class và text cũ của bạn, có thể tối ưu bằng map
+            const map: any = {
+                'accepted': { class: 'bg-green-100 text-green-700', text: 'Đã chấp nhận' },
+                'pending': { class: 'bg-yellow-100 text-yellow-700', text: 'Đang chờ' },
+                'expired': { class: 'bg-gray-100 text-gray-700', text: 'Hết hạn' }
+            };
 
-            if (status === 'accepted') {
-                className += 'bg-green-100 text-green-700';
-                text = 'Đã chấp nhận';
-            } else if (status === 'pending') {
-                className += 'bg-yellow-100 text-yellow-700';
-                text = 'Đang chờ';
-            } else {
-                className += 'bg-gray-100 text-gray-700';
-            }
-
-            return h('span', { class: className }, text);
+            const item = map[status] || { class: 'bg-gray-100 text-gray-700', text: status };
+            return h('span', { class: `px-2 py-1 rounded text-xs font-bold ${item.class}` }, item.text);
         }
     },
     {
         key: 'expiresAt',
         label: 'Ngày hết hạn',
         sortable: true,
-        // [SỬA LỖI] Bọc ngày tháng trong h('span', ...)
-        // Lỗi cũ: trả về string '26/1/2026' -> Vue tưởng là thẻ HTML <26/1/2026> -> Lỗi
-        render: (date) => h('span', new Date(date).toLocaleDateString('vi-VN'))
+        render: (date: string) => h('span', new Date(date).toLocaleDateString('vi-VN'))
     },
     {
         key: 'actions',
         label: 'Hành động',
-        render: (_, row) => {
+        align: 'right',
+        render: (_: any, row: any) => {
             if (row.status !== 'pending') return null;
 
-            return h('div', { class: 'flex gap-2' }, [
+            return h('div', { class: 'flex justify-end gap-2' }, [
                 h(BaseButton, {
                     size: 'sm',
                     variant: 'outline',
@@ -78,7 +75,8 @@ const columns = [
 
                 h(BaseButton, {
                     size: 'sm',
-                    variant: 'destructive',
+                    variant: 'ghost', // Hoặc 'destructive' tùy component của bạn
+                    class: 'text-red-500 hover:bg-red-50', // Thêm class màu đỏ thủ công nếu variant ko hỗ trợ
                     onClick: () => handleDelete(row.id)
                 }, () => 'Hủy')
             ]);
@@ -86,78 +84,73 @@ const columns = [
     }
 ];
 
-// --- LOGIC API (Giữ nguyên) ---
-
-const loadData = async () => {
-    loading.value = true;
-    try {
-        const res = await InvitationService.getAll();
-        const responseData = res.data || res;
-        invitations.value = responseData.result || [];
-    } catch (e) {
-        console.error(e);
-        alert("Không tải được dữ liệu");
-    } finally {
-        loading.value = false;
-    }
-};
+// --- ACTIONS (Dùng Store) ---
 
 const handleInvite = async () => {
+    // 1. Validate Logic (Giữ nguyên của bạn)
     if (!form.value.email) {
-        alert('Vui lòng nhập Email');
+        ElMessage.warning('Vui lòng nhập Email'); // Dùng ElMessage đẹp hơn alert
         return;
     }
 
+    // Thêm validate regex email cho chắc chắn
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(form.value.email)) {
+        ElMessage.warning("Email không đúng định dạng");
+        return;
+    }
+
+    // 2. Gọi Store
     submitting.value = true;
-    try {
-        await InvitationService.create(form.value);
-        alert('Đã gửi lời mời thành công!');
 
+    // Store action trả về true/false để biết thành công hay thất bại
+    const success = await store.inviteUser(form.value.email, form.value.roleId);
+
+    submitting.value = false;
+
+    if (success) {
         showModal.value = false;
-        form.value = { email: '', roleId: 3 };
-        loadData();
-    } catch (e) {
-        alert(e.response?.data?.message || 'Lỗi gửi lời mời');
-    } finally {
-        submitting.value = false;
+        form.value = { email: '', roleId: 3 }; // Reset form
+        // Không cần gọi loadData() vì trong store.inviteUser đã gọi fetchInvitations rồi
     }
 };
 
-const handleResend = async (id) => {
+const handleResend = async (id: number) => {
+    await store.resendInvitation(id);
+    // Store tự handle thông báo success/error
+};
+
+const handleDelete = async (id: number) => {
     try {
-        await InvitationService.resend(id);
-        alert('Đã gửi lại email!');
-    } catch (e) {
-        alert('Lỗi khi gửi lại');
+        await ElMessageBox.confirm('Bạn có chắc muốn hủy lời mời này?', 'Xác nhận', {
+            confirmButtonText: 'Hủy lời mời',
+            cancelButtonText: 'Đóng',
+            type: 'warning'
+        });
+
+        await store.deleteInvitation(id);
+    } catch {
+        // User bấm Cancel dialog
     }
 };
 
-const handleDelete = async (id) => {
-    if (!confirm('Bạn có chắc muốn hủy lời mời này?')) return;
-
-    try {
-        await InvitationService.delete(id);
-        alert('Đã hủy lời mời');
-        loadData();
-    } catch (e) {
-        console.error(e);
-    }
-};
-
-onMounted(loadData);
+// Load data khi mounted
+onMounted(() => {
+    store.fetchInvitations();
+});
 </script>
 
 <template>
     <div class="p-6 space-y-6">
         <div class="flex justify-between items-center">
             <h2 class="text-xl font-bold text-[var(--text-primary)]">Quản lý Lời mời nhân sự</h2>
-            <BaseButton @click="showModal = true">
+            <BaseButton @click="showModal = true" class="!bg-blue-600 text-white">
                 + Mời nhân sự mới
             </BaseButton>
         </div>
 
         <div class="bg-white rounded-lg shadow-sm border border-[var(--border-color)] p-4">
-            <BaseTable :data="invitations" :columns="columns" :page-size="10" />
+            <BaseTable :data="invitations" :columns="columns" :loading="loading" :page-size="10" />
         </div>
 
         <div v-if="showModal"
@@ -182,7 +175,7 @@ onMounted(loadData);
                             <select v-model="form.roleId"
                                 class="w-full h-10 px-3 appearance-none rounded-[var(--radius-md)] border border-[var(--border-color)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] transition-all">
                                 <option v-for="role in roles" :key="role.id" :value="role.id">
-                                    {{ role.name }}
+                                    {{ role.name }} ({{ role.label || role.name }})
                                 </option>
                             </select>
                             <div
@@ -199,7 +192,7 @@ onMounted(loadData);
                 <div class="px-6 py-4 bg-gray-50 flex justify-end gap-3 border-t">
                     <BaseButton variant="ghost" @click="showModal = false">Hủy</BaseButton>
                     <BaseButton @click="handleInvite" :disabled="submitting"
-                        :class="submitting ? 'opacity-70 cursor-not-allowed' : ''">
+                        :class="submitting ? 'opacity-70 cursor-not-allowed !bg-blue-600 text-white' : '!bg-blue-600 text-white'">
                         {{ submitting ? 'Đang gửi...' : 'Gửi lời mời' }}
                     </BaseButton>
                 </div>

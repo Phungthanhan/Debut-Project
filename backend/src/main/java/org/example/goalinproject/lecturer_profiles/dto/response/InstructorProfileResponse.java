@@ -14,7 +14,7 @@ import java.util.Map;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class LecturerProfileResponse {
+public class InstructorProfileResponse {
     private String avatar;
     private String fullName;
     private String email;

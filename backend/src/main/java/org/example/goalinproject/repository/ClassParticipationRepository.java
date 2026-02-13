@@ -22,7 +22,7 @@ public interface ClassParticipationRepository extends JpaRepository<ClassPartici
     // Hoặc đếm tất cả không quan tâm status
     long countByClassId(Long classId);
 
-    List<ClassParticipation> findByClassIdAndStatus(Long classId, ParticipationStatus status);
+    Optional<ClassParticipation> findByStudentIdAndClassId(Long studentId, Long classId);
 
     List<ClassParticipation> findByClassIdAndStatusIn(Long classId, List<ParticipationStatus> statuses);
 
@@ -46,4 +46,12 @@ public interface ClassParticipationRepository extends JpaRepository<ClassPartici
 
     // Các method tìm kiếm khác (nếu có dùng ở Service)
     List<ClassParticipation> findByClassId(Long classId);
+
+    @Query("SELECT cp FROM ClassParticipation cp " +
+            "WHERE cp.studentId = :studentId " +
+            "AND cp.status <> 'CANCELLED' " +
+            "ORDER BY cp.createdAt DESC")
+    List<ClassParticipation> findActiveEnrollmentsByStudentId(@Param("studentId") Long studentId);
+
+    List<ClassParticipation> findByStudentIdAndStatus(Long studentId, String status);
 }
