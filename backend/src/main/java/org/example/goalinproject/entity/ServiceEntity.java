@@ -2,8 +2,12 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Entity
 @Table(name = "services")
@@ -26,7 +30,6 @@ public class ServiceEntity {
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    // 🔥 REFACTOR: Dùng ID thay vì Object
     @Column(name = "class_type_id")
     private Long classTypeId;
 
@@ -50,6 +53,10 @@ public class ServiceEntity {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "images", columnDefinition = "jsonb")
+    private List<String> images;
 
     @PrePersist protected void onCreate() {
         createdAt = LocalDateTime.now();

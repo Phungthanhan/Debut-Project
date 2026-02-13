@@ -46,5 +46,6 @@ public interface CoachingSlotRepository extends JpaRepository<CoachingSlot, Long
             @Param("toTime") LocalDateTime toTime
     );
 
+    void deleteBySessionId(Long sessionId);
 
 }

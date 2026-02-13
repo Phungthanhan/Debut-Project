@@ -11,7 +11,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 @EnableAsync
 @EnableCaching
-@EnableJpaAuditing
 public class GoalinProjectApplication {
 
     public static void main(String[] args) {

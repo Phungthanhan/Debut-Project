@@ -3,6 +3,7 @@ package org.example.goalinproject.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
+import org.example.goalinproject.workshop_management.controller.WorkshopRulesConverter;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -39,7 +40,10 @@ public class ClassEntity {
     @Enumerated(EnumType.STRING)
     private ClassStatus status;
 
+    @Column(name = "price")
     private BigDecimal price;
+
+    @Column(name = "title")
     private String title;
 
     @Column(columnDefinition = "TEXT")
@@ -74,4 +78,17 @@ public class ClassEntity {
     @LastModifiedDate
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(name = "start_date")
+    private LocalDateTime startDate;
+
+    @Column(name = "end_date")
+    private LocalDateTime endDate;
+
+    @Column(name = "workshop_proposal_id")
+    private Long workshopProposalId;
+
+    @Column(name = "workshop_rules", columnDefinition = "TEXT")
+    @Convert(converter = WorkshopRulesConverter.class)
+    private WorkshopRules workshopRules;
 }

@@ -64,4 +64,7 @@ public class InstructorProfile {
     @LastModifiedDate
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(name = "address")
+    private String address;
 }

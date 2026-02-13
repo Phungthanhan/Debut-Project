@@ -1,106 +1,74 @@
-<template>
-  <div class="p-6 space-y-6">
-    <div class="flex justify-between items-center">
-      <h1 class="text-2xl font-bold tracking-tight">Quản lý Quản trị viên</h1>
-      <BaseButton @click="showCreateModal = true" class="gap-2">
-        <span>+</span> Thiết lập Office Admin mới
-      </BaseButton>
-    </div>
-
-    <div class="bg-white p-4 rounded-lg shadow-sm border">
-      <div class="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-md text-sm text-blue-700">
-        ℹ️ <strong>Lưu ý:</strong> Hệ thống chỉ cho phép 01 Office Admin hoạt động. Khi thêm Admin mới, Admin cũ sẽ tự động bị khóa.
-      </div>
-      <DataTable :data="adminList" :columns="columns" :page-size="10" />
-    </div>
-
-    <div v-if="showCreateModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 backdrop-blur-sm">
-      <div class="bg-white p-6 rounded-lg shadow-xl w-96 space-y-4">
-        <h3 class="text-lg font-bold">Thiết lập Admin mới</h3>
-        <p class="text-sm text-gray-500">Người tiền nhiệm sẽ bị khóa tài khoản ngay khi bạn xác nhận.</p>
-
-        <div>
-          <label class="block text-sm font-medium mb-2">Email Admin mới</label>
-          <input v-model="newAdminEmail" type="email" class="w-full border p-2 rounded-md outline-none focus:ring-2 focus:ring-primary" placeholder="admin@goalin.com">
-        </div>
-
-        <div class="flex justify-end gap-2 pt-2">
-          <BaseButton variant="ghost" @click="showCreateModal = false">Hủy</BaseButton>
-          <BaseButton :disabled="isLoading" @click="handleCreateAdmin">
-            {{ isLoading ? 'Đang xử lý...' : 'Xác nhận hoán đổi' }}
-          </BaseButton>
-        </div>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { ref, computed, onMounted, h, watch } from 'vue'; 
-import { useAdminStore } from '@/modules/user_management/admin.store';
-import { useAppStore } from '@/stores/app.store';
-import DataTable from '@/shared/components/base/BaseTable.vue';
+import { ref } from 'vue';
+import { ElMessage, ElDialog } from 'element-plus';
 import BaseButton from '@/shared/components/base/BaseButton.vue';
+// Import Store
+import { useAdminStore } from '@/modules/user_management/stores/admin.store';
+
+const props = defineProps<{ modelValue: boolean }>();
+const emit = defineEmits<{ (e: 'update:modelValue', val: boolean): void; (e: 'success'): void; }>();
 
 const adminStore = useAdminStore();
-const appStore = useAppStore();
-const showCreateModal = ref(false);
-const newAdminEmail = ref('');
-const isLoading = ref(false);
+const email = ref('');
+const loading = ref(false);
 
-const adminList = computed(() => {
-  return adminStore.users.filter((u: any) => 
-    u.roles.some((r: any) => (r.name || r) === 'OFFICE_ADMIN' || (r.name || r) === 'SUPER_ADMIN')
-  );
-});
-
-const columns = [
-  { key: 'userId', label: 'ID' },
-  { key: 'email', label: 'Email' },
-  {
-    key: 'roles',
-    label: 'Vai trò',
-    render: (roles: any[]) => h('div', { class: 'flex gap-1' },
-      roles.map(r => h('span', { class: 'px-2 py-1 bg-purple-100 text-purple-800 rounded text-xs font-bold' }, r.name || r))
-    )
-  },
-  { 
-    key: 'status', 
-    label: 'Trạng thái', 
-    render: (status: string) => h('span', { 
-      class: status === 'active' ? 'px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-bold' : 'px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-bold' 
-    }, status === 'active' ? 'ĐANG HOẠT ĐỘNG' : 'ĐÃ BỊ KHÓA')
-  },
-  { 
-    key: 'actions', 
-    label: 'Ghi chú', 
-    render: (_: any, row: any) => {
-      if (row.status === 'active') return h('span', { class: 'text-blue-600 text-xs' }, '🌟 Admin hiện tại');
-      return h('span', { class: 'text-gray-400 text-xs' }, 'Cựu Admin');
-    }
+const handleSubmit = async () => {
+  // 1. Validate Rỗng
+  if (!email.value) {
+    ElMessage.warning("Vui lòng nhập địa chỉ email");
+    return;
   }
-];
 
-watch(showCreateModal, (newVal) => {
-  if (!newVal) {
-    newAdminEmail.value = '';
+  // 2. Validate Regex Email (KHÔI PHỤC)
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email.value)) {
+    ElMessage.warning("Địa chỉ email không đúng định dạng");
+    return;
   }
-});
 
-onMounted(() => adminStore.fetchUsers());
+  // 3. Gọi Store
+  loading.value = true;
+  const success = await adminStore.createOfficeAdmin(email.value);
+  loading.value = false;
 
-const handleCreateAdmin = async () => {
-  if (!newAdminEmail.value) return;
-  isLoading.value = true;
-  try {
-    await adminStore.createOfficeAdmin(newAdminEmail.value);
-    appStore.notifySuccess(`Hoán đổi Admin thành công!`);
-    showCreateModal.value = false;
-    await adminStore.fetchUsers(); 
-  } catch (error) {
-    appStore.notifyError('Thao tác thất bại.');
-  } finally {
-    isLoading.value = false;
+  if (success) {
+    emit('update:modelValue', false);
+    emit('success');
+    email.value = ''; // Reset form
   }
 };
 </script>
+
+<template>
+  <ElDialog :model-value="modelValue" @update:model-value="val => emit('update:modelValue', val)"
+    title="Thiết lập Admin Mới" width="450px" append-to-body>
+
+    <div class="space-y-5 py-2">
+      <div class="bg-blue-50 p-4 rounded-lg text-sm text-blue-800 border border-blue-200 flex gap-3">
+        <span class="text-xl">ℹ️</span>
+        <div>
+          <strong>Lưu ý quan trọng:</strong><br>
+          Hệ thống chỉ cho phép duy nhất <strong>01 Office Admin</strong> hoạt động.
+          Khi bạn thêm người mới, tài khoản Admin hiện tại sẽ bị mất quyền hoặc bị khóa tự động.
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-sm font-bold text-gray-700 mb-1.5">Email Admin mới <span
+            class="text-red-500">*</span></label>
+        <input v-model="email" type="email" placeholder="admin.new@domain.com"
+          class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+          @keyup.enter="handleSubmit" />
+      </div>
+    </div>
+
+    <template #footer>
+      <div class="flex justify-end gap-3 pt-2">
+        <BaseButton variant="ghost" @click="emit('update:modelValue', false)">Hủy bỏ</BaseButton>
+        <BaseButton @click="handleSubmit" :loading="loading" class="!bg-blue-600 text-white shadow-md">
+          Xác nhận thiết lập
+        </BaseButton>
+      </div>
+    </template>
+  </ElDialog>
+</template>

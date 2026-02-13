@@ -30,4 +30,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // và role phải có thuộc tính 'name'.
     @Query("SELECT COUNT(u) FROM User u JOIN u.roles r WHERE r.name = :roleName AND u.status = :status")
     long countByRoleNameAndStatus(@Param("roleName") String roleName, @Param("status") UserStatus status);
+
+    List<User> findByRoles_Name(String roleName);
 }

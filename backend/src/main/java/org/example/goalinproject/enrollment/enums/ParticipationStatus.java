@@ -5,6 +5,7 @@ public enum ParticipationStatus {
     PENDING_PAYMENT,
     STUDYING,   // Đang học
     COMPLETED,  // Đã hoàn thành
+    RATED, //Đã đánh giá
     CANCELLED   // Đã hủy
 }
 
