@@ -19,4 +19,7 @@ public class PaymentTransactionResponse {
 
     @JsonProperty("mock_message")
     private String mockMessage; // Tin nhắn hướng dẫn (VD: "Đợi 10s...")
+
+    @JsonProperty("payment_url")
+    private String paymentUrl; // Dùng cho VNPAY (Frontend sẽ redirect vào link này)
 }
