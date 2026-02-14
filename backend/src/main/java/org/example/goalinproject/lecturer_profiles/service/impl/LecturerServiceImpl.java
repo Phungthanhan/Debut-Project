@@ -21,9 +21,7 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class LecturerServiceImpl implements LecturerService {
-    @Autowired
     private final InstructorProfileRepository instructorProfileRepository;
-
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override

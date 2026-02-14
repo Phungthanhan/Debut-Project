@@ -131,7 +131,6 @@ public class CommunityServiceImpl implements CommunityService {
         participationRepository.save(p);
     }
 
-    // ... (getMyEnrollments giữ nguyên) ...
     @Override
     public List<MyEnrollmentResponse> getMyEnrollments() {
         StudentProfiles student = getCurrentStudent();
