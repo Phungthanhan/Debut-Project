@@ -114,7 +114,7 @@ public class InteractionServiceImpl implements InteractionService {
             ans.setFeedbackResponseId(savedResponse.getId());
 
             if (item.getAnswerRating() != null && item.getAnswerRating() > 0) {
-                ans.setRating(String.valueOf(item.getAnswerRating()));
+                ans.setRating(item.getAnswerRating());
             } else {
                 ans.setAnswerValue(item.getAnswerText());
             }

@@ -28,5 +28,5 @@ public class FeedbackAnswer {
     private String note;
 
     @Column(name = "rating")
-    private String rating;
+    private Double rating;
 }

@@ -3,8 +3,6 @@ import { onMounted, computed, h } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElTag, ElSkeleton, ElTimeline, ElTimelineItem, ElMessage, ElMessageBox } from 'element-plus';
 import BaseButton from '@/shared/components/base/BaseButton.vue';
-
-// 👇 IMPORT STORE
 import { useAdminStore } from '@/modules/user_management/stores/admin.store';
 import { storeToRefs } from 'pinia';
 
@@ -15,27 +13,37 @@ const userId = Number(route.params.id);
 const adminStore = useAdminStore();
 const { userDetail, auditLogs, isLoading } = storeToRefs(adminStore);
 
-onMounted(() => {
+onMounted(async () => {
   if (userId) {
     adminStore.fetchUserDetail(userId);
     adminStore.fetchAuditLogs(userId);
   }
 });
 
+const isTargetSuperAdmin = computed(() => {
+  if (!userDetail.value || !userDetail.value.roles) return false;
+  return userDetail.value.roles.some((r: any) =>
+    r === 'SUPER_ADMIN' || r.roleCode === 'SUPER_ADMIN' || r.name === 'SUPER_ADMIN'
+  );
+});
+
 const toggleStatus = async () => {
   if (!userDetail.value) return;
-  const newStatus = userDetail.value.status === 'active' ? 'suspended' : 'active';
-  const action = newStatus === 'active' ? 'Mở khóa' : 'Khóa';
+
+  const currentStatus = (userDetail.value.status || '').toUpperCase();
+  const newStatus = currentStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+  const action = newStatus === 'ACTIVE' ? 'Mở khóa' : 'Khóa';
 
   try {
     await ElMessageBox.confirm(`Bạn có chắc muốn ${action} tài khoản này?`, 'Xác nhận', {
-      type: newStatus === 'active' ? 'success' : 'warning'
+      type: newStatus === 'ACTIVE' ? 'success' : 'warning'
     });
+
     await adminStore.updateUserStatus(userId, newStatus);
   } catch { }
 };
 
-// Helper format JSON log
+
 const formatJson = (str: string) => {
   try { return JSON.stringify(JSON.parse(str), null, 2); }
   catch { return str; }
@@ -51,13 +59,22 @@ const formatJson = (str: string) => {
       </div>
 
       <div v-if="userDetail">
-        <BaseButton v-if="userDetail.status === 'active'" @click="toggleStatus"
-          class="!bg-red-50 !text-red-600 border-red-200">
-          Khóa tài khoản
-        </BaseButton>
-        <BaseButton v-else @click="toggleStatus" class="!bg-green-600 text-white">
-          Mở khóa tài khoản
-        </BaseButton>
+
+        <ElTag v-if="isTargetSuperAdmin" type="info" effect="plain"
+          class="!text-gray-500 !border-gray-300 font-medium px-4 py-2">
+          🔒 Tài khoản Hệ thống (Không thể khóa)
+        </ElTag>
+
+        <template v-else>
+          <BaseButton v-if="userDetail.status === 'ACTIVE'" @click="toggleStatus"
+            class="!bg-red-50 !text-red-600 border-red-200">
+            Khóa tài khoản
+          </BaseButton>
+          <BaseButton v-else @click="toggleStatus" class="!bg-green-600 text-white">
+            Mở khóa tài khoản
+          </BaseButton>
+        </template>
+
       </div>
     </div>
 
@@ -73,7 +90,7 @@ const formatJson = (str: string) => {
           <h2 class="text-xl font-bold text-gray-900">{{ userDetail.fullName }}</h2>
           <p class="text-gray-500">{{ userDetail.email }}</p>
           <div class="mt-3">
-            <ElTag :type="userDetail.status === 'active' ? 'success' : 'danger'" effect="dark" class="uppercase">
+            <ElTag :type="userDetail.status === 'ACTIVE' ? 'success' : 'danger'" effect="dark" class="uppercase">
               {{ userDetail.status }}
             </ElTag>
           </div>
@@ -104,8 +121,8 @@ const formatJson = (str: string) => {
             <div class="bg-gray-50 p-3 rounded border border-gray-100">
               <p class="font-bold text-gray-800 text-sm mb-1">{{ log.action }}</p>
               <p class="text-xs text-gray-500 mb-2">IP: {{ log.ipAddress || 'Unknown' }}</p>
-              <pre v-if="log.details"
-                class="text-[10px] bg-gray-900 text-green-400 p-2 rounded overflow-x-auto">{{ formatJson(log.details) }}</pre>
+              <pre v-if="log.details" class="text-[10px] bg-gray-900 text-green-400 p-2 rounded overflow-x-auto">{{
+                formatJson(log.details) }}</pre>
             </div>
           </ElTimelineItem>
         </ElTimeline>

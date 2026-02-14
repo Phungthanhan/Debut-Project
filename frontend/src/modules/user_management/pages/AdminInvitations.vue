@@ -20,7 +20,6 @@ const form = ref({ email: '', roleId: 3 });
 
 const roles = [
     { id: 3, name: 'INSTRUCTOR', label: 'Giảng viên' }, // Thêm label cho dễ đọc nếu muốn
-    { id: 2, name: 'OFFICE_ADMIN', label: 'Quản trị viên' } // Thêm role khác nếu cần
 ];
 
 // --- CẤU HÌNH CỘT (Giữ nguyên logic render của bạn) ---

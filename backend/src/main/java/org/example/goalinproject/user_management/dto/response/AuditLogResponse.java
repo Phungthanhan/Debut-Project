@@ -27,4 +27,6 @@ public class AuditLogResponse {
 
     @JsonProperty("performed_at")
     private LocalDateTime performedAt;
+
+    private String ipAddress;
 }

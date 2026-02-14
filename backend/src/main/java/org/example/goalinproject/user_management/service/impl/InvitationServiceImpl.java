@@ -113,11 +113,7 @@ public class InvitationServiceImpl implements InvitationService {
     public void acceptInvitation(AcceptInvitationRequest request) {
         UserInvitation invitation = validateToken(request.getToken());
 
-        // Tạo User Core (Không set fullName/avatar ở đây vì User không có cột đó)
         User newUser = createUserCore(invitation, request.getPassword());
-
-        // Lưu thông tin bổ sung vào Profile
-        // Mặc định lấy tên từ email nếu không có input
         String defaultName = invitation.getEmail().split("@")[0];
         finalizeInvitation(invitation, newUser, defaultName, null);
     }
@@ -142,7 +138,6 @@ public class InvitationServiceImpl implements InvitationService {
                 .build();
         socialAccountRepository.save(socialAccount);
 
-        // Lưu Profile (FullName + Avatar từ Google)
         finalizeInvitation(invitation, newUser, request.getFullName(), request.getAvatarUrl());
     }
 
@@ -151,8 +146,6 @@ public class InvitationServiceImpl implements InvitationService {
     public User createUserCore(UserInvitation invitation, String password) {
         User newUser = new User();
         newUser.setEmail(invitation.getEmail());
-
-        // [SỬA LỖI 1] Dùng Enum UserStatus.ACTIVE thay vì chuỗi "active"
         newUser.setStatus(UserStatus.ACTIVE);
 
         if (password != null) {
@@ -166,13 +159,11 @@ public class InvitationServiceImpl implements InvitationService {
         try {
             newUser.setRoles(Collections.singleton(invitation.getInvitedRole()));
         } catch (Exception e) {
-            // Log warning nếu cần
         }
 
         return userRepository.save(newUser);
     }
 
-    // [SỬA LỖI 2] Thêm tham số fullName và avatarUrl để lưu vào Profile
     @Override
     public void finalizeInvitation(UserInvitation invitation, User user, String fullName, String avatarUrl) {
         String roleName = invitation.getInvitedRole().getName();
@@ -180,17 +171,12 @@ public class InvitationServiceImpl implements InvitationService {
         if ("INSTRUCTOR".equalsIgnoreCase(roleName)) {
             InstructorProfile profile = new InstructorProfile();
             profile.setUser(user);
-
-            // Set thông tin vào Profile thay vì User
             profile.setFullName(fullName != null ? fullName : user.getEmail());
             profile.setAvatar(avatarUrl);
-
-            // [SỬA LỖI 3] Dùng Enum TeachingStatus.PENDING thay vì chuỗi "pending"
             profile.setTeachingStatus(TeachingStatus.PENDING);
 
             instructorProfileRepository.save(profile);
         }
-        // else if ("STUDENT".equalsIgnoreCase(roleName)) { ... }
 
         invitation.setStatus("accepted");
         invitation.setAcceptedAt(LocalDateTime.now());

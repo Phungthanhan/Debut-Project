@@ -20,8 +20,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -52,16 +55,16 @@ public class AuditServiceImpl implements AuditService {
                 .logId(log.getId())
                 .action(log.getAction())
                 .createdAt(log.getCreatedAt())
+                .ipAddress(log.getIpAddress())
                 .build();
     }
 
     @Override
     @Async
-    public void logAction(Long manualActorId, String action, String targetEntity, Long entityId, Object oldVal, Object newVal) {
+    public void logAction(Long manualActorId, String action, String targetEntity, Long entityId, Object oldVal, Object newVal, String ipAddress) {
+        String clientIp = getClientIpAddress();
         try {
             Long finalActorId = manualActorId; // Ưu tiên dùng ID truyền vào (nếu có)
-
-            // 🔥 SỬA 2: Chỉ đi tìm trong SecurityContext nếu chưa có ID
             if (finalActorId == null) {
                 Authentication auth = SecurityContextHolder.getContext().getAuthentication();
 
@@ -70,7 +73,6 @@ public class AuditServiceImpl implements AuditService {
 
                     if (principal instanceof Jwt) {
                         Jwt jwt = (Jwt) principal;
-                        // Cách 1: Lấy từ claim userId
                         if (jwt.hasClaim("userId")) {
                             Object claimId = jwt.getClaims().get("userId");
                             if (claimId instanceof Number) {
@@ -78,7 +80,6 @@ public class AuditServiceImpl implements AuditService {
                             }
                         }
 
-                        // Cách 2: Dùng UserService tìm theo email (subject) như bạn muốn
                         if (finalActorId == null) {
                             String email = jwt.getSubject();
                             if (email != null) {
@@ -106,6 +107,7 @@ public class AuditServiceImpl implements AuditService {
                     .entityId(entityId)
                     .beforeData(beforeData)
                     .afterData(afterData)
+                    .ipAddress(ipAddress)
                     .build();
 
             auditLogRepository.save(log);
@@ -113,5 +115,19 @@ public class AuditServiceImpl implements AuditService {
             log.error("Lỗi ghi log: {}", e.getMessage());
             e.printStackTrace();
         }
+    }
+    private String getClientIpAddress() {
+        return Optional.ofNullable(RequestContextHolder.getRequestAttributes())
+                .filter(ServletRequestAttributes.class::isInstance)
+                .map(ServletRequestAttributes.class::cast)
+                .map(ServletRequestAttributes::getRequest)
+                .map(request -> {
+                    String xForwardedFor = request.getHeader("X-Forwarded-For");
+                    if (xForwardedFor != null && !xForwardedFor.isEmpty() && !"unknown".equalsIgnoreCase(xForwardedFor)) {
+                        return xForwardedFor.split(",")[0].trim();
+                    }
+                    return request.getRemoteAddr();
+                })
+                .orElse("Unknown");
     }
 }

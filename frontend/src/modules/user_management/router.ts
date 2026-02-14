@@ -29,7 +29,7 @@ const adminRoutes: RouteRecordRaw[] = [
   {
   path: '/admin/manage-admins',
   component: () => import('@/modules/user_management/pages/CreateAdmin.vue'),
-  meta: { requiresAuth: true, roles: ['SUPER_ADMIN'] } // Chỉ Super Admin mới vào được
+  meta: { requiresAuth: true, roles: ['SUPER_ADMIN'] } 
 }
   // Sau này có thêm các trang admin khác thì thêm vào đây
   // { path: 'admin/users', ... }

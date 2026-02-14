@@ -17,10 +17,12 @@ import org.example.goalinproject.repository.*;
 import org.example.goalinproject.user.dto.response.UserResponse;
 import org.example.goalinproject.user.enums.UserStatus;
 import org.example.goalinproject.user.service.UserService;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 import java.util.Set;
 import java.time.LocalDateTime;
@@ -63,7 +65,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(readOnly = true)
     public List<UserDetailResponse> getAllUsers() {
-        List<User> users = userRepository.findAll();
+        List<User> users = userRepository.findAll(Sort.by(Sort.Direction.ASC, "id"));
         return users.stream().map(user -> UserDetailResponse.builder()
                 .userId(user.getId())
                 .email(user.getEmail())
@@ -156,8 +158,9 @@ public class UserServiceImpl implements UserService {
                         "Hệ thống tự động khóa Admin cũ: " + oldAdmin.getEmail(),
                         "USER",
                         oldAdmin.getId(),
-                        UserStatus.ACTIVE,
-                        UserStatus.SUSPENDED
+                        UserStatus.ACTIVE.name(),
+                        UserStatus.SUSPENDED.name(),
+                        getClientIpAddress()
                 );
             }
         }
@@ -187,14 +190,16 @@ public class UserServiceImpl implements UserService {
                 "USER",
                 user.getId(),
                 null,
-                user
-        );        emailService.sendNewAdminPassword(user.getEmail(), randomPassword);
+                user,
+                getClientIpAddress()
+        );
+        emailService.sendNewAdminPassword(user.getEmail(), randomPassword);
 
         return CreateOfficeAdminResponse.builder().userId(user.getId()).email(user.getEmail()).role("OFFICE_ADMIN").status("active").build();
     }
 
     @Override
-    public User findByEmail(String email){
+    public User findByEmail(String email) {
         return userRepository.findByEmail(email).orElse(null);
     }
 
@@ -260,7 +265,7 @@ public class UserServiceImpl implements UserService {
 
         UserStatus newStatus;
         try {
-            newStatus = UserStatus.valueOf(request.getStatus().toLowerCase());
+            newStatus = UserStatus.valueOf(request.getStatus().toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new AppException(ErrorCode.STATUS_INVALID);
         }
@@ -289,8 +294,9 @@ public class UserServiceImpl implements UserService {
                 "Đã cập nhật trạng thái thành " + newStatus,
                 "USER",
                 targetUser.getId(),
-                oldStatus,
-                newStatus
+                oldStatus.name(),
+                newStatus.name(),
+                getClientIpAddress()
         );
         return UpdateUserStatusResponse.builder()
                 .userId(targetUser.getId())
@@ -353,7 +359,8 @@ public class UserServiceImpl implements UserService {
                 "USER",
                 targetUser.getId(),
                 previousRoleStr,
-                newRoleStr
+                newRoleStr,
+                getClientIpAddress()
         );
         return AssignRoleResponse.builder()
                 .userId(targetUser.getId())
@@ -421,23 +428,38 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public List<User> findAllById(List<Long> userIds){
+    public List<User> findAllById(List<Long> userIds) {
         return userRepository.findAllById(userIds);
     }
 
     @Override
-    public User findById(Long id){
+    public User findById(Long id) {
         return userRepository.findById(id).orElse(null);
     }
 
     @Override
-    public Boolean existsById(Long id){
+    public Boolean existsById(Long id) {
         return userRepository.existsById(id);
     }
 
     @Override
-    public List<Long> findUserIdsByEmailContaining(String keyword){
+    public List<Long> findUserIdsByEmailContaining(String keyword) {
         return userRepository.findUserIdsByEmailContaining(keyword);
+    }
+
+    private String getClientIpAddress() {
+        return Optional.ofNullable(org.springframework.web.context.request.RequestContextHolder.getRequestAttributes())
+                .filter(org.springframework.web.context.request.ServletRequestAttributes.class::isInstance)
+                .map(org.springframework.web.context.request.ServletRequestAttributes.class::cast)
+                .map(org.springframework.web.context.request.ServletRequestAttributes::getRequest)
+                .map(request -> {
+                    String xForwardFor = request.getHeader("X-Forwarded-For");
+                    if (xForwardFor != null && !xForwardFor.isEmpty() && !"unknown".equalsIgnoreCase(xForwardFor)) {
+                        return xForwardFor.split(",")[0].trim();
+                    }
+                    return request.getRemoteAddr();
+                })
+                .orElse("Unknown");
     }
 }
 

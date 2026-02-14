@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import request from "@/shared/services/request"; 
+import request from "@/shared/services/request";
 import { ElMessage } from "element-plus";
 
 export const useAdminStore = defineStore("admin", {
@@ -18,14 +18,16 @@ export const useAdminStore = defineStore("admin", {
       this.isLoading = true;
       try {
         const res: any = await request.get("/admin/users");
-        // Support cả 2 dạng: phân trang (content) hoặc mảng phẳng (result)
-        if (res.result && Array.isArray(res.result.content)) {
-            this.users = res.result.content;
-            this.totalUsers = res.result.totalElements;
+        const data = res?.data?.result || res?.result || res?.data || res;
+
+        if (data && Array.isArray(data.content)) {
+          this.users = data.content;
+          this.totalUsers = data.totalElements;
         } else {
-            this.users = res.result || [];
-            this.totalUsers = this.users.length;
+          this.users = data || [];
+          this.totalUsers = this.users.length;
         }
+        this.users.sort((a, b) => (a.userId || a.id) - (b.userId || b.id));
       } catch (error) {
         console.error("Lỗi lấy danh sách user:", error);
         this.users = [];
@@ -39,7 +41,7 @@ export const useAdminStore = defineStore("admin", {
       this.isLoading = true;
       try {
         const res: any = await request.get(`/admin/users/${id}`);
-        this.userDetail = res.result;
+        this.userDetail = res?.data?.result || res?.result || res?.data || res;
       } catch (error) {
         ElMessage.error("Không tìm thấy người dùng");
         this.userDetail = null;
@@ -52,22 +54,36 @@ export const useAdminStore = defineStore("admin", {
     async fetchAuditLogs(userId: number) {
       try {
         const res: any = await request.get(`/admin/users/${userId}/audit-logs`);
-        this.auditLogs = res.result || [];
+        this.auditLogs =
+          res?.data?.result || res?.result || res?.data || res || [];
       } catch (error) {
         this.auditLogs = [];
       }
     },
 
     // 4. Khóa/Mở User
-    async updateUserStatus(id: number, status: "active" | "suspended") {
+    async updateUserStatus(
+      id: number,
+      status: "ACTIVE" | "SUSPENDED" | string,
+    ) {
       try {
-        await request.patch(`/admin/users/${id}/status`, { status });
-        ElMessage.success(status === 'active' ? "Đã mở khóa tài khoản" : "Đã khóa tài khoản");
-        // Update local state luôn cho mượt
-        if (this.userDetail && this.userDetail.id === id) {
-            this.userDetail.status = status;
+        const statusToSend = status.toUpperCase();
+        await request.patch(`/admin/users/${id}/status`, {
+          status: statusToSend,
+        });
+        ElMessage.success(
+          statusToSend === "ACTIVE"
+            ? "Đã mở khóa tài khoản"
+            : "Đã khóa tài khoản",
+        );
+
+        if (
+          this.userDetail &&
+          (this.userDetail.userId === id || this.userDetail.id === id)
+        ) {
+          this.userDetail.status = statusToSend;
         }
-        await this.fetchUsers(); // Refresh list
+        await this.fetchUsers();
       } catch (e: any) {
         ElMessage.error(e.response?.data?.message || "Lỗi cập nhật trạng thái");
       }
@@ -77,8 +93,10 @@ export const useAdminStore = defineStore("admin", {
     async fetchRoles() {
       try {
         const res: any = await request.get("/admin/roles");
-        this.roles = res.result || [];
-      } catch (e) { console.error(e); }
+        this.roles = res?.data?.result || res?.result || res?.data || res || [];
+      } catch (e) {
+        console.error(e);
+      }
     },
 
     // 6. Gán Role
@@ -86,8 +104,8 @@ export const useAdminStore = defineStore("admin", {
       try {
         await request.post(`/admin/users/${userId}/assign-role`, { roleCodes });
         ElMessage.success("Cập nhật quyền thành công!");
-        await this.fetchUserDetail(userId); // Reload detail
-        await this.fetchUsers(); // Reload list bên ngoài
+        await this.fetchUserDetail(userId);
+        await this.fetchUsers();
         return true;
       } catch (error: any) {
         ElMessage.error(error.response?.data?.message || "Lỗi phân quyền");
@@ -106,6 +124,6 @@ export const useAdminStore = defineStore("admin", {
         ElMessage.error(e.response?.data?.message || "Lỗi tạo Admin");
         return false;
       }
-    }
+    },
   },
 });

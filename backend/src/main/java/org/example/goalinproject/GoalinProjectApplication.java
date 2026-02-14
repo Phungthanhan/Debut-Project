@@ -19,10 +19,4 @@ public class GoalinProjectApplication {
     public static void main(String[] args) {
         SpringApplication.run(GoalinProjectApplication.class, args);
     }
-    @PostConstruct
-    public void init() {
-        // Ép toàn bộ ứng dụng chạy theo giờ Việt Nam (GMT+7)
-        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
-        System.out.println("✅ TimeZone đã được thiết lập về: Asia/Ho_Chi_Minh");
-    }
 }
