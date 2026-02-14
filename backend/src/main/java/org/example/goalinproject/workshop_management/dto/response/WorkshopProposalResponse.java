@@ -1,5 +1,6 @@
 package org.example.goalinproject.workshop_management.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Builder;
 import lombok.Data;
 
@@ -23,4 +24,11 @@ public class WorkshopProposalResponse {
     private Long feedbackFormId;
     private String feedbackFormName;
     private String rejectionReason;
+
+    private LocalDateTime startDate;
+
+    private LocalDateTime endDate;
+    private String meetingUrl;
+    private Double duration;
+    private Boolean isInstructorConfirmed;
 }

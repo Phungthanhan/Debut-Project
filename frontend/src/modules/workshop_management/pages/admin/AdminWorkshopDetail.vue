@@ -2,7 +2,8 @@
 import { ref, reactive, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Save, UploadCloud, Users, Calendar, Link as IconLink, Download, ArrowLeft, Ban, Lock } from 'lucide-vue-next';
+import { Save, UploadCloud, Users, Calendar, Link as IconLink, Download, ArrowLeft, Ban, Lock, Clock, Video, Wand2 } from 'lucide-vue-next'; // 🛠️ Thêm Wand2 icon
+import axios from 'axios';
 
 // 👇 IMPORT STORE
 import { useWorkshopStore, type WorkshopRules } from '@/modules/workshop_management/stores/workshop.store';
@@ -15,8 +16,24 @@ const workshopId = Number(route.params.id);
 const store = useWorkshopStore();
 const { currentWorkshop: workshop, loading } = storeToRefs(store);
 
+// 🛠️ HÀM TÍNH TOÁN LOGIC LOCAL TIME ĐỂ LƯU
+const calculateEndString = (startStr: string, durationHours: number) => {
+    if (!startStr) return null;
+    const date = new Date(startStr.replace('T', ' '));
+    if (isNaN(date.getTime())) return null;
+    const endDate = new Date(date.getTime() + (durationHours * 60 * 60 * 1000));
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${endDate.getFullYear()}-${pad(endDate.getMonth() + 1)}-${pad(endDate.getDate())}T${pad(endDate.getHours())}:${pad(endDate.getMinutes())}:${pad(endDate.getSeconds())}`;
+};
+
 // Form Model (Local)
-const infoForm = reactive({ startDate: '', price: 0 });
+const infoForm = reactive({
+    startDate: '', // Chuỗi YYYY-MM-DDTHH:mm:ss
+    duration: 2,
+    price: 0,
+    meetingUrl: ''
+});
+
 const rulesForm = reactive<WorkshopRules>({
     zaloGroupLink: '',
     maxParticipants: 50,
@@ -26,14 +43,125 @@ const rulesForm = reactive<WorkshopRules>({
 
 const gradeOptions = [10, 11, 12];
 
-// --- COMPUTED ---
-const isEditable = computed(() => workshop.value?.status?.toUpperCase() === 'DRAFT');
-const canPublish = computed(() => !!infoForm.startDate && infoForm.price !== null && infoForm.price !== undefined);
+// --- STATES CHO GOOGLE MEET ---
+const isConnecting = ref(false);
+const isGeneratingMeet = ref(false);
 
-// --- VALIDATE DATE ---
-const disabledDate = (time: Date) => {
-    return time.getTime() < Date.now() - 8.64e7;
+// --- COMPUTED STATUS ---
+const isEditable = computed(() => workshop.value?.status?.toUpperCase() === 'DRAFT');
+
+const isInstructorConfirmed = computed(() => {
+    if (!workshop.value) return false;
+    return !!workshop.value.confirmedBy || !!workshop.value.workshopProposal?.confirmedBy;
+});
+
+const canPublish = computed(() => !!infoForm.startDate && infoForm.duration > 0 && infoForm.price !== null && isInstructorConfirmed.value);
+
+const handleDateChange = (val: any) => {
+    infoForm.startDate = val || '';
 };
+
+// Hiển thị giờ kết thúc dự kiến
+const calculatedEndTimeDisplay = computed(() => {
+    const endStr = calculateEndString(infoForm.startDate, infoForm.duration);
+    if (!endStr) return '...';
+    return new Date(endStr.replace('T', ' ')).toLocaleString('vi-VN');
+});
+
+// 🛠️ HÀM VALIDATE NGÀY
+const disabledPastDates = (time: Date) => {
+    return time.getTime() < new Date().setHours(0, 0, 0, 0);
+};
+
+// 🛠️ HÀM VALIDATE GIỜ/PHÚT
+const disabledPastTime = (selectedDate: Date) => {
+    const now = new Date();
+    if (selectedDate.getDate() !== now.getDate() || selectedDate.getMonth() !== now.getMonth()) {
+        return { disabledHours: () => [], disabledMinutes: () => [], disabledSeconds: () => [] };
+    }
+    const currentHour = now.getHours();
+    const currentMinute = now.getMinutes();
+    return {
+        disabledHours: () => Array.from({ length: currentHour }, (_, i) => i),
+        disabledMinutes: (hour: number) => hour === currentHour ? Array.from({ length: currentMinute }, (_, i) => i) : [],
+        disabledSeconds: () => []
+    };
+};
+
+// --- LOGIC TẠO GOOGLE MEET ---
+const handleConnectGoogle = async () => {
+    isConnecting.value = true;
+
+    const receiveMessage = async (event: MessageEvent) => {
+        if (event.data === 'GOOGLE_CONNECT_SUCCESS') {
+            ElMessage.success("Đã kết nối Google Calendar thành công!");
+            isConnecting.value = false;
+            window.removeEventListener("message", receiveMessage);
+            await generateRealMeetLink(); // Tự động tạo link sau khi kết nối xong
+        }
+    };
+    window.addEventListener("message", receiveMessage);
+
+    try {
+        // 🛠️ FIX CÁCH GỌI API: Tự lấy token và gắn vào Header
+        const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+        const BACKEND_URL = "http://localhost:8080/api/v1";
+
+        const res = await axios.get(`${BACKEND_URL}/google/connect`, {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+
+        // Tùy cấu trúc ApiResponse của bạn, thường là res.data.result
+        const authUrl = res.data?.result || res.data;
+
+        if (authUrl) {
+            const width = 550, height = 600, left = (window.screen.width / 2) - (width / 2), top = (window.screen.height / 2) - (height / 2);
+            window.open(authUrl, 'GoogleLogin', `width=${width},height=${height},top=${top},left=${left},scrollbars=yes`);
+        } else {
+            throw new Error("Không nhận được đường dẫn xác thực từ Server");
+        }
+    } catch (e: any) {
+        ElMessage.error(e.response?.data?.message || "Lỗi lấy link kết nối Google");
+        window.removeEventListener("message", receiveMessage);
+        isConnecting.value = false;
+    }
+};
+
+const generateRealMeetLink = async () => {
+    isGeneratingMeet.value = true;
+    try {
+        // 🛠️ FIX CÁCH GỌI API: Tự lấy token và gắn vào Header
+        const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+        const BACKEND_URL = "http://localhost:8080/api/v1";
+
+        const res = await axios.post(`${BACKEND_URL}/integrations/generate-meet`, {}, {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+
+        const meetLink = res.data?.result || res.data;
+
+        if (meetLink) {
+            infoForm.meetingUrl = meetLink; // Gán link vào ô input của Workshop
+            ElMessage.success("Đã tạo phòng Google Meet thành công!");
+        } else {
+            ElMessage.error(res.data?.message || "Không lấy được link.");
+        }
+    } catch (e: any) {
+        const msg = e.response?.data?.message || e.message || "";
+        if (msg.includes("chưa kết nối") || msg.includes("Token")) {
+            ElMessage.warning("Tài khoản của bạn chưa kết nối Google Calendar. Vui lòng bấm 'Kết nối Google' trước!");
+        } else {
+            ElMessage.error("Lỗi tạo Meet: " + msg);
+        }
+    } finally {
+        isGeneratingMeet.value = false;
+    }
+};
+
 
 // --- ACTIONS ---
 const fetchDetail = async () => {
@@ -41,8 +169,19 @@ const fetchDetail = async () => {
     await store.fetchWorkshopDetail(workshopId);
 
     if (workshop.value) {
-        infoForm.startDate = workshop.value.startDate || '';
+        infoForm.startDate = (workshop.value.startDate && workshop.value.startDate.split('.')[0]) || '';
         infoForm.price = workshop.value.price || 0;
+        infoForm.meetingUrl = workshop.value.meetingUrl || '';
+
+        if (workshop.value.startDate && workshop.value.endDate) {
+            const s = new Date(workshop.value.startDate.replace('T', ' ')).getTime();
+            const e = new Date(workshop.value.endDate.replace('T', ' ')).getTime();
+            if (!isNaN(s) && !isNaN(e)) {
+                const diffHours = (e - s) / 3600000;
+                infoForm.duration = Math.round(diffHours * 10) / 10;
+            }
+        }
+
         if (workshop.value.workshopRules) {
             rulesForm.zaloGroupLink = workshop.value.workshopRules.zaloGroupLink || '';
             rulesForm.maxParticipants = workshop.value.workshopRules.maxParticipants || 50;
@@ -55,27 +194,34 @@ const fetchDetail = async () => {
 const handleBack = () => router.back();
 
 const saveInfo = async () => {
-    if (new Date(infoForm.startDate).getTime() < Date.now() - 8.64e7) {
-        ElMessage.error("Ngày bắt đầu không được ở trong quá khứ!");
-        return;
-    }
+    if (!infoForm.startDate) return ElMessage.warning("Vui lòng chọn ngày bắt đầu");
+
+    const endStr = calculateEndString(infoForm.startDate, infoForm.duration);
+
     const success = await store.updateWorkshopInfo(workshopId, {
         startDate: infoForm.startDate,
-        price: infoForm.price
+        endDate: endStr,
+        price: infoForm.price,
+        meetingUrl: infoForm.meetingUrl
     });
-    if (success) fetchDetail();
+    if (success) {
+        ElMessage.success("Lưu cấu hình thời gian và giá thành công!");
+        fetchDetail();
+    }
 };
 
 const saveRules = async () => {
     const success = await store.updateRules(workshopId, rulesForm);
-    if (success) fetchDetail();
+    if (success) {
+        ElMessage.success("Lưu cấu hình quy tắc thành công!");
+        fetchDetail();
+    }
 };
 
 const handlePublish = async () => {
-    if (!canPublish.value) {
-        ElMessage.warning("Vui lòng nhập Ngày bắt đầu và Giá vé trước khi Publish!");
-        return;
-    }
+    if (!isInstructorConfirmed.value) return ElMessage.warning("Giảng viên chưa xác nhận lịch dạy, không thể mở đăng ký!");
+    if (!canPublish.value) return ElMessage.warning("Vui lòng đảm bảo thông tin Lớp học đầy đủ trước khi Mở đăng ký!");
+
     try {
         await ElMessageBox.confirm(
             'Sau khi mở đăng ký, bạn sẽ KHÔNG THỂ CHỈNH SỬA thông tin Workshop nữa. Bạn có chắc chắn?',
@@ -83,10 +229,11 @@ const handlePublish = async () => {
             { confirmButtonText: 'Mở ngay (Khóa chỉnh sửa)', cancelButtonText: 'Hủy', type: 'warning' }
         );
         await store.publishWorkshop(workshopId);
+        ElMessage.success("Đã mở đăng ký Workshop thành công!");
+        fetchDetail();
     } catch { }
 };
 
-// 👇 [ĐÃ SỬA] Bắt buộc nhập lý do khi hủy
 const handleCancel = async () => {
     try {
         const { value } = await ElMessageBox.prompt('Vui lòng nhập lý do hủy Workshop này', 'Xác nhận Hủy', {
@@ -94,19 +241,15 @@ const handleCancel = async () => {
             cancelButtonText: 'Quay lại',
             inputType: 'textarea',
             inputPlaceholder: 'Nhập lý do chi tiết...',
-            inputPattern: /\S+/, // Regex bắt buộc có ký tự (không được rỗng)
+            inputPattern: /\S+/,
             inputErrorMessage: 'Lý do không được để trống'
         });
 
-        // Gọi Store với lý do
         const success = await store.cancelWorkshop(workshopId, value);
-
         if (success) {
             router.push({ name: 'admin-workshop-proposals' });
         }
-    } catch (e) {
-        // User bấm cancel hoặc đóng dialog
-    }
+    } catch (e) { }
 };
 
 const handleExport = () => {
@@ -131,13 +274,19 @@ onMounted(fetchDetail);
                         {{ workshop.title }}
                         <Lock v-if="!isEditable" class="w-5 h-5 text-gray-400" />
                     </h1>
-                    <div class="flex gap-3 mt-2">
+                    <div class="flex gap-3 mt-2 items-center">
                         <el-tag
                             :type="workshop.status === 'open' ? 'success' : (workshop.status === 'cancelled' ? 'danger' : 'info')"
                             effect="dark">
                             {{ workshop.status?.toUpperCase() }}
                         </el-tag>
-                        <span class="text-gray-500 text-sm mt-1">ID: #{{ workshop.id }}</span>
+                        <span class="text-gray-500 text-sm">ID: #{{ workshop.id }}</span>
+
+                        <template v-if="isEditable">
+                            <el-tag v-if="isInstructorConfirmed" type="success" size="small" plain>✅ GV Đã Xác
+                                Nhận</el-tag>
+                            <el-tag v-else type="warning" size="small" plain>⏳ Chờ GV Xác Nhận</el-tag>
+                        </template>
                     </div>
                 </div>
             </div>
@@ -156,7 +305,8 @@ onMounted(fetchDetail);
                 <button v-if="isEditable" @click="handlePublish" :disabled="!canPublish" :class="[
                     'flex items-center gap-2 px-6 py-2 rounded text-white font-bold shadow-lg transition',
                     canPublish ? 'bg-green-600 hover:bg-green-700 shadow-green-200 cursor-pointer' : 'bg-gray-400 cursor-not-allowed shadow-none opacity-70'
-                ]" :title="!canPublish ? 'Vui lòng nhập Ngày bắt đầu trước khi mở đăng ký' : ''">
+                ]"
+                    :title="!isInstructorConfirmed ? 'Giảng viên chưa xác nhận lịch, không thể mở đăng ký' : (!infoForm.startDate ? 'Vui lòng xếp lịch trước' : '')">
                     <UploadCloud class="w-4 h-4" /> MỞ ĐĂNG KÝ
                 </button>
             </div>
@@ -173,25 +323,56 @@ onMounted(fetchDetail);
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" v-if="workshop">
             <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 relative overflow-hidden">
-                <div v-if="!isEditable" class="absolute inset-0 bg-gray-50/30 z-10 pointer-events-none"></div>
-
                 <h3 class="font-bold text-lg mb-4 flex items-center gap-2 text-blue-600">
-                    <Calendar class="w-5 h-5" /> Thông Tin Triển Khai
+                    <Calendar class="w-5 h-5" /> Thông Tin Lịch Học & Học Phí
                 </h3>
 
-                <div v-if="isEditable && !canPublish"
-                    class="mb-4 p-3 bg-yellow-50 text-yellow-700 text-sm rounded border border-yellow-100 flex gap-2">
-                    ⚠️ Vui lòng cập nhật <b>Ngày bắt đầu</b> và <b>Giá vé</b> để có thể Mở đăng ký.
-                </div>
-
-                <div class="space-y-4">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Ngày bắt đầu <span
-                                class="text-red-500">*</span></label>
-                        <el-date-picker v-model="infoForm.startDate" type="datetime" placeholder="Chọn ngày giờ"
-                            class="!w-full" size="large" format="DD/MM/YYYY HH:mm" :disabled="!isEditable"
-                            :disabled-date="disabledDate" />
+                <div class="space-y-5">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Ngày giờ bắt đầu *</label>
+                            <el-date-picker :model-value="infoForm.startDate" @update:model-value="handleDateChange"
+                                type="datetime" class="!w-full" size="large" format="DD/MM/YYYY HH:mm"
+                                value-format="YYYY-MM-DDTHH:mm:ss" :disabled="!isEditable"
+                                :disabled-date="disabledPastDates" :disabled-time="disabledPastTime" :editable="false"
+                                placeholder="VD: 20/02/2026 15:00" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Thời lượng (Tiếng) *</label>
+                            <el-input-number v-model="infoForm.duration" :min="0.5" :step="0.5" class="!w-full"
+                                size="large" :disabled="!isEditable" controls-position="right" />
+                        </div>
                     </div>
+
+                    <div v-if="infoForm.startDate"
+                        class="bg-blue-50 p-3 rounded-lg border border-blue-100 flex items-center gap-3 text-sm text-blue-800">
+                        <Clock class="w-4 h-4" />
+                        <div>
+                            <span class="font-bold">Kết thúc dự kiến:</span>
+                            {{ calculatedEndTimeDisplay }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="block text-sm font-medium text-gray-700">Link Google Meet / Zoom</label>
+                            <div v-if="isEditable" class="flex gap-2">
+                                <button @click="handleConnectGoogle" :disabled="isConnecting"
+                                    class="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium transition disabled:opacity-50">
+                                    <IconLink class="w-3 h-3" /> Kết nối Google
+                                </button>
+                                <button @click="generateRealMeetLink" :disabled="isGeneratingMeet"
+                                    class="text-xs text-emerald-600 hover:text-emerald-800 flex items-center gap-1 font-medium transition disabled:opacity-50">
+                                    <Wand2 class="w-3 h-3" /> {{ isGeneratingMeet ? 'Đang tạo...' : 'Tạo tự động' }}
+                                </button>
+                            </div>
+                        </div>
+                        <el-input v-model="infoForm.meetingUrl" size="large" :disabled="!isEditable"
+                            placeholder="Nhập thủ công hoặc tạo tự động...">
+                            <template #prefix><Video class="w-4 h-4 text-gray-500" /></template>
+                        </el-input>
+                    </div>
+
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Giá vé tham dự (VNĐ)</label>
                         <el-input-number v-model="infoForm.price" :min="0" :step="50000" class="!w-full" size="large"
@@ -200,7 +381,7 @@ onMounted(fetchDetail);
 
                     <button v-if="isEditable" @click="saveInfo"
                         class="mt-2 w-full py-2 bg-blue-50 text-blue-600 font-bold rounded hover:bg-blue-100 transition flex justify-center gap-2">
-                        <Save class="w-4 h-4" /> Lưu Thông Tin
+                        <Save class="w-4 h-4" /> Lưu Cấu Hình Lịch & Giá
                     </button>
                 </div>
             </div>

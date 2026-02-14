@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted, h } from 'vue';
 import { ElTag, ElButton, ElTooltip } from 'element-plus';
-import { Plus, Edit, FileText, Eye, RefreshCw } from 'lucide-vue-next';
+import { Plus, Edit, FileText, Eye, RefreshCw, AlertCircle } from 'lucide-vue-next'; 
 import DataTable from '@/shared/components/base/BaseTable.vue';
 import WorkshopRequestModal from '@/modules/workshop_management/pages/instructor/WorkshopRequestModal.vue';
-
-// 👇 IMPORT STORE
 import { useWorkshopStore, type WorkshopProposal } from '@/modules/workshop_management/stores/workshop.store';
 import { storeToRefs } from 'pinia';
 
@@ -26,19 +24,19 @@ const openCreateModal = () => {
 };
 
 // Hàm này dùng chung cho cả Sửa, Xem và Gửi lại
-// Logic ReadOnly sẽ được xử lý bên trong WorkshopRequestModal dựa trên status
 const openEditModal = (row: WorkshopProposal) => {
     selectedProposal.value = { ...row };
     showModal.value = true;
 };
 
-// --- CẤU HÌNH CỘT (ĐÃ SỬA THEO YÊU CẦU) ---
+// --- CẤU HÌNH CỘT ---
 const columns = [
     { key: 'topic', label: 'Tên Workshop', minWidth: '250px', class: 'font-bold' },
     { key: 'description', label: 'Mô tả ngắn', minWidth: '300px' },
     {
-        key: 'status', label: 'Trạng thái', width: '150px', align: 'center',
-        render: (val: string) => {
+        key: 'status', label: 'Trạng thái', width: '180px', align: 'center', // 🛠️ Tăng width lên một chút
+        render: (_: any, row: any) => {
+            const val = row.status;
             if (!val) return h('span', { class: 'text-gray-400' }, '-');
             const statusKey = val.toLowerCase();
             const map: any = {
@@ -48,6 +46,15 @@ const columns = [
                 'rejected': { type: 'danger', label: 'Từ chối', effect: 'plain' }
             };
             const s = map[statusKey] || { type: 'info', label: val };
+            if (statusKey === 'approved' && row.startDate && !row.isInstructorConfirmed) {
+                return h('div', { class: 'flex flex-col items-center gap-1' }, [
+                    h(ElTag, { type: s.type, effect: s.effect }, () => s.label),
+                    h('span', { class: 'text-[10px] text-orange-500 font-bold flex items-center gap-1 leading-none' }, [
+                        h(AlertCircle, { size: 12 }), 'Cần xác nhận lịch'
+                    ])
+                ]);
+            }
+
             return h(ElTag, { type: s.type, effect: s.effect }, () => s.label);
         }
     },
@@ -60,30 +67,22 @@ const columns = [
         render: (_: any, row: any) => {
             const status = row.status ? row.status.toLowerCase() : '';
 
-            // 1. DRAFT -> Sửa
             if (status === 'draft') {
                 return h(ElButton, {
                     type: 'primary', plain: true, size: 'small',
                     onClick: () => openEditModal(row)
                 }, { default: () => [h(Edit, { size: 14, class: 'mr-1' }), 'Sửa'] });
             }
-
-            // 2. REJECTED -> Gửi lại (Thực chất là mở form để sửa rồi gửi)
             if (status === 'rejected') {
                 const btn = h(ElButton, {
                     type: 'danger', plain: true, size: 'small',
                     onClick: () => openEditModal(row)
                 }, { default: () => [h(RefreshCw, { size: 14, class: 'mr-1' }), 'Gửi lại'] });
-
-                // Nếu có lý do từ chối thì hiện Tooltip
                 if (row.rejectionReason) {
                     return h(ElTooltip, { content: `Lý do: ${row.rejectionReason}`, placement: 'top' }, { default: () => btn });
                 }
                 return btn;
             }
-
-            // 3. TẤT CẢ TRẠNG THÁI CÒN LẠI (Approved, Pending...) -> Xem
-            // (Modal sẽ tự động check status != draft để bật chế độ ReadOnly)
             return h(ElButton, {
                 type: 'info', plain: true, size: 'small',
                 onClick: () => openEditModal(row)

@@ -13,5 +13,8 @@ public class WorkshopResponse {
     private String title;
     private String status;
     private LocalDateTime startDate;
+    private LocalDateTime endDate;
+    private String meetingUrl;
     private BigDecimal price;
+    private Long confirmedBy;
 }

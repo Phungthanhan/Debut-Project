@@ -68,4 +68,9 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
             LocalDateTime startOfDay,
             LocalDateTime endOfDay
     );
+
+    Optional<ClassSchedule> findFirstByClassIdOrderByStartTimeAsc(Long classId);
+
+    Optional<ClassSchedule> findFirstByClassIdAndEndTimeGreaterThanEqualOrderByStartTimeAsc(Long classId, LocalDateTime now);
+
 }

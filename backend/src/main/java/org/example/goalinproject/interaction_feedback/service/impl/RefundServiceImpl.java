@@ -1,12 +1,9 @@
 package org.example.goalinproject.interaction_feedback.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.example.goalinproject.auth.security.SecurityUtils;
 import org.example.goalinproject.entity.RefundRequest;
-import org.example.goalinproject.entity.StudentProfiles;
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.interaction_feedback.enums.RefundType;
-import org.example.goalinproject.interaction_feedback.enums.RequestStatus;
 import org.example.goalinproject.interaction_feedback.service.RefundService;
 import org.example.goalinproject.repository.RefundRequestRepository;
 import org.example.goalinproject.repository.StudentProfileRepository;
@@ -20,7 +17,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-public class RefundServiceIMPL implements RefundService {
+public class RefundServiceImpl implements RefundService {
     private final RefundRequestRepository refundRepository;
     private final StudentProfileRepository studentRepository;
     private final UserRepository userRepository; // 👈 1. INJECT USER REPOSITORY

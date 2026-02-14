@@ -13,7 +13,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-public class PaymentTransactionServiceIMPL implements PaymentTransactionService {
+public class PaymentTransactionServiceImpl implements PaymentTransactionService {
     private final PaymentTransactionRepository transactionRepository;
     private final UserRepository userRepository;
 

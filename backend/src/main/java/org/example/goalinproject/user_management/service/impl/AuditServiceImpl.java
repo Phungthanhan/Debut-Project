@@ -1,7 +1,6 @@
 package org.example.goalinproject.user_management.service.impl;
 
 
-import ch.qos.logback.classic.Logger;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +27,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class AuditServiceIMPL implements AuditService {
+public class AuditServiceImpl implements AuditService {
     @Autowired
     @Lazy
     private UserService userService;

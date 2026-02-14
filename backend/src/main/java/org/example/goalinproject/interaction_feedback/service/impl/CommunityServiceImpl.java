@@ -9,10 +9,7 @@ import org.example.goalinproject.interaction_feedback.dto.response.MyEnrollmentR
 import org.example.goalinproject.interaction_feedback.dto.response.ProgramResponse;
 import org.example.goalinproject.interaction_feedback.enums.EnrollmentStatus;
 import org.example.goalinproject.interaction_feedback.service.CommunityService;
-import org.example.goalinproject.repository.ClassParticipationRepository;
-import org.example.goalinproject.repository.ClassRepository;
-import org.example.goalinproject.repository.StudentProfileRepository;
-import org.example.goalinproject.repository.UserRepository;
+import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -22,11 +19,12 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-public class CommunityServiceIMPL implements CommunityService {
+public class CommunityServiceImpl implements CommunityService {
     private final ClassRepository classRepository;
     private final ClassParticipationRepository participationRepository;
     private final StudentProfileRepository studentRepository;
     private final UserRepository userRepository;
+    private final ClassScheduleRepository classScheduleRepository;
 
     // Helper: Lấy StudentProfile từ User đang đăng nhập
     private StudentProfiles getCurrentStudent() {
@@ -47,16 +45,20 @@ public class CommunityServiceIMPL implements CommunityService {
         return entities.stream()
                 // 🔹 Dùng Enum ClassStatus
                 .filter(e -> e.getStatus() != ClassStatus.CANCELLED && e.getStatus() != ClassStatus.DRAFT)
-                .map(entity -> ProgramResponse.builder()
-                        .id(entity.getId())
-                        .title(entity.getTitle())
-                        .description(entity.getDescription())
-                        .thumbnail(entity.getThumbnail())
-                        .price(entity.getPrice())
-                        .createdAt(entity.getCreatedAt())
-                        .startDate(entity.getStartDate())
-                        .build()
-                ).collect(Collectors.toList());
+                .map(entity -> {
+                    ClassSchedule schedule = classScheduleRepository.findFirstSession(entity.getId()).orElse(null);
+                    LocalDateTime startDate = (schedule != null) ? schedule.getStartTime() : null;
+
+                    return ProgramResponse.builder()
+                            .id(entity.getId())
+                            .title(entity.getTitle())
+                            .description(entity.getDescription())
+                            .thumbnail(entity.getThumbnail())
+                            .price(entity.getPrice())
+                            .createdAt(entity.getCreatedAt())
+                            .startDate(startDate)
+                            .build();
+                }).collect(Collectors.toList());
     }
 
     // ... (getProgramDetail giữ nguyên) ...
@@ -143,7 +145,12 @@ public class CommunityServiceIMPL implements CommunityService {
                             .price(BigDecimal.ZERO)
                             .build()); // Fallback object để tránh NullPointerException
 
+            ClassSchedule schedule = classScheduleRepository.findFirstSession(classId).orElse(null);
+            LocalDateTime startDate = (schedule != null) ? schedule.getStartTime() : null;
+            LocalDateTime endDate = (schedule != null) ? schedule.getEndTime() : null;
+
             String instructorName = "Chưa cập nhật";
+            // Logic lấy tên giảng viên (nếu cần thiết có thể fetch thêm)
 
             return MyEnrollmentResponse.builder()
                     .id(p.getId())
@@ -153,8 +160,8 @@ public class CommunityServiceIMPL implements CommunityService {
                     .classTitle(clazz.getTitle())
                     .classThumbnail(clazz.getThumbnail())
                     .classPrice(clazz.getPrice())
-                     .startDate(clazz.getStartDate())
-                     .endDate(clazz.getEndDate())
+                    .startDate(startDate)
+                    .endDate(endDate)
                     .instructorName(instructorName)
                     .build();
         }).toList();

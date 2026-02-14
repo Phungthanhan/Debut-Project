@@ -1,7 +1,6 @@
 package org.example.goalinproject.interaction_feedback.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.example.goalinproject.auth.security.SecurityUtils;
 import org.example.goalinproject.entity.Complaint;
 import org.example.goalinproject.entity.StudentProfiles;
 import org.example.goalinproject.entity.User;
@@ -20,7 +19,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-public class ComplaintServiceIMPL implements ComplaintService {
+public class ComplaintServiceImpl implements ComplaintService {
     private final ComplaintRepository complaintRepository;
     private final StudentProfileRepository studentRepository;
     private final UserRepository userRepository;

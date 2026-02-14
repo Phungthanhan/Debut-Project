@@ -20,7 +20,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-public class InvitationServiceIMPL implements InvitationService {
+public class InvitationServiceImpl implements InvitationService {
     private final UserInvitationRepository invitationRepository;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;

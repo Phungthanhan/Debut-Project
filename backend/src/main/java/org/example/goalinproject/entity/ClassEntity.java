@@ -79,12 +79,6 @@ public class ClassEntity {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-    @Column(name = "start_date")
-    private LocalDateTime startDate;
-
-    @Column(name = "end_date")
-    private LocalDateTime endDate;
-
     @Column(name = "workshop_proposal_id")
     private Long workshopProposalId;
 

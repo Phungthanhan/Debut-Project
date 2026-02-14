@@ -69,9 +69,9 @@ public class AdminWorkshopController {
 
     @GetMapping("/workshops/{id}")
     @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_VIEW + "')")
-    public ApiResponse<ClassEntity> getWorkshopDetail(@PathVariable Long id) {
-        return ApiResponse.<ClassEntity>builder()
-                .result(service.getWorkshopDetail(id))
+    public ApiResponse<WorkshopResponse> getWorkshopDetail(@PathVariable Long id) {
+        return ApiResponse.<WorkshopResponse>builder()
+                .result(service.getWorkshopDetailDTO(id))
                 .build();
     }
 

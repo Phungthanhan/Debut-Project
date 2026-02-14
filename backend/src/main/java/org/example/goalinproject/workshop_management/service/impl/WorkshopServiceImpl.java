@@ -35,6 +35,7 @@ public class WorkshopServiceImpl implements WorkshopService {
     private final InstructorProfileRepository instructorProfileRepo;
     private final FeedbackFormRepository feedbackFormRepository;
     private final StudentProfileRepository studentProfileRepo;
+    private final ClassScheduleRepository classScheduleRepo;
 
     private User getCurrentUser() {
         String email = SecurityUtils.getCurrentUserLogin();
@@ -60,6 +61,8 @@ public class WorkshopServiceImpl implements WorkshopService {
         proposal.setStatus(WorkshopProposalStatus.DRAFT);
         proposal.setCreatedAt(LocalDateTime.now());
 
+        // 🛠️ GIẢNG VIÊN KHÔNG ĐƯỢC SET THỜI GIAN NỮA NÊN KHÔNG CẦN MAP startDate/endDate Ở ĐÂY
+
         if (req.getFeedbackFormId() != null) {
             FeedbackForm form = feedbackFormRepository.findById(req.getFeedbackFormId())
                     .orElseThrow(() -> new RuntimeException("Mẫu Feedback không tồn tại"));
@@ -77,6 +80,8 @@ public class WorkshopServiceImpl implements WorkshopService {
         if (req.getContentDetail() != null) proposal.setOutline(req.getContentDetail());
         if (req.getThumbnailUrl() != null) proposal.setThumbnailUrl(req.getThumbnailUrl());
         if (req.getMaterialsUrl() != null) proposal.setMaterialsUrl(req.getMaterialsUrl());
+
+        // 🛠️ ĐÃ XÓA LOGIC SET THỜI GIAN CỦA INSTRUCTOR Ở ĐÂY
 
         if (req.getFeedbackFormId() != null) {
             FeedbackForm form = feedbackFormRepository.findById(req.getFeedbackFormId())
@@ -101,6 +106,12 @@ public class WorkshopServiceImpl implements WorkshopService {
         if (req.getContentDetail() != null) proposal.setOutline(req.getContentDetail());
         if (req.getThumbnailUrl() != null) proposal.setThumbnailUrl(req.getThumbnailUrl());
         if (req.getMaterialsUrl() != null) proposal.setMaterialsUrl(req.getMaterialsUrl());
+
+        // 🛠️ XÓA MAP THỜI GIAN VÌ INSTRUCTOR KHÔNG NHẬP NỮA
+        // if (req.getStartDate() != null) proposal.setStartDate(req.getStartDate());
+        // if (req.getEndDate() != null) proposal.setEndDate(req.getEndDate());
+        // if (req.getMeetingUrl() != null) proposal.setMeetingUrl(req.getMeetingUrl());
+
         proposal.setTopic(req.getTopic());
         proposal.setDescription(req.getDescription());
 
@@ -113,6 +124,7 @@ public class WorkshopServiceImpl implements WorkshopService {
         proposal.setUpdatedAt(LocalDateTime.now());
         return proposalRepo.save(proposal);
     }
+
     // 3. Xem danh sách đề xuất của tôi
     @Override
     public List<WorkshopProposalResponse> getMyProposals() {
@@ -137,10 +149,37 @@ public class WorkshopServiceImpl implements WorkshopService {
                 .collect(Collectors.toList());
     }
 
+    // 🛠️ CẬP NHẬT HÀM MAP RESPONSE
     private WorkshopProposalResponse mapToResponse(WorkshopProposal e) {
         String instructorName = "Chưa cập nhật";
         if (e.getInstructorId() != null && e.getInstructorId().getUser() != null) {
             instructorName = e.getInstructorId().getUser().getFullName();
+        }
+
+        LocalDateTime startDateObj = null;
+        LocalDateTime endDateObj = null;
+        String meetingUrlStr = null;
+        Double duration = 0.0;
+        Boolean isConfirmed = false;
+
+        if (e.getApprovedClassId() != null) {
+            ClassEntity clazz = classRepo.findById(e.getApprovedClassId()).orElse(null);
+            if (clazz != null) {
+                if (clazz.getConfirmedBy() != null) {
+                    isConfirmed = true;
+                }
+
+                // Lấy thời gian do Admin xếp
+                ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(clazz.getId()).orElse(null);
+                if (schedule != null && schedule.getStartTime() != null && schedule.getEndTime() != null) {
+                    startDateObj = schedule.getStartTime();
+                    endDateObj = schedule.getEndTime();
+                    meetingUrlStr = schedule.getMeetingUrl();
+
+                    long minutes = java.time.Duration.between(schedule.getStartTime(), schedule.getEndTime()).toMinutes();
+                    duration = Math.round((minutes / 60.0) * 10.0) / 10.0;
+                }
+            }
         }
 
         return WorkshopProposalResponse.builder()
@@ -158,6 +197,11 @@ public class WorkshopServiceImpl implements WorkshopService {
                 .rejectionReason(e.getRejectionReason())
                 .feedbackFormId(e.getFeedbackForm() != null ? e.getFeedbackForm().getId() : null)
                 .feedbackFormName(e.getFeedbackForm() != null ? e.getFeedbackForm().getName() : null)
+                .startDate(startDateObj)
+                .endDate(endDateObj)
+                .meetingUrl(meetingUrlStr)
+                .duration(duration)
+                .isInstructorConfirmed(isConfirmed)
                 .build();
     }
 
@@ -171,66 +215,107 @@ public class WorkshopServiceImpl implements WorkshopService {
     public WorkshopProposal approveProposal(Long id) {
         WorkshopProposal proposal = proposalRepo.findById(id)
                 .orElseThrow(() -> new RuntimeException("Not found"));
-
-        // 🔹 Dùng Enum
         proposal.setStatus(WorkshopProposalStatus.APPROVED);
 
         ClassEntity clazz = new ClassEntity();
         clazz.setTitle(proposal.getTopic());
         clazz.setDescription(proposal.getDescription());
         clazz.setThumbnail(proposal.getThumbnailUrl());
-
-        // 🔹 Dùng Enum
         clazz.setStatus(ClassStatus.DRAFT);
         clazz.setCreatedAt(LocalDateTime.now());
         clazz.setWorkshopProposalId(proposal.getId());
         ClassEntity savedClass = classRepo.save(clazz);
 
+        ClassSchedule schedule = new ClassSchedule();
+        schedule.setClassId(savedClass.getId());
+        schedule.setIsCustomMeetingLink(false);
+        classScheduleRepo.save(schedule);
+
         proposal.setApprovedClassId(savedClass.getId());
         return proposalRepo.save(proposal);
     }
+
     @Override
     public WorkshopProposal rejectProposal(Long id, String reason) {
         WorkshopProposal proposal = getProposalDetail(id);
-        // 🔹 Dùng Enum
         proposal.setStatus(WorkshopProposalStatus.REJECTED);
+        proposal.setRejectionReason(reason); // 🛠️ Bổ sung lưu lý do từ chối
         return proposalRepo.save(proposal);
     }
-
-    // ... (Các hàm Class/Workshop giữ nguyên) ...
-    // Copy lại các hàm từ getAllWorkshops đến exportRegistrations ở đây
 
     @Override
     public List<WorkshopResponse> getAllWorkshops() {
         List<ClassEntity> entities = classRepo.findAll();
-        return entities.stream().map(e -> WorkshopResponse.builder()
-                .id(e.getId())
-                .title(e.getTitle())
-                .status(e.getStatus() != null ? e.getStatus().name() : null)
-                .startDate(e.getStartDate())
-                .price(e.getPrice())
-                .build()
-        ).collect(Collectors.toList());
+
+        return entities.stream().map(e -> {
+            ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(e.getId())
+                    .orElse(null);
+
+            return WorkshopResponse.builder()
+                    .id(e.getId())
+                    .title(e.getTitle())
+                    .status(e.getStatus() != null ? e.getStatus().name() : null)
+                    .startDate(schedule != null ? schedule.getStartTime() : null)
+                    .endDate(schedule != null ? schedule.getEndTime() : null)
+                    .meetingUrl(schedule != null ? schedule.getMeetingUrl() : null)
+                    .price(e.getPrice())
+                    .build();
+        }).collect(Collectors.toList());
     }
-    // ... Copy tiếp các hàm còn lại ...
+
     @Override
     public ClassEntity getWorkshopDetail(Long id) {
         return classRepo.findById(id).orElseThrow(() -> new RuntimeException("Workshop not found"));
     }
 
+    public ClassSchedule getWorkshopSchedule(Long classId) {
+        return classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(classId)
+                .orElseThrow(() -> new RuntimeException("Schedule not found for class " + classId));
+    }
+
     @Override
     public ClassEntity updateWorkshopInfo(Long id, WorkshopClassUpdateRequest req) {
         ClassEntity clazz = getWorkshopDetail(id);
-        if (req.getStartDate() != null) clazz.setStartDate(req.getStartDate());
+
+        // 1. Update thông tin cơ bản trên bảng Class
         if (req.getPrice() != null) clazz.setPrice(req.getPrice());
-        return classRepo.save(clazz);
+        ClassEntity savedClass = classRepo.save(clazz);
+
+        // 2. Update thông tin thời gian & meeting trên bảng ClassSchedule
+        if (req.getStartDate() != null || req.getMeetingUrl() != null) {
+            ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(id)
+                    .orElseGet(() -> {
+                        ClassSchedule newSch = new ClassSchedule();
+                        newSch.setClassId(clazz.getId());
+                        return newSch;
+                    });
+
+            if (req.getStartDate() != null) {
+                schedule.setStartTime(req.getStartDate());
+                if (req.getEndDate() != null) {
+                    schedule.setEndTime(req.getEndDate());
+                }
+            }
+
+            if (req.getMeetingUrl() != null) {
+                schedule.setMeetingUrl(req.getMeetingUrl());
+            }
+            if (req.getIsCustomMeetingLink() != null) {
+                schedule.setIsCustomMeetingLink(req.getIsCustomMeetingLink());
+            }
+
+            classScheduleRepo.save(schedule);
+        }
+        return savedClass;
     }
 
     @Override
     public ClassEntity updateRules(Long id, WorkshopRuleRequest req) {
         ClassEntity clazz = getWorkshopDetail(id);
         WorkshopRules rules = clazz.getWorkshopRules();
-        if (rules == null) { rules = new WorkshopRules(); }
+        if (rules == null) {
+            rules = new WorkshopRules();
+        }
         if (req.getZaloGroupLink() != null) rules.setZaloGroupLink(req.getZaloGroupLink());
         if (req.getMaxParticipants() != null) rules.setMaxParticipants(req.getMaxParticipants());
         if (req.getTargetStudentGrades() != null) rules.setTargetStudentGrades(req.getTargetStudentGrades());
@@ -242,8 +327,24 @@ public class WorkshopServiceImpl implements WorkshopService {
     @Override
     public ClassEntity publishWorkshop(Long id) {
         ClassEntity clazz = getWorkshopDetail(id);
-        if (clazz.getStartDate() == null) throw new RuntimeException("Cần cập nhật ngày bắt đầu trước khi Publish");
-        // 🔹 Dùng Enum
+
+        ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(id)
+                .orElseThrow(() -> new RuntimeException("Lỗi dữ liệu: Không tìm thấy lịch học"));
+
+        if (schedule.getStartTime() == null) {
+            throw new RuntimeException("Cần cập nhật thời gian bắt đầu (Schedule) trước khi Publish");
+        }
+
+        if (Boolean.TRUE.equals(schedule.getIsCustomMeetingLink()) &&
+                (schedule.getMeetingUrl() == null || schedule.getMeetingUrl().trim().isEmpty())) {
+            throw new RuntimeException("Bạn đã chọn link meeting tùy chỉnh, vui lòng nhập Link Meeting trước khi Publish.");
+        }
+
+        // 🛠️ THÊM ĐIỀU KIỆN CHẶN PUBLISH NẾU GIẢNG VIÊN CHƯA XÁC NHẬN (chưa có confirmedBy)
+        if (clazz.getConfirmedBy() == null) {
+            throw new RuntimeException("Không thể mở đăng ký: Giảng viên chưa xác nhận lịch dạy này!");
+        }
+
         clazz.setStatus(ClassStatus.OPEN);
         return classRepo.save(clazz);
     }
@@ -254,11 +355,10 @@ public class WorkshopServiceImpl implements WorkshopService {
         ClassEntity clazz = classRepo.findById(id)
                 .orElseThrow(() -> new RuntimeException("Lớp học không tồn tại"));
 
-        // 🔹 Dùng Enum
         clazz.setStatus(ClassStatus.CANCELLED);
         ClassEntity savedClass = classRepo.save(clazz);
 
-        Long proposalId = clazz.getServiceId();
+        Long proposalId = clazz.getWorkshopProposalId(); // 🛠️ Sửa getServiceId thành getWorkshopProposalId
         if (proposalId != null) {
             WorkshopProposal proposal = proposalRepo.findById(proposalId)
                     .orElse(null);
@@ -322,7 +422,7 @@ public class WorkshopServiceImpl implements WorkshopService {
         }
     }
 
-    // 2. API Gửi đề xuất (SỬA LỖI CASE STATUS)
+    // 2. API Gửi đề xuất
     @Override
     public WorkshopProposal submitProposal(Long id) {
         WorkshopProposal proposal = proposalRepo.findById(id)
@@ -332,9 +432,52 @@ public class WorkshopServiceImpl implements WorkshopService {
                 proposal.getStatus() != WorkshopProposalStatus.REJECTED) {
             throw new RuntimeException("Chỉ có thể gửi đề xuất đang ở trạng thái Nháp hoặc Bị từ chối.");
         }
-
-        // 🔹 Dùng Enum
         proposal.setStatus(WorkshopProposalStatus.PENDING);
         return proposalRepo.save(proposal);
+    }
+
+    @Override
+    public WorkshopResponse getWorkshopDetailDTO(Long id) {
+        ClassEntity clazz = classRepo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Workshop không tồn tại"));
+
+        ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(clazz.getId())
+                .orElse(null);
+
+        return WorkshopResponse.builder()
+                .id(clazz.getId())
+                .title(clazz.getTitle())
+                .price(clazz.getPrice())
+                .status(clazz.getStatus() != null ? clazz.getStatus().name() : null)
+                .startDate(schedule != null ? schedule.getStartTime() : null)
+                .endDate(schedule != null ? schedule.getEndTime() : null)
+                .meetingUrl(schedule != null ? schedule.getMeetingUrl() : null)
+                .confirmedBy(clazz.getConfirmedBy())
+                .build();
+    }
+
+    // 🛠️ HÀM MỚI: DÀNH CHO GIẢNG VIÊN XÁC NHẬN LỊCH DẠY
+    @Override
+    @Transactional
+    public void instructorConfirmSchedule(Long proposalId) {
+        // Tự lấy User hiện tại để gán vào trường confirmedBy
+        User currentUser = getCurrentUser();
+
+        WorkshopProposal proposal = proposalRepo.findById(proposalId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đề xuất"));
+
+        if (proposal.getApprovedClassId() == null) {
+            throw new RuntimeException("Admin chưa duyệt và tạo lớp, bạn không thể xác nhận.");
+        }
+
+        ClassEntity clazz = classRepo.findById(proposal.getApprovedClassId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học"));
+
+        ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(clazz.getId()).orElse(null);
+        if (schedule == null || schedule.getStartTime() == null) {
+            throw new RuntimeException("Admin chưa cấu hình thời gian lịch học, chưa thể xác nhận.");
+        }
+        clazz.setConfirmedBy(currentUser.getId());
+        classRepo.save(clazz);
     }
 }

@@ -3,56 +3,99 @@ import { ref, reactive, watch, onMounted, computed } from 'vue';
 import { ElMessage } from 'element-plus';
 import { useWorkshopStore, type WorkshopProposal } from '@/modules/workshop_management/stores/workshop.store';
 import { storeToRefs } from 'pinia';
+import { Clock, Video, Link as LinkIcon, FileText, BookOpen } from 'lucide-vue-next';
 
 const store = useWorkshopStore();
-const { feedbackForms } = storeToRefs(store); // Lấy list form từ store
+const { feedbackForms } = storeToRefs(store);
 
 const props = defineProps<{ modelValue: boolean; proposal: WorkshopProposal }>();
 const emit = defineEmits(['update:modelValue', 'success']);
 
+// 1. Form nhập liệu (Chỉ còn các trường Nội dung/Hình ảnh/Tài liệu)
 const form = reactive({
     contentDetail: '',
     thumbnailUrl: '',
     materialsUrl: '',
-    feedbackFormId: null as number | null // Thêm trường này
+    feedbackFormId: null as number | null,
 });
+
+// 2. State lưu lịch học do Admin cài đặt (Chỉ để hiển thị)
+const adminSchedule = reactive({
+    startDate: '',
+    duration: 0,
+    meetingUrl: '',
+    isConfirmed: false
+});
+
 const loading = ref(false);
 
-// 👇 [MỚI] Fetch feedback forms khi mount
 onMounted(() => {
     store.fetchActiveFeedbackForms();
 });
 
-// 👇 [MỚI] Computed lọc form Workshop
 const workshopFeedbackForms = computed(() => {
     return feedbackForms.value.filter((f: any) => f.appliesTo === 'WORKSHOP' && f.isActive);
 });
 
+// 🛠️ HÀM NẠP DỮ LIỆU TỪ PROPOSAL
 watch(() => props.proposal, (newVal) => {
     if (newVal) {
+        // Nạp dữ liệu form nhập
         form.contentDetail = newVal.outline || '';
         form.thumbnailUrl = newVal.thumbnailUrl || '';
         form.materialsUrl = newVal.materialsUrl || '';
-        form.feedbackFormId = newVal.feedbackFormId || null; // Map giá trị cũ
+        form.feedbackFormId = newVal.feedbackFormId || null;
+
+        // Nạp dữ liệu thời gian (Do admin trả về từ DTO)
+        adminSchedule.startDate = newVal.startDate || '';
+        adminSchedule.meetingUrl = newVal.meetingUrl || '';
+        adminSchedule.isConfirmed = !!newVal.isInstructorConfirmed;
+
+        // Nạp thời lượng (Backend đã trả sẵn duration từ DTO ở phiên bản trước)
+        if (newVal.duration) {
+             adminSchedule.duration = newVal.duration;
+        } else {
+             adminSchedule.duration = 0;
+        }
     }
 }, { immediate: true });
 
 const handleClose = () => emit('update:modelValue', false);
 
+// 🛠️ XỬ LÝ LƯU NỘI DUNG (KHÔNG GỬI THỜI GIAN LÊN)
 const handleSubmit = async () => {
+    if (!form.feedbackFormId) return ElMessage.warning("Vui lòng chọn Form đánh giá");
+
     loading.value = true;
     try {
-        await store.updateContent(props.proposal.id, {
+        const payload = {
             contentDetail: form.contentDetail,
             thumbnailUrl: form.thumbnailUrl,
             materialsUrl: form.materialsUrl,
-            feedbackFormId: form.feedbackFormId // Gửi kèm ID form
-        });
+            feedbackFormId: form.feedbackFormId,
+        };
+        
+        await store.updateContent(props.proposal.id, payload);
         ElMessage.success("Cập nhật nội dung thành công!");
         emit('success');
         handleClose();
     } catch (e) {
-        ElMessage.error("Lỗi cập nhật.");
+        ElMessage.error("Lỗi cập nhật nội dung.");
+    } finally {
+        loading.value = false;
+    }
+};
+
+// 🛠️ XỬ LÝ XÁC NHẬN LỊCH DẠY
+const handleConfirmSchedule = async () => {
+    loading.value = true;
+    try {
+        await store.confirmSchedule(props.proposal.id);
+        ElMessage.success("Đã xác nhận lịch dạy thành công!");
+        adminSchedule.isConfirmed = true; // Cập nhật local state ngay lập tức
+        emit('success');
+    } catch (e) {
+        ElMessage.error("Lỗi khi xác nhận lịch dạy.");
     } finally {
         loading.value = false;
     }
@@ -65,43 +108,96 @@ const handleImageError = (e: Event) => {
 
 <template>
     <el-dialog :model-value="modelValue" @update:model-value="handleClose" title="Cập Nhật Nội Dung Workshop"
-        width="700px">
-        <div class="space-y-4 py-2" v-loading="loading">
-            <div>
-                <label class="block text-sm font-bold mb-1 text-gray-700">Ảnh Bìa (URL)</label>
-                <el-input v-model="form.thumbnailUrl" placeholder="https://..." />
+        width="800px" top="5vh" destroy-on-close>
+        <div class="space-y-6 py-2" v-loading="loading">
 
-                <div v-if="form.thumbnailUrl" class="mt-2 h-32 w-full bg-gray-100 rounded-lg overflow-hidden border">
-                    <img :src="form.thumbnailUrl" class="w-full h-full object-cover" alt="Preview"
-                        @error="handleImageError" />
+            <div class="bg-blue-50 p-5 rounded-xl border border-blue-100 shadow-sm relative overflow-hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h4 class="font-bold text-blue-700 flex items-center gap-2">
+                        <Clock class="w-5 h-5" /> Thông tin Lịch trình (Admin sắp xếp)
+                    </h4>
+                    
+                    <el-button 
+                        v-if="adminSchedule.startDate && !adminSchedule.isConfirmed" 
+                        type="success" size="small" 
+                        @click="handleConfirmSchedule">
+                        Xác Nhận Lịch Dạy
+                    </el-button>
+                    
+                    <el-tag v-else-if="adminSchedule.isConfirmed" type="success" effect="dark" size="small">
+                        Đã xác nhận lịch dạy
+                    </el-tag>
+                </div>
+
+                <div v-if="adminSchedule.startDate" class="grid grid-cols-2 gap-4 text-sm text-gray-700">
+                    <div>
+                        <span class="block text-xs font-bold text-gray-500 mb-1">Thời gian bắt đầu dự kiến:</span>
+                        <div class="font-medium bg-white p-2 rounded border border-blue-100">
+                             {{ new Date(adminSchedule.startDate).toLocaleString('vi-VN') }}
+                        </div>
+                    </div>
+                    <div>
+                        <span class="block text-xs font-bold text-gray-500 mb-1">Thời lượng:</span>
+                        <div class="font-medium bg-white p-2 rounded border border-blue-100">
+                             {{ adminSchedule.duration }} tiếng
+                        </div>
+                    </div>
+                    <div class="col-span-2">
+                        <span class="block text-xs font-bold text-gray-500 mb-1">Link Meeting:</span>
+                        <div class="font-medium bg-white p-2 rounded border border-blue-100 flex items-center gap-2 break-all">
+                             <Video class="w-4 h-4 text-blue-400 shrink-0"/>
+                             {{ adminSchedule.meetingUrl || 'Chưa cập nhật' }}
+                        </div>
+                    </div>
+                </div>
+                
+                <div v-else class="text-sm text-gray-500 italic text-center py-4">
+                    Admin chưa xếp lịch cho Workshop này. Bạn hãy kiên nhẫn chờ đợi.
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-sm font-bold mb-1 text-gray-700">Link Tài Liệu</label>
-                    <el-input v-model="form.materialsUrl" placeholder="https://drive.google.com..." />
+            <div class="grid grid-cols-2 gap-6">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1">Ảnh Bìa (URL)</label>
+                        <el-input v-model="form.thumbnailUrl" placeholder="https://..." clearable />
+                        <div v-if="form.thumbnailUrl"
+                            class="mt-2 aspect-video w-full bg-gray-100 rounded-lg overflow-hidden border">
+                            <img :src="form.thumbnailUrl" class="w-full h-full object-cover"
+                                @error="handleImageError" />
+                        </div>
+                    </div>
                 </div>
-
-                <div>
-                    <label class="block text-sm font-bold mb-1 text-gray-700">Form Đánh Giá</label>
-                    <el-select v-model="form.feedbackFormId" placeholder="Chọn form đánh giá" class="w-full">
-                        <el-option v-for="f in workshopFeedbackForms" :key="f.id" :label="f.name" :value="f.id" />
-                    </el-select>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1 flex items-center gap-1">
+                            <LinkIcon class="w-4 h-4" /> Link Tài Liệu
+                        </label>
+                        <el-input v-model="form.materialsUrl" placeholder="Link Google Drive..." />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1 flex items-center gap-1">
+                            <FileText class="w-4 h-4 text-indigo-500" /> Form Đánh Giá *
+                        </label>
+                        <el-select v-model="form.feedbackFormId" placeholder="Chọn form" class="w-full">
+                            <el-option v-for="f in workshopFeedbackForms" :key="f.id" :label="f.name" :value="f.id" />
+                        </el-select>
+                    </div>
                 </div>
             </div>
 
             <div>
-                <label class="block text-sm font-bold mb-1 text-gray-700">Giáo trình / Nội dung chi tiết</label>
-                <el-input v-model="form.contentDetail" type="textarea" :rows="8"
-                    placeholder="Soạn thảo nội dung chi tiết buổi học tại đây..." />
+                <label class="block text-sm font-bold text-gray-700 mb-1 flex items-center gap-1">
+                    <BookOpen class="w-4 h-4 text-emerald-500" /> Nội dung chi tiết
+                </label>
+                <el-input v-model="form.contentDetail" type="textarea" :rows="6" placeholder="Mô tả giáo trình..." />
             </div>
         </div>
 
         <template #footer>
-            <div class="flex justify-end gap-2">
+            <div class="flex justify-end gap-3 border-t pt-4">
                 <el-button @click="handleClose">Đóng</el-button>
-                <el-button type="primary" :loading="loading" @click="handleSubmit">Lưu Thay Đổi</el-button>
+                <el-button type="primary" :loading="loading" @click="handleSubmit" class="px-8">Lưu Nội Dung</el-button>
             </div>
         </template>
     </el-dialog>

@@ -20,7 +20,7 @@ import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
-public class LecturerServiceIMPL implements LecturerService {
+public class LecturerServiceImpl implements LecturerService {
     @Autowired
     private final InstructorProfileRepository instructorProfileRepository;
 

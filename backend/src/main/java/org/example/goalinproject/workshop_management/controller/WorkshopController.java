@@ -1,6 +1,7 @@
 package org.example.goalinproject.workshop_management.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.auth.security.SecurityUtils;
 import org.example.goalinproject.common.constant.WorkshopPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.WorkshopProposal;
@@ -18,6 +19,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class WorkshopController {
     private final WorkshopService service;
+    private final SecurityUtils securityUtils;
 
     // Gửi yêu cầu mở Workshop mới
     @PostMapping("/request")
@@ -61,6 +63,15 @@ public class WorkshopController {
     public ApiResponse<WorkshopProposal> submitProposal(@PathVariable Long id) {
         return ApiResponse.<WorkshopProposal>builder()
                 .result(service.submitProposal(id))
+                .build();
+    }
+
+    @PostMapping("/proposals/{id}/confirm-schedule")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_CREATE + "')")
+    public ApiResponse<String> confirmSchedule(@PathVariable Long id) {
+        service.instructorConfirmSchedule(id);
+        return ApiResponse.<String>builder()
+                .result("Đã xác nhận lịch dạy thành công!")
                 .build();
     }
 }

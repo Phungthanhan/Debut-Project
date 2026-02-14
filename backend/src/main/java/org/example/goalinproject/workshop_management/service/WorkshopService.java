@@ -30,4 +30,6 @@ public interface WorkshopService {
     ClassEntity cancelWorkshop(Long id,String reason);
     void exportRegistrations(Long id, HttpServletResponse response) throws IOException;
     WorkshopProposal submitProposal(Long id);
+    WorkshopResponse getWorkshopDetailDTO(Long id);
+    void instructorConfirmSchedule(Long proposalId);
 }

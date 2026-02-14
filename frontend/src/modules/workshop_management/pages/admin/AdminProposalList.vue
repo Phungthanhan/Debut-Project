@@ -4,11 +4,10 @@ import { useRouter, useRoute } from 'vue-router';
 import { ElMessage, ElTag, ElButton, ElMessageBox, ElTooltip } from 'element-plus';
 import {
     FileText, CheckCircle, XCircle, Eye, Settings,
-    User, Calendar, Link as LinkIcon, Image as ImageIcon, BookOpen, RefreshCcw, Info
+    User, Calendar, Link as LinkIcon, Image as ImageIcon, BookOpen, RefreshCcw, Info,
+    Clock, Video, CheckSquare
 } from 'lucide-vue-next';
 import DataTable from '@/shared/components/base/BaseTable.vue';
-
-// 👇 IMPORT STORE
 import { useWorkshopStore, type WorkshopProposal } from '@/modules/workshop_management/stores/workshop.store';
 import { storeToRefs } from 'pinia';
 
@@ -61,22 +60,20 @@ const handleApprove = async () => {
     }
 };
 
-// --- Xử lý Từ chối (YÊU CẦU NHẬP LÝ DO) ---
+// --- Xử lý Từ chối ---
 const handleReject = async () => {
     if (!selectedProposal.value) return;
     try {
-        // Sử dụng prompt để lấy lý do
         const { value } = await ElMessageBox.prompt('Vui lòng nhập lý do từ chối', 'Xác nhận Từ Chối', {
             confirmButtonText: 'Xác nhận',
             cancelButtonText: 'Hủy',
             inputType: 'textarea',
             inputPlaceholder: 'Nhập lý do chi tiết để giảng viên biết...',
-            inputPattern: /\S+/, // Bắt buộc nhập (không được rỗng)
+            inputPattern: /\S+/,
             inputErrorMessage: 'Lý do từ chối là bắt buộc'
         });
 
         processing.value = true;
-        // Gọi Store Action với lý do vừa nhập
         const success = await store.rejectProposal(selectedProposal.value.id, value);
         processing.value = false;
 
@@ -84,10 +81,24 @@ const handleReject = async () => {
             showDetailModal.value = false;
         }
     } catch (e: any) {
-        // User bấm cancel prompt thì không làm gì
     } finally {
         processing.value = false;
     }
+};
+
+// 🛠️ HÀM TÍNH TOÁN GIỜ KẾT THÚC (BYPASS TIMEZONE)
+const getDisplayEndDate = (proposal: any) => {
+    if (!proposal.startDate) return null;
+
+    // Ép kiểu chuỗi để tránh lệch múi giờ (Thay 'T' bằng khoảng trắng)
+    const start = new Date(proposal.startDate.replace('T', ' '));
+    if (isNaN(start.getTime())) return null;
+
+    // Lấy duration (Nếu có startDate mà không có duration thì cho mặc định 2h)
+    const duration = (proposal.duration && proposal.duration > 0) ? proposal.duration : 2;
+    const end = new Date(start.getTime() + (duration * 60 * 60 * 1000));
+
+    return end.toLocaleString('vi-VN');
 };
 
 // --- Cấu hình Cột Bảng ---
@@ -110,7 +121,7 @@ const columns = [
     },
     {
         key: 'status', label: 'Trạng thái', width: '120px', align: 'center',
-        render: (val: string) => {
+        render: (val: string, row: any) => {
             if (!val) return h('span', { class: 'text-gray-400' }, '-');
             const map: any = {
                 'pending': { type: 'warning', label: 'Chờ duyệt' },
@@ -119,6 +130,26 @@ const columns = [
                 'cancelled': { type: 'info', label: 'Đã hủy' }
             };
             const s = map[val.toLowerCase()] || { type: 'info', label: val };
+
+            // 🛠️ THÊM HIỂN THỊ TRẠNG THÁI XÁC NHẬN CHO ADMIN THẤY
+            if (val.toLowerCase() === 'approved') {
+                if (row.isInstructorConfirmed) {
+                    return h('div', { class: 'flex flex-col items-center gap-1' }, [
+                        h(ElTag, { type: s.type }, () => s.label),
+                        h('span', { class: 'text-[10px] text-green-600 font-bold flex items-center gap-1 leading-none', title: 'Giảng viên đã xác nhận lịch' }, [
+                            h(CheckSquare, { size: 12 }), 'GV Đã xác nhận'
+                        ])
+                    ]);
+                } else if (row.startDate) {
+                    return h('div', { class: 'flex flex-col items-center gap-1' }, [
+                        h(ElTag, { type: s.type }, () => s.label),
+                        h('span', { class: 'text-[10px] text-orange-500 font-bold flex items-center gap-1 leading-none', title: 'Đang chờ giảng viên xác nhận lịch' }, [
+                            h(Clock, { size: 12 }), 'Chờ xác nhận'
+                        ])
+                    ]);
+                }
+            }
+
             return h(ElTag, { type: s.type }, () => s.label);
         }
     },
@@ -172,17 +203,22 @@ onActivated(() => { fetchData(); });
                 <div class="border-b pb-4">
                     <div class="flex justify-between items-start mb-2">
                         <h2 class="text-xl font-bold text-gray-800 flex-1 mr-4">{{ selectedProposal.topic }}</h2>
-                        <el-tag size="large" effect="dark"
-                            :type="selectedProposal.status?.toLowerCase() === 'pending' ? 'warning' : (selectedProposal.status?.toLowerCase() === 'approved' ? 'success' : 'danger')">
-                            {{ selectedProposal.status?.toUpperCase() }}
-                        </el-tag>
+                        <div class="flex items-center gap-2">
+                            <el-tag v-if="selectedProposal.isInstructorConfirmed" type="success" effect="dark"
+                                size="small">GV
+                                Đã Xác Nhận</el-tag>
+                            <el-tag size="large" effect="dark"
+                                :type="selectedProposal.status?.toLowerCase() === 'pending' ? 'warning' : (selectedProposal.status?.toLowerCase() === 'approved' ? 'success' : 'danger')">
+                                {{ selectedProposal.status?.toUpperCase() }}
+                            </el-tag>
+                        </div>
                     </div>
 
                     <div class="flex gap-6 text-sm text-gray-500 mt-2">
                         <div class="flex items-center gap-1">
                             <User class="w-4 h-4" />
                             <span class="font-medium">GV:</span>
-                            {{ (selectedProposal.instructorId as any)?.fullName || 'Chưa cập nhật' }}
+                            {{ selectedProposal.instructorName || 'Chưa cập nhật' }}
                         </div>
                         <div class="flex items-center gap-1">
                             <Calendar class="w-4 h-4" />
@@ -193,12 +229,46 @@ onActivated(() => { fetchData(); });
                     </div>
                 </div>
 
+                <div class="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                    <h3 class="font-bold text-blue-700 mb-3 flex items-center gap-2 text-sm">
+                        <Clock class="w-4 h-4" /> Thông tin Lịch trình & Địa điểm (Do Admin xếp)
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div v-if="selectedProposal.startDate">
+                            <div class="text-xs text-gray-500 mb-1">Thời gian bắt đầu</div>
+                            <div class="font-medium text-gray-800 flex items-center gap-2">
+                                <Calendar class="w-4 h-4 text-blue-500" />
+                                {{ new Date(selectedProposal.startDate.replace('T', ' ')).toLocaleString('vi-VN') }}
+                            </div>
+                        </div>
+                        <div v-if="selectedProposal.startDate">
+                            <div class="text-xs text-gray-500 mb-1">Thời gian kết thúc (Dự kiến)</div>
+                            <div class="font-medium text-gray-800 flex items-center gap-2">
+                                <Clock class="w-4 h-4 text-orange-500" />
+                                {{ getDisplayEndDate(selectedProposal) || 'Chưa cập nhật' }}
+                            </div>
+                        </div>
+                        <div class="md:col-span-2">
+                            <div class="text-xs text-gray-500 mb-1">Link Meeting Online</div>
+                            <div v-if="selectedProposal.meetingUrl"
+                                class="flex items-center gap-2 bg-white p-2 rounded border border-blue-100">
+                                <Video class="w-4 h-4 text-green-600" />
+                                <a :href="selectedProposal.meetingUrl" target="_blank"
+                                    class="text-blue-600 underline text-sm truncate hover:text-blue-800">
+                                    {{ selectedProposal.meetingUrl }}
+                                </a>
+                            </div>
+                            <div v-else class="text-sm text-gray-400 italic">Chưa cập nhật link meeting</div>
+                        </div>
+                    </div>
+                </div>
+
                 <div v-if="selectedProposal.feedbackFormId || selectedProposal.feedbackForm"
                     class="bg-indigo-50 p-3 rounded-lg border border-indigo-100 flex items-center gap-2 text-indigo-700">
                     <Info class="w-5 h-5" />
                     <span class="font-bold text-sm">Form đánh giá được chọn:</span>
                     <span class="text-sm bg-white px-2 py-0.5 rounded border border-indigo-200">
-                        {{ selectedProposal.feedbackForm?.name || `Form ID: ${selectedProposal.feedbackFormId}` }}
+                        {{ selectedProposal.feedbackFormName || `Form ID: ${selectedProposal.feedbackFormId}` }}
                     </span>
                 </div>
 

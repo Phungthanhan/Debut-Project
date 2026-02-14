@@ -10,16 +10,24 @@ export interface WorkshopProposal {
   thumbnailUrl?: string;
   outline?: string; // contentDetail
   materialsUrl?: string;
-  status: "PENDING" | "APPROVED" | "REJECTED";
+  status: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
   instructorId?: number | any;
   approvedClassId?: number;
   createdAt?: string;
   rejectionReason?: string;
   feedbackFormId?: number;
   feedbackForm?: { id: number; name: string };
+  startDate?: string;
+  endDate?: string;
+  meetingUrl?: string;
+  duration?: number;
+  isInstructorConfirmed?: boolean;
+  instructorName?: string;
+  feedbackFormName?: string;
+  confirmedBy?: string;
 }
 
-// 2. Class Entity (Lớp học/Workshop)
+// 2. Class Entity (Lớp học/Workshop thực tế)
 export interface WorkshopClass {
   id: number;
   title: string;
@@ -27,9 +35,12 @@ export interface WorkshopClass {
   thumbnail?: string;
   price?: number;
   startDate?: string;
+  endDate?: string;
+  meetingUrl?: string;
   status: "draft" | "open" | "cancelled" | "closed";
   workshopRules?: WorkshopRules; // JSON Rules
   workshopProposal?: WorkshopProposal;
+  confirmedBy?: string;
 }
 
 // 3. Rules (Quy tắc vận hành)
@@ -48,6 +59,7 @@ export interface ProposalRequest {
   materialsUrl?: string;
   contentDetail?: string;
   feedbackFormId?: number | null;
+  // 🛠️ Đã loại bỏ startDate, endDate ở đây vì Giảng viên không nhập
 }
 
 export interface ContentUpdateRequest {
@@ -58,81 +70,95 @@ export interface ContentUpdateRequest {
 }
 
 export interface ClassInfoUpdateRequest {
-  startDate?: string; // ISO String
+  startDate?: string; // ISO String (Bypass Timezone: YYYY-MM-DDTHH:mm:ss)
+  endDate?: string; // 🛠️ Bổ sung thêm cho Admin
   price?: number;
-  // location?: string;
+  meetingUrl?: string; // 🛠️ Bổ sung thêm cho Admin
 }
 
-// --- SERVICE CLASS ---
+// ==========================================
+// SERVICE CLASS
+// ==========================================
 
 class WorkshopService {
-  // ==========================================
+  // ------------------------------------------
   // KHU VỰC 1: INSTRUCTOR / USER
-  // ==========================================
+  // ------------------------------------------
 
-  // 1. Gửi yêu cầu mở Workshop
+  // 1. Tạo bản nháp Đề xuất
   async createProposal(data: ProposalRequest): Promise<any> {
     return request.post("/workshops/request", data);
   }
- async updateProposal(id: number, data: ProposalRequest): Promise<any> {
-    // Đường dẫn này giờ đã khớp với @PutMapping("/request/{id}") ở Backend
-    return request.put(`/workshops/request/${id}`, data); 
-}
 
-  // [BỔ SUNG] 1.2 Xóa Proposal
+  // 2. Sửa bản nháp Đề xuất
+  async updateProposal(id: number, data: ProposalRequest): Promise<any> {
+    return request.put(`/workshops/request/${id}`, data);
+  }
+
+  // 3. Xóa Proposal
   async deleteProposal(id: number): Promise<any> {
     return request.delete(`/workshops/${id}`);
   }
-  // 2. Cập nhật nội dung (Thumbnail, Giáo trình)
+
+  // 4. Cập nhật nội dung (Khi đã được duyệt / Sửa giáo trình)
   async updateContent(id: number, data: ContentUpdateRequest): Promise<any> {
     return request.put(`/workshops/${id}/content`, data);
   }
 
-  // 3. Xem danh sách đề xuất của tôi
+  // 5. Xem danh sách đề xuất của tôi
   async getMyProposals(): Promise<any> {
     return request.get("/workshops/my-proposals");
   }
 
-  // ==========================================
-  // KHU VỰC 2: ADMIN - QUẢN LÝ ĐỀ XUẤT
-  // ==========================================
+  // 6. Gửi duyệt đề xuất (Chuyển Draft -> Pending)
+  async submitProposal(id: number): Promise<any> {
+    return request.post(`/workshops/${id}/submit`);
+  }
 
-  // 4. Danh sách tất cả đề xuất
+  // 🛠️ 7. XÁC NHẬN LỊCH DẠY (CHỨC NĂNG MỚI)
+  async confirmSchedule(id: number): Promise<any> {
+    return request.post(`/workshops/proposals/${id}/confirm-schedule`); 
+  }
+
+  // ------------------------------------------
+  // KHU VỰC 2: ADMIN - QUẢN LÝ ĐỀ XUẤT
+  // ------------------------------------------
+
+  // 8. Danh sách tất cả đề xuất (Chờ duyệt, Đã duyệt...)
   async getAllProposals(): Promise<any> {
     return request.get("/admin/workshop-proposals");
   }
 
-  // 5. Chi tiết đề xuất
+  // 9. Chi tiết đề xuất
   async getProposalDetail(id: number): Promise<any> {
     return request.get(`/admin/workshop-proposals/${id}`);
   }
 
-  // 6. Phê duyệt đề xuất
+  // 10. Phê duyệt đề xuất
   async approveProposal(id: number): Promise<any> {
     return request.post(`/admin/workshop-proposals/${id}/approve`);
   }
 
-  // 7. Từ chối đề xuất
+  // 11. Từ chối đề xuất
   async rejectProposal(id: number, reason?: string): Promise<any> {
-    // Gửi reason trong body request
     return request.post(`/admin/workshop-proposals/${id}/reject`, { reason });
   }
 
-  // ==========================================
+  // ------------------------------------------
   // KHU VỰC 3: ADMIN - SETUP & VẬN HÀNH WORKSHOP
-  // ==========================================
+  // ------------------------------------------
 
-  // 8. Danh sách Workshop (Classes)
+  // 12. Danh sách Workshop (Classes thực tế)
   async getAllWorkshops(): Promise<any> {
     return request.get("/admin/workshops");
   }
 
-  // 9. Chi tiết Workshop
+  // 13. Chi tiết Workshop
   async getWorkshopDetail(id: number): Promise<any> {
     return request.get(`/admin/workshops/${id}`);
   }
 
-  // 10. Cập nhật thông tin triển khai (Giá, Ngày giờ)
+  // 14. Cập nhật thông tin triển khai (Giá, Ngày giờ do Admin set)
   async updateWorkshopInfo(
     id: number,
     data: ClassInfoUpdateRequest,
@@ -140,29 +166,53 @@ class WorkshopService {
     return request.put(`/admin/workshops/${id}`, data);
   }
 
-  // 11. Cấu hình Rules (Zalo, Max students...)
+  // 15. Cấu hình Rules (Zalo, Max students...)
   async updateRules(id: number, data: WorkshopRules): Promise<any> {
     return request.patch(`/admin/workshops/${id}/rules`, data);
   }
 
-  // 12. Mở đăng ký (Publish)
+  // 16. Mở đăng ký (Publish)
   async publishWorkshop(id: number): Promise<any> {
     return request.post(`/admin/workshops/${id}/publish`);
   }
 
-  // 13. Hủy Workshop
+  // 17. Hủy Workshop
   async cancelWorkshop(id: number, reason: string): Promise<any> {
     return request.post(`/admin/workshops/${id}/cancel`, { reason });
   }
 
-  // 14. Xuất danh sách đăng ký (Download File)
+  // ------------------------------------------
+  // KHU VỰC 4: TIỆN ÍCH CHUNG
+  // ------------------------------------------
+
+  // Lấy danh sách Feedback Forms đang active
+  async getActiveFeedbackForms(): Promise<any> {
+    return request.get("/admin/feedback-forms");
+  }
+
+  // Upload Ảnh
+  async uploadImage(file: File): Promise<any> {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    // Lấy token
+    const token =
+      localStorage.getItem("accessToken") || localStorage.getItem("token");
+    const BACKEND_URL = "http://localhost:8080/api/v1";
+
+    return axios.post(`${BACKEND_URL}/files/upload`, formData, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "multipart/form-data",
+      },
+    });
+  }
+
+  // Xuất danh sách đăng ký ra CSV
   async exportRegistrations(id: number): Promise<void> {
     try {
-      // 1. Lấy Token từ LocalStorage (Tùy dự án bạn lưu key tên là gì, thường là 'accessToken' hoặc 'token')
-      // Bạn hãy kiểm tra Application > LocalStorage trên trình duyệt để xem key chính xác
       const token =
         localStorage.getItem("accessToken") || localStorage.getItem("token");
-
       if (!token) {
         ElMessage.error("Bạn chưa đăng nhập hoặc phiên đăng nhập hết hạn.");
         return;
@@ -170,26 +220,19 @@ class WorkshopService {
 
       const BACKEND_URL = "http://localhost:8080/api/v1";
 
-      // 2. Gọi Axios có kèm Header Authorization
       const response = await axios.get(
         `${BACKEND_URL}/admin/workshops/${id}/registrations/export`,
         {
           responseType: "blob",
-          headers: {
-            Authorization: `Bearer ${token}`, // 👈 QUAN TRỌNG: Thêm dòng này để hết lỗi 401
-          },
+          headers: { Authorization: `Bearer ${token}` },
         },
       );
 
-      // 3. Xử lý Blob như cũ
       const blobData = (response as any).data
         ? (response as any).data
         : response;
 
-      // Kiểm tra nếu file bị lỗi (kích thước quá nhỏ hoặc không phải blob)
       if (!blobData || blobData.size < 100) {
-        // Đôi khi backend trả về JSON lỗi nhưng axios lại ép kiểu blob
-        // Logic này để đề phòng
         console.warn("File tải về quá nhỏ, có thể là file lỗi.");
       }
 
@@ -209,25 +252,6 @@ class WorkshopService {
         ElMessage.error("Lỗi khi tải file. Vui lòng kiểm tra lại Server.");
       }
     }
-  }
-  async getActiveFeedbackForms(): Promise<any> {
-    // Ví dụ: return request.get('/feedback-forms/active');
-    return request.get("/admin/feedback-forms");
-  }
-  async submitProposal(id: number): Promise<any> {
-    return request.post(`/workshops/${id}/submit`);
-  }
-  async uploadImage(file: File): Promise<any> {
-    const formData = new FormData();
-    formData.append("file", file);
-    const token =
-      localStorage.getItem("accessToken") || localStorage.getItem("token");
-    return axios.post("http://localhost:8080/api/v1/files/upload", formData, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "multipart/form-data", // Bắt buộc dòng này
-      },
-    });
   }
 }
 
