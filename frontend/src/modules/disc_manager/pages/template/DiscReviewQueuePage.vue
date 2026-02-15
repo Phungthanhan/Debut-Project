@@ -22,7 +22,7 @@ const currentAdminId = computed(() => {
 
 // Local state cho bộ lọc
 const filterForm = reactive({
-  status: 'pending_review'
+  status: 'PENDING_REVIEW'
 });
 
 onMounted(() => {
@@ -80,10 +80,10 @@ const formatDate = (dateStr: string) => {
 // Helper hiển thị status đẹp
 const getStatusTag = (status: string) => {
     const map: Record<string, any> = {
-        pending_review: { type: 'warning', label: 'Chờ duyệt' },
-        published: { type: 'success', label: 'Hoàn thành' },
-        generating: { type: 'info', label: 'Đang tạo' },
-        failed: { type: 'danger', label: 'Failed' },
+        PENDING_REVIEW: { type: 'warning', label: 'Chờ duyệt' },
+        PUBLISHED: { type: 'success', label: 'Hoàn thành' },
+        GENERATING: { type: 'info', label: 'Đang tạo' },
+        FAILED: { type: 'danger', label: 'Failed' },
     };
     return map[status] || { type: 'info', label: status };
 };
@@ -110,10 +110,10 @@ const getStatusTag = (status: string) => {
                 @change="handleSearch"
                 clearable
             >
-                <el-option label="Chờ duyệt" value="pending_review" />
-                <el-option label="Đã hoàn thành" value="published" />
-                <el-option label="Failed" value="failed" />
-                <el-option label="Đang tạo" value="generating" />
+                <el-option label="Chờ duyệt" value="PENDING_REVIEW" />
+                <el-option label="Đã hoàn thành" value="PUBLISHED" />
+                <el-option label="Failed" value="FAILED" />
+                <el-option label="Đang tạo" value="GENERATING" />
                 <el-option label="Tất cả" value="" />
             </el-select>
 

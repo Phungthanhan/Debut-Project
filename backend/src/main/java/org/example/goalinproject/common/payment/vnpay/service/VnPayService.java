@@ -18,7 +18,7 @@ public class VnPayService {
 
     private final VnPayConfig vnPayConfig;
 
-    public String createPaymentUrl(long amount, String txnRef, String ipAddress) {
+    public String createPaymentUrl(long amount, String txnRef, String ipAddress, String specificReturnUrl) {
         String vnp_Version = "2.1.0";
         String vnp_Command = "pay";
         String orderType = "other";
@@ -28,7 +28,11 @@ public class VnPayService {
         Map<String, String> vnp_Params = vnPayConfig.getVnPayConfig();
 
         // 1. Return URL
-        vnp_Params.put("vnp_ReturnUrl", vnPayConfig.getVnp_ReturnUrl());
+        if (specificReturnUrl != null && !specificReturnUrl.isEmpty()) {
+            vnp_Params.put("vnp_ReturnUrl", specificReturnUrl);
+        } else {
+            vnp_Params.put("vnp_ReturnUrl", vnPayConfig.getVnp_ReturnUrl());
+        }
 
         vnp_Params.put("vnp_Amount", String.valueOf(amountInCents));
         vnp_Params.put("vnp_TxnRef", txnRef);

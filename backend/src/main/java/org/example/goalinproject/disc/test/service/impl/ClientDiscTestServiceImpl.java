@@ -177,7 +177,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
 
         return DiscSessionResponse.builder()
                 .sessionId(attempt.getId())
-                .status(attempt.getStatus().toString().toLowerCase())
+                .status(attempt.getStatus().toString())
                 .startedAt(attempt.getCreatedAt())
                 .build();
     }
@@ -535,7 +535,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
             return DiscHistoryResponse.builder()
                     .id(attempt.getId())
                     .testTitle(attempt.getDiscTest().getTitle()) // Lấy tên bài test từ quan hệ
-                    .status(attempt.getStatus().toString().toLowerCase()) // draft / submitted
+                    .status(attempt.getStatus().toString()) // draft / submitted
                     .dominantType(domType) // Có thể null nếu là draft
                     .resultLevel(attempt.getResultLevel().toString()) // BASIC / FULL
                     .createdAt(attempt.getCreatedAt())
@@ -689,7 +689,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
         Context context = new Context();
         context.setVariable("data", data);
         context.setVariable("targetType", targetType.toUpperCase()); // Normalize for template
-        context.setVariable("userName", userService.getMyInfo(userService.findById(userId)).getFullName()); // Or fetch from attempt->user
+        context.setVariable("userName", userService.getUserDetail(userId).getFullName()); // Or fetch from attempt->user
 
         // Add scores map specifically if needed for charts or simple display
         // The 'data' object already has 'scores' map (Map<String, Object>), which Thymeleaf can access.
@@ -722,18 +722,20 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
     public void sendReportToEmail(Long userId, Long resultId) {
         // 1. Lấy thông tin User để lấy email
         User user = userService.findById(userId);
-        System.out.println("hello" + userService.getMyInfo(user).getFullName());
+        System.out.println("hello1");
 
 
         // 2. Tái sử dụng hàm getReportPdf để tạo file PDF (Logic Mock/DB đã nằm trong này)
         byte[] pdfBytes = this.getReportPdf(userId, resultId);
+        System.out.println("hello2");
 
         // 3. Chuẩn bị nội dung Email
         String subject = "KẾT QUẢ BÀI TEST DISC CỦA BẠN - GOALIN PROJECT";
-        String body = "<h3>Xin chào " + userService.getMyInfo(user).getFullName() + ",</h3>"
+        String body = "<h3>Xin chào " + userService.getUserDetail(userId).getFullName() + ",</h3>"
                 + "<p>Cảm ơn bạn đã hoàn thành bài đánh giá năng lực DISC.</p>"
                 + "<p>Hệ thống gửi bạn báo cáo phân tích chi tiết trong file đính kèm.</p>"
                 + "<p>Trân trọng,<br/>Đội ngũ GoalIn.</p>";
+        System.out.println("hello3");
 
         // 4. Gọi Email Service (Hàm này đã Async nên nó sẽ chạy ngầm, không block API)
         emailService.sendEmailWithAttachment(
@@ -743,6 +745,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
                 "DISC_Report_" + resultId + ".pdf",
                 pdfBytes
         );
+        System.out.println("hello4");
     }
 
     private int getScoreFromJson(Map<String, Object> config, String graphType, String factor, int rawScore, int maxQuestions) {

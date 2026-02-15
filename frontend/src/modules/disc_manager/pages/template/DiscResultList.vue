@@ -115,18 +115,18 @@ const getDominantColor = (factor: string) => {
 
 const getStatusType = (status: string) => {
   switch (status) {
-    case 'scored': return 'success';
-    case 'submitted': return 'warning';
-    case 'draft': return 'info';
+    case 'SCORED': return 'success';
+    case 'SUBMITTED': return 'warning';
+    case 'DRAFT': return 'info';
     default: return 'info';
   }
 };
 
 const getStatusText = (status: string) => {
   switch (status) {
-    case 'scored': return 'Đã có điểm';
-    case 'submitted': return 'Đã nộp';
-    case 'draft': return 'Đang làm';
+    case 'SCORED': return 'Đã có điểm';
+    case 'SUBMITTED': return 'Đã nộp';
+    case 'DRAFT': return 'Đang làm';
     default: return status;
   }
 };
@@ -182,9 +182,9 @@ onMounted(() => {
           clearable 
           class="w-full"
         >
-          <el-option label="Đã có điểm (Scored)" value="scored" />
-          <el-option label="Đã nộp (Submitted)" value="submitted" />
-          <el-option label="Đang làm (Draft)" value="draft" />
+          <el-option label="Đã có điểm (Scored)" value="SCORED" />
+          <el-option label="Đã nộp (Submitted)" value="SUBMITTED" />
+          <el-option label="Đang làm (Draft)" value="DRAFT" />
         </el-select>
 
         <el-date-picker

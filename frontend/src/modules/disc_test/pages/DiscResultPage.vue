@@ -3,14 +3,15 @@ import { onMounted, ref, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { useDiscResultStore } from '../stores/disc-result.store';
 import DiscChart from './components/DiscChart.vue';
-import PaymentModal from './components/PaymentModal.vue';
-import { Download, Message, Lock, Unlock, Loading, DataLine } from '@element-plus/icons-vue';
+// XÓA: import PaymentModal from './components/PaymentModal.vue'; <-- Không dùng nữa
+import { Download, Message, Lock, Unlock, Loading, DataLine, Money } from '@element-plus/icons-vue';
 
 const route = useRoute();
 const store = useDiscResultStore();
 const resultId = Number(route.params.id);
 
-const showPayment = ref(false);
+// XÓA: const showPayment = ref(false); <-- Không cần biến này nữa
+const isRedirecting = ref(false); // THÊM: Biến loading khi đang tạo link thanh toán
 
 onMounted(() => {
     if (resultId) {
@@ -18,14 +19,11 @@ onMounted(() => {
     }
 });
 
-const isFull = computed(() => store.accessLevel === 'full');
+const isFull = computed(() => store.accessLevel === 'FULL'); // Lưu ý: 'full' chữ thường khớp với store
 
-// --- 1. CẤU HÌNH TỪ ĐIỂN TIÊU ĐỀ (Theo tài liệu chuẩn) ---
+// --- 1. CẤU HÌNH TỪ ĐIỂN TIÊU ĐỀ (Giữ nguyên) ---
 const SECTION_LABELS: Record<string, string> = {
-  // === CHUNG ===
   overview: 'Tổng quan hành vi',
-
-  // === KHỐI HỌC SINH (Student) ===
   academicProfile: '1. Hồ sơ cá nhân học tập',
   naturalCompetence: '2. Năng lực tự nhiên',
   motivationAndEmotion: '3. Động lực & cảm xúc học đường',
@@ -33,8 +31,6 @@ const SECTION_LABELS: Record<string, string> = {
   growthEnvironment: '5. Môi trường phát triển',
   careerOrientation: '6. Định hướng nghề nghiệp',
   personalRoadmap: '7. Lộ trình cá nhân hóa',
-
-  // === KHỐI NGƯỜI ĐI LÀM (Professional) ===
   professionalBehavior: '1. Hồ sơ hành vi nghề nghiệp',
   professionalStrengths: '2. Thế mạnh chuyên môn',
   careerBlindSpots: '3. Điểm mù sự nghiệp',
@@ -42,8 +38,6 @@ const SECTION_LABELS: Record<string, string> = {
   officeCommunication: '5. Giao tiếp công sở',
   organizationalPositioning: '6. Định vị trong tổ chức',
   careerReorientation: '7. Tái định hướng sự nghiệp',
-  
-  // Các key cũ (dự phòng)
   strengths: 'Điểm mạnh nổi bật',
   weaknesses: 'Điểm cần khắc phục',
   motivationAndStress: '3. Động lực & cảm xúc học đường'
@@ -53,25 +47,32 @@ const getSectionTitle = (key: string) => {
     return SECTION_LABELS[key] || key; 
 };
 
-// --- 2. HÀM LẤY ĐIỂM SỐ AN TOÀN ---
-// Khắc phục lỗi hiển thị số 0 do Graph 3 (Diff) bị triệt tiêu
+// --- 2. HÀM LẤY ĐIỂM SỐ AN TOÀN (Giữ nguyên) ---
 const getScore = (type: string) => {
   if (!store.result || !store.result.scores) return 0;
-  
   const s = store.result.scores as any;
-  
-  // Ưu tiên 1: Lấy từ MOST (Hành vi công chúng) -> Luôn dương và đẹp
-  if (s.most) {
-    return s.most[type] || 0;
-  }
-  
-  // Ưu tiên 2: Lấy từ DIFF (Nếu backend chỉ trả về cái này)
-  if (s.diff) {
-    return s.diff[type] || 0;
-  }
-
-  // Ưu tiên 3: Cấu trúc phẳng (Fallback)
+  if (s.most) return s.most[type] || 0;
+  if (s.diff) return s.diff[type] || 0;
   return s[type] || 0;
+};
+
+// --- 3. HÀM XỬ LÝ THANH TOÁN VNPAY [MỚI] ---
+const handlePayment = async () => {
+   isRedirecting.value = true;
+    try {
+        // Gọi store
+        const success = await store.processPayment(resultId);
+        
+        // 🔥 THÊM ĐOẠN NÀY: Nếu store trả về false (lỗi), phải tắt xoay đi
+        if (!success) {
+            console.log("day nay")
+            isRedirecting.value = false;
+        }
+        // Nếu success === true, trang sẽ tự redirect nên cứ để nó xoay
+        
+    } catch (e) {
+        isRedirecting.value = false;
+    }
 };
 </script>
 
@@ -117,7 +118,6 @@ const getScore = (type: string) => {
                         <el-icon class="text-blue-500"><DataLine /></el-icon> Biểu đồ phân tích
                     </h3>
                     <div v-if="store.result.chartScores">
-                        {{ console.log(store.result.chartScores) }}
                         <DiscChart :chart-scores="store.result.chartScores || {}" />
                     </div>
                     <div v-else class="h-64 bg-gray-100 rounded-xl flex items-center justify-center text-gray-400">
@@ -138,7 +138,6 @@ const getScore = (type: string) => {
                                 }">
                                 {{ type }}
                             </div>
-                            
                             <div class="flex-grow">
                                 <el-progress 
                                     :percentage="getScore(type) > 100 ? 100 : getScore(type)" 
@@ -147,7 +146,6 @@ const getScore = (type: string) => {
                                     :show-text="false"
                                 />
                             </div>
-
                             <span class="font-bold text-gray-700 w-8 text-right">
                                 {{ getScore(type) }}
                             </span>
@@ -170,24 +168,19 @@ const getScore = (type: string) => {
 
                 <div class="p-8">
                     <div v-if="isFull" class="prose max-w-none text-gray-600">
-                        
                         <div v-for="(content, key) in store.result.detailed_report" :key="key" class="mb-10 break-inside-avoid">
-                            
                             <h4 class="text-xl font-bold text-gray-800 border-l-4 border-indigo-500 pl-3 mb-4 uppercase">
                                 {{ getSectionTitle(String(key)) }}
                             </h4>
-
                             <p v-if="typeof content === 'string'" class="text-justify leading-relaxed bg-gray-50 p-4 rounded-lg border border-gray-100">
                                 {{ content }}
                             </p>
-
                             <ul v-else-if="Array.isArray(content)" class="space-y-2">
                                 <li v-for="(item, idx) in content" :key="idx" class="flex items-start gap-2">
                                     <span class="text-indigo-500 mt-1 font-bold">●</span>
                                     <span class="text-gray-700">{{ item }}</span>
                                 </li>
                             </ul>
-
                             <div v-else-if="typeof content === 'object' && content !== null" class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div v-for="(subVal, subKey) in content" :key="subKey" 
                                      class="bg-white border border-gray-200 p-4 rounded-lg shadow-sm hover:shadow-md transition-all hover:border-indigo-200">
@@ -200,7 +193,6 @@ const getScore = (type: string) => {
                                 </div>
                             </div>
                         </div>
-
                         <div v-if="!store.result.detailed_report || Object.keys(store.result.detailed_report).length === 0">
                             <el-empty description="Chưa có dữ liệu báo cáo chi tiết" />
                         </div>
@@ -228,9 +220,17 @@ const getScore = (type: string) => {
                                 <p class="text-gray-500 mb-6 text-sm">
                                     Khám phá phân tích chuyên sâu về tính cách, định hướng nghề nghiệp và lộ trình phát triển bản thân.
                                 </p>
-                                <el-button type="primary" size="large" class="!w-full !font-bold !h-12 !text-lg !rounded-lg shadow-lg shadow-blue-200" @click="showPayment = true">
-                                    Mở khóa ngay
+                                
+                                <el-button 
+                                    type="primary" 
+                                    size="large" 
+                                    class="!w-full !font-bold !h-12 !text-lg !rounded-lg shadow-lg shadow-blue-200" 
+                                    :loading="isRedirecting"
+                                    @click="handlePayment"
+                                >
+                                    {{ isRedirecting ? 'Đang chuyển hướng...' : 'Mở khóa ngay' }}
                                 </el-button> 
+                                <p class="text-xs text-gray-400 mt-2">Thanh toán an toàn qua VNPAY</p>
                             </div>
                         </div>
                     </div>
@@ -240,14 +240,7 @@ const getScore = (type: string) => {
 
         </div>
 
-        <PaymentModal 
-    v-model="showPayment" 
-    :result-id="resultId" 
-    :price="200000" 
-    @success="store.loadResult(resultId)" 
-/>
-
-    </div>
+        </div>
 </template>
 
 <style scoped>

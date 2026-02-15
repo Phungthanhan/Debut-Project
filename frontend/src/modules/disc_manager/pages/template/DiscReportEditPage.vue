@@ -56,7 +56,7 @@ const handlePublish = async () => {
         { confirmButtonText: 'Duyệt & Public', cancelButtonText: 'Hủy', type: 'warning' }
     );
     
-    await store.saveReport('publish');
+    await store.saveReport('PUBLISH');
     router.push({ name: 'DiscReviewQueue' }); // Quay về list
 };
 
@@ -162,8 +162,8 @@ const handleRegenerate = async () => {
            <div class="text-xs text-gray-500 flex gap-2">
               <span>Học viên: <b>{{ store.editingReport?.user_name }}</b></span>
               <span>•</span>
-              <span :class="store.editingReport?.status === 'published' ? 'text-green-600' : 'text-orange-500'">
-                {{ store.editingReport?.status === 'published' ? 'Đã công khai' : 'Đang chờ duyệt' }}
+              <span :class="store.editingReport?.status === 'PUBLISHED' ? 'text-green-600' : 'text-orange-500'">
+                {{ store.editingReport?.status === 'PUBLISHED' ? 'Đã công khai' : 'Đang chờ duyệt' }}
               </span>
            </div>
         </div>
@@ -179,7 +179,7 @@ const handleRegenerate = async () => {
         >
             {{ cooldown > 0 ? `Đợi ${cooldown}s` : 'AI Viết lại' }}
         </el-button>
-        <el-button @click="store.saveReport('save_draft')" :loading="store.submitting">
+        <el-button @click="store.saveReport('SAVE_DRAFT')" :loading="store.submitting">
             Lưu nháp
         </el-button>
         <el-button type="primary" :icon="DocumentChecked" @click="handlePublish" :loading="store.submitting">

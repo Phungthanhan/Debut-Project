@@ -115,7 +115,7 @@ const copyToClipboard = () => {
           </p>
         </el-form-item>
 
-        <el-form-item label="Giá tiền (VNĐ)" v-if="configForm.accessLevel === 'open'">
+        <el-form-item label="Giá tiền (VNĐ)" v-if="configForm.accessLevel === 'OPEN'">
           <el-input-number v-model="configForm.price" :min="0" :step="10000" class="w-full" />
         </el-form-item>
 

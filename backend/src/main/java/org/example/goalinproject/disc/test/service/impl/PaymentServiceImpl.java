@@ -17,6 +17,7 @@ import org.example.goalinproject.entity.PaymentTransaction;
 import org.example.goalinproject.promotion.enums.TransactionStatus;
 import org.example.goalinproject.repository.DiscTestAttemptRepository;
 import org.example.goalinproject.repository.PaymentTransactionRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +35,8 @@ public class PaymentServiceImpl implements PaymentService {
 
     // 🔥 Inject Service AI để trigger sau khi thanh toán
     private final DiscAiGenerationService discAiGenerationService;
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
 
     // =================================================================
     // 1. TẠO URL THANH TOÁN CHO DISC
@@ -85,8 +88,10 @@ public class PaymentServiceImpl implements PaymentService {
 
         paymentRepository.save(txn);
 
+        String discReturnUrl = frontendUrl + "/disc/payment-result";
+
         // [D] Tạo URL VNPAY
-        String paymentUrl = vnPayService.createPaymentUrl(amount.longValue(), txnRef, clientIp);
+        String paymentUrl = vnPayService.createPaymentUrl(amount.longValue(), txnRef, clientIp, discReturnUrl);
 
         return PaymentTransactionResponse.builder()
                 .transactionId(txn.getId())

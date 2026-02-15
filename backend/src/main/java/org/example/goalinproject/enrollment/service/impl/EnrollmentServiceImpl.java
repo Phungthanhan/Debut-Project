@@ -21,7 +21,6 @@ import org.example.goalinproject.promotion.service.PromotionService;
 import org.example.goalinproject.referral.service.ReferralService;
 import org.example.goalinproject.repository.*;
 
-import org.example.goalinproject.repository.RefundRequestRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -211,7 +210,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         transactionRepository.save(txn);
 
         // [G] VNPAY URL
-        String paymentUrl = vnPayService.createPaymentUrl(finalAmount.longValue(), txnRef, clientIp);
+        String paymentUrl = vnPayService.createPaymentUrl(finalAmount.longValue(), txnRef, clientIp, null);
 
         return BookingResponse.builder()
                 .transactionId(txn.getId())

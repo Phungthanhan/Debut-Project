@@ -100,12 +100,12 @@ public interface DiscTestRepository extends JpaRepository<DiscTest, Long>, JpaSp
 
     // Query lấy danh sách bài test hiển thị cho Client (Người dùng cuối)
     @Query("SELECT d FROM DiscTest d WHERE" +
-            " d.isActive = true AND d.status = 'published' AND d.accessLevel " +
+            " d.isActive = true AND d.status = 'PUBLISHED' AND d.accessLevel " +
             "IN :accessLevels ORDER BY d.createdAt DESC")
     List<DiscTest> findAvailableTests(@Param("accessLevels") List<AccessLevel> accessLevels);
 
     // Query lấy chi tiết bài test cho Client (để làm bài)
-    @Query("SELECT d FROM DiscTest d WHERE d.id = :id AND d.isActive = true AND d.status = 'published'")
+    @Query("SELECT d FROM DiscTest d WHERE d.id = :id AND d.isActive = true AND d.status = 'PUBLISHED'")
     Optional<DiscTest> findAvailableTestById(@Param("id") Long id);
 
     Optional<DiscTest> findByShareToken(String shareToken);

@@ -135,12 +135,12 @@ const getFactorColorClass = (factor: string) => {
 
 const reportStatus = computed(() => {
     const level = detail.value?.resultLevel?.toLowerCase();
-    if (level === 'full') return 'FULL REPORT';
-    if (level === 'basic') return 'BASIC REPORT';
+    if (level === 'FULL') return 'FULL REPORT';
+    if (level === 'BASIC') return 'BASIC REPORT';
     return 'CHƯA CÓ KẾT QUẢ';
 });
 
-const isFullReport = computed(() => detail.value?.resultLevel?.toLowerCase() === 'full');
+const isFullReport = computed(() => detail.value?.resultLevel?.toLowerCase() === 'FULL');
 
 onMounted(() => {
     fetchDetail();
