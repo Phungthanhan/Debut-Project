@@ -38,7 +38,6 @@ const routes: RouteRecordRaw[] = [
     meta: { title: "Kết quả Feedback Giảng viên" }
   },
 
-  // API 3: /feedbacks/{id} -> Xem chi tiết 1 bài làm cụ thể (Trang riêng)
  {
     path: '/admin/feedback-results/:id',
     name: 'admin-feedback-result-detail',

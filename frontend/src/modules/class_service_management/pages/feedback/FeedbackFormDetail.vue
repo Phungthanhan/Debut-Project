@@ -1,16 +1,13 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, h } from "vue";
+import { ref, onMounted, h } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ElMessage, ElMessageBox, ElTag, ElTooltip, ElButton, ElEmpty } from "element-plus";
+import { ElMessageBox, ElTag, ElTooltip, ElButton, ElEmpty } from "element-plus";
 import { ArrowLeft, Plus, Trash2, Edit } from "lucide-vue-next";
-
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 import BaseSwitch from "@/shared/components/base/BaseSwitch.vue";
 import FeedbackInfoCard from "./components/FeedbackInfoCard.vue";
 import FeedbackQuestionModal from "./components/FeedbackQuestionModal.vue";
 import DataTable from "@/shared/components/base/BaseTable.vue";
-
-// 👇 IMPORT STORE
 import { useFeedbackFormStore } from "@/modules/class_service_management/stores/feedbackForm.store";
 import { storeToRefs } from "pinia";
 import type { FeedbackQuestion, FeedbackForm } from "../../services/feedback.service";
@@ -18,11 +15,8 @@ import type { FeedbackQuestion, FeedbackForm } from "../../services/feedback.ser
 const route = useRoute();
 const router = useRouter();
 const formId = Number(route.params.id);
-
 const store = useFeedbackFormStore();
-// Lấy state và getters từ Store
 const { currentForm: formDetail, instructorQuestion, customQuestions, loading } = storeToRefs(store);
-
 const showQModal = ref(false);
 const editingQuestion = ref<FeedbackQuestion | null>(null);
 
@@ -37,7 +31,6 @@ const handleToggleInstructor = (turnOn: boolean) => {
 };
 
 const handleSaveInfo = async (newInfo: FeedbackForm) => {
-  // Lúc này newInfo đã là dữ liệu mới nhất nhờ v-model
   const success = await store.updateFormInfo(formId, newInfo);
   if (success) {
     router.push('/admin/feedback-forms');
@@ -161,7 +154,7 @@ const questionColumns = [
               <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
                 Danh sách câu hỏi
                 <span class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full">{{ customQuestions.length
-                  }}</span>
+                }}</span>
               </h2>
               <BaseButton variant="primary" @click="openAdd" class="!rounded-full !px-5 shadow-lg shadow-blue-500/20">
                 <Plus class="w-4 h-4 mr-1" /> Thêm câu hỏi

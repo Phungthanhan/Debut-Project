@@ -165,7 +165,6 @@ public class UserServiceImpl implements UserService {
             }
         }
 
-        // ✅ BƯỚC 2: KÍCH HOẠT ADMIN MỚI
         Optional<User> existingUserOpt = userRepository.findByEmail(request.getEmail());
         User user = existingUserOpt.orElseGet(() -> {
             User newUser = new User();
@@ -174,7 +173,7 @@ public class UserServiceImpl implements UserService {
             return newUser;
         });
 
-        user.setStatus(UserStatus.ACTIVE); // Luôn đảm bảo Admin mới là Active
+        user.setStatus(UserStatus.ACTIVE);
         Role officeAdminRole = roleRepository.findByName("OFFICE_ADMIN")
                 .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
         user.getRoles().add(officeAdminRole);

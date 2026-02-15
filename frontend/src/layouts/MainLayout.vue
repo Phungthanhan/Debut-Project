@@ -13,136 +13,206 @@ import {
   UserFilled,
   Monitor,
   Setting,
-  House,
-  DataAnalysis, // <--- [MỚI] Icon cho DISC
-  Document,      // <--- [MỚI] Icon cho Bài thi
+  Document,
   Trophy,
-  CircleCheck,
-  Clock,
-  Calendar         // <--- [MỚI] Icon cho Kết quả
+  ChatLineRound,
+  HomeFilled,
+  User,
+  Reading,
+  DataAnalysis,
+  Key,
+  VideoPlay,
+  Notebook,
+  Money,
+  Files,
+  Calendar,
+  Management
 } from '@element-plus/icons-vue';
 
-// --- Init ---
+// --- Init --- 
 const appStore = useAppStore();
-const authStore = useAuthStore(); // [MỚI] Init Auth Store
+const authStore = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 
 // --- Computed & Logic ---
 const breadcrumbs = computed(() => {
-  return route.matched.filter((item: RouteLocationMatched) => 
+  return route.matched.filter((item: RouteLocationMatched) =>
     item.meta && item.meta.title
   );
 });
 
 const activeMenu = computed<string>(() => {
   const { meta, path } = route;
-  // Nếu trong router có khai báo meta.activeMenu thì ưu tiên dùng nó
   if (meta.activeMenu) {
     return meta.activeMenu as string;
   }
   return path;
 });
 
-// [MỚI] Lấy thông tin user từ Store
 const currentUser = computed(() => authStore.user);
 
-// [MỚI] Xử lý đăng xuất xịn
 const handleLogout = async () => {
-  await authStore.logout(); // Xóa token, role
-  router.push('/auth/login'); // Đá về trang login
+  await authStore.logout();
+  router.push('/auth/login');
 };
 </script>
 
 <template>
   <el-container class="layout-container">
-    
-    <el-aside 
-      :width="appStore.isCollapse ? '64px' : '240px'" 
-      class="aside-menu transition-width duration-300"
-    >
+
+    <el-aside :width="appStore.isCollapse ? '64px' : '240px'" class="aside-menu transition-width duration-300">
       <div class="logo-area">
         <img src="https://element-plus.org/images/element-plus-logo.svg" alt="Logo" class="w-8 h-8" />
         <span v-show="!appStore.isCollapse" class="logo-text ml-3 truncate">Goalin System</span>
       </div>
 
-      <el-menu
-        :default-active="activeMenu"
-        class="el-menu-vertical border-r-0"
-        :collapse="appStore.isCollapse"
-        background-color="#001529"
-        text-color="#bfcbd9"
-        active-text-color="#409EFF"
-        :collapse-transition="false" 
-        router
-      >
+      <el-menu :default-active="activeMenu" class="el-menu-vertical border-r-0" :collapse="appStore.isCollapse"
+        background-color="#001529" text-color="#bfcbd9" active-text-color="#409EFF" :collapse-transition="false" router
+        unique-opened>
         <el-menu-item index="/">
-          <el-icon><House /></el-icon>
+          <el-icon>
+            <HomeFilled />
+          </el-icon>
           <template #title>Dashboard</template>
         </el-menu-item>
 
         <el-sub-menu index="/admin/disc">
           <template #title>
-            <el-icon><DataAnalysis /></el-icon>
+            <el-icon>
+              <DataAnalysis />
+            </el-icon>
             <span>Quản lý DISC</span>
           </template>
-          
+
           <el-menu-item index="/admin/disc/templates">
-            <el-icon><Document /></el-icon>
+            <el-icon>
+              <Document />
+            </el-icon>
             <span>Danh sách Đề thi</span>
           </el-menu-item>
 
           <el-menu-item index="/admin/disc/results">
-             <el-icon><Trophy /></el-icon>
-             <span>Kết quả thi</span>
+            <el-icon>
+              <Trophy />
+            </el-icon>
+            <span>Kết quả thi</span>
           </el-menu-item>
           <el-menu-item index="/admin/disc/queue">
-             <el-icon><CircleCheck /></el-icon>
-             <span>Kết quả chi tiết</span>
+            <el-icon>
+              <CircleCheck />
+            </el-icon>
+            <span>Kết quả chi tiết</span>
           </el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="/class-preparation">
           <template #title>
-            <el-icon><Calendar /></el-icon>
+            <el-icon>
+              <Calendar />
+            </el-icon>
             <span>Quản lý lịch training</span>
           </template>
-          
+
           <el-menu-item index="/class-preparation/schedule">
-            <el-icon><Clock /></el-icon>
+            <el-icon>
+              <Clock />
+            </el-icon>
             <span>Lịch training của tôi</span>
           </el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="/users">
           <template #title>
-            <el-icon><UserFilled /></el-icon>
+            <el-icon>
+              <UserFilled />
+            </el-icon>
             <span>Quản lý người dùng</span>
           </template>
-          <el-menu-item index="/users/list">Danh sách</el-menu-item>
-          <el-menu-item index="/users/roles">Phân quyền</el-menu-item>
+          <el-menu-item index="/admin/users">
+            <el-icon>
+              <User />
+            </el-icon>
+            <span>Danh sách người dùng</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/roles">
+            <el-icon>
+              <Key />
+            </el-icon>
+            <span>Phân quyền</span>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <el-sub-menu index="/education">
+          <template #title>
+            <el-icon>
+              <Management />
+            </el-icon>
+            <span>Quản lý lớp học</span>
+          </template>
+          <el-menu-item index="/admin/coaching-sessions">
+            <el-icon>
+              <VideoPlay />
+            </el-icon>
+            <span>Lớp coaching 1:1</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/workshop-proposals">
+            <el-icon>
+              <Reading />
+            </el-icon>
+            <span>Danh sách Workshop</span>
+          </el-menu-item>
+          <el-menu-item index="/classes">
+            <el-icon>
+              <Notebook />
+            </el-icon>
+            <span>Danh sách lớp</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/service-packages">
+            <el-icon>
+              <Money />
+            </el-icon>
+            <span>Gói dịch vụ</span>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <el-sub-menu index="/feedback">
+          <template #title>
+            <el-icon>
+              <ChatLineRound />
+            </el-icon>
+            <span>Quản lý feedback</span>
+          </template>
+          <el-menu-item index="/admin/feedback-forms">
+            <el-icon>
+              <Files />
+            </el-icon>
+            <span>Danh sách Form</span>
+          </el-menu-item>
         </el-sub-menu>
 
         <el-menu-item index="/system">
-          <el-icon><Monitor /></el-icon>
+          <el-icon>
+            <Monitor />
+          </el-icon>
           <template #title>Hệ thống</template>
         </el-menu-item>
 
         <el-menu-item index="/settings">
-          <el-icon><Setting /></el-icon>
+          <el-icon>
+            <Setting />
+          </el-icon>
           <template #title>Cài đặt</template>
         </el-menu-item>
       </el-menu>
     </el-aside>
 
     <el-container>
-      
+
       <el-header class="main-header flex items-center justify-between px-5 h-[60px] bg-white shadow-sm relative z-10">
         <div class="flex items-center gap-5">
-          <el-icon 
-            class="cursor-pointer text-xl hover:text-[var(--color-primary)] transition-colors" 
-            @click="appStore.toggleSidebar"
-          >
+          <el-icon class="cursor-pointer text-xl hover:text-[var(--color-primary)] transition-colors"
+            @click="appStore.toggleSidebar">
             <component :is="appStore.isCollapse ? Expand : Fold" />
           </el-icon>
 
@@ -165,13 +235,16 @@ const handleLogout = async () => {
 
           <el-badge :value="12" class="mt-1">
             <el-button circle text>
-              <el-icon :size="20"><Bell /></el-icon>
+              <el-icon :size="20">
+                <Bell />
+              </el-icon>
             </el-button>
           </el-badge>
 
           <el-dropdown trigger="click" class="cursor-pointer">
             <div class="flex items-center gap-2 outline-none">
-              <el-avatar :size="32" :src="currentUser?.profile?.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'" />
+              <el-avatar :size="32"
+                :src="currentUser?.profile?.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'" />
               <div class="flex flex-col text-right">
                 <span class="text-sm font-medium text-gray-700 dark:text-gray-200 leading-none">
                   {{ currentUser?.fullName || 'User' }}
@@ -196,10 +269,10 @@ const handleLogout = async () => {
 
       <el-main class="bg-[#f0f2f5] dark:bg-[#141414] p-5 overflow-x-hidden">
         <router-view v-slot="{ Component }">
-  <transition name="fade-transform" mode="out-in">
-    <component :is="Component" />
-  </transition>
-</router-view>
+          <transition name="fade-transform" mode="out-in">
+            <component :is="Component" />
+          </transition>
+        </router-view>
       </el-main>
     </el-container>
   </el-container>
@@ -226,6 +299,7 @@ const handleLogout = async () => {
 .el-menu-vertical:not(.el-menu--collapse) {
   width: 240px;
 }
+
 .el-menu-vertical {
   border-right: none;
 }
