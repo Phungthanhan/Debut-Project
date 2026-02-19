@@ -2,8 +2,11 @@ package org.example.goalinproject.repository;
 
 import org.example.goalinproject.entity.InstructorProfile;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -12,4 +15,74 @@ public interface InstructorProfileRepository extends JpaRepository<InstructorPro
     Optional<InstructorProfile> findByUserId(Long userId);
     List<InstructorProfile> findByUserIdIn(Collection<Long> userIds);
     Optional<InstructorProfile> findByUser_Email(String email);
+
+    @Query(value = """
+        SELECT i.id FROM instructor_profiles i
+        JOIN instructor_availabilities a ON i.id = a.instructor_id
+        WHERE 
+            a.is_locked = false 
+            AND a.start_time <= :startTime 
+            AND a.end_time >= :endTime
+            
+            -- Lọc bỏ nếu đã có lịch dạy trùng giờ (chưa bị hủy)
+            AND NOT EXISTS (
+                SELECT 1 FROM class_schedules s 
+                JOIN classes c ON s.class_id = c.id
+                WHERE c.instructor_id = i.id 
+                AND s.is_cancelled = false
+                AND (s.start_time < :endTime AND s.end_time > :startTime)
+            )
+            
+            -- Lọc bỏ nếu giảng viên đã tự khóa lịch (bận việc riêng)
+            AND NOT EXISTS (
+                SELECT 1 FROM instructor_availabilities b 
+                WHERE b.instructor_id = i.id 
+                AND b.is_locked = true
+                AND (b.start_time < :endTime AND b.end_time > :startTime)
+            )
+        
+        ORDER BY 
+            (
+                SELECT COALESCE(SUM(r.score_change), 0) 
+                FROM instructor_internal_ratings r 
+                WHERE r.instructor_id = i.id
+            ) DESC,      -- Ưu tiên 1: Điểm cao
+            a.created_at ASC  -- Ưu tiên 2: Đăng ký trước (Ai đến trước phục vụ trước)
+            
+        LIMIT 1
+    """, nativeQuery = true)
+    List<Long> findBestCandidateIds(
+            @Param("startTime") LocalDateTime startTime,
+            @Param("endTime") LocalDateTime endTime
+    );
+
+    // Trong InstructorProfileRepository.java
+
+    @Query(value = """
+        SELECT DISTINCT i.* FROM instructor_profiles i
+        WHERE 
+            i.id != :excludeInstructorId 
+            
+            -- 🔥 SỬA LẠI DÒNG NÀY: Ép kiểu về chữ hoa để so sánh
+            -- (Dù DB lưu 'active' hay 'ACTIVE' thì code vẫn chạy đúng)
+            AND UPPER(CAST(i.teaching_status AS TEXT)) = 'ACTIVE' 
+            
+            AND i.internal_rating_score >= :minScore
+            AND i.id NOT IN (
+                SELECT cs.instructor_id FROM class_schedules cs
+                JOIN classes c ON cs.class_id = c.id
+                WHERE 
+                    (c.status = 'OPEN' OR c.status = 'CONFIRMED')
+                    AND cs.instructor_id IS NOT NULL
+                    AND (
+                        (cs.start_time < :endTime AND cs.end_time > :startTime)
+                    )
+            )
+    """, nativeQuery = true)
+    List<InstructorProfile> findAvailableSubstitutes(
+            @Param("startTime") LocalDateTime startTime,
+            @Param("endTime") LocalDateTime endTime,
+            @Param("minScore") Double minScore,
+            @Param("excludeInstructorId") Long excludeInstructorId
+    );
 }

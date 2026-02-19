@@ -30,6 +30,9 @@ public class ClassSchedule {
     @Column(name = "class_id")
     private Long classId;
 
+    @Column(name = "instructor_id")
+    private Long instructorId;
+
     @Column(name = "operator_id")
     private Long operatorId;
 
@@ -73,6 +76,10 @@ public class ClassSchedule {
     @Builder.Default
     private Boolean isCompleted = false;
 
+    // 👇 THÊM TRƯỜNG NÀY ĐỂ KHỚP VỚI REPOSITORY
+    @Column(name = "is_cancelled")
+    private Boolean isCancelled = false;
+
     @Column(name = "is_custom_meeting_link")
     private Boolean isCustomMeetingLink = false;
 
@@ -84,4 +91,23 @@ public class ClassSchedule {
     @LastModifiedDate
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        createdAt = LocalDateTime.now();
+        updatedAt = LocalDateTime.now();
+        if (isCancelled == null) isCancelled = false; // Default
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
+
+    //them
+    @Column(name = "title")
+    private String title;
+
+    @Column(name = "room_url")
+    private String roomUrl;
 }

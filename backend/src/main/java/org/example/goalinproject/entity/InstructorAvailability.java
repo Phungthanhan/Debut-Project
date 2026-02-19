@@ -1,6 +1,8 @@
 package org.example.goalinproject.entity;
+
 import jakarta.persistence.*;
 import lombok.*;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -27,11 +29,17 @@ public class InstructorAvailability {
     @Column(name = "is_locked")
     private Boolean isLocked = false;
 
+    @Column(name = "reason")
+    private String reason;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
+        if (isLocked == null) isLocked = false; // Mặc định là đăng ký rảnh
     }
+
+
 }

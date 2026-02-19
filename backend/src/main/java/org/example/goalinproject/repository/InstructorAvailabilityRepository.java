@@ -22,4 +22,23 @@ public interface InstructorAvailabilityRepository extends JpaRepository<Instruct
             @Param("reqEnd") LocalDateTime reqEnd
     );
     List<InstructorAvailability> findByInstructorId(Long instructorId);
+
+
+    @Query("SELECT a FROM InstructorAvailability a " +
+            "WHERE a.isLocked = false " +
+            "AND a.startTime < :to AND a.endTime > :from")
+    List<InstructorAvailability> findAllFreeSlotsInRange(
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to
+    );
+
+    @Query("SELECT a FROM InstructorAvailability a " +
+            "WHERE a.instructorId = :instructorId " +
+            "AND a.isLocked = true " +
+            "AND (a.startTime < :endTime AND a.endTime > :startTime)")
+    List<InstructorAvailability> findLockedSlots(
+            @Param("instructorId") Long instructorId,
+            @Param("startTime") LocalDateTime startTime,
+            @Param("endTime") LocalDateTime endTime
+    );
 }

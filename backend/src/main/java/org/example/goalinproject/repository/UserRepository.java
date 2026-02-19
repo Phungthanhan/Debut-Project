@@ -1,9 +1,12 @@
 package org.example.goalinproject.repository;
 
+import org.example.goalinproject.class_service_management.dto.response.StudentDTO;
 import org.example.goalinproject.entity.User;
 
 import org.example.goalinproject.user.dto.response.UserResponse;
 import org.example.goalinproject.user.enums.UserStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -32,4 +35,39 @@ public interface UserRepository extends JpaRepository<User, Long> {
     long countByRoleNameAndStatus(@Param("roleName") String roleName, @Param("status") UserStatus status);
 
     List<User> findByRoles_Name(String roleName);
+
+    @Query("SELECT u FROM User u JOIN u.roles r WHERE r.name = 'INSTRUCTOR'")
+    List<User> findAllInstructors();
+
+    // 🔥 SỬA HÀM SEARCH: Bỏ check Role, chỉ cần có Profile là được
+    @Query("SELECT new org.example.goalinproject.class_service_management.dto.response.StudentDTO(" +
+            "    u.id, " +
+            "    u.email, " +
+            "    sp.fullName, " +
+            "    sp.avatar, " +
+            "    sp.phone" +
+            ") " +
+            "FROM User u " +
+            "JOIN StudentProfiles sp ON sp.user.id = u.id " +
+            "WHERE (" +
+            "   LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+            "   OR LOWER(sp.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))" +
+            ")")
+    List<StudentDTO> searchStudentsOnly(@Param("keyword") String keyword);
+
+    // 🔥 SỬA HÀM FIND ALL: Tương tự, bỏ check Role
+    @Query("SELECT new org.example.goalinproject.class_service_management.dto.response.StudentDTO(" +
+            "    u.id, u.email, sp.fullName, sp.avatar, sp.phone" +
+            ") " +
+            "FROM User u " +
+            "JOIN StudentProfiles sp ON sp.user.id = u.id")
+    List<StudentDTO> findAllStudentDTOs();
+
+    @Query("SELECT DISTINCT u FROM User u " +
+            "JOIN u.roles r " +
+            "WHERE r.isSystemRole = true " +
+            "AND u.status = org.example.goalinproject.user.enums.UserStatus.ACTIVE " +
+            "AND (:keyword = '' " +
+            "     OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+    Page<User> searchOperators(@Param("keyword") String keyword, Pageable pageable);
 }

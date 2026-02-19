@@ -12,6 +12,9 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -136,6 +139,124 @@ public class EmailServiceImpl implements EmailService {
         } catch (MessagingException e) {
             log.error("Failed to send email with attachment to {}", to, e);
         }
+    }
+
+    // 1. Gửi mail cảnh báo (Admin/Owner) - 🔥 ĐÃ FIX NÚT BẤM
+    @Override
+    @Async
+    public void sendClassPendingAlert(String toEmail, String operatorName, String classTitle, String reason) {
+        String subject = "⚠️ Cảnh báo: Lớp học cần xử lý gấp - " + classTitle;
+
+        String htmlContent = String.format("""
+            <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
+                <h2 style="color: #d9534f; border-bottom: 1px solid #eee; padding-bottom: 10px;">⚠️ Lớp học cần duyệt gấp</h2>
+                <p>Xin chào <b>%s</b>,</p>
+                <p>Lớp học <strong>%s</strong> đã hết hạn đăng ký nhưng chưa đủ điều kiện mở lớp.</p>
+                
+                <div style="background-color: #fff3cd; color: #856404; padding: 15px; border-radius: 6px; border: 1px solid #ffeeba; margin: 15px 0;">
+                    <strong>Lý do:</strong> %s
+                </div>
+                
+                <p>Vui lòng đăng nhập vào hệ thống để ra quyết định (Mở / Gia hạn / Hủy).</p>
+                
+                <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-top: 20px;">
+                  <tr>
+                    <td align="center" bgcolor="#007bff" style="border-radius: 6px;">
+                      <a href="%s/admin/classes" target="_blank" style="font-size: 16px; font-weight: bold; color: #ffffff; text-decoration: none; border-radius: 6px; padding: 12px 24px; display: inline-block; border: 1px solid #007bff;">
+                        Xử lý ngay
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+                
+                <p style="font-size: 12px; color: #999; margin-top: 30px;">Đây là email tự động từ hệ thống Goalin.</p>
+            </div>
+            """, operatorName, classTitle, reason, frontendUrl);
+
+        sendEmail(toEmail, subject, htmlContent);
+    }
+
+    // 2. Gửi mail thông báo trạng thái (GV/HV) - 🔥 GIỮ NGUYÊN CSS VÌ ĐÃ ỔN, CHỈ CHECK LẠI MÀU
+    @Override
+    @Async
+    public void sendClassStatusUpdate(String toEmail, String recipientName, String classTitle, String status, String message) {
+        String subject = "";
+        String color = "#007bff"; // Blue default
+        String icon = "ℹ️";
+
+        if (status.equals("FORCE_OPEN") || status.equals("CONFIRMED")) {
+            subject = "✅ Lớp học chính thức bắt đầu: " + classTitle;
+            color = "#28a745"; // Green
+            icon = "✅";
+        } else if (status.equals("CANCEL")) {
+            subject = "❌ Thông báo hủy lớp: " + classTitle;
+            color = "#dc3545"; // Red
+            icon = "❌";
+        } else {
+            subject = "📅 Thông báo gia hạn: " + classTitle;
+            color = "#ffc107"; // Yellow
+            icon = "📅";
+        }
+
+        String htmlContent = String.format("""
+            <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
+                <h2 style="color: %s; border-bottom: 1px solid #eee; padding-bottom: 10px;">%s %s</h2>
+                <p>Xin chào <b>%s</b>,</p>
+                <p>Chúng tôi xin thông báo về trạng thái mới của lớp học <strong>%s</strong>:</p>
+                
+                <div style="background-color: #f8f9fa; border-left: 5px solid %s; padding: 15px; margin: 20px 0; border-radius: 4px;">
+                    %s
+                </div>
+                
+                <p>Cảm ơn bạn đã đồng hành cùng Goalin.</p>
+                <p style="font-size: 12px; color: #999; margin-top: 30px;">Mọi thắc mắc vui lòng liên hệ bộ phận hỗ trợ.</p>
+            </div>
+            """, color, icon, subject, recipientName, classTitle, color, message);
+
+        sendEmail(toEmail, subject, htmlContent);
+    }
+
+    // ==========================================
+    // 🔥 TRIỂN KHAI HÀM GỬI MAIL DẠY THAY
+    // ==========================================
+    @Override
+    @Async
+    public void sendSubstituteInvite(String toEmail, String instructorName, String classTitle, Double bonusRate, LocalDateTime startTime) {
+        String subject = "🔥 [GẤP] Lời mời dạy thay lớp: " + classTitle;
+
+        // Format thời gian (VD: 14:30 12/02/2026)
+        String timeStr = startTime.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
+
+        String htmlContent = String.format("""
+            <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
+                <h2 style="color: #d9534f; border-bottom: 1px solid #eee; padding-bottom: 10px;">🔥 Lời mời dạy thay (SOS)</h2>
+                <p>Xin chào <b>%s</b>,</p>
+                <p>Hệ thống đang tìm giảng viên dạy thay cho lớp: <strong>%s</strong></p>
+                
+                <div style="background-color: #fff3cd; color: #856404; padding: 15px; border-radius: 6px; border: 1px solid #ffeeba; margin: 15px 0;">
+                    <p style="margin: 5px 0;">⏰ <strong>Thời gian:</strong> %s</p>
+                    <p style="margin: 5px 0;">💰 <strong>Hệ số lương (Bonus):</strong> x%.1f</p>
+                </div>
+                
+                <p>Đây là cơ hội nhận lớp với mức thù lao hấp dẫn. Vui lòng đăng nhập vào hệ thống và bấm "Nhận ngay" trước khi người khác nhận mất!</p>
+                
+                <div style="text-align: center; margin-top: 20px;">
+                    <a href="%s/admin/classes" target="_blank" style="background-color: #d9534f; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+                        Đăng nhập & Nhận kèo
+                    </a>
+                </div>
+                
+                <p style="font-size: 12px; color: #999; margin-top: 30px;">Goalin Admin Team.</p>
+            </div>
+            """,
+                instructorName != null ? instructorName : "Giảng viên",
+                classTitle,
+                timeStr,
+                bonusRate,
+                frontendUrl
+        );
+
+        sendEmail(toEmail, subject, htmlContent);
     }
 
 }

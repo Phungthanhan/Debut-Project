@@ -43,6 +43,33 @@ const routes: RouteRecordRaw[] = [
     name: 'admin-feedback-result-detail',
     component: () => import('@/modules/class_service_management/pages/feedback/check_feedback/FeedbackResultDetail.vue'), 
     meta: { title: "Chi tiết kết quả Feedback" }
+  },
+
+// Route danh sách lớp
+  {
+    path: '/admin/classes',
+    name: 'ClassList',
+    component: () => import('@/modules/class_service_management/pages/ClassList.vue'),
+    meta: { 
+      title: "Danh sách Lớp học",
+      requiresAuth: true 
+    } 
+  },
+  {
+    path: '/admin/classes/create',
+    name: 'CreateClass',
+    // Dùng import() động để không cần import cứng ở đầu file
+    component: () => import('@/modules/class_service_management/pages/CreateClassPage.vue'),
+    meta: { 
+      title: "Tạo Lớp học mới",
+      requiresAuth: true 
+    }
+  },
+  {
+    path: '/admin/classes/:id/edit', // :id là tham số động
+    name: 'EditClass',
+    component: () => import('@/modules/class_service_management/pages/CreateClassPage.vue'),
+    meta: { title: "Cập nhật Lớp học", requiresAuth: true }
   }
 ];
 

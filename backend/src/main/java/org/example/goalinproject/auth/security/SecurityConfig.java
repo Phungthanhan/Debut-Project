@@ -26,21 +26,17 @@ import java.util.Arrays;
 public class SecurityConfig {
 
     private final String[] PUBLIC_ENDPOINTS = {
+            "/api/v1/auth/**",
             "/auth/**",
             "/uploads/**",
+            "/auth/**",
             "/invitations/**",
             "/swagger-ui/**",
-            "/public/**",
             "/v3/api-docs/**",
             "/api-docs/**",
-            "/disc/**",
-            "/public/**",
-            "/enrollment/packages",
-            "/google/callback",
-            "/feedback-questions/**",
-            "/feedback-answers/**",
-            "/community/**",
-            "/interaction/**",
+            "/api/v1/public/**", // Thêm public endpoint nếu có
+            // 👇 THÊM DÒNG NÀY ĐỂ TEST API ADMIN
+            "/admin/**"
     };
 
     /**
