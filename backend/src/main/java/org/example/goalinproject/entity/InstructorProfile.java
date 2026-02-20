@@ -67,4 +67,16 @@ public class InstructorProfile {
 
     @Column(name = "address")
     private String address;
+
+    /**
+     * Giới thiệu ngắn về giảng viên
+     */
+    @Column(name = "bio", columnDefinition = "TEXT")
+    private String bio;
+
+    /**
+     * Chuyên môn (VD: Java Backend, ReactJS...)
+     */
+    @Column(name = "expertise")
+    private String expertise;
 }
