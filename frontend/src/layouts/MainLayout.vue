@@ -26,7 +26,9 @@ import {
   Money,
   Files,
   Calendar,
-  Management
+  Management,
+  TrendCharts
+
 } from '@element-plus/icons-vue';
 
 // --- Init --- 
@@ -41,7 +43,12 @@ const breadcrumbs = computed(() => {
     item.meta && item.meta.title
   );
 });
-
+const hasPermission = (permissionCode: string) => {
+  const roles = authStore.user?.roles || [];
+  if (roles.includes('SUPER_ADMIN')) return true; // Super Admin luôn full quyền
+  const permissions = authStore.user?.permissions || [];
+  return permissions.includes(permissionCode);
+};
 const activeMenu = computed<string>(() => {
   const { meta, path } = route;
   if (meta.activeMenu) {
@@ -175,7 +182,7 @@ const handleLogout = async () => {
             <span>Gói dịch vụ</span>
           </el-menu-item>
         </el-sub-menu>
-
+        
         <el-sub-menu index="/feedback">
           <template #title>
             <el-icon>
@@ -190,7 +197,21 @@ const handleLogout = async () => {
             <span>Danh sách Form</span>
           </el-menu-item>
         </el-sub-menu>
+        <el-sub-menu index="/finance" v-if="hasPermission('FINANCE_VIEW')">
+          <template #title>
+            <el-icon>
+              <TrendCharts />
+            </el-icon>
+            <span>Quản lý Tài chính</span>
+          </template>
 
+          <el-menu-item index="/finance/dashboard">
+            <el-icon>
+              <DataAnalysis />
+            </el-icon>
+            <span>Báo cáo & Thống kê</span>
+          </el-menu-item>
+        </el-sub-menu>
         <el-menu-item index="/system">
           <el-icon>
             <Monitor />

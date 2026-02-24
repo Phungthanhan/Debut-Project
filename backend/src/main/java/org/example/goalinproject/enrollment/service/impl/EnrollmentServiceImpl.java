@@ -225,15 +225,20 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     @Override
     @Transactional
     public void handlePaymentCallback(HttpServletRequest request) {
+        // 1. KIỂM TRA CHỮ KÝ BẢO MẬT (BẮT BUỘC PHẢI CÓ)
+        if (!vnPayService.validateSignature(request)) {
+            throw new AppException(ErrorCode.INVALID_REQUEST); // Sai chữ ký -> Báo lỗi ngay
+        }
+
         String vnp_ResponseCode = request.getParameter("vnp_ResponseCode");
         String vnp_TxnRef = request.getParameter("vnp_TxnRef");
 
+        // Lấy giao dịch từ DB
         PaymentTransaction txn = transactionRepository.findByTxnRef(vnp_TxnRef)
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
 
         if (txn.getStatus() == TransactionStatus.PAID || txn.getStatus() == TransactionStatus.FAILED) return;
 
-        // Fix: Load Student từ ID
         StudentProfiles student = null;
         if (txn.getStudentId() != null) {
             student = studentRepository.findById(txn.getStudentId()).orElse(null);
@@ -243,6 +248,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
         ClassEntity clazz = classRepository.findById(txn.getClassId()).orElseThrow();
 
+        // 2. KIỂM TRA MÃ PHẢN HỒI (00 LÀ THÀNH CÔNG)
         if ("00".equals(vnp_ResponseCode)) {
             // === SUCCESS ===
             txn.setStatus(TransactionStatus.PAID);
@@ -251,8 +257,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
             if (student != null && !participationRepository.existsByStudentIdAndClassId(student.getId(), clazz.getId())) {
                 ClassParticipation p = new ClassParticipation();
-                p.setStudentId(student.getId()); // Fix: Set ID
-                p.setClassId(clazz.getId());     // Fix: Set ID
+                p.setStudentId(student.getId());
+                p.setClassId(clazz.getId());
                 p.setStatus(ParticipationStatus.REGISTERED);
                 participationRepository.save(p);
             }
@@ -263,7 +269,6 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 VoucherIssuance issuance = issuanceRepository.findById(txn.getVoucherIssuanceId()).orElse(null);
                 if (issuance != null && issuance.getUsedAt() == null) {
                     Voucher voucher = voucherRepository.findById(issuance.getVoucherId()).orElse(null);
-
                     issuance.setUsedAt(LocalDateTime.now());
                     issuanceRepository.save(issuance);
 
@@ -277,13 +282,13 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 }
             }
 
-            // B. 🔥 CONFIRM REFERRAL
+            // B. CONFIRM REFERRAL
             referralService.processReferralSuccess(txn.getId());
 
         } else {
             // === FAILED ===
             txn.setStatus(TransactionStatus.FAILED);
-            // Release Voucher
+            // Hủy Voucher
             if (txn.getVoucherIssuanceId() != null) {
                 issuanceRepository.deleteById(txn.getVoucherIssuanceId());
                 txn.setVoucherIssuanceId(null);
