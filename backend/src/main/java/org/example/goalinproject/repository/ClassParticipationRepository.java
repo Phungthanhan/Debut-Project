@@ -38,12 +38,10 @@ public interface ClassParticipationRepository extends JpaRepository<ClassPartici
     boolean existsByStudentIdAndClassId(Long studentId, Long classId);
 
     // Query lấy danh sách lớp của tôi (để hiển thị MyClasses)
-    @Query("SELECT cp FROM ClassParticipation cp WHERE cp.studentId = :studentId " +
-            "AND (:status IS NULL OR cp.status = :status)")
-    Page<ClassParticipation> findMyClasses(@Param("studentId") Long studentId,
-                                           @Param("status") String status,
-                                           Pageable pageable);
+    Page<ClassParticipation> findByStudentId(Long studentId, Pageable pageable);
 
+    // 2. Tìm theo trạng thái cụ thể (khi status != null)
+    Page<ClassParticipation> findByStudentIdAndStatus(Long studentId, ParticipationStatus status, Pageable pageable);
     // Các method tìm kiếm khác (nếu có dùng ở Service)
     List<ClassParticipation> findByClassId(Long classId);
 }
