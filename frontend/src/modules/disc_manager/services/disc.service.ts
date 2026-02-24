@@ -3,16 +3,16 @@ import { pa } from 'element-plus/es/locale/index.mjs';
 
 // --- Types ---
 export enum DiscStatus {
-  DRAFT = 'draft',
-  PENDING_REVIEW = 'pending_review',
-  PUBLISHED = 'published',
-  DEPRECATED = 'deprecated'
+  DRAFT = 'DRAFT',
+  PENDING_REVIEW = 'PENDING_REVIEW',
+  PUBLISHED = 'PUBLISHED',
+  DEPRECATED = 'DEPRECATED'
 }
 
 export enum DiscAccessLevel {
-  OPEN = 'open',
-  INTERNAL = 'internal',
-  PRIVATE_LINK = 'private_link'
+  OPEN = 'OPEN',
+  INTERNAL = 'INTERNAL',
+  PRIVATE_LINK = 'PRIVATE_LINK'
 }
 
 
@@ -159,7 +159,7 @@ export interface DiscAttemptDetail {
   rawScore: any;       // JSON
   basicResult: any;    // JSON
   answers: DiscAnswerDetail[];
-  resultLevel: 'none' | 'basic' | 'full';
+  resultLevel: 'NONE' | 'BASIC' | 'FULL';
   score: { D: number; I: number; S: number; C: number }; // Mapping từ rawScore để vẽ biểu đồ
 }
 
@@ -340,7 +340,7 @@ createScoringRule(templateId: number, data: { name: string; type: string; ruleCo
   }
 
   // 4.3. Mở khóa kết quả (Upgrade Level)
-  unlockResult(attemptId: number, level: string = 'full') {
+  unlockResult(attemptId: number, level: string = 'FULL') {
     // Method POST thì gửi body bình thường
     return request.post<any, ApiResponse<any>>(`/admin/disc/attempts/${attemptId}/unlock`, { level });
   }
@@ -352,7 +352,7 @@ createScoringRule(templateId: number, data: { name: string; type: string; ruleCo
   getPendingReports(params: { page?: number; limit?: number; status?: string } = {}) {
     // Mặc định status là pending_review nếu không truyền
     const queryParams = { 
-        status: 'pending_review',
+        status: 'PENDING_REVIEW',
         ...params 
     };
     return request.get<any, ApiResponse<AdminReportItem[]>>('/admin/disc/reports', { params: queryParams });

@@ -2,6 +2,7 @@ package org.example.goalinproject.repository;
 
 import org.example.goalinproject.entity.ClassSchedule;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -13,8 +14,6 @@ import java.util.Optional;
 @Repository
 public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Long> {
     // 1. Lấy lịch sắp xếp theo thời gian
-    // 🔥 FIX: Đổi tên hàm cho khớp field classId
-    List<ClassSchedule> findByClassIdOrderByStartTimeAsc(Long classId);
 
     // 2. Tìm ngày bắt đầu (Min start time)
     // 🔥 FIX: s.teachingClass.id -> s.classId
@@ -68,4 +67,54 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
             LocalDateTime startOfDay,
             LocalDateTime endOfDay
     );
+
+    Optional<ClassSchedule> findFirstByClassIdOrderByStartTimeAsc(Long classId);
+
+    Optional<ClassSchedule> findFirstByClassIdAndEndTimeGreaterThanEqualOrderByStartTimeAsc(Long classId, LocalDateTime now);
+
+    // ✅ FIX 1: Sửa s.classEntity.id -> s.classId
+    @Query("SELECT s FROM ClassSchedule s WHERE s.classId = :classId")
+    List<ClassSchedule> findByClassId(@Param("classId") Long classId);
+
+    // ✅ FIX 2: Sửa s.classEntity.id -> s.classId
+    @Query("SELECT s FROM ClassSchedule s WHERE s.classId = :classId ORDER BY s.startTime ASC")
+    List<ClassSchedule> findByClassIdOrderByStartTimeAsc(@Param("classId") Long classId);
+
+    // ✅ FIX 3: Sửa s.classEntity.id -> s.classId
+    @Modifying
+    @Query("DELETE FROM ClassSchedule s WHERE s.classId = :classId")
+    void deleteByClassId(@Param("classId") Long classId);
+
+    // ==========================================
+    // CÁC HÀM NATIVE QUERY (SQL THUẦN) - GIỮ NGUYÊN
+    // ==========================================
+
+    @Query(value = """
+        SELECT s.* FROM class_schedules s
+        JOIN classes c ON s.class_id = c.id
+        WHERE (s.instructor_id = :instructorId OR (s.instructor_id IS NULL AND c.instructor_id = :instructorId))
+        AND s.is_cancelled = false
+        AND (s.start_time < :endTime AND s.end_time > :startTime)
+    """, nativeQuery = true)
+    List<ClassSchedule> findConflictingSchedules(@Param("instructorId") Long instructorId, @Param("startTime") LocalDateTime startTime, @Param("endTime") LocalDateTime endTime);
+
+    @Query(value = """
+        SELECT s.* FROM class_schedules s
+        JOIN classes c ON s.class_id = c.id
+        WHERE (s.instructor_id = :instructorId OR (s.instructor_id IS NULL AND c.instructor_id = :instructorId))
+        AND s.is_cancelled = false
+        AND c.status != 'CANCELLED'
+        ORDER BY s.start_time ASC
+    """, nativeQuery = true)
+    List<ClassSchedule> findSchedulesByInstructorId(@Param("instructorId") Long instructorId);
+
+    @Query(value = """
+        SELECT s.* FROM class_schedules s
+        JOIN classes c ON s.class_id = c.id
+        WHERE (c.instructor_id IS NOT NULL OR s.instructor_id IS NOT NULL)
+        AND (s.is_cancelled IS NULL OR s.is_cancelled = false)
+        AND c.status != 'CANCELLED'
+        AND s.start_time < :to AND s.end_time > :from
+    """, nativeQuery = true)
+    List<ClassSchedule> findAllBusySchedulesInRange(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

@@ -2,7 +2,10 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
+import org.example.goalinproject.workshop_management.controller.WorkshopRulesConverter;
+import org.hibernate.annotations.Formula;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -39,7 +42,10 @@ public class ClassEntity {
     @Enumerated(EnumType.STRING)
     private ClassStatus status;
 
+    @Column(name = "price")
     private BigDecimal price;
+
+    @Column(name = "title")
     private String title;
 
     @Column(columnDefinition = "TEXT")
@@ -74,4 +80,27 @@ public class ClassEntity {
     @LastModifiedDate
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(name = "workshop_proposal_id")
+    private Long workshopProposalId;
+
+    @Column(name = "workshop_rules", columnDefinition = "TEXT")
+    @Convert(converter = WorkshopRulesConverter.class)
+    private WorkshopRules workshopRules;
+
+    @Column(name = "operator_id")
+    private Long operatorId;
+
+    @Column(name = "owner_id")
+    private Long ownerId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "operator_status")
+    private EOperatorStatus operatorStatus;
+
+    // 🔥 THÊM ĐOẠN NÀY VÀO 👇
+    // Đây là câu lệnh SQL con (Sub-query) để đếm số học viên trong bảng class_participations
+    // Nó sẽ tự động map vào biến currentStudents
+    @Formula("(SELECT COUNT(*) FROM class_participations cp WHERE cp.class_id = id AND cp.status IN ('REGISTERED', 'STUDYING'))")
+    private Integer currentStudents;
 }

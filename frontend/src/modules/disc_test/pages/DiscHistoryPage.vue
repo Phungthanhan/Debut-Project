@@ -148,7 +148,7 @@ const goToLibrary = () => {
 
             <el-table-column label="Trạng thái" width="180" :align="'center'">
               <template #default="{ row }">
-                <el-tag v-if="row.result_level === 'full'" type="success" effect="plain" round>
+                <el-tag v-if="row.result_level === 'FULL'" type="success" effect="plain" round>
                    Full Report
                 </el-tag>
                 <el-tag v-else type="info" effect="plain" round>Basic Report</el-tag>

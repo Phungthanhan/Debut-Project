@@ -1,0 +1,21 @@
+package org.example.goalinproject.class_service_management.service;
+
+import org.example.goalinproject.class_service_management.dto.request.CoachingCreateRequest;
+import org.example.goalinproject.class_service_management.dto.request.CoachingScheduleRequest;
+import org.example.goalinproject.class_service_management.dto.response.CoachingResponse;
+import org.example.goalinproject.class_service_management.dto.response.PageResponse;
+import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
+import org.example.goalinproject.entity.CoachingSession;
+
+import java.util.List;
+
+public interface CoachingService {
+    PageResponse<CoachingResponse> getAllSessions(int page, int size, String search, String statusStr, String priceRange, List<String> dateRange);
+    CoachingResponse createSession(CoachingCreateRequest request);
+    CoachingResponse getSessionDetail(Long id);
+    CoachingResponse updateSession(Long id, CoachingCreateRequest request);
+    void deleteSession(Long id);
+    CoachingResponse scheduleSession(Long id, CoachingScheduleRequest request);
+    void changeStatus(Long id, ECoachingStatus status);
+    void cancelSession(Long id, String reason);
+}

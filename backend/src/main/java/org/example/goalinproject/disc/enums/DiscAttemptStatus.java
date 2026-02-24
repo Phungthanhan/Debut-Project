@@ -1,7 +1,7 @@
 package org.example.goalinproject.disc.enums;
 
 public enum DiscAttemptStatus {
-    DRAFT,      // ĐANG LÀM DỞ
-    SUBMITTED,  // ĐÃ NỘP BÀI, CHỜ CHẤM
+    DRAFT,      // Đang làm dở
+    SUBMITTED,  // Đã nộp bài, chờ chấm
     SCORED      // Đã có điểm
 }

@@ -210,7 +210,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         transactionRepository.save(txn);
 
         // [G] VNPAY URL
-        String paymentUrl = vnPayService.createPaymentUrl(finalAmount.longValue(), txnRef, clientIp);
+        String paymentUrl = vnPayService.createPaymentUrl(finalAmount.longValue(), txnRef, clientIp, null);
 
         return BookingResponse.builder()
                 .transactionId(txn.getId())
@@ -478,7 +478,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             if(student != null && classId != null) slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), classId);
             transactionRepository.save(txn);
         } else if (txn.getStatus() == TransactionStatus.PAID) {
-            RefundRequest req = RefundRequest.builder().transaction(txn).amount(txn.getAmount()).reason(reason).build();
+            RefundRequest req = RefundRequest.builder().transactionId(txn.getId()).amount(txn.getAmount()).reason(reason).build();
             refundRepository.save(req);
         } else {
             throw new AppException(ErrorCode.CANNOT_CANCEL);

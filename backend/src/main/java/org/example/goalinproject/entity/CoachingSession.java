@@ -2,10 +2,12 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Entity
 @Table(name = "coaching_sessions")
@@ -46,8 +48,9 @@ public class CoachingSession {
     @Column(name = "meeting_link", length = 255)
     private String meetingLink;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 255)
-    private String status; // VD: ACTIVE, COMPLETED, CANCELLED
+    private ECoachingStatus status; // VD: ACTIVE, COMPLETED, CANCELLED
 
     // --- PAYMENT & AUDIT ---
 

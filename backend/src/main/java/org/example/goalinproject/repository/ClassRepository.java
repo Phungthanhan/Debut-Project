@@ -47,4 +47,19 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
             @Param("status") String status,
             Pageable pageable
     );
+
+
+
+    @Query("SELECT c FROM ClassEntity c WHERE " +
+            "(LOWER(c.title) LIKE LOWER(CONCAT('%', COALESCE(:keyword, ''), '%'))) " +
+            "AND (:#{#status == null} = true OR c.status = :status)")
+    Page<ClassEntity> searchClasses(
+            @Param("keyword") String keyword,
+            @Param("status") ClassStatus status,
+            Pageable pageable
+    );
+
+    // Thêm method này vào Interface ClassRepository
+    @Query("SELECT c FROM ClassEntity c WHERE c.status = 'OPEN' AND c.registrationDeadline < :now")
+    List<ClassEntity> findExpiredOpenClasses(@Param("now") LocalDateTime now);
 }

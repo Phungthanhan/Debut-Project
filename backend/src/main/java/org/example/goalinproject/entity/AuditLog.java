@@ -38,12 +38,10 @@ public class AuditLog {
     @JoinColumn(name = "actor_user_id", insertable = false, updatable = false)
     private User actor;
 
-    // 🔥 2. THÊM ANNOTATION @JdbcTypeCode(SqlTypes.JSON) VÀO ĐÂY
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "before_data", columnDefinition = "jsonb")
     private String beforeData;
 
-    // 🔥 3. THÊM ANNOTATION @JdbcTypeCode(SqlTypes.JSON) VÀO ĐÂY
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "after_data", columnDefinition = "jsonb")
     private String afterData;
@@ -55,5 +53,8 @@ public class AuditLog {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(name = "ip_address")
+    private String ipAddress;
 }
 

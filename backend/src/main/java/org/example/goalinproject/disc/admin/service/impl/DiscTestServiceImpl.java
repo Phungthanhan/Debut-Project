@@ -1482,11 +1482,14 @@ public class DiscTestServiceImpl implements DiscTestService {
         String action = request.getAction() != null ? request.getAction().toLowerCase() : "save_draft";
 
         if ("publish".equals(action)) {
+            log.warn("Vao day roi");
             // --- A. LOGIC PUBLISH ---
             report.setStatus(ReportStatus.PUBLISHED);
             report.setReviewedBy(adminId);
             report.setReviewedAt(LocalDateTime.now());
+
             detailedReportRepository.save(report);
+
 
             // --- B. INVALIDATE CACHE (QUAN TRỌNG NHẤT) ---
             // Lấy Attempt liên quan
@@ -1509,9 +1512,10 @@ public class DiscTestServiceImpl implements DiscTestService {
                 attempt.setReportPdfPath(null);
                 discTestAttemptRepository.save(attempt);
             }
-
+            log.warn("Vao day roi 2");
             // --- C. GỬI EMAIL ---
             clientDiscTestService.sendReportToEmail(attempt.getUserId(), attempt.getId());
+
 
         } else {
             // --- LOGIC SAVE DRAFT ---

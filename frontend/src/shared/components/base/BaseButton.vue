@@ -1,42 +1,46 @@
 <script lang="ts">
 import { cva } from 'class-variance-authority';
 
-// 1. ĐỊNH NGHĨA STYLE (Education Theme)
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-95 duration-100",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-[var(--radius-md)] text-[var(--text-sm)] font-[var(--fw-medium)] ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-95 duration-100",
   {
     variants: {
       variant: {
-        // Primary: Xanh dương đậm (Tin cậy)
-        primary: "bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-500/20 dark:bg-blue-600 dark:hover:bg-blue-500",
+        // Nút chính: Sử dụng màu Primary của hệ thống (thường là Xanh Indigo/Tím)
+        default: "bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] shadow-md shadow-blue-500/20",
         
-        // Secondary: Đen/Xám đậm (Chuyên nghiệp)
-        secondary: "bg-slate-800 text-white hover:bg-slate-900 shadow-sm dark:bg-slate-700 dark:hover:bg-slate-600",
+        // Nút Giáo dục: Màu xanh dương đậm tin cậy (từ file 1)
+        primary: "bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-500/20",
         
-        // Destructive: Đỏ
-        destructive: "bg-red-500 text-white hover:bg-red-600 shadow-sm",
+        // Nút Nguy hiểm: Màu đỏ (hợp nhất biến d)
+        destructive: "bg-[var(--color-disc-d)] text-white hover:bg-[var(--color-disc-d)]/90 shadow-sm",
         
-        // Outline: Viền xanh
-        outline: "border-2 border-blue-600 bg-transparent text-blue-600 hover:bg-blue-50 dark:border-blue-400 dark:text-blue-400 dark:hover:bg-blue-900/30",
+        // Nút Phụ: Màu xám chuyên nghiệp
+        secondary: "bg-[var(--bg-hover)] text-[var(--text-primary)] hover:bg-[var(--border-color)] shadow-sm",
         
-        // Ghost: Chỉ hiện khi hover (dùng cho menu)
-        ghost: "hover:bg-slate-100 text-slate-700 dark:text-slate-300 dark:hover:bg-slate-800",
+        // Nút Viền
+        outline: "border-2 border-[var(--border-color)] bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-hover)]",
         
-        // Link: Dạng text
-        link: "text-blue-600 underline-offset-4 hover:underline dark:text-blue-400",
+        // Nút Ghost (Menu/Icon)
+        ghost: "hover:bg-[var(--bg-hover)] text-[var(--text-primary)]",
         
-        // White: Nền trắng chữ đen (Tương phản cao)
+        // Nút Royal: Màu tím đậm sang trọng
+        royal: "bg-[var(--color-royal)] text-white hover:bg-[var(--color-royal)]/90 shadow-md",
+        
+        // Nút Trắng
         white: "bg-white text-slate-900 border border-slate-200 hover:bg-slate-50 shadow-sm",
+
+        link: "text-[var(--color-primary)] underline-offset-4 hover:underline",
       },
       size: {
         default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3 text-xs",
-        lg: "h-12 rounded-md px-8 text-base", // Nút to cho Call to Action
-        icon: "h-10 w-10", // Nút chỉ có icon
+        sm: "h-9 rounded-[var(--radius-md)] px-3 text-xs",
+        lg: "h-11 rounded-[var(--radius-md)] px-8 text-base",
+        icon: "h-10 w-10",
       },
     },
     defaultVariants: {
-      variant: "primary",
+      variant: "default",
       size: "default",
     },
   }
@@ -49,8 +53,8 @@ import { cn } from '@/shared/utils/cn';
 
 const props = defineProps({
   variant: {
-    type: String as () => "primary" | "secondary" | "destructive" | "outline" | "ghost" | "link" | "white",
-    default: "primary",
+    type: String as () => "default" | "primary" | "secondary" | "destructive" | "outline" | "ghost" | "link" | "white" | "royal",
+    default: "default",
   },
   size: {
     type: String as () => "default" | "sm" | "lg" | "icon",
@@ -60,7 +64,6 @@ const props = defineProps({
     type: String,
     default: "",
   },
-  // Thêm prop loading để hiện spinner
   loading: {
     type: Boolean,
     default: false

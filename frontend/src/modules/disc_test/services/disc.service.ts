@@ -23,6 +23,12 @@ export interface DiscHistoryItem {
   created_at: string;       // API trả về created_at
 }
 
+export interface PaymentUrlResponse {
+  payment_url: string;
+  transactionId: number;
+  status: string;
+}
+
 // [QUAN TRỌNG] Sửa lại Interface Summary sang snake_case
 export interface DiscSummary {
   total_tests: number;      // Sửa từ totalTests -> total_tests
@@ -104,14 +110,14 @@ export interface DiscResultDetail {
 }
 
 export interface DiscEntitlement {
-  access_level: 'basic' | 'full';
+  access_level: 'BASIC' | 'FULL';
   isLocked: boolean;
 }
 
 // Response cho Payment
 export interface PaymentTransaction {
   transactionId: number;
-  status: 'pending' | 'paid';
+  status: 'PENDING' | 'PAID';
   mockMessage?: string;
 }
 
@@ -198,14 +204,16 @@ class DiscClientService {
     return request.post<any, ApiResponse<string>>(`/disc/results/${resultId}/email`);
   }
 
-  // 16. [MOCK] Tạo đơn hàng
-  createMockPurchase(resultId: number) {
-    return request.post<any, ApiResponse<PaymentTransaction>>(`/disc/results/${resultId}/purchase`);
+  // [SỬA] 16. Gọi API tạo URL VNPAY (Thay cho createMockPurchase)
+  createVnPayUrl(resultId: number) {
+    // Gọi vào endpoint mới của Backend: /disc/payment/create-url
+    return request.post<any, ApiResponse<PaymentUrlResponse>>(`/disc/payment/create-url?resultId=${resultId}`);
   }
 
-  // 17. [MOCK] Check trạng thái thanh toán
-  checkPaymentStatus(resultId: number) {
-    return request.get<any, ApiResponse<{ status: string }>>(`/disc/results/${resultId}/payment-status`);
+  // [SỬA] 17. Verify kết quả sau khi VNPAY redirect về
+  verifyVnPayReturn(queryString: string) {
+    // Gọi vào endpoint mới: /disc/payment/vnpay-return
+    return request.get<any, ApiResponse<any>>(`/disc/payment/vnpay-return${queryString}`);
   }
 }
 

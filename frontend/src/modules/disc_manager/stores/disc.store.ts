@@ -18,7 +18,7 @@ export const useDiscStore = defineStore('disc', {
     reportFilter: {
       page: 1,
       size: 10,
-      status: 'pending_review' // Mặc định chỉ lấy bài chờ duyệt
+      status: 'PENDING_REVIEW' // Mặc định chỉ lấy bài chờ duyệt
     },
 
     editingReport: null as any | null, // AdminReportDetail
@@ -33,7 +33,7 @@ export const useDiscStore = defineStore('disc', {
   // 2. GETTERS: Giống computed properties
   getters: {
     // Ví dụ: Kiểm tra xem bài test hiện tại có phải Draft không
-    isDraft: (state) => state.currentTemplate?.status === 'draft',
+    isDraft: (state) => state.currentTemplate?.status === 'DRAFT',
     pendingCount: (state) => state.pendingReports.length,
   },
 
@@ -135,7 +135,7 @@ export const useDiscStore = defineStore('disc', {
       }
     },
     // [MỚI] Lưu báo cáo (Draft hoặc Publish)
-    async saveReport(status: 'save_draft' | 'publish') {
+    async saveReport(status: 'SAVE_DRAFT' | 'PUBLISH') {
       if (!this.editingReport) return;
       
       this.submitting = true;
@@ -157,7 +157,7 @@ export const useDiscStore = defineStore('disc', {
         const res = await AdminDiscService.updateReport(rId, payload);
         
         if (res.code === 1000) {
-            ElMessage.success(status === 'publish' ? 'Đã duyệt và công khai báo cáo!' : 'Đã lưu bản nháp.');
+            ElMessage.success(status === 'PUBLISH' ? 'Đã duyệt và công khai báo cáo!' : 'Đã lưu bản nháp.');
             // Update lại state local
             this.editingReport.status = status;
         }

@@ -5,10 +5,12 @@ import org.example.goalinproject.entity.ClassParticipation;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,7 +24,7 @@ public interface ClassParticipationRepository extends JpaRepository<ClassPartici
     // Hoặc đếm tất cả không quan tâm status
     long countByClassId(Long classId);
 
-    List<ClassParticipation> findByClassIdAndStatus(Long classId, ParticipationStatus status);
+    Optional<ClassParticipation> findByStudentIdAndClassId(Long studentId, Long classId);
 
     List<ClassParticipation> findByClassIdAndStatusIn(Long classId, List<ParticipationStatus> statuses);
 
@@ -44,4 +46,40 @@ public interface ClassParticipationRepository extends JpaRepository<ClassPartici
     Page<ClassParticipation> findByStudentIdAndStatus(Long studentId, ParticipationStatus status, Pageable pageable);
     // Các method tìm kiếm khác (nếu có dùng ở Service)
     List<ClassParticipation> findByClassId(Long classId);
+
+    @Query("SELECT cp FROM ClassParticipation cp " +
+            "WHERE cp.studentId = :studentId " +
+            "AND cp.status <> 'CANCELLED' " +
+            "ORDER BY cp.createdAt DESC")
+    List<ClassParticipation> findActiveEnrollmentsByStudentId(@Param("studentId") Long studentId);
+
+    List<ClassParticipation> findByStudentIdAndStatus(Long studentId, String status);
+
+    // ✅ FIX 2: Tìm theo classId và studentId (đều là Long)
+    Optional<ClassParticipation> findByClassIdAndStudentId(Long classId, Long studentId);
+
+    // ✅ FIX 3: Sửa lại JPQL để dùng trực tiếp cp.classId
+    @Query("SELECT COUNT(cp) FROM ClassParticipation cp WHERE cp.classId = :classId AND cp.status IN :statuses")
+    long countByClassIdAndStatusIn(@Param("classId") Long classId, @Param("statuses") Collection<ParticipationStatus> statuses);
+
+    // ✅ FIX 4: Kiểm tra tồn tại dùng trực tiếp field Long
+    boolean existsByClassIdAndStudentId(Long classId, Long studentId);
+
+    // ==========================================
+    // CÁC HÀM CUSTOM QUERY
+    // ==========================================
+
+    // ✅ FIX 5: Sửa cp.classEntity.id -> cp.classId cho khớp Entity mới
+    @Query("SELECT COUNT(cp) FROM ClassParticipation cp WHERE cp.classId = :classId AND cp.status IN ('REGISTERED', 'STUDYING')")
+    long countCurrentStudents(@Param("classId") Long classId);
+
+    // ✅ FIX 6: Sửa lại lệnh Delete
+    @Modifying
+    @Query("DELETE FROM ClassParticipation cp WHERE cp.classId = :classId")
+    void deleteByClassId(@Param("classId") Long classId);
+
+    // Helper để tương thích với các Service gọi theo tên cũ ClassEntityId
+    default List<ClassParticipation> findByClassEntityId(Long classId) {
+        return findByClassId(classId);
+    }
 }

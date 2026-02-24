@@ -1,0 +1,156 @@
+<script setup lang="ts">
+import { ref, reactive, watch, computed } from "vue";
+import { ElDialog, ElMessage } from "element-plus";
+import { HelpCircle, Trash2, Plus } from "lucide-vue-next"; 
+import BaseButton from "@/shared/components/base/BaseButton.vue";
+import BaseInput from "@/shared/components/base/BaseInput.vue";
+import BaseSelect from "@/shared/components/base/BaseSelect.vue";
+import BaseSwitch from "@/shared/components/base/BaseSwitch.vue"; 
+import type { FeedbackQuestion } from "../../../services/feedback.service";
+
+interface ExtendedQuestion extends FeedbackQuestion {
+  choiceOptions: string[];
+  options?: string;
+}
+
+const props = defineProps<{
+  modelValue: boolean;
+  editData: FeedbackQuestion | null;
+  nextOrderIndex: number;
+}>();
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', val: boolean): void;
+  (e: 'submit', payload: ExtendedQuestion): void;
+}>();
+
+const isEdit = computed(() => !!props.editData);
+
+const qForm = reactive<ExtendedQuestion>({
+  id: undefined,
+  content: "",
+  questionType: "rating", // [QUAN TRỌNG] Mặc định chữ thường
+  orderIndex: 1,
+  options: "",
+  choiceOptions: ["", ""],
+  isRequired: true,
+  isActive: true
+});
+
+watch(() => props.modelValue, (val) => {
+  if (val) {
+    if (props.editData) {
+      // EDIT MODE
+      Object.assign(qForm, props.editData);
+      
+      qForm.choiceOptions = ["", ""];
+      const editDataWithOptions = props.editData as ExtendedQuestion;
+      
+      // [QUAN TRỌNG] Check chữ thường
+      if (['multiple_choice', 'checkbox'].includes(editDataWithOptions.questionType) && editDataWithOptions.options) {
+        try {
+          const parsed = JSON.parse(editDataWithOptions.options);
+          if (Array.isArray(parsed)) qForm.choiceOptions = parsed;
+        } catch { }
+      }
+    } else {
+      // CREATE MODE
+      Object.assign(qForm, {
+        id: undefined, content: "", 
+        questionType: "rating", // [QUAN TRỌNG] Mặc định chữ thường
+        orderIndex: props.nextOrderIndex, options: "", choiceOptions: ["", ""],
+        isRequired: true, isActive: true
+      });
+    }
+  }
+});
+
+const addOption = () => qForm.choiceOptions.push("");
+const removeOption = (index: number) => qForm.choiceOptions.splice(index, 1);
+const getOptionLabel = (index: number) => String.fromCharCode(65 + index);
+
+const handleSubmit = () => {
+  if (!qForm.content.trim()) return ElMessage.warning("Vui lòng nhập nội dung câu hỏi");
+
+  let finalOptions = null;
+  // [QUAN TRỌNG] Check chữ thường
+  if (['multiple_choice', 'checkbox'].includes(qForm.questionType)) {
+    const validOptions = qForm.choiceOptions.filter(opt => opt.trim() !== "");
+    if (validOptions.length < 2) return ElMessage.warning("Nhập ít nhất 2 lựa chọn");
+    finalOptions = JSON.stringify(validOptions);
+  }
+
+  // Payload sạch
+  const payload: any = {
+    content: qForm.content,
+    questionType: qForm.questionType, // Đã là chữ thường
+    orderIndex: qForm.orderIndex,
+    isRequired: qForm.isRequired,
+    isActive: true,
+    options: finalOptions
+  };
+
+  if (isEdit.value && qForm.id) payload.id = qForm.id;
+
+  emit('submit', payload);
+  emit('update:modelValue', false);
+};
+</script>
+
+<template>
+  <ElDialog 
+    :model-value="modelValue" 
+    @update:model-value="val => emit('update:modelValue', val)"
+    :title="isEdit ? 'Cập nhật câu hỏi' : 'Thêm câu hỏi mới'" 
+    width="600px"
+    class="question-modal"
+  >
+    <div class="py-4 space-y-5">
+      <BaseInput v-model="qForm.content" label="Nội dung câu hỏi" placeholder="VD: Giảng viên truyền đạt có dễ hiểu không?" />
+
+      <div class="grid grid-cols-2 gap-5">
+          <BaseSelect v-model="qForm.questionType" label="Loại câu hỏi">
+            <option value="rating">Đánh giá (1-5 sao)</option>
+            <option value="text">Văn bản (Text)</option>
+            <option value="multiple_choice">Trắc nghiệm (1 đáp án)</option>
+            <option value="checkbox">Hộp kiểm (Nhiều đáp án)</option>
+          </BaseSelect>
+          
+          <BaseInput v-model="qForm.orderIndex" type="number" label="Thứ tự hiển thị" />
+      </div>
+
+      <div v-if="['multiple_choice', 'checkbox'].includes(qForm.questionType)" class="bg-gray-50 p-4 rounded-md border border-gray-200 space-y-3">
+        <div class="flex justify-between items-center">
+          <label class="text-sm font-bold text-gray-700">Danh sách lựa chọn</label>
+          <button @click="addOption" class="text-xs text-blue-600 font-bold hover:underline flex items-center"><Plus class="w-3 h-3 mr-1"/> Thêm dòng</button>
+        </div>
+
+        <div class="space-y-2 max-h-[200px] overflow-y-auto pr-1">
+          <div v-for="(opt, index) in qForm.choiceOptions" :key="index" class="flex items-center gap-3">
+            <div class="w-8 h-8 flex items-center justify-center bg-white border rounded text-xs font-bold text-gray-500">
+              {{ getOptionLabel(index) }}
+            </div>
+            <div class="flex-1">
+              <BaseInput v-model="qForm.choiceOptions[index]" placeholder="Nhập nội dung lựa chọn..." />
+            </div>
+            <button @click="removeOption(index)" class="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"><Trash2 class="w-4 h-4"/></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 pt-2">
+         <BaseSwitch v-model="qForm.isRequired" size="sm" />
+         <span class="text-sm font-medium text-gray-700 cursor-pointer" @click="qForm.isRequired = !qForm.isRequired">
+            Bắt buộc trả lời
+         </span>
+      </div>
+    </div>
+    
+    <template #footer>
+      <div class="flex justify-end gap-3">
+        <BaseButton variant="outline" @click="emit('update:modelValue', false)">Đóng</BaseButton>
+        <BaseButton variant="default" @click="handleSubmit">Lưu câu hỏi</BaseButton>
+      </div>
+    </template>
+  </ElDialog>
+</template>

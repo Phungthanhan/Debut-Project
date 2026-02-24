@@ -1,6 +1,7 @@
 <script setup>
-import { ref, onMounted, computed, reactive } from 'vue';
-import request from '@/shared/services/request';
+import { ref, onMounted, reactive } from 'vue';
+import { storeToRefs } from 'pinia';
+import { useLecturerStore } from '@/modules/lecturer_profiles/store/Lecturer.store';
 
 // Import components
 import Avatar from '@/shared/components/base/BaseAvatar.vue';
@@ -8,51 +9,18 @@ import Badge from '@/shared/components/base/BaseBadge.vue';
 import Button from '@/shared/components/base/BaseButton.vue';
 import Skeleton from '@/shared/components/base/BaseSkeleton.vue';
 
-const profile = ref(null);
-const loading = ref(true);
-const error = ref(null);
+// --- KẾT NỐI STORE ---
+const store = useLecturerStore();
+// Dùng storeToRefs để giữ tính reactive cho state và getters
+const { profile, loading, error, badgeVariant, statusText } = storeToRefs(store);
 
 // --- 1. FETCH DATA ---
-const fetchProfile = async () => {
-    try {
-        loading.value = true;
-        const res = await request.get('/lecturer/profile');
-
-        let rawData = res.data || res;
-        if (rawData.data) rawData = rawData.data;
-        profile.value = rawData;
-
-        // Đảm bảo certificates luôn là mảng
-        if (!Array.isArray(profile.value.certificates)) {
-            profile.value.certificates = [];
-        }
-
-    } catch (err) {
-        console.error("Lỗi:", err);
-        error.value = "Không thể tải hồ sơ.";
-    } finally {
-        loading.value = false;
-    }
-};
-
 onMounted(() => {
-    fetchProfile();
+    store.fetchProfile();
 });
 
-// Logic màu Badge
-const badgeVariant = computed(() => {
-    if (!profile.value?.status) return 'default';
-    const map = { 'ACTIVE': 'success', 'PENDING': 'warning', 'SUSPENDED': 'danger' };
-    return map[profile.value.status.toUpperCase()] || 'default';
-});
-
-const statusText = computed(() => {
-    if (!profile.value?.status) return 'Chưa xác định';
-    const map = { 'ACTIVE': 'Đang hoạt động', 'PENDING': 'Chờ duyệt', 'SUSPENDED': 'Đang tạm khóa' };
-    return map[profile.value.status.toUpperCase()] || profile.value.status;
-});
-
-// --- 2. LOGIC UPDATE & VALIDATE ---
+// --- 2. LOGIC LOCAL FORM (UI STATE) ---
+// Những cái này là trạng thái của UI (Form nhập liệu), không cần thiết bỏ vào Store global
 const showEditModal = ref(false);
 const submitting = ref(false);
 const isUploading = ref(false);
@@ -72,7 +40,7 @@ const openEditModal = () => {
         editForm.address = profile.value.address || '';
         editForm.cvUrl = profile.value.cvUrl || '';
         editForm.avatar = profile.value.avatar || '';
-        // Deep clone certificates
+        // Deep clone certificates để không sửa trực tiếp vào store khi chưa lưu
         editForm.certificates = JSON.parse(JSON.stringify(profile.value.certificates || []));
 
         // Reset lỗi
@@ -104,18 +72,17 @@ const validateForm = () => {
     return isValid;
 };
 
-// Logic Upload File (Chung cho Avatar & CV)
+// Logic Upload (Gọi action từ Store)
 const handleUpload = async (event, type) => {
     const file = event.target.files[0];
     if (!file) return;
 
-    // 1. Validate Size (< 5MB)
+    // Validate phía Client giữ nguyên ở Vue
     if (file.size > 5 * 1024 * 1024) {
         alert("File quá lớn! Dung lượng tối đa là 5MB.");
         return;
     }
 
-    // 2. Validate Loại file (Chặn JSON)
     const fileName = file.name.toLowerCase();
     if (fileName.endsWith('.json') || file.type === 'application/json') {
         alert("Không được phép upload file JSON!");
@@ -128,22 +95,12 @@ const handleUpload = async (event, type) => {
     }
 
     isUploading.value = true;
-    const formData = new FormData();
-    formData.append('file', file);
 
     try {
-        // Gọi API Upload
-        const res = await request.post('/files', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' }
-        });
-
-        // ✅ SỬA LỖI Ở ĐÂY: Dùng Optional Chaining (?.) để tránh crash nếu res.data undefined
-        // Ưu tiên res.url (nếu interceptor trả về body trực tiếp)
-        // Sau đó mới check res.data.url (nếu trả về axios response chuẩn)
-        const uploadedUrl = res?.url || res?.data?.url; 
+        // Gọi Store để upload
+        const uploadedUrl = await store.uploadFile(file);
 
         if (!uploadedUrl) {
-            console.error("Response upload không hợp lệ:", res);
             alert("Lỗi: Server không trả về đường dẫn file.");
             return;
         }
@@ -152,15 +109,14 @@ const handleUpload = async (event, type) => {
             editForm.avatar = uploadedUrl;
         } else {
             editForm.cvUrl = uploadedUrl;
-            errors.cvUrl = ''; // Xóa lỗi nếu có
+            errors.cvUrl = '';
         }
     } catch (e) {
         console.error("Lỗi upload:", e);
         alert("Lỗi upload file. Vui lòng thử lại.");
     } finally {
         isUploading.value = false;
-        // Reset input file để có thể chọn lại file cũ nếu muốn
-        event.target.value = null; 
+        event.target.value = null;
     }
 };
 
@@ -177,7 +133,6 @@ const handleUpdate = async () => {
 
     try {
         submitting.value = true;
-
         const cleanCertificates = editForm.certificates.filter(c => c.name && c.name.trim() !== '');
 
         const payload = {
@@ -189,9 +144,9 @@ const handleUpdate = async () => {
             certificates: cleanCertificates
         };
 
-        await request.put('/lecturer/profile', payload);
+        // Gọi Store Action để update
+        await store.updateProfile(payload);
 
-        await fetchProfile();
         showEditModal.value = false;
         alert("Cập nhật thành công!");
 
@@ -215,7 +170,7 @@ const handleUpdate = async () => {
 
         <div v-else-if="error" class="text-center mt-10 p-6 bg-white rounded shadow">
             <p class="text-red-500 font-medium mb-4">{{ error }}</p>
-            <Button @click="fetchProfile">Thử lại</Button>
+            <Button @click="store.fetchProfile">Thử lại</Button>
         </div>
 
         <div v-else-if="profile"

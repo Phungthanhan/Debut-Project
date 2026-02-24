@@ -1,4 +1,3 @@
-// frontend/src/modules/system_governance/stores/auth.ts
 import { defineStore } from 'pinia';
 import request from '@/shared/services/request';
 

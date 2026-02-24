@@ -38,7 +38,8 @@ public class PromotionController {
         BigDecimal originalPrice = clazz.getPrice() != null ? clazz.getPrice() : BigDecimal.ZERO;
 
         // 🔥 [FIX QUAN TRỌNG] Lấy PackageID từ serviceId (Long) thay vì getService().getId()
-        Long packageId = null;
+        Long packageId = clazz.getServiceId();
+
         if (clazz.getServiceId() != null) {
             // Kiểm tra xem service có tồn tại không (optional, nhưng nên làm để chắc chắn)
             ServiceEntity service = serviceRepository.findById(clazz.getServiceId()).orElse(null);

@@ -1,166 +1,271 @@
 <template>
-  <div class="p-6 max-w-6xl mx-auto">
-    <div class="mb-6">
-      <h1 class="text-2xl font-bold text-gray-900">Cấu hình Hệ thống</h1>
-      <p class="text-gray-500">Quản lý các tham số vận hành và bật/tắt tính năng (Feature Flags).</p>
+  <div class="page-container">
+    <div class="page-header">
+      <h1 class="page-title">Cấu hình Hệ thống</h1>
+      <p class="page-subtitle">Quản lý tham số vận hành và Feature Flags.</p>
     </div>
 
-    <el-tabs type="border-card" class="rounded-lg shadow-sm">
-      
-      <el-tab-pane label="Feature Flags (Tính năng)">
-        <div class="p-4">
-          <el-alert title="Lưu ý: Tắt tính năng có thể ảnh hưởng đến trải nghiệm người dùng." type="warning" show-icon class="mb-4"/>
-          
-          <el-table :data="store.featureFlags" v-loading="loading">
-            <el-table-column prop="featureKey" label="Mã tính năng" width="250">
+    <el-card shadow="never" class="config-card">
+      <el-tabs v-model="activeTab">
+        <el-tab-pane label="Tham số (System Rules)" name="rules">
+          <el-table
+            :data="store.systemRules"
+            style="width: 100%"
+            v-loading="loadingRules"
+          >
+            <el-table-column prop="ruleKey" label="Key" width="250">
               <template #default="{ row }">
-                <el-tag effect="plain" class="font-mono">{{ row.featureKey }}</el-tag>
+                <el-tag type="info" effect="plain" class="font-mono">{{
+                  row.ruleKey
+                }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column prop="description" label="Mô tả" />
-            <el-table-column label="Trạng thái" width="200" align="right">
+            <el-table-column prop="ruleValue" label="Giá trị">
               <template #default="{ row }">
-                <div class="flex items-center justify-end gap-3">
-                  <span class="text-sm" :class="row.isEnabled ? 'text-green-600 font-bold' : 'text-gray-400'">
-                    {{ row.isEnabled ? 'ĐANG BẬT' : 'ĐANG TẮT' }}
-                  </span>
-                  <el-switch
-                    v-model="row.isEnabled"
-                    :loading="togglingKey === row.featureKey"
-                    :before-change="() => handleToggleInterception(row)"
-                  />
-                </div>
+                <strong>{{ row.ruleValue }}</strong>
+              </template>
+            </el-table-column>
+            <el-table-column align="right" width="100">
+              <template #default="{ row }">
+                <el-button
+                  icon="Edit"
+                  circle
+                  size="small"
+                  @click="openEditRule(row)"
+                />
               </template>
             </el-table-column>
           </el-table>
-        </div>
-      </el-tab-pane>
+        </el-tab-pane>
 
-      <el-tab-pane label="Tham số Vận hành">
-        <el-table :data="store.systemRules" stripe>
-          <el-table-column prop="ruleKey" label="Tham số" width="300" />
-          <el-table-column prop="ruleValue" label="Giá trị hiện tại">
-            <template #default="{ row }">
-              <div class="font-mono bg-gray-100 px-2 py-1 rounded w-fit">{{ row.ruleValue }}</div>
-            </template>
-          </el-table-column>
-          <el-table-column align="right" width="100">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="openEditRule(row)">Chỉnh sửa</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-tab-pane>
-    </el-tabs>
+        <el-tab-pane label="Tính năng (Feature Flags)" name="flags">
+          <el-table
+            :data="store.featureFlags"
+            style="width: 100%"
+            v-loading="loadingFlags"
+          >
+            <el-table-column prop="featureKey" label="Key" width="250">
+              <template #default="{ row }">
+                <el-tag type="warning" effect="plain" class="font-mono">{{
+                  row.featureKey
+                }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="description" label="Mô tả" />
+            <el-table-column label="Trạng thái" width="150" align="center">
+              <template #default="{ row }">
+                <el-switch
+                  v-model="row.isEnabled"
+                  inline-prompt
+                  active-text="ON"
+                  inactive-text="OFF"
+                  :loading="togglingFlag === row.featureKey"
+                  :before-change="() => interceptToggle(row)"
+                />
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+      </el-tabs>
+    </el-card>
 
-    <el-dialog v-model="showOtpModal" title="Xác thực Bảo mật" width="400px" center destroy-on-close :show-close="false">
-      <div class="text-center">
-        <div class="mb-4 text-gray-600">
-          Bạn đang thay đổi trạng thái của: <br>
-          <strong class="text-lg text-black">{{ pendingRow?.featureKey }}</strong>
-        </div>
-        <p class="text-sm text-gray-500 mb-4">Vui lòng nhập mã OTP đã được gửi đến email của bạn.</p>
-        
-        <el-input 
-          v-model="otpCode" 
-          placeholder="● ● ● ● ● ●" 
-          class="text-center font-mono text-xl mb-4" 
-          maxlength="6"
-          input-style="text-align: center; letter-spacing: 4px;"
-        />
-        
-        <div class="flex justify-between text-sm mb-4">
-          <span class="text-gray-400">Hết hạn trong: {{ countdown }}s</span>
-          <el-button link type="primary" :disabled="countdown > 0" @click="requestOtp">Gửi lại mã</el-button>
-        </div>
-      </div>
-      <template #footer>
-        <div class="flex gap-2 w-full">
-          <el-button class="flex-1" @click="cancelToggle">Hủy bỏ</el-button>
-          <el-button type="primary" class="flex-1" :loading="verifying" @click="confirmToggle">Xác nhận</el-button>
-        </div>
-      </template>
-    </el-dialog>
-
-    <el-dialog v-model="showRuleModal" title="Cập nhật tham số" width="500px">
+    <el-dialog v-model="showEditModal" title="Cập nhật cấu hình" width="500px">
       <el-form label-position="top">
-        <el-form-item label="Mã tham số">
-          <el-input v-model="editingRule.ruleKey" disabled />
+        <el-form-item label="Mô tả">
+          <el-input v-model="editingRule.description" disabled />
         </el-form-item>
         <el-form-item label="Giá trị mới">
-          <el-input v-model="editingRule.ruleValue" type="textarea" :rows="3" />
+          <el-input v-model="editingRule.ruleValue" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="showRuleModal = false">Hủy</el-button>
-        <el-button type="primary" @click="saveRule">Lưu</el-button>
+        <el-button @click="showEditModal = false">Hủy</el-button>
+        <el-button type="primary" @click="saveRule" :loading="savingRule">
+          Lưu
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="showOtpModal"
+      title="Xác thực bảo mật"
+      width="400px"
+      align-center
+      :close-on-click-modal="false"
+      :close-on-press-escape="false"
+      :show-close="false"
+    >
+      <div style="text-align: center">
+        <p style="margin-bottom: 10px">
+          Bạn đang thay đổi tính năng:
+          <strong>{{ pendingFlag?.featureKey }}</strong>
+        </p>
+        <p style="color: #666; font-size: 13px; margin-bottom: 20px">
+          Mã xác nhận (OTP) đã được gửi đến email của bạn.
+        </p>
+
+        <div
+          style="
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+          "
+        >
+          <el-input
+            v-model="otpCode"
+            placeholder="Nhập 6 số OTP"
+            maxlength="6"
+            style="width: 150px; text-align: center"
+            class="font-mono"
+          />
+          <el-button type="default" @click="sendOtp" :disabled="countdown > 0">
+            {{ countdown > 0 ? `${countdown}s` : "Gửi lại" }}
+          </el-button>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="cancelOtp">Hủy bỏ</el-button>
+        <el-button
+          type="primary"
+          @click="confirmToggleWithOtp"
+          :loading="verifyingOtp"
+        >
+          Xác nhận
+        </el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, reactive } from "vue";
-import { useSystemSettingStore } from '@/modules/system_governance/stores/system-setting.store';
+import { onMounted, ref, reactive } from "vue";
+import { useSuperAdminStore } from '@/modules/system_governance/stores/super-admin.store';
 import { ElMessage } from "element-plus";
+import { Edit } from "@element-plus/icons-vue"; // Import icon để dùng trong template nếu cần
 
-const store = useSystemSettingStore();
-const loading = ref(false);
-const togglingKey = ref("");
+const store = useSuperAdminStore();
+const activeTab = ref("rules");
+const loadingRules = ref(false);
+const loadingFlags = ref(false);
 
-// OTP State
+// State cho Edit Rule
+const showEditModal = ref(false);
+const savingRule = ref(false);
+const editingRule = reactive({ ruleKey: "", ruleValue: "", description: "" });
+
+// State cho OTP & Feature Flags
+const togglingFlag = ref<string | null>(null); // Để hiển thị loading trên switch
 const showOtpModal = ref(false);
-const pendingRow = ref<any>(null);
 const otpCode = ref("");
+const pendingFlag = ref<any>(null); // Lưu dòng (row) đang được thao tác
+const verifyingOtp = ref(false);
 const countdown = ref(0);
-const verifying = ref(false);
-
-// Rule State
-const showRuleModal = ref(false);
-const editingRule = reactive({ ruleKey: "", ruleValue: "" });
 
 onMounted(async () => {
-  loading.value = true;
-  await Promise.all([store.fetchFeatureFlags(), store.fetchSystemRules()]);
-  loading.value = false;
+  loadingRules.value = true;
+  loadingFlags.value = true;
+  await Promise.all([store.fetchSystemRules(), store.fetchFeatureFlags()]);
+  loadingRules.value = false;
+  loadingFlags.value = false;
 });
 
-// FEATURE FLAG LOGIC
-const handleToggleInterception = (row: any) => {
-  pendingRow.value = row;
-  otpCode.value = "";
-  showOtpModal.value = true;
-  requestOtp(); // Gửi OTP ngay khi mở modal
-  return false; // Chặn switch đổi màu ngay lập tức
+// --- LOGIC: EDIT SYSTEM RULES ---
+const openEditRule = (row: any) => {
+  Object.assign(editingRule, row);
+  showEditModal.value = true;
 };
 
-const requestOtp = async () => {
-  await store.requestOtpForAction();
-  startCountdown();
-};
-
-const confirmToggle = async () => {
-  if (otpCode.value.length < 6) return ElMessage.warning("Vui lòng nhập đủ 6 số OTP");
-  
-  verifying.value = true;
+const saveRule = async () => {
+  savingRule.value = true;
   try {
-    const newValue = !pendingRow.value.isEnabled; // Đảo ngược giá trị cũ
-    await store.toggleFeatureFlagWithOtp(pendingRow.value.featureKey, newValue, otpCode.value);
-    
-    // Update UI thủ công sau khi thành công
-    pendingRow.value.isEnabled = newValue;
-    ElMessage.success("Cập nhật thành công!");
-    showOtpModal.value = false;
+    await store.updateSystemRule(editingRule.ruleKey, editingRule.ruleValue);
+    ElMessage.success("Đã cập nhật");
+    showEditModal.value = false;
+    store.fetchSystemRules();
   } catch (e) {
-    // Error handled in store
+    ElMessage.error("Lỗi cập nhật");
   } finally {
-    verifying.value = false;
+    savingRule.value = false;
   }
 };
 
-const cancelToggle = () => {
+// --- LOGIC: OTP & FEATURE FLAGS ---
+
+// 1. Chặn sự kiện Toggle Switch
+const interceptToggle = (row: any) => {
+  pendingFlag.value = row; // Lưu lại row đang thao tác
+  otpCode.value = ""; // Reset input
+  showOtpModal.value = true; // Mở modal
+
+  // Tự động gửi OTP luôn khi mở modal nếu chưa có đếm ngược
+  if (countdown.value <= 0) {
+    sendOtp();
+  }
+
+  return false; // QUAN TRỌNG: Trả về false để switch KHÔNG tự đổi trạng thái trên UI
+};
+
+// 2. Gửi yêu cầu lấy OTP
+const sendOtp = async () => {
+  try {
+    await store.requestOtpForAction();
+    ElMessage.info("Đã gửi mã OTP về email.");
+    startCountdown();
+  } catch (e: any) {
+    console.error(e);
+    ElMessage.error(e.response?.data?.message || "Không thể gửi OTP.");
+  }
+};
+
+// 3. Xác nhận OTP (Đây là phần Confirm bạn cần)
+const confirmToggleWithOtp = async () => {
+  if (!otpCode.value || otpCode.value.length < 6) {
+    ElMessage.warning("Vui lòng nhập đủ 6 số OTP");
+    return;
+  }
+
+  verifyingOtp.value = true;
+  
+  // Hiển thị loading nhỏ trên nút switch ở background (để đẹp UI)
+  if (pendingFlag.value) {
+    togglingFlag.value = pendingFlag.value.featureKey;
+  }
+
+  try {
+    // Logic: Giá trị mới mong muốn là NGƯỢC LẠI với giá trị hiện tại
+    const newValue = !pendingFlag.value.isEnabled;
+
+    // Gọi API kèm OTP
+    await store.toggleFeatureFlagWithOtp(
+      pendingFlag.value.featureKey,
+      newValue,
+      otpCode.value
+    );
+
+    // THÀNH CÔNG:
+    // Cập nhật UI Switch sang trạng thái mới (thủ công vì mình đã chặn ở interceptToggle)
+    pendingFlag.value.isEnabled = newValue;
+    
+    ElMessage.success("Cập nhật thành công!");
+    showOtpModal.value = false; // Đóng modal
+  } catch (e: any) {
+    console.error(e);
+    ElMessage.error(e.response?.data?.message || "Mã OTP không đúng hoặc lỗi hệ thống");
+  } finally {
+    // Dọn dẹp state
+    verifyingOtp.value = false;
+    togglingFlag.value = null;
+    pendingFlag.value = null;
+  }
+};
+
+const cancelOtp = () => {
   showOtpModal.value = false;
-  pendingRow.value = null;
+  pendingFlag.value = null;
+  otpCode.value = "";
+  // Switch sẽ giữ nguyên trạng thái cũ vì interceptToggle đã trả về false
 };
 
 const startCountdown = () => {
@@ -170,17 +275,25 @@ const startCountdown = () => {
     if (countdown.value <= 0) clearInterval(interval);
   }, 1000);
 };
-
-// SYSTEM RULE LOGIC
-const openEditRule = (row: any) => {
-  Object.assign(editingRule, row);
-  showRuleModal.value = true;
-};
-
-const saveRule = async () => {
-  await store.updateSystemRule(editingRule.ruleKey, editingRule.ruleValue);
-  showRuleModal.value = false;
-  store.fetchSystemRules(); // Reload
-  ElMessage.success("Đã cập nhật");
-};
 </script>
+
+<style scoped>
+.page-container {
+  padding: 24px;
+}
+.font-mono {
+  font-family: monospace;
+}
+.page-header {
+  margin-bottom: 24px;
+}
+.page-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: #1e293b;
+}
+.config-card {
+  min-height: 500px;
+}
+</style>

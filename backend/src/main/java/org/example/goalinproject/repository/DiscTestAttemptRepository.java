@@ -56,7 +56,7 @@ public interface DiscTestAttemptRepository extends JpaRepository<DiscTestAttempt
         SELECT basic_result ->> 'dominant' as type
         FROM disc_test_attempts
         WHERE disc_test_id = :discTestId 
-          AND status = 'scored' 
+          AND status = 'SCORED' 
           AND basic_result IS NOT NULL
         GROUP BY basic_result ->> 'dominant'
         ORDER BY COUNT(*) DESC 

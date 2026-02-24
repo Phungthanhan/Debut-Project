@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.lecturer_profiles.dto.request.LecturerUpdateRequest;
-import org.example.goalinproject.lecturer_profiles.dto.response.LecturerProfileResponse;
+import org.example.goalinproject.lecturer_profiles.dto.response.InstructorProfileResponse;
 import org.example.goalinproject.lecturer_profiles.service.LecturerService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -20,7 +20,7 @@ public class LecturerController {
     @GetMapping("/profile")
     public ResponseEntity<?> getProfile() {
         try {
-            LecturerProfileResponse response = lecturerService.getCurrentLecturerProfile();
+            InstructorProfileResponse response = lecturerService.getCurrentLecturerProfile();
             return ResponseEntity.ok(new DataWrapper<>(response));
         } catch (Exception e) {
             e.printStackTrace();
@@ -30,18 +30,13 @@ public class LecturerController {
 
     // 2. API Cập nhật thông tin (PUT)
     @PutMapping("/profile")
-    public ApiResponse<LecturerProfileResponse> updateProfile(@RequestBody LecturerUpdateRequest request) {
-
-        // Bước 1: Gọi Service để update xuống DB
+    public ApiResponse<InstructorProfileResponse> updateProfile(@RequestBody LecturerUpdateRequest request) {
         lecturerService.updateProfile(request);
+        InstructorProfileResponse response = lecturerService.getCurrentLecturerProfile();
 
-        // Bước 2: Gọi lại Service để lấy DTO chuẩn (đã convert Certificates thành List)
-        // Việc này giúp tránh lỗi ByteBuddy (do trả về Entity) và lỗi format JSON
-        LecturerProfileResponse response = lecturerService.getCurrentLecturerProfile();
-
-        return ApiResponse.<LecturerProfileResponse>builder()
+        return ApiResponse.<InstructorProfileResponse>builder()
                 .code(1000)
-                .result(response) // Trả về DTO, không trả về Entity
+                .result(response)
                 .build();
     }
     @Data

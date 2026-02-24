@@ -1,3 +1,3 @@
 package org.example.goalinproject.enrollment.enums;
 
-public enum EClassType { WORKSHOP, CLASS, COACHING_1_1, INTERNAL }
+public enum EClassType { WORKSHOP, PUBLIC_CLASS, COACHING_1_1, INTERNAL }

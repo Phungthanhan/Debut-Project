@@ -5,7 +5,7 @@ import DiscClientService, { type DiscResultDetail } from '../services/disc.servi
 
 export const useDiscResultStore = defineStore('disc-result', () => {
   const result = ref<DiscResultDetail | null>(null);
-  const accessLevel = ref<'basic' | 'full'>('basic');
+  const accessLevel = ref<'BASIC' | 'FULL'>('BASIC');
   const loading = ref(false);
   const downloading = ref(false); // Loading khi tải PDF
 
@@ -120,36 +120,68 @@ export const useDiscResultStore = defineStore('disc-result', () => {
     }
   };
 
+// disc-result.store.ts
+
+// disc-result.store.ts
+
 const processPayment = async (id: number) => {
+    loading.value = true;
     try {
-        const res = await DiscClientService.createMockPurchase(id);
-        return res.code === 1000;
+        console.log("1. Bắt đầu gọi API tạo URL...");
+        const res = await DiscClientService.createVnPayUrl(id);
+        
+        console.log("2. API Response:", res);
+
+        // 🔥 FIX LỖI Ở ĐÂY: Lấy đúng key 'payment_url' từ Backend
+        // Dùng cú pháp này để an toàn: backend trả về cái nào thì lấy cái đó
+        const url = res.result?.payment_url; 
+
+        if (res.code === 1000 && url) {
+            console.log("3. Link thanh toán:", url);
+            
+            // Redirect
+            window.location.href = url;
+            return true;
+        } else {
+            console.warn("4. Validate thất bại!", {
+                code: res?.code,
+                hasResult: !!res?.result,
+                hasUrl: !!url // Check biến url vừa lấy
+            });
+            ElMessage.error(res?.message || 'Không thể tạo đường dẫn thanh toán.');
+            return false;
+        }
     } catch (e) {
-        ElMessage.error('Không thể tạo đơn hàng.');
+        console.error("5. Lỗi Exception:", e);
+        ElMessage.error('Lỗi kết nối đến cổng thanh toán.');
         return false;
+    } finally {
+        loading.value = false;
     }
 };
 
-  // 5. [NEW] Check trạng thái (Dùng cho Polling bên UI)
-const checkPaymentStatus = async (id: number) => {
+  // 5. [MỚI] Verify giao dịch (Dùng ở trang PaymentResultPage)
+  const verifyPayment = async (queryString: string) => {
+    loading.value = true;
     try {
-        const res = await DiscClientService.checkPaymentStatus(id);
-        // API trả về: { status: 'paid' | 'pending', isPaid: true/false }
-        return res.result?.status === 'paid' || res.result?.status === 'SUCCESS'; 
+      const res = await DiscClientService.verifyVnPayReturn(queryString);
+      return res.code === 1000; // Trả về true nếu verify thành công
     } catch (e) {
-        return false;
+      return false;
+    } finally {
+      loading.value = false;
     }
-};
+  };
 
   return {
     result,
     accessLevel,
     loading,
     downloading,
-    checkPaymentStatus,
+    processPayment,
+    verifyPayment,
     loadResult,
     downloadPdf,
-    sendEmail,
-    processPayment
+    sendEmail
   };
 });

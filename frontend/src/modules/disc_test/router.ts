@@ -74,7 +74,17 @@ const discTestRoutes: RouteRecordRaw[] = [
                     title: 'Cổng nội bộ',
                     requiresAuth: true // Bắt buộc phải login mới vào được
                 }
-            }
+            },
+            {
+                // 🔥 Route MỚI để đón VNPAY
+                path: 'payment-result',
+                name: 'DiscPaymentResult',
+                component: () => import('./pages/DiscPaymentResultPage.vue'),
+                meta: {
+                    title: 'Kết quả thanh toán',
+                    requiresAuth: false // Không bắt buộc auth để tránh lỗi redirect
+                }
+            },
         ]
     },
 

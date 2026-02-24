@@ -1,0 +1,435 @@
+<script setup lang="ts">
+import { ref, reactive, onMounted, computed } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { Save, UploadCloud, Users, Calendar, Link as IconLink, Download, ArrowLeft, Ban, Lock, Clock, Video, Wand2 } from 'lucide-vue-next'; // 🛠️ Thêm Wand2 icon
+import axios from 'axios';
+
+// 👇 IMPORT STORE
+import { useWorkshopStore, type WorkshopRules } from '@/modules/workshop_management/stores/workshop.store';
+import { storeToRefs } from 'pinia';
+
+const route = useRoute();
+const router = useRouter();
+const workshopId = Number(route.params.id);
+
+const store = useWorkshopStore();
+const { currentWorkshop: workshop, loading } = storeToRefs(store);
+
+// 🛠️ HÀM TÍNH TOÁN LOGIC LOCAL TIME ĐỂ LƯU
+const calculateEndString = (startStr: string, durationHours: number) => {
+    if (!startStr) return null;
+    const date = new Date(startStr.replace('T', ' '));
+    if (isNaN(date.getTime())) return null;
+    const endDate = new Date(date.getTime() + (durationHours * 60 * 60 * 1000));
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${endDate.getFullYear()}-${pad(endDate.getMonth() + 1)}-${pad(endDate.getDate())}T${pad(endDate.getHours())}:${pad(endDate.getMinutes())}:${pad(endDate.getSeconds())}`;
+};
+
+// Form Model (Local)
+const infoForm = reactive({
+    startDate: '', // Chuỗi YYYY-MM-DDTHH:mm:ss
+    duration: 2,
+    price: 0,
+    meetingUrl: ''
+});
+
+const rulesForm = reactive<WorkshopRules>({
+    zaloGroupLink: '',
+    maxParticipants: 50,
+    targetStudentGrades: [],
+    conversionCtaLink: ''
+});
+
+const gradeOptions = [10, 11, 12];
+
+// --- STATES CHO GOOGLE MEET ---
+const isConnecting = ref(false);
+const isGeneratingMeet = ref(false);
+
+// --- COMPUTED STATUS ---
+const isEditable = computed(() => workshop.value?.status?.toUpperCase() === 'DRAFT');
+
+const isInstructorConfirmed = computed(() => {
+    if (!workshop.value) return false;
+    return !!workshop.value.confirmedBy || !!workshop.value.workshopProposal?.confirmedBy;
+});
+
+const canPublish = computed(() => !!infoForm.startDate && infoForm.duration > 0 && infoForm.price !== null && isInstructorConfirmed.value);
+
+const handleDateChange = (val: any) => {
+    infoForm.startDate = val || '';
+};
+
+// Hiển thị giờ kết thúc dự kiến
+const calculatedEndTimeDisplay = computed(() => {
+    const endStr = calculateEndString(infoForm.startDate, infoForm.duration);
+    if (!endStr) return '...';
+    return new Date(endStr.replace('T', ' ')).toLocaleString('vi-VN');
+});
+
+// 🛠️ HÀM VALIDATE NGÀY
+const disabledPastDates = (time: Date) => {
+    return time.getTime() < new Date().setHours(0, 0, 0, 0);
+};
+
+// 🛠️ HÀM VALIDATE GIỜ/PHÚT
+const disabledPastTime = (selectedDate: Date) => {
+    const now = new Date();
+    if (selectedDate.getDate() !== now.getDate() || selectedDate.getMonth() !== now.getMonth()) {
+        return { disabledHours: () => [], disabledMinutes: () => [], disabledSeconds: () => [] };
+    }
+    const currentHour = now.getHours();
+    const currentMinute = now.getMinutes();
+    return {
+        disabledHours: () => Array.from({ length: currentHour }, (_, i) => i),
+        disabledMinutes: (hour: number) => hour === currentHour ? Array.from({ length: currentMinute }, (_, i) => i) : [],
+        disabledSeconds: () => []
+    };
+};
+
+// --- LOGIC TẠO GOOGLE MEET ---
+const handleConnectGoogle = async () => {
+    isConnecting.value = true;
+
+    const receiveMessage = async (event: MessageEvent) => {
+        if (event.data === 'GOOGLE_CONNECT_SUCCESS') {
+            ElMessage.success("Đã kết nối Google Calendar thành công!");
+            isConnecting.value = false;
+            window.removeEventListener("message", receiveMessage);
+            await generateRealMeetLink(); // Tự động tạo link sau khi kết nối xong
+        }
+    };
+    window.addEventListener("message", receiveMessage);
+
+    try {
+        // 🛠️ FIX CÁCH GỌI API: Tự lấy token và gắn vào Header
+        const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+        const BACKEND_URL = "http://localhost:8080/api/v1";
+
+        const res = await axios.get(`${BACKEND_URL}/google/connect`, {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+
+        // Tùy cấu trúc ApiResponse của bạn, thường là res.data.result
+        const authUrl = res.data?.result || res.data;
+
+        if (authUrl) {
+            const width = 550, height = 600, left = (window.screen.width / 2) - (width / 2), top = (window.screen.height / 2) - (height / 2);
+            window.open(authUrl, 'GoogleLogin', `width=${width},height=${height},top=${top},left=${left},scrollbars=yes`);
+        } else {
+            throw new Error("Không nhận được đường dẫn xác thực từ Server");
+        }
+    } catch (e: any) {
+        ElMessage.error(e.response?.data?.message || "Lỗi lấy link kết nối Google");
+        window.removeEventListener("message", receiveMessage);
+        isConnecting.value = false;
+    }
+};
+
+const generateRealMeetLink = async () => {
+    isGeneratingMeet.value = true;
+    try {
+        // 🛠️ FIX CÁCH GỌI API: Tự lấy token và gắn vào Header
+        const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+        const BACKEND_URL = "http://localhost:8080/api/v1";
+
+        const res = await axios.post(`${BACKEND_URL}/integrations/generate-meet`, {}, {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+
+        const meetLink = res.data?.result || res.data;
+
+        if (meetLink) {
+            infoForm.meetingUrl = meetLink; // Gán link vào ô input của Workshop
+            ElMessage.success("Đã tạo phòng Google Meet thành công!");
+        } else {
+            ElMessage.error(res.data?.message || "Không lấy được link.");
+        }
+    } catch (e: any) {
+        const msg = e.response?.data?.message || e.message || "";
+        if (msg.includes("chưa kết nối") || msg.includes("Token")) {
+            ElMessage.warning("Tài khoản của bạn chưa kết nối Google Calendar. Vui lòng bấm 'Kết nối Google' trước!");
+        } else {
+            ElMessage.error("Lỗi tạo Meet: " + msg);
+        }
+    } finally {
+        isGeneratingMeet.value = false;
+    }
+};
+
+
+// --- ACTIONS ---
+const fetchDetail = async () => {
+    if (!workshopId || isNaN(workshopId)) return ElMessage.error("Đường dẫn không hợp lệ");
+    await store.fetchWorkshopDetail(workshopId);
+
+    if (workshop.value) {
+        infoForm.startDate = (workshop.value.startDate && workshop.value.startDate.split('.')[0]) || '';
+        infoForm.price = workshop.value.price || 0;
+        infoForm.meetingUrl = workshop.value.meetingUrl || '';
+
+        if (workshop.value.startDate && workshop.value.endDate) {
+            const s = new Date(workshop.value.startDate.replace('T', ' ')).getTime();
+            const e = new Date(workshop.value.endDate.replace('T', ' ')).getTime();
+            if (!isNaN(s) && !isNaN(e)) {
+                const diffHours = (e - s) / 3600000;
+                infoForm.duration = Math.round(diffHours * 10) / 10;
+            }
+        }
+
+        if (workshop.value.workshopRules) {
+            rulesForm.zaloGroupLink = workshop.value.workshopRules.zaloGroupLink || '';
+            rulesForm.maxParticipants = workshop.value.workshopRules.maxParticipants || 50;
+            rulesForm.targetStudentGrades = workshop.value.workshopRules.targetStudentGrades || [];
+            rulesForm.conversionCtaLink = workshop.value.workshopRules.conversionCtaLink || '';
+        }
+    }
+};
+
+const handleBack = () => router.back();
+
+const saveInfo = async () => {
+    if (!infoForm.startDate) return ElMessage.warning("Vui lòng chọn ngày bắt đầu");
+
+    const endStr = calculateEndString(infoForm.startDate, infoForm.duration);
+
+    const success = await store.updateWorkshopInfo(workshopId, {
+        startDate: infoForm.startDate,
+        endDate: endStr,
+        price: infoForm.price,
+        meetingUrl: infoForm.meetingUrl
+    });
+    if (success) {
+        ElMessage.success("Lưu cấu hình thời gian và giá thành công!");
+        fetchDetail();
+    }
+};
+
+const saveRules = async () => {
+    const success = await store.updateRules(workshopId, rulesForm);
+    if (success) {
+        ElMessage.success("Lưu cấu hình quy tắc thành công!");
+        fetchDetail();
+    }
+};
+
+const handlePublish = async () => {
+    if (!isInstructorConfirmed.value) return ElMessage.warning("Giảng viên chưa xác nhận lịch dạy, không thể mở đăng ký!");
+    if (!canPublish.value) return ElMessage.warning("Vui lòng đảm bảo thông tin Lớp học đầy đủ trước khi Mở đăng ký!");
+
+    try {
+        await ElMessageBox.confirm(
+            'Sau khi mở đăng ký, bạn sẽ KHÔNG THỂ CHỈNH SỬA thông tin Workshop nữa. Bạn có chắc chắn?',
+            'Xác nhận Mở Đăng Ký',
+            { confirmButtonText: 'Mở ngay (Khóa chỉnh sửa)', cancelButtonText: 'Hủy', type: 'warning' }
+        );
+        await store.publishWorkshop(workshopId);
+        ElMessage.success("Đã mở đăng ký Workshop thành công!");
+        fetchDetail();
+    } catch { }
+};
+
+const handleCancel = async () => {
+    try {
+        const { value } = await ElMessageBox.prompt('Vui lòng nhập lý do hủy Workshop này', 'Xác nhận Hủy', {
+            confirmButtonText: 'Xác nhận Hủy',
+            cancelButtonText: 'Quay lại',
+            inputType: 'textarea',
+            inputPlaceholder: 'Nhập lý do chi tiết...',
+            inputPattern: /\S+/,
+            inputErrorMessage: 'Lý do không được để trống'
+        });
+
+        const success = await store.cancelWorkshop(workshopId, value);
+        if (success) {
+            router.push({ name: 'admin-workshop-proposals' });
+        }
+    } catch (e) { }
+};
+
+const handleExport = () => {
+    store.exportRegistrations(workshopId);
+};
+
+onMounted(fetchDetail);
+</script>
+
+<template>
+    <div class="p-6 bg-gray-50 min-h-screen" v-loading="loading">
+        <div class="flex justify-between items-start mb-6" v-if="workshop">
+
+            <div class="flex items-center gap-4">
+                <button @click="handleBack"
+                    class="p-2 rounded-full hover:bg-white hover:shadow transition text-gray-600">
+                    <ArrowLeft class="w-6 h-6" />
+                </button>
+
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                        {{ workshop.title }}
+                        <Lock v-if="!isEditable" class="w-5 h-5 text-gray-400" />
+                    </h1>
+                    <div class="flex gap-3 mt-2 items-center">
+                        <el-tag
+                            :type="workshop.status === 'open' ? 'success' : (workshop.status === 'cancelled' ? 'danger' : 'info')"
+                            effect="dark">
+                            {{ workshop.status?.toUpperCase() }}
+                        </el-tag>
+                        <span class="text-gray-500 text-sm">ID: #{{ workshop.id }}</span>
+
+                        <template v-if="isEditable">
+                            <el-tag v-if="isInstructorConfirmed" type="success" size="small" plain>✅ GV Đã Xác
+                                Nhận</el-tag>
+                            <el-tag v-else type="warning" size="small" plain>⏳ Chờ GV Xác Nhận</el-tag>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-3">
+                <button @click="handleExport"
+                    class="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded hover:bg-gray-50 transition">
+                    <Download class="w-4 h-4" /> Xuất DS
+                </button>
+
+                <button v-if="workshop.status !== 'cancelled'" @click="handleCancel"
+                    class="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded hover:bg-red-100 transition font-medium">
+                    <Ban class="w-4 h-4" /> Hủy Workshop
+                </button>
+
+                <button v-if="isEditable" @click="handlePublish" :disabled="!canPublish" :class="[
+                    'flex items-center gap-2 px-6 py-2 rounded text-white font-bold shadow-lg transition',
+                    canPublish ? 'bg-green-600 hover:bg-green-700 shadow-green-200 cursor-pointer' : 'bg-gray-400 cursor-not-allowed shadow-none opacity-70'
+                ]"
+                    :title="!isInstructorConfirmed ? 'Giảng viên chưa xác nhận lịch, không thể mở đăng ký' : (!infoForm.startDate ? 'Vui lòng xếp lịch trước' : '')">
+                    <UploadCloud class="w-4 h-4" /> MỞ ĐĂNG KÝ
+                </button>
+            </div>
+        </div>
+
+        <div v-if="!isEditable && workshop" class="mb-6 p-4 rounded-lg flex items-center gap-3 border"
+            :class="workshop.status === 'cancelled' ? 'bg-red-50 border-red-100 text-red-700' : 'bg-blue-50 border-blue-100 text-blue-700'">
+            <Lock class="w-5 h-5" />
+            <span class="font-medium">
+                Workshop đang ở trạng thái <b>{{ workshop.status?.toUpperCase() }}</b>. Thông tin đã bị khóa và không
+                thể chỉnh sửa.
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" v-if="workshop">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 relative overflow-hidden">
+                <h3 class="font-bold text-lg mb-4 flex items-center gap-2 text-blue-600">
+                    <Calendar class="w-5 h-5" /> Thông Tin Lịch Học & Học Phí
+                </h3>
+
+                <div class="space-y-5">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Ngày giờ bắt đầu *</label>
+                            <el-date-picker :model-value="infoForm.startDate" @update:model-value="handleDateChange"
+                                type="datetime" class="!w-full" size="large" format="DD/MM/YYYY HH:mm"
+                                value-format="YYYY-MM-DDTHH:mm:ss" :disabled="!isEditable"
+                                :disabled-date="disabledPastDates" :disabled-time="disabledPastTime" :editable="false"
+                                placeholder="VD: 20/02/2026 15:00" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Thời lượng (Tiếng) *</label>
+                            <el-input-number v-model="infoForm.duration" :min="0.5" :step="0.5" class="!w-full"
+                                size="large" :disabled="!isEditable" controls-position="right" />
+                        </div>
+                    </div>
+
+                    <div v-if="infoForm.startDate"
+                        class="bg-blue-50 p-3 rounded-lg border border-blue-100 flex items-center gap-3 text-sm text-blue-800">
+                        <Clock class="w-4 h-4" />
+                        <div>
+                            <span class="font-bold">Kết thúc dự kiến:</span>
+                            {{ calculatedEndTimeDisplay }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="block text-sm font-medium text-gray-700">Link Google Meet / Zoom</label>
+                            <div v-if="isEditable" class="flex gap-2">
+                                <button @click="handleConnectGoogle" :disabled="isConnecting"
+                                    class="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium transition disabled:opacity-50">
+                                    <IconLink class="w-3 h-3" /> Kết nối Google
+                                </button>
+                                <button @click="generateRealMeetLink" :disabled="isGeneratingMeet"
+                                    class="text-xs text-emerald-600 hover:text-emerald-800 flex items-center gap-1 font-medium transition disabled:opacity-50">
+                                    <Wand2 class="w-3 h-3" /> {{ isGeneratingMeet ? 'Đang tạo...' : 'Tạo tự động' }}
+                                </button>
+                            </div>
+                        </div>
+                        <el-input v-model="infoForm.meetingUrl" size="large" :disabled="!isEditable"
+                            placeholder="Nhập thủ công hoặc tạo tự động...">
+                            <template #prefix><Video class="w-4 h-4 text-gray-500" /></template>
+                        </el-input>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Giá vé tham dự (VNĐ)</label>
+                        <el-input-number v-model="infoForm.price" :min="0" :step="50000" class="!w-full" size="large"
+                            :disabled="!isEditable" />
+                    </div>
+
+                    <button v-if="isEditable" @click="saveInfo"
+                        class="mt-2 w-full py-2 bg-blue-50 text-blue-600 font-bold rounded hover:bg-blue-100 transition flex justify-center gap-2">
+                        <Save class="w-4 h-4" /> Lưu Cấu Hình Lịch & Giá
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 relative overflow-hidden">
+                <div v-if="!isEditable" class="absolute inset-0 bg-gray-50/30 z-10 pointer-events-none"></div>
+
+                <h3 class="font-bold text-lg mb-4 flex items-center gap-2 text-purple-600">
+                    <Users class="w-5 h-5" /> Cấu Hình Phễu (Rules)
+                </h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Link nhóm Zalo (Giữ chân)</label>
+                        <el-input v-model="rulesForm.zaloGroupLink" placeholder="https://zalo.me/g/..." size="large"
+                            :disabled="!isEditable">
+                            <template #prefix>
+                                <IconLink class="w-4 h-4" />
+                            </template>
+                        </el-input>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Max Participants</label>
+                            <el-input-number v-model="rulesForm.maxParticipants" :min="1" class="!w-full" size="large"
+                                :disabled="!isEditable" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Khối lớp mục tiêu</label>
+                            <el-select v-model="rulesForm.targetStudentGrades" multiple placeholder="Chọn khối"
+                                size="large" class="!w-full" :disabled="!isEditable">
+                                <el-option v-for="g in gradeOptions" :key="g" :label="'Lớp ' + g" :value="g" />
+                            </el-select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Link chuyển đổi (CTA)</label>
+                        <el-input v-model="rulesForm.conversionCtaLink" placeholder="Link bán hàng cuối phễu..."
+                            size="large" :disabled="!isEditable" />
+                    </div>
+
+                    <button v-if="isEditable" @click="saveRules"
+                        class="mt-2 w-full py-2 bg-purple-50 text-purple-600 font-bold rounded hover:bg-purple-100 transition flex justify-center gap-2">
+                        <Save class="w-4 h-4" /> Lưu Quy Tắc
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>

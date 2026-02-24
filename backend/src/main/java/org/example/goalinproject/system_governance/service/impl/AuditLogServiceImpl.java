@@ -97,9 +97,6 @@ public class AuditLogServiceImpl implements AuditLogService {
         if (search != null && search.trim().isEmpty()) search = null;
         if (action != null && action.trim().isEmpty()) action = null;
 
-        // 🔥 FIX LỖI 42703: Bỏ Sort.by(...) đi.
-        // Vì trong Repository (SQL) ta đã hardcode "ORDER BY a.created_at DESC" rồi.
-        // Nếu để Sort ở đây, nó sẽ chèn thêm "ORDER BY ... createdAt" -> Gây lỗi sai tên cột.
         Pageable pageable = PageRequest.of(page - 1, limit);
 
         LocalDateTime fromDateTime = (fromDate != null) ? fromDate.atStartOfDay() : null;

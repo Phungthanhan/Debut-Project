@@ -17,7 +17,7 @@ public interface DiscQuestionRepository extends JpaRepository<DiscQuestion, Long
     @Query("SELECT DISTINCT q FROM DiscQuestion q " +
             "LEFT JOIN FETCH q.options " +
             "WHERE q.discTest.id = :testId " +
-            "AND q.status = 'active' " +
+            "AND q.status = 'ACTIVE' " +
             "ORDER BY q.orderIndex ASC")
     List<DiscQuestion> findAllByTestIdAndActive(@Param("testId") Long testId);
 }

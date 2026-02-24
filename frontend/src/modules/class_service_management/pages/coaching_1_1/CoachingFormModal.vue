@@ -1,0 +1,149 @@
+<script setup lang="ts">
+import { ref, reactive, watch, onMounted, computed } from 'vue';
+import { ElDialog, ElMessage, ElSelect, ElOption } from 'element-plus';
+import { Edit, Plus, User, GraduationCap, FileText, AlignLeft } from "lucide-vue-next";
+import BaseButton from "@/shared/components/base/BaseButton.vue";
+import BaseInput from "@/shared/components/base/BaseInput.vue";
+import BaseTextarea from "@/shared/components/base/BaseTextarea.vue";
+import { UserService, type UserShortInfo } from "@/modules/user/services/user.service";
+import { useCoachingStore, type CoachingSession, CoachingStatus } from "@/modules/class_service_management/stores/coaching.store";
+
+const store = useCoachingStore();
+const props = defineProps<{ modelValue: boolean; sessionData?: CoachingSession; }>();
+const emit = defineEmits<{ (e: 'update:modelValue', val: boolean): void; (e: 'success'): void; }>();
+
+const students = ref<UserShortInfo[]>([]);
+const instructors = ref<UserShortInfo[]>([]);
+const isEdit = ref(false);
+const loading = ref(false);
+
+const form = reactive<CoachingSession>({
+  id: undefined, title: "", description: "", studentId: undefined as any, instructorId: undefined as any, status: CoachingStatus.DRAFT
+});
+
+onMounted(async () => {
+  try {
+    const [resS, resI] = await Promise.all([UserService.getByRole('STUDENT') as any, UserService.getByRole('INSTRUCTOR') as any]);
+    students.value = (resS.result && Array.isArray(resS.result.content)) ? resS.result.content : (resS.result || []);
+    instructors.value = (resI.result && Array.isArray(resI.result.content)) ? resI.result.content : (resI.result || []);
+  } catch { }
+});
+
+watch(() => props.modelValue, (val) => {
+  if (val) {
+    if (props.sessionData) { isEdit.value = true; Object.assign(form, props.sessionData); }
+    else { isEdit.value = false; Object.assign(form, { id: undefined, title: "", description: "", studentId: undefined, instructorId: undefined, status: CoachingStatus.DRAFT }); }
+  }
+});
+
+const handleClose = () => { if (!loading.value) emit('update:modelValue', false); };
+
+// 👇 2. Refactor Submit dùng Store Actions
+const handleSubmit = async () => {
+  if (!form.studentId || !form.instructorId) return ElMessage.warning("Vui lòng chọn Học viên và Giảng viên");
+
+  loading.value = true;
+  let success = false;
+
+  try {
+    if (isEdit.value && form.id) {
+      success = await store.updateSession(form.id, form);
+    } else {
+      success = await store.createSession(form);
+    }
+
+    if (success) {
+      emit('success');
+      handleClose();
+    }
+  } finally {
+    loading.value = false;
+  }
+};
+
+const dialogTitle = computed(() => isEdit.value ? 'Cập nhật thông tin' : 'Tạo phiên Coaching mới');
+</script>
+
+<template>
+  <ElDialog :model-value="modelValue" @update:model-value="handleClose" width="600px" append-to-body
+    :close-on-click-modal="false" class="coaching-form-modal">
+    <template #header>
+      <div class="flex items-center gap-2.5 text-lg font-bold text-gray-800">
+        <div class="p-2 rounded-lg" :class="isEdit ? 'bg-blue-100 text-blue-600' : 'bg-emerald-100 text-emerald-600'">
+          <Edit v-if="isEdit" class="w-5 h-5" />
+          <Plus v-else class="w-5 h-5" />
+        </div>
+        <span>{{ dialogTitle }}</span>
+      </div>
+    </template>
+
+    <div class="py-2 space-y-6" v-loading="loading">
+
+      <div class="space-y-1.5">
+        <label class="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+          <FileText class="w-4 h-4 text-gray-400" /> Tiêu đề phiên <span class="text-red-500">*</span>
+        </label>
+        <BaseInput v-model="form.title" placeholder="VD: Coaching Java Spring Boot - Buổi 1" class="!h-11" />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 p-4 bg-gray-50 rounded-xl border border-gray-100">
+        <div class="flex flex-col gap-2">
+          <label class="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+            <User class="w-4 h-4 text-blue-500" /> Học viên <span class="text-red-500">*</span>
+          </label>
+          <ElSelect v-model="form.studentId" placeholder="Chọn học viên..." filterable class="w-full" size="large">
+            <ElOption v-for="item in students" :key="item.id" :label="`${item.fullName || item.email} (ID:${item.id})`"
+              :value="item.id" />
+          </ElSelect>
+        </div>
+        <div class="flex flex-col gap-2">
+          <label class="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+            <GraduationCap class="w-4 h-4 text-indigo-500" /> Giảng viên <span class="text-red-500">*</span>
+          </label>
+          <ElSelect v-model="form.instructorId" placeholder="Chọn giảng viên..." filterable class="w-full" size="large">
+            <ElOption v-for="item in instructors" :key="item.id"
+              :label="`${item.fullName || item.email} (ID:${item.id})`" :value="item.id" />
+          </ElSelect>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+          <AlignLeft class="w-4 h-4 text-gray-400" /> Ghi chú / Mô tả
+        </label>
+        <BaseTextarea v-model="form.description" :rows="4"
+          placeholder="Nhập nội dung chi tiết hoặc yêu cầu đặc biệt..." />
+      </div>
+
+    </div>
+
+    <template #footer>
+      <div class="flex justify-end gap-3 pt-2">
+        <BaseButton variant="outline" @click="handleClose" :disabled="loading" class="!px-6">Hủy bỏ</BaseButton>
+        <BaseButton variant="default" @click="handleSubmit" :loading="loading"
+          class="!px-6 !bg-blue-600 hover:!bg-blue-700 !text-white shadow-md shadow-blue-200">
+          {{ isEdit ? 'Lưu thay đổi' : 'Tạo mới' }}
+        </BaseButton>
+      </div>
+    </template>
+  </ElDialog>
+</template>
+
+<style scoped>
+:deep(.coaching-form-modal) {
+  @apply rounded-2xl overflow-hidden;
+}
+
+:deep(.el-dialog__header) {
+  @apply py-5 px-6 border-b border-gray-100 bg-white;
+  margin-right: 0 !important;
+}
+
+:deep(.el-dialog__body) {
+  @apply p-6 bg-white;
+}
+
+:deep(.el-dialog__footer) {
+  @apply py-4 px-6 border-t border-gray-100 bg-gray-50/50;
+}
+</style>
