@@ -1,3 +1,4 @@
+//frontend/src/modules/class_service_management/router.ts
 import type { RouteRecordRaw } from "vue-router";
 
 const routes: RouteRecordRaw[] = [

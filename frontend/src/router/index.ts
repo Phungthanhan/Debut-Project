@@ -37,40 +37,56 @@ import {
 } from "@/modules/referral/router";
 
 // 3. DEFINE ROUTES
+const instructorRoutes: RouteRecordRaw = {
+  path: "/instructor",
+  component: () => import("@/layouts/InstructorLayout.vue"),
+  meta: { requiresAuth: true, roles: ["INSTRUCTOR", "SUPER_ADMIN"] },
+  children: [
+    {
+      path: "dashboard",
+      name: "InstructorDashboard",
+      component: () => import("@/modules/dashboard/pages/StaffDashboard.vue"),
+      meta: { title: "Tổng quan Giảng viên" }
+    },
+    {
+      path: "schedule",
+      name: "InstructorSchedule",
+      component: () => import("@/modules/class_preparation/pages/TeachingSchedulePage.vue"),
+      meta: { title: "Lịch giảng dạy" }
+    },
+    {
+      path: "classes",
+      component: () => import("@/modules/class_service_management/pages/ClassList.vue"),
+      meta: { title: "Lớp học phụ trách" }
+    },
+    {
+      path: "coaching",
+      component: () => import("@/modules/class_service_management/pages/coaching_1_1/CoachingList.vue"),
+      meta: { title: "Phiên Coaching 1:1" }
+    },
+    {
+      path: "feedbacks",
+      component: () => import("@/modules/class_service_management/pages/feedback/check_feedback/ClassFeedbackList.vue"),
+      meta: { title: "Đánh giá từ học viên" }
+    }
+  ]
+};
+
 const routes: RouteRecordRaw[] = [
-  // --- A. Nhóm Auth (Login/Register - Layout riêng) ---
   ...authRoutes,
-
-  // --- B. Nhóm Client Disc Test (Layout Client/Focus riêng) ---
-  // [QUAN TRỌNG] Đặt ở đây để nó dùng Layout riêng, không dính Sidebar Admin
   ...discTestRoutes,
-
-  // --- C. Nhóm Admin/Main (Dùng MainLayout có Sidebar) ---
+  
+  // Nhóm Admin
   {
     path: "/",
     component: MainLayout,
     meta: { requiresAuth: true },
     children: [
-      {
-        path: "",
-        name: "dashboard",
-        component: () => import("@/modules/DashboardView.vue"),
-        meta: { title: "Tổng quan" },
-      },
-      {
-        path: "admin",
-        children: [...classServiceRoutes],
-      },
-
-      // Module User
+      { path: "", name: "dashboard", component: () => import("@/modules/DashboardView.vue"), meta: { title: "Tổng quan" } },
+      { path: "admin", children: [...classServiceRoutes] },
       ...userRoutes,
-
-      // Module Quản lý DISC (Admin)
       ...discManagerRoutes,
-
-      // [MỚI] Module Vận hành (Operator)
       ...operatingRoutes,
-
       ...classPrepRoutes,
       ...lecturerRoutes,
       ...adminRoutes,
@@ -81,6 +97,7 @@ const routes: RouteRecordRaw[] = [
       ...financeRoutes,
     ],
   },
+  instructorRoutes,
   {
     path: "/invite/accept",
     name: "invite-accept",
@@ -124,6 +141,7 @@ const routes: RouteRecordRaw[] = [
     ],
   },
 ];
+
 
 // 4. SETUP ROUTER
 const router = createRouter({

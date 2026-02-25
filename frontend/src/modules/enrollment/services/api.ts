@@ -64,8 +64,6 @@ export const EnrollmentAPI = {
     return request.get<ApiResponse<ClassDetail>>(`/classes/${classId}`);
   },
   verifyPayment: async (queryParams: any) => {
-    // ÉP BUỘC DÙNG GET & PARAMS: Điều này sẽ biến queryParams thành dạng
-    // /api/v1/enrollment/payment-callback?vnp_Amount=50000&vnp_ResponseCode=00...
     return await request.get('/enrollment/vnpay-return', {
       params: queryParams
     });
