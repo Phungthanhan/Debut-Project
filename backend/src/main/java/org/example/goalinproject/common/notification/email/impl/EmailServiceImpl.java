@@ -221,7 +221,7 @@ public class EmailServiceImpl implements EmailService {
     // ==========================================
     @Override
     @Async
-    public void sendSubstituteInvite(String toEmail, String instructorName, String classTitle, Double bonusRate, LocalDateTime startTime) {
+    public void sendSubstituteInvite(String toEmail, String instructorName, String classTitle, LocalDateTime startTime) {
         String subject = "🔥 [GẤP] Lời mời dạy thay lớp: " + classTitle;
 
         // Format thời gian (VD: 14:30 12/02/2026)
@@ -235,10 +235,9 @@ public class EmailServiceImpl implements EmailService {
                 
                 <div style="background-color: #fff3cd; color: #856404; padding: 15px; border-radius: 6px; border: 1px solid #ffeeba; margin: 15px 0;">
                     <p style="margin: 5px 0;">⏰ <strong>Thời gian:</strong> %s</p>
-                    <p style="margin: 5px 0;">💰 <strong>Hệ số lương (Bonus):</strong> x%.1f</p>
                 </div>
                 
-                <p>Đây là cơ hội nhận lớp với mức thù lao hấp dẫn. Vui lòng đăng nhập vào hệ thống và bấm "Nhận ngay" trước khi người khác nhận mất!</p>
+                <p>Vui lòng đăng nhập vào hệ thống và bấm "Nhận ngay" trước khi người khác nhận mất!</p>
                 
                 <div style="text-align: center; margin-top: 20px;">
                     <a href="%s/admin/classes" target="_blank" style="background-color: #d9534f; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
@@ -252,7 +251,6 @@ public class EmailServiceImpl implements EmailService {
                 instructorName != null ? instructorName : "Giảng viên",
                 classTitle,
                 timeStr,
-                bonusRate,
                 frontendUrl
         );
 

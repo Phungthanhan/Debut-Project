@@ -10,5 +10,5 @@ public interface EmailService {
     void sendNewAdminPassword(String toEmail, String rawPassword);
     void sendClassPendingAlert(String toEmail, String operatorName, String classTitle, String reason);
     void sendClassStatusUpdate(String toEmail, String studentName, String classTitle, String status, String message);
-    void sendSubstituteInvite(String toEmail, String instructorName, String classTitle, Double bonusRate, LocalDateTime startTime);
+    void sendSubstituteInvite(String toEmail, String instructorName, String classTitle, LocalDateTime startTime);
 }

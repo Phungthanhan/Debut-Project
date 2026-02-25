@@ -447,7 +447,7 @@ const initData = async () => {
           title: s.title,
           start: s.startTime,
           end: s.endTime,
-          roomUrl: s.roomUrl,
+          meetingUrl: s.meetingUrl,
         }));
 
         initialSchedules.value = loadedSchedules;
@@ -639,10 +639,15 @@ const handleSaveAll = async () => {
           finalSchedules.value.map((s) => {
             const payload = {
               title: s.title,
-              startTime: s.start || s.startTime,
-              endTime: s.end || s.endTime,
-              roomUrl: s.roomUrl || "",
+              // 🔥 Đã ép kiểu chuỗi giờ Local
+              startTime: moment(s.start || s.startTime).format("YYYY-MM-DDTHH:mm:ss"),
+              endTime: moment(s.end || s.endTime).format("YYYY-MM-DDTHH:mm:ss"),
+              meetingUrl: s.meetingUrl || "",
             };
+
+            // 🔴 THÊM DÒNG DEBUG NÀY VÀO ĐÂY ĐỂ BẮT QUẢ TANG:
+            console.log("🚀 BẮT QUẢ TANG PAYLOAD GỬI ĐI: ", payload);
+
             if (String(s.id).includes("draft_")) {
               return request.post(
                 `/admin/classes/${targetId}/schedules`,

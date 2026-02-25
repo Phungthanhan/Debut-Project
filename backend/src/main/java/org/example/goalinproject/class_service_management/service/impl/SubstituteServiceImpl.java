@@ -34,17 +34,15 @@ public class SubstituteServiceImpl implements SubstituteService {
             throw new RuntimeException("Lớp học không tồn tại");
         }
 
-        // Cần lấy entity GV để check tồn tại (dù lưu ID nhưng vẫn cần check xem ID có thật ko)
         InstructorProfile original = instructorRepository.findById(req.getOriginalInstructorId())
                 .orElseThrow(() -> new RuntimeException("Giảng viên cũ không tồn tại"));
 
-        // 2. Tạo Request (Lưu ID)
+        // 2. Tạo Request
         SubstituteRequest subRequest = SubstituteRequest.builder()
-                .classId(req.getClassId()) // 🔥 SỬA: Lưu ID
+                .classId(req.getClassId())
                 .scheduleId(req.getScheduleId())
-                .originalInstructorId(original.getId()) // 🔥 SỬA: Lưu ID
+                .originalInstructorId(original.getId())
                 .status(ESubstituteStatus.PENDING)
-                .bonusRate(req.getBonusRate() != null ? req.getBonusRate() : 1.0)
                 .reason(req.getReason())
                 .adminNote(req.getAdminNote())
                 .createdAt(LocalDateTime.now())
@@ -53,40 +51,48 @@ public class SubstituteServiceImpl implements SubstituteService {
 
         subRequest = requestRepository.save(subRequest);
 
-        // 3. Tìm thời gian để lọc ứng viên
+        // 3. Tìm thời gian
         LocalDateTime startTime, endTime;
         if (req.getScheduleId() != null) {
             ClassSchedule schedule = scheduleRepository.findById(req.getScheduleId())
                     .orElseThrow(() -> new RuntimeException("Buổi học không tồn tại"));
-            startTime = schedule.getStartTime(); // Lưu ý: Đây có thể là UTC, cần convert nếu logic tìm ứng viên dùng giờ VN
+            startTime = schedule.getStartTime();
             endTime = schedule.getEndTime();
         } else {
             startTime = LocalDateTime.now();
             endTime = LocalDateTime.now().plusDays(7);
         }
 
-        // 4. Tìm ứng viên (Logic tìm GV rảnh không đổi)
-        List<InstructorProfile> candidates = instructorRepository.findAvailableSubstitutes(
-                startTime,
-                endTime,
-                req.getMinScore() != null ? req.getMinScore() : 80.0,
-                original.getId()
-        );
+        ClassEntity clazz = classRepository.findById(req.getClassId())
+                .orElseThrow(() -> new RuntimeException("Lớp không tồn tại"));
+        String classTitle = clazz.getTitle() != null ? clazz.getTitle() : "Lớp không xác định";
 
-        if (candidates.isEmpty()) {
-            throw new RuntimeException("Không tìm thấy giảng viên nào phù hợp!");
+        // XÁC ĐỊNH DANH SÁCH ỨNG VIÊN
+        List<InstructorProfile> candidates;
+
+        if (req.getTargetInstructorId() != null) {
+            InstructorProfile targetInstructor = instructorRepository.findById(req.getTargetInstructorId())
+                    .orElseThrow(() -> new RuntimeException("Giảng viên được chỉ định không tồn tại!"));
+            candidates = List.of(targetInstructor);
+        } else {
+            candidates = instructorRepository.findAvailableSubstitutes(
+                    startTime,
+                    endTime,
+                    req.getMinScore() != null ? req.getMinScore() : 80.0,
+                    original.getId(),
+                    clazz.getServiceId()
+            );
+            if (candidates.isEmpty()) {
+                throw new RuntimeException("Không tìm thấy giảng viên nào rảnh và phù hợp điểm uy tín!");
+            }
         }
 
-        // 5. Tạo Lời mời & Bắn Noti
-        // Lấy tên lớp để gửi mail cho đẹp
-        String classTitle = classRepository.findById(req.getClassId()).map(ClassEntity::getTitle).orElse("Lớp không xác định");
-
+        // 4. Tạo Lời mời & Bắn Noti
         for (InstructorProfile candidate : candidates) {
             try {
-                // Tạo Invitation (Lưu ID)
                 SubstituteInvitation invitation = SubstituteInvitation.builder()
-                        .requestId(subRequest.getId())  // 🔥 SỬA: Lưu ID
-                        .instructorId(candidate.getId()) // 🔥 SỬA: Lưu ID
+                        .requestId(subRequest.getId())
+                        .instructorId(candidate.getId())
                         .status(EInvitationStatus.WAITING)
                         .sentAt(LocalDateTime.now())
                         .build();
@@ -96,7 +102,6 @@ public class SubstituteServiceImpl implements SubstituteService {
                     notificationService.sendSubstituteInvitation(
                             candidate.getUser(),
                             classTitle,
-                            subRequest.getBonusRate(),
                             startTime
                     );
                 }
@@ -110,7 +115,7 @@ public class SubstituteServiceImpl implements SubstituteService {
 
     @Override
     @Transactional
-    public void acceptRequest(Long requestId, Long instructorId) {
+    public void acceptRequest(Long requestId, Long userId) { // 🔥 ĐỔI TÊN THAM SỐ THÀNH userId
         SubstituteRequest request = requestRepository.findById(requestId)
                 .orElseThrow(() -> new RuntimeException("Yêu cầu không tồn tại"));
 
@@ -124,20 +129,22 @@ public class SubstituteServiceImpl implements SubstituteService {
             throw new RuntimeException("Yêu cầu đã hết hạn.");
         }
 
-        InstructorProfile hero = instructorRepository.findById(instructorId)
-                .orElseThrow(() -> new RuntimeException("Giảng viên không tồn tại"));
+        // 🔥 LOGIC PHIÊN DỊCH: Tìm Giảng viên từ User ID
+        InstructorProfile hero = instructorRepository.findByUserId(userId)
+                .orElseThrow(() -> new RuntimeException("Giảng viên không tồn tại hoặc tài khoản không hợp lệ"));
+
+        Long instructorId = hero.getId(); // Bóc ra ID thực sự (VD: Số 4)
 
         // 1. Cập nhật Request thành công
         request.setStatus(ESubstituteStatus.MATCHED);
-        request.setSubstituteInstructorId(hero.getId()); // 🔥 SỬA: Lưu ID
+        request.setSubstituteInstructorId(instructorId);
         requestRepository.save(request);
 
         // 2. Cập nhật trạng thái các lời mời
-        // 🔥 QUAN TRỌNG: Phải dùng InvitationRepository để tìm vì không còn list trong Request
         List<SubstituteInvitation> allInvitations = invitationRepository.findByRequestId(requestId);
 
         for (SubstituteInvitation inv : allInvitations) {
-            if (inv.getInstructorId().equals(instructorId)) { // So sánh ID
+            if (inv.getInstructorId().equals(instructorId)) {
                 inv.setStatus(EInvitationStatus.ACCEPTED);
                 inv.setRespondedAt(LocalDateTime.now());
             } else {
@@ -151,18 +158,18 @@ public class SubstituteServiceImpl implements SubstituteService {
             ClassSchedule schedule = scheduleRepository.findById(request.getScheduleId())
                     .orElseThrow(() -> new RuntimeException("Lịch học không tồn tại"));
 
-            schedule.setInstructorId(hero.getId()); // 🔥 SỬA: Lưu ID
+            schedule.setInstructorId(instructorId);
             schedule.setOperatorStatus("CHANGED_INSTRUCTOR");
             scheduleRepository.save(schedule);
         } else {
             ClassEntity clazz = classRepository.findById(request.getClassId())
                     .orElseThrow(() -> new RuntimeException("Lớp không tồn tại"));
 
-            clazz.setInstructorId(hero.getId()); // 🔥 SỬA: Lưu ID
+            clazz.setInstructorId(instructorId);
             classRepository.save(clazz);
         }
 
-        // 4. Cộng/Trừ điểm uy tín (Logic điểm giữ nguyên)
+        // 4. Cộng/Trừ điểm uy tín
         BigDecimal currentScore = hero.getInternalRatingScore() != null ? hero.getInternalRatingScore() : BigDecimal.ZERO;
         hero.setInternalRatingScore(currentScore.add(new BigDecimal("10")));
         instructorRepository.save(hero);

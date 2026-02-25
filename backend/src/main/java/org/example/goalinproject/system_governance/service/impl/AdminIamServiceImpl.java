@@ -59,7 +59,7 @@ public class AdminIamServiceImpl implements AdminIamService {
         // Group permission theo tên nhóm (giả sử permission có field groupName)
         Map<String, List<PermissionGroupResponse.PermissionDetail>> grouped = new HashMap<>();
         for (Permission p : allPermissions) {
-            String group = p.getDescription() != null ? p.getDescription().split(":")[0] : "Other";
+            String group = p.getGroupName() != null ? p.getGroupName().split(":")[0] : "Other";
             grouped.computeIfAbsent(group, k -> new ArrayList<>()).add(
                     PermissionGroupResponse.PermissionDetail.builder()
                             .id(p.getId())

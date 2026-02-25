@@ -175,10 +175,10 @@ public class NotificationService {
     // 3. GỬI LỜI MỜI DẠY THAY
     // ==========================================
     @Transactional
-    public void sendSubstituteInvitation(User instructorUser, String classTitle, Double bonusRate, LocalDateTime startTime) {
+    public void sendSubstituteInvitation(User instructorUser, String classTitle, LocalDateTime startTime) {
         String title = "🔥 CƠ HỘI: Lời mời dạy thay lớp " + classTitle;
-        String content = String.format("Lớp %s cần người dạy thay vào lúc %s. Hệ số lương: x%.1f. Bấm để nhận ngay!",
-                classTitle, startTime.toString().replace("T", " "), bonusRate);
+        String content = String.format("Lớp %s cần người dạy thay vào lúc %s. Bấm để nhận ngay!",
+                classTitle, startTime.toString().replace("T", " "));
 
         saveNotification(instructorUser.getId(), title, content);
 
@@ -187,7 +187,6 @@ public class NotificationService {
                     instructorUser.getEmail(),
                     instructorUser.getFullName(),   // Tên người nhận
                     classTitle,                     // Tên lớp
-                    bonusRate,                      // Hệ số lương
                     startTime                       // Thời gian dạy
             );
         }
