@@ -35,16 +35,25 @@ const discTestRoutes: RouteRecordRaw[] = [
                     requiresAuth: false
                 }
             },
-              {
+            {
                 // URL: /disc/result/505
-                path: 'result/:id', 
+                path: 'result/:id',
                 name: 'DiscResult',
                 component: () => import('./pages/DiscResultPage.vue'), // Bạn cần tạo file này
-                meta: { 
-                  title: 'Kết quả đánh giá',
-                  requiresAuth: true // Cần login để xem kết quả (hoặc tùy logic guest)
+                meta: {
+                    title: 'Kết quả đánh giá',
+                    requiresAuth: true // Cần login để xem kết quả (hoặc tùy logic guest)
                 }
-              },
+            },
+            {
+                path: 'payment/:id',
+                name: 'DiscPayment',
+                component: () => import('./pages/DiscPaymentPage.vue'),
+                meta: {
+                    title: 'Thanh toán & Voucher',
+                    requiresAuth: true // Cần login để thanh toán
+                }
+            },
             {
                 // URL: /disc/my-results
                 path: 'my-results',
@@ -96,17 +105,36 @@ const discTestRoutes: RouteRecordRaw[] = [
         path: '/disc/exam',
         component: FocusLayout,
         children: [
-              {
+            {
                 // URL: /disc/exam/sess_abc123
-                path: ':sessionId', 
+                path: ':sessionId',
                 name: 'DiscExam',
                 component: () => import('./pages/DiscExamPage.vue'), // Bạn cần tạo file này
-                meta: { 
-                  title: 'Đang làm bài...',
-                  requiresAuth: true, // Bắt buộc login
-                  hideScroll: true // Option thêm nếu muốn chặn scroll
+                meta: {
+                    title: 'Đang làm bài...',
+                    requiresAuth: true, // Bắt buộc login
+                    hideScroll: true // Option thêm nếu muốn chặn scroll
                 }
-              }
+            },
+            // Trong mảng children của FocusLayout (Bên dưới DiscExam)
+            {
+                path: 'holland',
+                name: 'HollandExam',
+                component: () => import('./pages/HollandExamPage.vue'),
+                meta: { title: 'Trắc nghiệm Holland', requiresAuth: true }
+            },
+            {
+                path: 'survey/:id',
+                name: 'SurveyExam',
+                component: () => import('./pages/SurveyExamPage.vue'),
+                meta: { title: 'Khảo sát thông tin', requiresAuth: true }
+            },
+            {
+                path: 'generating/:id',
+                name: 'ReportGenerating',
+                component: () => import('./pages/ReportGeneratingPage.vue'),
+                meta: { title: 'Đang phân tích dữ liệu...', requiresAuth: true }
+            }
         ]
     }
 ];

@@ -1,5 +1,7 @@
 package org.example.goalinproject.disc.admin.service.impl;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -62,6 +64,10 @@ public class DiscTestServiceImpl implements DiscTestService {
     private final DiscDetailedReportRepository detailedReportRepository;
     private final ClientDiscTestService clientDiscTestService;
     private final DiscTestMapper discTestMapper;
+     private final HollandResultRepository hollandResultRepository;
+     private final SurveyResponseRepository surveyResponseRepository;
+     private final ObjectMapper objectMapper;
+     private final SurveyQuestionRepository surveyQuestionRepository;
 
     @Override
     @Transactional
@@ -90,6 +96,10 @@ public class DiscTestServiceImpl implements DiscTestService {
                 .accessLevel(request.getAccessLevel())
                 .price(finalPrice)
                 .version(request.getVersion() != null ? request.getVersion() : 1)
+                // --- BỔ SUNG MAP 2 TRƯỜNG MỚI ---
+                .hasHollandTest(request.getHasHollandTest() != null ? request.getHasHollandTest() : false)
+                .linkedSurveyId(request.getLinkedSurveyId())
+                // ---------------------------------
                 .status(DiscTestStatus.DRAFT)
                 .isActive(true)
                 .createdBy(currentUserId)           // Lưu người tạo
@@ -120,6 +130,13 @@ public class DiscTestServiceImpl implements DiscTestService {
         discTest.setTitle(request.getTitle());
         discTest.setDescription(request.getDescription());
         discTest.setTargetType(request.getTargetType());
+        // --- BỔ SUNG CẬP NHẬT 2 TRƯỜNG MỚI ---
+        if (request.getHasHollandTest() != null) {
+            discTest.setHasHollandTest(request.getHasHollandTest());
+        }
+        // Có thể update SurveyId thành null nếu admin muốn gỡ bài khảo sát
+        discTest.setLinkedSurveyId(request.getLinkedSurveyId());
+        // ------------------------------------
         discTest.setUpdatedBy(currentUserId);
         discTest.setUpdatedAt(LocalDateTime.now());
 
@@ -262,47 +279,6 @@ public class DiscTestServiceImpl implements DiscTestService {
 
     @Override
     public Page<DiscTestResponse> getTemplates(int page, int limit, DiscTestStatus status, String keyword, AccessLevel accessLevel, Long filterByCreator) {
-//        // 1. Xử lý Pageable (Lưu ý: Page trong JPA bắt đầu từ 0, còn Frontend thường gửi từ 1)
-//        int pageNo = (page > 0) ? page - 1 : 0;
-//        Pageable pageable = PageRequest.of(pageNo, limit, Sort.by("createdAt").descending());
-//
-//        // 2. Tạo Specification (Bộ lọc động)
-//        Specification<DiscTest> spec = (root, query, cb) -> {
-//            List<Predicate> predicates = new ArrayList<>();
-//
-//            // Lọc theo Status (nếu có)
-//            if (status != null) {
-//                predicates.add(cb.equal(root.get("status"), status));
-//            }
-//
-//            // --- MỚI: Lọc theo AccessLevel (Thêm đoạn này) ---
-//            if (accessLevel != null) {
-//                // "accessLevel" là tên thuộc tính trong Entity DiscTest
-//                predicates.add(cb.equal(root.get("accessLevel"), accessLevel));
-//            }
-//
-//            // Lọc theo Keyword (Tìm theo Code hoặc Title) - Tính năng tặng kèm để search cho tiện
-//            if (keyword != null && !keyword.isEmpty()) {
-//                String likePattern = "%" + keyword.toLowerCase() + "%";
-//                Predicate likeCode = cb.like(cb.lower(root.get("code")), likePattern);
-//                Predicate likeTitle = cb.like(cb.lower(root.get("title")), likePattern);
-//                predicates.add(cb.or(likeCode, likeTitle));
-//            }
-//
-//            // Chỉ lấy bài chưa bị xóa mềm (isActive = true) - Tùy logic của bạn
-//            predicates.add(cb.equal(root.get("isActive"), true));
-//
-//            return cb.and(predicates.toArray(new Predicate[0]));
-//        };
-//
-//        // 3. Gọi Repository
-//        Page<DiscTest> pageResult = discTestRepository.searchTemplates(
-//                keyword,
-//                accessLevel,
-//                status,
-//                filterByCreator, // Tham số quan trọng để phân quyền xem
-//                pageable
-//        );
         // 1. Xử lý Pageable
         int pageNo = (page > 0) ? page - 1 : 0;
         Pageable pageable = PageRequest.of(pageNo, limit, Sort.by("createdAt").descending());
@@ -376,6 +352,8 @@ public class DiscTestServiceImpl implements DiscTestService {
                     .createdAt(test.getCreatedAt())
                     .updatedAt(test.getUpdatedAt())
                     .createdBy(creatorName) // Sử dụng biến đã xử lý an toàn
+                    .hasHollandTest(test.getHasHollandTest())
+                    .linkedSurveyId(test.getLinkedSurveyId())
                     .build();
         });
     }
@@ -430,6 +408,8 @@ public class DiscTestServiceImpl implements DiscTestService {
                 .isActive(test.getIsActive())
                 .createdAt(test.getCreatedAt())
                 .updatedAt(test.getUpdatedAt())
+                .hasHollandTest(test.getHasHollandTest())
+                .linkedSurveyId(test.getLinkedSurveyId())
                 .questions(questionResponses) // Gán list câu hỏi vào bài test
                 .build();
     }
@@ -1215,77 +1195,141 @@ public class DiscTestServiceImpl implements DiscTestService {
 
     @Override
     public DiscTestAttemptDetailResponse getAttemptDetail(Long attemptId) {
-        // 1. Tìm bài làm
+        // 1. Tìm bài làm gốc
         DiscTestAttempt attempt = discTestAttemptRepository.findById(attemptId)
                 .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
 
-        // 2. Lấy User Email (Bulk fetch user nếu cần, ở đây lấy lẻ 1 user cũng tạm được vì chỉ có 1 attempt)
+        // 2. Lấy User Email/Info
         String email = "Unknown";
-        if (userService.existsById(attempt.getUserId())) {
-            // Tối ưu: Nếu UserRepository có hàm tìm ID -> trả về Email thì tốt.
-            // Ở đây demo findById
-            email = userService.findById(attempt.getUserId()).getEmail();
+        // Giả sử bạn có userService hoặc userRepository inject vào
+        try {
+            if (userService.existsById(attempt.getUserId())) {
+                email = userService.findById(attempt.getUserId()).getEmail();
+            }
+        } catch (Exception e) {
+            log.warn("Cannot fetch user email for attempt {}", attemptId);
         }
 
-        // 3. Lấy danh sách câu trả lời (Chỉ có ID)
-        List<DiscAnswer> answers = discAnswerRepository.findAllByDiscTestAttemptId(attemptId);
-        // --- BẮT ĐẦU KỸ THUẬT BULK FETCH ---
+        // =================================================================
+        // PHẦN 1: LẤY DỮ LIỆU BỔ TRỢ (HOLLAND & SURVEY)
+        // =================================================================
 
-        // B3.1: Gom tất cả questionId cần lấy
+        // A. Lấy Holland Code
+        String hollandCode = null;
+        if (Boolean.TRUE.equals(attempt.getDiscTest().getHasHollandTest())) {
+            var hollandOpt = hollandResultRepository.findByDiscAttemptId(attemptId);
+            if (hollandOpt.isPresent()) {
+                hollandCode = hollandOpt.get().getHollandCode();
+            }
+        }
+
+        // B. Lấy Survey Chi Tiết (Ghép Câu hỏi + Câu trả lời)
+        List<SurveyDetailDto> surveyDetails = new ArrayList<>();
+        if (attempt.getDiscTest().getLinkedSurveyId() != null) {
+            Long surveyId = attempt.getDiscTest().getLinkedSurveyId();
+
+            // B.1 Lấy câu trả lời của User (JSON -> Map)
+            Map<String, Object> userAnswersMap = new HashMap<>();
+            var surveyResOpt = surveyResponseRepository.findByDiscAttemptId(attemptId);
+
+            if (surveyResOpt.isPresent()) {
+                try {
+                    userAnswersMap = objectMapper.readValue(
+                            surveyResOpt.get().getAnswersJson(),
+                            new TypeReference<Map<String, Object>>() {}
+                    );
+                } catch (Exception e) {
+                    log.error("Lỗi parse JSON Survey của attempt {}", attemptId, e);
+                }
+            }
+
+            // B.2 Lấy danh sách câu hỏi gốc từ DB (Để lấy được cái Title câu hỏi)
+            // Quan trọng: Phải sort theo orderIndex để hiển thị đúng thứ tự
+            List<SurveyQuestion> questions = surveyQuestionRepository.findBySurveyIdOrderByOrderIndexAsc(surveyId);
+
+            // B.3 Ghép (Mapping)
+            for (SurveyQuestion q : questions) {
+                // Lấy câu trả lời tương ứng với ID câu hỏi (ép về String để so khớp Key JSON)
+                Object answer = userAnswersMap.get(q.getId().toString());
+
+                // Chỉ add vào list nếu user có trả lời (hoặc add hết tùy nhu cầu)
+                if (answer != null) {
+                    surveyDetails.add(SurveyDetailDto.builder()
+                            .questionId(q.getId())
+                            .questionText(q.getQuestionText()) // <--- Lấy được tiêu đề rồi!
+                            .answerContent(answer)
+                            .build());
+                }
+            }
+        }
+
+        // =================================================================
+        // PHẦN 2: LẤY DỮ LIỆU CÂU TRẢ LỜI DISC (BULK FETCH OPTIMIZATION)
+        // =================================================================
+
+        // Lấy danh sách câu trả lời thô (chỉ có ID)
+        List<DiscAnswer> answers = discAnswerRepository.findAllByDiscTestAttemptId(attemptId);
+
+        // B2.1: Gom tất cả questionId cần lấy
         Set<Long> questionIds = answers.stream().map(DiscAnswer::getQuestionId).collect(Collectors.toSet());
 
-        // B3.2: Gom tất cả optionId (cả most và least) cần lấy
+        // B2.2: Gom tất cả optionId (cả most và least) cần lấy
         Set<Long> optionIds = answers.stream()
                 .flatMap(a -> Stream.of(a.getMostOptionId(), a.getLeastOptionId()))
-                .filter(Objects::nonNull) // Loại bỏ null
+                .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
 
-        // B3.3: Query DB 1 lần để lấy Map dữ liệu
+        // B2.3: Query DB 1 lần để lấy Map dữ liệu (Tránh query trong vòng lặp)
         Map<Long, DiscQuestion> questionMap = discQuestionRepository.findAllById(questionIds).stream()
                 .collect(Collectors.toMap(DiscQuestion::getId, q -> q));
-
 
         Map<Long, DiscOption> optionMap = discOptionRepository.findAllById(optionIds).stream()
                 .collect(Collectors.toMap(DiscOption::getId, o -> o));
 
-        // -----------------------------------
-
-        // 4. Map sang DTO (Lấy nội dung từ Map đã cache)
+        // B2.4: Map sang DTO chi tiết
         List<DiscAnswerResponse> answerResponses = answers.stream()
                 .map(ans -> {
                     DiscQuestion q = questionMap.get(ans.getQuestionId());
-
                     DiscOption most = optionMap.get(ans.getMostOptionId());
                     DiscOption least = optionMap.get(ans.getLeastOptionId());
 
                     return DiscAnswerResponse.builder()
                             .questionId(ans.getQuestionId())
-                            .questionContent(q != null ? q.getContent() : "Deleted Question")
+                            .questionContent(q != null ? q.getContent() : "Câu hỏi đã bị xóa")
 
                             .mostOptionId(ans.getMostOptionId())
                             .mostOptionContent(most != null ? most.getContent() : null)
-                            .mostFactor(most != null ? most.getDiscFactor() : null)
+                            .mostFactor(most != null ? most.getDiscFactor().toString() : null)
 
                             .leastOptionId(ans.getLeastOptionId())
                             .leastOptionContent(least != null ? least.getContent() : null)
-                            .leastFactor(least != null ? least.getDiscFactor() : null)
+                            .leastFactor(least != null ? least.getDiscFactor().toString() : null)
                             .build();
                 })
                 .toList();
 
-        // 5. Trả về
+        // =================================================================
+        // PHẦN 3: TRẢ VỀ KẾT QUẢ CUỐI CÙNG
+        // =================================================================
         return DiscTestAttemptDetailResponse.builder()
                 .id(attempt.getId())
                 .userId(attempt.getUserId())
                 .email(email)
-                .templateId(attempt.getDiscTest().getId()) // Entity DiscTestAttempt vẫn giữ discTest Relation nên gọi được
+                .templateId(attempt.getDiscTest().getId())
                 .templateTitle(attempt.getDiscTest().getTitle())
                 .status(attempt.getStatus())
                 .resultLevel(attempt.getResultLevel())
                 .createdAt(attempt.getCreatedAt())
+
+                // Các kết quả tính toán
                 .rawScore(attempt.getRawScore())
                 .basicResult(attempt.getBasicResult())
-                .answers(answerResponses)
+
+                // Các dữ liệu chi tiết vừa lấy được
+                .answers(answerResponses)       // Chi tiết trắc nghiệm DISC
+                .hollandCode(hollandCode)       // Mã Holland
+                .surveyDetails(surveyDetails)   // List câu hỏi & trả lời Survey (Có tiêu đề)
+
                 .build();
     }
 
@@ -1426,43 +1470,93 @@ public class DiscTestServiceImpl implements DiscTestService {
     public AdminDiscReportDetailResponse getReportDetail(Long reportId) {
         // 1. Tìm Report
         DiscDetailedReport report = detailedReportRepository.findById(reportId)
-                .orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND));
+                .orElseThrow(() -> new RuntimeException("Report not found"));
 
-        // 2. Lấy thông tin phụ (User name, Attempt ID)
+        // 2. Lấy thông tin Attempt gốc
         Long attemptId = report.getDiscTestAttemptId();
-        DiscTestAttempt attempt = discTestAttemptRepository.findById(attemptId).orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
-        // Lưu ý: Do Attempt lưu userId dạng Long, ta cần gọi repo User để lấy tên
-        // Hoặc dùng kỹ thuật Theta Join ở bước trước để tối ưu, nhưng ở đây query 1 record nên gọi UserRepository cũng không sao.
+        DiscTestAttempt attempt = discTestAttemptRepository.findById(attemptId)
+                .orElseThrow(() -> new RuntimeException("Attempt not found"));
 
+        // 3. Lấy tên User (Giữ nguyên logic của bạn)
         String userName = "Unknown User";
         try {
             var user = userService.findById(attempt.getUserId());
-            // [SỬA] Lấy tên trực tiếp, không cần check status active
-            // Admin cần biết ai làm bài kể cả khi user đó đã bị ban
             if (user != null) {
-                // Giả định User Entity có getFullName(), hoặc gọi qua UserProfile
-                userName = userService.getMyInfo(user).getFullName();
-                // Nếu fullname nằm ở bảng profile khác thì gọi service tương ứng
+                userName = user.getFullName(); // Hoặc userService.getMyInfo(user).getFullName();
             }
         } catch (Exception e) {
-            log.warn("Cannot fetch user name for report {}", reportId);
+            log.warn("Cannot fetch user name: {}", e.getMessage());
         }
 
-        // 3. Xử lý logic "Pre-fill" (Điền sẵn)
-        // Nếu chưa có bản sửa của người (human == null), lấy bản AI đắp vào để Admin đỡ phải copy
+        String dominantType = null;
+        Map<String, Object> discScores = null;
+
+        if (attempt.getBasicResult() != null) {
+            // Lấy dominant_type từ trong JSON basicResult
+            // Key có thể là "dominant_type" hoặc "dominant" tùy lúc bạn lưu
+            if (attempt.getBasicResult().containsKey("dominant_type")) {
+                dominantType = (String) attempt.getBasicResult().get("dominant_type");
+            } else if (attempt.getBasicResult().containsKey("dominant")) {
+                dominantType = (String) attempt.getBasicResult().get("dominant");
+            }
+
+            // Lấy điểm số biểu đồ từ trong JSON basicResult
+            if (attempt.getBasicResult().containsKey("chart_scores")) {
+                discScores = (Map<String, Object>) attempt.getBasicResult().get("chart_scores");
+            }
+        }
+
+        // --- [THÊM MỚI] LẤY DỮ LIỆU CONTEXT (HOLLAND & SURVEY) ---
+
+        // A. Lấy mã Holland
+        String hollandCode = null;
+        if (Boolean.TRUE.equals(attempt.getDiscTest().getHasHollandTest())) {
+            var hollandOpt = hollandResultRepository.findByDiscAttemptId(attemptId);
+            if (hollandOpt.isPresent()) {
+                hollandCode = hollandOpt.get().getHollandCode();
+            }
+        }
+
+        // B. Lấy câu trả lời Survey
+        Map<String, Object> surveyAnswers = null;
+        if (attempt.getDiscTest().getLinkedSurveyId() != null) {
+            var surveyOpt = surveyResponseRepository.findByDiscAttemptId(attemptId);
+            if (surveyOpt.isPresent()) {
+                try {
+                    // Parse JSON String trong DB thành Map để trả về Frontend
+                    surveyAnswers = objectMapper.readValue(
+                            surveyOpt.get().getAnswersJson(),
+                            new TypeReference<Map<String, Object>>() {}
+                    );
+                } catch (Exception e) {
+                    log.error("Lỗi parse Survey JSON: {}", e.getMessage());
+                }
+            }
+        }
+        // ---------------------------------------------------------
+
+        // 4. Xử lý logic "Pre-fill" (Giữ nguyên)
         Map<String, Object> humanContent = report.getHumanEditedContent();
         if (humanContent == null || humanContent.isEmpty()) {
             humanContent = report.getAiGeneratedContent();
         }
 
-        // 4. Trả về DTO
+        // 5. Trả về DTO (Map thêm các trường mới)
         return AdminDiscReportDetailResponse.builder()
                 .id(report.getId())
                 .attemptId(attempt.getId())
                 .userName(userName)
                 .status(report.getStatus().toString())
+
+                // Map dữ liệu Context
+                .targetType(attempt.getDiscTest().getTargetType().toString())
+                .dominantType(dominantType) // <--- Đã lấy từ JSON
+                .discScores(discScores)     // <--- Đã lấy từ JSON
+                .hollandCode(hollandCode)
+                .surveyAnswers(surveyAnswers)
+
                 .aiGeneratedContent(report.getAiGeneratedContent())
-                .humanEditedContent(humanContent) // Đã xử lý fallback
+                .humanEditedContent(report.getHumanEditedContent() != null ? report.getHumanEditedContent() : report.getAiGeneratedContent())
                 .build();
     }
 

@@ -14,21 +14,38 @@ import java.util.Map;
 @AllArgsConstructor
 public class AdminDiscReportDetailResponse {
 
-    private Long id; // Report ID
+    private Long id;
 
     @JsonProperty("attempt_id")
     private Long attemptId;
 
     @JsonProperty("user_name")
-    private String userName; // Để biết đang sửa bài cho ai
+    private String userName;
 
     private String status;
 
-    // JSON gốc của AI (Read-only trên UI)
+    // --- [THÊM MỚI] CÁC TRƯỜNG CONTEXT CHO DRAWER ---
+
+    @JsonProperty("target_type")
+    private String targetType; // Để biết là Student hay Professional
+
+    @JsonProperty("disc_scores")
+    private Map<String, Object> discScores; // Điểm D, I, S, C
+
+    @JsonProperty("dominant_type")
+    private String dominantType; // Nhóm tính cách (VD: High D)
+
+    @JsonProperty("holland_code")
+    private String hollandCode; // Mã Holland (VD: R-I-A)
+
+    @JsonProperty("survey_answers")
+    private Map<String, Object> surveyAnswers; // Câu trả lời khảo sát
+
+    // --------------------------------------------------
+
     @JsonProperty("ai_generated_content")
     private Map<String, Object> aiGeneratedContent;
 
-    // JSON để người sửa (Editable trên UI)
     @JsonProperty("human_edited_content")
     private Map<String, Object> humanEditedContent;
 }

@@ -41,6 +41,10 @@ public class PaymentTransaction {
     @Column(name = "voucher_issuance_id")
     private Long voucherIssuanceId;
 
+    // [THÊM MỚI DÒNG NÀY] Dùng cho voucher chung/công khai
+    @Column(name = "voucher_id")
+    private Long voucherId;
+
     @Column(name = "referral_code_id")
     private Long referralCodeId;
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, watch } from 'vue';
+import { ref, reactive, watch, onMounted } from 'vue';
 import { ElMessage, type FormInstance } from 'element-plus';
 import { useDiscStore } from '../../stores/disc.store';
 import DiscService from '../../services/disc.service';
@@ -11,14 +11,36 @@ const discStore = useDiscStore();
 const formRef = ref<FormInstance>();
 const loading = ref(false);
 
+// [MỚI] Danh sách Survey để đổ vào Dropdown
+const surveyOptions = ref<any[]>([]); 
+
 const form = reactive({
   code: '',
   title: '',
   description: '',
-  // [SỬA] Mặc định chữ thường
   targetType: 'individual', 
   accessLevel: 'open',      
-  price: 0
+  price: 0,
+  hasHollandTest: false,
+  linkedSurveyId: null as number | null
+});
+
+// [MỚI] Hàm lấy danh sách Survey từ Backend
+const fetchSurveyOptions = async () => {
+  try {
+    const res = await DiscService.getSurveys();
+    if (res.code === 1000) {
+      // Giả sử API trả về mảng các survey { id, title, ... }
+      surveyOptions.value = res.result; 
+    }
+  } catch (e) {
+    console.error("Lỗi lấy danh sách Survey", e);
+  }
+};
+
+// Gọi API khi trang vừa load
+onMounted(() => {
+  fetchSurveyOptions();
 });
 
 // Sync data từ Store vào Form khi Store thay đổi (lúc Edit)
@@ -28,10 +50,11 @@ watch(() => discStore.currentTemplate, (newVal) => {
     form.title = newVal.title;
     form.description = newVal.description || '';
     
-    // [SỬA] Giữ nguyên giá trị từ Backend (đã là chữ thường)
     form.targetType = newVal.targetType; 
     form.accessLevel = newVal.accessLevel || 'open'; 
     form.price = newVal.price || 0;
+    form.hasHollandTest = newVal.hasHollandTest || false;
+    form.linkedSurveyId = newVal.linkedSurveyId || null;
   }
 }, { immediate: true });
 
@@ -41,7 +64,6 @@ const handleSave = async (formEl: FormInstance | undefined) => {
     if (valid) {
       loading.value = true;
       try {
-        // [SỬA] Payload gửi đi giữ nguyên chữ thường, KHÔNG .toUpperCase() nữa
         const payload = {
             ...form,
             targetType: form.targetType, 
@@ -128,6 +150,50 @@ const handleSave = async (formEl: FormInstance | undefined) => {
           </el-form-item>
         </el-col>
       </el-row>
+
+      <div class="bg-blue-50/50 p-4 rounded-lg border border-blue-100 mb-6 mt-2">
+        <h4 class="font-bold text-blue-800 mb-4 text-sm uppercase tracking-wide">Cấu hình luồng Premium (Tùy chọn)</h4>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="Bật bài test Holland (Gợi ý nghề)?">
+              <el-switch 
+                v-model="form.hasHollandTest" 
+                active-text="Có bật" 
+                inactive-text="Không" 
+              />
+              <div class="text-[11px] text-gray-500 mt-1 leading-snug">
+                Sau khi thi DISC, user sẽ tự động chuyển sang làm trắc nghiệm Holland (Mật mã RIASEC).
+              </div>
+            </el-form-item>
+          </el-col>
+
+          <el-col :span="12">
+            <el-form-item label="Chọn Form Khảo sát (Intake Survey)">
+              
+              <el-select 
+                v-model="form.linkedSurveyId" 
+                placeholder="Chọn bài khảo sát..." 
+                class="w-full"
+                clearable 
+                filterable
+              >
+                <el-option label="-- Không sử dụng --" :value="null" />
+                
+                <el-option
+                  v-for="item in surveyOptions"
+                  :key="item.id"
+                  :label="`${item.title} (ID: ${item.id})`"
+                  :value="item.id"
+                />
+              </el-select>
+
+              <div class="text-[11px] text-gray-500 mt-1 leading-snug">
+                Người dùng sẽ làm khảo sát này sau cùng để cung cấp thông tin cho AI phân tích.
+              </div>
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </div>
 
       <el-form-item 
         label="Tiêu đề bài Test" 

@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { onMounted, ref, computed } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useDiscResultStore } from '../stores/disc-result.store';
 import DiscChart from './components/DiscChart.vue';
-// XÓA: import PaymentModal from './components/PaymentModal.vue'; <-- Không dùng nữa
-import { Download, Message, Lock, Unlock, Loading, DataLine, Money } from '@element-plus/icons-vue';
+import { Download, Message, Lock, Unlock, Loading, DataLine } from '@element-plus/icons-vue';
 
 const route = useRoute();
+const router = useRouter(); // [2] Khai báo biến router ở đây
 const store = useDiscResultStore();
 const resultId = Number(route.params.id);
 
-// XÓA: const showPayment = ref(false); <-- Không cần biến này nữa
-const isRedirecting = ref(false); // THÊM: Biến loading khi đang tạo link thanh toán
+const isRedirecting = ref(false); 
 
 onMounted(() => {
     if (resultId) {
@@ -19,35 +18,69 @@ onMounted(() => {
     }
 });
 
-const isFull = computed(() => store.accessLevel === 'FULL'); // Lưu ý: 'full' chữ thường khớp với store
+const isFull = computed(() => store.accessLevel === 'FULL'); 
 
-// --- 1. CẤU HÌNH TỪ ĐIỂN TIÊU ĐỀ (Giữ nguyên) ---
+// --- 1. TỪ ĐIỂN DỊCH (Đã update khớp 100% với Backend mới) ---
 const SECTION_LABELS: Record<string, string> = {
-  overview: 'Tổng quan hành vi',
-  academicProfile: '1. Hồ sơ cá nhân học tập',
-  naturalCompetence: '2. Năng lực tự nhiên',
-  motivationAndEmotion: '3. Động lực & cảm xúc học đường',
-  communicationStyle: '4. Phong cách giao tiếp',
-  growthEnvironment: '5. Môi trường phát triển',
-  careerOrientation: '6. Định hướng nghề nghiệp',
-  personalRoadmap: '7. Lộ trình cá nhân hóa',
-  professionalBehavior: '1. Hồ sơ hành vi nghề nghiệp',
-  professionalStrengths: '2. Thế mạnh chuyên môn',
-  careerBlindSpots: '3. Điểm mù sự nghiệp',
-  leadershipStyle: '4. Phong cách lãnh đạo',
-  officeCommunication: '5. Giao tiếp công sở',
-  organizationalPositioning: '6. Định vị trong tổ chức',
-  careerReorientation: '7. Tái định hướng sự nghiệp',
-  strengths: 'Điểm mạnh nổi bật',
-  weaknesses: 'Điểm cần khắc phục',
-  motivationAndStress: '3. Động lực & cảm xúc học đường'
+  // CHUNG
+  executiveSummary: 'Tóm tắt & Tổng quan chung',
+  surveyContextAnalysis: 'Phân tích vấn đề hiện tại',
+  hollandCareerMatrix: 'Định hướng Nghề nghiệp & Sở thích',
+  actionableRoadmap: 'Lộ trình hành động cá nhân hóa',
+
+  // STUDENT
+  academicAndLearning: 'Hồ sơ học tập & Áp lực thi cử',
+  socialAndCommunication: 'Tương tác xã hội & Giao tiếp học đường',
+  parentalGuide: 'Góc nhìn & Lời khuyên dành cho Cha mẹ',
+
+  // PROFESSIONAL
+  behavioralProfile: 'Hồ sơ hành vi & Động lực làm việc',
+  leadershipAndCommunication: 'Phong cách Lãnh đạo & Giao tiếp',
+  blindSpotsAndRisks: 'Điểm mù sự nghiệp & Rủi ro',
+
+  // KEYS LỒNG NHAU (Sub-keys)
+  coreProblem: 'Nhận định vấn đề cốt lõi',
+  expertPerspective: 'Góc nhìn & Giải pháp từ chuyên gia',
+  
+  learningStyle: 'Phong cách tiếp thu & ghi nhớ',
+  examPressure: 'Phản ứng với áp lực phòng thi',
+  strengthsInSchool: 'Thế mạnh nổi trội trong lớp',
+  
+  peerInteraction: 'Cách tương tác với bạn bè',
+  conflictResolution: 'Xử lý mâu thuẫn & bạo lực học đường',
+  
+  hollandAnalysis: 'Giải mã Đam mê / Sở thích nghề nghiệp',
+  topMajors: 'Top 3 Khối thi / Ngành học phù hợp',
+  idealEnvironment: 'Môi trường phát triển lý tưởng',
+  
+  howToUnderstand: 'Cách thấu hiểu tâm lý con',
+  howToMotivate: 'Cách tạo động lực không áp lực',
+  
+  skillsToTrain: 'Kỹ năng mềm cần rèn luyện',
+  suggestedActivities: 'Hoạt động ngoại khóa đề xuất',
+
+  workStyle: 'Phong cách làm việc & ra quyết định',
+  intrinsicMotivation: 'Động lực sâu xa bên trong',
+  
+  leadershipStyle: 'Kiểu dẫn dắt & Quản lý team',
+  influenceAndSales: 'Năng lực thuyết phục & Bán hàng',
+  officeCommunication: 'Cách giao tiếp khéo léo nơi công sở',
+  
+  idealCulture: 'Văn hóa doanh nghiệp chống Burnout',
+  topRoles: 'Top 3 Vị trí phát huy tối đa tiềm năng',
+  
+  careerBlindSpots: 'Thói quen vô thức cản trở thăng tiến',
+  stressTriggers: 'Yếu tố gây stress & Cách phòng tránh',
+  
+  shortTerm30Days: 'Kế hoạch hành động 30 ngày',
+  longTermGrowth: 'Định hướng phát triển dài hạn',
 };
 
 const getSectionTitle = (key: string) => {
     return SECTION_LABELS[key] || key; 
 };
 
-// --- 2. HÀM LẤY ĐIỂM SỐ AN TOÀN (Giữ nguyên) ---
+// --- 2. HÀM LẤY ĐIỂM SỐ AN TOÀN ---
 const getScore = (type: string) => {
   if (!store.result || !store.result.scores) return 0;
   const s = store.result.scores as any;
@@ -56,23 +89,19 @@ const getScore = (type: string) => {
   return s[type] || 0;
 };
 
-// --- 3. HÀM XỬ LÝ THANH TOÁN VNPAY [MỚI] ---
+// --- 3. HÀM XỬ LÝ THANH TOÁN VNPAY ---
+// --- 3. HÀM XỬ LÝ THANH TOÁN ---
 const handlePayment = async () => {
    isRedirecting.value = true;
-    try {
-        // Gọi store
-        const success = await store.processPayment(resultId);
-        
-        // 🔥 THÊM ĐOẠN NÀY: Nếu store trả về false (lỗi), phải tắt xoay đi
-        if (!success) {
-            console.log("day nay")
-            isRedirecting.value = false;
-        }
-        // Nếu success === true, trang sẽ tự redirect nên cứ để nó xoay
-        
-    } catch (e) {
-        isRedirecting.value = false;
-    }
+   // Thay vì gọi store.processPayment ngay, ta chuyển hướng sang trang Payment
+   // để người dùng có thể nhập Voucher
+   try {
+       // Điều hướng sang trang /disc/payment/:id
+       router.push({ name: 'DiscPayment', params: { id: resultId } });
+   } catch (e) {
+       console.error(e);
+       isRedirecting.value = false;
+   }
 };
 </script>
 
@@ -96,7 +125,7 @@ const handlePayment = async () => {
                         {{ store.result.dominant_type }}
                     </h1>
                     <p class="max-w-2xl mx-auto text-indigo-100 text-lg line-clamp-2">
-                        {{ store.result.detailed_report?.overview || 'Khám phá tiềm năng và định hướng phát triển của bạn.' }}
+                        {{ store.result.detailed_report?.executiveSummary || 'Khám phá tiềm năng và định hướng phát triển của bạn.' }}
                     </p>
 
                     <div v-if="isFull" class="mt-8 flex justify-center gap-4">
@@ -169,32 +198,37 @@ const handlePayment = async () => {
                 <div class="p-8">
                     <div v-if="isFull" class="prose max-w-none text-gray-600">
                         <div v-for="(content, key) in store.result.detailed_report" :key="key" class="mb-10 break-inside-avoid">
+                            
                             <h4 class="text-xl font-bold text-gray-800 border-l-4 border-indigo-500 pl-3 mb-4 uppercase">
                                 {{ getSectionTitle(String(key)) }}
                             </h4>
+                            
                             <p v-if="typeof content === 'string'" class="text-justify leading-relaxed bg-gray-50 p-4 rounded-lg border border-gray-100">
                                 {{ content }}
                             </p>
+                            
                             <ul v-else-if="Array.isArray(content)" class="space-y-2">
                                 <li v-for="(item, idx) in content" :key="idx" class="flex items-start gap-2">
                                     <span class="text-indigo-500 mt-1 font-bold">●</span>
                                     <span class="text-gray-700">{{ item }}</span>
                                 </li>
                             </ul>
+                            
                             <div v-else-if="typeof content === 'object' && content !== null" class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div v-for="(subVal, subKey) in content" :key="subKey" 
                                      class="bg-white border border-gray-200 p-4 rounded-lg shadow-sm hover:shadow-md transition-all hover:border-indigo-200">
                                     <span class="block font-bold text-indigo-700 mb-2 pb-2 border-b border-gray-100">
-                                        {{ subKey }}
+                                        {{ getSectionTitle(String(subKey)) }}
                                     </span>
                                     <span class="text-gray-700 leading-relaxed block text-sm">
                                         {{ subVal }}
                                     </span>
                                 </div>
                             </div>
+
                         </div>
                         <div v-if="!store.result.detailed_report || Object.keys(store.result.detailed_report).length === 0">
-                            <el-empty description="Chưa có dữ liệu báo cáo chi tiết" />
+                            <el-empty description="Báo cáo chi tiết đang chờ chuyên gia phân tích..." />
                         </div>
                     </div>
 

@@ -14,6 +14,7 @@ import org.example.goalinproject.disc.test.dto.request.SyncDraftRequest;
 import org.example.goalinproject.disc.test.dto.response.*;
 import org.example.goalinproject.disc.test.mapper.DiscTestMapper;
 import org.example.goalinproject.disc.test.service.ClientDiscTestService;
+import org.example.goalinproject.disc.test.service.DiscAiGenerationService;
 import org.example.goalinproject.disc.test.service.PdfGenerationService;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
@@ -60,6 +61,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
     private final DiscTestMapper discTestMapper;
     private final TemplateEngine templateEngine;
     private final StudentProfileRepository studentProfileRepository;
+
 
     @Override
     public List<DiscTemplateResponse> getAvailableTemplates() {
@@ -578,6 +580,11 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
             throw new RuntimeException("Bài test chưa được nộp");
         }
 
+        // --- [THÊM MỚI] LẤY CẤU HÌNH BÀI TEST TỪ ATTEMPT ---
+        DiscTest discTest = attempt.getDiscTest();
+        Boolean hasHolland = discTest.getHasHollandTest() != null ? discTest.getHasHollandTest() : false;
+        Long surveyId = discTest.getLinkedSurveyId();
+
         // 2. XỬ LÝ DỮ LIỆU (PHẦN QUAN TRỌNG ĐÃ SỬA)
 
         // A. Lấy Raw Score (Điểm thô - Dùng để hiển thị bảng số liệu nếu cần)
@@ -640,6 +647,8 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
                 .chartData(chartDataMap)  // [QUAN TRỌNG] Trả về chart_scores (cho biểu đồ)
                 .detailedReport(detailedContent)
                 .createdAt(attempt.getCreatedAt())
+                .hasHollandTest(hasHolland)
+                .linkedSurveyId(surveyId)
                 .build();
     }
 

@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8"/>
-    <title>DISC Executive Report</title>
+    <title>DISC Premium Blueprint</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -16,12 +16,12 @@
         .sheet {
             background: white;
             width: 210mm;
-            height: 296mm; /* Fix chiều cao cứng để đảm bảo footer luôn ở đáy chuẩn */
+            height: 296mm;
             padding: 20mm;
             position: relative;
             margin: 0 auto;
             box-sizing: border-box;
-            overflow: hidden; /* Ẩn phần thừa nếu lỡ có (nhưng đã chia trang nên sẽ không bị) */
+            overflow: hidden;
             break-after: page;
             page-break-after: always;
         }
@@ -52,8 +52,8 @@
     </div>
     <div class="mb-auto mt-20">
         <div class="w-24 h-2 bg-blue-800 mb-8"></div>
-        <h1 class="text-7xl font-bold text-slate-900 leading-tight mb-4">DISC<br/>ANALYSIS<br/>REPORT</h1>
-        <p class="text-xl text-slate-500 font-light">Báo cáo Phân tích Hành vi Chuyên sâu</p>
+        <h1 class="text-7xl font-bold text-slate-900 leading-tight mb-4">PREMIUM<br/>BLUEPRINT</h1>
+        <p class="text-xl text-slate-500 font-light">Bản thiết kế Cá nhân hóa (DISC x Holland)</p>
     </div>
     <div class="bg-slate-50 border-l-4 border-slate-900 p-8 mb-20">
         <div class="grid grid-cols-1 gap-6">
@@ -63,8 +63,8 @@
             </div>
             <div>
                 <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Phạm vi báo cáo</p>
-                <p class="text-lg font-semibold text-blue-800" th:if="${targetType == 'STUDENT'}">Năng lực Học tập & Định hướng</p>
-                <p class="text-lg font-semibold text-blue-800" th:if="${targetType == 'PROFESSIONAL' or targetType == 'INDIVIDUAL'}">Hiệu suất & Phát triển Sự nghiệp</p>
+                <p class="text-lg font-semibold text-blue-800" th:if="${targetType == 'STUDENT'}">Định hướng Học tập & Nghề nghiệp sớm</p>
+                <p class="text-lg font-semibold text-blue-800" th:if="${targetType == 'PROFESSIONAL' or targetType == 'INDIVIDUAL'}">Chiến lược Phát triển Sự nghiệp</p>
             </div>
         </div>
     </div>
@@ -75,29 +75,44 @@
 </div>
 
 <div class="sheet">
-    <div class="page-header"><span>GoalIn Disc Profile</span><span>Overview</span></div>
+    <div class="page-header"><span>GoalIn Profile</span><span>Overview</span></div>
     <div class="mt-8">
-        <h2 class="text-3xl font-bold text-slate-900 mb-8">Tổng quan Hồ sơ</h2>
+        <h2 class="text-3xl font-bold text-slate-900 mb-8">Hồ sơ Tổng quan</h2>
         <div class="grid grid-cols-3 gap-8 mb-10">
             <div class="col-span-1 bg-slate-900 text-white p-6 flex flex-col justify-between h-[300px]">
                 <div>
-                    <p class="text-slate-400 text-xs font-bold uppercase tracking-widest mb-2">Nhóm chủ đạo</p>
+                    <p class="text-slate-400 text-xs font-bold uppercase tracking-widest mb-2">Nhóm DISC chủ đạo</p>
                     <h1 class="font-bold text-center mt-4"
                         th:classappend="${#strings.length(data.dominantType) > 2 ? 'text-6xl' : (#strings.length(data.dominantType) > 1 ? 'text-7xl' : 'text-9xl')}"
                         th:text="${data.dominantType}">D</h1>
                 </div>
-                <div class="text-center border-t border-slate-700 pt-4"><p class="text-sm font-medium text-slate-300">High Factor</p></div>
+                <th:block th:if="${data.hasHollandTest}">
+                    <div class="text-center border-t border-slate-700 pt-4 mt-auto">
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Mã Holland</p>
+                        <p class="text-2xl font-bold text-yellow-400">RIA</p> </div>
+                </th:block>
             </div>
             <div class="col-span-2 border border-slate-200 p-4 h-[300px] relative">
                 <h3 class="text-xs font-bold text-slate-500 uppercase mb-4">Biểu đồ biến thiên năng lượng</h3>
                 <div style="height: 220px; width: 100%;"><canvas id="discChartjs"></canvas></div>
             </div>
         </div>
+
         <div class="no-break-block">
             <div class="accent-bar"></div>
-            <h3 class="text-lg font-bold text-slate-900 mb-4">Phân tích Tổng quan</h3>
-            <div class="columns-1 text-justify text-sm leading-relaxed text-slate-700">
-                <p th:text="${data.detailedReport.overview}">Nội dung tổng quan...</p>
+            <h3 class="text-lg font-bold text-slate-900 mb-4">Executive Summary (Tóm tắt)</h3>
+            <div class="text-justify text-sm leading-relaxed text-slate-700 p-4 bg-slate-50 border border-slate-200 rounded">
+                <p th:text="${data.detailedReport.executiveSummary}">Nội dung tổng quan...</p>
+            </div>
+        </div>
+
+        <div class="no-break-block mt-6">
+            <h3 class="text-lg font-bold text-slate-900 mb-4">Phân tích Vấn đề Hiện tại (Survey Context)</h3>
+            <div class="grid grid-cols-1 gap-4">
+                <div th:each="entry : ${data.detailedReport.surveyContextAnalysis}">
+                    <h4 class="text-xs font-bold text-blue-800 uppercase" th:text="${entry.key}">Key</h4>
+                    <p class="text-sm text-slate-700 text-justify" th:text="${entry.value}">Value</p>
+                </div>
             </div>
         </div>
     </div>
@@ -107,24 +122,24 @@
 <th:block th:if="${targetType == 'STUDENT'}" th:with="report=${data.detailedReport}">
 
     <div class="sheet">
-        <div class="page-header"><span>GoalIn Disc Profile</span><span>Academic Profile</span></div>
+        <div class="page-header"><span>GoalIn Profile</span><span>Academic & Social</span></div>
         <div class="mt-8">
-            <h2 class="text-3xl font-bold text-slate-900 mb-10">Phân tích Chi tiết</h2>
+            <h2 class="text-3xl font-bold text-slate-900 mb-10">Phân tích Học tập & Xã hội</h2>
 
             <div class="no-break-block">
-                <h3 class="section-title text-blue-900">1. Hồ sơ cá nhân học tập</h3>
+                <h3 class="section-title text-blue-900">1. Phong cách Học tập</h3>
                 <div class="space-y-4">
-                    <div th:each="entry : ${report.academicProfile}">
-                        <h4 class="text-sm font-bold text-slate-900 bg-slate-100 p-2 border-l-4 border-slate-400" th:text="${entry.key}">Title</h4>
+                    <div th:each="entry : ${report.academicAndLearning}">
+                        <h4 class="text-sm font-bold text-slate-900 bg-slate-100 p-2 border-l-4 border-slate-400 uppercase" th:text="${entry.key}">Title</h4>
                         <p class="text-sm text-slate-600 mt-2 pl-2 text-justify" th:text="${entry.value}">Value</p>
                     </div>
                 </div>
             </div>
 
             <div class="no-break-block mt-8">
-                <h3 class="section-title text-blue-900">2. Năng lực tự nhiên</h3>
+                <h3 class="section-title text-blue-900">2. Giao tiếp & Quan hệ bạn bè</h3>
                 <div class="bg-blue-50 p-6 rounded-lg border border-blue-100">
-                    <div th:each="entry : ${report.naturalCompetence}" class="mb-4 last:mb-0">
+                    <div th:each="entry : ${report.socialAndCommunication}" class="mb-4 last:mb-0">
                         <span class="block text-xs font-bold text-blue-800 uppercase mb-1" th:text="${entry.key}">KEY</span>
                         <span class="text-sm text-slate-700 text-justify block" th:text="${entry.value}">Value</span>
                     </div>
@@ -135,85 +150,57 @@
     </div>
 
     <div class="sheet">
-        <div class="page-header"><span>GoalIn Disc Profile</span><span>Environment</span></div>
+        <div class="page-header"><span>GoalIn Profile</span><span>Career & Parents</span></div>
         <div class="mt-8">
             <div class="no-break-block">
-                <h3 class="section-title text-blue-900">3. Động lực & Cảm xúc học đường</h3>
-                <div class="grid grid-cols-1 gap-4">
-                    <div th:each="entry : ${report.motivationAndEmotion}" class="border-b border-gray-200 pb-4 last:border-0">
-                        <strong class="text-sm text-slate-900 block mb-1" th:text="${entry.key}">Key</strong>
-                        <p class="text-sm text-slate-600 text-justify" th:text="${entry.value}">Value</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="no-break-block mt-8">
-                <h3 class="section-title text-blue-900">4. Phong cách giao tiếp</h3>
-                <div class="space-y-3">
-                    <div th:each="entry : ${report.communicationStyle}" class="flex gap-4">
-                        <div class="w-1 h-full min-h-[20px] bg-blue-300"></div>
-                        <div>
-                            <h4 class="text-xs font-bold text-slate-500 uppercase" th:text="${entry.key}">KEY</h4>
-                            <p class="text-sm text-slate-800 text-justify" th:text="${entry.value}">Value</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="no-break-block mt-8">
-                <h3 class="section-title text-blue-900">5. Môi trường phát triển</h3>
-                <div class="bg-slate-50 p-6 border-l-4 border-green-500">
-                    <div th:each="entry : ${report.growthEnvironment}" class="mb-3 last:mb-0">
-                        <span class="font-bold text-slate-900 text-sm block" th:text="${entry.key}">Key</span>
-                        <span class="text-slate-600 text-sm" th:text="${entry.value}">Value</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="page-footer"><span>Strictly Confidential</span><span>Page 04</span></div>
-    </div>
-
-    <div class="sheet">
-        <div class="page-header"><span>GoalIn Disc Profile</span><span>Career & Roadmap</span></div>
-        <div class="mt-8">
-            <div class="no-break-block">
-                <h3 class="section-title text-blue-900">6. Định hướng nghề nghiệp</h3>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div th:each="entry : ${report.careerOrientation}" class="bg-white border border-slate-200 p-4 shadow-sm">
-                        <h4 class="text-sm font-bold text-blue-800 uppercase mb-2 border-b border-blue-100 pb-2" th:text="${entry.key}">JOB</h4>
+                <h3 class="section-title text-blue-900">3. Ma trận Nghề nghiệp (Holland x DISC)</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div th:each="entry : ${report.hollandCareerMatrix}" class="bg-white border border-slate-200 p-4 shadow-sm">
+                        <h4 class="text-sm font-bold text-blue-800 uppercase mb-2 border-b border-blue-100 pb-2" th:text="${entry.key}">KEY</h4>
                         <p class="text-xs text-slate-600 text-justify" th:text="${entry.value}">Desc</p>
                     </div>
                 </div>
             </div>
 
             <div class="no-break-block mt-8">
-                <h3 class="section-title text-blue-900">7. Lộ trình cá nhân hóa</h3>
+                <h3 class="section-title text-blue-900">4. Cẩm nang cho Cha mẹ</h3>
+                <div class="bg-slate-50 p-6 border-l-4 border-green-500">
+                    <div th:each="entry : ${report.parentalGuide}" class="mb-3 last:mb-0">
+                        <span class="font-bold text-slate-900 text-sm block uppercase" th:text="${entry.key}">Key</span>
+                        <span class="text-slate-600 text-sm text-justify" th:text="${entry.value}">Value</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="no-break-block mt-8">
+                <h3 class="section-title text-blue-900">5. Kế hoạch Hành động</h3>
                 <div class="space-y-4">
-                    <div th:each="entry : ${report.personalRoadmap}" class="flex items-start gap-4">
+                    <div th:each="entry : ${report.actionableRoadmap}" class="flex items-start gap-4">
                         <span class="flex-shrink-0 w-6 h-6 bg-slate-900 text-white text-xs flex items-center justify-center rounded-full font-bold">➜</span>
                         <div>
-                            <h4 class="text-sm font-bold text-slate-900" th:text="${entry.key}">Phase</h4>
+                            <h4 class="text-sm font-bold text-slate-900 uppercase" th:text="${entry.key}">Phase</h4>
                             <p class="text-sm text-slate-600 text-justify" th:text="${entry.value}">Action</p>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="page-footer"><span>Strictly Confidential</span><span>Page 05</span></div>
+        <div class="page-footer"><span>Strictly Confidential</span><span>Page 04</span></div>
     </div>
 </th:block>
+
 
 <th:block th:if="${targetType == 'PROFESSIONAL' or targetType == 'INDIVIDUAL'}" th:with="report=${data.detailedReport}">
 
     <div class="sheet">
-        <div class="page-header"><span>GoalIn Disc Profile</span><span>Professional Behavior</span></div>
+        <div class="page-header"><span>GoalIn Profile</span><span>Behavior & Leadership</span></div>
         <div class="mt-8">
             <h2 class="text-3xl font-bold text-slate-900 mb-10">Phân tích Chi tiết</h2>
 
             <div class="no-break-block">
-                <h3 class="section-title text-slate-900">1. Hồ sơ hành vi nghề nghiệp</h3>
+                <h3 class="section-title text-slate-900">1. Hồ sơ Hành vi Nghề nghiệp</h3>
                 <div class="space-y-5">
-                    <div th:each="entry : ${report.professionalBehavior}" class="grid grid-cols-12 gap-6">
+                    <div th:each="entry : ${report.behavioralProfile}" class="grid grid-cols-12 gap-6">
                         <div class="col-span-4">
                             <h4 class="key-label" th:text="${entry.key}">KEY</h4>
                         </div>
@@ -225,9 +212,9 @@
             </div>
 
             <div class="no-break-block mt-8">
-                <h3 class="section-title text-slate-900">2. Thế mạnh chuyên môn</h3>
+                <h3 class="section-title text-slate-900">2. Lãnh đạo & Giao tiếp</h3>
                 <div class="bg-slate-50 p-6 border border-slate-200">
-                    <div th:each="entry : ${report.professionalStrengths}" class="mb-4 last:mb-0">
+                    <div th:each="entry : ${report.leadershipAndCommunication}" class="mb-4 last:mb-0">
                         <div class="flex items-center gap-2 mb-1">
                             <span class="w-2 h-2 bg-blue-600 rounded-full"></span>
                             <strong class="text-sm text-slate-900 uppercase" th:text="${entry.key}">Key</strong>
@@ -241,14 +228,24 @@
     </div>
 
     <div class="sheet">
-        <div class="page-header"><span>GoalIn Disc Profile</span><span>Blind Spots & Leadership</span></div>
+        <div class="page-header"><span>GoalIn Profile</span><span>Career Matrix & Risks</span></div>
         <div class="mt-8">
-            <div class="no-break-block bg-orange-50 border border-orange-200 p-6">
+            <div class="no-break-block">
+                <h3 class="section-title text-slate-900">3. Ma trận Nghề nghiệp (Holland x DISC)</h3>
+                <div class="grid grid-cols-1 gap-4">
+                    <div th:each="entry : ${report.hollandCareerMatrix}" class="bg-white border-l-4 border-blue-500 shadow-sm p-4">
+                        <strong class="text-xs font-bold text-slate-500 uppercase block mb-1" th:text="${entry.key}">Key</strong>
+                        <p class="text-sm text-slate-800 text-justify" th:text="${entry.value}">Value</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="no-break-block bg-orange-50 border border-orange-200 p-6 mt-8">
                 <h3 class="text-sm font-bold text-orange-800 uppercase mb-4 flex items-center">
-                    <span class="text-xl mr-2">⚠️</span> 3. Điểm mù sự nghiệp (Lưu ý phát triển)
+                    <span class="text-xl mr-2">⚠️</span> 4. Điểm mù & Rủi ro Sự nghiệp
                 </h3>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <div th:each="entry : ${report.careerBlindSpots}">
+                    <div th:each="entry : ${report.blindSpotsAndRisks}">
                         <strong class="block text-xs font-bold text-orange-900 mb-1 uppercase tracking-wide" th:text="${entry.key}">Key</strong>
                         <p class="text-xs text-slate-800 text-justify leading-relaxed" th:text="${entry.value}">Val</p>
                     </div>
@@ -256,57 +253,29 @@
             </div>
 
             <div class="no-break-block mt-8">
-                <h3 class="section-title text-slate-900">4. Phong cách lãnh đạo</h3>
-                <div class="space-y-4">
-                    <div th:each="entry : ${report.leadershipStyle}" class="border-b border-gray-100 pb-4 last:border-0">
-                        <h4 class="text-sm font-bold text-slate-900 mb-1" th:text="${entry.key}">Key</h4>
-                        <p class="text-sm text-slate-600 text-justify" th:text="${entry.value}">Val</p>
+                <h3 class="section-title text-slate-900">5. Kế hoạch Hành động (Roadmap)</h3>
+                <div class="bg-gray-100 p-6 rounded text-left">
+                    <div th:each="entry : ${report.actionableRoadmap}" class="mb-4 last:mb-0">
+                        <h4 class="text-sm font-bold text-slate-900 uppercase mb-2 flex items-center gap-2">
+                            <span class="text-green-600">✔</span> <span th:text="${entry.key}">Key</span>
+                        </h4>
+                        <p class="text-sm text-slate-600 text-justify pl-6" th:text="${entry.value}">Val</p>
                     </div>
                 </div>
             </div>
         </div>
         <div class="page-footer"><span>Strictly Confidential</span><span>Page 04</span></div>
     </div>
-
-    <div class="sheet">
-        <div class="page-header"><span>GoalIn Disc Profile</span><span>Communication & Career</span></div>
-        <div class="mt-8">
-            <div class="no-break-block">
-                <h3 class="section-title text-slate-900">5. Giao tiếp công sở</h3>
-                <div class="grid grid-cols-1 gap-4">
-                    <div th:each="entry : ${report.officeCommunication}" class="bg-slate-50 p-4 border-l-4 border-blue-400">
-                        <strong class="text-xs font-bold text-slate-500 uppercase block mb-1" th:text="${entry.key}">Key</strong>
-                        <p class="text-sm text-slate-800 text-justify" th:text="${entry.value}">Value</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="no-break-block mt-8">
-                <h3 class="section-title text-slate-900">6. Định vị trong tổ chức</h3>
-                <div class="space-y-3">
-                    <div th:each="entry : ${report.organizationalPositioning}">
-                        <h4 class="text-sm font-bold text-slate-900" th:text="${entry.key}">Key</h4>
-                        <p class="text-sm text-slate-600 text-justify italic" th:text="${entry.value}">Val</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="no-break-block mt-8">
-                <h3 class="section-title text-slate-900">7. Tái định hướng sự nghiệp</h3>
-                <div class="bg-gray-100 p-6 rounded text-center">
-                    <div th:each="entry : ${report.careerReorientation}">
-                        <h4 class="text-sm font-bold text-slate-900 uppercase mb-2" th:text="${entry.key}">Key</h4>
-                        <p class="text-sm text-slate-600 text-justify" th:text="${entry.value}">Val</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="page-footer"><span>Strictly Confidential</span><span>Page 05</span></div>
-    </div>
 </th:block>
 
 <script th:inline="javascript">
-    const scores = [[${data.chartData}]] || {};
+    /*<![CDATA[*/
+
+    // Thymeleaf sẽ thay thế toàn bộ phần /*...*/ bằng JSON.
+    // Nếu biến java null, JS sẽ nhận giá trị {} ở đằng sau.
+    let scores = /*[[${data.chartData}]]*/ {};
+    if (!scores) scores = {};
+
     const ctx = document.getElementById('discChartjs').getContext('2d');
     new Chart(ctx, {
         type: 'line',
@@ -320,6 +289,8 @@
         },
         options: { responsive: true, maintainAspectRatio: false, animation: false, layout: { padding: 10 }, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 6, font: { size: 10, family: 'Inter' } } }, tooltip: { enabled: false } }, scales: { y: { grid: { color: '#F3F4F6' }, ticks: { font: { size: 9 }, color: '#9CA3AF' } }, x: { grid: { display: false }, ticks: { font: { size: 10, weight: 'bold' }, color: '#374151' } } } }
     });
+
+    /*]]>*/
 </script>
 
 </body>
