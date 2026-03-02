@@ -24,6 +24,8 @@ export interface CoachingSession {
   createdAt?: string;
   cost?: number;
   isPaid?: boolean;
+  operatorId?: number; 
+  operatorStatus?: String;
 }
 
 export const CoachingService = {
@@ -72,4 +74,16 @@ export const CoachingService = {
   complete(id: number) {
     return request.post(`/admin/coaching-sessions/${id}/complete`);
   },
+};
+
+export const CoachingOperatorService = {
+  // Trợ giảng chấp nhận
+  acceptClass: async (sessionId: number) => {
+    return await request.post(`/admin/coaching-sessions/${sessionId}/operator/accept`);
+  },
+  
+  // Trợ giảng từ chối
+  declineClass: async (sessionId: number) => {
+    return await request.post(`/admin/coaching-sessions/${sessionId}/operator/decline`);
+  }
 };

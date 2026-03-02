@@ -8,7 +8,6 @@ import { ElMessage } from "element-plus";
 
 export type { CoachingSession };
 export { CoachingStatus };
-
 export const useCoachingStore = defineStore("coaching", {
   state: () => ({
     sessions: [] as CoachingSession[],

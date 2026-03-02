@@ -1,5 +1,6 @@
 package org.example.goalinproject.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.goalinproject.user.enums.TeachingStatus;
@@ -26,6 +27,7 @@ public class InstructorProfile {
     // Quan hệ 1-1 chặt chẽ nên giữ nguyên Object User
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", unique = true, nullable = false)
+    @JsonIgnore
     private User user;
 
     @Column(name = "full_name")
@@ -68,15 +70,9 @@ public class InstructorProfile {
     @Column(name = "address")
     private String address;
 
-    /**
-     * Giới thiệu ngắn về giảng viên
-     */
     @Column(name = "bio", columnDefinition = "TEXT")
     private String bio;
 
-    /**
-     * Chuyên môn (VD: Java Backend, ReactJS...)
-     */
     @Column(name = "expertise")
     private String expertise;
 }

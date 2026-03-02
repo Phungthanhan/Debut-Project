@@ -117,4 +117,7 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
         AND s.start_time < :to AND s.end_time > :from
     """, nativeQuery = true)
     List<ClassSchedule> findAllBusySchedulesInRange(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    // Chỉ tìm theo thời gian kết thúc và chưa có link Record
+    List<ClassSchedule> findByEndTimeBetweenAndRecordingUrlIsNull(LocalDateTime startTime, LocalDateTime endTime);
 }

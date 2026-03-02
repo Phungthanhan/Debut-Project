@@ -18,4 +18,5 @@ public interface CoachingService {
     CoachingResponse scheduleSession(Long id, CoachingScheduleRequest request);
     void changeStatus(Long id, ECoachingStatus status);
     void cancelSession(Long id, String reason);
+    void handleOperatorDecision(Long sessionId, boolean isAccepted);
 }

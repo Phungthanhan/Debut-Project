@@ -1,7 +1,7 @@
 package org.example.goalinproject.class_service_management.enums;
 
 public enum EClassType {
-        PUBLIC_CLASS,          // Lớp học tiêu chuẩn
+        PUBLIC_CLASS,          
         COACHING_1_1,
         WORKSHOP
 }

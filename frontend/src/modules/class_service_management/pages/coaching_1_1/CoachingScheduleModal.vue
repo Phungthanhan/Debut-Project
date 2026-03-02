@@ -16,12 +16,11 @@ const store = useCoachingStore();
 const slotLoadingStates = ref<Record<number, boolean>>({});
 const props = defineProps<{ modelValue: boolean; sessionData?: CoachingSession; }>();
 const emit = defineEmits<{ (e: 'update:modelValue', val: boolean): void; (e: 'success'): void; }>();
-const isConnecting = ref(false);
 
 interface SlotUiItem { date: string; startHour: string; endHour: string; topic: string; meetingLink: string; }
 
 const scheduleForm = reactive({
-    id: 0, courseStartDate: "", courseStartHour: "08:00", courseEndDate: "", courseEndHour: "17:00", meetingLink: "", cost: 0, slots: [] as SlotUiItem[]
+    id: 0, courseStartDate: "", courseStartHour: "08:00", courseEndDate: "", courseEndHour: "17:00", meetingLink: "", googleEventId: "", cost: 0, slots: [] as SlotUiItem[]
 });
 
 const df = new DateFormatter('vi-VN', { dateStyle: 'full' });
@@ -33,53 +32,58 @@ const pickerMaxDate = ref<CalendarDate | undefined>();
 const pickerInitialDate = ref<string>("");
 const isGeneratingMeet = ref(false);
 
-// --- CÁC HÀM HELPER (Giữ nguyên logic cũ của bạn) ---
-// (Tôi rút gọn để tập trung vào phần cần sửa, bạn giữ nguyên code logic Google Meet/Validate cũ nhé)
-const generateSlotMeetLink = async (index: number) => {
-    slotLoadingStates.value[index] = true;
-    try {
-        const res = await request.post<any, any>('/integrations/generate-meet');
-        if (res.code === 1000 && res.result && scheduleForm.slots[index]) {
-            scheduleForm.slots[index].meetingLink = res.result;
-            ElMessage.success(`Đã tạo link riêng cho buổi số ${index + 1}`);
-        } else ElMessage.error("Không tạo được link.");
-    } catch (e: any) {
-        const msg = e.response?.data?.message || "";
-        if (msg.includes("chưa kết nối") || msg.includes("Token")) ElMessage.warning("Vui lòng bấm 'Kết nối Google' ở phía trên trước!");
-        else ElMessage.error("Lỗi: " + msg);
-    } finally { slotLoadingStates.value[index] = false; }
-};
-
+// --- API KẾT NỐI GOOGLE (Đã khôi phục) ---
 const handleConnectGoogle = async () => {
-    isConnecting.value = true;
-    const receiveMessage = async (event: MessageEvent) => {
-        if (event.data === 'GOOGLE_CONNECT_SUCCESS') {
-            ElMessage.success("Đã kết nối Google Calendar thành công!");
-            isConnecting.value = false;
-            window.removeEventListener("message", receiveMessage);
-            await generateRealMeetLink();
-        }
-    };
-    window.addEventListener("message", receiveMessage);
     try {
         const res = await request.get<any, any>('/google/connect');
         if (res.result) {
             const width = 550, height = 600, left = (window.screen.width / 2) - (width / 2), top = (window.screen.height / 2) - (height / 2);
             window.open(res.result, 'GoogleLogin', `width=${width},height=${height},top=${top},left=${left},scrollbars=yes`);
+            ElMessage.info("Đã mở cửa sổ kết nối Google, vui lòng cấp quyền.");
         }
-    } catch (e: any) { ElMessage.error("Lỗi lấy link kết nối"); window.removeEventListener("message", receiveMessage); isConnecting.value = false; }
+    } catch (e: any) {
+        ElMessage.error("Lỗi lấy link kết nối");
+    }
+};
+
+// --- API TẠO LỊCH & MEET ---
+const generateSlotMeetLink = async (index: number) => {
+    slotLoadingStates.value[index] = true;
+    try {
+        const payload = {
+            operatorId: (props.sessionData as any)?.operatorId || null,
+            title: `Buổi ${index + 1}: ` + (props.sessionData?.title || 'Coaching')
+        };
+        const res = await request.post<any, any>('/integrations/generate-meet', payload);
+        if (res.code === 1000 && res.result && scheduleForm.slots[index]) {
+            scheduleForm.slots[index].meetingLink = res.result;
+            ElMessage.success(`Đã tạo lịch & link riêng cho buổi số ${index + 1}`);
+        } else ElMessage.error("Không tạo được link.");
+    } catch (e: any) {
+        const msg = e.response?.data?.message || "Lỗi hệ thống, vui lòng thử lại sau.";
+        ElMessage.error("Lỗi: " + msg);
+    } finally { slotLoadingStates.value[index] = false; }
 };
 
 const generateRealMeetLink = async () => {
     isGeneratingMeet.value = true;
     try {
-        const res = await request.post<any, any>('/integrations/generate-meet');
+        const payload = {
+            operatorId: (props.sessionData as any)?.operatorId || null,
+            title: props.sessionData?.title || 'Lớp Coaching'
+        };
+
+        const res = await request.post<any, any>('/integrations/generate-meet', payload);
         if (res.code === 1000 && res.result) {
-            scheduleForm.meetingLink = res.result;
-            ElMessage.success("Đã tạo phòng Google Meet thành công!");
+            scheduleForm.meetingLink = res.result.link || res.result;
+            scheduleForm.googleEventId = res.result.eventId || res.result.googleEventId || "";
+
+            ElMessage.success("Đã tạo Lịch trên Google Calendar thành công!");
             syncLinkToSlots();
         } else ElMessage.error(res.message || "Không lấy được link.");
-    } catch (e: any) { ElMessage.error("Lỗi kết nối: " + (e.response?.data?.message || "Vui lòng thử lại sau.")); } 
+    } catch (e: any) {
+        ElMessage.error("Lỗi tạo Lịch: " + (e.response?.data?.message || "Vui lòng kết nối Google trước."));
+    }
     finally { isGeneratingMeet.value = false; }
 };
 
@@ -174,7 +178,6 @@ const validateSlotConstraints = (courseStart: Date, courseEnd: Date) => {
     return true;
 };
 
-// 👇 HÀM SUBMIT ĐÃ ĐƯỢC SỬA LẠI CHUẨN
 const handleScheduleSubmit = async () => {
     if (!scheduleForm.courseStartDate || !scheduleForm.courseEndDate) return ElMessage.error("Thiếu thời gian toàn khóa");
     const fullStartTimeStr = `${scheduleForm.courseStartDate}T${scheduleForm.courseStartHour}:00`;
@@ -199,6 +202,7 @@ const handleScheduleSubmit = async () => {
         startTime: fullStartTimeStr,
         endTime: fullEndTimeStr,
         meetingLink: scheduleForm.meetingLink,
+        googleEventId: scheduleForm.googleEventId,
         cost: scheduleForm.cost,
         slots: payloadSlots
     });
@@ -207,7 +211,6 @@ const handleScheduleSubmit = async () => {
         emit('update:modelValue', false);
         emit('success');
     }
-
 };
 </script>
 
@@ -287,25 +290,22 @@ const handleScheduleSubmit = async () => {
                                     </div>
                                     <input type="text" v-model="scheduleForm.meetingLink"
                                         placeholder="Bấm nút 'Tạo Meet' để lấy link..."
-                                        class="w-full border border-gray-200 bg-gray-100 pl-10 p-2.5 rounded-lg text-sm outline-none focus:border-emerald-500 text-emerald-700 font-medium cursor-not-allowed"
-                                        readonly />
+                                        class="w-full border border-gray-200 bg-gray-100 pl-10 p-2.5 rounded-lg text-sm outline-none focus:border-emerald-500 text-emerald-700 font-medium" />
                                 </div>
                             </div>
 
-                            <div class="flex gap-2 flex-wrap">
+                            <div class="flex gap-2 flex-wrap mt-3">
                                 <BaseButton size="sm" variant="outline" @click="handleConnectGoogle"
-                                    :loading="isConnecting"
-                                    title="Kết nối tài khoản Google Calendar để cấp quyền tạo Meet"
                                     class="!border-blue-200 !text-blue-600 hover:!bg-blue-50">
                                     <LinkIcon class="w-3.5 h-3.5 mr-1.5" /> Kết nối Google
                                 </BaseButton>
 
                                 <BaseButton size="sm" variant="default" @click="generateRealMeetLink"
                                     :loading="isGeneratingMeet" :disabled="isGeneratingMeet"
-                                    title="Tự động tạo phòng họp thật qua API"
+                                    title="Tạo Lịch trên Calendar & Mời Trợ giảng"
                                     class="!bg-emerald-600 hover:!bg-emerald-700 !text-white flex-1">
                                     <Wand2 class="w-3.5 h-3.5 mr-1.5" />
-                                    {{ isGeneratingMeet ? 'Đang tạo...' : 'Tạo Meet Tự Động' }}
+                                    {{ isGeneratingMeet ? 'Đang xử lý...' : 'Tạo Lịch & Mời Trợ Giảng' }}
                                 </BaseButton>
 
                                 <BaseButton size="sm" variant="outline" @click="syncLinkToSlots"
@@ -314,14 +314,12 @@ const handleScheduleSubmit = async () => {
                                 </BaseButton>
                             </div>
                         </div>
-                        <div class="mt-2 text-[10px] text-gray-400 italic">
-                            * Lưu ý: Bạn cần bấm "Kết nối Google" ít nhất 1 lần đầu tiên để cấp quyền cho hệ thống.
-                        </div>
+
                         <div class="bg-blue-50/70 p-2.5 rounded-lg border border-blue-100 flex gap-2 items-start">
                             <div class="mt-1 w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0"></div>
                             <span class="text-[11px] text-blue-800 leading-relaxed">
-                                Hệ thống sẽ tự động liên hệ Google Calendar để tạo một phòng họp thật (vĩnh viễn) cho
-                                lớp học này.
+                                Hệ thống sẽ gửi email chứa Link và Sự kiện Lịch vào hộp thư của Trợ giảng để họ tham
+                                gia.
                             </span>
                         </div>
                     </div>
@@ -404,8 +402,7 @@ const handleScheduleSubmit = async () => {
                                             </div>
                                             <input type="text" v-model="slot.meetingLink"
                                                 placeholder="Sẽ tự động điền link chung..."
-                                                class="w-full border border-gray-200 pl-10 p-2.5 rounded-lg text-sm outline-none focus:border-indigo-500 text-gray-700 bg-gray-50"
-                                                readonly />
+                                                class="w-full border border-gray-200 pl-10 p-2.5 rounded-lg text-sm outline-none focus:border-indigo-500 text-gray-700 bg-gray-50" />
                                         </div>
                                         <BaseButton size="sm" variant="outline" @click="generateSlotMeetLink(index)"
                                             :loading="slotLoadingStates[index]" :disabled="slotLoadingStates[index]"

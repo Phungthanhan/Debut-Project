@@ -1,8 +1,11 @@
 package org.example.goalinproject.class_service_management.dto.response;
 
 import lombok.*;
+import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
+import org.example.goalinproject.entity.CoachingSlot;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -21,4 +24,8 @@ public class CoachingResponse {
     private String meetingLink;
     private Boolean isPaid;
     private LocalDateTime createdAt;
+    private Long operatorId;
+    private EOperatorStatus operatorStatus;
+    private String googleEventId;
+    private List<CoachingSlot> slots;
 }

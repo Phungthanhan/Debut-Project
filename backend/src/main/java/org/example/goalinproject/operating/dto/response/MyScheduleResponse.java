@@ -2,10 +2,13 @@ package org.example.goalinproject.operating.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty; // <-- Import cái này
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 
 import java.time.LocalDateTime;
 
@@ -33,8 +36,9 @@ public class MyScheduleResponse {
     @JsonProperty("teacher_name") // Map thành teacher_name
     private String teacherName;
 
+    @Enumerated(EnumType.STRING)
     @JsonProperty("operator_status") // Map thành operator_status
-    private String operatorStatus;
+    private EOperatorStatus operatorStatus;
 
     @JsonProperty("schedule_status") // Map thành schedule_status
     private String scheduleStatus;

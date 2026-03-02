@@ -10,20 +10,18 @@ import CoachingDetailModal from "./CoachingDetailModal.vue";
 import { useCoachingColumns } from "../../services/coaching.config";
 import { UserService, type UserShortInfo } from "@/modules/user/services/user.service";
 
-// 👇 1. Import Store
 import { useCoachingStore } from "@/modules/class_service_management/stores/coaching.store";
 import { storeToRefs } from "pinia";
 import type { CoachingSession } from "../../services/coaching.service";
 
 const store = useCoachingStore();
-// 👇 2. Destructuring State từ Store
 const { sessions, loading, total, filters } = storeToRefs(store);
 
 const students = ref<UserShortInfo[]>([]);
 const instructors = ref<UserShortInfo[]>([]);
+const operators = ref<UserShortInfo[]>([]); // 🛠️ 1. THÊM BIẾN LƯU TRỢ GIẢNG
 const currentUser = ref<any>(null);
 
-// Pagination Local (Vì Store chỉ quản lý data và filter)
 const currentPage = ref(1);
 const pageSize = ref(10);
 
@@ -42,19 +40,21 @@ const isAdmin = computed(() => {
   });
 });
 
-// 👇 3. Gọi Action từ Store
 const loadData = () => {
   store.fetchSessions(currentPage.value, pageSize.value);
 };
 
+// 🛠️ 2. FETCH THÊM DANH SÁCH OFFICE_ADMIN
 const loadUsers = async () => {
   try {
-    const [resS, resI] = await Promise.all([
+    const [resS, resI, resO] = await Promise.all([
       UserService.getByRole('STUDENT') as any,
-      UserService.getByRole('INSTRUCTOR') as any
+      UserService.getByRole('INSTRUCTOR') as any,
+      UserService.getByRole('OFFICE_ADMIN') as any
     ]);
     students.value = (resS.result && Array.isArray(resS.result.content)) ? resS.result.content : (resS.result || []);
     instructors.value = (resI.result && Array.isArray(resI.result.content)) ? resI.result.content : (resI.result || []);
+    operators.value = (resO.result && Array.isArray(resO.result.content)) ? resO.result.content : (resO.result || []);
   } catch { }
 };
 
@@ -65,29 +65,24 @@ const fetchCurrentUser = async () => {
   } catch (e) { console.error("Lỗi lấy thông tin user", e); }
 };
 
-// Handlers mở Modal
 const openCreate = () => { selectedSession.value = undefined; showFormModal.value = true; };
 const openEdit = (row: CoachingSession) => { selectedSession.value = row; showFormModal.value = true; };
 const openSchedule = (row: CoachingSession) => { selectedSession.value = row; showScheduleModal.value = true; };
 const openDetail = (row: CoachingSession) => { selectedSession.value = row; showDetailModal.value = true; };
 
-// 👇 4. Refactor Delete dùng Store
 const handleDelete = async (id: number) => {
   try {
     await ElMessageBox.confirm("Bạn có chắc muốn xóa phiên này?", "Cảnh báo Xóa", { confirmButtonText: 'Xóa', cancelButtonText: 'Hủy', type: 'warning' });
     const success = await store.deleteSession(id);
-    // Nếu xóa thành công và trang hiện tại trống -> lùi 1 trang
     if (success && sessions.value.length === 0 && currentPage.value > 1) {
       currentPage.value--;
       loadData();
     } else if (success) {
-      // Load lại để đảm bảo phân trang đúng
       loadData();
     }
   } catch { }
 };
 
-// 👇 5. Refactor Change Status dùng Store
 const changeStatus = async (row: any, action: 'confirm' | 'cancel' | 'complete') => {
   if (!row.id) return;
   try {
@@ -102,16 +97,19 @@ const changeStatus = async (row: any, action: 'confirm' | 'cancel' | 'complete')
       await ElMessageBox.confirm(`Xác nhận hoàn thành?`, "Hoàn thành", { confirmButtonText: 'Xác nhận', type: 'success' });
       success = await store.changeStatus(row.id, 'complete');
     }
-
     if (success) loadData();
-  } catch (e) {
-    // User bấm cancel dialog thì không làm gì
-  }
+  } catch (e) { }
 };
 
-const columns = computed(() => useCoachingColumns(students.value, instructors.value, { onEdit: openEdit, onDelete: handleDelete, onSchedule: openSchedule, onChangeStatus: changeStatus, onViewDetail: openDetail }, isAdmin.value));
+// 🛠️ 3. TRUYỀN THÊM operators.value VÀO HÀM CONFIG
+const columns = computed(() => useCoachingColumns(
+  students.value,
+  instructors.value,
+  operators.value,
+  { onEdit: openEdit, onDelete: handleDelete, onSchedule: openSchedule, onChangeStatus: changeStatus, onViewDetail: openDetail },
+  isAdmin.value
+));
 
-// Watch Filters thay đổi trong Store (vì v-model bind trực tiếp vào filters của store)
 watch(() => filters.value, () => { currentPage.value = 1; loadData(); }, { deep: true });
 
 const handleSizeChange = (val: number) => { pageSize.value = val; currentPage.value = 1; loadData(); };
@@ -180,6 +178,4 @@ onMounted(() => { loadData(); loadUsers(); fetchCurrentUser(); });
   </div>
 </template>
 
-<style scoped>
-
-</style>
+<style scoped></style>

@@ -11,4 +11,7 @@ public interface EmailService {
     void sendClassPendingAlert(String toEmail, String operatorName, String classTitle, String reason);
     void sendClassStatusUpdate(String toEmail, String studentName, String classTitle, String status, String message);
     void sendSubstituteInvite(String toEmail, String instructorName, String classTitle, Double bonusRate, LocalDateTime startTime);
+    void sendCoachingRoleNotification(String toEmail, String name, String role, String classTitle);
+    void sendCoachingOperatorInvite(String toEmail, String operatorName, String classTitle, Long sessionId);
+    void sendWorkshopOperatorInvite(String toEmail, String operatorName, String classTitle, Long classId);
 }
