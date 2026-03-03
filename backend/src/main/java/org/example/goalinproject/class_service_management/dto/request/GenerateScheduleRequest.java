@@ -13,7 +13,6 @@ public class GenerateScheduleRequest {
     private LocalTime endTime;          // Giờ kết thúc (VD: 21:00)
     private List<Integer> daysOfWeek;   // Danh sách thứ: 1=Thứ 2, ..., 7=Chủ Nhật
     private Integer sessionCount;       // Số buổi muốn tạo (VD: 12)
-    private String roomUrl;
-    // 👇 THÊM DÒNG NÀY VÀO
+    private String meetingUrl;
     private String reason;// Link học (nếu có)
 }

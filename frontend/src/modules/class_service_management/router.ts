@@ -71,7 +71,7 @@ const routes: RouteRecordRaw[] = [
     name: 'EditClass',
     component: () => import('@/modules/class_service_management/pages/CreateClassPage.vue'),
     meta: { title: "Cập nhật Lớp học", requiresAuth: true }
-  }
+  },
 ];
 
 export default routes;

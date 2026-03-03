@@ -16,8 +16,7 @@ public class ScheduleDTO {
     private String title;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
-    private String roomUrl;
-
+    private String meetingUrl;
     // 👇 HAI TRƯỜNG MỚI CẦN THÊM VÀO ĐÂY (Để hiển thị ô màu xám)
     private Long classId;
     private String classTitle;   // Tên lớp (VD: Java Backend K15)
