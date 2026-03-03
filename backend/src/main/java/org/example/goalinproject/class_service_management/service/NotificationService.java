@@ -201,4 +201,28 @@ public class NotificationService {
                 .build();
         notificationRepository.save(noti);
     }
+
+    // ==========================================
+    // 4. GỬI LỜI MỜI WAITLIST (HỌC VIÊN)
+    // ==========================================
+    @Transactional
+    public void notifyWaitlistInvitation(User studentUser, String studentName, String classTitle, LocalDateTime expireTime, Long classId) {
+        String title = "🎉 Lời mời vào lớp: " + classTitle;
+        String content = String.format("Lớp %s đã có chỗ trống! Hạn chót thanh toán là %s. Vui lòng thanh toán để giữ chỗ!",
+                classTitle, expireTime.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")));
+
+        // Lưu thông báo quả chuông trên web
+        saveNotification(studentUser.getId(), title, content);
+
+        // Bắn email
+        if (studentUser.getEmail() != null && !studentUser.getEmail().isEmpty()) {
+            emailService.sendWaitlistInvitation(
+                    studentUser.getEmail(),
+                    studentName,
+                    classTitle,
+                    expireTime,
+                    classId
+            );
+        }
+    }
 }

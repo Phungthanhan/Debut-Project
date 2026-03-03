@@ -235,8 +235,15 @@
         </el-col>
       </el-row>
 
-      <div v-if="isEditMode">
-        <ClassStudentList :class-id="classId" />
+      <div v-if="isEditMode" class="mt-8">
+        <el-tabs type="border-card" class="class-bottom-tabs">
+          <el-tab-pane label="🎓 Học viên chính thức">
+            <ClassStudentList :class-id="classId" />
+          </el-tab-pane>
+          <el-tab-pane label="⏳ Danh sách chờ (Waitlist)">
+            <ClassWaitlistTab :class-id="classId" />
+          </el-tab-pane>
+        </el-tabs>
       </div>
     </div>
 
@@ -360,6 +367,9 @@ import moment from "moment";
 import ClassScheduleTab from "@/modules/class_service_management/pages/ClassScheduleTab.vue";
 import ClassStudentList from "@/modules/class_service_management/pages/ClassStudentList.vue";
 import ClassOperatorSection from "@/modules/class_service_management/pages/ClassOperatorSection.vue";
+
+// 🔥 ĐÃ SỬA: Import Component Tab Waitlist mới tạo
+import ClassWaitlistTab from "@/modules/class_service_management/pages/ClassWaitlistTab.vue";
 
 // 🔥 IMPORT STORE
 import { useClassStore } from "@/modules/class_service_management/stores/class.store";
@@ -640,7 +650,9 @@ const handleSaveAll = async () => {
             const payload = {
               title: s.title,
               // 🔥 Đã ép kiểu chuỗi giờ Local
-              startTime: moment(s.start || s.startTime).format("YYYY-MM-DDTHH:mm:ss"),
+              startTime: moment(s.start || s.startTime).format(
+                "YYYY-MM-DDTHH:mm:ss",
+              ),
               endTime: moment(s.end || s.endTime).format("YYYY-MM-DDTHH:mm:ss"),
               meetingUrl: s.meetingUrl || "",
             };
@@ -694,5 +706,11 @@ const statusColor = computed(() =>
 .custom-scrollbar::-webkit-scrollbar-thumb {
   background-color: #cbd5e1;
   border-radius: 4px;
+}
+/* Style thêm cho phần Tabs đẹp hơn */
+.class-bottom-tabs {
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 </style>
