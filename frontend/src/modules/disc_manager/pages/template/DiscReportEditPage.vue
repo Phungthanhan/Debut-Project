@@ -231,7 +231,13 @@ const handleRegenerate = async () => {
            <h1 class="text-lg font-bold text-gray-800">Biên tập báo cáo #{{ reportId }}</h1>
            <div class="text-xs text-gray-500 flex gap-2 items-center">
               <span>Học viên: <b>{{ store.editingReport?.user_name || store.editingReport?.userName }}</b></span>
-              <el-tag size="small" effect="plain" class="ml-2">{{ store.editingReport?.target_type }}</el-tag>
+              <el-tag size="small" effect="plain" class="ml-2">
+    {{ 
+       store.editingReport?.target_type === 'undergraduate' ? 'Sinh viên ĐH' :
+       store.editingReport?.target_type === 'student' ? 'Học sinh' : 
+       store.editingReport?.target_type 
+    }}
+</el-tag>
            </div>
         </div>
       </div>

@@ -142,8 +142,12 @@ const getStatusTag = (status: string) => {
                 <span class="text-xs text-gray-500">{{ row.email }}</span>
                 <div class="mt-1">
                      <el-tag size="small" effect="plain" type="info" class="!text-[10px] !h-5 !px-1">
-                        {{ (row.targetType || row.target_type) === 'student' ? 'Học sinh' : 'Người đi làm' }}
-                     </el-tag>
+   {{ 
+      (row.targetType || row.target_type) === 'student' ? 'Học sinh' : 
+      (row.targetType || row.target_type) === 'undergraduate' ? 'Sinh viên ĐH' : 
+      'Người đi làm' 
+   }}
+</el-tag>
                 </div>
               </div>
             </div>

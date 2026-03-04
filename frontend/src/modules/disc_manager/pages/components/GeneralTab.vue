@@ -18,8 +18,8 @@ const form = reactive({
   code: '',
   title: '',
   description: '',
-  targetType: 'individual', 
-  accessLevel: 'open',      
+  targetType: 'INDIVIDUAL', 
+  accessLevel: 'OPEN',      
   price: 0,
   hasHollandTest: false,
   linkedSurveyId: null as number | null
@@ -51,7 +51,7 @@ watch(() => discStore.currentTemplate, (newVal) => {
     form.description = newVal.description || '';
     
     form.targetType = newVal.targetType; 
-    form.accessLevel = newVal.accessLevel || 'open'; 
+    form.accessLevel = newVal.accessLevel || 'OPEN'; 
     form.price = newVal.price || 0;
     form.hasHollandTest = newVal.hasHollandTest || false;
     form.linkedSurveyId = newVal.linkedSurveyId || null;
@@ -113,9 +113,10 @@ const handleSave = async (formEl: FormInstance | undefined) => {
         <el-col :span="12">
           <el-form-item label="Đối tượng (Target Type)" prop="targetType">
             <el-select v-model="form.targetType" class="w-full">
-              <el-option label="Cá nhân (Individual)" value="individual" />
-              <el-option label="Sinh viên (Student)" value="student" />
-              <el-option label="Doanh nghiệp (Company)" value="company" />
+              <el-option label="Cá nhân (Individual)" value="INDIVIDUAL" />
+              <el-option label="Học sinh (Student)" value="STUDENT" />
+              <el-option label="Sinh viên ĐH (Undergraduate)" value="UNDERGRADUATE" />
+              <el-option label="Doanh nghiệp (Company)" value="COMPANY" />
             </el-select>
           </el-form-item>
         </el-col>
@@ -130,9 +131,9 @@ const handleSave = async (formEl: FormInstance | undefined) => {
           >
             <el-select v-model="form.accessLevel" class="w-full" :disabled="!props.isCreate" 
               placeholder="Chỉ có thể sửa ở tab Cài đặt">
-              <el-option label="Công khai (Open)" value="open" />
-              <el-option label="Nội bộ (Internal)" value="internal" />
-              <el-option label="Link riêng (Private Link)" value="private_link" />
+              <el-option label="Công khai (Open)" value="OPEN" />
+              <el-option label="Nội bộ (Internal)" value="INTERNAL" />
+              <el-option label="Link riêng (Private Link)" value="PRIVATE_LINK" />
             </el-select>
           </el-form-item>
         </el-col>

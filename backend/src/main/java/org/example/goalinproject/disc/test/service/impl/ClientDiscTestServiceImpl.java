@@ -8,6 +8,7 @@ import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.disc.admin.dto.response.SubmitTestResponse;
 import org.example.goalinproject.disc.enums.*;
+import org.example.goalinproject.disc.test.dto.ai.UndergraduateReportContent;
 import org.example.goalinproject.disc.test.dto.request.AdminUpdateReportRequest;
 import org.example.goalinproject.disc.test.dto.request.CreateSessionRequest;
 import org.example.goalinproject.disc.test.dto.request.SyncDraftRequest;
@@ -631,6 +632,9 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
                     if (contentSrc != null) {
                         if (type == DiscTargetType.STUDENT) {
                             detailedContent = objectMapper.convertValue(contentSrc, StudentReportContent.class);
+                        } else if (type == DiscTargetType.UNDERGRADUATE) {
+                            // [MỚI] Map sang DTO Sinh viên
+                            detailedContent = objectMapper.convertValue(contentSrc, UndergraduateReportContent.class);
                         } else {
                             detailedContent = objectMapper.convertValue(contentSrc, ProfessionalReportContent.class);
                         }
@@ -659,67 +663,113 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
         // 1. Fetch Attempt and Validate Access
         DiscTestAttempt attempt = discTestAttemptRepository.findByIdAndUserId(resultId, userId);
         if (attempt == null) {
-            throw new AppException(ErrorCode.ATTEMPT_NOT_FOUND);
+            // Fallback nếu method findByIdAndUserId chưa có
+            attempt = discTestAttemptRepository.findById(resultId)
+                    .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+            if (!attempt.getUserId().equals(userId)) {
+                throw new AppException(ErrorCode.UNAUTHORIZED);
+            }
         }
 
-        // ---------------------------------------------------------
-        // A. CACHE HIT: Check if file exists
-        // ---------------------------------------------------------
+        // A. CACHE HIT
         if (attempt.getReportPdfPath() != null) {
             Path path = Paths.get(attempt.getReportPdfPath());
             if (Files.exists(path)) {
                 try {
                     return Files.readAllBytes(path);
                 } catch (IOException e) {
-                    log.error("Error reading cached PDF for attempt {}: {}", resultId, e.getMessage());
-                    // Fall through to regeneration
+                    log.error("Error reading cached PDF: {}", e.getMessage());
                 }
             }
         }
 
-        // ---------------------------------------------------------
         // B. CACHE MISS: Generate New PDF
-        // ---------------------------------------------------------
 
-        // 1. Get detailed data
+        // 1. Get detailed data (Trả về Object chứa POJO)
         DiscResultDetailResponse data = this.getResultDetail(userId, resultId);
-        if (data.getDetailedReport() == null) {
+        if (data == null || data.getDetailedReport() == null) {
             throw new AppException(ErrorCode.REPORT_NOT_READY);
         }
 
-        // 2. Determine target type
-        String targetType = "individual"; // Default
-        if (data.getDetailedReport() instanceof StudentReportContent) {
-            targetType = "student";
+        // 2. Determine target type & Normalize
+        String targetType = "INDIVIDUAL";
+        Object reportContent = data.getDetailedReport();
+
+        if (reportContent instanceof StudentReportContent) {
+            targetType = "STUDENT";
+        } else if (reportContent instanceof UndergraduateReportContent) {
+            targetType = "UNDERGRADUATE";
+        } else if (reportContent instanceof ProfessionalReportContent) {
+            targetType = "INDIVIDUAL";
         }
-        // Assuming ProfessionalReportContent maps to "individual" or "professional" based on your logic
 
         // 3. Prepare Thymeleaf Context
         Context context = new Context();
-        context.setVariable("data", data);
-        context.setVariable("targetType", targetType.toUpperCase()); // Normalize for template
-        context.setVariable("userName", userService.getUserDetail(userId).getFullName()); // Or fetch from attempt->user
 
-        // Add scores map specifically if needed for charts or simple display
-        // The 'data' object already has 'scores' map (Map<String, Object>), which Thymeleaf can access.
+        // =========================================================================
+        // [FIX LỖI] VỪA FIX THYMELEAF LOOP, VỪA FIX LỖI DATE FORMAT
+        // =========================================================================
+        try {
+            // Bước 1: Tạo một Map thủ công để chứa dữ liệu cho Template
+            Map<String, Object> dataWrapper = new HashMap<>();
+
+            // Bước 2: Copy các trường cơ bản từ DTO gốc sang Map
+            dataWrapper.put("id", data.getId());
+            dataWrapper.put("dominantType", data.getDominantType());
+            dataWrapper.put("hasHollandTest", data.getHasHollandTest());
+            dataWrapper.put("chartData", data.getChartData());
+
+            // [QUAN TRỌNG] Giữ nguyên object LocalDateTime gốc, KHÔNG qua Jackson convert
+            // Để hàm #temporals.format trong HTML hoạt động được
+            dataWrapper.put("createdAt", data.getCreatedAt());
+
+            // Bước 3: Convert riêng cục 'detailedReport' sang Map
+            // Để vòng lặp th:each="entry : ..." hoạt động được với Student/Undergraduate/Indi
+            ObjectMapper mapper = new ObjectMapper();
+            Map<String, Object> reportContentMap = mapper.convertValue(
+                    reportContent,
+                    new TypeReference<Map<String, Object>>() {}
+            );
+            dataWrapper.put("detailedReport", reportContentMap);
+
+            // Bước 4: Đẩy Map Wrapper vào context
+            context.setVariable("data", dataWrapper);
+
+        } catch (Exception e) {
+            log.error("Lỗi xử lý dữ liệu PDF Attempt {}: {}", resultId, e.getMessage());
+            // Fallback: Nếu lỗi thì dùng object gốc (chấp nhận có thể lỗi template ở phần loop map)
+            context.setVariable("data", data);
+        }
+        // =========================================================================
+
+        context.setVariable("targetType", targetType);
+
+        String userName = "Bạn";
+        try {
+            var user = userService.getUserDetail(userId);
+            if (user != null) userName = user.getFullName();
+        } catch (Exception e) {
+            log.warn("Không lấy được tên User: {}", e.getMessage());
+        }
+        context.setVariable("userName", userName);
 
         // 4. Render HTML String
         String htmlContent = templateEngine.process("disc-report-template", context);
 
-        // 5. Generate PDF bytes using Playwright Service
+        // 5. Generate PDF bytes
         byte[] pdfBytes = pdfGenerationService.generatePdfFromHtml(htmlContent);
 
         // 6. Save to Cache
         try {
-            Files.createDirectories(Paths.get(STORAGE_DIR));
+            Path storagePath = Paths.get(STORAGE_DIR);
+            if (!Files.exists(storagePath)) Files.createDirectories(storagePath);
+
             String fileName = "DISC_" + attempt.getId() + "_" + System.currentTimeMillis() + ".pdf";
-            Path filePath = Paths.get(STORAGE_DIR + fileName);
+            Path filePath = storagePath.resolve(fileName);
             Files.write(filePath, pdfBytes);
 
-            // Update Database
             attempt.setReportPdfPath(filePath.toString());
             discTestAttemptRepository.save(attempt);
-
         } catch (IOException e) {
             log.error("Failed to cache generated PDF: {}", e.getMessage());
         }
