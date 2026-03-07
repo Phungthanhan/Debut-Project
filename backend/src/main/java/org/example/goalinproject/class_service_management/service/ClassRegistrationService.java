@@ -1,6 +1,7 @@
 package org.example.goalinproject.class_service_management.service;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.class_service_management.dto.request.RescheduleRequestDTO;
 import org.example.goalinproject.class_service_management.dto.response.ClassParticipationResponse;
 
 import org.example.goalinproject.enrollment.enums.ClassStatus;
@@ -9,10 +10,7 @@ import org.example.goalinproject.entity.ClassEntity;
 import org.example.goalinproject.entity.ClassParticipation;
 import org.example.goalinproject.entity.StudentProfiles; // (Hoặc StudentProfile tùy tên class bạn)
 import org.example.goalinproject.entity.User;
-import org.example.goalinproject.repository.ClassParticipationRepository;
-import org.example.goalinproject.repository.ClassRepository;
-import org.example.goalinproject.repository.StudentProfileRepository; // ✅ Import mới
-import org.example.goalinproject.repository.UserRepository;
+import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +32,10 @@ public class ClassRegistrationService {
 
     // 🔥 Inject thêm cái này để tìm info học viên
     private final StudentProfileRepository studentProfileRepository;
+    // 🔥 Thêm dòng này để gọi bảng lịch học
+    private final ClassScheduleRepository scheduleRepository;
+    // 🔥 Thêm dòng này để gọi bảng Class Type
+    private final ClassTypeRepository classTypeRepository;
 
     // --- 1. LẤY DANH SÁCH HỌC VIÊN TRONG LỚP ---
     public List<ClassParticipationResponse> getClassRegistrations(Long classId) {
@@ -169,5 +171,66 @@ public class ClassRegistrationService {
                 .build();
 
         return participationRepository.save(newParticipation);
+    }
+
+    @Transactional
+    public void rescheduleClass(RescheduleRequestDTO request) {
+        // 1. Tìm phiếu đăng ký hiện tại
+        ClassParticipation participation = participationRepository.findById(request.getParticipationId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin đăng ký!"));
+
+        // 2. Lấy thông tin Lớp cũ và Lớp mới
+        ClassEntity oldClass = classRepository.findById(participation.getClassId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học cũ!"));
+        ClassEntity newClass = classRepository.findById(request.getNewClassId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học mới!"));
+
+        // ==============================================================
+        // 🔥 PHẦN B: CHECK DEAD-TIME CHO COACHING 1:1 (Lấy từ bảng Schedule)
+        // ==============================================================
+        // Xóa sạch đoạn loằng ngoằng cũ đi, thay bằng 1 dòng này thôi sếp:
+        boolean isCoaching1on1 = (oldClass.getClassTypeId() != null && oldClass.getClassTypeId() == 2L);
+
+        // Nếu không phải Admin ép dời, mà là User tự dời Coaching 1:1
+        if (!request.isSystemAction() && isCoaching1on1) {
+
+            // 1. Gọi DB tìm buổi học đầu tiên của lớp này
+            LocalDateTime startTime = scheduleRepository.findFirstByClassIdOrderByStartTimeAsc(oldClass.getId())
+                    .map(schedule -> schedule.getStartTime()) // Nếu có lịch thì lấy start_time
+                    .orElse(oldClass.getRegistrationDeadline()); // Nếu chưa xếp lịch thì tạm dùng hạn chót đăng ký
+
+            // 2. Check: Thời điểm hiện tại + 24h có vượt quá Giờ bắt đầu không?
+            if (startTime != null && LocalDateTime.now().plusHours(24).isAfter(startTime)) {
+                throw new RuntimeException("No-show Penalty: Không thể tự dời/hủy lịch Coaching 1:1 khi chỉ còn dưới 24h trước giờ bắt đầu. Vui lòng liên hệ Admin!");
+            }
+        }
+
+        // ==============================================================
+        // 🔥 PHẦN A: CHECK QUOTA DỜI LỊCH (TỐI ĐA 2 LẦN)
+        // ==============================================================
+        if (!request.isSystemAction()) {
+            if (participation.getRescheduleCount() >= 2) {
+                throw new RuntimeException("Bạn đã hết lượt dời lịch tự động (Tối đa 2 lần). Vui lòng liên hệ Admin để được hỗ trợ!");
+            }
+            // Hợp lệ -> Tăng số lần dời lịch lên 1
+            participation.setRescheduleCount(participation.getRescheduleCount() + 1);
+        }
+
+        // ==============================================================
+        // 🔥 THỰC THI CHUYỂN LỚP
+        // ==============================================================
+        // 1. Cập nhật lại ID lớp mới cho học viên (ĐÃ FIX BIẾN)
+        participation.setClassId(request.getNewClassId());
+        participationRepository.save(participation);
+
+        // 2. (Quan trọng) Cập nhật sĩ số an toàn (Tránh NullPointerException)
+        int oldCurrent = oldClass.getCurrentStudents() != null ? oldClass.getCurrentStudents() : 0;
+        int newCurrent = newClass.getCurrentStudents() != null ? newClass.getCurrentStudents() : 0;
+
+        oldClass.setCurrentStudents(Math.max(0, oldCurrent - 1));
+        newClass.setCurrentStudents(newCurrent + 1);
+
+        classRepository.save(oldClass);
+        classRepository.save(newClass);
     }
 }
