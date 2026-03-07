@@ -9,6 +9,7 @@ import discManagerRoutes from "@/modules/disc_manager/router"; // Đổi tên bi
 import discTestRoutes from "@/modules/disc_test/router"; // Module Client làm bài
 import operatingRoutes from "@/modules/operator/router";
 import classPrepRoutes from "@/modules/class_preparation/router";
+import coachingRoutes from "@/modules/coaching_group/router";
 // 1. LAYOUTS
 import MainLayout from "@/layouts/MainLayout.vue";
 import UserLayout from "@/layouts/UserLayout.vue";
@@ -60,6 +61,7 @@ const routes: RouteRecordRaw[] = [
         path: "admin",
         children: [...classServiceRoutes],
       },
+      ...coachingRoutes,
 
       // Module User
       ...userRoutes,

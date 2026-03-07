@@ -35,6 +35,7 @@ public class SecurityConfig {
             "/v3/api-docs/**",
             "/api-docs/**",
             "/api/v1/public/**", // Thêm public endpoint nếu có
+            "/group-coaching/payments/callback",
             // 👇 THÊM DÒNG NÀY ĐỂ TEST API ADMIN
             "/admin/**"
     };
