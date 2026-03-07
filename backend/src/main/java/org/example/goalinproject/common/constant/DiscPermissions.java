@@ -61,4 +61,8 @@ public class DiscPermissions {
     // 6. THỐNG KÊ & BÁO CÁO (DASHBOARD)
     // =========================================================================
     public static final String DISC_ANALYTICS_VIEW = "DISC_ANALYTICS_VIEW";   // Xem doanh thu, số lượt thi
+
+    public static final String SURVEY_MANAGE = "SURVEY_MANAGE";
+
+    public static final String SURVEY_VIEW = "SURVEY_VIEW";
 }

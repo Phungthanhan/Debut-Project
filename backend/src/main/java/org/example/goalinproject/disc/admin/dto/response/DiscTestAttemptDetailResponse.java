@@ -30,4 +30,8 @@ public class DiscTestAttemptDetailResponse {
 
     // Danh sách câu trả lời chi tiết
     private List<DiscAnswerResponse> answers;
+
+    // --- [THÊM MỚI] ĐỂ HIỂN THỊ TAB HOLLAND & SURVEY ---
+    private String hollandCode;                // VD: "RIA"
+    private List<SurveyDetailDto> surveyDetails;
 }

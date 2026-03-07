@@ -1036,7 +1036,7 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
         // A. LẤY COACHING SLOTS
         // =================================================================
         List<CoachingSlot> coachingSlots = coachingSlotRepository.findByInstructorAndDateRange(
-                instructorId, startPeriod, endPeriod
+                instructorProfileRepository.findByUserId(instructorId).get().getId(), startPeriod, endPeriod
         );
 
         // [LOG 3] Kết quả query Coaching

@@ -4,5 +4,6 @@ public enum TransactionType {
     COACHING_1_1,
     CLASS,
     DISC,
-    WORKSHOP
+    WORKSHOP,
+    GROUP_COACHING
 }

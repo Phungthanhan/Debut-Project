@@ -16,4 +16,8 @@ public class UpdateDiscTestRequest {
 
     @NotNull(message = "Đối tượng mục tiêu (targetType) là bắt buộc")
     private DiscTargetType targetType;
+
+    // --- CÁC TRƯỜNG THÊM MỚI ---
+    private Boolean hasHollandTest;
+    private Long linkedSurveyId;
 }

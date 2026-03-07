@@ -68,6 +68,12 @@ public class ClassEntity {
     @Column(name = "confirmed_by")
     private Long confirmedBy;
 
+    @Column(name = "schedule_pattern")
+    private String schedulePattern; // VD: "Tối Thứ 2 (20:00)"
+
+    @Column(name = "ai_matching_group_id")
+    private String aiMatchingGroupId;
+
     // --- OPTIMISTIC LOCKING ---
     @Version
     private Long version;

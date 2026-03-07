@@ -60,6 +60,12 @@ public class DiscDetailedReport {
     @Column(name = "locked_by")
     private Long lockedBy; // ID của admin đang sửa
 
+    @Column(name = "holland_result_id")
+    private Long hollandResultId;
+
+    @Column(name = "survey_response_id")
+    private Long surveyResponseId;
+
     @Column(name = "locked_at")
     private LocalDateTime lockedAt; // Thời điểm khóa
 
