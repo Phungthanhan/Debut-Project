@@ -107,7 +107,4 @@ public class ClassSchedule {
     //them
     @Column(name = "title")
     private String title;
-
-    @Column(name = "room_url")
-    private String roomUrl;
 }

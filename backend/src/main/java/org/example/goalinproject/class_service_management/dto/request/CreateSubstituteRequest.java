@@ -10,7 +10,8 @@ public class CreateSubstituteRequest {
     private Long originalInstructorId; // Người bị ốm/bùng
     private String reason;
     private String adminNote;
-    private Double bonusRate; // 1.0, 1.2...
     private LocalDateTime expiresAt; // Hạn chót để nhận kèo
     private Double minScore; // Điểm uy tín tối thiểu để lọc (VD: 80)
+    // 🔥 THÊM TRƯỜNG MỚI: Dùng để chỉ định đích danh giảng viên thay thế
+    private Long targetInstructorId;
 }

@@ -34,8 +34,6 @@ public class SubstituteRequest {
     @Enumerated(EnumType.STRING)
     private ESubstituteStatus status;
 
-    private Double bonusRate;
-
     @Column(columnDefinition = "TEXT")
     private String reason; // ✅ Mới thêm
 
@@ -49,6 +47,5 @@ public class SubstituteRequest {
     protected void onCreate() {
         if (createdAt == null) createdAt = LocalDateTime.now();
         if (status == null) status = ESubstituteStatus.PENDING;
-        if (bonusRate == null) bonusRate = 1.0;
     }
 }

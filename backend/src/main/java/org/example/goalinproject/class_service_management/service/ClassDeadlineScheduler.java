@@ -31,7 +31,7 @@ public class ClassDeadlineScheduler {
 
     // ⏰ Chạy mỗi 1 tiếng một lần (3600000 ms)
     @Scheduled(fixedRate = 3600000)
-     //@Scheduled(fixedRate = 10000) // Bật dòng này khi muốn test nhanh (10s/lần)
+//     @Scheduled(fixedRate = 10000) // Bật dòng này khi muốn test nhanh (10s/lần)
     @Transactional
     public void scanExpiredClasses() {
         logger.info("🤖 [Scheduler] Bắt đầu quét các lớp đến hạn đăng ký...");

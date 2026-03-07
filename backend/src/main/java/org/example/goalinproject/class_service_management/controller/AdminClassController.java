@@ -49,6 +49,7 @@ public class AdminClassController {
     private final UserRepository userRepository;
     private final ClassScheduleRepository classScheduleRepository;
     private final ClassRepository classRepository; // 🔥 Cần thêm cái này để lookup ID
+    private final ClassRegistrationService classRegistrationService;
 
     // ==========================================
     // 1. QUẢN LÝ LỚP HỌC (CRUD CƠ BẢN)
@@ -544,5 +545,15 @@ public class AdminClassController {
             result = nextResult;
         }
         return result;
+    }
+
+    // Ném vào trong AdminClassController
+    @PostMapping("/reschedule")
+    public ResponseEntity<?> adminRescheduleClass(@RequestBody RescheduleRequestDTO request) {
+        // ĐẶC QUYỀN ADMIN: Luôn luôn là true để lách mọi luật lệ (quota, 24h)
+        request.setSystemAction(true);
+
+        classRegistrationService.rescheduleClass(request);
+        return ResponseEntity.ok("Admin chuyển lớp cho học viên thành công!");
     }
 }

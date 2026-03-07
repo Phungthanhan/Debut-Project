@@ -221,7 +221,7 @@ public class EmailServiceImpl implements EmailService {
     // ==========================================
     @Override
     @Async
-    public void sendSubstituteInvite(String toEmail, String instructorName, String classTitle, Double bonusRate, LocalDateTime startTime) {
+    public void sendSubstituteInvite(String toEmail, String instructorName, String classTitle, LocalDateTime startTime) {
         String subject = "🔥 [GẤP] Lời mời dạy thay lớp: " + classTitle;
 
         // Format thời gian (VD: 14:30 12/02/2026)
@@ -235,10 +235,9 @@ public class EmailServiceImpl implements EmailService {
                 
                 <div style="background-color: #fff3cd; color: #856404; padding: 15px; border-radius: 6px; border: 1px solid #ffeeba; margin: 15px 0;">
                     <p style="margin: 5px 0;">⏰ <strong>Thời gian:</strong> %s</p>
-                    <p style="margin: 5px 0;">💰 <strong>Hệ số lương (Bonus):</strong> x%.1f</p>
                 </div>
                 
-                <p>Đây là cơ hội nhận lớp với mức thù lao hấp dẫn. Vui lòng đăng nhập vào hệ thống và bấm "Nhận ngay" trước khi người khác nhận mất!</p>
+                <p>Vui lòng đăng nhập vào hệ thống và bấm "Nhận ngay" trước khi người khác nhận mất!</p>
                 
                 <div style="text-align: center; margin-top: 20px;">
                     <a href="%s/admin/classes" target="_blank" style="background-color: #d9534f; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
@@ -252,8 +251,51 @@ public class EmailServiceImpl implements EmailService {
                 instructorName != null ? instructorName : "Giảng viên",
                 classTitle,
                 timeStr,
-                bonusRate,
                 frontendUrl
+        );
+
+        sendEmail(toEmail, subject, htmlContent);
+    }
+
+    // ==========================================
+    // 🔥 THÊM MỚI: GỬI MAIL MỜI HỌC VIÊN TỪ WAITLIST
+    // ==========================================
+    @Override
+    @Async
+    public void sendWaitlistInvitation(String toEmail, String studentName, String classTitle, LocalDateTime expireTime, Long classId) {
+        String subject = "🎉 Tin vui! Đã có chỗ trống tại lớp: " + classTitle;
+
+        // Format hạn chót thanh toán
+        String timeStr = expireTime.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
+
+        // Giả sử link thanh toán của frontend là /checkout hoặc /classes/{id}
+        String paymentLink = frontendUrl + "/classes/" + classId;
+
+        String htmlContent = String.format("""
+            <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
+                <h2 style="color: #28a745; border-bottom: 1px solid #eee; padding-bottom: 10px;">🎉 Chúc mừng! Đã có chỗ trống</h2>
+                <p>Xin chào <b>%s</b>,</p>
+                <p>Tin vui cho bạn! Lớp học <strong>%s</strong> mà bạn đang xếp hàng chờ hiện đã có chỗ trống và chúng tôi xin dành cơ hội này cho bạn.</p>
+                
+                <div style="background-color: #f8d7da; color: #721c24; padding: 15px; border-radius: 6px; border: 1px solid #f5c6cb; margin: 15px 0;">
+                    <p style="margin: 5px 0;">⏳ <strong>Hạn chót thanh toán giữ chỗ:</strong> %s</p>
+                </div>
+                
+                <p>Vui lòng hoàn tất thanh toán trước thời hạn trên. Nếu quá hạn, hệ thống sẽ tự động hủy lời mời và nhường chỗ cho học viên tiếp theo.</p>
+                
+                <div style="text-align: center; margin-top: 25px;">
+                    <a href="%s" target="_blank" style="background-color: #007bff; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+                        Thanh toán ngay
+                    </a>
+                </div>
+                
+                <p style="font-size: 12px; color: #999; margin-top: 30px;">Hệ thống giáo dục Goalin.</p>
+            </div>
+            """,
+                studentName != null ? studentName : "Học viên",
+                classTitle,
+                timeStr,
+                paymentLink
         );
 
         sendEmail(toEmail, subject, htmlContent);
