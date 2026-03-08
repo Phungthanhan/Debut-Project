@@ -27,6 +27,17 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
     // 2. Tìm lớp public sắp diễn ra (Logic đơn giản)
     Page<ClassEntity> findByStatus(ClassStatus status, Pageable pageable);
 
+    @Query("SELECT c FROM ClassEntity c " +
+            "WHERE c.serviceId = :serviceId " +
+            "AND c.status = :status " +
+            "AND (c.registrationDeadline IS NULL OR c.registrationDeadline > :now) " + // Check thời gian
+            "ORDER BY c.registrationDeadline ASC") // Sắp xếp lớp sắp hết hạn lên đầu (hoặc c.createdAt DESC)
+    List<ClassEntity> findAvailableClassesByService(
+            @Param("serviceId") Long serviceId,
+            @Param("status") ClassStatus status,
+            @Param("now") LocalDateTime now
+    );
+
     // 3. Tìm theo serviceId (Logic đơn giản)
     List<ClassEntity> findByServiceIdAndStatus(Long serviceId, ClassStatus status);
 
@@ -56,6 +67,27 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
     Page<ClassEntity> searchClasses(
             @Param("keyword") String keyword,
             @Param("status") ClassStatus status,
+            Pageable pageable
+    );
+
+    @Query(value = "SELECT * FROM classes c WHERE " +
+            "(:serviceId IS NULL OR c.service_id = :serviceId) AND " +
+            "(:instructorId IS NULL OR c.instructor_id = :instructorId) AND " +
+            "(CAST(:status AS TEXT) IS NULL OR c.status = CAST(:status AS TEXT)) AND " +
+            // Thêm điều kiện: Deadline phải lớn hơn thời gian hiện tại
+            "(c.registration_deadline IS NULL OR c.registration_deadline > :now)",
+
+            countQuery = "SELECT count(*) FROM classes c WHERE " +
+                    "(:serviceId IS NULL OR c.service_id = :serviceId) AND " +
+                    "(:instructorId IS NULL OR c.instructor_id = :instructorId) AND " +
+                    "(CAST(:status AS TEXT) IS NULL OR c.status = CAST(:status AS TEXT)) AND " +
+                    "(c.registration_deadline IS NULL OR c.registration_deadline > :now)",
+            nativeQuery = true)
+    Page<ClassEntity> searchClassesAvailable(
+            @Param("serviceId") Long serviceId,
+            @Param("instructorId") Long instructorId,
+            @Param("status") String status,
+            @Param("now") LocalDateTime now, // Truyền thời gian hiện tại vào
             Pageable pageable
     );
 

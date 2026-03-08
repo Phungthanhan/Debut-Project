@@ -28,4 +28,10 @@ public class DiscResultDetailResponse {
 
     @JsonProperty("created_at")
     private LocalDateTime createdAt;
+
+    @JsonProperty("has_holland_test")
+    private Boolean hasHollandTest;
+
+    @JsonProperty("linked_survey_id")
+    private Long linkedSurveyId;
 }

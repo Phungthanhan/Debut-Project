@@ -67,6 +67,12 @@ public enum ErrorCode {
     // Thêm vào Enum ErrorCode
     SYSTEM_ERROR(9999, "Lỗi hệ thống không xác định", HttpStatus.INTERNAL_SERVER_ERROR),
     INVALID_RECOVERY_KEY(8001, "Mã phục hồi không chính xác hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
+    VOUCHER_NOT_FOUND(1050, "Mã giảm giá không tồn tại hoặc chưa được kích hoạt", HttpStatus.NOT_FOUND),
+    VOUCHER_EXPIRED(1051, "Mã giảm giá đã hết hạn sử dụng", HttpStatus.BAD_REQUEST),
+    VOUCHER_OUT_OF_STOCK(1052, "Mã giảm giá đã hết lượt sử dụng", HttpStatus.BAD_REQUEST),
+    VOUCHER_ALREADY_USED(1053, "Bạn đã sử dụng mã giảm giá này rồi", HttpStatus.BAD_REQUEST),
+    ORDER_VALUE_NOT_MET(1054, "Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã này", HttpStatus.BAD_REQUEST),
+    VOUCHER_NOT_APPLICABLE(1055, "Mã giảm giá không áp dụng cho dịch vụ này", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;

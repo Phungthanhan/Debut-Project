@@ -98,4 +98,13 @@ public interface InstructorProfileRepository extends JpaRepository<InstructorPro
             @Param("excludeInstructorId") Long excludeInstructorId,
             @Param("serviceId") Long serviceId // 🔥 THÊM THAM SỐ NÀY
     );
+
+    @Query("SELECT i FROM InstructorProfile i " +
+            "JOIN i.user u " +
+            "WHERE i.teachingStatus = 'ACTIVE' " +
+            "AND (LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+            "OR LOWER(i.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+    List<InstructorProfile> searchInstructors(@Param("keyword") String keyword);
+
+
 }

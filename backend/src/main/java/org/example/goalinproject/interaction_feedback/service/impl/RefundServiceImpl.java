@@ -33,7 +33,7 @@ public class RefundServiceImpl implements RefundService {
         RefundRequest refund = new RefundRequest();
 
         refund.setRequesterUserId(userId);
-        refund.setTransactionId(request.getTransactionId());
+        refund.setPaymentTransactionId(request.getPaymentTransactionId());
         refund.setRequestType(RefundType.COMPLAINT_AFTER_CLASS);
         refund.setReason(request.getReason());
         refund.setStatus(RefundRequest.RefundStatus.SUBMITTED);

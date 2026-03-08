@@ -37,6 +37,12 @@ public class CoachingSession {
     @Column(name = "instructor_id", nullable = false)
     private Long instructorId; // Người hướng dẫn (Quan trọng để logic tìm tên GV hoạt động)
 
+    @Column(name = "reference_disc_attempt_id")
+    private Long referenceDiscAttemptId;
+
+    @Column(name = "reference_holland_attempt_id")
+    private Long referenceHollandAttemptId;
+
     // --- TIME & INFO ---
 
     @Column(name = "start_time")

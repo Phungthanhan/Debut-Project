@@ -3,20 +3,21 @@ package org.example.goalinproject.disc.test.service.impl;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.common.exception.AppException;
+import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.common.payment.vnpay.service.VnPayService;
 import org.example.goalinproject.disc.enums.DiscResultLevel;
+import org.example.goalinproject.disc.test.dto.request.CreatePaymentRequest;
 import org.example.goalinproject.disc.test.dto.response.PaymentTransactionResponse;
-import org.example.goalinproject.disc.test.service.ClientDiscTestService;
-import org.example.goalinproject.disc.test.service.DiscAiGenerationService; // Import Service AI
+import org.example.goalinproject.disc.test.dto.response.PriceCalculationResponse;
+import org.example.goalinproject.disc.test.service.ClientTestVoucherService;
+import org.example.goalinproject.disc.test.service.DiscAiGenerationService;
 import org.example.goalinproject.disc.test.service.PaymentService;
 import org.example.goalinproject.enrollment.dto.response.VnPayIpnResponse;
 import org.example.goalinproject.enrollment.enums.TransactionType;
-import org.example.goalinproject.entity.DiscTest;
-import org.example.goalinproject.entity.DiscTestAttempt;
-import org.example.goalinproject.entity.PaymentTransaction;
+import org.example.goalinproject.entity.*;
 import org.example.goalinproject.promotion.enums.TransactionStatus;
-import org.example.goalinproject.repository.DiscTestAttemptRepository;
-import org.example.goalinproject.repository.PaymentTransactionRepository;
+import org.example.goalinproject.repository.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,81 +33,173 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentTransactionRepository paymentRepository;
     private final DiscTestAttemptRepository attemptRepository;
     private final VnPayService vnPayService;
-
-    // 🔥 Inject Service AI để trigger sau khi thanh toán
     private final DiscAiGenerationService discAiGenerationService;
+    private final ClientTestVoucherService clientTestVoucherService;
+    private final VoucherRepository voucherRepository;
+    private final VoucherIssuanceRepository voucherIssuanceRepository;
+    private final StudentProfileRepository studentProfileRepository;
+
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
 
     // =================================================================
-    // 1. TẠO URL THANH TOÁN CHO DISC
+    // 0. API PREVIEW PRICE (CHECK VOUCHER)
+    // =================================================================
+    @Override
+    public PriceCalculationResponse previewPrice(Long userId, Long attemptId, String voucherCode) {
+        DiscTestAttempt attempt = attemptRepository.findById(attemptId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+
+        BigDecimal originalPrice = attempt.getDiscTest().getPrice();
+        if (originalPrice == null) originalPrice = BigDecimal.ZERO;
+
+        // Use the voucher service to calculate without creating a transaction
+        return clientTestVoucherService.calculatePaymentAmount(userId, originalPrice, voucherCode);
+    }
+
+    // =================================================================
+    // 1. CREATE PAYMENT URL (WITH VOUCHER VALIDATION)
     // =================================================================
     @Override
     @Transactional
-    public PaymentTransactionResponse createDiscPaymentUrl(Long userId, Long resultId, String clientIp) {
-        // [A] Validate Data
-        DiscTestAttempt attempt = attemptRepository.findById(resultId)
-                .orElseThrow(() -> new RuntimeException("Test attempt not found"));
+    public String createDiscPaymentUrl(Long userId, CreatePaymentRequest request, String clientIp) {
+        // 1. Fetch Attempt Info
+        DiscTestAttempt attempt = attemptRepository.findById(request.getDiscAttemptId())
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
 
         if (!attempt.getUserId().equals(userId)) {
-            throw new RuntimeException("Unauthorized Access");
+            throw new AppException(ErrorCode.ACCESS_DENIED);
         }
 
         if (attempt.getResultLevel() == DiscResultLevel.FULL) {
             throw new RuntimeException("Bài test này đã được mở khóa toàn bộ.");
         }
 
-        // [B] Lấy giá tiền
-        DiscTest discTest = attempt.getDiscTest();
-        BigDecimal amount = (discTest.getPrice() != null) ? discTest.getPrice() : BigDecimal.ZERO;
+        StudentProfiles studentProfile = studentProfileRepository.findByUserId(userId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy hồ sơ học sinh (Student Profile) cho User này"));
+        Long studentId = studentProfile.getId();
 
-        // Nếu Free -> Mở luôn
-        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+        DiscTest discTest = attempt.getDiscTest();
+        BigDecimal originalPrice = (discTest.getPrice() != null) ? discTest.getPrice() : BigDecimal.ZERO;
+
+        // 2. RE-CALCULATE FINAL PRICE (ANTI-CHEAT)
+        // We MUST recalculate here to ensure the price hasn't been tampered with
+        PriceCalculationResponse priceInfo = clientTestVoucherService.calculatePaymentAmount(
+                userId,
+                originalPrice,
+                request.getVoucherCode()
+        );
+
+        // 👇 THÊM DÒNG LOG NÀY
+        log.info("DEBUG VOUCHER: Code={}, ID={}, FinalPrice={}",
+                request.getVoucherCode(),
+                priceInfo.getVoucherId(),
+                priceInfo.getFinalPrice()
+        );
+
+        BigDecimal finalAmount = priceInfo.getFinalPrice();
+
+        // 3. Handle Free/Zero Cost (100% Discount or Free Test)
+        if (finalAmount.compareTo(BigDecimal.ZERO) <= 0) {
             attempt.setResultLevel(DiscResultLevel.FULL);
             attemptRepository.save(attempt);
 
-            // Trigger AI luôn vì free cũng cần báo cáo
-            discAiGenerationService.generateReportAsync(resultId);
+            if (priceInfo.getVoucherId() != null) {
+                int updatedRows = voucherRepository.incrementUsageCount(priceInfo.getVoucherId());
+                if (updatedRows == 0) {
+                    throw new AppException(ErrorCode.VOUCHER_OUT_OF_STOCK); // Báo lỗi "Voucher đã hết lượt sử dụng"
+                }
+                createVoucherIssuance(priceInfo.getVoucherId(), studentId);
+            }
 
-            return PaymentTransactionResponse.builder().status("FREE_UNLOCKED").build();
+            // Trigger AI report generation if applicable
+            triggerAiIfNotRequiredExtraSteps(attempt, discTest);
+
+            // Redirect directly to result page
+            return frontendUrl + "/disc/result/" + attempt.getId();
         }
 
-        // [C] Tạo Transaction
-        String txnRef = "DISC_" + resultId + "_" + System.currentTimeMillis();
+        // 4. Create Pending Transaction
+        String txnRef = "DISC_" + attempt.getId() + "_" + System.currentTimeMillis();
 
         PaymentTransaction txn = PaymentTransaction.builder()
                 .userId(userId)
-                .discTestAttemptId(resultId)
+                .studentId(studentProfile.getId()) // [QUAN TRỌNG] Lưu Student ID vào Transaction
+                .discTestAttemptId(attempt.getId())
                 .transactionType(TransactionType.DISC)
-                .amount(amount)
-                .originalAmount(amount)
+                .amount(finalAmount)
+                .originalAmount(originalPrice)
+                .voucherId(priceInfo.getVoucherId())
+                .voucherIssuanceId(null)
                 .status(TransactionStatus.PENDING)
                 .provider("VNPAY")
                 .currency("VND")
                 .txnRef(txnRef)
+                .bankCode(request.getBankCode())
                 .build();
+
+        // NOTE: Your entity has `voucherIssuanceId` but not a direct `voucherId`.
+        // If this is a public voucher (no issuance record), you might want to add a `voucherId` column
+        // or just rely on logs. The incrementUsageCount handles the inventory.
 
         paymentRepository.save(txn);
 
         String discReturnUrl = frontendUrl + "/disc/payment-result";
 
-        // [D] Tạo URL VNPAY
-        String paymentUrl = vnPayService.createPaymentUrl(amount.longValue(), txnRef, clientIp, discReturnUrl);
+        // 5. Generate VNPAY URL
+        return vnPayService.createPaymentUrl(finalAmount.longValue(), txnRef, clientIp, discReturnUrl);
+    }
 
-        return PaymentTransactionResponse.builder()
-                .transactionId(txn.getId())
-                .status(txn.getStatus().toString())
-                .paymentUrl(paymentUrl)
-                .build();
+    private VoucherIssuance createVoucherIssuance(Long voucherId, Long studentId) {
+        VoucherIssuance issuance = new VoucherIssuance();
+        issuance.setVoucherId(voucherId);
+
+        // [FIX] Dùng Student ID (của bảng student_profiles) thay vì User ID
+        issuance.setStudentId(studentId);
+
+        issuance.setIssuedReason("DISC Payment - Auto Generated");
+        issuance.setUsedAt(LocalDateTime.now());
+        issuance.setCreatedAt(LocalDateTime.now());
+        return voucherIssuanceRepository.save(issuance);
+    }
+
+    // [HÀM MỚI] Dùng để ghi lại lịch sử dùng voucher (Insert vào voucher_issuances)
+    private void recordVoucherUsage(PaymentTransaction txn) {
+        log.info("DEBUG RECORD USAGE: TxnID={}, VoucherID={}", txn.getId(), txn.getVoucherId());
+        if (txn.getVoucherId() != null) {
+            // 1. Tăng số lượng đã sử dụng (QUAN TRỌNG)
+            int updated = voucherRepository.incrementUsageCount(txn.getVoucherId());
+
+            // Nếu update trả về 0, nghĩa là voucher đã hết lượt ngay lúc thanh toán xong.
+            // Đây là trường hợp hiếm (Race condition), tùy bạn xử lý:
+            // - Cách 1 (Đơn giản): Vẫn cho qua (Chấp nhận lố 1-2 voucher).
+            // - Cách 2 (Chặt chẽ): Log warning để admin biết.
+            if (updated == 0) {
+                log.warn("Voucher {} usage limit reached but payment {} succeeded. Over-limit allowed.", txn.getVoucherId(), txn.getId());
+            }
+
+            // 2. Tạo bản ghi issuance mới (Code cũ của bạn)
+            VoucherIssuance issuance = new VoucherIssuance();
+            issuance.setVoucherId(txn.getVoucherId());
+            issuance.setStudentId(txn.getStudentId());
+            issuance.setIssuedReason("DISC Payment - Auto Generated");
+            issuance.setUsedAt(LocalDateTime.now());
+            issuance.setCreatedAt(LocalDateTime.now());
+
+            VoucherIssuance savedIssuance = voucherIssuanceRepository.save(issuance);
+            txn.setVoucherIssuanceId(savedIssuance.getId());
+            log.info("DEBUG: Đã insert issuance và tăng usage count");
+        }else {
+            log.warn("DEBUG: VoucherID là NULL, bỏ qua ghi nhận usage!");
+        }
     }
 
     // =================================================================
-    // 2. XỬ LÝ CALLBACK TỪ VNPAY (QUAN TRỌNG NHẤT)
+    // 2. HANDLE CALLBACK
     // =================================================================
     @Override
     @Transactional
     public PaymentTransactionResponse handleDiscPaymentCallback(HttpServletRequest request) {
-        // [A] Validate Checksum
         if (!vnPayService.validateSignature(request)) {
             log.error("VNPAY Checksum Failed for IP: {}", request.getRemoteAddr());
             throw new RuntimeException("Invalid Signature");
@@ -117,16 +210,13 @@ public class PaymentServiceImpl implements PaymentService {
         String vnp_TransactionNo = request.getParameter("vnp_TransactionNo");
         String vnp_BankCode = request.getParameter("vnp_BankCode");
 
-        // [B] Tìm Transaction
         PaymentTransaction txn = paymentRepository.findByTxnRef(vnp_TxnRef)
                 .orElseThrow(() -> new RuntimeException("Transaction not found"));
 
-        // Validate đúng loại transaction
         if (txn.getTransactionType() != TransactionType.DISC) {
             throw new RuntimeException("Wrong Transaction Type");
         }
 
-        // Nếu đã PAID rồi thì return luôn (tránh xử lý trùng)
         if (txn.getStatus() == TransactionStatus.PAID) {
             return PaymentTransactionResponse.builder()
                     .transactionId(txn.getId())
@@ -135,124 +225,107 @@ public class PaymentServiceImpl implements PaymentService {
                     .build();
         }
 
-        // [C] Xử lý kết quả trả về
         if ("00".equals(vnp_ResponseCode)) {
-            // === THÀNH CÔNG (PAID) ===
+            // === SUCCESS ===
             log.info("Thanh toán thành công: {}", vnp_TxnRef);
 
-            // 1. Update Transaction
             txn.setStatus(TransactionStatus.PAID);
             txn.setPaymentTime(LocalDateTime.now());
             txn.setTransactionNo(vnp_TransactionNo);
             txn.setBankCode(vnp_BankCode);
+            recordVoucherUsage(txn);
             paymentRepository.save(txn);
 
-            // 2. Update Attempt -> UNLOCK (Giao hàng)
+            // [NEW] Officially decrement voucher usage if not already handled or if using a reservation system
+            // Note: Since we don't have voucherId directly in the transaction entity in your schema (only voucherIssuanceId),
+            // we rely on the creation step logic. If you need strict inventory management on callback,
+            // you should add `voucherId` to PaymentTransaction entity.
+            // Assuming we optimistically incremented or don't track strictly on pending for public vouchers.
+
             DiscTestAttempt attempt = attemptRepository.findById(txn.getDiscTestAttemptId())
                     .orElseThrow(() -> new RuntimeException("Data Integrity Error: Attempt not found"));
 
-            attempt.setResultLevel(DiscResultLevel.FULL); // 🔥 Mở khóa
+            attempt.setResultLevel(DiscResultLevel.FULL);
             attemptRepository.save(attempt);
 
-            // 3. Trigger AI (Async)
-            // Vì đã thanh toán xong, ta gọi AI generate báo cáo chi tiết
-            try {
-                discAiGenerationService.generateReportAsync(attempt.getId()); // 🔥 Trigger AI
-                log.info("Triggered AI generation for attempt {}", attempt.getId());
-            } catch (Exception e) {
-                // Lưu ý: Nếu AI lỗi, transaction vẫn phải coi là thành công (PAID)
-                // User có thể retry generate sau, không được rollback tiền.
-                log.error("Error triggering AI service: {}", e.getMessage());
+            DiscTest discTest = attempt.getDiscTest();
+
+            String mockMessage = "Thanh toán thành công. ";
+            if (Boolean.TRUE.equals(discTest.getHasHollandTest()) || discTest.getLinkedSurveyId() != null) {
+                mockMessage += "Vui lòng hoàn thành các bài test phụ để nhận báo cáo.";
+            } else {
+                mockMessage += "Đang tạo báo cáo chi tiết...";
             }
+
+            triggerAiIfNotRequiredExtraSteps(attempt, discTest);
 
             return PaymentTransactionResponse.builder()
                     .transactionId(txn.getId())
                     .status("PAID")
-                    .mockMessage("Thanh toán thành công. Đang tạo báo cáo chi tiết...")
+                    .mockMessage(mockMessage)
                     .build();
 
         } else {
-            // === THẤT BẠI (FAILED) ===
+            // === FAILED ===
             log.warn("Thanh toán thất bại: {}", vnp_TxnRef);
-
             txn.setStatus(TransactionStatus.FAILED);
             txn.setTransactionNo(vnp_TransactionNo);
             paymentRepository.save(txn);
-
             throw new RuntimeException("Payment Failed/Cancelled by User");
         }
     }
 
-    // Trong PaymentServiceImpl.java
-
     // =================================================================
-    // 3. XỬ LÝ IPN (Server-to-Server) - BẮT BUỘC PHẢI CÓ
+    // 3. PROCESS IPN
     // =================================================================
     @Override
     @Transactional
     public VnPayIpnResponse processDiscIpn(HttpServletRequest request) {
         try {
-            // 1. Validate Checksum (Quan trọng nhất)
             if (!vnPayService.validateSignature(request)) {
                 return new VnPayIpnResponse("97", "Invalid Checksum");
             }
 
-            // 2. Lấy tham số
             String vnp_TxnRef = request.getParameter("vnp_TxnRef");
             String vnp_ResponseCode = request.getParameter("vnp_ResponseCode");
-            String vnp_Amount = request.getParameter("vnp_Amount"); // Đơn vị: VND * 100
+            String vnp_Amount = request.getParameter("vnp_Amount");
             String vnp_TransactionNo = request.getParameter("vnp_TransactionNo");
             String vnp_BankCode = request.getParameter("vnp_BankCode");
 
-            // 3. Tìm giao dịch trong DB
             PaymentTransaction txn = paymentRepository.findByTxnRef(vnp_TxnRef).orElse(null);
 
-            // Kiểm tra tồn tại
             if (txn == null) {
                 return new VnPayIpnResponse("01", "Order not found");
             }
 
-            // Kiểm tra số tiền (Chống hack sửa amount trên URL)
             long vnpAmount = Long.parseLong(vnp_Amount) / 100;
-            if (vnpAmount != txn.getAmount().longValue()) {
+            // Compare amounts accurately
+            if (txn.getAmount().compareTo(BigDecimal.valueOf(vnpAmount)) != 0) {
                 return new VnPayIpnResponse("04", "Invalid Amount");
             }
 
-            // Kiểm tra trạng thái (Nếu đã xử lý rồi thì báo OK luôn)
             if (txn.getStatus() == TransactionStatus.PAID) {
                 return new VnPayIpnResponse("02", "Order already confirmed");
             }
 
-            // 4. Xử lý kết quả
             if ("00".equals(vnp_ResponseCode)) {
-                // === SUCCESS ===
                 log.info("IPN DISC Success: {}", vnp_TxnRef);
-
-                // A. Update Transaction
                 txn.setStatus(TransactionStatus.PAID);
                 txn.setPaymentTime(LocalDateTime.now());
                 txn.setTransactionNo(vnp_TransactionNo);
                 txn.setBankCode(vnp_BankCode);
+                recordVoucherUsage(txn);
                 paymentRepository.save(txn);
 
-                // B. Update Attempt -> UNLOCK
                 if (txn.getDiscTestAttemptId() != null) {
-                    DiscTestAttempt attempt = attemptRepository.findById(txn.getDiscTestAttemptId())
-                            .orElse(null);
+                    DiscTestAttempt attempt = attemptRepository.findById(txn.getDiscTestAttemptId()).orElse(null);
                     if (attempt != null) {
                         attempt.setResultLevel(DiscResultLevel.FULL);
                         attemptRepository.save(attempt);
-
-                        // C. Trigger AI (Async)
-                        try {
-                            discAiGenerationService.generateReportAsync(attempt.getId());
-                        } catch (Exception e) {
-                            log.error("IPN Trigger AI Failed: {}", e.getMessage());
-                        }
+                        triggerAiIfNotRequiredExtraSteps(attempt, attempt.getDiscTest());
                     }
                 }
             } else {
-                // === FAILED ===
                 log.warn("IPN DISC Failed: {}", vnp_TxnRef);
                 txn.setStatus(TransactionStatus.FAILED);
                 txn.setTransactionNo(vnp_TransactionNo);
@@ -264,6 +337,22 @@ public class PaymentServiceImpl implements PaymentService {
         } catch (Exception e) {
             log.error("IPN Exception", e);
             return new VnPayIpnResponse("99", "Unknown Error");
+        }
+    }
+
+    private void triggerAiIfNotRequiredExtraSteps(DiscTestAttempt attempt, DiscTest discTest) {
+        boolean hasHolland = Boolean.TRUE.equals(discTest.getHasHollandTest());
+        boolean hasSurvey = discTest.getLinkedSurveyId() != null;
+
+        if (!hasHolland && !hasSurvey) {
+            try {
+                discAiGenerationService.generateReportAsync(attempt.getId());
+                log.info("Triggered AI generation for attempt {} immediately after payment.", attempt.getId());
+            } catch (Exception e) {
+                log.error("Error triggering AI service: {}", e.getMessage());
+            }
+        } else {
+            log.info("Attempt {} requires extra steps (Holland/Survey). AI generation is skipped for now.", attempt.getId());
         }
     }
 }

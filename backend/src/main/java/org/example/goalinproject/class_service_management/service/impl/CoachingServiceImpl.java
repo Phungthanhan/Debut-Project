@@ -175,7 +175,7 @@ public class CoachingServiceImpl implements CoachingService {
 
             if (transaction != null) {
                 RefundRequest refund = RefundRequest.builder()
-                        .transactionId(transaction.getId())
+                        .paymentTransactionId(transaction.getId())
                         .requesterUserId(currentUser.getId())
                         .requestType(RefundType.CANCEL_BEFORE_CONFIRM)
                         .reason("Hủy lớp học 1:1. Lý do: " + reason)

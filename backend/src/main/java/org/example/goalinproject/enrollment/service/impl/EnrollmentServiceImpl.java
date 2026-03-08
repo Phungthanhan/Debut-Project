@@ -127,7 +127,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         long confirmed = participationRepository.countConfirmedParticipants(clazz.getId());
         long locked = slotLockRepository.countByTeachingClassIdAndExpiredAtAfter(clazz.getId(), LocalDateTime.now());
         if (confirmed + locked >= clazz.getTargetStudentCount()) throw new AppException(ErrorCode.CLASS_IS_FULL);
-        if (participationRepository.existsByStudentIdAndClassId(student.getId(), clazz.getId())) throw new AppException(ErrorCode.ALREADY_ENROLLED);
+        if (participationRepository.existsByStudentIdAndClassId(student.getId(), clazz.getId()))
+            throw new AppException(ErrorCode.ALREADY_ENROLLED);
 
         // [D] Calculate Price
         BigDecimal originalPrice = parentPackage.getDefaultPrice();
@@ -262,7 +263,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 p.setStatus(ParticipationStatus.REGISTERED);
                 participationRepository.save(p);
             }
-            if(student != null) slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
+            if (student != null) slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
 
             // A. CONFIRM VOUCHER
             if (txn.getVoucherIssuanceId() != null) {
@@ -294,7 +295,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 txn.setVoucherIssuanceId(null);
             }
             transactionRepository.save(txn);
-            if(student != null) slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
+            if (student != null) slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
         }
     }
 
@@ -393,7 +394,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     public PackageDetailResponse getPackageDetail(Long packageId) {
         ServiceEntity pkg = serviceRepository.findById(packageId)
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
-        List<ClassResponse> classes = classRepository.findByServiceIdAndStatus(packageId, ClassStatus.OPEN)
+        List<ClassResponse> classes = classRepository.findAvailableClassesByService(packageId, ClassStatus.OPEN,LocalDateTime.now())
                 .stream().map(this::mapToClassResponse).collect(Collectors.toList());
 
         // Cập nhật lấy tên loại lớp từ ID
@@ -406,12 +407,14 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .classTypeName(classTypeName)
                 .availableClasses(classes).build();
     }
+
     @Override
     public Page<ClassResponse> getClasses(Long serviceId, Long instructorId, String statusStr, int page, int limit) {
         String statusParam = statusStr != null ? statusStr.toUpperCase() : "OPEN";
         Pageable pageable = PageRequest.of(page - 1, limit);
-        return classRepository.searchClasses(serviceId, instructorId, statusParam, pageable).map(this::mapToClassResponse);
+        return classRepository.searchClassesAvailable(serviceId, instructorId, statusParam,LocalDateTime.now(), pageable).map(this::mapToClassResponse);
     }
+
     private ClassResponse mapToClassResponse(ClassEntity tc) {
         var firstSession = scheduleRepository.findFirstSession(tc.getId()).orElse(null);
         LocalDateTime startDate = null;
@@ -426,9 +429,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
         // Fix: Lấy price từ Service thông qua serviceId
         BigDecimal displayPrice = BigDecimal.ZERO;
-        if(tc.getServiceId() != null) {
+        if (tc.getServiceId() != null) {
             ServiceEntity service = serviceRepository.findById(tc.getServiceId()).orElse(null);
-            if(service != null) displayPrice = service.getDefaultPrice();
+            if (service != null) displayPrice = service.getDefaultPrice();
         }
 
         // Fix: Lấy thông tin Instructor từ instructorId
@@ -451,6 +454,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .startDate(startDate).scheduleTime(scheduleTime).capacity(tc.getTargetStudentCount())
                 .enrolledCount((int) enrolled).remainingSlots(tc.getTargetStudentCount() - (int) enrolled).build();
     }
+
     @Override
     public ClassDetailResponse getClassDetail(Long classId) {
         ClassEntity tc = classRepository.findById(classId).orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
@@ -459,6 +463,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .stream().map(s -> ClassDetailResponse.ScheduleDto.builder().id(s.getId()).startTime(s.getStartTime()).endTime(s.getEndTime()).content(s.getRecapContent()).build()).collect(Collectors.toList());
         return ClassDetailResponse.builder().basicInfo(basicInfo).description(tc.getDescription()).schedules(schedules).build();
     }
+
     @Override
     @Transactional
     public void cancelBooking(Long bookingId, String reason, User currentUser) {
@@ -472,7 +477,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         // ClassEntity clazz = classRepository.findById(txn.getClassId()).orElse(null); // Không cần load object nếu chỉ dùng ID để xóa lock
 
         StudentProfiles student = null;
-        if(txn.getStudentId() != null) student = studentRepository.findById(txn.getStudentId()).orElse(null);
+        if (txn.getStudentId() != null) student = studentRepository.findById(txn.getStudentId()).orElse(null);
 
         if (txn.getStatus() == TransactionStatus.PENDING) {
             txn.setStatus(TransactionStatus.FAILED);
@@ -480,10 +485,11 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 issuanceRepository.deleteById(txn.getVoucherIssuanceId());
                 txn.setVoucherIssuanceId(null);
             }
-            if(student != null && classId != null) slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), classId);
+            if (student != null && classId != null)
+                slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), classId);
             transactionRepository.save(txn);
         } else if (txn.getStatus() == TransactionStatus.PAID) {
-            RefundRequest req = RefundRequest.builder().transactionId(txn.getId()).amount(txn.getAmount()).reason(reason).build();
+            RefundRequest req = RefundRequest.builder().paymentTransactionId(txn.getId()).amount(txn.getAmount()).reason(reason).build();
             refundRepository.save(req);
         } else {
             throw new AppException(ErrorCode.CANNOT_CANCEL);
@@ -543,8 +549,12 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                     .build();
         });
     }
+
     @Override
-    public Map<String, Object> getJoinInfo(Long classId, User currentUser) { return Map.of("message", "Please use ClassService.joinClass() instead"); }
+    public Map<String, Object> getJoinInfo(Long classId, User currentUser) {
+        return Map.of("message", "Please use ClassService.joinClass() instead");
+    }
+
     @Override
     public void createConsultationRequest(ConsultationRequestModel req, User currentUser) {
         ConsultationRequest entity = ConsultationRequest.builder().fullName(req.getFullName()).phoneNumber(req.getPhoneNumber()).email(req.getEmail()).content(req.getContent()).preferredTime(req.getPreferredTime()).build();
@@ -552,8 +562,14 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         if (req.getServiceId() != null) serviceRepository.findById(req.getServiceId()).ifPresent(entity::setService);
         consultationRepository.save(entity);
     }
+
     @Override
-    public Page<ConsultationRequest> getMyConsultationRequests(int page, int limit) { return Page.empty(); }
+    public Page<ConsultationRequest> getMyConsultationRequests(int page, int limit) {
+        return Page.empty();
+    }
+
     @Override
-    public Page<Object> getMyBookings(int page, int limit) { return Page.empty(); }
+    public Page<Object> getMyBookings(int page, int limit) {
+        return Page.empty();
+    }
 }

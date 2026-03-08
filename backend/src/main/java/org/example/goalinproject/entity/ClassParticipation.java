@@ -55,4 +55,9 @@ public class ClassParticipation {
     @LastModifiedDate
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    // Thêm cột này vào ClassParticipation entity
+    @Column(name = "reschedule_count", nullable = false)
+    @Builder.Default // Nếu bạn dùng Lombok @Builder
+    private Integer rescheduleCount = 0;
 }

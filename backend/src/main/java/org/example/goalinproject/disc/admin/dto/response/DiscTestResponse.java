@@ -24,4 +24,8 @@ public class DiscTestResponse {
     private String createdBy;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    // --- CÁC TRƯỜNG THÊM MỚI ---
+    private Boolean hasHollandTest;
+    private Long linkedSurveyId;
 }

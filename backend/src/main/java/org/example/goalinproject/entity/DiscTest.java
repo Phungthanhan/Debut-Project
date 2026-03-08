@@ -78,6 +78,12 @@ public class DiscTest {
     @Column(name = "updated_by")
     private Long updatedBy;
 
+    @Column(name = "has_holland_test")
+    private Boolean hasHollandTest;
+
+    @Column(name = "linked_survey_id")
+    private Long linkedSurveyId;
+
 
     @OneToMany(mappedBy = "discTest", fetch = FetchType.LAZY)
     private List<DiscQuestion> questions;
