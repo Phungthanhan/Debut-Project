@@ -1,3 +1,4 @@
+// frontend/src/modules/promotion/services/admin-voucher.ts
 import request from '@/shared/services/request';
 import type { Voucher, VoucherSearchParams, VoucherStats } from '../models/voucher';
 

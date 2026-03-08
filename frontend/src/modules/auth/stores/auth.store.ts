@@ -10,6 +10,7 @@ export interface UserProfile {
   fullName: string;
   status: "active" | "suspended" | "deleted";
   roles: string[];
+  permissions: string[];
   authProvider: string;
   profile?: any;
   applicationStatus?: string;

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { useRoute, useRouter, type RouteLocationMatched } from 'vue-router';
-import { useAppStore } from '@/stores/app.store';
-import { useAuthStore } from '@/modules/auth/stores/auth.store'; // [MỚI] Import Auth Store
+import { computed } from "vue";
+import { useRoute, useRouter, type RouteLocationMatched } from "vue-router";
+import { useAppStore } from "@/stores/app.store";
+import { useAuthStore } from "@/modules/auth/stores/auth.store"; // [MỚI] Import Auth Store
 
 import {
   Expand,
@@ -26,10 +26,11 @@ import {
   Money,
   Files,
   Calendar,
-  Management
-} from '@element-plus/icons-vue';
+  Management,
+  TrendCharts,
+} from "@element-plus/icons-vue";
 
-// --- Init --- 
+// --- Init ---
 const appStore = useAppStore();
 const authStore = useAuthStore();
 const route = useRoute();
@@ -37,11 +38,16 @@ const router = useRouter();
 
 // --- Computed & Logic ---
 const breadcrumbs = computed(() => {
-  return route.matched.filter((item: RouteLocationMatched) =>
-    item.meta && item.meta.title
+  return route.matched.filter(
+    (item: RouteLocationMatched) => item.meta && item.meta.title,
   );
 });
-
+const hasPermission = (permissionCode: string) => {
+  const roles = authStore.user?.roles || [];
+  if (roles.includes("SUPER_ADMIN")) return true; // Super Admin luôn full quyền
+  const permissions = authStore.user?.permissions || [];
+  return permissions.includes(permissionCode);
+};
 const activeMenu = computed<string>(() => {
   const { meta, path } = route;
   if (meta.activeMenu) {
@@ -52,15 +58,16 @@ const activeMenu = computed<string>(() => {
 
 const currentUser = computed(() => authStore.user);
 
+const userRoles = computed(() => authStore.user?.roles || []);
+
 const handleLogout = async () => {
   await authStore.logout();
-  router.push('/auth/login');
+  router.push("/auth/login");
 };
 </script>
 
 <template>
   <el-container class="layout-container">
-
     <el-aside :width="appStore.isCollapse ? '64px' : '240px'" class="aside-menu transition-width duration-300">
       <div class="logo-area">
         <img src="https://element-plus.org/images/element-plus-logo.svg" alt="Logo" class="w-8 h-8" />
@@ -190,7 +197,21 @@ const handleLogout = async () => {
             <span>Danh sách Form</span>
           </el-menu-item>
         </el-sub-menu>
+        <el-sub-menu index="/finance" v-if="hasPermission('FINANCE_VIEW')">
+          <template #title>
+            <el-icon>
+              <TrendCharts />
+            </el-icon>
+            <span>Quản lý Tài chính</span>
+          </template>
 
+          <el-menu-item index="/finance/dashboard">
+            <el-icon>
+              <DataAnalysis />
+            </el-icon>
+            <span>Báo cáo & Thống kê</span>
+          </el-menu-item>
+        </el-sub-menu>
         <el-menu-item index="/system">
           <el-icon>
             <Monitor />
@@ -208,7 +229,6 @@ const handleLogout = async () => {
     </el-aside>
 
     <el-container>
-
       <el-header class="main-header flex items-center justify-between px-5 h-[60px] bg-white shadow-sm relative z-10">
         <div class="flex items-center gap-5">
           <el-icon class="cursor-pointer text-xl hover:text-[var(--color-primary)] transition-colors"
@@ -242,28 +262,26 @@ const handleLogout = async () => {
           </el-badge>
 
           <el-dropdown trigger="click" class="cursor-pointer">
-            <div class="flex items-center gap-2 outline-none">
-              <el-avatar :size="32"
-                :src="currentUser?.profile?.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'" />
-              <div class="flex flex-col text-right">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-200 leading-none">
-                  {{ currentUser?.fullName || 'User' }}
-                </span>
-                <span class="text-[10px] text-gray-500 mt-1">
-                  {{ authStore.isInstructor ? 'Giảng viên' : (authStore.isStudent ? 'Học viên' : 'Admin') }}
-                </span>
-              </div>
-            </div>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item>Hồ sơ cá nhân</el-dropdown-item>
-                <el-dropdown-item>Đổi mật khẩu</el-dropdown-item>
-                <el-dropdown-item divided @click="handleLogout">
-                  <span class="text-red-500">Đăng xuất</span>
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+  <div class="flex items-center gap-2 outline-none">
+    <el-avatar :size="32" :src="currentUser?.profile?.avatar" />
+    <div class="flex flex-col text-right">
+      <span class="text-sm font-medium">{{ currentUser?.fullName }}</span>
+      <span class="text-[10px] text-gray-500">Quản trị viên</span>
+    </div>
+  </div>
+  <template #dropdown>
+    <el-dropdown-menu>
+      <el-dropdown-item>Hồ sơ cá nhân</el-dropdown-item>
+      <el-dropdown-item 
+        v-if="userRoles.includes('INSTRUCTOR') || userRoles.includes('SUPER_ADMIN')" 
+        @click="router.push('/instructor/dashboard')"
+      >
+        <el-icon><Monitor /></el-icon> Chế độ Giảng viên
+      </el-dropdown-item>
+      <el-dropdown-item divided @click="handleLogout">Đăng xuất</el-dropdown-item>
+    </el-dropdown-menu>
+  </template>
+</el-dropdown>
         </div>
       </el-header>
 

@@ -1,10 +1,12 @@
-import request from '@/shared/services/request';
-import type { 
-  CreateCampaignDto, UpdateRewardRuleDto 
-} from '../models/referral.model';
+// frontend/src/modules/system_governance/services/super-admin.service.ts
+import request from "@/shared/services/request";
+import type {
+  CreateCampaignDto,
+  UpdateRewardRuleDto,
+} from "../models/referral.model";
 
 // Base path chung
-const BASE_URL = '/super-admin';
+const BASE_URL = "/super-admin";
 
 class SuperAdminService {
   // ==========================================
@@ -31,7 +33,9 @@ class SuperAdminService {
   }
 
   async updateRolePermissions(roleId: number, permissionIds: number[]) {
-    return await request.patch(`${BASE_URL}/roles/${roleId}/permissions`, { permissionIds });
+    return await request.patch(`${BASE_URL}/roles/${roleId}/permissions`, {
+      permissionIds,
+    });
   }
 
   // ==========================================
@@ -45,7 +49,10 @@ class SuperAdminService {
     return await request.post(`${BASE_URL}/feature-flags/request-otp`, {});
   }
 
-  async toggleFeatureFlag(key: string, data: { isEnabled: boolean; otp: string }) {
+  async toggleFeatureFlag(
+    key: string,
+    data: { isEnabled: boolean; otp: string },
+  ) {
     return await request.patch(`${BASE_URL}/feature-flags/${key}`, data);
   }
 
@@ -54,15 +61,21 @@ class SuperAdminService {
   }
 
   async updateSystemRule(key: string, ruleValue: any) {
-    return await request.patch(`${BASE_URL}/system-rules/${key}`, { ruleValue });
+    return await request.patch(`${BASE_URL}/system-rules/${key}`, {
+      ruleValue,
+    });
   }
 
   // ==========================================
   // 3. REFERRAL GOVERNANCE (Quản lý giới thiệu)
   // ==========================================
-  
+
   // Campaigns
-  async getCampaigns(params: { isActive?: boolean; page?: number; limit?: number }) {
+  async getCampaigns(params: {
+    isActive?: boolean;
+    page?: number;
+    limit?: number;
+  }) {
     return await request.get<any>(`${BASE_URL}/referral-campaigns`, { params });
   }
 
@@ -80,7 +93,9 @@ class SuperAdminService {
 
   // Reward Rules
   async getRewardRules(campaignId: number) {
-    return await request.get<any>(`${BASE_URL}/referral-reward-rules`, { params: { campaignId } });
+    return await request.get<any>(`${BASE_URL}/referral-reward-rules`, {
+      params: { campaignId },
+    });
   }
 
   async updateRewardRule(id: number, data: UpdateRewardRuleDto) {
@@ -88,7 +103,12 @@ class SuperAdminService {
   }
 
   // Referral Codes
-  async getReferralCodes(params: { search?: string; isActive?: boolean; page?: number; limit?: number }) {
+  async getReferralCodes(params: {
+    search?: string;
+    isActive?: boolean;
+    page?: number;
+    limit?: number;
+  }) {
     return await request.get<any>(`${BASE_URL}/referral-codes`, { params });
   }
 
@@ -97,16 +117,26 @@ class SuperAdminService {
   }
 
   // Reports
-  async getRevenueSummary(params: { from?: string; to?: string; groupBy?: string }) {
-    return await request.get<any>(`${BASE_URL}/referral/revenue-summary`, { params });
+  async getRevenueSummary(params: {
+    from?: string;
+    to?: string;
+    groupBy?: string;
+  }) {
+    return await request.get<any>(`${BASE_URL}/referral/revenue-summary`, {
+      params,
+    });
   }
 
   async getConversionRate(params: { from?: string; to?: string }) {
-    return await request.get<any>(`${BASE_URL}/referral/conversion-rate`, { params });
+    return await request.get<any>(`${BASE_URL}/referral/conversion-rate`, {
+      params,
+    });
   }
 
   async getTopReferrers(params: { limit?: number; period?: string }) {
-    return await request.get<any>(`${BASE_URL}/referral/top-referrers`, { params });
+    return await request.get<any>(`${BASE_URL}/referral/top-referrers`, {
+      params,
+    });
   }
 
   // ==========================================
@@ -118,6 +148,15 @@ class SuperAdminService {
 
   async getAuditLogs(params: any) {
     return await request.get<any>(`${BASE_URL}/audit-logs`, { params });
+  }
+  // Thêm vào class SuperAdminService trong file super-admin.service.ts
+  async triggerAccessAlert() {
+    return await request.get(`${BASE_URL}/recovery/access-alert`);
+  }
+
+  async executeRecovery(data: { key: string; email: string }) {
+    // API thực hiện "đảo chính" và nhận Key mới
+    return await request.post(`${BASE_URL}/recovery/execute`, data);
   }
 }
 

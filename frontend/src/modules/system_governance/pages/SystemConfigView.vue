@@ -1,3 +1,4 @@
+<!-- frontend/src/modules/system_governance/pages/SystemConfigView.vue -->
 <template>
   <div class="page-container">
     <div class="page-header">

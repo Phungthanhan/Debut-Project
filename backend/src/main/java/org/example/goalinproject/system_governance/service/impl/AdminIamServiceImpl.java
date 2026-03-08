@@ -150,4 +150,26 @@ public class AdminIamServiceImpl implements AdminIamService {
         auditLogService.logAction("REVOKE_ADMIN", "User", userId, user.getEmail(), "Revoked");
         return new ResponseObject<>(null, HttpStatus.OK, "Revoked");
     }
+    @Transactional
+    public void initiateAdminTransfer(Long newAdminId, User currentSuperAdmin) {
+        // 1. Kiểm tra quyền của người thực hiện
+        if (!currentSuperAdmin.getRoles().stream().anyMatch(r -> r.getName().equals("SUPER_ADMIN"))) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+
+        User newAdmin = userRepository.findById(newAdminId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        Role saRole = roleRepository.findByName("SUPER_ADMIN").orElseThrow();
+
+        // 2. Thực hiện chuyển giao
+        currentSuperAdmin.getRoles().remove(saRole);
+        newAdmin.getRoles().add(saRole);
+
+        userRepository.save(currentSuperAdmin);
+        userRepository.save(newAdmin);
+
+        // 3. Log Audit
+        auditLogService.logAction("NORMAL_TRANSFER_SA", "User", newAdminId, currentSuperAdmin.getEmail(), "Transferred to " + newAdmin.getEmail());
+    }
 }

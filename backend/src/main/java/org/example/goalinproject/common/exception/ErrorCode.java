@@ -64,6 +64,9 @@ public enum ErrorCode {
     INVALID_REQUEST(1002, "Invalid request parameters", HttpStatus.BAD_REQUEST),
     TOO_MANY_REQUESTS(1029, "Bạn thao tác quá nhanh, vui lòng thử lại sau 3 giây.", HttpStatus.TOO_MANY_REQUESTS),
     REFERRAL_PROGRAM_DISABLED(1090, "Chương trình giới thiệu hiện đang tạm khóa.", HttpStatus.FORBIDDEN),
+    // Thêm vào Enum ErrorCode
+    SYSTEM_ERROR(9999, "Lỗi hệ thống không xác định", HttpStatus.INTERNAL_SERVER_ERROR),
+    INVALID_RECOVERY_KEY(8001, "Mã phục hồi không chính xác hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
     VOUCHER_NOT_FOUND(1050, "Mã giảm giá không tồn tại hoặc chưa được kích hoạt", HttpStatus.NOT_FOUND),
     VOUCHER_EXPIRED(1051, "Mã giảm giá đã hết hạn sử dụng", HttpStatus.BAD_REQUEST),
     VOUCHER_OUT_OF_STOCK(1052, "Mã giảm giá đã hết lượt sử dụng", HttpStatus.BAD_REQUEST),

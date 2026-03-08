@@ -169,6 +169,8 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 // -> Link tài khoản này với Google
                 user = userOpt.get();
 
+                // Nếu user đang PENDING hoặc chưa ACTIVE (do được mời), ta kích hoạt luôn
+
                 if (user.getStatus() != UserStatus.ACTIVE) {
                     user.setStatus(UserStatus.ACTIVE);
                     userRepository.save(user);

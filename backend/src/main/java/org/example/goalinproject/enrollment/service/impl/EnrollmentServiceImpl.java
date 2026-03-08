@@ -394,18 +394,25 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     public PackageDetailResponse getPackageDetail(Long packageId) {
         ServiceEntity pkg = serviceRepository.findById(packageId)
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
-        List<ClassResponse> classes = classRepository.findAvailableClassesByService(packageId, ClassStatus.OPEN,LocalDateTime.now())
-                .stream().map(this::mapToClassResponse).collect(Collectors.toList());
 
-        // Cập nhật lấy tên loại lớp từ ID
-        String classTypeName = "N/A";
-        // Logic lấy tên loại lớp từ pkg.getClassTypeId() nếu cần
+        // 🔥 SỬA TẠI ĐÂY: Thêm ClassStatus.OPEN và LocalDateTime.now()
+        List<ClassResponse> classes = classRepository.findAvailableClassesByService(
+                        packageId,
+                        ClassStatus.OPEN,
+                        LocalDateTime.now() // Chỉ lấy những lớp chưa hết hạn
+                )
+                .stream()
+                .map(this::mapToClassResponse)
+                .collect(Collectors.toList());
 
         return PackageDetailResponse.builder()
-                .id(pkg.getId()).name(pkg.getName()).description(pkg.getDescription()).price(pkg.getDefaultPrice())
+                .id(pkg.getId())
+                .name(pkg.getName())
+                .description(pkg.getDescription())
+                .price(pkg.getDefaultPrice())
                 .targetStudentCount(pkg.getTargetStudentCount())
-                .classTypeName(classTypeName)
-                .availableClasses(classes).build();
+                .availableClasses(classes) // Danh sách này giờ đã "sạch"
+                .build();
     }
 
     @Override

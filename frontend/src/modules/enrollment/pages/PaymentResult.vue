@@ -9,14 +9,21 @@ const router = useRouter();
 const status = ref<'loading' | 'success' | 'error'>('loading');
 
 onMounted(async () => {
-  // Lấy toàn bộ query params từ URL (vnp_...)
   const query = route.query;
+  const responseCode = query.vnp_ResponseCode as string;
 
   try {
-    // Gọi API Verify của Backend
+    // 1. Luôn gọi API để Backend lưu log/cập nhật DB (dù thành công hay thất bại)
     await EnrollmentAPI.verifyPayment(query);
-    status.value = 'success';
+
+    // 2. Tự quyết định giao diện dựa trên mã VNPAY trả về
+    if (responseCode === '00') {
+      status.value = 'success';
+    } else {
+      status.value = 'error'; // Báo lỗi nếu mã khác 00 (khách hủy, thiếu tiền...)
+    }
   } catch (error) {
+    // Nếu API sập hoặc sai chữ ký bảo mật
     status.value = 'error';
   }
 });
@@ -48,7 +55,7 @@ onMounted(async () => {
       <p class="text-slate-600 mb-6">Có lỗi xảy ra trong quá trình giao dịch hoặc bạn đã hủy thao tác.</p>
       <div class="flex gap-4">
         <BaseButton variant="outline" @click="router.push('/enrollment/packages')">Về Trang Chủ</BaseButton>
-        <BaseButton @click="router.go(0)">Thử Lại</BaseButton>
+        <BaseButton @click="router.go(-1)">Thử Lại</BaseButton>
       </div>
     </div>
   </div>

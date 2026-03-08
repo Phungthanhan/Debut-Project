@@ -300,5 +300,14 @@ public class EmailServiceImpl implements EmailService {
 
         sendEmail(toEmail, subject, htmlContent);
     }
+    @Value("${app.security.alert-emails}")
+    private String alertEmails;
 
+    @Override
+    public void sendCriticalAlert(String message) {
+        String[] recipients = alertEmails.split(",");
+        for (String to : recipients) {
+            sendEmail(to.trim(), "🚨 SECURITY BREACH WARNING", message);
+        }
+    }
 }
