@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, watch, onMounted, computed } from 'vue';
 import { ElDialog, ElMessage, ElSelect, ElOption } from 'element-plus';
-import { Edit, Plus, User, GraduationCap, FileText, AlignLeft } from "lucide-vue-next";
+import { Edit, Plus, User, GraduationCap, FileText, AlignLeft, Headset } from "lucide-vue-next";
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 import BaseInput from "@/shared/components/base/BaseInput.vue";
 import BaseTextarea from "@/shared/components/base/BaseTextarea.vue";
@@ -14,33 +14,46 @@ const emit = defineEmits<{ (e: 'update:modelValue', val: boolean): void; (e: 'su
 
 const students = ref<UserShortInfo[]>([]);
 const instructors = ref<UserShortInfo[]>([]);
+const operators = ref<UserShortInfo[]>([]); // 🛠️ THÊM BIẾN LƯU DANH SÁCH TRỢ GIẢNG
 const isEdit = ref(false);
 const loading = ref(false);
 
-const form = reactive<CoachingSession>({
-  id: undefined, title: "", description: "", studentId: undefined as any, instructorId: undefined as any, status: CoachingStatus.DRAFT
+const form = reactive<CoachingSession & { operatorId?: number }>({
+  id: undefined, title: "", description: "", studentId: undefined as any, instructorId: undefined as any, operatorId: undefined, status: CoachingStatus.DRAFT
 });
 
 onMounted(async () => {
   try {
-    const [resS, resI] = await Promise.all([UserService.getByRole('STUDENT') as any, UserService.getByRole('INSTRUCTOR') as any]);
+    const [resS, resI, resO] = await Promise.all([
+      UserService.getByRole('STUDENT') as any,
+      UserService.getByRole('INSTRUCTOR') as any,
+      UserService.getByRole('OFFICE_STAFF') as any
+    ]);
     students.value = (resS.result && Array.isArray(resS.result.content)) ? resS.result.content : (resS.result || []);
     instructors.value = (resI.result && Array.isArray(resI.result.content)) ? resI.result.content : (resI.result || []);
+    operators.value = (resO.result && Array.isArray(resO.result.content)) ? resO.result.content : (resO.result || []);
   } catch { }
 });
 
 watch(() => props.modelValue, (val) => {
   if (val) {
     if (props.sessionData) { isEdit.value = true; Object.assign(form, props.sessionData); }
-    else { isEdit.value = false; Object.assign(form, { id: undefined, title: "", description: "", studentId: undefined, instructorId: undefined, status: CoachingStatus.DRAFT }); }
+    else { isEdit.value = false; Object.assign(form, { id: undefined, title: "", description: "", studentId: undefined, instructorId: undefined, operatorId: undefined, status: CoachingStatus.DRAFT }); }
   }
 });
 
 const handleClose = () => { if (!loading.value) emit('update:modelValue', false); };
 
-// 👇 2. Refactor Submit dùng Store Actions
 const handleSubmit = async () => {
-  if (!form.studentId || !form.instructorId) return ElMessage.warning("Vui lòng chọn Học viên và Giảng viên");
+  // 🛠️ THÊM DÒNG NÀY ĐỂ CHECK TIÊU ĐỀ
+  if (!form.title || form.title.trim() === "") {
+    return ElMessage.warning("Vui lòng nhập tiêu đề coaching");
+  }
+
+  // Check Học viên và Giảng viên (như cũ)
+  if (!form.studentId || !form.instructorId) {
+    return ElMessage.warning("Vui lòng chọn Học viên và Giảng viên");
+  }
 
   loading.value = true;
   let success = false;
@@ -54,7 +67,7 @@ const handleSubmit = async () => {
 
     if (success) {
       emit('success');
-      handleClose();
+      emit('update:modelValue', false);
     }
   } finally {
     loading.value = false;
@@ -65,7 +78,7 @@ const dialogTitle = computed(() => isEdit.value ? 'Cập nhật thông tin' : 'T
 </script>
 
 <template>
-  <ElDialog :model-value="modelValue" @update:model-value="handleClose" width="600px" append-to-body
+  <ElDialog :model-value="modelValue" @update:model-value="handleClose" width="650px" append-to-body
     :close-on-click-modal="false" class="coaching-form-modal">
     <template #header>
       <div class="flex items-center gap-2.5 text-lg font-bold text-gray-800">
@@ -81,28 +94,41 @@ const dialogTitle = computed(() => isEdit.value ? 'Cập nhật thông tin' : 'T
 
       <div class="space-y-1.5">
         <label class="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
-          <FileText class="w-4 h-4 text-gray-400" /> Tiêu đề phiên <span class="text-red-500">*</span>
+          <FileText class="w-4 h-4 text-gray-400" /> Tiêu đề coaching <span class="text-red-500">*</span>
         </label>
         <BaseInput v-model="form.title" placeholder="VD: Coaching Java Spring Boot - Buổi 1" class="!h-11" />
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 p-4 bg-gray-50 rounded-xl border border-gray-100">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-gray-50 rounded-xl border border-gray-100">
         <div class="flex flex-col gap-2">
           <label class="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
             <User class="w-4 h-4 text-blue-500" /> Học viên <span class="text-red-500">*</span>
           </label>
-          <ElSelect v-model="form.studentId" placeholder="Chọn học viên..." filterable class="w-full" size="large">
-            <ElOption v-for="item in students" :key="item.id" :label="`${item.fullName || item.email} (ID:${item.id})`"
+          <ElSelect v-model="form.studentId" placeholder="Chọn HV..." filterable clearable class="w-full" size="large">
+            <ElOption v-for="item in students" :key="item.id" :label="`${item.fullName || item.email}`"
               :value="item.id" />
           </ElSelect>
         </div>
+
         <div class="flex flex-col gap-2">
           <label class="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
             <GraduationCap class="w-4 h-4 text-indigo-500" /> Giảng viên <span class="text-red-500">*</span>
           </label>
-          <ElSelect v-model="form.instructorId" placeholder="Chọn giảng viên..." filterable class="w-full" size="large">
-            <ElOption v-for="item in instructors" :key="item.id"
-              :label="`${item.fullName || item.email} (ID:${item.id})`" :value="item.id" />
+          <ElSelect v-model="form.instructorId" placeholder="Chọn GV..." filterable clearable class="w-full"
+            size="large">
+            <ElOption v-for="item in instructors" :key="item.id" :label="`${item.fullName || item.email}`"
+              :value="item.id" />
+          </ElSelect>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <label class="text-sm font-semibold text-gray-700 flex items-center gap-1.5" title="Nhân viên hỗ trợ record">
+            <Headset class="w-4 h-4 text-orange-500" /> Trợ giảng (Hỗ trợ)
+          </label>
+          <ElSelect v-model="form.operatorId" placeholder="Chọn người hỗ trợ..." filterable clearable class="w-full"
+            size="large">
+            <ElOption v-for="item in operators" :key="item.id" :label="`${item.fullName || item.email}`"
+              :value="item.id" />
           </ElSelect>
         </div>
       </div>

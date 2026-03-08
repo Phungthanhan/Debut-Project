@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, watch, computed } from 'vue';
-import { ElMessage, ElMessageBox, type UploadProps } from 'element-plus';
-import { Plus, AlertTriangle, Clock, Video, Link as LinkIcon, BookOpen, Calendar } from 'lucide-vue-next';
-import { useWorkshopStore } from '@/modules/workshop_management/stores/workshop.store';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { Plus, AlertTriangle, Clock, Video, Link as LinkIcon, BookOpen, Calendar, Image as ImageIcon, Info } from 'lucide-vue-next';import { useWorkshopStore } from '@/modules/workshop_management/stores/workshop.store';
 import { storeToRefs } from 'pinia';
 
 const store = useWorkshopStore();
@@ -111,18 +110,6 @@ watch(() => props.modelValue, (val) => {
 });
 
 const handleClose = () => emit('update:modelValue', false);
-
-const handleAvatarUpload: UploadProps['beforeUpload'] = async (rawFile) => {
-    if (isReadOnly.value) return false;
-    if (rawFile.size / 1024 / 1024 > 2) { ElMessage.error('Ảnh không quá 2MB!'); return false; }
-    uploadLoading.value = true;
-    try {
-        const url = await store.uploadImage(rawFile);
-        form.thumbnailUrl = url;
-        ElMessage.success('Upload ảnh thành công');
-    } catch (e) { } finally { uploadLoading.value = false; }
-    return false;
-};
 
 // Hàm xử lý xác nhận lịch dạy
 const handleConfirmSchedule = async () => {
@@ -278,23 +265,36 @@ const handleSubmit = async () => {
                     </div>
 
                     <div>
-                        <label class="block text-sm font-bold mb-1 text-gray-700">Ảnh bìa</label>
-                        <el-upload class="avatar-uploader" action="#" :show-file-list="false"
-                            :before-upload="handleAvatarUpload" :disabled="isReadOnly">
-                            <div v-if="form.thumbnailUrl"
-                                class="relative w-full h-32 rounded-lg overflow-hidden border">
-                                <img :src="form.thumbnailUrl" class="w-full h-full object-cover" />
-                                <div v-if="!isReadOnly"
-                                    class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition text-white text-xs">
-                                    Thay đổi</div>
+                        <label class="block text-sm font-bold mb-1 text-gray-700 flex items-center gap-1">
+                            <ImageIcon class="w-4 h-4" /> Link Ảnh bìa
+                        </label>
+
+                        <el-input v-model="form.thumbnailUrl" placeholder="Dán link ảnh (VD: https://imgur.com/...)"
+                            :disabled="isReadOnly" class="mb-3" clearable />
+
+                        <div v-if="form.thumbnailUrl"
+                            class="relative w-full h-32 rounded-lg overflow-hidden border shadow-sm group bg-gray-100">
+                            <img :src="form.thumbnailUrl" alt="Lỗi tải ảnh. Vui lòng kiểm tra lại link!"
+                                class="w-full h-full object-cover text-xs text-center text-gray-400" />
+
+                            <div v-if="!isReadOnly"
+                                class="absolute inset-0 bg-black/40 flex items-start justify-end p-2 opacity-0 group-hover:opacity-100 transition">
+                                <el-button type="danger" size="small" circle plain @click="form.thumbnailUrl = ''">
+                                    ✕
+                                </el-button>
                             </div>
-                            <div v-else
-                                class="w-full h-32 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center text-gray-400 hover:border-blue-500 hover:text-blue-500 transition cursor-pointer bg-gray-50">
-                                <Plus v-if="!uploadLoading" class="w-6 h-6 mb-1" />
-                                <span v-if="!uploadLoading" class="text-xs">Tải ảnh lên</span>
-                                <span v-else class="text-xs">Đang tải...</span>
-                            </div>
-                        </el-upload>
+                        </div>
+
+                        <div v-else
+                            class="w-full h-32 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center text-gray-400 bg-gray-50 transition">
+                            <ImageIcon class="w-6 h-6 mb-1 opacity-50" />
+                            <span class="text-xs">Chưa có ảnh minh họa</span>
+                        </div>
+
+                        <p class="text-xs text-gray-500 mt-2 flex items-center gap-1">
+                            <Info class="w-3 h-3 inline-block" /> Lưu ý: Nên up link ảnh Canva để có chất lượng tốt
+                            nhất.
+                        </p>
                     </div>
                 </div>
             </div>

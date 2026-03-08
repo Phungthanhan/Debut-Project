@@ -3,8 +3,7 @@ import { ref, reactive, watch, onMounted, computed } from 'vue';
 import { ElMessage } from 'element-plus';
 import { useWorkshopStore, type WorkshopProposal } from '@/modules/workshop_management/stores/workshop.store';
 import { storeToRefs } from 'pinia';
-import { Clock, Video, Link as LinkIcon, FileText, BookOpen } from 'lucide-vue-next';
-
+import { Clock, Video, Link as LinkIcon, FileText, BookOpen, Image as ImageIcon } from 'lucide-vue-next';
 const store = useWorkshopStore();
 const { feedbackForms } = storeToRefs(store);
 
@@ -53,9 +52,9 @@ watch(() => props.proposal, (newVal) => {
 
         // Nạp thời lượng (Backend đã trả sẵn duration từ DTO ở phiên bản trước)
         if (newVal.duration) {
-             adminSchedule.duration = newVal.duration;
+            adminSchedule.duration = newVal.duration;
         } else {
-             adminSchedule.duration = 0;
+            adminSchedule.duration = 0;
         }
     }
 }, { immediate: true });
@@ -74,7 +73,7 @@ const handleSubmit = async () => {
             materialsUrl: form.materialsUrl,
             feedbackFormId: form.feedbackFormId,
         };
-        
+
         await store.updateContent(props.proposal.id, payload);
         ElMessage.success("Cập nhật nội dung thành công!");
         emit('success');
@@ -116,14 +115,12 @@ const handleImageError = (e: Event) => {
                     <h4 class="font-bold text-blue-700 flex items-center gap-2">
                         <Clock class="w-5 h-5" /> Thông tin Lịch trình (Admin sắp xếp)
                     </h4>
-                    
-                    <el-button 
-                        v-if="adminSchedule.startDate && !adminSchedule.isConfirmed" 
-                        type="success" size="small" 
+
+                    <el-button v-if="adminSchedule.startDate && !adminSchedule.isConfirmed" type="success" size="small"
                         @click="handleConfirmSchedule">
                         Xác Nhận Lịch Dạy
                     </el-button>
-                    
+
                     <el-tag v-else-if="adminSchedule.isConfirmed" type="success" effect="dark" size="small">
                         Đã xác nhận lịch dạy
                     </el-tag>
@@ -133,24 +130,25 @@ const handleImageError = (e: Event) => {
                     <div>
                         <span class="block text-xs font-bold text-gray-500 mb-1">Thời gian bắt đầu dự kiến:</span>
                         <div class="font-medium bg-white p-2 rounded border border-blue-100">
-                             {{ new Date(adminSchedule.startDate).toLocaleString('vi-VN') }}
+                            {{ new Date(adminSchedule.startDate).toLocaleString('vi-VN') }}
                         </div>
                     </div>
                     <div>
                         <span class="block text-xs font-bold text-gray-500 mb-1">Thời lượng:</span>
                         <div class="font-medium bg-white p-2 rounded border border-blue-100">
-                             {{ adminSchedule.duration }} tiếng
+                            {{ adminSchedule.duration }} tiếng
                         </div>
                     </div>
                     <div class="col-span-2">
                         <span class="block text-xs font-bold text-gray-500 mb-1">Link Meeting:</span>
-                        <div class="font-medium bg-white p-2 rounded border border-blue-100 flex items-center gap-2 break-all">
-                             <Video class="w-4 h-4 text-blue-400 shrink-0"/>
-                             {{ adminSchedule.meetingUrl || 'Chưa cập nhật' }}
+                        <div
+                            class="font-medium bg-white p-2 rounded border border-blue-100 flex items-center gap-2 break-all">
+                            <Video class="w-4 h-4 text-blue-400 shrink-0" />
+                            {{ adminSchedule.meetingUrl || 'Chưa cập nhật' }}
                         </div>
                     </div>
                 </div>
-                
+
                 <div v-else class="text-sm text-gray-500 italic text-center py-4">
                     Admin chưa xếp lịch cho Workshop này. Bạn hãy kiên nhẫn chờ đợi.
                 </div>
@@ -159,13 +157,31 @@ const handleImageError = (e: Event) => {
             <div class="grid grid-cols-2 gap-6">
                 <div class="space-y-4">
                     <div>
-                        <label class="block text-sm font-bold text-gray-700 mb-1">Ảnh Bìa (URL)</label>
-                        <el-input v-model="form.thumbnailUrl" placeholder="https://..." clearable />
+                        <label class="block text-sm font-bold text-gray-700 mb-1 flex items-center gap-1">
+                            <ImageIcon class="w-4 h-4" /> Link Ảnh bìa
+                        </label>
+                        <el-input v-model="form.thumbnailUrl" placeholder="Dán link ảnh (VD: https://imgur.com/...)"
+                            clearable class="mb-3" />
+
                         <div v-if="form.thumbnailUrl"
-                            class="mt-2 aspect-video w-full bg-gray-100 rounded-lg overflow-hidden border">
+                            class="relative w-full h-32 rounded-lg overflow-hidden border shadow-sm group bg-gray-100">
                             <img :src="form.thumbnailUrl" class="w-full h-full object-cover"
                                 @error="handleImageError" />
+                            <div
+                                class="absolute inset-0 bg-black/40 flex items-start justify-end p-2 opacity-0 group-hover:opacity-100 transition">
+                                <el-button type="danger" size="small" circle plain
+                                    @click="form.thumbnailUrl = ''">✕</el-button>
+                            </div>
                         </div>
+                        <div v-else
+                            class="w-full h-32 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center text-gray-400 bg-gray-50 transition">
+                            <ImageIcon class="w-6 h-6 mb-1 opacity-50" />
+                            <span class="text-xs">Chưa có ảnh minh họa</span>
+                        </div>
+
+                        <p class="text-xs text-gray-500 mt-2 flex items-center gap-1">
+                            Lưu ý: Nên up link ảnh Canva để có chất lượng tốt nhất.
+                        </p>
                     </div>
                 </div>
                 <div class="space-y-4">

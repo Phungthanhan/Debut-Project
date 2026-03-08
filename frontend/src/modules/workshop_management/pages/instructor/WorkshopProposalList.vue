@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref, onMounted, h } from 'vue';
 import { ElTag, ElButton, ElTooltip } from 'element-plus';
-import { Plus, Edit, FileText, Eye, RefreshCw, AlertCircle } from 'lucide-vue-next'; 
+import { Plus, Edit, FileText, Eye, RefreshCw, AlertCircle } from 'lucide-vue-next';
 import DataTable from '@/shared/components/base/BaseTable.vue';
 import WorkshopRequestModal from '@/modules/workshop_management/pages/instructor/WorkshopRequestModal.vue';
+import WorkshopContentModal from '@/modules/workshop_management/pages/instructor/WorkshopContentModal.vue';
 import { useWorkshopStore, type WorkshopProposal } from '@/modules/workshop_management/stores/workshop.store';
 import { storeToRefs } from 'pinia';
 
@@ -12,6 +13,7 @@ const { myProposals: proposals, loading } = storeToRefs(store);
 
 // State cho Modal
 const showModal = ref(false);
+const showContentModal = ref(false);
 const selectedProposal = ref<WorkshopProposal | null>(null);
 
 const fetchData = () => {
@@ -34,7 +36,7 @@ const columns = [
     { key: 'topic', label: 'Tên Workshop', minWidth: '250px', class: 'font-bold' },
     { key: 'description', label: 'Mô tả ngắn', minWidth: '300px' },
     {
-        key: 'status', label: 'Trạng thái', width: '180px', align: 'center', // 🛠️ Tăng width lên một chút
+        key: 'status', label: 'Trạng thái', width: '180px', align: 'center',
         render: (_: any, row: any) => {
             const val = row.status;
             if (!val) return h('span', { class: 'text-gray-400' }, '-');
@@ -63,7 +65,7 @@ const columns = [
         render: (val: string) => h('span', null, val ? new Date(val).toLocaleDateString('vi-VN') : '-')
     },
     {
-        key: 'actions', label: 'Thao tác', width: '140px', align: 'center', fixed: 'right',
+        key: 'actions', label: 'Thao tác', width: '150px', align: 'center', fixed: 'right',
         render: (_: any, row: any) => {
             const status = row.status ? row.status.toLowerCase() : '';
 
@@ -82,6 +84,15 @@ const columns = [
                     return h(ElTooltip, { content: `Lý do: ${row.rejectionReason}`, placement: 'top' }, { default: () => btn });
                 }
                 return btn;
+            }
+            if (status === 'approved') {
+                return h(ElButton, {
+                    type: 'success', plain: true, size: 'small',
+                    onClick: () => {
+                        selectedProposal.value = { ...row };
+                        showContentModal.value = true;
+                    }
+                }, { default: () => [h(Edit, { size: 14, class: 'mr-1' }), 'Cập nhật & Lịch'] });
             }
             return h(ElButton, {
                 type: 'info', plain: true, size: 'small',
@@ -112,5 +123,6 @@ onMounted(fetchData);
         <DataTable :data="proposals" :columns="columns" v-loading="loading" />
 
         <WorkshopRequestModal v-model="showModal" :proposal="selectedProposal" @success="fetchData" />
+        <WorkshopContentModal v-model="showContentModal" :proposal="selectedProposal!" @success="fetchData" />
     </div>
 </template>
