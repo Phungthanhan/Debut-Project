@@ -17,4 +17,7 @@ public class WorkshopResponse {
     private String meetingUrl;
     private BigDecimal price;
     private Long confirmedBy;
+    private Long operatorId;
+    private String operatorStatus;
+    private String googleEventId;
 }

@@ -1,5 +1,6 @@
 package org.example.goalinproject.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -40,5 +41,6 @@ public class Permission {
     @ManyToMany(mappedBy = "permissions")
     @ToString.Exclude // Prevent infinite recursion
     @EqualsAndHashCode.Exclude
+    @JsonIgnore
     private Set<Role> roles;
 }

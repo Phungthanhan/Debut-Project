@@ -48,4 +48,10 @@ public interface CoachingSlotRepository extends JpaRepository<CoachingSlot, Long
 
     void deleteBySessionId(Long sessionId);
 
+    // Tìm các buổi Coaching đã kết thúc trong khoảng thời gian và chưa có link Record
+    List<CoachingSlot> findByEndTimeBetweenAndRecordingUrlIsNull(LocalDateTime startTime, LocalDateTime endTime);
+
+    // Tìm các Slot của 1 Session đã có link Record (Để lấy danh sách link cũ)
+    List<CoachingSlot> findBySessionIdAndRecordingUrlIsNotNull(Long sessionId);
+
 }

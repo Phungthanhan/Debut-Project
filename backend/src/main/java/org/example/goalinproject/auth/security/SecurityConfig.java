@@ -34,8 +34,8 @@ public class SecurityConfig {
             "/swagger-ui/**",
             "/v3/api-docs/**",
             "/api-docs/**",
-            "/api/v1/public/**", // Thêm public endpoint nếu có
-            // 👇 THÊM DÒNG NÀY ĐỂ TEST API ADMIN
+            "/public/**",
+            "/google/callback",
             "/admin/**"
     };
 

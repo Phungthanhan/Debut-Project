@@ -3,6 +3,7 @@ package org.example.goalinproject.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
+import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
@@ -16,7 +17,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@EntityListeners(AuditingEntityListener.class) // Tự động cập nhật created_at
+@EntityListeners(AuditingEntityListener.class)
 public class CoachingSession {
 
     @Id
@@ -76,6 +77,11 @@ public class CoachingSession {
     @Column(name = "operator_id")
     private Long operatorId; // Người phụ trách chính
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "operator_status")
-    private String operatorStatus; // PENDING / ACCEPTED / REJECTED
+    private EOperatorStatus operatorStatus;
+
+    // Thêm trường này vào file Entity CoachingSession.java
+    @Column(name = "google_event_id")
+    private String googleEventId;
 }

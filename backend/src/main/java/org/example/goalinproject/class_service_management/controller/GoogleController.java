@@ -17,10 +17,7 @@ public class GoogleController {
     @GetMapping("/connect")
     public ApiResponse<String> connectGoogle() {
         try {
-            // Lấy email người đang đăng nhập
             String currentEmail = SecurityContextHolder.getContext().getAuthentication().getName();
-
-            // Truyền email vào hàm này
             return ApiResponse.<String>builder()
                     .result(googleOAuthService.getAuthorizationUrl(currentEmail))
                     .build();

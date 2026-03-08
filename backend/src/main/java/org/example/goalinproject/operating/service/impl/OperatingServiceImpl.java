@@ -2,6 +2,7 @@ package org.example.goalinproject.operating.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.enrollment.enums.CheckInMethod;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
@@ -166,7 +167,7 @@ public class OperatingServiceImpl implements OperatingService {
                         .startTime(s.getStartTime())
                         .endTime(s.getEndTime())
                         .teacherName(teacherName)
-                        .operatorStatus(s.getOperatorStatus())
+                        .operatorStatus(s.getOperatorStatus() != null ? EOperatorStatus.valueOf(s.getOperatorStatus()) : null)
                         .scheduleStatus(calculatedStatus)
                         .build());
             } catch (Exception e) {
@@ -280,7 +281,7 @@ public class OperatingServiceImpl implements OperatingService {
                             .startTime(s.getStartTime())
                             .endTime(s.getEndTime())
                             .teacherName(teacherName)
-                            .operatorStatus(s.getOperatorStatus())
+                            .operatorStatus(s.getOperatorStatus() != null ? EOperatorStatus.valueOf(s.getOperatorStatus()) : null)
                             .scheduleStatus(s.getStatus())
                             .build());
                 } catch (Exception e) {
@@ -1083,7 +1084,7 @@ public class OperatingServiceImpl implements OperatingService {
 
         // 5. Cập nhật trạng thái (Dù trùng hay không vẫn Accept theo rule của bạn)
         // A. Cập nhật Session cha
-        session.setOperatorStatus("ACCEPTED");
+        session.setOperatorStatus(EOperatorStatus.ACCEPTED);
         coachingSessionRepository.save(session);
 
         // B. Cập nhật đồng loạt các Slot con
@@ -1168,7 +1169,7 @@ public class OperatingServiceImpl implements OperatingService {
         }
 
         // 3. Cập nhật trạng thái Session cha
-        session.setOperatorStatus("REJECTED");
+        session.setOperatorStatus(EOperatorStatus.REJECTED);
         // session.setRejectReason(reason); // Nếu entity có trường này thì set vào
         coachingSessionRepository.save(session);
 

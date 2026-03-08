@@ -111,4 +111,16 @@ public class AdminCoachingController {
         coachingService.changeStatus(id, ECoachingStatus.COMPLETED);
         return ApiResponse.<Void>builder().message("Đã hoàn thành phiên coaching").build();
     }
+
+    @PostMapping("/{id}/operator/accept")
+    public ApiResponse<Void> acceptOperatorRole(@PathVariable Long id) {
+        coachingService.handleOperatorDecision(id, true);
+        return ApiResponse.<Void>builder().message("Bạn đã CHẤP NHẬN trở thành Trợ giảng cho lớp này.").build();
+    }
+
+    @PostMapping("/{id}/operator/decline")
+    public ApiResponse<Void> declineOperatorRole(@PathVariable Long id) {
+        coachingService.handleOperatorDecision(id, false);
+        return ApiResponse.<Void>builder().message("Bạn đã TỪ CHỐI phân công Trợ giảng.").build();
+    }
 }
