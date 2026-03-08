@@ -64,6 +64,9 @@ public enum ErrorCode {
     INVALID_REQUEST(1002, "Invalid request parameters", HttpStatus.BAD_REQUEST),
     TOO_MANY_REQUESTS(1029, "Bạn thao tác quá nhanh, vui lòng thử lại sau 3 giây.", HttpStatus.TOO_MANY_REQUESTS),
     REFERRAL_PROGRAM_DISABLED(1090, "Chương trình giới thiệu hiện đang tạm khóa.", HttpStatus.FORBIDDEN),
+    // Thêm vào Enum ErrorCode
+    SYSTEM_ERROR(9999, "Lỗi hệ thống không xác định", HttpStatus.INTERNAL_SERVER_ERROR),
+    INVALID_RECOVERY_KEY(8001, "Mã phục hồi không chính xác hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;
