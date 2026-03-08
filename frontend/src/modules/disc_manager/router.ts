@@ -94,6 +94,12 @@ const discRoutes: RouteRecordRaw[] = [
           activeMenu: 'SurveyList' // Sáng menu cha
         }
       },
+      {
+        path: 'holland-questions', // Đường dẫn mới
+        name: 'HollandQuestionList',
+        component: () => import('./pages/holland/HollandQuestionList.vue'), // File chúng ta sẽ tạo ở Bước 3
+        meta: { title: 'Kho câu hỏi Holland' }
+      },
     ]
   },
 

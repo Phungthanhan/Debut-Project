@@ -394,7 +394,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     public PackageDetailResponse getPackageDetail(Long packageId) {
         ServiceEntity pkg = serviceRepository.findById(packageId)
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
-        List<ClassResponse> classes = classRepository.findByServiceIdAndStatus(packageId, ClassStatus.OPEN)
+        List<ClassResponse> classes = classRepository.findAvailableClassesByService(packageId, ClassStatus.OPEN,LocalDateTime.now())
                 .stream().map(this::mapToClassResponse).collect(Collectors.toList());
 
         // Cập nhật lấy tên loại lớp từ ID
@@ -412,7 +412,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     public Page<ClassResponse> getClasses(Long serviceId, Long instructorId, String statusStr, int page, int limit) {
         String statusParam = statusStr != null ? statusStr.toUpperCase() : "OPEN";
         Pageable pageable = PageRequest.of(page - 1, limit);
-        return classRepository.searchClasses(serviceId, instructorId, statusParam, pageable).map(this::mapToClassResponse);
+        return classRepository.searchClassesAvailable(serviceId, instructorId, statusParam,LocalDateTime.now(), pageable).map(this::mapToClassResponse);
     }
 
     private ClassResponse mapToClassResponse(ClassEntity tc) {

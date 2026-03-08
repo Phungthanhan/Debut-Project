@@ -210,6 +210,14 @@ export interface AdminReportDetail {
   updated_at: string;
 }
 
+export interface HollandQuestion {
+  id: number;
+  content: string;
+  riasecCategory: 'R' | 'I' | 'A' | 'S' | 'E' | 'C'; // Realistic, Investigative...
+  isActive: boolean;
+  createdAt?: string;
+}
+
 // --- Service Class ---
 class DiscService {
   // 1.5. Lấy danh sách Templates
@@ -422,6 +430,25 @@ class DiscService {
 
   updateSurveyStatus(surveyId: number, isActive: boolean) {
     return request.patch<any, ApiResponse<any>>(`/admin/surveys/${surveyId}/status`, { isActive });
+  }
+
+  // ==========================================
+  // NHÓM 8: QUẢN LÝ CÂU HỎI HOLLAND (MỚI)
+  // ==========================================
+  
+  // Lấy danh sách câu hỏi
+  getHollandQuestions() {
+    return request.get<any, ApiResponse<HollandQuestion[]>>('/admin/holland/questions');
+  }
+
+  // Thêm mới câu hỏi
+  createHollandQuestion(data: { content: string; riasecCategory: string }) {
+    return request.post<any, ApiResponse<HollandQuestion>>('/admin/holland/questions', data);
+  }
+
+  // Cập nhật câu hỏi (Content, Category hoặc Active/Inactive)
+  updateHollandQuestion(id: number, data: { content?: string; riasecCategory?: string; isActive?: boolean }) {
+    return request.put<any, ApiResponse<HollandQuestion>>(`/admin/holland/questions/${id}`, data);
   }
 }
 
