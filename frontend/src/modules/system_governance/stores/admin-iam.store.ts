@@ -1,3 +1,4 @@
+// frontend/src/modules/system_governance/stores/admin-iam.store.ts
 import { defineStore } from 'pinia';
 import { superAdminService } from '../services/super-admin.service'; // 🔥 Import Service Chung
 import { ElMessage } from 'element-plus';

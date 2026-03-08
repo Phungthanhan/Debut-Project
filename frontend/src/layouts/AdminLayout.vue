@@ -1,3 +1,4 @@
+<!-- frontend/src/layouts/AdminLayout.vue -->
 <template>
   <el-container class="admin-layout" :class="{ 'dark-mode': isDark }">
     <el-aside :width="isCollapse ? '64px' : '240px'" class="aside-container">

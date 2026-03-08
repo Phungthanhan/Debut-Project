@@ -1,3 +1,4 @@
+<!-- frontend/src/modules/system_governance/pages/RolePermissionView.vue -->
 <template>
   <div class="page-container">
     <div class="header">
@@ -125,12 +126,12 @@ const permissionGroups = computed(() => store.permissionGroups);
 
 onMounted(async () => {
   await store.fetchRoles();
-  // Tự động chọn role đầu tiên nếu có
-  if (store.roles.length > 0) {
-    selectRole(store.roles[0]);
+  // Kiểm tra tồn tại trước khi chọn role mặc định 
+  if (store.roles && store.roles.length > 0) {
+    const defaultRole = store.roles[0];
+    selectRole(defaultRole);
   }
 });
-
 const selectRole = async (role: any) => {
   selectedRoleId.value = role.id;
   selectedRoleName.value = role.name;

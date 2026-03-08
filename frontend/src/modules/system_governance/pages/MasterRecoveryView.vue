@@ -1,3 +1,4 @@
+<!-- frontend/src/modules/system_governance/pages/MasterRecoveryView.vue -->
 <script setup lang="ts">
 import { onMounted, ref, reactive } from 'vue';
 import { superAdminService } from '../services/super-admin.service';

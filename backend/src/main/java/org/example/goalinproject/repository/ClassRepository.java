@@ -19,10 +19,9 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
     @Query("SELECT c FROM ClassEntity c " +
             "WHERE c.serviceId = :packageId " +
             "AND c.status = 'OPEN' " +
-            "AND c.createdAt BETWEEN :fromDate AND :toDate")
+            "AND (c.registrationDeadline IS NULL OR c.registrationDeadline > :now)")
     List<ClassEntity> findClassesByPackage(@Param("packageId") Long packageId,
-                                           @Param("fromDate") LocalDateTime fromDate,
-                                           @Param("toDate") LocalDateTime toDate);
+                                           @Param("now") LocalDateTime now);
 
     // 2. Tìm lớp public sắp diễn ra (Logic đơn giản)
     Page<ClassEntity> findByStatus(ClassStatus status, Pageable pageable);
@@ -37,6 +36,7 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
             @Param("status") ClassStatus status,
             @Param("now") LocalDateTime now
     );
+
 
     // 3. Tìm theo serviceId (Logic đơn giản)
     List<ClassEntity> findByServiceIdAndStatus(Long serviceId, ClassStatus status);
@@ -94,4 +94,9 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
     // Thêm method này vào Interface ClassRepository
     @Query("SELECT c FROM ClassEntity c WHERE c.status = 'OPEN' AND c.registrationDeadline < :now")
     List<ClassEntity> findExpiredOpenClasses(@Param("now") LocalDateTime now);
+
+    @Query("SELECT (c.targetStudentCount - " +
+            "(SELECT COUNT(p) FROM ClassParticipation p WHERE p.classId = c.id AND p.status = 'REGISTERED')) " +
+            "FROM ClassEntity c WHERE c.id = :classId")
+    Integer getRemainingSlots(@Param("classId") Long classId);
 }
