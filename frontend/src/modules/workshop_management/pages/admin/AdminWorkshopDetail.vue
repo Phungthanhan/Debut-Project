@@ -2,12 +2,11 @@
 import { ref, reactive, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Save, UploadCloud, Users, Calendar, Link as IconLink, Download, ArrowLeft, Ban, Lock, Clock, Video, Wand2 } from 'lucide-vue-next'; // 🛠️ Thêm Wand2 icon
+import { Save, UploadCloud, Users, Calendar, Link as IconLink, Download, ArrowLeft, Ban, Lock, Clock, Video, Wand2, Headset } from 'lucide-vue-next';
 import axios from 'axios';
-
-// 👇 IMPORT STORE
 import { useWorkshopStore, type WorkshopRules } from '@/modules/workshop_management/stores/workshop.store';
 import { storeToRefs } from 'pinia';
+import { UserService, type UserShortInfo } from "@/modules/user/services/user.service";
 
 const route = useRoute();
 const router = useRouter();
@@ -15,6 +14,8 @@ const workshopId = Number(route.params.id);
 
 const store = useWorkshopStore();
 const { currentWorkshop: workshop, loading } = storeToRefs(store);
+
+const operators = ref<UserShortInfo[]>([]);
 
 // 🛠️ HÀM TÍNH TOÁN LOGIC LOCAL TIME ĐỂ LƯU
 const calculateEndString = (startStr: string, durationHours: number) => {
@@ -31,7 +32,9 @@ const infoForm = reactive({
     startDate: '', // Chuỗi YYYY-MM-DDTHH:mm:ss
     duration: 2,
     price: 0,
-    meetingUrl: ''
+    meetingUrl: '',
+    googleEventId: '', // 🛠️ Hứng ID của Google Calendar
+    operatorId: null as number | null // 🛠️ Hứng ID trợ giảng
 });
 
 const rulesForm = reactive<WorkshopRules>({
@@ -55,7 +58,8 @@ const isInstructorConfirmed = computed(() => {
     return !!workshop.value.confirmedBy || !!workshop.value.workshopProposal?.confirmedBy;
 });
 
-const canPublish = computed(() => !!infoForm.startDate && infoForm.duration > 0 && infoForm.price !== null && isInstructorConfirmed.value);
+// 🛠️ Điều kiện Mở Đăng Ký giờ bắt buộc phải có Trợ giảng
+const canPublish = computed(() => !!infoForm.startDate && infoForm.duration > 0 && infoForm.price !== null && !!infoForm.operatorId && isInstructorConfirmed.value);
 
 const handleDateChange = (val: any) => {
     infoForm.startDate = val || '';
@@ -88,6 +92,16 @@ const disabledPastTime = (selectedDate: Date) => {
     };
 };
 
+// --- LOGIC LẤY DANH SÁCH TRỢ GIẢNG ---
+const loadOperators = async () => {
+    try {
+        const res = await UserService.getByRole('OFFICE_STAFF') as any;
+        operators.value = (res.result && Array.isArray(res.result.content)) ? res.result.content : (res.result || []);
+    } catch (e) {
+        console.error("Không tải được danh sách Trợ giảng");
+    }
+};
+
 // --- LOGIC TẠO GOOGLE MEET ---
 const handleConnectGoogle = async () => {
     isConnecting.value = true;
@@ -97,23 +111,19 @@ const handleConnectGoogle = async () => {
             ElMessage.success("Đã kết nối Google Calendar thành công!");
             isConnecting.value = false;
             window.removeEventListener("message", receiveMessage);
-            await generateRealMeetLink(); // Tự động tạo link sau khi kết nối xong
+            await generateRealMeetLink();
         }
     };
     window.addEventListener("message", receiveMessage);
 
     try {
-        // 🛠️ FIX CÁCH GỌI API: Tự lấy token và gắn vào Header
         const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
         const BACKEND_URL = "http://localhost:8080/api/v1";
 
         const res = await axios.get(`${BACKEND_URL}/google/connect`, {
-            headers: {
-                Authorization: `Bearer ${token}`
-            }
+            headers: { Authorization: `Bearer ${token}` }
         });
 
-        // Tùy cấu trúc ApiResponse của bạn, thường là res.data.result
         const authUrl = res.data?.result || res.data;
 
         if (authUrl) {
@@ -132,20 +142,21 @@ const handleConnectGoogle = async () => {
 const generateRealMeetLink = async () => {
     isGeneratingMeet.value = true;
     try {
-        // 🛠️ FIX CÁCH GỌI API: Tự lấy token và gắn vào Header
         const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
         const BACKEND_URL = "http://localhost:8080/api/v1";
 
-        const res = await axios.post(`${BACKEND_URL}/integrations/generate-meet`, {}, {
-            headers: {
-                Authorization: `Bearer ${token}`
-            }
+        // Gửi tên lớp lên để Google Calendar tạo tiêu đề sự kiện
+        const payload = { title: workshop.value?.title || 'Workshop Goalin' };
+
+        const res = await axios.post(`${BACKEND_URL}/integrations/generate-meet`, payload, {
+            headers: { Authorization: `Bearer ${token}` }
         });
 
-        const meetLink = res.data?.result || res.data;
+        // 🛠️ Hứng kiểu Object mới từ API
+        if (res.data.code === 1000 && res.data.result) {
+            infoForm.meetingUrl = res.data.result.link;
+            infoForm.googleEventId = res.data.result.googleEventId; // Nhớ check tên biến trong DTO trả về
 
-        if (meetLink) {
-            infoForm.meetingUrl = meetLink; // Gán link vào ô input của Workshop
             ElMessage.success("Đã tạo phòng Google Meet thành công!");
         } else {
             ElMessage.error(res.data?.message || "Không lấy được link.");
@@ -162,7 +173,6 @@ const generateRealMeetLink = async () => {
     }
 };
 
-
 // --- ACTIONS ---
 const fetchDetail = async () => {
     if (!workshopId || isNaN(workshopId)) return ElMessage.error("Đường dẫn không hợp lệ");
@@ -172,6 +182,10 @@ const fetchDetail = async () => {
         infoForm.startDate = (workshop.value.startDate && workshop.value.startDate.split('.')[0]) || '';
         infoForm.price = workshop.value.price || 0;
         infoForm.meetingUrl = workshop.value.meetingUrl || '';
+
+        // 🛠️ Load dữ liệu Trợ giảng từ Backend
+        infoForm.operatorId = workshop.value.operatorId || null;
+        infoForm.googleEventId = workshop.value.googleEventId || '';
 
         if (workshop.value.startDate && workshop.value.endDate) {
             const s = new Date(workshop.value.startDate.replace('T', ' ')).getTime();
@@ -202,7 +216,9 @@ const saveInfo = async () => {
         startDate: infoForm.startDate,
         endDate: endStr,
         price: infoForm.price,
-        meetingUrl: infoForm.meetingUrl
+        meetingUrl: infoForm.meetingUrl,
+        operatorId: infoForm.operatorId, // 🛠️ Truyền lên Backend
+        googleEventId: infoForm.googleEventId // 🛠️ Truyền lên Backend
     });
     if (success) {
         ElMessage.success("Lưu cấu hình thời gian và giá thành công!");
@@ -220,6 +236,7 @@ const saveRules = async () => {
 
 const handlePublish = async () => {
     if (!isInstructorConfirmed.value) return ElMessage.warning("Giảng viên chưa xác nhận lịch dạy, không thể mở đăng ký!");
+    if (!infoForm.operatorId) return ElMessage.warning("Bạn chưa gán Trợ giảng cho Workshop này!");
     if (!canPublish.value) return ElMessage.warning("Vui lòng đảm bảo thông tin Lớp học đầy đủ trước khi Mở đăng ký!");
 
     try {
@@ -256,7 +273,10 @@ const handleExport = () => {
     store.exportRegistrations(workshopId);
 };
 
-onMounted(fetchDetail);
+onMounted(() => {
+    fetchDetail();
+    loadOperators(); // 🛠️ Tải danh sách trợ giảng
+});
 </script>
 
 <template>
@@ -306,7 +326,7 @@ onMounted(fetchDetail);
                     'flex items-center gap-2 px-6 py-2 rounded text-white font-bold shadow-lg transition',
                     canPublish ? 'bg-green-600 hover:bg-green-700 shadow-green-200 cursor-pointer' : 'bg-gray-400 cursor-not-allowed shadow-none opacity-70'
                 ]"
-                    :title="!isInstructorConfirmed ? 'Giảng viên chưa xác nhận lịch, không thể mở đăng ký' : (!infoForm.startDate ? 'Vui lòng xếp lịch trước' : '')">
+                    :title="!isInstructorConfirmed ? 'Giảng viên chưa xác nhận lịch' : (!infoForm.operatorId ? 'Vui lòng gán trợ giảng trước' : '')">
                     <UploadCloud class="w-4 h-4" /> MỞ ĐĂNG KÝ
                 </button>
             </div>
@@ -317,14 +337,15 @@ onMounted(fetchDetail);
             <Lock class="w-5 h-5" />
             <span class="font-medium">
                 Workshop đang ở trạng thái <b>{{ workshop.status?.toUpperCase() }}</b>. Thông tin đã bị khóa và không
-                thể chỉnh sửa.
+                thể chỉnh
+                sửa.
             </span>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" v-if="workshop">
             <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 relative overflow-hidden">
                 <h3 class="font-bold text-lg mb-4 flex items-center gap-2 text-blue-600">
-                    <Calendar class="w-5 h-5" /> Thông Tin Lịch Học & Học Phí
+                    <Calendar class="w-5 h-5" /> Thông Tin Lịch Học & Trợ Giảng
                 </h3>
 
                 <div class="space-y-5">
@@ -344,12 +365,33 @@ onMounted(fetchDetail);
                         </div>
                     </div>
 
-                    <div v-if="infoForm.startDate"
-                        class="bg-blue-50 p-3 rounded-lg border border-blue-100 flex items-center gap-3 text-sm text-blue-800">
-                        <Clock class="w-4 h-4" />
-                        <div>
-                            <span class="font-bold">Kết thúc dự kiến:</span>
-                            {{ calculatedEndTimeDisplay }}
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="block text-sm font-medium text-gray-700">Trợ giảng (Quản lý Kỹ thuật)
+                                *</label>
+                            <el-tag v-if="workshop.operatorStatus === 'ACCEPTED'" type="success" size="small"
+                                effect="light">Đã
+                                nhận</el-tag>
+                            <el-tag
+                                v-else-if="workshop.operatorStatus === 'REJECTED' || workshop.operatorStatus === 'DECLINED'"
+                                type="danger" size="small" effect="light">Từ chối</el-tag>
+                            <el-tag v-else-if="workshop.operatorStatus === 'PENDING'" type="warning" size="small"
+                                effect="light">Đang chờ</el-tag>
+                        </div>
+                        <el-select v-model="infoForm.operatorId" placeholder="Chọn nhân viên hỗ trợ" class="!w-full"
+                            size="large" clearable filterable :disabled="!isEditable">
+                            <template #prefix>
+                                <Headset class="w-4 h-4 text-gray-400" />
+                            </template>
+                            <el-option v-for="op in operators" :key="op.id" :label="op.fullName || op.email"
+                                :value="op.id">
+                                <span style="float: left">{{ op.fullName || op.email }}</span>
+                                <span style="float: right; color: #8492a6; font-size: 13px">{{ op.email }}</span>
+                            </el-option>
+                        </el-select>
+                        <div v-if="workshop.operatorStatus === 'REJECTED' || workshop.operatorStatus === 'DECLINED'"
+                            class="text-xs text-red-500 mt-1 font-medium animate-pulse">
+                            ⚠️ Trợ giảng cũ đã từ chối. Vui lòng chọn người mới và lưu lại!
                         </div>
                     </div>
 
@@ -380,8 +422,8 @@ onMounted(fetchDetail);
                     </div>
 
                     <button v-if="isEditable" @click="saveInfo"
-                        class="mt-2 w-full py-2 bg-blue-50 text-blue-600 font-bold rounded hover:bg-blue-100 transition flex justify-center gap-2">
-                        <Save class="w-4 h-4" /> Lưu Cấu Hình Lịch & Giá
+                        class="mt-2 w-full py-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 shadow-md shadow-blue-200 transition flex justify-center gap-2">
+                        <Save class="w-4 h-4" /> LƯU THÔNG TIN & MỜI TRỢ GIẢNG
                     </button>
                 </div>
             </div>
@@ -433,3 +475,7 @@ onMounted(fetchDetail);
         </div>
     </div>
 </template>
+
+<style scoped>
+/* Không cần thay đổi gì thêm ở style */
+</style>

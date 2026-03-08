@@ -19,7 +19,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class WorkshopController {
     private final WorkshopService service;
-    private final SecurityUtils securityUtils;
 
     // Gửi yêu cầu mở Workshop mới
     @PostMapping("/request")
@@ -73,5 +72,16 @@ public class WorkshopController {
         return ApiResponse.<String>builder()
                 .result("Đã xác nhận lịch dạy thành công!")
                 .build();
+    }
+    @PostMapping("/{id}/operator/accept")
+    public ApiResponse<Void> acceptOperatorRole(@PathVariable Long id) {
+        service.handleOperatorDecision(id, true);
+        return ApiResponse.<Void>builder().message("Bạn đã CHẤP NHẬN hỗ trợ Workshop này.").build();
+    }
+
+    @PostMapping("/{id}/operator/decline")
+    public ApiResponse<Void> declineOperatorRole(@PathVariable Long id) {
+        service.handleOperatorDecision(id, false);
+        return ApiResponse.<Void>builder().message("Bạn đã TỪ CHỐI hỗ trợ Workshop.").build();
     }
 }

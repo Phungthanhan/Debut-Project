@@ -41,6 +41,9 @@ export interface WorkshopClass {
   workshopRules?: WorkshopRules; // JSON Rules
   workshopProposal?: WorkshopProposal;
   confirmedBy?: string;
+  operatorId?: number;
+  operatorStatus?: string;
+  googleEventId?: string;
 }
 
 // 3. Rules (Quy tắc vận hành)
@@ -70,10 +73,12 @@ export interface ContentUpdateRequest {
 }
 
 export interface ClassInfoUpdateRequest {
-  startDate?: string; // ISO String (Bypass Timezone: YYYY-MM-DDTHH:mm:ss)
-  endDate?: string; // 🛠️ Bổ sung thêm cho Admin
+  startDate?: string; 
+  endDate?: string;
   price?: number;
-  meetingUrl?: string; // 🛠️ Bổ sung thêm cho Admin
+  meetingUrl?: string; 
+  operatorId?: number | null;
+  googleEventId?: string;
 }
 
 // ==========================================
@@ -188,6 +193,15 @@ class WorkshopService {
   // Lấy danh sách Feedback Forms đang active
   async getActiveFeedbackForms(): Promise<any> {
     return request.get("/admin/feedback-forms");
+  }
+// Trợ giảng chấp nhận Workshop
+  async acceptOperator(id: number): Promise<any> {
+    return request.post(`/workshops/${id}/operator/accept`);
+  }
+
+  // Trợ giảng từ chối Workshop
+  async declineOperator(id: number): Promise<any> {
+    return request.post(`/workshops/${id}/operator/decline`);
   }
 
   // Upload Ảnh

@@ -83,6 +83,9 @@ public class ClassSchedule {
     @Column(name = "is_custom_meeting_link")
     private Boolean isCustomMeetingLink = false;
 
+    @Column(name = "zalo_group_link")
+    private String zaloGroupLink;
+
     // --- AUDIT ---
     @CreatedDate
     @Column(name = "created_at", updatable = false)

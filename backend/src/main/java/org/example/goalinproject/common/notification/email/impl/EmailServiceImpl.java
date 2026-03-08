@@ -310,4 +310,100 @@ public class EmailServiceImpl implements EmailService {
             sendEmail(to.trim(), "🚨 SECURITY BREACH WARNING", message);
         }
     }
+    @Override
+    @Async
+    public void sendCoachingRoleNotification(String toEmail, String name, String role, String classTitle) {
+        String subject = "🎉 Thông báo lớp Coaching mới: " + classTitle;
+        String roleDisplay = role.equals("STUDENT") ? "Học viên" : "Giảng viên";
+
+        String htmlContent = String.format("""
+                <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
+                    <h2 style="color: #409EFF; border-bottom: 1px solid #eee; padding-bottom: 10px;">📅 Thông báo lớp Coaching</h2>
+                    <p>Xin chào <b>%s</b>,</p>
+                    <p>Bạn vừa được thêm vào lớp Coaching 1:1 với vai trò <strong>%s</strong>.</p>
+                
+                    <div style="background-color: #f0f9eb; color: #67c23a; padding: 15px; border-radius: 6px; border: 1px solid #c2e7b0; margin: 15px 0;">
+                        <p style="margin: 5px 0;">📚 <strong>Lớp học:</strong> %s</p>
+                    </div>
+                
+                    <p>Vui lòng đăng nhập vào hệ thống để xem chi tiết lịch học và nội dung chuẩn bị nhé!</p>
+                
+                    <div style="text-align: center; margin-top: 20px;">
+                        <a href="%s/coaching" target="_blank" style="background-color: #409EFF; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+                            Truy cập Lớp học
+                        </a>
+                    </div>
+                
+                    <p style="font-size: 12px; color: #999; margin-top: 30px;">Goalin Admin Team.</p>
+                </div>
+                """, name != null ? name : toEmail, roleDisplay, classTitle, frontendUrl);
+
+        sendEmail(toEmail, subject, htmlContent);
+    }
+
+    // ==========================================
+    // 🔥 EMAIL MỜI TRỢ GIẢNG (OPERATOR) VÀO LỚP
+    // ==========================================
+    @Override
+    @Async
+    public void sendCoachingOperatorInvite(String toEmail, String operatorName, String classTitle, Long sessionId) {
+        String subject = "🎧 Yêu cầu hỗ trợ (Record) lớp Coaching: " + classTitle;
+
+        String confirmLink = frontendUrl + "/operator/coaching-confirm?sessionId=" + sessionId;
+
+        String htmlContent = String.format("""
+                <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
+                    <h2 style="color: #E6A23C; border-bottom: 1px solid #eee; padding-bottom: 10px;">🎧 Lời mời Trợ giảng / Hỗ trợ kỹ thuật</h2>
+                    <p>Xin chào <b>%s</b>,</p>
+                    <p>Bạn vừa được chỉ định làm Trợ giảng (quản lý Record & Kỹ thuật) cho lớp Coaching:</p>
+                
+                    <div style="background-color: #fdf6ec; color: #e6a23c; padding: 15px; border-radius: 6px; border: 1px solid #faecd8; margin: 15px 0; font-size: 16px; font-weight: bold; text-align: center;">
+                        %s
+                    </div>
+                
+                    <p>Vui lòng kiểm tra lịch làm việc của bạn và bấm nút bên dưới để <strong>Xác nhận</strong> hoặc <strong>Từ chối</strong> nhận lớp này.</p>
+                
+                    <div style="text-align: center; margin-top: 25px;">
+                        <a href="%s" target="_blank" style="background-color: #67C23A; color: white; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; font-size: 16px;">
+                            Kiểm tra & Xác nhận ngay
+                        </a>
+                    </div>
+                
+                    <p style="font-size: 12px; color: #999; margin-top: 30px;">Goalin Admin Team.</p>
+                </div>
+                """, operatorName != null ? operatorName : toEmail, classTitle, confirmLink);
+
+        sendEmail(toEmail, subject, htmlContent);
+    }
+    @Override
+    @Async
+    public void sendWorkshopOperatorInvite(String toEmail, String operatorName, String classTitle, Long classId) {
+        String subject = "🎧 Yêu cầu hỗ trợ (Record) lớp Workshop: " + classTitle;
+
+        String confirmLink = frontendUrl + "/workshop-operator-confirm?classId=" + classId;
+
+        String htmlContent = String.format("""
+                <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
+                    <h2 style="color: #8A2BE2; border-bottom: 1px solid #eee; padding-bottom: 10px;">🎧 Lời mời Trợ giảng Workshop</h2>
+                    <p>Xin chào <b>%s</b>,</p>
+                    <p>Bạn vừa được chỉ định làm Trợ giảng (quản lý Record & Kỹ thuật) cho lớp Workshop đại trà:</p>
+                
+                    <div style="background-color: #f3e8ff; color: #8A2BE2; padding: 15px; border-radius: 6px; border: 1px solid #e9d5ff; margin: 15px 0; font-size: 16px; font-weight: bold; text-align: center;">
+                        %s
+                    </div>
+                
+                    <p>Vui lòng kiểm tra lịch làm việc của bạn và bấm nút bên dưới để <strong>Xác nhận</strong> hoặc <strong>Từ chối</strong> nhận lớp này.</p>
+                
+                    <div style="text-align: center; margin-top: 25px;">
+                        <a href="%s" target="_blank" style="background-color: #67C23A; color: white; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; font-size: 16px;">
+                            Kiểm tra & Xác nhận ngay
+                        </a>
+                    </div>
+                
+                    <p style="font-size: 12px; color: #999; margin-top: 30px;">Goalin Admin Team.</p>
+                </div>
+                """, operatorName != null ? operatorName : toEmail, classTitle, confirmLink);
+
+        sendEmail(toEmail, subject, htmlContent);
+    }
 }

@@ -35,6 +35,16 @@ const workshopRoutes: RouteRecordRaw[] = [
       role: "OFFICE_ADMIN",
     },
   },
+  {
+    path: "/workshop-operator-confirm",
+    name: "WorkshopOperatorConfirm",
+    component: () => import("./pages/instructor/WorkshopOperatorConfirm.vue"),
+    meta: {
+      title: "Xác nhận hỗ trợ Workshop",
+      requiresAuth: true,
+      role: "OFFICE_STAFF",
+    },
+  },
 ];
 
 export default workshopRoutes;

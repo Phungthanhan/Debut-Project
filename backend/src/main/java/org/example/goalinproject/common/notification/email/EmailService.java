@@ -14,4 +14,7 @@ public interface EmailService {
     void sendWaitlistInvitation(String toEmail, String studentName, String classTitle, LocalDateTime expireTime, Long classId);
     // Thêm vào EmailService.java
     void sendCriticalAlert(String message);
+    void sendCoachingOperatorInvite(String toEmail, String operatorName, String classTitle, Long sessionId);
+    void sendCoachingRoleNotification(String toEmail, String name, String role, String classTitle);
+    void sendWorkshopOperatorInvite(String toEmail, String operatorName, String classTitle, Long classId);
 }

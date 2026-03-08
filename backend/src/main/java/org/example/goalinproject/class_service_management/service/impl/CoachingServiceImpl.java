@@ -7,7 +7,10 @@ import org.example.goalinproject.class_service_management.dto.request.CoachingSc
 import org.example.goalinproject.class_service_management.dto.response.CoachingResponse;
 import org.example.goalinproject.class_service_management.dto.response.PageResponse;
 import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
+import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.class_service_management.service.CoachingService;
+import org.example.goalinproject.common.gg_meet.GoogleMeetService;
+import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.enrollment.enums.TransactionType;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.interaction_feedback.enums.RefundType;
@@ -41,6 +44,8 @@ public class CoachingServiceImpl implements CoachingService {
     private final StudentProfileRepository studentProfileRepo;
     private final RefundRequestRepository refundRepo;
     private final CoachingSlotRepository coachingSlotRepo;
+    private final EmailService emailService;
+    private final GoogleMeetService googleMeetService;
 
     private User getCurrentUser() {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -82,10 +87,20 @@ public class CoachingServiceImpl implements CoachingService {
         Double maxPrice = null;
         if (priceRange != null) {
             switch (priceRange) {
-                case "free": minPrice = 0.0; maxPrice = 0.0; break;
-                case "under_500k": maxPrice = 500000.0; break;
-                case "500k_2m": minPrice = 500000.0; maxPrice = 2000000.0; break;
-                case "over_2m": minPrice = 2000000.0; break;
+                case "free":
+                    minPrice = 0.0;
+                    maxPrice = 0.0;
+                    break;
+                case "under_500k":
+                    maxPrice = 500000.0;
+                    break;
+                case "500k_2m":
+                    minPrice = 500000.0;
+                    maxPrice = 2000000.0;
+                    break;
+                case "over_2m":
+                    minPrice = 2000000.0;
+                    break;
             }
         }
 
@@ -131,31 +146,67 @@ public class CoachingServiceImpl implements CoachingService {
             instructorIdToSave = currentUser.getId();
         }
 
+        if (req.getOperatorId() != null) {
+            User op = userRepo.findById(req.getOperatorId())
+                    .orElseThrow(() -> new RuntimeException("Không tìm thấy người phụ trách"));
+
+            // Kiểm tra role hệ thống
+            boolean isValidOp = op.getRoles().stream().anyMatch(Role::getIsSystemRole);
+            if (!isValidOp) {
+                throw new RuntimeException("Người được chọn không hợp lệ để làm Trợ giảng!");
+            }
+        }
+
+        // 1. Khởi tạo thông tin Lớp học
         CoachingSession session = CoachingSession.builder()
                 .title(req.getTitle())
                 .description(req.getDescription())
                 .studentId(req.getStudentId())
                 .instructorId(instructorIdToSave)
+                .operatorId(req.getOperatorId())
+                .operatorStatus(req.getOperatorId() != null ? EOperatorStatus.PENDING : null)
+                .createdBy(currentUser.getId())
                 .status(ECoachingStatus.DRAFT)
-                .isPaid(false) // Mặc định chưa thanh toán
+                .isPaid(false)
                 .createdAt(LocalDateTime.now())
                 .build();
-        return convertToResponse(coachingRepo.save(session));
+
+        // 2. LƯU XUỐNG DB TRƯỚC (Để lấy được ID của Session)
+        CoachingSession savedSession = coachingRepo.save(session);
+
+        try {
+            userRepo.findById(req.getStudentId()).ifPresent(student ->
+                    emailService.sendCoachingRoleNotification(student.getEmail(), student.getFullName(), "STUDENT", req.getTitle())
+            );
+
+            userRepo.findById(instructorIdToSave).ifPresent(instructor ->
+                    emailService.sendCoachingRoleNotification(instructor.getEmail(), instructor.getFullName(), "INSTRUCTOR", req.getTitle())
+            );
+
+            // Gửi mail mời Trợ giảng (Nếu có chọn)
+            if (req.getOperatorId() != null) {
+                userRepo.findById(req.getOperatorId()).ifPresent(operator ->
+                        emailService.sendCoachingOperatorInvite(operator.getEmail(), operator.getFullName(), req.getTitle(), savedSession.getId())
+                );
+            }
+        } catch (Exception e) {
+            log.error("Lỗi khi gửi mail thông báo lớp Coaching: {}", req.getTitle(), e);
+        }
+
+        // 4. TRẢ VỀ KẾT QUẢ (Lệnh return luôn phải nằm cuối cùng)
+        return convertToResponse(savedSession);
     }
 
     @Override
     @Transactional
     public void cancelSession(Long id, String reason) {
-        // ⚠️ QUAN TRỌNG: Phải lấy Entity để sửa, không dùng getSessionDetail (trả về DTO)
         CoachingSession session = getSessionEntity(id);
         User currentUser = getCurrentUser();
 
-        // 1. Check quyền
         if (!isAdmin(currentUser) && !session.getInstructorId().equals(currentUser.getId())) {
             throw new RuntimeException("Bạn không có quyền hủy lớp này");
         }
 
-        // 2. Logic nghiệp vụ 30 phút và Refund
         if (Boolean.TRUE.equals(session.getIsPaid())) {
             if (session.getStartTime() != null) {
                 LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
@@ -186,8 +237,6 @@ public class CoachingServiceImpl implements CoachingService {
                 refundRepo.save(refund);
             }
         }
-
-        // 3. Thực hiện hủy
         session.setStatus(ECoachingStatus.CANCELED);
         session.setCancelReason(reason);
         coachingRepo.save(session);
@@ -207,6 +256,23 @@ public class CoachingServiceImpl implements CoachingService {
         session.setStudentId(req.getStudentId());
         session.setInstructorId(req.getInstructorId());
 
+        Long newOperatorId = req.getOperatorId();
+        if (newOperatorId != null && !newOperatorId.equals(session.getOperatorId())) {
+
+            // 🛠️ VALIDATE OPERATOR KHI CẬP NHẬT
+            User op = userRepo.findById(newOperatorId)
+                    .orElseThrow(() -> new RuntimeException("Không tìm thấy Trợ giảng"));
+            if (op.getRoles().stream().noneMatch(Role::getIsSystemRole)) {
+                throw new RuntimeException("Người được chọn không có quyền làm Trợ giảng!");
+            }
+
+            session.setOperatorId(newOperatorId);
+            session.setOperatorStatus(EOperatorStatus.PENDING);
+            // Gửi mail mời trợ giảng mới...
+        } else if (newOperatorId == null) {
+            session.setOperatorId(null);
+            session.setOperatorStatus(null);
+        }
         return convertToResponse(coachingRepo.save(session));
     }
 
@@ -219,17 +285,31 @@ public class CoachingServiceImpl implements CoachingService {
     @Transactional
     public CoachingResponse scheduleSession(Long id, CoachingScheduleRequest request) {
         CoachingSession session = getSessionEntity(id);
-
-        // 2. Cập nhật thông tin
         session.setStartTime(request.getStartTime());
         session.setEndTime(request.getEndTime());
         session.setMeetingLink(request.getMeetingLink());
+
+        if (request.getGoogleEventId() != null) {
+            session.setGoogleEventId(request.getGoogleEventId());
+            if (EOperatorStatus.ACCEPTED.equals(session.getOperatorStatus()) && session.getOperatorId() != null) {
+                userRepo.findById(session.getOperatorId()).ifPresent(operator -> {
+                    try {
+                        User admin = userRepo.findById(session.getCreatedBy()).orElse(null);
+                        Long googleAdminId = (admin != null) ? admin.getId() : getCurrentUser().getId();
+
+                        googleMeetService.addAttendeeToEvent(googleAdminId, request.getGoogleEventId(), operator.getEmail());
+                        log.info("✅ Đã tự động add Trợ giảng {} vào Calendar lúc xếp lịch.", operator.getEmail());
+                    } catch (Exception e) {
+                        log.error("❌ Lỗi khi add Operator vào Calendar lúc Xếp lịch: ", e);
+                    }
+                });
+            }
+        }
         if (request.getCost() != null) {
             session.setCost(request.getCost());
         }
         session.setStatus(ECoachingStatus.SCHEDULED);
 
-        // 3. Xử lý Slots
         coachingSlotRepo.deleteBySessionId(id);
         if (request.getSlots() != null && !request.getSlots().isEmpty()) {
             List<CoachingSlot> newSlots = request.getSlots().stream().map(slotReq ->
@@ -245,11 +325,14 @@ public class CoachingServiceImpl implements CoachingService {
             coachingSlotRepo.saveAll(newSlots);
         }
 
-        // 4. Xử lý Payment Transaction
         PaymentTransaction transaction = paymentRepo.findByClassIdAndStudentId(session.getId(), session.getStudentId())
                 .orElse(null);
 
         if (transaction == null) {
+
+            User studentUser = userRepo.findById(session.getStudentId())
+                    .orElseThrow(() -> new RuntimeException("User không tồn tại!"));
+
             StudentProfiles studentProfile = studentProfileRepo.findByUserId(session.getStudentId())
                     .orElseGet(() -> {
                         User user = userRepo.findById(session.getStudentId())
@@ -268,6 +351,7 @@ public class CoachingServiceImpl implements CoachingService {
                     .transactionType(TransactionType.COACHING_1_1)
                     .status(TransactionStatus.PENDING)
                     .createdAt(LocalDateTime.now())
+                    .userId(studentUser.getId())
                     .build();
         }
 
@@ -304,6 +388,7 @@ public class CoachingServiceImpl implements CoachingService {
     }
 
     private CoachingResponse convertToResponse(CoachingSession session) {
+        List<CoachingSlot> sessionSlots = coachingSlotRepo.findBySessionId(session.getId());
         return CoachingResponse.builder()
                 .id(session.getId())
                 .title(session.getTitle())
@@ -316,7 +401,48 @@ public class CoachingServiceImpl implements CoachingService {
                 .endTime(session.getEndTime())
                 .meetingLink(session.getMeetingLink())
                 .isPaid(session.getIsPaid())
+                .operatorId(session.getOperatorId())
+                .operatorStatus(session.getOperatorStatus())
+                .googleEventId(session.getGoogleEventId())
                 .createdAt(session.getCreatedAt())
+                .slots(sessionSlots)
+                .createdBy(session.getCreatedBy())
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public void handleOperatorDecision(Long sessionId, boolean isAccepted) {
+        CoachingSession session = getSessionEntity(sessionId);
+
+        User admin = userRepo.findById(session.getCreatedBy()).orElse(null);
+
+        if (isAccepted) {
+            session.setOperatorStatus(EOperatorStatus.ACCEPTED);
+
+            if (session.getGoogleEventId() != null && session.getOperatorId() != null) {
+                userRepo.findById(session.getOperatorId()).ifPresent(operator -> {
+                    try {
+                        if (admin != null) {
+                            googleMeetService.addAttendeeToEvent(admin.getId(), session.getGoogleEventId(), operator.getEmail());
+                        } else {
+                            log.error("Không tìm thấy Admin tạo lớp để ủy quyền Calendar.");
+                        }
+                    } catch (Exception e) {
+                        log.error("Không thể add operator vào Calendar: ", e);
+                    }
+                });
+            }
+        } else {
+            session.setOperatorStatus(EOperatorStatus.REJECTED);
+            if (admin != null) {
+                emailService.sendEmail(
+                        admin.getEmail(),
+                        "❌ Trợ giảng từ chối lớp: " + session.getTitle(),
+                        "Nhân viên hỗ trợ đã từ chối nhận lớp Coaching này. Vui lòng vào hệ thống để gán một Trợ giảng khác."
+                );
+            }
+        }
+        coachingRepo.save(session);
     }
 }

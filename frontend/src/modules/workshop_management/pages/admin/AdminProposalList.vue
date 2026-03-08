@@ -86,6 +86,11 @@ const handleReject = async () => {
     }
 };
 
+// 🛠️ XỬ LÝ ẢNH LỖI (Tránh hiện icon vỡ nếu giảng viên nhập sai link)
+const handleImageError = (e: Event) => {
+    (e.target as HTMLImageElement).src = 'https://placehold.co/600x400?text=Loi+Link+Anh';
+};
+
 // 🛠️ HÀM TÍNH TOÁN GIỜ KẾT THÚC (BYPASS TIMEZONE)
 const getDisplayEndDate = (proposal: any) => {
     if (!proposal.startDate) return null;
@@ -263,7 +268,7 @@ onActivated(() => { fetchData(); });
                     </div>
                 </div>
 
-                <div v-if="selectedProposal.feedbackFormId || selectedProposal.feedbackForm"
+                <div v-if="selectedProposal.feedbackFormId || selectedProposal.feedbackFormName"
                     class="bg-indigo-50 p-3 rounded-lg border border-indigo-100 flex items-center gap-2 text-indigo-700">
                     <Info class="w-5 h-5" />
                     <span class="font-bold text-sm">Form đánh giá được chọn:</span>
@@ -302,7 +307,7 @@ onActivated(() => { fetchData(); });
                         <div
                             class="w-full aspect-video bg-gray-100 rounded-lg overflow-hidden border flex items-center justify-center">
                             <img v-if="selectedProposal.thumbnailUrl" :src="selectedProposal.thumbnailUrl"
-                                class="w-full h-full object-cover" alt="Thumbnail" />
+                                class="w-full h-full object-cover" alt="Thumbnail" @error="handleImageError" />
                             <span v-else class="text-gray-400 text-sm">Chưa có ảnh</span>
                         </div>
                     </div>

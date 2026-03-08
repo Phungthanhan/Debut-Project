@@ -25,6 +25,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
     List<UserResponse> findAllById(Long id);
 
+    @Query(value = "SELECT DISTINCT u.* FROM users u " +
+            "JOIN user_roles ur ON u.id = ur.user_id " +
+            "JOIN roles r ON ur.role_id = r.id " +
+            "WHERE r.is_system_role = true", nativeQuery = true)
+    List<User> findAvailableOperators();
+
+    @Query(value = "SELECT u.* FROM users u " +
+            "JOIN user_roles ur ON u.id = ur.user_id " +
+            "JOIN roles r ON ur.role_id = r.id " +
+            "WHERE r.name = :roleName", nativeQuery = true)
+    List<User> findByRoles_NameNative(@Param("roleName") String roleName);
+
     // Tìm ID của user có email chứa keyword
     @Query("SELECT u.id FROM User u WHERE LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%'))")
     List<Long> findUserIdsByEmailContaining(@Param("keyword") String keyword);

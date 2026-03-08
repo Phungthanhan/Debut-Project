@@ -94,6 +94,9 @@ public class ClassEntity {
     @Convert(converter = WorkshopRulesConverter.class)
     private WorkshopRules workshopRules;
 
+    @Column(name = "create_by")
+    private Long createBy;
+
     @Column(name = "operator_id")
     private Long operatorId;
 
@@ -103,6 +106,9 @@ public class ClassEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "operator_status")
     private EOperatorStatus operatorStatus;
+
+    @Column(name = "google_event_id")
+    private String googleEventId;
 
     // 🔥 THÊM ĐOẠN NÀY VÀO 👇
     // Đây là câu lệnh SQL con (Sub-query) để đếm số học viên trong bảng class_participations

@@ -1,5 +1,6 @@
 package org.example.goalinproject.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.goalinproject.user.enums.StudentStatus;
@@ -32,9 +33,8 @@ public class StudentProfiles {
     @Column(name = "status")
     private StudentStatus status;
 
-    // --- [MỚI] BỔ SUNG THEO SQL ---
     @Column(name = "latest_disc_type")
-    private String latestDiscType; // VD: "D", "DI"
+    private String latestDiscType;
 
     @Column(name = "latest_disc_date")
     private LocalDateTime latestDiscDate;
@@ -43,8 +43,7 @@ public class StudentProfiles {
     private LocalDate dateOfBirth; // [MỚI]
 
     @Column(name = "school_name")
-    private String schoolName;     // [MỚI]
-    // ------------------------------
+    private String schoolName;
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -54,5 +53,6 @@ public class StudentProfiles {
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
+    @JsonIgnore
     private User user;
 }

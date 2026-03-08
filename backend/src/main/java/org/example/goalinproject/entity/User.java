@@ -1,5 +1,6 @@
 package org.example.goalinproject.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.goalinproject.user.enums.UserStatus;
@@ -20,13 +21,13 @@ import java.util.Set;
 public class User {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY) // Khớp với BIGSERIAL
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(name = "password_hash", nullable = false) // Map cột 'password_hash' vào biến 'password'
+    @Column(name = "password_hash", nullable = false)
     private String password;
 
     @Enumerated(EnumType.STRING)
@@ -67,9 +68,13 @@ public class User {
 
     // Helper method để lấy Tên hiển thị (vì bảng users không có full_name)
     public String getFullName() {
-        if (studentProfile != null) return studentProfile.getFullName();
-        if (instructorProfile != null) return instructorProfile.getFullName();
-        return this.email; // Fallback
+        if (studentProfile != null && studentProfile.getFullName() != null)
+            return studentProfile.getFullName();
+        if (instructorProfile != null && instructorProfile.getFullName() != null)
+            return instructorProfile.getFullName();
+
+        // Nếu là Staff/Admin (không có profile), trả về Email hoặc một cái tên mặc định
+        return this.email != null ? this.email.split("@")[0] : "Unknown User";
     }
 
     // Helper method để lấy Avatar

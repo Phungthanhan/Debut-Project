@@ -20,6 +20,7 @@ public class CoachingScheduleRequest {
     private List<SlotRequest> slots;
     private Double cost;
     private Boolean isPaid;
+    private String googleEventId;
 
     @Data
     public static class SlotRequest {

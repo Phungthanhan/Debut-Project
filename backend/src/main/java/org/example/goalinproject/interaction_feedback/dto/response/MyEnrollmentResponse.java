@@ -12,15 +12,13 @@ public class MyEnrollmentResponse {
     private Long id;              // ID của enrollment
     private String status;        // Trạng thái đăng ký
     private LocalDateTime enrolledAt;
-
-    // Chỉ lấy những thông tin Class cần thiết
     private Long classId;
     private String classTitle;
     private String classThumbnail;
     private BigDecimal classPrice;
     private LocalDateTime startDate;
     private LocalDateTime endDate;
-
-    // Thông tin Instructor (nếu cần)
     private String instructorName;
+    private String zaloGroupLink;
+    private String meetingUrl;
 }

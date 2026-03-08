@@ -11,6 +11,7 @@ import {
   User,
   GraduationCap,
   Banknote,
+  Headset, // 🛠️ 1. IMPORT THÊM ICON TAI NGHE CHO TRỢ GIẢNG
 } from "lucide-vue-next";
 import type { UserShortInfo } from "@/modules/user/services/user.service";
 
@@ -107,11 +108,11 @@ interface ColumnActions {
 export const useCoachingColumns = (
   students: UserShortInfo[],
   instructors: UserShortInfo[],
+  operators: UserShortInfo[],
   actions: ColumnActions,
   isAdmin: boolean,
 ) => {
   const columns = [
-    // ... (Giữ nguyên các cột Title, Info, Payment, Time như cũ) ...
     {
       key: "title",
       label: "Chủ đề Session",
@@ -133,19 +134,21 @@ export const useCoachingColumns = (
           ),
         ]),
     },
+    // 🛠️ 2. SỬA LẠI CỘT INFO (NGƯỜI THAM GIA)
     {
       key: "info",
       label: "Người tham gia",
       minWidth: "240px",
-      render: (_: any, row: any) =>
-        h("div", { class: "flex flex-col gap-1.5" }, [
+      render: (_: any, row: any) => {
+        // Tạo mảng chứa thông tin Học viên và Giảng viên mặc định
+        const participants = [
           h("div", { class: "flex items-center gap-2 text-xs" }, [
             h(
               "div",
-              { class: "bg-blue-100 p-1 rounded-full text-blue-600" },
+              { class: "bg-blue-100 p-1 rounded-full text-blue-600 shrink-0" },
               h(User, { size: 12 }),
             ),
-            h("span", { class: "text-gray-500 w-6" }, "HV:"),
+            h("span", { class: "text-gray-500 w-6 shrink-0" }, "HV:"),
             h(
               "span",
               { class: "font-medium text-gray-700 truncate max-w-[150px]" },
@@ -155,18 +158,69 @@ export const useCoachingColumns = (
           h("div", { class: "flex items-center gap-2 text-xs" }, [
             h(
               "div",
-              { class: "bg-indigo-100 p-1 rounded-full text-indigo-600" },
+              {
+                class:
+                  "bg-indigo-100 p-1 rounded-full text-indigo-600 shrink-0",
+              },
               h(GraduationCap, { size: 12 }),
             ),
-            h("span", { class: "text-gray-500 w-6" }, "GV:"),
+            h("span", { class: "text-gray-500 w-6 shrink-0" }, "GV:"),
             h(
               "span",
               { class: "font-medium text-gray-700 truncate max-w-[150px]" },
               getUserDisplay(row.instructorId, instructors),
             ),
           ]),
-        ]),
+        ];
+
+        // Nếu có Trợ giảng (operatorId) thì push thêm 1 dòng nữa vào mảng
+        if (row.operatorId) {
+          let statusColor = "text-orange-500 bg-orange-50 border-orange-200";
+          let statusText = "Đang chờ";
+
+          if (row.operatorStatus === "ACCEPTED") {
+            statusColor = "text-emerald-600 bg-emerald-50 border-emerald-200";
+            statusText = "Đã nhận";
+          } else if (row.operatorStatus === "DECLINED") {
+            statusColor = "text-red-600 bg-red-50 border-red-200";
+            statusText = "Từ chối";
+          }
+
+          participants.push(
+            h("div", { class: "flex items-center gap-2 text-xs mt-1" }, [
+              h(
+                "div",
+                {
+                  class:
+                    "bg-orange-100 p-1 rounded-full text-orange-600 shrink-0",
+                },
+                h(Headset, { size: 12 }),
+              ),
+              h(
+                "span",
+                { class: "text-gray-500 w-6 shrink-0 font-semibold" },
+                "TG:",
+              ),
+              h(
+                "span",
+                { class: "font-medium text-orange-700 truncate max-w-[120px]" },
+                getUserDisplay(row.operatorId, operators),
+              ),
+              h(
+                "span",
+                {
+                  class: `text-[10px] px-1.5 py-0.5 rounded border font-bold ${statusColor}`,
+                },
+                statusText,
+              ),
+            ]),
+          );
+        }
+
+        return h("div", { class: "flex flex-col gap-1.5" }, participants);
+      },
     },
+
     {
       key: "payment",
       label: "Chi phí",
@@ -260,8 +314,6 @@ export const useCoachingColumns = (
         );
       },
     },
-
-    // 👇 6. LOGIC NÚT BẤM (QUAN TRỌNG NHẤT)
     {
       key: "actions",
       label: "Thao tác",
@@ -271,9 +323,23 @@ export const useCoachingColumns = (
       render: (_: any, row: CoachingSession) => {
         const btns = [];
         const status = row.status!;
-
-        // --- NHÓM 1: XEM CHI TIẾT ---
-        // Luôn hiện cho Admin, hoặc hiện khi đã chốt lịch/hoàn thành
+        if (
+          isAdmin &&
+          (row.operatorId == null || row.operatorStatus === "DECLINED") &&
+          ![CoachingStatus.COMPLETED, CoachingStatus.CANCELED].includes(status)
+        ) {
+          btns.push(
+            createIconBtn(
+              row.operatorId == null
+                ? "Cần gán Trợ giảng"
+                : "Trợ giảng đã từ chối, cần đổi!",
+              Headset, 
+              "danger", 
+              () => actions.onEdit(row), 
+              "!text-red-500 hover:!bg-red-50 ring-1 ring-red-300 animate-pulse",
+            ),
+          );
+        }
         if (
           [
             CoachingStatus.CONFIRMED,
@@ -294,9 +360,6 @@ export const useCoachingColumns = (
           );
         }
 
-        // --- NHÓM 2: CHỈNH SỬA & XẾP LỊCH ---
-        // Chỉ hiện khi chưa hoàn thành/hủy
-        // DRAFT, SCHEDULED, ACTIVE, IN_PROGRESS, CONFIRMED đều được sửa (Admin quyền năng)
         if (
           ![CoachingStatus.COMPLETED, CoachingStatus.CANCELED].includes(status)
         ) {
@@ -311,11 +374,7 @@ export const useCoachingColumns = (
           );
         }
 
-        // Nút Xếp lịch: Chỉ hiện khi DRAFT hoặc SCHEDULED (chưa duyệt)
-        // Hoặc nếu muốn Admin đổi lịch khi đang chạy thì thêm ACTIVE vào đây
-        if (
-          [CoachingStatus.DRAFT, CoachingStatus.SCHEDULED].includes(status)
-        ) {
+        if ([CoachingStatus.DRAFT, CoachingStatus.SCHEDULED].includes(status)) {
           btns.push(
             createIconBtn(
               "Xếp lịch",
@@ -327,8 +386,6 @@ export const useCoachingColumns = (
           );
         }
 
-        // --- NHÓM 3: DUYỆT (CONFIRM) ---
-        // QUAN TRỌNG: Chỉ hiện khi trạng thái là SCHEDULED (Đã xếp lịch xong chờ duyệt)
         if (status === CoachingStatus.SCHEDULED) {
           btns.push(
             createIconBtn(
@@ -341,8 +398,6 @@ export const useCoachingColumns = (
           );
         }
 
-        // --- NHÓM 4: HOÀN THÀNH (COMPLETE) ---
-        // Chỉ hiện khi lớp Đang chạy (Confirmed/Active/InProgress)
         if (
           [
             CoachingStatus.CONFIRMED,
@@ -361,9 +416,6 @@ export const useCoachingColumns = (
           );
         }
 
-        // --- NHÓM 5: XÓA (DELETE) ---
-        // Logic chuẩn: Chỉ xóa bản ghi khỏi DB khi nó là NHÁP (DRAFT).
-        // Các trạng thái khác phải dùng HỦY (CANCEL).
         if (status === CoachingStatus.DRAFT) {
           btns.push(
             createIconBtn(
@@ -376,8 +428,6 @@ export const useCoachingColumns = (
           );
         }
 
-        // --- NHÓM 6: HỦY (CANCEL) ---
-        // Hủy lớp khi đã lên lịch hoặc đang chạy
         if (
           [
             CoachingStatus.SCHEDULED,
@@ -406,21 +456,53 @@ export const useCoachingColumns = (
     },
   ];
 
-  // Nếu là Admin, hiện thêm cột "Người tạo" để biết lớp của ai
   if (isAdmin) {
     columns.splice(2, 0, {
       key: "createdBy",
       label: "Người tạo",
-      width: "120px",
-      render: (_: any, row: CoachingSession) =>
-        h(
+      width: "140px",
+      render: (_: any, row: CoachingSession) => {
+        const creatorIdOrEmail = (row as any).createdBy;
+        let displayName = "System";
+
+        if (creatorIdOrEmail) {
+          const id = Number(creatorIdOrEmail);
+          if (!isNaN(id)) {
+            const allUsers = [...students, ...instructors, ...operators];
+            const foundUser = allUsers.find((u) => u.id === id);
+
+            if (foundUser) {
+              const name =
+                foundUser.fullName ||
+                (foundUser.email ? foundUser.email.split("@")[0] : "");
+              displayName = name ? String(name) : `ID: ${id}`;
+            } else {
+              displayName = `ID: ${id}`;
+            }
+          } else if (typeof creatorIdOrEmail === "string") {
+            const allUsers = [...students, ...instructors, ...operators];
+            const foundUser = allUsers.find(
+              (u) => u.email === creatorIdOrEmail,
+            );
+
+            if (foundUser && foundUser.fullName) {
+              displayName = foundUser.fullName;
+            } else {
+              displayName = creatorIdOrEmail.split("@")[0] || "Unknown";
+            }
+          }
+        }
+
+        return h(
           "div",
           {
             class:
-              "text-[11px] text-gray-400 text-center bg-gray-50 rounded py-1",
+              "text-[11.5px] font-medium text-slate-600 text-center bg-slate-100 border border-slate-200 rounded-md py-1 px-2 truncate cursor-help",
+            title: `Tài khoản: ${creatorIdOrEmail}`,
           },
-          (row as any).createdBy?.split("@")[0] || "System",
-        ),
+          displayName,
+        );
+      },
     } as any);
   }
   return columns;

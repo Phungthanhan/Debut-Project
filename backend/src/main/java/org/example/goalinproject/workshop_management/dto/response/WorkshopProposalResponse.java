@@ -24,9 +24,7 @@ public class WorkshopProposalResponse {
     private Long feedbackFormId;
     private String feedbackFormName;
     private String rejectionReason;
-
     private LocalDateTime startDate;
-
     private LocalDateTime endDate;
     private String meetingUrl;
     private Double duration;

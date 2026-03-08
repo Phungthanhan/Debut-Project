@@ -32,4 +32,5 @@ public interface WorkshopService {
     WorkshopProposal submitProposal(Long id);
     WorkshopResponse getWorkshopDetailDTO(Long id);
     void instructorConfirmSchedule(Long proposalId);
+    void handleOperatorDecision(Long classId, boolean isAccepted);
 }

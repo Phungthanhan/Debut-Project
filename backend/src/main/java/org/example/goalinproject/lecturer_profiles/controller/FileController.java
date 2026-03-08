@@ -48,15 +48,12 @@ public class FileController {
             return ResponseEntity.badRequest().body(Map.of("message", "Không được upload file JSON!"));
         }
 
-        // ✅ LƯU FILE VÀO ĐÚNG ĐƯỜNG DẪN CỨNG
         Path uploadPath = Paths.get(uploadDir);
         if (!Files.exists(uploadPath)) {
             Files.createDirectories(uploadPath);
         }
 
-        // Tạo tên file
         String originalName = file.getOriginalFilename();
-        // Lấy đuôi file an toàn hơn
         String extension = "";
         if (originalName != null && originalName.contains(".")) {
             extension = originalName.substring(originalName.lastIndexOf("."));

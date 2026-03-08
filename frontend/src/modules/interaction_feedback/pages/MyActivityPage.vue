@@ -45,25 +45,49 @@
 
                                     <td class="p-4 align-top">
                                         <div class="flex gap-4">
-                                            <div class="w-16 h-16 bg-gray-200 rounded-lg flex-shrink-0 overflow-hidden">
+                                            <div class="w-20 h-20 bg-gray-200 rounded-lg flex-shrink-0 overflow-hidden shadow-sm border border-gray-100">
                                                 <img :src="item.classThumbnail || 'https://placehold.co/100'"
                                                     class="w-full h-full object-cover" alt="Course">
                                             </div>
-                                            <div>
-                                                <div class="font-bold text-gray-800 text-base line-clamp-2"
+                                            <div class="flex-1">
+                                                <div class="font-bold text-gray-800 text-base line-clamp-2 leading-tight"
                                                     :title="item.classTitle">
                                                     {{ item.classTitle || 'Đang cập nhật tên...' }}
                                                 </div>
-                                                <div class="flex items-center gap-2 mt-1">
-                                                    <span
-                                                        class="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded border">ID:
-                                                        #{{ item.id }}</span>
-                                                    <span class="text-xs text-blue-600 font-medium"
-                                                        v-if="item.classPrice">
+                                                
+                                                <div class="text-[13px] text-gray-500 mt-1.5 space-y-0.5">
+                                                    <div v-if="item.instructorName || item.instructorEmail">
+                                                        👨‍🏫 Giảng viên: <span class="font-medium text-gray-700">{{ item.instructorName || item.instructorEmail }}</span>
+                                                    </div>
+                                                    <div v-if="item.startTime">
+                                                        🕒 Bắt đầu: <span class="font-medium text-blue-600">{{ formatDate(item.startTime) }}</span>
+                                                    </div>
+                                                </div>
+
+                                                <div class="flex items-center gap-2 mt-2">
+                                                    <span class="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-mono">ID: #{{ item.id }}</span>
+                                                    <span class="text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded font-bold" v-if="item.classPrice && item.classPrice > 0">
                                                         {{ formatCurrency(item.classPrice) }}
                                                     </span>
-                                                    <span v-else class="text-xs text-green-600 font-medium">Miễn
-                                                        phí</span>
+                                                    <span v-else class="text-xs text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">Miễn phí</span>
+                                                </div>
+
+                                                <div class="flex flex-wrap items-center gap-2 mt-3" v-if="['REGISTERED', 'COMPLETED'].includes(item.status?.toUpperCase())">
+                                                    <a v-if="item.zaloGroupLink || item.zaloGroupLink" 
+                                                       :href="item.zaloGroupLink || item.zaloGroupLink" 
+                                                       target="_blank" 
+                                                       class="text-[12px] bg-blue-500 text-white hover:bg-blue-600 px-3 py-1.5 rounded-md font-medium transition flex items-center gap-1.5 shadow-sm">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                                                        Nhóm Zalo
+                                                    </a>
+                                                    
+                                                    <a v-if="item.meetingUrl || item.meetLink" 
+                                                       :href="item.meetingUrl || item.meetLink" 
+                                                       target="_blank" 
+                                                       class="text-[12px] bg-emerald-500 text-white hover:bg-emerald-600 px-3 py-1.5 rounded-md font-medium transition flex items-center gap-1.5 shadow-sm">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                                                        Vào Học Meet
+                                                    </a>
                                                 </div>
                                             </div>
                                         </div>
@@ -76,7 +100,7 @@
                                     <td class="p-4 align-middle text-center">
                                         <div class="flex flex-col items-center gap-2">
                                             <span
-                                                class="px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide inline-block shadow-sm"
+                                                class="px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide inline-block shadow-sm border"
                                                 :class="getStatusColor(item.status)">
                                                 {{ translateStatus(item.status) }}
                                             </span>
@@ -86,14 +110,13 @@
                                                 title="Điểm đánh giá của bạn">
 
                                                 <StarRating :model-value="item.rating" :readonly="true" :size="14" />
-                                                <span class="ml-1 text-xs font-bold text-yellow-700">{{ item.rating
-                                                }}</span>
+                                                <span class="ml-1 text-xs font-bold text-yellow-700">{{ item.rating }}</span>
                                             </div>
                                         </div>
                                     </td>
 
                                     <td class="p-4 align-middle text-right">
-                                        <div class="flex justify-end gap-2">
+                                        <div class="flex justify-end gap-2 flex-wrap">
                                             <button v-if="item.status?.toUpperCase() === 'COMPLETED'"
                                                 @click="handleOpenRating({ id: item.classId, title: item.classTitle })"
                                                 class="flex items-center gap-1 bg-yellow-400 text-yellow-900 px-3 py-1.5 rounded-lg hover:bg-yellow-500 text-xs font-bold shadow-sm transition transform hover:scale-105">
@@ -121,8 +144,8 @@
                 </div>
 
                 <div v-if="activeTab === 'transaction'" class="animate-fade-in">
-                    <div v-if="myTransactions.length === 0" class="text-center py-10 text-gray-500">Chưa có giao dịch
-                        nào.
+                    <div v-if="myTransactions.length === 0" class="text-center py-10 text-gray-500">
+                        Chưa có giao dịch nào.
                     </div>
                     <div v-else class="overflow-x-auto rounded-lg border border-gray-200">
                         <table class="w-full text-left border-collapse">
@@ -139,13 +162,12 @@
                             <tbody class="divide-y divide-gray-100">
                                 <tr v-for="tx in myTransactions" :key="tx.id" class="hover:bg-gray-50">
                                     <td class="p-4 font-mono text-blue-600 font-bold">#{{ tx.id }}</td>
-                                    <td class="p-4 text-sm text-gray-800 font-medium">{{ tx.classEntity?.title ||
-                                        tx.description || 'Thanh toán khóa học' }}</td>
+                                    <td class="p-4 text-sm text-gray-800 font-medium">{{ tx.classEntity?.title || tx.description || 'Thanh toán khóa học' }}</td>
                                     <td class="p-4 font-bold text-gray-900">{{ formatCurrency(tx.amount) }}</td>
                                     <td class="p-4 text-sm text-gray-500">{{ formatDate(tx.createdAt) }}</td>
                                     <td class="p-4">
-                                        <span class="px-2 py-1 rounded text-xs font-bold"
-                                            :class="tx.status === 'SUCCESS' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'">
+                                        <span class="px-2 py-1 rounded text-xs font-bold border"
+                                            :class="tx.status === 'SUCCESS' ? 'bg-green-100 text-green-700 border-green-200' : 'bg-red-100 text-red-700 border-red-200'">
                                             {{ tx.status }}
                                         </span>
                                     </td>
@@ -172,18 +194,15 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
                         <div class="md:col-span-1">
                             <div class="bg-blue-50 p-6 rounded-xl border border-blue-100 sticky top-4">
-                                <h3 class="font-bold text-lg mb-4 text-blue-800 flex items-center gap-2">📩 Gửi Khiếu
-                                    Nại</h3>
+                                <h3 class="font-bold text-lg mb-4 text-blue-800 flex items-center gap-2">📩 Gửi Khiếu Nại</h3>
                                 <div class="space-y-4">
                                     <div>
-                                        <label class="text-xs font-bold text-blue-400 uppercase mb-1 block">Tiêu
-                                            đề</label>
+                                        <label class="text-xs font-bold text-blue-400 uppercase mb-1 block">Tiêu đề</label>
                                         <input v-model="fbForm.title" type="text" placeholder="Ví dụ: Lỗi thanh toán..."
                                             class="border p-3 rounded-lg w-full focus:ring-2 focus:ring-blue-400 outline-none bg-white shadow-sm" />
                                     </div>
                                     <div>
-                                        <label class="text-xs font-bold text-blue-400 uppercase mb-1 block">Nội
-                                            dung</label>
+                                        <label class="text-xs font-bold text-blue-400 uppercase mb-1 block">Nội dung</label>
                                         <textarea v-model="fbForm.description" rows="4" placeholder="Mô tả chi tiết..."
                                             class="border p-3 rounded-lg w-full focus:ring-2 focus:ring-blue-400 outline-none bg-white shadow-sm"></textarea>
                                     </div>
@@ -196,8 +215,7 @@
                         </div>
 
                         <div class="md:col-span-2">
-                            <h3 class="font-bold text-gray-800 mb-4 text-lg border-l-4 border-blue-500 pl-3">Lịch Sử
-                                Khiếu Nại</h3>
+                            <h3 class="font-bold text-gray-800 mb-4 text-lg border-l-4 border-blue-500 pl-3">Lịch Sử Khiếu Nại</h3>
                             <div v-if="myFeedbacks.length === 0"
                                 class="text-center text-gray-400 py-10 border-2 border-dashed rounded-lg bg-gray-50">
                                 Bạn chưa gửi khiếu nại nào.
@@ -216,8 +234,7 @@
                                                     {{ fb.status }}
                                                 </span>
                                                 <span class="text-gray-400">•</span>
-                                                <span class="text-gray-500">{{ formatDate(fb.created_at || fb.createdAt)
-                                                }}</span>
+                                                <span class="text-gray-500">{{ formatDate(fb.created_at || fb.createdAt) }}</span>
                                             </div>
                                             <p class="text-gray-600 mt-3 line-clamp-2 text-sm">{{ fb.description }}</p>
                                         </div>
@@ -274,8 +291,7 @@
                     </div>
                     <div>
                         <label class="text-xs font-bold text-gray-400 uppercase tracking-wider">Nội dung</label>
-                        <div
-                            class="bg-gray-50 p-4 rounded-xl border border-gray-100 mt-2 text-gray-700 leading-relaxed">
+                        <div class="bg-gray-50 p-4 rounded-xl border border-gray-100 mt-2 text-gray-700 leading-relaxed">
                             {{ selectedFeedback.description }}
                         </div>
                     </div>
@@ -284,8 +300,7 @@
                             :class="getFeedbackStatusClass(selectedFeedback.status)">
                             {{ selectedFeedback.status }}
                         </span>
-                        <span class="text-gray-400 text-sm">{{ formatDate(selectedFeedback.created_at ||
-                            selectedFeedback.createdAt) }}</span>
+                        <span class="text-gray-400 text-sm">{{ formatDate(selectedFeedback.created_at || selectedFeedback.createdAt) }}</span>
                     </div>
                 </div>
             </div>
@@ -295,11 +310,8 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch, shallowRef, defineAsyncComponent } from 'vue';
-// 👇 IMPORT STORE
 import { useInteractionStore } from "@/modules/interaction_feedback/stores/interaction.store";
 import { storeToRefs } from "pinia";
-
-// Import Component StarRating
 import StarRating from '@/shared/components/base/StarRating.vue';
 
 const RatingModal = defineAsyncComponent(() =>
@@ -440,7 +452,6 @@ onMounted(loadData);
         opacity: 0;
         transform: translateY(10px);
     }
-
     to {
         opacity: 1;
         transform: translateY(0);
