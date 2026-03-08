@@ -41,13 +41,11 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     // --- HELPER METHODS ---
     private LocalDateTime convertToUTC(LocalDateTime localTime) {
-        if (localTime == null) return null;
-        return localTime.atZone(ZoneId.of("Asia/Ho_Chi_Minh")).withZoneSameInstant(ZoneId.of("UTC")).toLocalDateTime();
+        return localTime; // 🔥 Trả thẳng, không trừ 7 tiếng nữa
     }
 
     private LocalDateTime convertFromUTC(LocalDateTime utcTime) {
-        if (utcTime == null) return null;
-        return utcTime.atZone(ZoneId.of("UTC")).withZoneSameInstant(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDateTime();
+        return utcTime;   // 🔥 Trả thẳng, không cộng 7 tiếng nữa
     }
 
     private String formatTime(LocalDateTime dt) {
@@ -138,7 +136,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         ClassSchedule schedule = ClassSchedule.builder()
                 .classId(classId) // 🔥 FIX: Set classId (Long)
                 .title(request.getTitle())
-                .roomUrl(request.getRoomUrl())
+                .meetingUrl(request.getMeetingUrl())
                 .startTime(convertToUTC(request.getStartTime()))
                 .endTime(convertToUTC(request.getEndTime()))
                 .isCompleted(false)
@@ -172,7 +170,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         schedule.setTitle(request.getTitle());
         schedule.setStartTime(convertToUTC(request.getStartTime()));
         schedule.setEndTime(convertToUTC(request.getEndTime()));
-        schedule.setRoomUrl(request.getRoomUrl());
+        schedule.setMeetingUrl(request.getMeetingUrl());
 
         return scheduleRepository.save(schedule);
     }
@@ -200,7 +198,7 @@ public class ScheduleServiceImpl implements ScheduleService {
                         .title("Buổi " + (createdCount + 1))
                         .startTime(convertToUTC(start))
                         .endTime(convertToUTC(end))
-                        .roomUrl(request.getRoomUrl())
+                        .meetingUrl(request.getMeetingUrl())
                         .isCompleted(false)
                         .isCancelled(false)
                         .build();
@@ -227,7 +225,7 @@ public class ScheduleServiceImpl implements ScheduleService {
                 .title(s.getTitle())
                 .startTime(convertFromUTC(s.getStartTime()))
                 .endTime(convertFromUTC(s.getEndTime()))
-                .roomUrl(s.getRoomUrl())
+                .meetingUrl(s.getMeetingUrl())
                 .classId(s.getClassId()) // 🔥 Dùng classId trực tiếp
                 .classTitle(classTitle)  // Map thủ công
                 .classStatus(classStatus)
@@ -262,7 +260,7 @@ public class ScheduleServiceImpl implements ScheduleService {
                     .title(s.getTitle())
                     .startTime(convertFromUTC(s.getStartTime()))
                     .endTime(convertFromUTC(s.getEndTime()))
-                    .roomUrl(s.getRoomUrl())
+                    .meetingUrl(s.getMeetingUrl())
                     .classId(s.getClassId())
                     .classTitle(classTitle)
                     .classStatus(classStatus)

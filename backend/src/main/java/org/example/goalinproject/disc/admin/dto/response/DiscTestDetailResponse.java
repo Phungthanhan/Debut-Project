@@ -26,5 +26,9 @@ public class DiscTestDetailResponse {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
-    private List<DiscQuestionResponse> questions; // <--- Chứa danh sách câu hỏi
+    // --- CÁC TRƯỜNG THÊM MỚI ---
+    private Boolean hasHollandTest;
+    private Long linkedSurveyId;
+
+    private List<DiscQuestionResponse> questions;
 }

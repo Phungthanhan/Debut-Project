@@ -68,6 +68,12 @@ public class ClassEntity {
     @Column(name = "confirmed_by")
     private Long confirmedBy;
 
+    @Column(name = "schedule_pattern")
+    private String schedulePattern; // VD: "Tối Thứ 2 (20:00)"
+
+    @Column(name = "ai_matching_group_id")
+    private String aiMatchingGroupId;
+
     // --- OPTIMISTIC LOCKING ---
     @Version
     private Long version;
@@ -89,7 +95,7 @@ public class ClassEntity {
     private WorkshopRules workshopRules;
 
     @Column(name = "create_by")
-    private String createBy;
+    private Long createBy;
 
     @Column(name = "operator_id")
     private Long operatorId;

@@ -62,5 +62,10 @@ export const EnrollmentAPI = {
 
   getClassDetail(classId: number) {
     return request.get<ApiResponse<ClassDetail>>(`/classes/${classId}`);
+  },
+  verifyPayment: async (queryParams: any) => {
+    return await request.get('/enrollment/vnpay-return', {
+      params: queryParams
+    });
   }
 };

@@ -47,10 +47,10 @@ public class RecordFetcherJob {
                 ClassEntity clazz = classRepo.findById(schedule.getClassId()).orElse(null);
                 if (clazz == null || clazz.getGoogleEventId() == null || clazz.getCreateBy() == null) continue;
 
-                Long adminId = userRepo.findByEmail(clazz.getCreateBy()).map(User::getId).orElse(null);
+                // 🛠️ ĐÃ SỬA: createBy bây giờ chính là ID (Long), nên gán trực tiếp luôn!
+                Long adminId = clazz.getCreateBy();
 
                 if (adminId != null) {
-                    // 🛠️ WORKSHOP VẪN DÙNG LOGIC CŨ LẤY 1 LINK
                     String recordUrl = googleMeetService.getRecordingUrlFromEvent(adminId, clazz.getGoogleEventId());
                     if (recordUrl != null && !recordUrl.isEmpty()) {
                         schedule.setRecordingUrl(recordUrl);
@@ -77,32 +77,33 @@ public class RecordFetcherJob {
                 CoachingSession session = coachingSessionRepo.findById(slot.getSessionId()).orElse(null);
                 if (session == null || session.getGoogleEventId() == null || session.getCreatedBy() == null) continue;
 
-                Long adminId = userRepo.findByEmail(session.getCreatedBy()).map(User::getId).orElse(null);
+                // 🛠️ SỬA TẠI ĐÂY:
+                // Vì session.getCreatedBy() bây giờ đã là Long (ID),
+                // bạn gán thẳng nó cho adminId luôn, không cần findByEmail nữa!
+                Long adminId = session.getCreatedBy();
 
-                if (adminId != null) {
-                    // 1. 🛠️ Lấy TẤT CẢ video từ Google Meet của Event Coaching này
-                    List<String> allGoogleUrls = googleMeetService.getAllRecordingUrlsFromEvent(adminId, session.getGoogleEventId());
+                // 1. Lấy TẤT CẢ video từ Google Meet của Event Coaching này
+                List<String> allGoogleUrls = googleMeetService.getAllRecordingUrlsFromEvent(adminId, session.getGoogleEventId());
 
-                    if (allGoogleUrls != null && !allGoogleUrls.isEmpty()) {
+                if (allGoogleUrls != null && !allGoogleUrls.isEmpty()) {
 
-                        // 2. Lấy danh sách các Video ĐÃ ĐƯỢC LƯU ở các buổi học (Slot) trước đó
-                        List<String> usedUrls = coachingSlotRepo.findBySessionIdAndRecordingUrlIsNotNull(session.getId())
-                                .stream()
-                                .map(CoachingSlot::getRecordingUrl)
-                                .toList(); // Dùng .collect(Collectors.toList()) nếu dùng Java bản cũ
+                    // 2. Lấy danh sách các Video ĐÃ ĐƯỢC LƯU
+                    List<String> usedUrls = coachingSlotRepo.findBySessionIdAndRecordingUrlIsNotNull(session.getId())
+                            .stream()
+                            .map(CoachingSlot::getRecordingUrl)
+                            .toList();
 
-                        // 3. Lọc ra cái Video MỚI TINH (Chưa từng có trong Database)
-                        String newRecordUrl = allGoogleUrls.stream()
-                                .filter(url -> !usedUrls.contains(url))
-                                .findFirst()
-                                .orElse(null);
+                    // 3. Lọc ra cái Video MỚI TINH
+                    String newRecordUrl = allGoogleUrls.stream()
+                            .filter(url -> !usedUrls.contains(url))
+                            .findFirst()
+                            .orElse(null);
 
-                        // 4. Lưu cái video mới đó vào Slot hiện tại
-                        if (newRecordUrl != null) {
-                            slot.setRecordingUrl(newRecordUrl);
-                            coachingSlotRepo.save(slot);
-                            log.info("✅ [COACHING] Đã lưu link Record mới nhất cho Slot ID: " + slot.getId());
-                        }
+                    // 4. Lưu cái video mới đó vào Slot hiện tại
+                    if (newRecordUrl != null) {
+                        slot.setRecordingUrl(newRecordUrl);
+                        coachingSlotRepo.save(slot);
+                        log.info("✅ [COACHING] Đã lưu link Record mới nhất cho Slot ID: " + slot.getId());
                     }
                 }
             } catch (Exception e) {

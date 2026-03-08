@@ -21,6 +21,9 @@ public class RefundRequest {
     @Column(name = "transaction_id")
     private Long transactionId;
 
+    @Column(name = "payment_transaction_id")
+    private Long paymentTransactionId;
+
     @Column(name = "requester_user_id")
     private Long requesterUserId;
 
@@ -45,7 +48,9 @@ public class RefundRequest {
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
-        status = RefundStatus.UNDER_REVIEW;
+        if (status == null) {
+            status = RefundStatus.UNDER_REVIEW;
+        }
     }
 
     public enum RefundStatus {SUBMITTED, UNDER_REVIEW, AWAITING_DECISION, DECIDED, CANCELLED}

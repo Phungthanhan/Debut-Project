@@ -1,3 +1,4 @@
+// frontend/src/modules/system_governance/models/referral.model.ts
 export interface ReferralCampaign {
   id: number;
   name: string;

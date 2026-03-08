@@ -10,8 +10,11 @@ public interface EmailService {
     void sendNewAdminPassword(String toEmail, String rawPassword);
     void sendClassPendingAlert(String toEmail, String operatorName, String classTitle, String reason);
     void sendClassStatusUpdate(String toEmail, String studentName, String classTitle, String status, String message);
-    void sendSubstituteInvite(String toEmail, String instructorName, String classTitle, Double bonusRate, LocalDateTime startTime);
-    void sendCoachingRoleNotification(String toEmail, String name, String role, String classTitle);
+    void sendSubstituteInvite(String toEmail, String instructorName, String classTitle, LocalDateTime startTime);
+    void sendWaitlistInvitation(String toEmail, String studentName, String classTitle, LocalDateTime expireTime, Long classId);
+    // Thêm vào EmailService.java
+    void sendCriticalAlert(String message);
     void sendCoachingOperatorInvite(String toEmail, String operatorName, String classTitle, Long sessionId);
+    void sendCoachingRoleNotification(String toEmail, String name, String role, String classTitle);
     void sendWorkshopOperatorInvite(String toEmail, String operatorName, String classTitle, Long classId);
 }

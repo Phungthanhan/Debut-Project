@@ -142,14 +142,45 @@ public class CommunityServiceImpl implements CommunityService {
                     .orElse(ClassEntity.builder()
                             .title("Lớp học không tồn tại/đã xóa")
                             .price(BigDecimal.ZERO)
-                            .build()); // Fallback object để tránh NullPointerException
+                            .build());
 
             ClassSchedule schedule = classScheduleRepository.findFirstSession(classId).orElse(null);
             LocalDateTime startDate = (schedule != null) ? schedule.getStartTime() : null;
             LocalDateTime endDate = (schedule != null) ? schedule.getEndTime() : null;
 
+            // 🛠️ LẤY TÊN GIẢNG VIÊN TỪ DATABASE
             String instructorName = "Chưa cập nhật";
-            // Logic lấy tên giảng viên (nếu cần thiết có thể fetch thêm)
+            // Giả sử ClassEntity có trường createBy (lưu ID của người tạo/giảng viên)
+            if (clazz.getCreateBy() != null) {
+                // Tìm User dựa trên ID người tạo
+                userRepository.findById(clazz.getCreateBy()).ifPresent(user -> {
+                    // Ưu tiên lấy tên từ Profile Giảng viên (nếu có), nếu không lấy Email
+                    if (user.getInstructorProfile() != null && user.getInstructorProfile().getFullName() != null) {
+                        // Cần khai báo instructorName là mảng 1 phần tử hoặc AtomicReference nếu dùng trong lambda,
+                        // nhưng cách đơn giản nhất là return ngay trong map hoặc tách hàm.
+                        // Để dễ hiểu, ta làm thế này:
+                    }
+                });
+            }
+
+            // Cách viết gọn và an toàn nhất để gán biến trong Lambda:
+            String finalInstructorName = "Chưa cập nhật";
+            if (clazz.getCreateBy() != null) {
+                User instructorUser = userRepository.findById(clazz.getCreateBy()).orElse(null);
+                if (instructorUser != null) {
+                    if (instructorUser.getInstructorProfile() != null && instructorUser.getInstructorProfile().getFullName() != null) {
+                        finalInstructorName = instructorUser.getInstructorProfile().getFullName();
+                    } else if (instructorUser.getFullName() != null) {
+                        finalInstructorName = instructorUser.getFullName(); // Dùng hàm getFullName() bạn đã viết trong User.java
+                    } else {
+                        finalInstructorName = instructorUser.getEmail(); // Fallback cuối cùng
+                    }
+                }
+            }
+
+            // 🛠️ LẤY LINK TỪ SCHEDULE
+            String meetingLink = (schedule != null) ? schedule.getMeetingUrl() : null;
+            String zaloLink = (schedule != null) ? schedule.getZaloGroupLink() : null;
 
             return MyEnrollmentResponse.builder()
                     .id(p.getId())
@@ -161,7 +192,10 @@ public class CommunityServiceImpl implements CommunityService {
                     .classPrice(clazz.getPrice())
                     .startDate(startDate)
                     .endDate(endDate)
-                    .instructorName(instructorName)
+                    // 🛠️ GÁN TÊN GIẢNG VIÊN VÀ LINK VÀO ĐÂY
+                    .instructorName(finalInstructorName)
+                    .meetingUrl(meetingLink)
+                    .zaloGroupLink(zaloLink)
                     .build();
         }).toList();
     }

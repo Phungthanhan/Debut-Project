@@ -9,6 +9,7 @@ import discManagerRoutes from "@/modules/disc_manager/router"; // Đổi tên bi
 import discTestRoutes from "@/modules/disc_test/router"; // Module Client làm bài
 import operatingRoutes from "@/modules/operator/router";
 import classPrepRoutes from "@/modules/class_preparation/router";
+import coachingRoutes from "@/modules/coaching_group/router";
 // 1. LAYOUTS
 import MainLayout from "@/layouts/MainLayout.vue";
 import UserLayout from "@/layouts/UserLayout.vue";
@@ -28,6 +29,7 @@ import teachingRoutes from "@/modules/teaching_management/router";
 import interactionRoutes from "@/modules/interaction_feedback/router";
 import workshopRoutes from "@/modules/workshop_management/router";
 import classServiceRoutes from "@/modules/class_service_management/router";
+import financeRoutes from "@/modules/finance/router";
 
 // Import Referral Routes
 import {
@@ -36,15 +38,46 @@ import {
 } from "@/modules/referral/router";
 
 // 3. DEFINE ROUTES
+const instructorRoutes: RouteRecordRaw = {
+  path: "/instructor",
+  component: () => import("@/layouts/InstructorLayout.vue"),
+  meta: { requiresAuth: true, roles: ["INSTRUCTOR", "SUPER_ADMIN"] },
+  children: [
+    {
+      path: "dashboard",
+      name: "InstructorDashboard",
+      component: () => import("@/modules/dashboard/pages/StaffDashboard.vue"),
+      meta: { title: "Tổng quan Giảng viên" }
+    },
+    {
+      path: "schedule",
+      name: "InstructorSchedule",
+      component: () => import("@/modules/class_preparation/pages/TeachingSchedulePage.vue"),
+      meta: { title: "Lịch giảng dạy" }
+    },
+    {
+      path: "classes",
+      component: () => import("@/modules/class_service_management/pages/ClassList.vue"),
+      meta: { title: "Lớp học phụ trách" }
+    },
+    {
+      path: "coaching",
+      component: () => import("@/modules/class_service_management/pages/coaching_1_1/CoachingList.vue"),
+      meta: { title: "Phiên Coaching 1:1" }
+    },
+    {
+      path: "feedbacks",
+      component: () => import("@/modules/class_service_management/pages/feedback/check_feedback/ClassFeedbackList.vue"),
+      meta: { title: "Đánh giá từ học viên" }
+    }
+  ]
+};
+
 const routes: RouteRecordRaw[] = [
-  // --- A. Nhóm Auth (Login/Register - Layout riêng) ---
   ...authRoutes,
-
-  // --- B. Nhóm Client Disc Test (Layout Client/Focus riêng) ---
-  // [QUAN TRỌNG] Đặt ở đây để nó dùng Layout riêng, không dính Sidebar Admin
   ...discTestRoutes,
-
-  // --- C. Nhóm Admin/Main (Dùng MainLayout có Sidebar) ---
+  
+  // Nhóm Admin
   {
     path: "/",
     component: MainLayout,
@@ -60,16 +93,12 @@ const routes: RouteRecordRaw[] = [
         path: "admin",
         children: [...classServiceRoutes],
       },
+      ...coachingRoutes,
 
       // Module User
       ...userRoutes,
-
-      // Module Quản lý DISC (Admin)
       ...discManagerRoutes,
-
-      // [MỚI] Module Vận hành (Operator)
       ...operatingRoutes,
-
       ...classPrepRoutes,
       ...lecturerRoutes,
       ...adminRoutes,
@@ -77,8 +106,10 @@ const routes: RouteRecordRaw[] = [
       ...teachingRoutes,
       ...workshopRoutes,
       ...interactionRoutes,
+      ...financeRoutes,
     ],
   },
+  instructorRoutes,
   {
     path: "/invite/accept",
     name: "invite-accept",
@@ -123,6 +154,7 @@ const routes: RouteRecordRaw[] = [
   },
 ];
 
+
 // 4. SETUP ROUTER
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -132,7 +164,7 @@ const router = createRouter({
   },
 });
 
-// 5. GUARDS (Check quyền)
+// 5. GUARDS (Check quyền Role & Permission)
 router.beforeEach(async (to, from, next) => {
   document.title = (to.meta.title as string)
     ? `${to.meta.title} - GoalIn`
@@ -151,27 +183,40 @@ router.beforeEach(async (to, from, next) => {
 
   const isAuthenticated = authStore.isAuthenticated;
   const userRoles = authStore.user?.roles || [];
+  const userPermissions = authStore.user?.permissions || []; // [MỚI] Lấy danh sách quyền chi tiết
 
   // Logic Redirect
   if (to.meta.requiresAuth && !isAuthenticated) {
     next({ name: "login" });
   } else if (to.path.startsWith("/auth") && isAuthenticated) {
     next({ name: "dashboard" });
-  } else if (to.meta.roles) {
-    // Check Role mảng (portal, super-admin)
-    const requiredRoles = to.meta.roles as string[];
-    if (userRoles.includes("SUPER_ADMIN")) {
-      next();
-      return;
-    }
-    const hasRole = requiredRoles.some((role) => userRoles.includes(role));
-    if (!hasRole) {
-      alert("Bạn không có quyền truy cập trang này!");
-      next({ name: "dashboard" }); // Quay về trang chủ nếu không có quyền
-    } else {
-      next();
-    }
   } else {
+    // 1. Auto bypass nếu là SUPER_ADMIN
+    if (userRoles.includes("SUPER_ADMIN")) {
+      return next();
+    }
+
+    // 2. Check Role (Dành cho các màn hình phân tách theo vai trò như Staff, Instructor)
+    if (to.meta.roles) {
+      const requiredRoles = to.meta.roles as string[];
+      const hasRole = requiredRoles.some((role) => userRoles.includes(role));
+      if (!hasRole) {
+        alert("Bạn không có vai trò để truy cập trang này!");
+        return next({ name: "dashboard" }); 
+      }
+    }
+
+    // 3. Check Permissions (Dành cho các module bảo mật cao như Finance, Voucher)
+    if (to.meta.permissions) {
+      const requiredPermissions = to.meta.permissions as string[];
+      const hasPerm = requiredPermissions.some((perm) => userPermissions.includes(perm));
+      if (!hasPerm) {
+        alert("Bạn không có quyền hạn (Permission) để thực hiện chức năng này!");
+        return next({ name: "dashboard" });
+      }
+    }
+
+    // Nếu qua được hết các chốt chặn -> Cho phép vào
     next();
   }
 });

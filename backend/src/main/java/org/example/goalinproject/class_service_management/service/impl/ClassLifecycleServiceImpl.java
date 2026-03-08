@@ -397,4 +397,8 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         clazz.setOwnerId(newOwnerId);
         return classRepository.save(clazz);
     }
+
+
+
+
 }

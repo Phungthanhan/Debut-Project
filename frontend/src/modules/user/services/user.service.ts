@@ -14,5 +14,8 @@ export const UserService = {
     },
     getMyInfo() {
         return request.get('/users/me');
-    }
+    },
+    getAvailableOperators() {
+    return request.get("/admin/users/operators");
+  },
 };

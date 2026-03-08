@@ -88,6 +88,15 @@ export interface DiscScoreSet {
   C: number;
 }
 
+export interface PriceCalculationResult {
+  originalPrice: number;
+  discountAmount: number;
+  finalPrice: number;
+  voucherCode: string | null;
+  isValid: boolean;
+  message: string;
+}
+
 export interface DiscResultDetail {
   id: number;
   
@@ -107,6 +116,11 @@ export interface DiscResultDetail {
   dominant_type?: string;
   detailed_report?: any;
   created_at: string;
+
+  status?: string;
+  // [THÊM 2 DÒNG NÀY VÀO]
+  has_holland_test?: boolean; 
+  linked_survey_id?: number;
 }
 
 export interface DiscEntitlement {
@@ -214,6 +228,55 @@ class DiscClientService {
   verifyVnPayReturn(queryString: string) {
     // Gọi vào endpoint mới: /disc/payment/vnpay-return
     return request.get<any, ApiResponse<any>>(`/disc/payment/vnpay-return${queryString}`);
+  }
+
+  // ==========================================
+  // NHÓM 5: PREMIUM FUNNEL (HOLLAND & SURVEY)
+  // ==========================================
+
+  // 5.1 Khởi tạo bài Holland
+  startHollandSession(discAttemptId: number) {
+    return request.post<any, ApiResponse<any>>(`/holland/start?discAttemptId=${discAttemptId}`);
+  }
+
+  // 5.2 Lấy đề Holland
+  getHollandQuestions() {
+    return request.get<any, ApiResponse<any[]>>('/holland/questions');
+  }
+
+  // 5.3 Nộp bài Holland
+  submitHollandTest(attemptId: number, data: any[]) {
+    // Chú ý: Backend nhận vào object có key là 'answers'
+    return request.post<any, ApiResponse<any>>(`/holland/sessions/${attemptId}/submit`, { answers: data });
+  }
+
+  // 5.4 Lấy cấu trúc form Survey
+  getSurveyDetail(surveyId: number) {
+    return request.get<any, ApiResponse<any>>(`/surveys/${surveyId}`);
+  }
+
+  // 5.5 Nộp Survey (Kích hoạt AI)
+  submitSurvey(surveyId: number, discAttemptId: number, answers: any) {
+    return request.post<any, ApiResponse<any>>(
+      `/surveys/${surveyId}/submit?discAttemptId=${discAttemptId}`, 
+      { answers }
+    );
+  }
+
+  // [MỚI] 18. Lấy thông tin thanh toán cơ bản (Giá gốc)
+  getPaymentInfo(attemptId: number) {
+    return request.get<any, ApiResponse<PriceCalculationResult>>(`/disc/payment/info/${attemptId}`);
+  }
+
+  // [MỚI] 19. Check Voucher (Preview giá)
+  checkVoucher(data: { discAttemptId: number, voucherCode: string }) {
+    return request.post<any, ApiResponse<PriceCalculationResult>>('/disc/payment/check-voucher', data);
+  }
+
+  // [SỬA] 16. Gọi API tạo URL VNPAY (Gửi cả Voucher Code)
+  createPaymentUrl(data: { discAttemptId: number, voucherCode?: string | null }) {
+    // API backend mới nhận body JSON chứ không phải query param nữa
+    return request.post<any, ApiResponse<string>>('/disc/payment/create-url', data);
   }
 }
 

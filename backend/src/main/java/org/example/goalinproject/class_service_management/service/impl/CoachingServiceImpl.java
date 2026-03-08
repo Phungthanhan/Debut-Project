@@ -146,6 +146,17 @@ public class CoachingServiceImpl implements CoachingService {
             instructorIdToSave = currentUser.getId();
         }
 
+        if (req.getOperatorId() != null) {
+            User op = userRepo.findById(req.getOperatorId())
+                    .orElseThrow(() -> new RuntimeException("Không tìm thấy người phụ trách"));
+
+            // Kiểm tra role hệ thống
+            boolean isValidOp = op.getRoles().stream().anyMatch(Role::getIsSystemRole);
+            if (!isValidOp) {
+                throw new RuntimeException("Người được chọn không hợp lệ để làm Trợ giảng!");
+            }
+        }
+
         // 1. Khởi tạo thông tin Lớp học
         CoachingSession session = CoachingSession.builder()
                 .title(req.getTitle())
@@ -154,7 +165,7 @@ public class CoachingServiceImpl implements CoachingService {
                 .instructorId(instructorIdToSave)
                 .operatorId(req.getOperatorId())
                 .operatorStatus(req.getOperatorId() != null ? EOperatorStatus.PENDING : null)
-                .createdBy(currentUser.getEmail())
+                .createdBy(currentUser.getId())
                 .status(ECoachingStatus.DRAFT)
                 .isPaid(false)
                 .createdAt(LocalDateTime.now())
@@ -215,7 +226,7 @@ public class CoachingServiceImpl implements CoachingService {
 
             if (transaction != null) {
                 RefundRequest refund = RefundRequest.builder()
-                        .transactionId(transaction.getId())
+                        .paymentTransactionId(transaction.getId())
                         .requesterUserId(currentUser.getId())
                         .requestType(RefundType.CANCEL_BEFORE_CONFIRM)
                         .reason("Hủy lớp học 1:1. Lý do: " + reason)
@@ -245,14 +256,19 @@ public class CoachingServiceImpl implements CoachingService {
         session.setStudentId(req.getStudentId());
         session.setInstructorId(req.getInstructorId());
 
-        Long oldOperatorId = session.getOperatorId();
         Long newOperatorId = req.getOperatorId();
-        if (newOperatorId != null && !newOperatorId.equals(oldOperatorId)) {
+        if (newOperatorId != null && !newOperatorId.equals(session.getOperatorId())) {
+
+            // 🛠️ VALIDATE OPERATOR KHI CẬP NHẬT
+            User op = userRepo.findById(newOperatorId)
+                    .orElseThrow(() -> new RuntimeException("Không tìm thấy Trợ giảng"));
+            if (op.getRoles().stream().noneMatch(Role::getIsSystemRole)) {
+                throw new RuntimeException("Người được chọn không có quyền làm Trợ giảng!");
+            }
+
             session.setOperatorId(newOperatorId);
             session.setOperatorStatus(EOperatorStatus.PENDING);
-            userRepo.findById(newOperatorId).ifPresent(operator ->
-                    emailService.sendCoachingOperatorInvite(operator.getEmail(), operator.getFullName(), req.getTitle(), session.getId())
-            );
+            // Gửi mail mời trợ giảng mới...
         } else if (newOperatorId == null) {
             session.setOperatorId(null);
             session.setOperatorStatus(null);
@@ -278,7 +294,7 @@ public class CoachingServiceImpl implements CoachingService {
             if (EOperatorStatus.ACCEPTED.equals(session.getOperatorStatus()) && session.getOperatorId() != null) {
                 userRepo.findById(session.getOperatorId()).ifPresent(operator -> {
                     try {
-                        User admin = userRepo.findByEmail(session.getCreatedBy()).orElse(null);
+                        User admin = userRepo.findById(session.getCreatedBy()).orElse(null);
                         Long googleAdminId = (admin != null) ? admin.getId() : getCurrentUser().getId();
 
                         googleMeetService.addAttendeeToEvent(googleAdminId, request.getGoogleEventId(), operator.getEmail());
@@ -390,6 +406,7 @@ public class CoachingServiceImpl implements CoachingService {
                 .googleEventId(session.getGoogleEventId())
                 .createdAt(session.getCreatedAt())
                 .slots(sessionSlots)
+                .createdBy(session.getCreatedBy())
                 .build();
     }
 
@@ -398,7 +415,7 @@ public class CoachingServiceImpl implements CoachingService {
     public void handleOperatorDecision(Long sessionId, boolean isAccepted) {
         CoachingSession session = getSessionEntity(sessionId);
 
-        User admin = userRepo.findByEmail(session.getCreatedBy()).orElse(null);
+        User admin = userRepo.findById(session.getCreatedBy()).orElse(null);
 
         if (isAccepted) {
             session.setOperatorStatus(EOperatorStatus.ACCEPTED);

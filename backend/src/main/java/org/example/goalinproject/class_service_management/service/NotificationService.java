@@ -175,10 +175,10 @@ public class NotificationService {
     // 3. GỬI LỜI MỜI DẠY THAY
     // ==========================================
     @Transactional
-    public void sendSubstituteInvitation(User instructorUser, String classTitle, Double bonusRate, LocalDateTime startTime) {
+    public void sendSubstituteInvitation(User instructorUser, String classTitle, LocalDateTime startTime) {
         String title = "🔥 CƠ HỘI: Lời mời dạy thay lớp " + classTitle;
-        String content = String.format("Lớp %s cần người dạy thay vào lúc %s. Hệ số lương: x%.1f. Bấm để nhận ngay!",
-                classTitle, startTime.toString().replace("T", " "), bonusRate);
+        String content = String.format("Lớp %s cần người dạy thay vào lúc %s. Bấm để nhận ngay!",
+                classTitle, startTime.toString().replace("T", " "));
 
         saveNotification(instructorUser.getId(), title, content);
 
@@ -187,7 +187,6 @@ public class NotificationService {
                     instructorUser.getEmail(),
                     instructorUser.getFullName(),   // Tên người nhận
                     classTitle,                     // Tên lớp
-                    bonusRate,                      // Hệ số lương
                     startTime                       // Thời gian dạy
             );
         }
@@ -202,4 +201,29 @@ public class NotificationService {
                 .build();
         notificationRepository.save(noti);
     }
+
+    // ==========================================
+    // 4. GỬI LỜI MỜI WAITLIST (HỌC VIÊN)
+    // ==========================================
+    @Transactional
+    public void notifyWaitlistInvitation(User studentUser, String studentName, String classTitle, LocalDateTime expireTime, Long classId) {
+        String title = "🎉 Lời mời vào lớp: " + classTitle;
+        String content = String.format("Lớp %s đã có chỗ trống! Hạn chót thanh toán là %s. Vui lòng thanh toán để giữ chỗ!",
+                classTitle, expireTime.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")));
+
+        // Lưu thông báo quả chuông trên web
+        saveNotification(studentUser.getId(), title, content);
+
+        // Bắn email
+        if (studentUser.getEmail() != null && !studentUser.getEmail().isEmpty()) {
+            emailService.sendWaitlistInvitation(
+                    studentUser.getEmail(),
+                    studentName,
+                    classTitle,
+                    expireTime,
+                    classId
+            );
+        }
+    }
+
 }

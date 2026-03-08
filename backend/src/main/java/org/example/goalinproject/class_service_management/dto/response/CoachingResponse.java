@@ -28,4 +28,5 @@ public class CoachingResponse {
     private EOperatorStatus operatorStatus;
     private String googleEventId;
     private List<CoachingSlot> slots;
+    private Long createdBy;
 }

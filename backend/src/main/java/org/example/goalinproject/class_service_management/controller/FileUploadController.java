@@ -32,7 +32,7 @@ public class FileUploadController {
             String fileExtension = "";
             int i = originalFileName.lastIndexOf('.');
             if (i > 0) {
-                fileExtension = originalFileName.substring(i);
+                fileExtension = originalFileName.substring(i); // Lấy đuôi .jpg, .png
             }
             String uniqueFileName = UUID.randomUUID().toString() + fileExtension;
 
@@ -41,6 +41,7 @@ public class FileUploadController {
             Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
 
             // 4. Trả về đường dẫn URL để Frontend hiển thị
+            // URL sẽ là: http://localhost:8080/uploads/ten-file.jpg
             String fileUrl = "http://localhost:8080/" + UPLOAD_DIR + "/" + uniqueFileName;
 
             return ResponseEntity.ok(ApiResponse.builder()

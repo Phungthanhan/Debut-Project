@@ -90,7 +90,7 @@
           ></el-col>
         </el-row>
         <el-form-item label="Link Online"
-          ><el-input v-model="tempSchedule.roomUrl"
+          ><el-input v-model="tempSchedule.meetingUrl"
             ><template #prefix
               ><el-icon><Link /></el-icon></template></el-input
         ></el-form-item>
@@ -306,7 +306,7 @@ const tempSchedule = reactive({
   title: "",
   startTime: new Date(),
   endTime: new Date(),
-  roomUrl: "",
+  meetingUrl: "",
 });
 
 // Smart Booking
@@ -331,13 +331,11 @@ const substituteModal = reactive({
   scheduleData: null,
 });
 
-// 🔥 Hàm mở Modal SOS cho 1 buổi học
+const realInstructorName = ref(""); // Biến lưu tên thật của giảng viên
+
 const handleOpenSOS = () => {
-  // Chỉ cho phép SOS với lịch thật (Đã lưu DB), không phải lịch nháp
   if (String(tempSchedule.id).includes("draft_")) {
-    return ElMessage.warning(
-      "Vui lòng Lưu Lịch học trước khi tìm người dạy thay!",
-    );
+    return ElMessage.warning("Vui lòng Lưu Lịch học trước khi tìm người dạy thay!");
   }
 
   substituteModal.scheduleData = {
@@ -345,6 +343,9 @@ const handleOpenSOS = () => {
     startTime: tempSchedule.startTime,
     endTime: tempSchedule.endTime,
     title: tempSchedule.title,
+    originalInstructorId: props.instructorId, 
+    // 🔥 Ép nó dùng cái tên thật vừa tìm được ở Bước 2
+    originalInstructorName: realInstructorName.value || "Không xác định", 
   };
   substituteModal.visible = true;
 };
@@ -363,7 +364,7 @@ const loadData = async () => {
       editable: true,
       extendedProps: {
         type: "DRAFT",
-        roomUrl: s.roomUrl,
+        meetingUrl: s.meetingUrl,
       },
     }));
 
@@ -446,8 +447,21 @@ const loadData = async () => {
 
 watch(
   () => props.instructorId,
-  (newVal) => {
-    loadData();
+  async (newVal) => {
+    loadData(); // Code cũ
+    
+    // 🔥 CODE THÊM: Tự đi tìm tên thật của Giảng viên khi có ID
+    if (newVal) {
+      try {
+        const res: any = await request.get("/admin/classes/instructors-list");
+        const gv = (res.result || []).find((i: any) => i.id === newVal);
+        if (gv) realInstructorName.value = gv.fullName;
+      } catch(e) {
+        console.error("Lỗi tìm tên GV", e);
+      }
+    } else {
+      realInstructorName.value = "";
+    }
   },
   { immediate: true },
 );
@@ -461,7 +475,7 @@ watch(
         title: s.title,
         start: s.start || s.startTime,
         end: s.end || s.endTime,
-        roomUrl: s.roomUrl,
+        meetingUrl: s.meetingUrl,
       }));
       loadData();
     }
@@ -469,22 +483,22 @@ watch(
   { deep: true, immediate: true },
 );
 
-// Tìm đến hàm handleSelect
+// Tìm đến hàm handleSelect và thay bằng đoạn này:
 const handleSelect = (info: any) => {
   if (!props.instructorId) {
     // ... (Phần Smart Booking giữ nguyên)
     searchDebugTime.value = `${moment(info.start).format("HH:mm")} - ${moment(info.end).format("HH:mm")}`;
 
     // 🔥 FIX: Chỉ chặn nếu ngày chọn là NGÀY HÔM QUA trở về trước
-    // (Cho phép chọn ngày hôm nay, kể cả giờ đã qua)
     if (moment(info.start).isBefore(moment(), "day")) {
       info.view.calendar.unselect();
       return ElMessage.warning("Không thể tìm giảng viên cho quá khứ!");
     }
 
-    // ... (Code Smart Booking tiếp theo)
-    let s = moment(info.start).utc().format("YYYY-MM-DDTHH:mm:ss");
-    let e = moment(info.end).utc().format("YYYY-MM-DDTHH:mm:ss");
+    // 🔥 DÒNG CẦN SỬA: Bỏ .utc() đi
+    let s = moment(info.start).format("YYYY-MM-DDTHH:mm:ss");
+    let e = moment(info.end).format("YYYY-MM-DDTHH:mm:ss");
+    
     showAutoAssign.value = true;
     isSearching.value = true;
     bestCandidate.value = null;
@@ -499,8 +513,6 @@ const handleSelect = (info: any) => {
       .finally(() => (isSearching.value = false));
   } else {
     // Logic Tạo lịch thủ công
-
-    // 🔥 FIX: Chỉ chặn nếu là NGÀY HÔM QUA (Cho phép tạo bù cho sáng nay)
     if (moment(info.start).isBefore(moment(), "day")) {
       info.view.calendar.unselect();
       return ElMessage.warning(
@@ -512,11 +524,11 @@ const handleSelect = (info: any) => {
     tempSchedule.startTime = info.start;
     tempSchedule.endTime = info.end;
     tempSchedule.title = "Buổi học";
-    tempSchedule.roomUrl = "";
+    tempSchedule.meetingUrl = "";
     isEditing.value = false;
     showDialog.value = true;
   }
-};
+};  
 
 const handleEventClick = (info: any) => {
   const p = info.event.extendedProps;
@@ -555,7 +567,7 @@ const handleEventClick = (info: any) => {
     tempSchedule.startTime = moment(draft.start).toDate();
     tempSchedule.endTime = moment(draft.end).toDate();
     tempSchedule.title = draft.title;
-    tempSchedule.roomUrl = draft.roomUrl || "";
+    tempSchedule.meetingUrl = draft.meetingUrl || "";
     isEditing.value = true;
     showDialog.value = true;
   } else {
@@ -570,7 +582,7 @@ const handleSave = () => {
     title: tempSchedule.title,
     start: moment(tempSchedule.startTime).format("YYYY-MM-DDTHH:mm:ss"),
     end: moment(tempSchedule.endTime).format("YYYY-MM-DDTHH:mm:ss"),
-    roomUrl: tempSchedule.roomUrl,
+    meetingUrl: tempSchedule.meetingUrl,
   };
   const idx = localSchedules.value.findIndex((d) => d.id === newItem.id);
   if (idx !== -1) localSchedules.value[idx] = newItem;

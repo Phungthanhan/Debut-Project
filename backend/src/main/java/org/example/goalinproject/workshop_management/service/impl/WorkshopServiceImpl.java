@@ -270,6 +270,7 @@ public class WorkshopServiceImpl implements WorkshopService {
     }
 
     @Override
+    @Transactional
     public ClassEntity updateWorkshopInfo(Long id, WorkshopClassUpdateRequest req) {
         ClassEntity clazz = getWorkshopDetail(id);
 
@@ -296,7 +297,10 @@ public class WorkshopServiceImpl implements WorkshopService {
             if (EOperatorStatus.ACCEPTED.equals(clazz.getOperatorStatus()) && clazz.getOperatorId() != null) {
                 userRepo.findById(clazz.getOperatorId()).ifPresent(op -> {
                     try {
-                        User admin = userRepo.findByEmail(clazz.getCreateBy()).orElse(null);
+                        User admin = null;
+                        if (clazz.getCreateBy() != null) {
+                            admin = userRepo.findById(clazz.getCreateBy()).orElse(null);
+                        }
                         Long googleAdminId = (admin != null) ? admin.getId() : getCurrentUser().getId();
 
                         googleMeetService.addAttendeeToEvent(googleAdminId, req.getGoogleEventId(), op.getEmail());
@@ -519,7 +523,7 @@ public class WorkshopServiceImpl implements WorkshopService {
         // 1. Tìm Admin (Vẫn giữ nguyên như cũ)
         User admin = null;
         if (clazz.getCreateBy() != null) {
-            admin = userRepo.findByEmail(String.valueOf(clazz.getCreateBy())).orElse(null);
+            admin = userRepo.findById(clazz.getCreateBy()).orElse(null);
         }
 
         if (isAccepted) {

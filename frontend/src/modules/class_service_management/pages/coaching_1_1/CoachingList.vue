@@ -45,17 +45,37 @@ const loadData = () => {
 };
 
 // 🛠️ 2. FETCH THÊM DANH SÁCH OFFICE_ADMIN
+// Trong file CoachingList.vue
 const loadUsers = async () => {
   try {
-    const [resS, resI, resO] = await Promise.all([
-      UserService.getByRole('STUDENT') as any,
-      UserService.getByRole('INSTRUCTOR') as any,
-      UserService.getByRole('OFFICE_ADMIN') as any
-    ]);
-    students.value = (resS.result && Array.isArray(resS.result.content)) ? resS.result.content : (resS.result || []);
-    instructors.value = (resI.result && Array.isArray(resI.result.content)) ? resI.result.content : (resI.result || []);
-    operators.value = (resO.result && Array.isArray(resO.result.content)) ? resO.result.content : (resO.result || []);
-  } catch { }
+    // 🛠️ SỬA: Tách riêng từng cục try/catch để đảm bảo không thằng nào cản đường thằng nào
+    try {
+      const resS: any = await UserService.getByRole('STUDENT');
+      students.value = (resS.data && resS.data.result && resS.data.result.content) 
+                       ? resS.data.result.content 
+                       : (resS.result && resS.result.content ? resS.result.content : (resS.result || []));
+    } catch (e) { console.error("Lỗi lấy Student:", e); }
+
+    try {
+      const resI: any = await UserService.getByRole('INSTRUCTOR');
+      instructors.value = (resI.data && resI.data.result && resI.data.result.content) 
+                          ? resI.data.result.content 
+                          : (resI.result && resI.result.content ? resI.result.content : (resI.result || []));
+    } catch (e) { console.error("Lỗi lấy Instructor:", e); }
+
+    try {
+      // 🛠️ ĐÂY LÀ PHẦN LẤY TRỢ GIẢNG
+      const resO: any = await UserService.getAvailableOperators();
+      
+      // Axios luôn bọc response trong .data, nên phải ưu tiên lấy res.data.result
+      operators.value = (resO.data && resO.data.result) ? resO.data.result : (resO.result || []);
+      
+      console.log("Danh sách Trợ giảng ở List:", operators.value); // Để kiểm tra Console
+    } catch (e) { console.error("Lỗi lấy Operators:", e); }
+
+  } catch (error) {
+    console.error("Lỗi chung khi load users:", error);
+  }
 };
 
 const fetchCurrentUser = async () => {

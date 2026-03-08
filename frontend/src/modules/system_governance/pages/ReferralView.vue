@@ -1,3 +1,4 @@
+<!-- frontend/src/modules/system_governance/pages/ReferralView.vue -->
 <template>
   <div class="admin-view">
     <div class="page-header">

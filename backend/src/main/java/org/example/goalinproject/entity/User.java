@@ -68,9 +68,13 @@ public class User {
 
     // Helper method để lấy Tên hiển thị (vì bảng users không có full_name)
     public String getFullName() {
-        if (studentProfile != null) return studentProfile.getFullName();
-        if (instructorProfile != null) return instructorProfile.getFullName();
-        return this.email; // Fallback
+        if (studentProfile != null && studentProfile.getFullName() != null)
+            return studentProfile.getFullName();
+        if (instructorProfile != null && instructorProfile.getFullName() != null)
+            return instructorProfile.getFullName();
+
+        // Nếu là Staff/Admin (không có profile), trả về Email hoặc một cái tên mặc định
+        return this.email != null ? this.email.split("@")[0] : "Unknown User";
     }
 
     // Helper method để lấy Avatar

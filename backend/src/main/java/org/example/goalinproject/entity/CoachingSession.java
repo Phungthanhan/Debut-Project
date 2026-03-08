@@ -38,6 +38,12 @@ public class CoachingSession {
     @Column(name = "instructor_id", nullable = false)
     private Long instructorId; // Người hướng dẫn (Quan trọng để logic tìm tên GV hoạt động)
 
+    @Column(name = "reference_disc_attempt_id")
+    private Long referenceDiscAttemptId;
+
+    @Column(name = "reference_holland_attempt_id")
+    private Long referenceHollandAttemptId;
+
     // --- TIME & INFO ---
 
     @Column(name = "start_time")
@@ -66,8 +72,8 @@ public class CoachingSession {
     @Column(name = "cancel_reason", columnDefinition = "TEXT")
     private String cancelReason;
 
-    @Column(name = "created_by", length = 255)
-    private String createdBy; // Lưu User ID hoặc Email người tạo
+    @Column(name = "created_by")
+    private Long createdBy; // Lưu User ID hoặc Email người tạo
 
     @CreatedDate
     @Column(name = "created_at", updatable = false)

@@ -27,6 +27,14 @@ public class ApiResponse<T> {
                 .result(result)
                 .build();
     }
+    // Hàm trả về thành công kèm dữ liệu (2 biến )
+    public static <T> ApiResponse<T> success(T result, String message) {
+        return ApiResponse.<T>builder()
+                .code(1000)
+                .message(message)
+                .result(result)
+                .build();
+    }
 
     // 2. Hàm trả về thành công chỉ kèm message (Delete, Cancel...)
     public static <T> ApiResponse<T> success(String message) {
@@ -35,6 +43,7 @@ public class ApiResponse<T> {
                 .message(message)
                 .build();
     }
+
 
     // 3. Hàm trả về khi tạo mới thành công (Create Booking...)
     public static <T> ApiResponse<T> created(T result) {
@@ -52,4 +61,5 @@ public class ApiResponse<T> {
                 .message(message)
                 .build();
     }
+
 }

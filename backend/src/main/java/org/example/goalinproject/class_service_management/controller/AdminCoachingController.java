@@ -31,10 +31,16 @@ public class AdminCoachingController {
             @RequestParam(required = false) String priceRange,
             @RequestParam(required = false) String dateRange
     ) {
+        // 🛠️ FIX: Chuyển các chuỗi rỗng "" thành null để Service không bị lỗi ép kiểu
+        if (search != null && search.trim().isEmpty()) search = null;
+        if (status != null && status.trim().isEmpty()) status = null;
+        if (priceRange != null && priceRange.trim().isEmpty()) priceRange = null;
+
         List<String> dateList = null;
-        if (dateRange != null && !dateRange.isEmpty()) {
+        if (dateRange != null && !dateRange.trim().isEmpty()) {
             dateList = List.of(dateRange.split(","));
         }
+
         return ApiResponse.<PageResponse<CoachingResponse>>builder()
                 .result(coachingService.getAllSessions(page, size, search, status, priceRange, dateList))
                 .build();

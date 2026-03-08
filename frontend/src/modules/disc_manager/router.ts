@@ -70,7 +70,36 @@ const discRoutes: RouteRecordRaw[] = [
           title: 'Chỉnh sửa báo cáo',
           activeMenu: 'DiscReviewQueue'
         }
-      }
+      },
+      // --- 4. Quản lý Ma trận Holland (Premium Funnel) ---
+      {
+        path: 'holland-matrix',
+        name: 'HollandMatrixManager',
+        component: () => import('./pages/holland/HollandMatrixManager.vue'),
+        meta: { title: 'Ma trận DISC x Holland' }
+      },
+      // --- 5. Quản lý Khảo sát (Survey Builder) ---
+      {
+        path: 'surveys',
+        name: 'SurveyList',
+        component: () => import('./pages/survey/SurveyList.vue'),
+        meta: { title: 'Quản lý Form khảo sát' }
+      },
+      {
+        path: 'surveys/:id/build',
+        name: 'SurveyBuilder',
+        component: () => import('./pages/survey/SurveyBuilder.vue'),
+        meta: { 
+          title: 'Biên tập Form',
+          activeMenu: 'SurveyList' // Sáng menu cha
+        }
+      },
+      {
+        path: 'holland-questions', // Đường dẫn mới
+        name: 'HollandQuestionList',
+        component: () => import('./pages/holland/HollandQuestionList.vue'), // File chúng ta sẽ tạo ở Bước 3
+        meta: { title: 'Kho câu hỏi Holland' }
+      },
     ]
   },
 

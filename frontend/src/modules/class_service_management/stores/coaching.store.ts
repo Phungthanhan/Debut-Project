@@ -24,7 +24,7 @@ export const useCoachingStore = defineStore("coaching", {
 
   actions: {
     // 1. Lấy danh sách
-    async fetchSessions(page: number, size: number) {
+   async fetchSessions(page: number, size: number) {
       this.loading = true;
       try {
         const params = {
@@ -40,9 +40,14 @@ export const useCoachingStore = defineStore("coaching", {
         };
 
         const res: any = await CoachingService.getAll(params);
-        if (res && res.result) {
-          this.sessions = res.result.content || [];
-          this.total = res.result.totalElements || 0;
+        
+        // 🛠️ ĐÃ SỬA: Lấy .data trước, đề phòng trường hợp có/không có Axios Interceptor
+        const responseData = res.data ? res.data : res;
+
+        // 🛠️ ĐÃ SỬA: Truy cập vào responseData.result
+        if (responseData && responseData.result) {
+          this.sessions = responseData.result.content || [];
+          this.total = responseData.result.totalElements || 0;
         } else {
           this.sessions = [];
           this.total = 0;

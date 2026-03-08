@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.constant.UserManagementPermissions;
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.repository.UserRepository;
+import org.example.goalinproject.user.dto.response.UserResponse;
 import org.example.goalinproject.user_management.dto.request.AssignRoleRequest;
 import org.example.goalinproject.user_management.dto.request.CreateOfficeAdminRequest;
 import org.example.goalinproject.user_management.dto.request.UpdateUserStatusRequest;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/admin")
@@ -103,12 +105,39 @@ public class AdminUserController {
     public ResponseEntity<List<AuditLogResponse>> getAllSystemAuditLogs() {
         return ResponseEntity.ok(auditService.getAllAuditLogs());
     }
+
     @GetMapping("/users/by-role")
     @PreAuthorize("hasAuthority('"+ UserManagementPermissions.USER_VIEW +"')")
-    public ApiResponse<List<User>> getUsersByRole(@RequestParam String role) {
-        return ApiResponse.<List<User>>builder()
-                .result(userRepository.findByRoles_Name(role))
+    public ApiResponse<List<UserResponse>> getUsersByRole(@RequestParam String role) {
+        List<User> users = userRepository.findByRoles_NameNative(role.toUpperCase().trim());
+
+        List<UserResponse> responseList = users.stream().map(user ->
+                UserResponse.builder()
+                        .id(user.getId())
+                        .email(user.getEmail())
+                        .fullName(user.getFullName())
+                        .build()
+        ).collect(Collectors.toList());
+
+        return ApiResponse.<List<UserResponse>>builder()
+                .result(responseList)
                 .build();
+    }
+
+    @GetMapping("/users/operators")
+    @PreAuthorize("hasAuthority('"+ UserManagementPermissions.USER_VIEW +"')")
+    public ApiResponse<List<UserResponse>> getAvailableOperators() {
+        List<User> operators = userRepository.findAvailableOperators();
+
+        List<UserResponse> response = operators.stream().map(u ->
+                UserResponse.builder()
+                        .id(u.getId())
+                        .email(u.getEmail())
+                        .fullName(u.getFullName())
+                        .build()
+        ).collect(Collectors.toList());
+
+        return ApiResponse.<List<UserResponse>>builder().result(response).build();
     }
 
 }

@@ -3,9 +3,9 @@ import { ref, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-    Back, Unlock, UserFilled, Clock, Message, DataAnalysis
+    Back, Unlock, UserFilled, Message, DataAnalysis, 
+    Aim, ChatLineSquare, DocumentChecked
 } from '@element-plus/icons-vue';
-import dayjs from 'dayjs';
 import DiscService, { type DiscAttemptDetail } from '../../services/disc.service';
 
 // Import Chart.js
@@ -20,27 +20,24 @@ const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
 const detail = ref<DiscAttemptDetail | null>(null);
-const activeChartTab = ref('graph3'); // Mặc định hiển thị biểu đồ 3 (Kết quả cuối cùng)
+
+// State cho Tabs
+const activeContentTab = ref('disc'); // 'disc' | 'holland' | 'survey'
+const activeChartTab = ref('graph3'); 
 
 // --- CONFIG CHART ---
-// Helper lấy màu sắc
 const getChartColor = (opacity = 0.8) => ({
-    D: `rgba(239, 68, 68, ${opacity})`, // Red
-    I: `rgba(234, 179, 8, ${opacity})`, // Yellow
-    S: `rgba(34, 197, 94, ${opacity})`, // Green
-    C: `rgba(59, 130, 246, ${opacity})`  // Blue
+    D: `rgba(239, 68, 68, ${opacity})`, 
+    I: `rgba(234, 179, 8, ${opacity})`, 
+    S: `rgba(34, 197, 94, ${opacity})`, 
+    C: `rgba(59, 130, 246, ${opacity})`  
 });
 
 const chartData = computed(() => {
-    // Lấy dữ liệu từ basicResult (Backend mới trả về)
     const scores = detail.value?.basicResult?.chart_scores;
-    
-    // Fallback nếu không có dữ liệu
     if (!scores) return { labels: [], datasets: [] };
 
-    // Xác định prefix dựa trên Tab đang chọn
-    // graph1_most, graph2_least, graph3_diff
-    const prefix = `${activeChartTab.value}_`; // Ex: graph3_
+    const prefix = `${activeChartTab.value}_`; 
 
     const d = scores[`${prefix}D`] || 0;
     const i = scores[`${prefix}I`] || 0;
@@ -48,51 +45,29 @@ const chartData = computed(() => {
     const c = scores[`${prefix}C`] || 0;
 
     return {
-        labels: ['D - Thống trị', 'I - Ảnh hưởng', 'S - Kiên định', 'C - Tuân thủ'],
-        datasets: [
-            {
-                label: 'Điểm số',
-                backgroundColor: [
-                    getChartColor().D, getChartColor().I, getChartColor().S, getChartColor().C
-                ],
-                borderColor: [
-                    '#ef4444', '#eab308', '#22c55e', '#3b82f6'
-                ],
-                borderWidth: 1,
-                data: [d, i, s, c],
-                borderRadius: 6,
-                barThickness: 50,
-            }
-        ]
+        labels: ['D', 'I', 'S', 'C'],
+        datasets: [{
+            label: 'Điểm số',
+            backgroundColor: [getChartColor().D, getChartColor().I, getChartColor().S, getChartColor().C],
+            data: [d, i, s, c],
+            borderRadius: 6,
+            barThickness: 50,
+        }]
     };
 });
 
 const chartOptions = {
     responsive: true,
     maintainAspectRatio: false,
-    plugins: {
-        legend: { display: false },
-        tooltip: {
-            callbacks: {
-                label: (context: any) => ` Điểm quy đổi: ${context.raw}`
-            }
-        }
-    },
+    plugins: { legend: { display: false } },
     scales: {
-        y: {
-            beginAtZero: true,
-            max: 100, // Hoặc 28 tùy thang điểm bạn cấu hình
-            grid: { color: '#f3f4f6' }
-        },
+        y: { beginAtZero: true, max: 100, grid: { color: '#f3f4f6' } },
         x: { grid: { display: false } }
     },
-    animation: {
-        duration: 500 // Animation nhẹ khi chuyển tab
-    }
+    animation: { duration: 500 }
 };
 
 // --- ACTIONS ---
-
 const fetchDetail = async () => {
     loading.value = true;
     try {
@@ -109,7 +84,7 @@ const fetchDetail = async () => {
 
 const handleUnlock = () => {
     ElMessageBox.confirm(
-        'Hành động này sẽ nâng cấp kết quả của user lên mức FULL. User sẽ xem được toàn bộ báo cáo chi tiết.',
+        'Hành động này sẽ nâng cấp kết quả của user lên mức FULL.',
         'Xác nhận mở khóa',
         { confirmButtonText: 'Mở khóa', cancelButtonText: 'Hủy', type: 'warning', icon: Unlock }
     ).then(async () => {
@@ -132,13 +107,6 @@ const getFactorColorClass = (factor: string) => {
         default: return 'text-gray-600 bg-gray-100';
     }
 }
-
-const reportStatus = computed(() => {
-    const level = detail.value?.resultLevel?.toLowerCase();
-    if (level === 'FULL') return 'FULL REPORT';
-    if (level === 'BASIC') return 'BASIC REPORT';
-    return 'CHƯA CÓ KẾT QUẢ';
-});
 
 const isFullReport = computed(() => detail.value?.resultLevel?.toLowerCase() === 'FULL');
 
@@ -165,6 +133,7 @@ onMounted(() => {
         </div>
 
         <div v-if="detail" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
             <div class="lg:col-span-1 space-y-6">
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
                      <h3 class="font-bold text-slate-700 mb-6 flex items-center gap-2 uppercase text-xs tracking-wider border-b pb-2">
@@ -186,57 +155,130 @@ onMounted(() => {
                         <h3 class="font-bold text-slate-700 flex items-center gap-2 uppercase text-xs tracking-wider">
                             <el-icon><DataAnalysis /></el-icon> Biểu đồ DISC
                         </h3>
+                        <el-tag effect="dark" type="primary">{{ detail.dominantType || 'N/A' }}</el-tag>
                     </div>
                     
                     <el-radio-group v-model="activeChartTab" size="small" class="mb-4 w-full flex justify-center">
-                        <el-radio-button label="graph1">Biểu đồ 1 (Most)</el-radio-button>
-                        <el-radio-button label="graph2">Biểu đồ 2 (Least)</el-radio-button>
-                        <el-radio-button label="graph3">Biểu đồ 3 (Diff)</el-radio-button>
+                        <el-radio-button label="graph1">Most</el-radio-button>
+                        <el-radio-button label="graph2">Least</el-radio-button>
+                        <el-radio-button label="graph3">Diff</el-radio-button>
                     </el-radio-group>
 
                     <div class="flex-1 relative w-full">
                         <Bar v-if="detail.basicResult?.chart_scores" :data="chartData" :options="chartOptions" />
                         <el-empty v-else description="Chưa có dữ liệu điểm số" :image-size="100" />
                     </div>
-                    
-                    <div class="text-center text-xs text-slate-400 mt-2 italic">
-                        <span v-if="activeChartTab === 'graph1'">Hành vi nơi công cộng (Người khác thấy)</span>
-                        <span v-if="activeChartTab === 'graph2'">Hành vi khi áp lực (Bản năng gốc)</span>
-                        <span v-if="activeChartTab === 'graph3'">Hành vi tự nhận thức (Kết quả tổng hợp)</span>
-                    </div>
                 </div>
             </div>
 
             <div class="lg:col-span-2">
-                 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col h-full max-h-[calc(100vh-120px)]">
-                    <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/50 flex justify-between items-center sticky top-0 backdrop-blur-sm z-10">
-                        <h3 class="font-bold text-slate-700 flex items-center gap-2">
-                            Chi tiết câu trả lời
-                            <el-tag effect="dark" round size="small" class="!bg-slate-700 !border-none">{{ detail.answers?.length || 0 }}</el-tag>
-                        </h3>
+                 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col h-full min-h-[600px]">
+                    
+                    <div class="border-b border-slate-200">
+                        <el-tabs v-model="activeContentTab" class="px-6 pt-2">
+                            <el-tab-pane label="DISC Answers" name="disc">
+                                <template #label>
+                                    <span class="flex items-center gap-2"><el-icon><DocumentChecked /></el-icon> Trả lời DISC</span>
+                                </template>
+                            </el-tab-pane>
+                            
+                            <el-tab-pane label="Holland" name="holland">
+                                <template #label>
+                                    <span class="flex items-center gap-2"><el-icon><Aim /></el-icon> Holland</span>
+                                </template>
+                            </el-tab-pane>
+                            
+                            <el-tab-pane label="Survey" name="survey">
+                                <template #label>
+                                    <span class="flex items-center gap-2"><el-icon><ChatLineSquare /></el-icon> Survey</span>
+                                </template>
+                            </el-tab-pane>
+                        </el-tabs>
                     </div>
-                    <div class="overflow-y-auto custom-scrollbar p-6 space-y-4 flex-1">
-                        <div v-for="(ans, idx) in detail.answers" :key="idx" class="border border-slate-100 rounded-xl p-4">
-                            <div class="font-medium text-slate-800 mb-4 flex gap-3">
-                                <span class="flex-shrink-0 w-6 h-6 rounded bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold">{{ idx + 1 }}</span>
-                                <span>{{ ans.questionContent }} {{ console.log(ans) }}</span>
+
+                    <div class="flex-1 overflow-y-auto custom-scrollbar p-6 bg-slate-50/30">
+                        
+                        <div v-if="activeContentTab === 'disc'" class="space-y-4">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-sm text-slate-500">Tổng số câu: <b>{{ detail.answers?.length || 0 }}</b></span>
                             </div>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                                <div class="bg-emerald-50/50 border border-emerald-100 p-3 rounded-lg relative overflow-hidden">
-                                    <div class="absolute top-0 right-0 bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-bl-lg">MOST</div>
-                                    <div class="text-slate-700 font-medium pr-8">{{ ans.mostOptionContent }}</div>
-                                    <div class="mt-2 flex"><span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide" :class="getFactorColorClass(ans.mostFactor || 'D')">Nhóm {{ ans.mostFactor }}</span></div>
+                            <div v-for="(ans, idx) in detail.answers" :key="idx" class="border border-slate-200 bg-white rounded-xl p-4 shadow-sm">
+                                <div class="font-medium text-slate-800 mb-4 flex gap-3">
+                                    <span class="flex-shrink-0 w-6 h-6 rounded bg-slate-100 text-slate-500 flex items-center justify-center text-xs font-bold">{{ idx + 1 }}</span>
+                                    <span>{{ ans.questionContent }}</span>
                                 </div>
-                                <div class="bg-rose-50/50 border border-rose-100 p-3 rounded-lg relative overflow-hidden">
-                                    <div class="absolute top-0 right-0 bg-rose-100 text-rose-700 text-[10px] font-bold px-2 py-0.5 rounded-bl-lg">LEAST</div>
-                                    <div class="text-slate-700 font-medium pr-8">{{ ans.leastOptionContent }}</div>
-                                    <div class="mt-2 flex"><span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide text-gray-500 bg-gray-200">Nhóm {{ ans.leastFactor }}</span></div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                                    <div class="bg-emerald-50/50 border border-emerald-100 p-3 rounded-lg relative overflow-hidden">
+                                        <div class="absolute top-0 right-0 bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-bl-lg">MOST</div>
+                                        <div class="text-slate-700 font-medium pr-8">{{ ans.mostOptionContent }}</div>
+                                        <div class="mt-2 flex"><span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide" :class="getFactorColorClass(ans.mostFactor || 'D')">Nhóm {{ ans.mostFactor }}</span></div>
+                                    </div>
+                                    <div class="bg-rose-50/50 border border-rose-100 p-3 rounded-lg relative overflow-hidden">
+                                        <div class="absolute top-0 right-0 bg-rose-100 text-rose-700 text-[10px] font-bold px-2 py-0.5 rounded-bl-lg">LEAST</div>
+                                        <div class="text-slate-700 font-medium pr-8">{{ ans.leastOptionContent }}</div>
+                                        <div class="mt-2 flex"><span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide text-gray-500 bg-gray-200">Nhóm {{ ans.leastFactor }}</span></div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
+
+                        <div v-if="activeContentTab === 'holland'">
+                            <div v-if="detail.hollandCode" class="flex flex-col items-center justify-center pt-10">
+                                <div class="bg-orange-50 p-10 rounded-2xl border border-orange-200 text-center shadow-sm w-full max-w-lg">
+                                    <h4 class="font-bold text-orange-800 text-sm uppercase tracking-wide mb-4">Kết quả Holland</h4>
+                                    <span class="text-7xl font-black text-orange-600 tracking-[0.2em] drop-shadow-sm block mb-6">
+                                        {{ detail.hollandCode }}
+                                    </span>
+                                    <div class="grid grid-cols-3 gap-4">
+                                        <div v-for="char in detail.hollandCode.split('')" :key="char" class="bg-white p-3 rounded-lg border border-orange-100 shadow-sm">
+                                            <span class="font-bold text-2xl text-slate-700 block mb-1">{{ char }}</span>
+                                            <span class="text-[10px] text-slate-400 uppercase font-bold">Nhóm tính cách</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <el-empty v-else description="Người dùng chưa làm bài test Holland" :image-size="120" />
+                        </div>
+
+                        <div v-if="activeContentTab === 'survey'">
+                             <div v-if="detail.surveyDetails && detail.surveyDetails.length > 0" class="space-y-4">
+                                
+                                <div v-for="item in detail.surveyDetails" :key="item.questionId" class="bg-white p-5 rounded-xl border border-emerald-100 shadow-sm">
+                                    
+                                    <p class="text-emerald-800 font-bold text-sm mb-3 flex items-start gap-2">
+                                        <el-icon class="mt-1"><ChatLineSquare /></el-icon> 
+                                        <span>{{ item.questionText }}</span>
+                                    </p>
+                                    
+                                    <div class="pl-6">
+                                        <ul v-if="Array.isArray(item.answerContent)" class="list-disc pl-4 text-slate-700 space-y-1">
+                                            <li v-for="(ans, idx) in item.answerContent" :key="idx">{{ ans }}</li>
+                                        </ul>
+                                        <p v-else class="text-slate-700 text-base leading-relaxed bg-slate-50 p-3 rounded border border-slate-100">
+                                            {{ item.answerContent }}
+                                        </p>
+                                    </div>
+
+                                </div>
+                            </div>
+                            <el-empty v-else description="Người dùng chưa làm khảo sát" :image-size="120" />
+                        </div>
+
                     </div>
                  </div>
             </div>
         </div>
     </div>
 </template>
+
+<style scoped>
+/* Scrollbar đẹp hơn */
+.custom-scrollbar::-webkit-scrollbar { width: 8px; }
+.custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* Fix Tab Header padding */
+:deep(.el-tabs__header) { margin-bottom: 0; }
+:deep(.el-tabs__nav-wrap::after) { height: 1px; background-color: #f1f5f9; }
+</style>
