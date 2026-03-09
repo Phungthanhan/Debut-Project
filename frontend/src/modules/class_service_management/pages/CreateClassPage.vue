@@ -113,7 +113,7 @@
               <el-form-item label="Tên lớp học" prop="title">
                 <el-input
                   v-model="form.title"
-                  placeholder="VD: Java Backend K15"
+                  placeholder=""
                   :disabled="isReadOnly"
                 />
               </el-form-item>

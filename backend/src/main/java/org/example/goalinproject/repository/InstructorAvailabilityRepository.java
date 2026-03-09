@@ -11,22 +11,44 @@ import java.util.List;
 
 @Repository
 public interface InstructorAvailabilityRepository extends JpaRepository<InstructorAvailability, Long> {
+
     @Query("SELECT i FROM InstructorAvailability i " +
             "WHERE i.instructorId = :instructorId " +
             "AND i.startTime <= :reqStart " +
             "AND i.endTime >= :reqEnd " +
-            "AND i.isLocked = false") // Nhớ check xem slot này đã bị khóa chưa
+            "AND i.isLocked = false")
     List<InstructorAvailability> findAvailableSlots(
             @Param("instructorId") Long instructorId,
             @Param("reqStart") LocalDateTime reqStart,
             @Param("reqEnd") LocalDateTime reqEnd
     );
-    List<InstructorAvailability> findByInstructorId(Long instructorId);
 
+    @Query(value = """
+        SELECT a.* FROM instructor_availabilities a 
+        WHERE a.instructor_id = :instructorId 
+        AND (a.is_locked = false OR a.is_locked IS NULL)
+        AND NOT EXISTS (
+            SELECT 1 FROM class_schedules s
+            LEFT JOIN classes c ON s.class_id = c.id
+            WHERE (s.instructor_id = a.instructor_id OR c.instructor_id = a.instructor_id)
+            AND (s.is_cancelled = false OR s.is_cancelled IS NULL)
+            AND s.start_time < a.end_time AND s.end_time > a.start_time
+        )
+    """, nativeQuery = true)
+    List<InstructorAvailability> findByInstructorId(@Param("instructorId") Long instructorId);
 
-    @Query("SELECT a FROM InstructorAvailability a " +
-            "WHERE a.isLocked = false " +
-            "AND a.startTime < :to AND a.endTime > :from")
+    @Query(value = """
+        SELECT a.* FROM instructor_availabilities a 
+        WHERE (a.is_locked = false OR a.is_locked IS NULL) 
+        AND a.start_time < :to AND a.end_time > :from
+        AND NOT EXISTS (
+            SELECT 1 FROM class_schedules s
+            LEFT JOIN classes c ON s.class_id = c.id
+            WHERE (s.instructor_id = a.instructor_id OR c.instructor_id = a.instructor_id)
+            AND (s.is_cancelled = false OR s.is_cancelled IS NULL)
+            AND s.start_time < a.end_time AND s.end_time > a.start_time
+        )
+    """, nativeQuery = true)
     List<InstructorAvailability> findAllFreeSlotsInRange(
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to

@@ -37,7 +37,6 @@
           </div>
           <div class="flex items-center text-xs font-bold">
             <span class="w-3 h-3 bg-blue-500 rounded mr-1"></span>Đang sửa
-            (Editable)
           </div>
         </div>
       </div>
@@ -690,6 +689,10 @@ const calendarOptions = reactive({
   selectable: true,
   selectMirror: true,
   locale: "vi",
+  allDayText: "Cả ngày",
+  buttonText: {
+    today: "Hôm nay"
+  },
   height: "auto",
   events: calendarEvents,
   select: handleSelect,

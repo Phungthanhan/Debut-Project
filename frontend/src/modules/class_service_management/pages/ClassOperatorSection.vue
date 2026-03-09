@@ -10,10 +10,10 @@
     </div>
 
     <h3 class="font-bold text-orange-800 mb-2 flex items-center gap-2">
-      <el-icon><UserFilled /></el-icon> Người phụ trách (Operator)
+      <el-icon><UserFilled /></el-icon> Người phụ trách
     </h3>
 
-    <el-form-item label="Gán Operator" class="mb-2">
+    <el-form-item label="Gán người phụ trách" class="mb-2">
       <el-select
         v-model="internalId"
         placeholder="Nhập tên hoặc email để tìm..."
