@@ -23,4 +23,6 @@ public interface StudentClassNoteRepository extends JpaRepository<StudentClassNo
             @Param("studentId") Long studentId,
             @Param("currentUserId") Long currentUserId
     );
+
+    List<StudentClassNote> findTop3ByStudentIdAndAuthorIdOrderByCreatedAtDesc(Long studentId, Long authorId);
 }

@@ -44,6 +44,8 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
 
     long countByClassIdAndStudentIdAndStatus(Long classId, Long studentId, TransactionStatus status);
 
+    long countByCoachingSessionIdAndStudentIdAndStatus(Long CoachingSessionId, Long studentId, TransactionStatus status);
+
     boolean existsByUserIdAndVoucherIdAndStatus(Long userId, Long voucherId, TransactionStatus status);
 
     // 🔥 HÀM MỚI: Tìm theo coachingSessionId thay vì classId

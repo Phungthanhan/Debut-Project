@@ -1,6 +1,7 @@
 package org.example.goalinproject.repository;
 
 import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
+import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.entity.CoachingSession;
 import org.example.goalinproject.entity.CoachingSlot;
 import org.springframework.data.domain.Page;
@@ -18,7 +19,7 @@ public interface CoachingSessionRepository extends JpaRepository<CoachingSession
     // Hiện tại OperatingServiceImpl chỉ cần dùng hàm findById() có sẵn.
     // Nếu sau này bạn cần tìm Session theo Student hay Instructor thì thêm hàm:
     // List<CoachingSession> findByStudentId(Long studentId);
-    List<CoachingSession> findByOperatorIdAndOperatorStatus(Long operatorId, String operatorStatus);
+    List<CoachingSession> findByOperatorIdAndOperatorStatus(Long operatorId, EOperatorStatus operatorStatus);
 
     @Query("SELECT c FROM CoachingSession c WHERE " +
             "(:search = '' OR LOWER(c.title) LIKE :search) AND " +

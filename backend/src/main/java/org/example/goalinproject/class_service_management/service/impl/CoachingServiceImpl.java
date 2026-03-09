@@ -142,9 +142,9 @@ public class CoachingServiceImpl implements CoachingService {
         User currentUser = getCurrentUser();
         Long instructorIdToSave = req.getInstructorId();
 
-        if (!isAdmin(currentUser)) {
-            instructorIdToSave = currentUser.getId();
-        }
+//        if (!isAdmin(currentUser)) {
+//            instructorIdToSave = currentUser.getId();
+//        }
 
         if (req.getOperatorId() != null) {
             User op = userRepo.findById(req.getOperatorId())
@@ -221,7 +221,7 @@ public class CoachingServiceImpl implements CoachingService {
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy profile học viên"));
 
             PaymentTransaction transaction = paymentRepo.findFirstByClassIdAndStudentIdAndStatusOrderByCreatedAtDesc(
-                    session.getId(), studentProfile.getId(), "SUCCESS"
+                    session.getId(), studentProfile.getId(), "PAID"
             ).orElse(null);
 
             if (transaction != null) {
@@ -318,6 +318,10 @@ public class CoachingServiceImpl implements CoachingService {
                             .endTime(slotReq.getEndTime())
                             .topic(slotReq.getTopic())
                             .meetingLink(slotReq.getMeetingLink() != null ? slotReq.getMeetingLink() : request.getMeetingLink())
+                            // 1. Gán Operator từ Session xuống Slot
+                            .operatorId(session.getOperatorId())
+                            .operatorStatus(session.getOperatorStatus() != null ? session.getOperatorStatus().name() : "PENDING")
+                            .method(slotReq.getMethod() != null ? slotReq.getMethod() : "ONLINE")
                             .sessionId(id)
                             .method(slotReq.getMethod())
                             .build()
@@ -383,7 +387,7 @@ public class CoachingServiceImpl implements CoachingService {
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy hồ sơ học viên!"));
             Long profileId = studentProfile.getId();
 
-            long count = paymentRepo.countByClassIdAndStudentIdAndStatus(
+            long count = paymentRepo.countByCoachingSessionIdAndStudentIdAndStatus(
                     session.getId(),
                     profileId,
                     TransactionStatus.PAID // Hoặc TransactionStatus.

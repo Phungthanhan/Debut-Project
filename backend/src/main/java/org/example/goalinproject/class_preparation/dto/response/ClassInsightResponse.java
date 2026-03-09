@@ -29,6 +29,22 @@ public class ClassInsightResponse {
     @JsonProperty("coaching_health")
     private CoachingHealth coachingHealth; // Null nếu là Workshop/Public
 
+    @JsonProperty("student_context")
+    private StudentContext studentContext;
+
+    @Data
+    @Builder
+    public static class StudentContext {
+        @JsonProperty("student_name")
+        private String studentName;
+
+        @JsonProperty("disc_type")
+        private String discType;
+
+        @JsonProperty("holland_code")
+        private String hollandCode;
+    }
+
     // --- INNER CLASSES ---
 
     @Data
