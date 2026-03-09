@@ -1,71 +1,127 @@
 <script setup lang="ts">
-import { Clock, Users, ArrowRight, Zap } from 'lucide-vue-next';
+import { Users, ArrowRight, Zap, CheckCircle2, Clock } from 'lucide-vue-next';
 import type { Package } from '../models';
 
 const props = defineProps<{
-  pkg: Package
+  pkg: Package;
+  variant: 'workshop' | 'course'; 
 }>();
 
-const emit = defineEmits(['book']);
+const emit = defineEmits(['click-detail']);
 
-const formatPrice = (price: number) => 
-  new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
+const formatPrice = (price: number) => {
+  if (!price || price === 0) return 'Miễn phí';
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
+};
+
+const handleClick = () => {
+  emit('click-detail', props.pkg.id);
+};
+
+const getClassType = (pkg: any) => pkg.classTypeName || pkg.class_type_name || 'Khóa học';
 </script>
 
 <template>
-  <div class="group relative bg-card rounded-xl border border-border shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 flex flex-col md:flex-row overflow-hidden">
+  
+  <div 
+    v-if="variant === 'workshop'"
+    class="group relative h-full cursor-pointer hover:-translate-y-3 transition-all duration-500"
+    @click="handleClick"
+  >
+    <div class="absolute inset-0 bg-white/10 rounded-3xl backdrop-blur-md border border-white/20 shadow-xl transition-all group-hover:bg-white/20 group-hover:border-white/30 group-hover:shadow-2xl group-hover:shadow-blue-900/30"></div>
     
-    <div v-if="pkg.is_popular" class="absolute top-0 left-0 bg-yellow-400 text-yellow-900 text-[10px] font-bold px-3 py-1 rounded-br-lg z-10 flex items-center gap-1 shadow-sm">
-      <Zap class="w-3 h-3 fill-current" /> TOP YÊU THÍCH
-    </div>
-
-    <div class="w-full md:w-56 h-48 md:h-auto bg-muted shrink-0 relative overflow-hidden">
-      <img 
-        v-if="pkg.image" 
-        :src="pkg.image" 
-        alt="Thumbnail" 
-        class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-      />
-      <div v-else class="w-full h-full flex items-center justify-center bg-accent text-muted-foreground">
-        <span class="text-xs font-medium">No Image</span>
+    <div class="relative flex flex-col h-full rounded-3xl overflow-hidden p-4">
+      <div class="h-52 relative rounded-2xl overflow-hidden mb-4 shadow-md">
+        <div class="absolute inset-0 bg-gradient-to-t from-blue-900/60 to-transparent z-10"></div>
+        <img 
+          :src="pkg.image || 'https://images.unsplash.com/photo-1515187029135-18ee286d815b?q=80&w=800&auto=format&fit=crop'" 
+          class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+        />
+        <div class="absolute top-3 left-3 z-20 bg-orange-500 text-white px-3 py-1.5 rounded-xl flex flex-col items-center text-xs font-bold shadow-lg">
+          <span class="text-xl leading-none font-extrabold">12</span>
+          <span class="text-[9px] uppercase">Tháng 3</span>
+        </div>
       </div>
-      
-      <div class="absolute bottom-2 left-2 bg-black/60 backdrop-blur-sm text-white text-xs px-2 py-1 rounded">
-        {{ pkg.class_type_name }}
-      </div>
-    </div>
 
-    <div class="flex-1 p-5 md:p-6 flex flex-col">
-      <div class="flex-1">
-        <h3 class="text-xl font-bold text-foreground mb-2 group-hover:text-primary transition-colors line-clamp-1">
+      <div class="flex-1 flex flex-col text-white">
+        <div class="text-[11px] uppercase tracking-wider text-orange-300 font-bold mb-3 flex items-center gap-2">
+          <div class="w-2 h-2 rounded-full bg-orange-400 animate-pulse"></div>
+          Workshop Online
+        </div>
+        
+        <h3 class="text-2xl font-bold leading-tight mb-3 group-hover:text-orange-200 transition-colors line-clamp-2 drop-shadow-sm">
           {{ pkg.name }}
         </h3>
         
-        <div class="flex items-center gap-4 text-xs text-muted-foreground mb-4">
-          <div class="flex items-center gap-1.5">
-            <Clock class="w-3.5 h-3.5" /> <span>Lộ trình chuẩn</span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <Users class="w-3.5 h-3.5" /> <span>{{ pkg.target_student_count }} học viên/lớp</span>
-          </div>
-        </div>
+        <p class="text-blue-100 text-sm line-clamp-2 mb-6 opacity-90">
+          {{ pkg.description }}
+        </p>
 
-        <p class="text-sm text-muted-foreground line-clamp-2" v-html="pkg.description"></p>
-      </div>
-
-      <div class="mt-5 pt-4 border-t border-border flex items-end justify-between">
-        <div>
-          <p class="text-xs text-muted-foreground mb-0.5">Chi phí đầu tư</p>
-          <p class="text-xl font-bold text-primary">{{ formatPrice(pkg.price) }}</p>
+        <div class="mt-auto flex items-center justify-between border-t border-white/10 pt-4">
+          <div class="flex items-center gap-2 text-xs text-gray-300">
+            <Users class="w-4 h-4 text-purple-400" />
+            <span>Sĩ số giới hạn</span>
+          </div>
+          <button class="flex items-center gap-1 text-sm font-bold text-white hover:text-purple-300 transition-colors">
+            Đăng ký <ArrowRight class="w-4 h-4" />
+          </button>
         </div>
-        
-        <button 
-          @click="emit('book', pkg)"
-          class="bg-secondary hover:bg-secondary/90 text-secondary-foreground font-semibold py-2 px-5 rounded-lg shadow-sm flex items-center gap-2 transition-all active:scale-95"
-        >
-          Đặt lịch <ArrowRight class="w-4 h-4" />
-        </button>
       </div>
     </div>
   </div>
+
+  <div 
+    v-else
+    class="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl hover:shadow-blue-100/50 transition-all duration-300 flex flex-col h-full cursor-pointer overflow-hidden relative"
+    @click="handleClick"
+  >
+    <div class="h-52 relative overflow-hidden bg-gray-100">
+      <img 
+         :src="pkg.image || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=800&auto=format&fit=crop'" 
+         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+      />
+      <div class="absolute top-4 left-4">
+        <span class="inline-block bg-blue-600/90 backdrop-blur text-white text-[10px] font-bold px-3 py-1.5 rounded-lg shadow-sm uppercase tracking-wide">
+          {{ getClassType(pkg) }}
+        </span>
+      </div>
+      <div v-if="pkg.isPopular" class="absolute top-4 right-4 z-10 bg-orange-500 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1 animate-bounce">
+        <Zap class="w-3 h-3 fill-current" /> HOT
+      </div>
+    </div>
+
+    <div class="p-6 flex-1 flex flex-col relative">
+      <div class="absolute top-0 left-6 right-6 h-1 bg-blue-600 rounded-b-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
+
+      <h3 class="text-xl font-bold text-gray-900 mb-3 line-clamp-2 group-hover:text-blue-700 transition-colors mt-2">
+        {{ pkg.name }}
+      </h3>
+
+      <div class="flex items-center gap-5 text-sm text-gray-500 mb-5">
+         <div class="flex items-center gap-1.5">
+            <Users class="w-4 h-4 text-blue-500" />
+            <span>Lớp tiêu chuẩn</span>
+         </div>
+         <div class="flex items-center gap-1.5">
+            <CheckCircle2 class="w-4 h-4 text-green-500" />
+            <span>Có chứng chỉ</span>
+         </div>
+      </div>
+
+      <p class="text-sm text-gray-600 line-clamp-2 mb-6 flex-1 leading-relaxed">
+        {{ pkg.description }}
+      </p>
+
+      <div class="flex items-end justify-between pt-5 border-t border-gray-50 mt-auto">
+         <div>
+            <div class="text-[11px] text-gray-400 font-bold uppercase mb-1">Học phí ưu đãi</div>
+            <div class="text-2xl font-extrabold text-orange-600 leading-none">{{ formatPrice(pkg.price) }}</div>
+         </div>
+         <button class="flex items-center gap-2 text-sm font-bold text-blue-600 hover:text-orange-600 transition-colors bg-blue-50 hover:bg-orange-50 px-4 py-2 rounded-xl">
+           Chi tiết <ArrowRight class="w-4 h-4" />
+         </button>
+      </div>
+    </div>
+  </div>
+
 </template>

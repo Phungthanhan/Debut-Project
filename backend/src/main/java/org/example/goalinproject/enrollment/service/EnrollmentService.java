@@ -24,4 +24,6 @@ public interface EnrollmentService {
 
     Page<ConsultationRequest> getMyConsultationRequests(int page, int limit);
     VnPayIpnResponse processVnPayIPN(HttpServletRequest request);
+    WorkshopEnrollmentResponse getWorkshopDetailForEnrollment(Long packageId);
+    BookingResponse createCoachingPayment(Long sessionId, User currentUser, String clientIp);
 }

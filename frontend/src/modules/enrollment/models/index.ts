@@ -20,29 +20,33 @@ export interface Package {
   code: string;
   price: number;
   description: string;
-  targetStudentCount: number;
-  classTypeName: string;
-  isPopular: boolean;
+  class_type_name?: string; 
+  classTypeName?: string;   
+  target_student_count?: number;
+  targetStudentCount?: number;
+  is_popular?: boolean;
+  isPopular?: boolean;
+  image?: string;
 }
 
-// 🔥 UPDATE INTERFACE NÀY ĐỂ FIX LỖI
+// 🔥 UPDATE: Thêm các trường cần thiết cho Workshop Detail
 export interface ClassItem {
   id: number;
   title: string;
-  thumbnail: string;
+  thumbnail?: string; // Ảnh riêng của lớp/workshop
   price: number;
   status: string;
-  instructorId: number;
+  instructorId?: number;
   instructorName: string;
-  instructorAvatar: string;
+  instructorAvatar?: string; // Avatar giảng viên
+  instructorBio?: string;    // Giới thiệu giảng viên
   startDate: string; 
-  
-  // 🔥 Thêm dòng này
+  endDate?: string;
   scheduleTime: string; 
-
   capacity: number;
   enrolledCount: number;
   remainingSlots: number;
+  platform?: string; // Google Meet / Zoom
 }
 
 export interface PackageDetail {
@@ -52,8 +56,37 @@ export interface PackageDetail {
   price: number;
   targetStudentCount: number;
   classTypeName: string;
-  // Map đúng tên field trả về từ backend (camelCase)
   availableClasses: ClassItem[]; 
+  
+  // 🔥 Thêm trường cho nội dung Workshop
+  contentDetail?: string; 
+  discountPrice?: number;
+}
+
+// 🔥 DTO MỚI: Hứng dữ liệu từ API Workshop Detail
+export interface WorkshopDetailResponse {
+  id: number;          // packageId
+  classId: number;     // classId thực tế
+  title: string;
+  description: string;
+  price: number;
+  thumbnail: string;
+  contentDetail: string;
+  targetAudience: string;
+  
+  startDate: string;
+  endDate: string;
+  duration: number;
+  platform: string;
+  
+  maxParticipants: number;
+  enrolledCount: number;
+  remainingSlots: number;
+  status: string; // OPEN, FULL, CLOSED
+  
+  instructorName: string;
+  instructorAvatar: string;
+  instructorBio: string;
 }
 
 export interface BookingPayload {
@@ -99,27 +132,19 @@ export interface MyClass {
 }
 
 export interface JoinInfo {
-  classId: number;       // Backend: classId
-  classTitle: string;    // Backend: classTitle
+  classId: number;       
+  classTitle: string;    
   status: string;
-  
-  joinInfo: {            // Backend: joinInfo
+  joinInfo: {            
     platform: string;
-    meetingUrl: string;  // Backend: meetingUrl (Quan trọng nhất)
-    sessionTitle: string;// Backend: sessionTitle
+    meetingUrl: string;  
+    sessionTitle: string;
   };
-  
   materials: {
     type: string;
     name: string;
     url: string;
   }[];
-}
-export interface ScheduleItem {
-  id: number;
-  start_time: string;
-  end_time: string;
-  content: string;
 }
 
 export interface ClassDetail {
@@ -127,5 +152,28 @@ export interface ClassDetail {
   title: string;
   description: string;
   instructor_name: string;
-  schedules: ScheduleItem[];
+  schedules: {
+    id: number;
+    start_time: string;
+    end_time: string;
+    content: string;
+  }[];
+}
+
+// Trong file models/index.ts
+
+export interface CoachingSession {
+  id: number;
+  title: string;
+  description: string;
+  studentId: number;
+  instructorId: number;
+  status: string; // SCHEDULED, CONFIRMED...
+  cost: number;
+  startTime: string; // ISO Date String
+  endTime: string;
+  meetingLink: string;
+  isPaid: boolean;
+  operatorStatus: string;
+  // ... các trường khác nếu cần
 }

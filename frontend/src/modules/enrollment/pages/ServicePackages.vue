@@ -1,81 +1,127 @@
-<!-- frontend/src/modules/enrollment/pages/ServicePackages.vue -->
 <script setup lang="ts">
-import { onMounted, ref, computed } from 'vue';
+import { onMounted, computed } from 'vue';
+import { useRouter } from 'vue-router';
 import { useEnrollmentStore } from '../store';
 import CompanyHeader from '../components/CompanyHeader.vue';
-import FilterSidebar from '../components/FilterSidebar.vue';
 import ServiceCard from '../components/ServiceCard.vue';
-import BookingWizard from '../components/BookingWizard.vue';
-import type { Package } from '../models';
+import { Sparkles, GraduationCap, Loader2, ArrowRight, Zap } from 'lucide-vue-next';
 
 const store = useEnrollmentStore();
-const isBookingOpen = ref(false);
-const selectedPackage = ref<Package | null>(null);
+const router = useRouter();
 
 onMounted(() => {
   store.fetchPackages();
 });
 
-const openWizard = (pkg: Package) => {
-  selectedPackage.value = pkg;
-  isBookingOpen.value = true;
-};
+// Logic phân loại (Giữ nguyên)
+const workshopPackages = computed(() => {
+  return store.packages.filter(pkg => {
+    const typeName = pkg.classTypeName || (pkg as any).class_type_name;
+    return typeName === 'WORKSHOP' || typeName === 'Workshop';
+  });
+});
 
-const closeWizard = () => {
-  isBookingOpen.value = false;
-  selectedPackage.value = null;
+const standardPackages = computed(() => {
+  return store.packages.filter(pkg => {
+    const typeName = pkg.classTypeName || (pkg as any).class_type_name;
+    return typeName !== 'WORKSHOP' && typeName !== 'Workshop';
+  });
+});
+
+// Trong ServicePackages.vue
+const goToDetail = (id: number) => {
+  // Tìm gói trong store để check loại
+  const pkg = store.packages.find(p => p.id === id);
+  const typeName = pkg?.classTypeName || (pkg as any)?.class_type_name;
+
+  if (typeName === 'WORKSHOP' || typeName === 'Workshop') {
+    router.push({ name: 'WorkshopDetail', params: { id } });
+  } else {
+    router.push({ name: 'PackageDetail', params: { id } });
+  }
 };
 </script>
 
 <template>
-  <div class="min-h-screen bg-background font-sans pb-20">
-    
+  <div class="min-h-screen bg-gray-50 font-sans">
     <CompanyHeader />
 
-    <div class="container mx-auto px-4">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        
-        <div class="lg:col-span-3 hidden lg:block">
-          <FilterSidebar />
+    <div v-if="workshopPackages.length > 0" class="relative py-20 overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-to-br from-blue-800 via-blue-600 to-orange-500 transform -skew-y-2 origin-top-left scale-110"></div>
+      <div class="absolute inset-0 bg-gradient-to-t from-blue-900/50 to-transparent mix-blend-overlay"></div>
+      
+      <div class="absolute top-10 right-10 w-64 h-64 bg-orange-400/30 rounded-full blur-3xl animate-pulse"></div>
+      <div class="absolute bottom-10 left-10 w-80 h-80 bg-blue-400/20 rounded-full blur-3xl"></div>
+
+      <div class="container mx-auto px-4 relative z-10">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between mb-12 gap-6">
+          <div>
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-white text-sm font-bold uppercase tracking-wider mb-4 backdrop-blur-md shadow-sm">
+              <Zap class="w-4 h-4 text-orange-400 fill-orange-400" />
+              Sự kiện nổi bật tháng này
+            </div>
+            <h2 class="text-4xl md:text-5xl font-extrabold text-white leading-tight drop-shadow-sm">
+              Workshops & <span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-300 to-yellow-200">Talkshows</span>
+            </h2>
+            <p class="text-blue-100 mt-4 text-lg max-w-xl">
+              Gặp gỡ chuyên gia, mở rộng mạng lưới và cập nhật kiến thức thực chiến mới nhất.
+            </p>
+          </div>
+          
+          <button class="group flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-6 py-3 rounded-full font-bold transition-all border border-white/20 backdrop-blur-md">
+            Xem tất cả sự kiện <ArrowRight class="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+          </button>
         </div>
 
-        <div class="lg:col-span-9">
-          
-          <div class="flex items-center justify-between mb-6">
-            <div>
-              <h2 class="text-2xl font-bold text-foreground">Dịch vụ nổi bật</h2>
-              <p class="text-sm text-muted-foreground mt-1">Chọn gói phù hợp để bắt đầu hành trình của bạn</p>
-            </div>
-            </div>
-
-          <div v-if="store.isLoading" class="grid gap-6">
-            <div v-for="i in 3" :key="i" class="h-48 bg-muted rounded-xl animate-pulse"></div>
-          </div>
-
-          <div v-else-if="store.filteredPackages.length === 0" class="text-center py-20 bg-card border border-dashed border-border rounded-xl">
-            <p class="text-muted-foreground">Không tìm thấy dịch vụ nào phù hợp với bộ lọc.</p>
-            <button @click="store.setFilter('all')" class="mt-4 text-primary font-medium hover:underline">Xem tất cả</button>
-          </div>
-
-          <div v-else class="grid gap-6">
-            <ServiceCard 
-              v-for="pkg in store.filteredPackages" 
-              :key="pkg.id" 
-              :pkg="pkg"
-              @book="openWizard"
-            />
-          </div>
-
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <ServiceCard 
+            v-for="pkg in workshopPackages" 
+            :key="pkg.id" 
+            :pkg="pkg"
+            variant="workshop" 
+            @click-detail="goToDetail(pkg.id)"
+          />
         </div>
       </div>
     </div>
 
-    <BookingWizard 
-      v-if="isBookingOpen"
-      :isOpen="isBookingOpen"
-      :pkg="selectedPackage"
-      @close="closeWizard"
-    />
+    <div class="py-20 bg-gray-50 relative z-20">
+      <div class="container mx-auto px-4">
+        
+        <div class="flex items-center gap-5 mb-12">
+          <div class="w-14 h-14 bg-blue-600 rounded-2xl shadow-lg shadow-blue-600/20 flex items-center justify-center transform -rotate-6">
+            <GraduationCap class="w-8 h-8 text-white" />
+          </div>
+          <div>
+            <h2 class="text-3xl md:text-4xl font-bold text-gray-900">Lộ trình đào tạo chuyên sâu</h2>
+            <p class="text-gray-600 mt-2 text-lg">Các khóa học được thiết kế bài bản giúp bạn làm chủ kỹ năng.</p>
+          </div>
+        </div>
 
+        <div v-if="store.isLoading" class="flex flex-col items-center justify-center py-28">
+          <Loader2 class="w-14 h-14 animate-spin text-blue-600 mb-6" />
+          <p class="text-gray-500 font-medium text-lg">Đang tải dữ liệu khóa học...</p>
+        </div>
+
+        <div v-else-if="standardPackages.length === 0" class="text-center py-28 bg-white rounded-3xl border-2 border-dashed border-gray-200">
+           <div class="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-6">
+             <Sparkles class="w-10 h-10 text-blue-400" />
+           </div>
+           <h3 class="text-xl font-bold text-gray-800 mb-2">Chưa có khóa học nào</h3>
+           <p class="text-gray-500 font-medium">Vui lòng quay lại sau hoặc tham khảo các Workshop phía trên.</p>
+        </div>
+
+        <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+          <ServiceCard 
+            v-for="pkg in standardPackages" 
+            :key="pkg.id" 
+            :pkg="pkg"
+            variant="course"
+            @click-detail="goToDetail(pkg.id)"
+          />
+        </div>
+
+      </div>
+    </div>
   </div>
 </template>

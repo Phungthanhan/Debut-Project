@@ -1,6 +1,7 @@
 package org.example.goalinproject.repository;
 
 import org.example.goalinproject.enrollment.enums.PaymentStatus;
+import org.example.goalinproject.enrollment.enums.TransactionType;
 import org.example.goalinproject.entity.PaymentTransaction;
 import org.example.goalinproject.promotion.enums.TransactionStatus;
 import org.springframework.data.domain.Page;
@@ -44,4 +45,20 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     long countByClassIdAndStudentIdAndStatus(Long classId, Long studentId, TransactionStatus status);
 
     boolean existsByUserIdAndVoucherIdAndStatus(Long userId, Long voucherId, TransactionStatus status);
+
+    // 🔥 HÀM MỚI: Tìm theo coachingSessionId thay vì classId
+    Optional<PaymentTransaction> findFirstByCoachingSessionIdAndUserIdAndTransactionTypeAndStatus(
+            Long coachingSessionId,
+            Long userId,
+            TransactionType transactionType,
+            TransactionStatus status
+    );
+    Optional<PaymentTransaction> findFirstByCoachingSessionIdAndStudentIdAndTransactionTypeAndStatus(
+            Long coachingSessionId,
+            Long userId,
+            TransactionType transactionType,
+            TransactionStatus status
+    );
 }
+
+

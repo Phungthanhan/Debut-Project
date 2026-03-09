@@ -1,7 +1,10 @@
 // FILE: src/modules/enrollment/store/index.ts
 import { defineStore } from 'pinia';
 import { EnrollmentAPI } from '../services/api';
-import type { Package, PackageDetail, MyClass, PackageSearchParams, ClassDetail, JoinInfo } from '../models';
+import type { 
+  Package, PackageDetail, MyClass, PackageSearchParams, 
+  ClassDetail, JoinInfo, ClassItem 
+} from '../models';
 
 export const useEnrollmentStore = defineStore('enrollment', {
   state: () => ({
@@ -11,40 +14,35 @@ export const useEnrollmentStore = defineStore('enrollment', {
     isLoading: false,
     error: null as string | null,
     activeFilter: 'all' as 'all' | 'popular' | 'student' | 'professional', 
+    
+    // Promo State
     voucherCode: '' as string,
     referralCode: '' as string,
-    discountAmount: 0 as number, // Tổng tiền giảm
+    discountAmount: 0 as number,
     referralDiscount: 0 as number,
     voucherDiscount: 0 as number,
     isCheckingPromo: false,
     promoError: null as string | null,
     promoSuccess: null as string | null,
+    
     isFetchingClasses: false,
-    currentClass: null as ClassDetail | null, // Chi tiết lớp (Lộ trình)
+    currentClass: null as ClassDetail | null,
     currentJoinInfo: null as JoinInfo | null,
+    pendingCoachingOrders: [] as any[], // Danh sách đơn chờ thanh toán
+    isProcessingPayment: false,         // Loading khi bấm nút thanh toán
   }),
+
   getters: {
     finalPrice: (state) => {
       if (!state.currentPackage) return 0;
-      // Giả sử lấy giá của lớp đầu tiên trong gói (hoặc logic chọn lớp của bạn)
-      // Lưu ý: Logic này sẽ được refine ở Component khi user chọn class cụ thể
       return 0; 
     },
-    // 🧠 Logic lọc thông minh tại Frontend giúp trải nghiệm mượt mà tức thì
     filteredPackages: (state) => {
-      if (state.activeFilter === 'popular') {
-        return state.packages.filter(p => p.isPopular); // Cần backend trả field này hoặc tự quy định logic
-      }
-      if (state.activeFilter === 'student') {
-        // Giả lập logic lọc theo tên hoặc category
-        return state.packages.filter(p => p.name.toLowerCase().includes('học sinh') || p.name.toLowerCase().includes('sinh viên'));
-      }
-      if (state.activeFilter === 'professional') {
-        return state.packages.filter(p => p.name.toLowerCase().includes('đi làm') || p.name.toLowerCase().includes('chuyên sâu'));
-      }
+      if (state.activeFilter === 'popular') return state.packages.filter(p => p.isPopular);
+      if (state.activeFilter === 'student') return state.packages.filter(p => p.name.toLowerCase().includes('học sinh') || p.name.toLowerCase().includes('sinh viên'));
+      if (state.activeFilter === 'professional') return state.packages.filter(p => p.name.toLowerCase().includes('đi làm') || p.name.toLowerCase().includes('chuyên sâu'));
       return state.packages;
     },
-    
     popularPackages: (state) => state.packages.filter(p => p.isPopular).slice(0, 3)
   },
 
@@ -57,7 +55,6 @@ export const useEnrollmentStore = defineStore('enrollment', {
       this.isLoading = true;
       try {
         const res = await EnrollmentAPI.getPackages({ limit: 100, ...params });
-        // Xử lý response wrapper chuẩn
         if (res.data && res.data.result) {
              this.packages = res.data.result.content || [];
         } else {
@@ -75,17 +72,72 @@ export const useEnrollmentStore = defineStore('enrollment', {
       this.currentPackage = null; 
       try {
         const res = await EnrollmentAPI.getPackageDetail(id);
-        if (res.data?.result) {
-            this.currentPackage = res.data.result;
-        } else if ((res as any).result) {
-            this.currentPackage = (res as any).result;
-        }
+        const data = res.data?.result || (res as any).result;
+        this.currentPackage = data;
       } catch (err) {
         console.error("Lỗi tải chi tiết:", err);
       } finally {
         this.isLoading = false;
       }
     },
+
+    // 🔥 ACTION MỚI: Lấy chi tiết Workshop và MAP dữ liệu vào currentPackage
+    async fetchWorkshopDetail(packageId: number) {
+      this.isLoading = true;
+      this.currentPackage = null;
+      try {
+        const res = await EnrollmentAPI.getWorkshopDetail(packageId);
+        const data = res.data?.result || (res as any).result;
+
+        if (data) {
+          // Helper format time
+          const formatTime = (iso: string) => {
+             if(!iso) return '';
+             const d = new Date(iso);
+             return `${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`;
+          };
+
+          // 1. Tạo đối tượng ClassItem từ dữ liệu Workshop
+          const workshopClass: ClassItem = {
+            id: data.classId,
+            title: data.title,
+            thumbnail: data.thumbnail,
+            price: data.price,
+            status: data.status, // OPEN / FULL
+            instructorId: 0, // Không quan trọng
+            instructorName: data.instructorName,
+            instructorAvatar: data.instructorAvatar,
+            instructorBio: data.instructorBio,
+            startDate: data.startDate,
+            endDate: data.endDate,
+            scheduleTime: `${formatTime(data.startDate)} - ${formatTime(data.endDate)}`,
+            capacity: data.maxParticipants,
+            enrolledCount: data.enrolledCount,
+            remainingSlots: data.remainingSlots,
+            platform: data.platform
+          };
+
+          // 2. Map vào currentPackage để UI WorkshopDetailPage sử dụng lại
+          this.currentPackage = {
+            id: data.id,
+            name: data.title,
+            description: data.description,
+            price: data.price,
+            targetStudentCount: data.maxParticipants,
+            classTypeName: 'WORKSHOP',
+            // Nhét nội dung chi tiết vào
+            contentDetail: data.contentDetail, 
+            // Tạo mảng availableClasses chứa đúng 1 lớp workshop này
+            availableClasses: [workshopClass]
+          };
+        }
+      } catch (err) {
+        console.error("Lỗi tải chi tiết Workshop:", err);
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
     async checkVoucher(code: string, classId: number) {
       this.isCheckingPromo = true;
       this.promoError = null;
@@ -126,32 +178,21 @@ export const useEnrollmentStore = defineStore('enrollment', {
         const result = res.data?.result || (res as any).result;
 
         if (result && result.valid) {
-            
-          // CASE 1: MÃ GIỚI THIỆU THẬT
           if (result.type === 'REFERRAL' || !result.type) {
               this.referralCode = code;
               this.referralDiscount = result.discountAmount;
               this.promoSuccess = `Mã giới thiệu hợp lệ! -${new Intl.NumberFormat('vi-VN').format(result.discountAmount)}đ`;
           } 
-          
-          // CASE 2: MÃ VOUCHER ẨN (SPECIAL GUEST)
           else if (result.type === 'VOUCHER') {
-              this.referralCode = ''; // Xóa khỏi ô referral
+              this.referralCode = ''; 
               this.referralDiscount = 0;
-              
-              // Điền vào ô Voucher
               this.voucherCode = code; 
-              
-              // Gọi validate voucher chính thức để tính tiền
               await this.checkVoucher(code, classId); 
-              
               this.promoSuccess = `Đã kích hoạt mã bí mật: ${code}`;
               return 'IS_VOUCHER'; 
           }
-
         }
       } catch (err: any) {
-        // 🔥 Hiển thị lỗi từ Backend (VD: "Đây là mã công khai...")
         this.promoError = err.response?.data?.message || 'Lỗi mã giới thiệu';
         this.referralDiscount = 0;
         this.referralCode = '';
@@ -161,12 +202,10 @@ export const useEnrollmentStore = defineStore('enrollment', {
       }
     },
 
-    // 3. Helper tính tổng
     calculateTotalDiscount() {
       this.discountAmount = (this.voucherDiscount || 0) + (this.referralDiscount || 0);
     },
 
-    // 4. Reset khi đóng modal
     resetPromo() {
       this.voucherCode = '';
       this.referralCode = '';
@@ -176,6 +215,7 @@ export const useEnrollmentStore = defineStore('enrollment', {
       this.promoError = null;
       this.promoSuccess = null;
     },
+
     async registerClass(classId: number) {
       this.isLoading = true;
       this.error = null;
@@ -192,7 +232,6 @@ export const useEnrollmentStore = defineStore('enrollment', {
         const result = responseData.result || responseData.data?.result;
 
         if (!result) {
-            console.error("Response Full:", responseData);
             throw new Error("Không nhận được kết quả từ server");
         }
         const url = result.payment_url || result.paymentUrl;
@@ -200,7 +239,6 @@ export const useEnrollmentStore = defineStore('enrollment', {
         if (url) {
           return url;
         }
-        
         throw new Error("Không tìm thấy link thanh toán (payment_url) trong phản hồi!");
 
       } catch (err: any) {
@@ -217,6 +255,7 @@ export const useEnrollmentStore = defineStore('enrollment', {
         this.isLoading = false;
       }
     },
+
     async fetchMyClasses() {
       this.isFetchingClasses = true;
       try {
@@ -232,30 +271,27 @@ export const useEnrollmentStore = defineStore('enrollment', {
         this.isFetchingClasses = false;
       }
     },
-    
 
-    // Action lấy link và mở tab mới
     async joinClass(classId: number) {
       try {
         const res = await EnrollmentAPI.getJoinInfo(classId);
         const data = res.data?.result || (res as any).result;
+        const joinData = data?.joinInfo;
+        const meetingUrl = joinData?.meetingUrl;
 
-    // 🔥 FIX: Check cả 2 trường hợp camelCase và snake_case để chắc chắn bắt được dữ liệu
-    const joinData = data?.joinInfo;
-    const meetingUrl = joinData?.meetingUrl;
-
-    if (meetingUrl) {
-      window.open(meetingUrl, '_blank');
-      return true;
-    } else {
-      alert("Chưa có link phòng học (Data missing).");
-      return false;
-    }
+        if (meetingUrl) {
+          window.open(meetingUrl, '_blank');
+          return true;
+        } else {
+          alert("Chưa có link phòng học (Data missing).");
+          return false;
+        }
       } catch (err: any) {
         alert(err.response?.data?.message || "Không thể vào lớp lúc này.");
         return false;
       }
     },
+
     async fetchClassDetail(classId: number) {
       this.isLoading = true;
       this.currentClass = null;
@@ -273,21 +309,55 @@ export const useEnrollmentStore = defineStore('enrollment', {
         this.isLoading = false;
       }
     },
+
     async fetchJoinInfo(classId: number) {
       this.currentJoinInfo = null;
       try {
         const res = await EnrollmentAPI.getJoinInfo(classId);
         const data = res.data?.result || (res as any).result;
-        
         if (data) {
           this.currentJoinInfo = data;
-          return data; // Trả về để component dùng nếu cần
+          return data; 
         }
       } catch (err: any) {
         console.error("Lỗi lấy link join:", err);
-        // Không throw lỗi chặn dòng chảy, chỉ log
       }
     },
+    // 🔥 [MỚI] Action lấy danh sách đơn chờ thanh toán
+    async fetchPendingCoachingOrders() {
+      this.isLoading = true;
+      try {
+        const res = await EnrollmentAPI.getPendingCoachingPayments();
+        this.pendingCoachingOrders = res.data?.result || (res as any).result || [];
+      } catch (err) {
+        console.error("Lỗi lấy danh sách Coaching:", err);
+        this.pendingCoachingOrders = [];
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
+    // 🔥 [MỚI] Action thực hiện thanh toán Coaching
+    async payForCoaching(sessionId: number) {
+      this.isProcessingPayment = true;
+      try {
+        const res = await EnrollmentAPI.payForCoachingSession(sessionId);
+        const result = res.data?.result || (res as any).result;
+
+        if (result && result.paymentUrl) {
+          // Trả về URL để Component tự redirect
+          return result.paymentUrl;
+        } else {
+          throw new Error("Không nhận được link thanh toán");
+        }
+      } catch (err: any) {
+        console.error("Lỗi thanh toán Coaching:", err);
+        throw err; // Ném lỗi ra để Component hiện thông báo
+      } finally {
+        this.isProcessingPayment = false;
+      }
+    },
+
     openMeeting() {
       if (this.currentJoinInfo?.joinInfo?.meetingUrl) {
          window.open(this.currentJoinInfo.joinInfo.meetingUrl, '_blank');

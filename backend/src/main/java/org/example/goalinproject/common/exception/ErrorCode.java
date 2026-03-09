@@ -57,6 +57,7 @@ public enum ErrorCode {
     //enrollment
     RESOURCE_NOT_FOUND(1044, "Không tìm thấy dữ liệu yêu cầu.", HttpStatus.NOT_FOUND),
     CLASS_IS_FULL(1045, "Lớp học đã hết chỗ.", HttpStatus.BAD_REQUEST),
+    CLASS_NOT_FOUND(1048, "Không tìm thấy thông tin lớp học", HttpStatus.BAD_REQUEST),
     ALREADY_ENROLLED(1046, "Bạn đã đăng ký lớp học này rồi.", HttpStatus.BAD_REQUEST),
     INVALID_VOUCHER(1047, "Mã giảm giá không hợp lệ.", HttpStatus.BAD_REQUEST),
     CANNOT_CANCEL(1007, "Cannot cancel booking (Already completed or invalid status)", HttpStatus.BAD_REQUEST),
@@ -73,6 +74,8 @@ public enum ErrorCode {
     VOUCHER_ALREADY_USED(1053, "Bạn đã sử dụng mã giảm giá này rồi", HttpStatus.BAD_REQUEST),
     ORDER_VALUE_NOT_MET(1054, "Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã này", HttpStatus.BAD_REQUEST),
     VOUCHER_NOT_APPLICABLE(1055, "Mã giảm giá không áp dụng cho dịch vụ này", HttpStatus.BAD_REQUEST),
+    PAYMENT_ALREADY_PROCESSED(1056, "Giao dịch đã hoàn thành", HttpStatus.BAD_REQUEST),
+    TRANSACTION_NOT_FOUND(1057, "Không tìm thấy giao dịch", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;

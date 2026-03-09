@@ -42,5 +42,19 @@ export const enrollmentRoutes: RouteRecordRaw[] = [
   {
     path: '',
     redirect: { name: 'EnrollmentPackages' }
-  }
+  },
+  // Thêm vào enrollmentRoutes
+{
+  // Route riêng cho Workshop (Giao diện Event)
+  path: 'workshops/:id', 
+  name: 'WorkshopDetail',
+  component: () => import('./pages/WorkshopDetailPage.vue'), // File mới sẽ tạo bên dưới
+  meta: { title: 'Tham gia Workshop' }
+},
+{
+  path: 'orders',
+  name: 'PendingOrders',
+  component: () => import('./pages/PendingOrdersPage.vue'),
+  meta: { title: 'Thanh toán học phí' }
+}
 ];

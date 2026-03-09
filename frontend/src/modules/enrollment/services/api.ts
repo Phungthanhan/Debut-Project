@@ -11,7 +11,8 @@ import type {
   PackageSearchParams, 
   JoinInfo,
   ClassDetail,
-  Voucher
+  Voucher,
+  WorkshopDetailResponse
 } from '../models';
 
 export const EnrollmentAPI = {
@@ -29,7 +30,11 @@ export const EnrollmentAPI = {
     return request.get<ApiResponse<PackageDetail>>(`/enrollment/packages/${id}`);
   },
 
-  // 🔥 THÊM HÀM NÀY CHO BOOKING WIZARD
+  // 🔥 API MỚI: Lấy chi tiết Workshop (Flatten Data)
+  getWorkshopDetail(packageId: number) {
+    return request.get<ApiResponse<WorkshopDetailResponse>>(`/enrollment/workshops/${packageId}/detail`);
+  },
+
   getAvailableVouchers(orderAmount: number) {
     return request.get<ApiResponse<Voucher[]>>('/promotion/available-vouchers', { 
       params: { orderAmount } 
@@ -39,9 +44,10 @@ export const EnrollmentAPI = {
   createBooking(payload: BookingPayload) {
     return request.post<ApiResponse<BookingResponse>>('/enrollment/bookings', payload);
   },
+
   validateVoucher(code: string, classId: number) {
     return request.get(`/promotion/validate-voucher`, { 
-      params: { code, classId } // Lưu ý: Backend có thể cần check theo amount chứ không phải classId, tùy logic PromotionService
+      params: { code, classId } 
     });
   },
 
@@ -51,7 +57,6 @@ export const EnrollmentAPI = {
     });
   },
 
-  // 🔥 FIX LỖI TẠI ĐÂY: Thêm params vào hàm này
   getMyClasses(params: { page?: number; limit?: number } = {}) {
     return request.get<ApiResponse<PageResponse<MyClass>>>('/enrollment/my/classes', { params });
   },
@@ -63,6 +68,7 @@ export const EnrollmentAPI = {
   getClassDetail(classId: number) {
     return request.get<ApiResponse<ClassDetail>>(`/classes/${classId}`);
   },
+
   verifyPayment: async (queryParams: any) => {
     return await request.get('/enrollment/vnpay-return', {
       params: queryParams

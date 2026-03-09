@@ -19,4 +19,5 @@ public interface CoachingService {
     void changeStatus(Long id, ECoachingStatus status);
     void cancelSession(Long id, String reason);
     void handleOperatorDecision(Long sessionId, boolean isAccepted);
+    List<CoachingResponse> getMyPendingPayments();
 }

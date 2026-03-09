@@ -16,6 +16,9 @@ public class BookingRequest {
     @JsonProperty("classId") // Map chính xác tên trường JSON
     private Long classId;
 
+    @JsonProperty("type")
+    private String type;
+
     @JsonProperty("voucherCode")
     private String voucherCode;
 

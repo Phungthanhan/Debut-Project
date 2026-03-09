@@ -138,4 +138,14 @@ public class EnrollmentController {
         enrollmentService.createConsultationRequest(req, currentUser);
         return ResponseEntity.ok(ApiResponse.created("Request submitted"));
     }
+
+    // API MỚI: Dành riêng cho trang chi tiết Workshop
+    @GetMapping("/workshops/{packageId}/detail")
+    public ResponseEntity<?> getWorkshopEnrollmentDetail(@PathVariable Long packageId) {
+        return ResponseEntity.ok(ApiResponse.builder()
+                .code(200)
+                .message("Success")
+                .result(enrollmentService.getWorkshopDetailForEnrollment(packageId))
+                .build());
+    }
 }

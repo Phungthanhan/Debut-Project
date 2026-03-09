@@ -1,5 +1,6 @@
 package org.example.goalinproject.repository;
 
+import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
 import org.example.goalinproject.entity.CoachingSession;
 import org.example.goalinproject.entity.CoachingSlot;
 import org.springframework.data.domain.Page;
@@ -42,6 +43,16 @@ public interface CoachingSessionRepository extends JpaRepository<CoachingSession
             @Param("instructorId") Long instructorId,
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end
+    );
+
+    @Query("SELECT c FROM CoachingSession c WHERE c.studentId = :studentId " +
+            "AND c.isPaid = false " +
+            "AND c.cost > 0 " +
+            "AND c.status IN (:statuses) " +
+            "ORDER BY c.createdAt DESC")
+    List<CoachingSession> findPendingPaymentSessions(
+            @Param("studentId") Long studentId,
+            @Param("statuses") List<ECoachingStatus> statuses
     );
 
 }

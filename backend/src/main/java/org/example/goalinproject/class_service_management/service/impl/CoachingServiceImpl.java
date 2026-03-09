@@ -325,8 +325,12 @@ public class CoachingServiceImpl implements CoachingService {
             coachingSlotRepo.saveAll(newSlots);
         }
 
-        PaymentTransaction transaction = paymentRepo.findByClassIdAndStudentId(session.getId(), session.getStudentId())
-                .orElse(null);
+        PaymentTransaction transaction = paymentRepo.findFirstByCoachingSessionIdAndStudentIdAndTransactionTypeAndStatus(
+                session.getId(),
+                session.getStudentId(),
+                TransactionType.COACHING_1_1,
+                TransactionStatus.PENDING
+        ).orElse(null);
 
         if (transaction == null) {
 
@@ -345,13 +349,19 @@ public class CoachingServiceImpl implements CoachingService {
                                 .build());
                     });
 
+            String txnRef = "COACH-" + System.currentTimeMillis() + "-" + session.getStudentId();
+
             transaction = PaymentTransaction.builder()
                     .studentId(studentProfile.getId())
-                    .classId(session.getId())
+                    .classId(null) // ✅ Để null cột class
+                    .coachingSessionId(session.getId()) // ✅ Lưu vào cột mới
                     .transactionType(TransactionType.COACHING_1_1)
                     .status(TransactionStatus.PENDING)
                     .createdAt(LocalDateTime.now())
                     .userId(studentUser.getId())
+                    .txnRef(txnRef) // ✅ Gán mã vào đây
+                    .provider("VNPAY")
+                    .currency("VND")
                     .build();
         }
 
@@ -444,5 +454,23 @@ public class CoachingServiceImpl implements CoachingService {
             }
         }
         coachingRepo.save(session);
+    }
+
+    @Override
+    public List<CoachingResponse> getMyPendingPayments() {
+        User currentUser = getCurrentUser(); // Lấy user đang login
+
+        // Chỉ lấy những lớp đang ở trạng thái SCHEDULED (Đã lên lịch) hoặc CONFIRMED
+        // Loại bỏ DRAFT (chưa xong) và CANCELED
+        List<ECoachingStatus> validStatuses = List.of(ECoachingStatus.SCHEDULED, ECoachingStatus.CONFIRMED);
+
+        List<CoachingSession> sessions = coachingRepo.findPendingPaymentSessions(
+                currentUser.getId(),
+                validStatuses
+        );
+
+        return sessions.stream()
+                .map(this::convertToResponse)
+                .collect(Collectors.toList());
     }
 }
