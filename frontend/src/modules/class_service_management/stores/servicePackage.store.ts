@@ -100,9 +100,10 @@ export const useServicePackageStore = defineStore("servicePackage", {
     // 5. Upload Ảnh (Dùng chung cho Form)
     async uploadImage(file: File) {
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", file); // Tên "file" này đã khớp 100% với Backend rồi!
       try {
-        const res: any = await request.post("/files", formData, {
+        // 🛠️ ĐÃ SỬA: Thêm /upload vào đường dẫn
+        const res: any = await request.post("/files/upload", formData, {
           headers: { "Content-Type": "multipart/form-data" },
         });
         return res?.url || res?.data?.url;
