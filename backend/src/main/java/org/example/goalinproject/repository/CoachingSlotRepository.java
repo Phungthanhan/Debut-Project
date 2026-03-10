@@ -54,4 +54,6 @@ public interface CoachingSlotRepository extends JpaRepository<CoachingSlot, Long
     // Tìm các Slot của 1 Session đã có link Record (Để lấy danh sách link cũ)
     List<CoachingSlot> findBySessionIdAndRecordingUrlIsNotNull(Long sessionId);
 
+    List<CoachingSlot> findBySessionIdOrderByStartTimeAsc(Long sessionId);
+
 }

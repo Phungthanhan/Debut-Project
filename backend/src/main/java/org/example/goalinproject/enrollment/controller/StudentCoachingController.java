@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.class_service_management.dto.response.CoachingResponse;
 import org.example.goalinproject.class_service_management.service.CoachingService;
 import org.example.goalinproject.common.response.ApiResponse;
+import org.example.goalinproject.enrollment.dto.response.MyCoachingResponse;
 import org.example.goalinproject.enrollment.service.EnrollmentService;
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.common.annotation.CurrentUser;
@@ -49,6 +50,20 @@ public class StudentCoachingController {
         return ResponseEntity.ok(ApiResponse.success(
                 enrollmentService.createCoachingPayment(sessionId, currentUser, clientIp)
         ));
+    }
+
+    @GetMapping("/my-schedule")
+    public ApiResponse<List<MyCoachingResponse>> getMyCoachingSchedule(
+            @CurrentUser User currentUser
+    ) {
+        // Truyền Id của User lấy từ JWT Token xuống tầng Service
+        List<MyCoachingResponse> schedule = coachingService.getMyCoachingSchedule(currentUser.getId());
+
+        return ApiResponse.<List<MyCoachingResponse>>builder()
+                .code(200)
+                .message("Lấy lịch Coaching thành công")
+                .result(schedule)
+                .build();
     }
 
     // Bạn có thể thêm API thanh toán riêng cho Coaching ở đây nếu cần logic khác biệt

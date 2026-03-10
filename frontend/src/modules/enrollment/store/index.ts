@@ -3,7 +3,7 @@ import { defineStore } from 'pinia';
 import { EnrollmentAPI } from '../services/api';
 import type { 
   Package, PackageDetail, MyClass, PackageSearchParams, 
-  ClassDetail, JoinInfo, ClassItem 
+  ClassDetail, JoinInfo, ClassItem,CoachingSession
 } from '../models';
 
 export const useEnrollmentStore = defineStore('enrollment', {
@@ -30,6 +30,8 @@ export const useEnrollmentStore = defineStore('enrollment', {
     currentJoinInfo: null as JoinInfo | null,
     pendingCoachingOrders: [] as any[], // Danh sách đơn chờ thanh toán
     isProcessingPayment: false,         // Loading khi bấm nút thanh toán
+    myCoachingSessions: [] as CoachingSession[],
+    isFetchingCoaching: false,
   }),
 
   getters: {
@@ -355,6 +357,20 @@ export const useEnrollmentStore = defineStore('enrollment', {
         throw err; // Ném lỗi ra để Component hiện thông báo
       } finally {
         this.isProcessingPayment = false;
+      }
+    },
+    // 🔥 [THÊM MỚI] Action lấy danh sách lịch học Coaching
+    async fetchMyCoachingSchedule() {
+      this.isFetchingCoaching = true;
+      try {
+        const res = await EnrollmentAPI.getMyCoachingSchedule();
+        // Fallback xử lý response lồng nhau
+        this.myCoachingSessions = res.data?.result || (res as any).result || [];
+      } catch (err) {
+        console.error("Lỗi lấy lịch Coaching:", err);
+        this.myCoachingSessions = [];
+      } finally {
+        this.isFetchingCoaching = false;
       }
     },
 
