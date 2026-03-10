@@ -11,6 +11,8 @@ import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.class_service_management.service.CoachingService;
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.enrollment.dto.response.MyCoachingResponse;
+import org.example.goalinproject.enrollment.dto.response.MyCoachingSlotResponse;
 import org.example.goalinproject.enrollment.enums.TransactionType;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.interaction_feedback.enums.RefundType;
@@ -46,6 +48,7 @@ public class CoachingServiceImpl implements CoachingService {
     private final CoachingSlotRepository coachingSlotRepo;
     private final EmailService emailService;
     private final GoogleMeetService googleMeetService;
+    private final InstructorProfileRepository instructorProfileRepo;
 
     private User getCurrentUser() {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -476,5 +479,59 @@ public class CoachingServiceImpl implements CoachingService {
         return sessions.stream()
                 .map(this::convertToResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<MyCoachingResponse> getMyCoachingSchedule(Long userId) {
+        // 1. Tìm Student Profile từ userId của Token
+        StudentProfiles student = studentProfileRepo.findByUserId(userId)
+                .orElseThrow(() -> new RuntimeException("Student profile not found for user id: " + userId));
+
+        // 2. Lấy danh sách Coaching của học viên này (Chỉ lấy cái đã thanh toán / xác nhận)
+        // Nếu bạn muốn lấy cả chưa thanh toán thì dùng hàm findByStudentIdOrderByStartTimeDesc
+        List<CoachingSession> sessions = coachingRepo.findByStudentIdAndIsPaidTrueOrderByStartTimeDesc(userId);
+        log.info("getMyCoachingSchedule: sessions: " + sessions);
+
+        // 3. Map sang DTO
+        return sessions.stream().map(session -> {
+            String instructorName = "Mentor GoalIn";
+            String instructorAvatar = null;
+
+            // Truy xuất tên Mentor
+            if (session.getInstructorId() != null) {
+                InstructorProfile instructor = instructorProfileRepo.findById(session.getInstructorId()).orElse(null);
+                if (instructor != null && instructor.getUser() != null) {
+                    instructorName = instructor.getUser().getFullName();
+                    instructorAvatar = instructor.getAvatar();
+                }
+            }
+
+            List<MyCoachingSlotResponse> slotResponses = coachingSlotRepo.findBySessionIdOrderByStartTimeAsc(session.getId())
+                    .stream()
+                    .map(slot -> MyCoachingSlotResponse.builder()
+                            .id(slot.getId())
+                            .topic(slot.getTopic())
+                            .startTime(slot.getStartTime())
+                            .endTime(slot.getEndTime())
+                            .meetingLink(slot.getMeetingLink())
+                            .status(slot.getStatus())
+                            .build())
+                    .collect(Collectors.toList());
+
+            return MyCoachingResponse.builder()
+                    .id(session.getId())
+                    .title(session.getTitle())
+                    .description(session.getDescription())
+                    .instructorId(session.getInstructorId())
+                    .instructorName(instructorName)
+                    .instructorAvatar(instructorAvatar)
+                    .startTime(session.getStartTime())
+                    .endTime(session.getEndTime())
+                    .meetingLink(session.getMeetingLink())
+                    .status(session.getStatus() != null ? session.getStatus().name() : "SCHEDULED")
+                    .isPaid(session.getIsPaid())
+                    .slots(slotResponses)
+                    .build();
+        }).collect(Collectors.toList());
     }
 }

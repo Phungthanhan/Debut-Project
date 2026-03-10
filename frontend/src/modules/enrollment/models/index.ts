@@ -160,7 +160,15 @@ export interface ClassDetail {
   }[];
 }
 
-// Trong file models/index.ts
+
+export interface CoachingSlot {
+  id: number;
+  topic: string;
+  startTime: string;
+  endTime: string;
+  meetingLink: string;
+  status: string; // 'SCHEDULED' | 'COMPLETED'
+}
 
 export interface CoachingSession {
   id: number;
@@ -168,6 +176,8 @@ export interface CoachingSession {
   description: string;
   studentId: number;
   instructorId: number;
+  instructorName?: string;     // Thêm trường này
+  instructorAvatar?: string;
   status: string; // SCHEDULED, CONFIRMED...
   cost: number;
   startTime: string; // ISO Date String
@@ -175,5 +185,7 @@ export interface CoachingSession {
   meetingLink: string;
   isPaid: boolean;
   operatorStatus: string;
+  slots: CoachingSlot[];
   // ... các trường khác nếu cần
 }
+

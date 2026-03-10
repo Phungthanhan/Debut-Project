@@ -56,4 +56,13 @@ public interface CoachingSessionRepository extends JpaRepository<CoachingSession
             @Param("statuses") List<ECoachingStatus> statuses
     );
 
+    // Lấy tất cả session của 1 học viên, sắp xếp thời gian bắt đầu giảm dần
+    List<CoachingSession> findByStudentIdOrderByStartTimeDesc(Long studentId);
+
+    // Lấy session của học viên theo trạng thái (nếu muốn filter)
+    List<CoachingSession> findByStudentIdAndStatusOrderByStartTimeDesc(Long studentId, ECoachingStatus status);
+
+    // (Tuỳ chọn) Chỉ lấy các session ĐÃ THANH TOÁN (isPaid = true) để hiển thị ở Lịch học
+    List<CoachingSession> findByStudentIdAndIsPaidTrueOrderByStartTimeDesc(Long studentId);
+
 }

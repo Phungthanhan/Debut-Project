@@ -12,7 +12,8 @@ import type {
   JoinInfo,
   ClassDetail,
   Voucher,
-  WorkshopDetailResponse
+  WorkshopDetailResponse,
+  CoachingSession
 } from '../models';
 
 export const EnrollmentAPI = {
@@ -73,5 +74,21 @@ export const EnrollmentAPI = {
     return await request.get('/enrollment/vnpay-return', {
       params: queryParams
     });
+  },
+  // 🔥 [MỚI] API COACHING 1-1
+  
+  // 1. Lấy danh sách các lớp Coaching chờ thanh toán
+  getPendingCoachingPayments() {
+    return request.get<ApiResponse<any[]>>('/enrollment/coaching/pending-payments');
+  },
+
+  // 2. Thanh toán cho một phiên Coaching cụ thể
+  payForCoachingSession(sessionId: number) {
+    return request.post<ApiResponse<BookingResponse>>(`/enrollment/coaching/${sessionId}/pay`);
+  },
+
+  // 🔥 [THÊM MỚI] 3. Lấy danh sách Lịch học Coaching 1-1 của học viên
+  getMyCoachingSchedule() {
+    return request.get<ApiResponse<CoachingSession[]>>('/enrollment/coaching/my-schedule');
   }
 };
