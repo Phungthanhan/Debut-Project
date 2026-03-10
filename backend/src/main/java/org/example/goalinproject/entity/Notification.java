@@ -21,8 +21,18 @@ public class Notification {
 
     private String content;
 
+    @Column(name = "type")
+    private String type;      // SYSTEM, LEARNING, DISC, PAYMENT
+
+    @Column(name = "action_target")
+    private String actionTarget; // Link: /learning/session/123
+
+
     @Column(name = "is_read")
     private boolean isRead = false;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;

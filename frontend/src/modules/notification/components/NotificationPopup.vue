@@ -1,0 +1,153 @@
+<script setup lang="ts">
+import { onMounted } from 'vue';
+import { useNotificationStore } from '@/modules/notification/stores/notification.store';
+import { storeToRefs } from 'pinia';
+import { useRouter } from 'vue-router';
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
+import 'dayjs/locale/vi'; // Import tiếng Việt
+import { Bell, Check, Delete } from '@element-plus/icons-vue';
+
+// Cấu hình thời gian hiển thị dạng "2 phút trước"
+dayjs.extend(relativeTime);
+dayjs.locale('vi');
+
+const store = useNotificationStore();
+const { notifications, loading, unreadCount } = storeToRefs(store);
+const router = useRouter();
+
+// Load dữ liệu khi component được mount (khi mở popup)
+onMounted(() => {
+  if (notifications.value.length === 0) {
+    store.fetchNotifications(true);
+  }
+});
+
+// Xử lý click vào thông báo
+const handleItemClick = async (item: any) => {
+  // 1. Đánh dấu đã đọc
+  await store.markAsRead(item);
+  
+  // 2. Chuyển hướng nếu có link (target_url từ Backend)
+  if (item.target_url) {
+    router.push(item.target_url);
+  }
+};
+
+const formatTime = (time: string) => dayjs(time).fromNow();
+// Thêm hàm này
+const viewAll = () => {
+    // Nếu bạn dùng el-popover, khi chuyển trang nó sẽ tự đóng hoặc bạn có thể emit sự kiện đóng nếu cần
+    router.push('/notifications');
+};
+</script>
+
+<template>
+  <div class="notification-wrapper">
+    <div class="popup-header">
+      <h3 class="font-bold text-gray-800">Thông báo ({{ unreadCount }})</h3>
+      </div>
+
+    <div class="notification-list" v-loading="loading">
+      <div v-if="notifications.length === 0 && !loading" class="empty-state">
+        <el-empty description="Không có thông báo mới" :image-size="60" />
+      </div>
+
+      <div 
+        v-for="item in notifications" 
+        :key="item.id" 
+        class="notification-item"
+        :class="{ 'unread': !item.is_read }"
+        @click="handleItemClick(item)"
+      >
+        <div class="icon-area">
+           <div class="circle-icon bg-blue-100 text-blue-600">
+              <el-icon><Bell /></el-icon>
+           </div>
+        </div>
+        <div class="content-area">
+          <p class="title">{{ item.title }}</p>
+          <p class="desc">{{ item.content }}</p>
+          <span class="time">{{ formatTime(item.created_at) }}</span>
+        </div>
+        <div v-if="!item.is_read" class="unread-dot"></div>
+      </div>
+    </div>
+    
+    <div class="popup-footer" v-if="notifications.length > 0">
+  <el-button link type="primary" size="small" @click="viewAll">
+      Xem tất cả
+  </el-button>
+</div>
+  </div>
+</template>
+
+<style scoped>
+.notification-wrapper {
+  width: 350px; /* Độ rộng của popup */
+}
+.popup-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid #eee;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.notification-list {
+  max-height: 400px;
+  overflow-y: auto;
+}
+.notification-item {
+  display: flex;
+  padding: 12px 16px;
+  cursor: pointer;
+  transition: background 0.2s;
+  position: relative;
+  border-bottom: 1px solid #f5f7fa;
+}
+.notification-item:hover {
+  background-color: #f9fafc;
+}
+.notification-item.unread {
+  background-color: #f0f9ff; /* Màu nền nhạt cho tin chưa đọc */
+}
+.icon-area {
+  margin-right: 12px;
+}
+.circle-icon {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+}
+.content-area {
+  flex: 1;
+}
+.title {
+  font-weight: 600; font-size: 14px; margin-bottom: 2px;
+  color: #303133;
+}
+.desc {
+  font-size: 13px; color: #606266; margin-bottom: 4px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2; /* <--- THÊM DÒNG NÀY ĐỂ TẮT WARNING */
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.time {
+  font-size: 11px; color: #909399;
+}
+.unread-dot {
+  width: 8px; height: 8px;
+  background-color: #f56c6c;
+  border-radius: 50%;
+  position: absolute;
+  top: 15px; right: 10px;
+}
+.popup-footer {
+  padding: 8px;
+  text-align: center;
+  border-top: 1px solid #eee;
+}
+</style>

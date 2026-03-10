@@ -1,11 +1,19 @@
 package org.example.goalinproject.common.notification.email;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 public interface EmailService {
 
     void sendEmail(String to, String subject, String body);
     void sendEmailWithAttachment(String to, String subject, String body, String fileName, byte[] fileData);
+
+    // 4. Gửi đồng bộ qua Brevo API - Từ File 2
+    boolean sendEmailSync(String to, String subject, String body);
+
+    // 5. Gửi Template qua Brevo API - Từ File 2
+    boolean sendTemplateEmail(String to, Long templateId, Map<String, Object> params);
+
     void sendInvitationEmail (String toEmail, String token, String roleName);
     void sendNewAdminPassword(String toEmail, String rawPassword);
     void sendClassPendingAlert(String toEmail, String operatorName, String classTitle, String reason);

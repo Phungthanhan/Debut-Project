@@ -1,3 +1,4 @@
+// src/router/index.ts
 import {
   createRouter,
   createWebHistory,
@@ -5,24 +6,34 @@ import {
 } from "vue-router";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 
-import discManagerRoutes from "@/modules/disc_manager/router"; // Đổi tên biến cho rõ nghĩa là quản lý
-import discTestRoutes from "@/modules/disc_test/router"; // Module Client làm bài
-import operatingRoutes from "@/modules/operator/router";
-import classPrepRoutes from "@/modules/class_preparation/router";
-import coachingRoutes from "@/modules/coaching_group/router";
-// 1. LAYOUTS
+// =============================================================================
+// 1. IMPORT LAYOUTS
+// =============================================================================
 import MainLayout from "@/layouts/MainLayout.vue";
 import UserLayout from "@/layouts/UserLayout.vue";
 import InternalLayout from "@/layouts/InternalLayout.vue"; // Layout CRM mới
-const AdminLayout = () => import("@/layouts/AdminLayout.vue"); // Layout Super Admin
+import AdminLayout from "@/layouts/AdminLayout.vue"; // Layout Super Admin
 const NotFoundView = () => import("@/modules/NotFoundView.vue");
 
-// 2. MODULE ROUTES
+// [MỚI TỪ FILE 1] Import HomePage
+import HomePage from "@/modules/public_pages/pages/HomePage.vue";
+
+// =============================================================================
+// 2. IMPORT MODULE ROUTES (Gộp từ cả 2 File)
+// =============================================================================
 import authRoutes from "@/modules/auth/router";
 import userRoutes from "@/modules/user/router";
 import lecturerRoutes from "@/modules/lecturer_profiles/router";
 import adminRoutes from "@/modules/user_management/router";
 import superAdminRoutes from "@/modules/system_governance/router";
+import publicRoutes from "@/modules/public_pages/router";
+import systemRoutes from "@/modules/system_pages/router"; 
+
+import discManagerRoutes from "@/modules/disc_manager/router"; 
+import discTestRoutes from "@/modules/disc_test/router"; 
+import operatingRoutes from "@/modules/operator/router";
+import classPrepRoutes from "@/modules/class_preparation/router";
+import coachingRoutes from "@/modules/coaching_group/router";
 import { enrollmentRoutes } from "@/modules/enrollment/router";
 import adminPromotionRoutes from "@/modules/promotion/router";
 import teachingRoutes from "@/modules/teaching_management/router";
@@ -30,14 +41,11 @@ import interactionRoutes from "@/modules/interaction_feedback/router";
 import workshopRoutes from "@/modules/workshop_management/router";
 import classServiceRoutes from "@/modules/class_service_management/router";
 import financeRoutes from "@/modules/finance/router";
+import { userReferralRoutes, internalReferralRoutes } from "@/modules/referral/router";
 
-// Import Referral Routes
-import {
-  userReferralRoutes,
-  internalReferralRoutes,
-} from "@/modules/referral/router";
-
-// 3. DEFINE ROUTES
+// =============================================================================
+// 3. DEFINE ROUTES CHUYÊN BIỆT
+// =============================================================================
 const instructorRoutes: RouteRecordRaw = {
   path: "/instructor",
   component: () => import("@/layouts/InstructorLayout.vue"),
@@ -73,11 +81,40 @@ const instructorRoutes: RouteRecordRaw = {
   ]
 };
 
+// =============================================================================
+// 4. MAIN ROUTES ARRAY
+// =============================================================================
 const routes: RouteRecordRaw[] = [
+  
+  // --- [TỪ FILE 1] Nhóm trang tĩnh & Trang chủ ---
+  {
+    path: "/home_page",
+    name: "home",
+    component: HomePage,
+    meta: { 
+      title: "Trang chủ Goalin",
+      requiresAuth: false 
+    },
+  },
+  ...publicRoutes,
+  ...systemRoutes,
+
+  // --- Nhóm Auth & Client (Gộp 2 file) ---
   ...authRoutes,
   ...discTestRoutes,
-  
-  // Nhóm Admin
+
+  // --- Nhóm Invite ---
+  {
+    path: "/invite/accept",
+    name: "invite-accept",
+    component: () => import("@/modules/user_management/pages/AcceptInvitation.vue"),
+    meta: {
+      title: "Kích hoạt tài khoản",
+      requiresAuth: false,
+    },
+  },
+
+  // --- Nhóm Admin / Main Layout (QUAN TRỌNG: Gộp Module) ---
   {
     path: "/",
     component: MainLayout,
@@ -89,19 +126,26 @@ const routes: RouteRecordRaw[] = [
         component: () => import("@/modules/DashboardView.vue"),
         meta: { title: "Tổng quan" },
       },
+      // 🔥 [TỪ FILE 1] Đây là module Notification của bạn
+      {
+        path: '/notifications',
+        name: 'notification-list',
+        component: () => import('@/modules/notification/pages/NotificationPage.vue'),
+        meta: { title: 'Thông báo của tôi' }
+      },
       {
         path: "admin",
         children: [...classServiceRoutes],
       },
+      // Gộp tất cả các module con từ cả 2 file
       ...coachingRoutes,
-
-      // Module User
       ...userRoutes,
       ...discManagerRoutes,
       ...operatingRoutes,
       ...classPrepRoutes,
       ...lecturerRoutes,
       ...adminRoutes,
+      ...superAdminRoutes, // Thêm từ File 1
       ...adminPromotionRoutes,
       ...teachingRoutes,
       ...workshopRoutes,
@@ -109,22 +153,19 @@ const routes: RouteRecordRaw[] = [
       ...financeRoutes,
     ],
   },
+
+  // --- Instructor Layout ---
   instructorRoutes,
-  {
-    path: "/invite/accept",
-    name: "invite-accept",
-    component: () =>
-      import("@/modules/user_management/pages/AcceptInvitation.vue"),
-    meta: { title: "Kích hoạt tài khoản" },
-  },
-  // super admin
+
+  // --- Super Admin Layout ---
   {
     path: "/super-admin",
     component: AdminLayout,
     meta: { requiresAuth: true, roles: ["SUPER_ADMIN"] },
     children: [...superAdminRoutes],
   },
-  // --- C. INTERNAL PORTAL (CRM Mới - Staff/Admin/Instructor) ---
+
+  // --- INTERNAL PORTAL (CRM Mới - Staff/Admin/Instructor) ---
   {
     path: "/portal",
     component: InternalLayout,
@@ -136,26 +177,35 @@ const routes: RouteRecordRaw[] = [
       {
         path: "dashboard",
         name: "PortalDashboard",
-        // Nếu chưa có file StaffDashboard, hãy tạo file trống hoặc comment dòng này
         component: () => import("@/modules/dashboard/pages/StaffDashboard.vue"),
       },
       ...internalReferralRoutes,
     ],
   },
-  // --- D. USER PORTAL (Học sinh) ---
+
+  // --- USER PORTAL (Học sinh) ---
   {
     path: "/enrollment",
     component: UserLayout,
     meta: { requiresAuth: true },
     children: [
       ...enrollmentRoutes,
-      ...userReferralRoutes, // /enrollment/referral
+      ...userReferralRoutes, 
     ],
+  },
+
+  // --- Catch All (404) - [TỪ FILE 1] LUÔN NẰM CUỐI CÙNG ---
+  {
+    path: "/:pathMatch(.*)*",
+    name: "not-found-fallback", 
+    component: NotFoundView,
+    meta: { title: "Không tìm thấy trang" },
   },
 ];
 
-
-// 4. SETUP ROUTER
+// =============================================================================
+// 5. SETUP ROUTER
+// =============================================================================
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
@@ -164,11 +214,14 @@ const router = createRouter({
   },
 });
 
-// 5. GUARDS (Check quyền Role & Permission)
+// =============================================================================
+// 6. GUARDS (Ưu tiên bản của File 2 vì bảo mật cao hơn)
+// =============================================================================
 router.beforeEach(async (to, from, next) => {
   document.title = (to.meta.title as string)
     ? `${to.meta.title} - GoalIn`
     : "GoalIn Education";
+    
   const authStore = useAuthStore();
 
   // Check Session
@@ -183,7 +236,7 @@ router.beforeEach(async (to, from, next) => {
 
   const isAuthenticated = authStore.isAuthenticated;
   const userRoles = authStore.user?.roles || [];
-  const userPermissions = authStore.user?.permissions || []; // [MỚI] Lấy danh sách quyền chi tiết
+  const userPermissions = authStore.user?.permissions || [];
 
   // Logic Redirect
   if (to.meta.requiresAuth && !isAuthenticated) {

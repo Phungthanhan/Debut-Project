@@ -7,29 +7,173 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.notification.email.EmailService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class EmailServiceImpl implements EmailService {
 
+    // ==========================================
+    // DEPENDENCIES
+    // ==========================================
     private final JavaMailSender javaMailSender;
+    private final RestTemplate restTemplate;
 
+    // ==========================================
+    // PROPERTIES
+    // ==========================================
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
+
+    @Value("${app.security.alert-emails}")
+    private String alertEmails;
+
+    @Value("${brevo.api.key}")
+    private String apiKey;
+
+    @Value("${brevo.api.url}")
+    private String apiUrl;
+
+    @Value("${brevo.sender.email}")
+    private String senderEmail;
+
+    @Value("${brevo.sender.name}")
+    private String senderName;
+
+    // ==========================================
+    // CORE SENDING METHODS (CƠ CHẾ GỬI)
+    // ==========================================
+
+    // 1. Gửi qua SMTP (JavaMailSender) - Từ File 1
+    @Override
+    @Async
+    public void sendEmail(String to, String subject, String body) {
+        try {
+            MimeMessage message = javaMailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setText(body, true);
+
+            javaMailSender.send(message);
+            log.info("Email sent successfully to {}", to);
+
+        } catch (MessagingException e) {
+            log.error("Failed to send email to {}", to, e);
+        }
+    }
+
+    // 2. Gửi qua API Brevo (Đổi tên để tránh trùng File 1)
+    @Async
+    public void sendEmail_API(String to, String subject, String body) {
+        sendEmailSync(to, subject, body);
+    }
+
+    // 3. Gửi có file đính kèm qua SMTP - Từ File 1
+    @Override
+    @Async
+    public void sendEmailWithAttachment(String to, String subject, String body, String fileName, byte[] fileData) {
+        try {
+            MimeMessage message = javaMailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setText(body, true);
+            helper.addAttachment(fileName, new ByteArrayResource(fileData));
+
+            javaMailSender.send(message);
+            log.info("Email with attachment sent successfully to {}", to);
+
+        } catch (MessagingException e) {
+            log.error("Failed to send email with attachment to {}", to, e);
+        }
+    }
+
+    // 4. Gửi đồng bộ qua Brevo API - Từ File 2
+    @Override
+    public boolean sendEmailSync(String to, String subject, String body) {
+        try {
+            Map<String, Object> requestBody = new HashMap<>();
+            requestBody.put("sender", Map.of("name", senderName, "email", senderEmail));
+            requestBody.put("to", List.of(Map.of("email", to)));
+            requestBody.put("subject", subject);
+            requestBody.put("htmlContent", body);
+
+            return callBrevoApi(requestBody);
+        } catch (Exception e) {
+            log.error("Critical error sending API email: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    // 5. Gửi Template qua Brevo API - Từ File 2
+    @Override
+    public boolean sendTemplateEmail(String to, Long templateId, Map<String, Object> params) {
+        try {
+            Map<String, Object> requestBody = new HashMap<>();
+            requestBody.put("sender", Map.of("name", senderName, "email", senderEmail));
+            requestBody.put("to", List.of(Map.of("email", to)));
+            requestBody.put("templateId", templateId);
+
+            if (params != null && !params.isEmpty()) {
+                requestBody.put("params", params);
+            }
+
+            return callBrevoApi(requestBody);
+        } catch (Exception e) {
+            log.error("Critical error sending Template email: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    // Helper method cho Brevo API
+    private boolean callBrevoApi(Map<String, Object> requestBody) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("api-key", apiKey);
+
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+            ResponseEntity<String> response = restTemplate.postForEntity(apiUrl, entity, String.class);
+
+            if (response.getStatusCode().is2xxSuccessful()) {
+                log.info("Brevo API Call Successful");
+                return true;
+            } else {
+                log.error("Brevo API error: {}", response.getBody());
+                return false;
+            }
+        } catch (Exception e) {
+            log.error("Rest Template Error: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    // ==========================================
+    // BUSINESS EMAIL METHODS (CÁC MẪU EMAIL)
+    // ==========================================
 
     @Override
     @Async
     public void sendInvitationEmail(String toEmail, String token, String roleName) {
         String subject = "Lời mời tham gia hệ thống GoalIn";
-        // Link này dẫn đến trang Chấp nhận lời mời (Vue)
         String link = frontendUrl + "/invite/accept?token=" + token;
 
         String htmlContent = String.format("""
@@ -50,13 +194,11 @@ public class EmailServiceImpl implements EmailService {
         sendEmail(toEmail, subject, htmlContent);
     }
 
-    // --- HÀM 2: Cấp mật khẩu Admin (Không Token -> Dẫn về Login) ---
     @Override
     @Async
     public void sendNewAdminPassword(String toEmail, String rawPassword) {
         String subject = "[Goalin Project] Thông tin tài khoản Office Admin";
 
-        // ✅ Đã sửa đường dẫn thành /auth/login
         String htmlContent = String.format("""
                 <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px;">
                     <h2 style="color: #409EFF; text-align: center;">Chào mừng Admin mới!</h2>
@@ -65,13 +207,10 @@ public class EmailServiceImpl implements EmailService {
                 
                     <div style="background-color: #f0f9eb; padding: 20px; border-radius: 8px; margin: 20px 0; border: 1px solid #c2e7b0; text-align: center;">
                         <h3 style="margin-top: 0; color: #67c23a; font-size: 16px;">✨ Cách 1: Đăng nhập nhanh (Khuyên dùng)</h3>
-                
                         <p style="margin-bottom: 15px; color: #555;">Nhấn nút bên dưới để truy cập hệ thống ngay:</p>
-                
                         <a href="%s/auth/login" target="_blank" style="background-color: #28a745; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px; display: inline-block; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
-                           Chấp nhận lời mời
+                           Đăng nhập ngay
                         </a>
-                
                         <p style="font-size: 12px; color: #888; margin-top: 10px;">(Tại màn hình đăng nhập, chọn "Continue with Google")</p>
                     </div>
                 
@@ -97,51 +236,6 @@ public class EmailServiceImpl implements EmailService {
         sendEmail(toEmail, subject, htmlContent);
     }
 
-    @Override
-    @Async
-    public void sendEmail(String to, String subject, String body) {
-        try {
-            MimeMessage message = javaMailSender.createMimeMessage();
-            MimeMessageHelper helper =
-                    new MimeMessageHelper(message, true, "UTF-8");
-
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(body, true);
-
-            javaMailSender.send(message);
-            log.info("Email sent successfully to {}", to);
-
-        } catch (MessagingException e) {
-            log.error("Failed to send email to {}", to, e);
-            // Không throw để không phá business flow
-        }
-    }
-
-    @Override
-    @Async
-    public void sendEmailWithAttachment(String to, String subject, String body, String fileName, byte[] fileData) {
-        try {
-            // isMultipart = true để hỗ trợ đính kèm
-            MimeMessage message = javaMailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(body, true);
-
-            // Thêm file đính kèm từ mảng byte
-            helper.addAttachment(fileName, new ByteArrayResource(fileData));
-
-            javaMailSender.send(message);
-            log.info("Email with attachment sent successfully to {}", to);
-
-        } catch (MessagingException e) {
-            log.error("Failed to send email with attachment to {}", to, e);
-        }
-    }
-
-    // 1. Gửi mail cảnh báo (Admin/Owner) - 🔥 ĐÃ FIX NÚT BẤM
     @Override
     @Async
     public void sendClassPendingAlert(String toEmail, String operatorName, String classTitle, String reason) {
@@ -176,25 +270,24 @@ public class EmailServiceImpl implements EmailService {
         sendEmail(toEmail, subject, htmlContent);
     }
 
-    // 2. Gửi mail thông báo trạng thái (GV/HV) - 🔥 GIỮ NGUYÊN CSS VÌ ĐÃ ỔN, CHỈ CHECK LẠI MÀU
     @Override
     @Async
     public void sendClassStatusUpdate(String toEmail, String recipientName, String classTitle, String status, String message) {
         String subject = "";
-        String color = "#007bff"; // Blue default
+        String color = "#007bff";
         String icon = "ℹ️";
 
         if (status.equals("FORCE_OPEN") || status.equals("CONFIRMED")) {
             subject = "✅ Lớp học chính thức bắt đầu: " + classTitle;
-            color = "#28a745"; // Green
+            color = "#28a745";
             icon = "✅";
         } else if (status.equals("CANCEL")) {
             subject = "❌ Thông báo hủy lớp: " + classTitle;
-            color = "#dc3545"; // Red
+            color = "#dc3545";
             icon = "❌";
         } else {
             subject = "📅 Thông báo gia hạn: " + classTitle;
-            color = "#ffc107"; // Yellow
+            color = "#ffc107";
             icon = "📅";
         }
 
@@ -216,15 +309,10 @@ public class EmailServiceImpl implements EmailService {
         sendEmail(toEmail, subject, htmlContent);
     }
 
-    // ==========================================
-    // 🔥 TRIỂN KHAI HÀM GỬI MAIL DẠY THAY
-    // ==========================================
     @Override
     @Async
     public void sendSubstituteInvite(String toEmail, String instructorName, String classTitle, LocalDateTime startTime) {
         String subject = "🔥 [GẤP] Lời mời dạy thay lớp: " + classTitle;
-
-        // Format thời gian (VD: 14:30 12/02/2026)
         String timeStr = startTime.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
 
         String htmlContent = String.format("""
@@ -257,18 +345,11 @@ public class EmailServiceImpl implements EmailService {
         sendEmail(toEmail, subject, htmlContent);
     }
 
-    // ==========================================
-    // 🔥 THÊM MỚI: GỬI MAIL MỜI HỌC VIÊN TỪ WAITLIST
-    // ==========================================
     @Override
     @Async
     public void sendWaitlistInvitation(String toEmail, String studentName, String classTitle, LocalDateTime expireTime, Long classId) {
         String subject = "🎉 Tin vui! Đã có chỗ trống tại lớp: " + classTitle;
-
-        // Format hạn chót thanh toán
         String timeStr = expireTime.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
-
-        // Giả sử link thanh toán của frontend là /checkout hoặc /classes/{id}
         String paymentLink = frontendUrl + "/classes/" + classId;
 
         String htmlContent = String.format("""
@@ -300,8 +381,6 @@ public class EmailServiceImpl implements EmailService {
 
         sendEmail(toEmail, subject, htmlContent);
     }
-    @Value("${app.security.alert-emails}")
-    private String alertEmails;
 
     @Override
     public void sendCriticalAlert(String message) {
@@ -310,6 +389,7 @@ public class EmailServiceImpl implements EmailService {
             sendEmail(to.trim(), "🚨 SECURITY BREACH WARNING", message);
         }
     }
+
     @Override
     @Async
     public void sendCoachingRoleNotification(String toEmail, String name, String role, String classTitle) {
@@ -341,14 +421,10 @@ public class EmailServiceImpl implements EmailService {
         sendEmail(toEmail, subject, htmlContent);
     }
 
-    // ==========================================
-    // 🔥 EMAIL MỜI TRỢ GIẢNG (OPERATOR) VÀO LỚP
-    // ==========================================
     @Override
     @Async
     public void sendCoachingOperatorInvite(String toEmail, String operatorName, String classTitle, Long sessionId) {
         String subject = "🎧 Yêu cầu hỗ trợ (Record) lớp Coaching: " + classTitle;
-
         String confirmLink = frontendUrl + "/operator/coaching-confirm?sessionId=" + sessionId;
 
         String htmlContent = String.format("""
@@ -375,11 +451,11 @@ public class EmailServiceImpl implements EmailService {
 
         sendEmail(toEmail, subject, htmlContent);
     }
+
     @Override
     @Async
     public void sendWorkshopOperatorInvite(String toEmail, String operatorName, String classTitle, Long classId) {
         String subject = "🎧 Yêu cầu hỗ trợ (Record) lớp Workshop: " + classTitle;
-
         String confirmLink = frontendUrl + "/workshop-operator-confirm?classId=" + classId;
 
         String htmlContent = String.format("""
