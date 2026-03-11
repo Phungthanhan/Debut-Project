@@ -2,11 +2,11 @@
 import { ref, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
-import UserDropdown from "./UserDropdown.vue"; // Tái sử dụng cái cũ
 import { 
   LayoutDashboard, Users, Ticket, Gift, 
   Settings, Menu, X, ShieldAlert 
 } from 'lucide-vue-next';
+import UserDropdown from '@/shared/components/UserDropdown.vue';
 
 const authStore = useAuthStore();
 const route = useRoute();
