@@ -1,5 +1,6 @@
 package org.example.goalinproject.class_service_management.controller;
 
+import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -555,5 +556,16 @@ public class AdminClassController {
 
         classRegistrationService.rescheduleClass(request);
         return ResponseEntity.ok("Admin chuyển lớp cho học viên thành công!");
+    }
+
+    @PatchMapping("/{classId}/feedback-form")
+    @PreAuthorize("hasAuthority('" + ClassPermissions.CLASS_UPDATE + "')")
+    public ResponseEntity<?> updateClassFeedbackForm(
+            @PathVariable Long classId,
+            @RequestBody @Valid UpdateFeedbackFormRequest request) {
+
+        classService.updateFeedbackForm(classId, request.getFeedbackFormId());
+
+        return ResponseEntity.ok("Cập nhật Form Feedback cho lớp thành công!");
     }
 }

@@ -25,5 +25,6 @@ public interface ClassLifecycleService {
     ClassEntity respondToAssignment(Long classId, EOperatorStatus status);
     ClassEntity handlePendingDecision(Long classId, HandlePendingClassRequest request);
     ClassEntity transferClassOwnership(Long classId, Long newOwnerId);
+    void updateFeedbackForm(Long classId, Long newFeedbackFormId);
 
 }

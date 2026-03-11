@@ -35,7 +35,7 @@
         <el-col :span="7">
           <div
             class="bg-white p-5 rounded shadow border border-gray-200 h-full overflow-y-auto"
-            style="max-height: 850px"
+            style="max-height: 1050px"
           >
             <h3 class="font-bold text-lg mb-4 text-blue-700">
               1. Thiết lập lớp học
@@ -152,7 +152,6 @@
                       :disabled="isReadOnly" /></el-form-item
                 ></el-col>
               </el-row>
-
               <el-form-item label="Hạn đăng ký" prop="registrationDeadline">
                 <div class="flex gap-2 w-full">
                   <el-date-picker
@@ -170,6 +169,48 @@
                     @click="openExtensionDialog"
                     >Gia hạn</el-button
                   >
+                </div>
+              </el-form-item>
+              <el-form-item>
+                <div class="flex items-end gap-2 w-full">
+                  <FeedbackFormSelect 
+                    v-model="form.feedbackFormId" 
+                    :disabled="isReadOnly && !isEditingFeedback" 
+                    class="flex-1"
+                  />
+                  
+                  <el-button
+                    v-if="isReadOnly && !isEditingFeedback"
+                    type="primary"
+                    link
+                    icon="Edit"
+                    @click="isEditingFeedback = true"
+                    class="mb-1"
+                  >
+                    Đổi Form
+                  </el-button>
+
+                  <template v-if="isEditingFeedback">
+                    <el-button
+                      type="success"
+                      icon="Check"
+                      size="small"
+                      :loading="isSavingFeedback"
+                      @click="submitUpdateFeedback"
+                      class="mb-1"
+                    >
+                      Lưu
+                    </el-button>
+                    <el-button
+                      type="info"
+                      plain
+                      size="small"
+                      @click="cancelEditFeedback"
+                      class="mb-1"
+                    >
+                      Hủy
+                    </el-button>
+                  </template>
                 </div>
               </el-form-item>
 
@@ -367,12 +408,46 @@ import moment from "moment";
 import ClassScheduleTab from "@/modules/class_service_management/pages/ClassScheduleTab.vue";
 import ClassStudentList from "@/modules/class_service_management/pages/ClassStudentList.vue";
 import ClassOperatorSection from "@/modules/class_service_management/pages/ClassOperatorSection.vue";
+import FeedbackFormSelect from "@/modules/class_service_management/pages/FeedbackFormSelect.vue";
 
 // 🔥 ĐÃ SỬA: Import Component Tab Waitlist mới tạo
 import ClassWaitlistTab from "@/modules/class_service_management/pages/ClassWaitlistTab.vue";
 
 // 🔥 IMPORT STORE
 import { useClassStore } from "@/modules/class_service_management/stores/class.store";
+
+// --- LOGIC ĐỔI FORM FEEDBACK TRỰC TIẾP ---
+const isEditingFeedback = ref(false);
+const isSavingFeedback = ref(false);
+const originalFeedbackId = ref(null); // Biến lưu tạm để lỡ user bấm "Hủy" thì quay về data cũ
+
+const cancelEditFeedback = () => {
+  form.feedbackFormId = originalFeedbackId.value; // Khôi phục ID cũ
+  isEditingFeedback.value = false; // Khóa lại ô select
+};
+
+const submitUpdateFeedback = async () => {
+  if (!form.feedbackFormId) {
+    return ElMessage.warning("Vui lòng chọn 1 Form Feedback!");
+  }
+  
+  isSavingFeedback.value = true;
+  try {
+    // Gọi API PATCH mà anh em mình viết bên Backend
+    await request.patch(`/admin/classes/${classId.value}/feedback-form`, {
+      feedbackFormId: form.feedbackFormId
+    });
+    
+    ElMessage.success("Đã đổi Form Feedback thành công!");
+    originalFeedbackId.value = form.feedbackFormId; // Cập nhật lại ID gốc
+    isEditingFeedback.value = false; // Khóa ô select lại
+    
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.message || "Lỗi khi đổi form feedback");
+  } finally {
+    isSavingFeedback.value = false;
+  }
+};
 
 const route = useRoute();
 const router = useRouter();
@@ -396,6 +471,7 @@ const form = reactive<any>({
   registrationDeadline: "",
   requiresPaymentBeforeConfirm: true,
   status: "DRAFT",
+  feedbackFormId: null,
 });
 
 const rules = reactive({
@@ -436,6 +512,7 @@ const initData = async () => {
       if (resDetail.result) {
         const data = resDetail.result;
         Object.assign(form, data);
+        originalFeedbackId.value = data.feedbackFormId;
 
         // Map Giảng viên
         if (data.instructor) {
