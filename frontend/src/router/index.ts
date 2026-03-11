@@ -29,8 +29,7 @@ import teachingRoutes from "@/modules/teaching_management/router";
 import interactionRoutes from "@/modules/interaction_feedback/router";
 import workshopRoutes from "@/modules/workshop_management/router";
 import classServiceRoutes from "@/modules/class_service_management/router";
-import financeRoutes from "@/modules/finance/router";
-
+import adminFinanceRoutes, { studentFinanceRoutes } from "@/modules/finance/router";
 // Import Referral Routes
 import {
   userReferralRoutes,
@@ -106,7 +105,7 @@ const routes: RouteRecordRaw[] = [
       ...teachingRoutes,
       ...workshopRoutes,
       ...interactionRoutes,
-      ...financeRoutes,
+      ...adminFinanceRoutes,
     ],
   },
   instructorRoutes,
@@ -150,6 +149,7 @@ const routes: RouteRecordRaw[] = [
     children: [
       ...enrollmentRoutes,
       ...userReferralRoutes, // /enrollment/referral
+      ...studentFinanceRoutes,
     ],
   },
 ];

@@ -7,7 +7,7 @@ import {
   HomeFilled, DataAnalysis, Management, TrendCharts, Share, Monitor, Bell, Expand, Fold 
 } from "@element-plus/icons-vue";
 import ThemePicker from "@/shared/components/ThemePicker.vue";
-import UserDropdown from "./UserDropdown.vue";
+import UserDropdown from "@/shared/components/UserDropdown.vue";
 
 const appStore = useAppStore();
 const authStore = useAuthStore();

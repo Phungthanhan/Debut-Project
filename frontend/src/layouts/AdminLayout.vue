@@ -5,7 +5,7 @@ import {
   Odometer, User, Monitor, Expand, Fold, Bell, Money, Share 
 } from "@element-plus/icons-vue";
 import ThemePicker from "@/shared/components/ThemePicker.vue";
-import UserDropdown from "./UserDropdown.vue";
+import UserDropdown from "@/shared/components/UserDropdown.vue";
 
 const route = useRoute();
 const appStore = useAppStore();
