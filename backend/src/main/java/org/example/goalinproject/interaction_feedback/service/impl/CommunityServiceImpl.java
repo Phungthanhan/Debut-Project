@@ -196,6 +196,8 @@ public class CommunityServiceImpl implements CommunityService {
                     .instructorName(finalInstructorName)
                     .meetingUrl(meetingLink)
                     .zaloGroupLink(zaloLink)
+                    .classTypeId(clazz.getClassTypeId())
+                    .feedbackFormId(clazz.getFeedbackFormId())
                     .build();
         }).toList();
     }

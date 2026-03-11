@@ -82,7 +82,7 @@ const columns = [
   {
     key: 'images', label: 'Hình ảnh', width: '100px', align: 'center',
     render: (val: any) => {
-      const src = (Array.isArray(val) && val.length > 0) ? val[0] : 'https://via.placeholder.com/150?text=No+Img';
+      const src = (Array.isArray(val) && val.length > 0) ? val[0] : 'https://placehold.co/150x150?text=No+Image';
       return h('div', { class: 'w-12 h-12 rounded-lg border border-gray-200 overflow-hidden shadow-sm mx-auto' },
         h('img', { src, class: 'w-full h-full object-cover' })
       );

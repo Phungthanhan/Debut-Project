@@ -19,7 +19,7 @@ const { sessions, loading, total, filters } = storeToRefs(store);
 
 const students = ref<UserShortInfo[]>([]);
 const instructors = ref<UserShortInfo[]>([]);
-const operators = ref<UserShortInfo[]>([]); // 🛠️ 1. THÊM BIẾN LƯU TRỢ GIẢNG
+const operators = ref<UserShortInfo[]>([]); 
 const currentUser = ref<any>(null);
 
 const currentPage = ref(1);
@@ -64,7 +64,6 @@ const loadUsers = async () => {
     } catch (e) { console.error("Lỗi lấy Instructor:", e); }
 
     try {
-      // 🛠️ ĐÂY LÀ PHẦN LẤY TRỢ GIẢNG
       const resO: any = await UserService.getAvailableOperators();
       
       // Axios luôn bọc response trong .data, nên phải ưu tiên lấy res.data.result
