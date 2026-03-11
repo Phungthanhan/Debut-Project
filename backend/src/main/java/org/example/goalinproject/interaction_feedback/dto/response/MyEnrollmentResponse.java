@@ -21,4 +21,6 @@ public class MyEnrollmentResponse {
     private String instructorName;
     private String zaloGroupLink;
     private String meetingUrl;
+    private Long classTypeId;
+    private Long feedbackFormId;
 }

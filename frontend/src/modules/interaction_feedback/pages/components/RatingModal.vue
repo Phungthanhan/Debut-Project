@@ -12,6 +12,7 @@ const loading = ref(false);
 const isViewOnly = ref(false);
 const programTitle = ref('');
 const currentClassId = ref<number | null>(null);
+const programTypeName = ref('Workshop');
 
 const questions = ref<any[]>([]);
 const answers = reactive<Record<number, { rating?: number; text?: string }>>({});
@@ -43,6 +44,7 @@ const open = async (program: any, viewOnly = false) => {
   isOpen.value = true;
   isViewOnly.value = viewOnly;
   programTitle.value = program.title || 'Workshop';
+  programTypeName.value = program.typeName || 'Workshop'; 
   currentClassId.value = program.id;
   loading.value = true;
 
@@ -163,8 +165,8 @@ defineExpose({ open });
       <div class="p-6 border-b border-gray-100 flex justify-between items-center sticky top-0 bg-white z-10 shadow-sm">
         <div>
           <h3 class="text-xl font-bold text-gray-800">
-            {{ isViewOnly ? 'Chi Tiết Đánh Giá' : 'Đánh Giá Workshop' }}
-          </h3>
+    {{ isViewOnly ? 'Chi Tiết Đánh Giá' : `Đánh Giá ${programTypeName}` }}
+</h3>
           <p class="text-sm text-gray-500 mt-1 line-clamp-1 font-medium">{{ programTitle }}</p>
         </div>
         <button @click="close"
@@ -179,8 +181,8 @@ defineExpose({ open });
         </div>
 
         <div v-else-if="questions.length === 0" class="text-center py-12 bg-red-50 rounded-xl border border-red-100">
-          <p class="text-red-600 font-bold">⚠️ Chưa có form đánh giá cho Workshop này.</p>
-        </div>
+  <p class="text-red-600 font-bold">⚠️ Chưa có form đánh giá cho {{ programTypeName }} này.</p>
+</div>
 
         <form v-else @submit.prevent="submitRating">
           <div class="mb-6 text-sm text-gray-500 italic bg-gray-50 p-3 rounded-lg border border-gray-100">
