@@ -1,6 +1,7 @@
 package org.example.goalinproject.repository;
 
 import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
+import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.entity.CoachingSession;
 import org.example.goalinproject.entity.CoachingSlot;
 import org.springframework.data.domain.Page;
@@ -18,7 +19,7 @@ public interface CoachingSessionRepository extends JpaRepository<CoachingSession
     // Hiện tại OperatingServiceImpl chỉ cần dùng hàm findById() có sẵn.
     // Nếu sau này bạn cần tìm Session theo Student hay Instructor thì thêm hàm:
     // List<CoachingSession> findByStudentId(Long studentId);
-    List<CoachingSession> findByOperatorIdAndOperatorStatus(Long operatorId, String operatorStatus);
+    List<CoachingSession> findByOperatorIdAndOperatorStatus(Long operatorId, EOperatorStatus operatorStatus);
 
     @Query("SELECT c FROM CoachingSession c WHERE " +
             "(:search = '' OR LOWER(c.title) LIKE :search) AND " +
@@ -54,5 +55,14 @@ public interface CoachingSessionRepository extends JpaRepository<CoachingSession
             @Param("studentId") Long studentId,
             @Param("statuses") List<ECoachingStatus> statuses
     );
+
+    // Lấy tất cả session của 1 học viên, sắp xếp thời gian bắt đầu giảm dần
+    List<CoachingSession> findByStudentIdOrderByStartTimeDesc(Long studentId);
+
+    // Lấy session của học viên theo trạng thái (nếu muốn filter)
+    List<CoachingSession> findByStudentIdAndStatusOrderByStartTimeDesc(Long studentId, ECoachingStatus status);
+
+    // (Tuỳ chọn) Chỉ lấy các session ĐÃ THANH TOÁN (isPaid = true) để hiển thị ở Lịch học
+    List<CoachingSession> findByStudentIdAndIsPaidTrueOrderByStartTimeDesc(Long studentId);
 
 }

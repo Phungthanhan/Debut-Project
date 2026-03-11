@@ -80,48 +80,250 @@ public class AIAdvisorServiceImpl implements AIAdvisorService {
 
     // --- PRIVATE HELPERS ---
 
-    // --- 1. BUILD PROMPT (CẬP NHẬT) ---
+//    private String buildPrompt(ClassInsightResponse data, AIAdvisorRequest request) {
+//
+//        // === NHÁNH 1: COACHING 1-1 ===
+//        if ("COACHING_1_1".equalsIgnoreCase(data.getClassInfo().getType())) {
+//
+//            StringBuilder sb = new StringBuilder();
+//
+//            sb.append("Bạn là chuyên gia tâm lý hành vi và cố vấn giáo dục. ");
+//            sb.append("Hãy đưa ra gợi ý NGẮN GỌN (dưới 200 từ) cho Coach về cách tiếp cận học viên.\n\n");
+//
+//            sb.append("--- THÔNG TIN HỌC VIÊN ---\n");
+//
+//            if (data.getStudentContext() != null) {
+//                sb.append("- Tên học viên: ")
+//                        .append(data.getStudentContext().getStudentName())
+//                        .append("\n");
+//
+//                sb.append("- DISC: ")
+//                        .append(data.getStudentContext().getDiscType())
+//                        .append("\n");
+//
+//                sb.append("- Holland: ")
+//                        .append(data.getStudentContext().getHollandCode())
+//                        .append("\n");
+//            }
+//
+//            sb.append("- Chủ đề buổi học: ")
+//                    .append(data.getClassInfo().getSessionTopic())
+//                    .append("\n");
+//
+//            if (request.getFocusProblem() != null && !request.getFocusProblem().isBlank()) {
+//                sb.append("- Vấn đề Coach quan tâm: ")
+//                        .append(request.getFocusProblem())
+//                        .append("\n");
+//            }
+//
+//            sb.append("\n--- YÊU CẦU OUTPUT (JSON THUẦN) ---\n");
+//            sb.append("{\n");
+//            sb.append("  \"insight\": \"Nhận định ngắn gọn về học viên\",\n");
+//            sb.append("  \"strategy\": [\n");
+//            sb.append("    \"Cách giao tiếp phù hợp với DISC\",\n");
+//            sb.append("    \"Cách khai thác động lực từ Holland\"\n");
+//            sb.append("  ],\n");
+//            sb.append("  \"action\": \"Một câu hỏi coaching cụ thể nên dùng\"\n");
+//            sb.append("}");
+//
+//            return sb.toString();
+//        }
+//
+//        // === NHÁNH 2: LỚP HỌC BÌNH THƯỜNG ===
+//        StringBuilder sb = new StringBuilder();
+//
+//        sb.append("Bạn là chuyên gia tư vấn giáo dục và tâm lý hành vi (DISC Expert). ");
+//        sb.append("Hãy đưa ra chiến thuật giảng dạy NGẮN GỌN (dưới 400 từ).\n\n");
+//
+//        sb.append("--- DỮ LIỆU LỚP HỌC ---\n");
+//
+//        sb.append("- Loại hình: ")
+//                .append(data.getClassInfo().getType())
+//                .append("\n");
+//
+//        sb.append("- Nội dung/Chủ đề: ")
+//                .append(data.getClassInfo().getSessionTopic())
+//                .append("\n");
+//
+//        if (data.getDemographics() != null) {
+//            sb.append("- Sĩ số: ")
+//                    .append(data.getDemographics().getTotalParticipants())
+//                    .append("\n");
+//
+//            sb.append("- Phân bố độ tuổi/lớp: ")
+//                    .append(data.getDemographics().getGradeDistribution())
+//                    .append("\n");
+//        }
+//
+//        if (data.getPsychometricStats() != null) {
+//            sb.append("- DISC chủ đạo: Nhóm ")
+//                    .append(data.getPsychometricStats().getDominantDisc())
+//                    .append("\n");
+//
+//            sb.append("- Phân bố DISC: ")
+//                    .append(data.getPsychometricStats().getDiscDistribution())
+//                    .append("\n");
+//        }
+//
+//        if (data.getCoachingHealth() != null) {
+//            sb.append("- Điểm tâm trạng trung bình: ")
+//                    .append(data.getCoachingHealth().getAvgMoodScore())
+//                    .append("/10\n");
+//        }
+//
+//        sb.append("\n--- YÊU CẦU CỤ THỂ ---\n");
+//
+//        if (request.getFocusProblem() != null && !request.getFocusProblem().isBlank()) {
+//            sb.append("Vấn đề trọng tâm: ")
+//                    .append(request.getFocusProblem())
+//                    .append("\n");
+//        } else {
+//            sb.append("Vấn đề trọng tâm: Phân tích điểm mạnh và điểm yếu của lớp.\n");
+//        }
+//
+//        String tone = (request.getTone() != null)
+//                ? request.getTone()
+//                : "Chuyên nghiệp, sư phạm, ngắn gọn";
+//
+//        sb.append("Tone giọng: ").append(tone).append("\n");
+//
+//        sb.append("\n--- YÊU CẦU OUTPUT (JSON THUẦN) ---\n");
+//
+//        sb.append("{\n");
+//        sb.append("  \"insight\": \"Nhận định ngắn gọn về lớp học\",\n");
+//        sb.append("  \"strategy\": [\n");
+//        sb.append("    \"Chiến thuật giảng dạy phù hợp\",\n");
+//        sb.append("    \"Cách tương tác với DISC chủ đạo\"\n");
+//        sb.append("  ],\n");
+//        sb.append("  \"action\": \"Một ice-breaker hoặc câu hỏi coaching phù hợp\"\n");
+//        sb.append("}");
+//
+//        return sb.toString();
+//    }
+    // --- PRIVATE HELPERS ---
+
     private String buildPrompt(ClassInsightResponse data, AIAdvisorRequest request) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("Bạn là chuyên gia tư vấn giáo dục và tâm lý hành vi (DISC Expert). ");
-        sb.append("Dựa vào thông tin lớp học và nội dung khóa học dưới đây, hãy đưa ra chiến thuật giảng dạy ngắn gọn, súc tích (dưới 400 từ).\n\n");
 
-        sb.append("--- DỮ LIỆU LỚP HỌC ---\n");
-        sb.append("- Loại hình: ").append(data.getClassInfo().getType()).append("\n");
-        // [QUAN TRỌNG] Field này giờ đã chứa cả Mô tả Service (được gộp ở ServiceImpl)
-        sb.append("- Nội dung/Chủ đề: ").append(data.getClassInfo().getSessionTopic()).append("\n");
-        sb.append("- Sĩ số: ").append(data.getDemographics().getTotalParticipants()).append("\n");
+        // === NHÁNH 1: COACHING 1-1 ===
+        log.info(">>> AI ADVISOR: Building prompt...{}", data.getClassInfo().getType());
+        if ("COACHING_1_1".equals(data.getClassInfo().getType())) {
 
-        if (data.getPsychometricStats() != null) {
-            sb.append("- DISC Chủ đạo: Nhóm ").append(data.getPsychometricStats().getDominantDisc()).append("\n");
-            sb.append("- Phân bố DISC: ").append(data.getPsychometricStats().getDiscDistribution()).append("\n");
+            StringBuilder sb = new StringBuilder();
+
+            sb.append("Bạn là chuyên gia tâm lý hành vi và cố vấn giáo dục. ");
+            sb.append("Hãy đưa ra gợi ý NGẮN GỌN (dưới 200 từ) cho Coach về cách tiếp cận học viên.\n\n");
+
+            sb.append("--- THÔNG TIN HỌC VIÊN ---\n");
+
+            if (data.getStudentContext() != null) {
+                sb.append("- Tên học viên: ")
+                        .append(data.getStudentContext().getStudentName())
+                        .append("\n");
+
+                sb.append("- DISC: ")
+                        .append(data.getStudentContext().getDiscType())
+                        .append("\n");
+
+                sb.append("- Holland: ")
+                        .append(data.getStudentContext().getHollandCode())
+                        .append("\n");
+            }
+
+            sb.append("- Chủ đề buổi học: ")
+                    .append(data.getClassInfo().getSessionTopic())
+                    .append("\n");
+
+            if (request.getFocusProblem() != null && !request.getFocusProblem().isBlank()) {
+                sb.append("- Vấn đề Coach quan tâm: ")
+                        .append(request.getFocusProblem())
+                        .append("\n");
+            }
+
+            // 🔥 FIX MISMATCH TẠI ĐÂY: Đổi key cho khớp với Frontend
+            sb.append("\n--- YÊU CẦU OUTPUT (JSON THUẦN) ---\n");
+            sb.append("{\n");
+            sb.append("  \"approach\": \"Cách bắt chuyện và xây dựng niềm tin dựa trên DISC\",\n");
+            sb.append("  \"communication_tips\": [\n");
+            sb.append("    \"Mẹo giao tiếp phù hợp với DISC\",\n");
+            sb.append("    \"Cách khai thác động lực từ Holland\"\n");
+            sb.append("  ],\n");
+            sb.append("  \"things_to_avoid\": [\n");
+            sb.append("    \"Điều cấm kỵ thứ 1 với nhóm tính cách này\",\n");
+            sb.append("    \"Điều cấm kỵ thứ 2 với nhóm tính cách này\"\n");
+            sb.append("  ]\n");
+            sb.append("}");
+
+            return sb.toString();
         }
 
+        // === NHÁNH 2: LỚP HỌC BÌNH THƯỜNG (Giữ nguyên) ===
+        StringBuilder sb = new StringBuilder();
+
+        sb.append("Bạn là chuyên gia tư vấn giáo dục và tâm lý hành vi (DISC Expert). ");
+        sb.append("Hãy đưa ra chiến thuật giảng dạy NGẮN GỌN (dưới 400 từ).\n\n");
+
+        sb.append("--- DỮ LIỆU LỚP HỌC ---\n");
+
+        sb.append("- Loại hình: ")
+                .append(data.getClassInfo().getType())
+                .append("\n");
+
+        sb.append("- Nội dung/Chủ đề: ")
+                .append(data.getClassInfo().getSessionTopic())
+                .append("\n");
+
         if (data.getDemographics() != null) {
-            sb.append("- Phân bố Độ tuổi/Lớp: ").append(data.getDemographics().getGradeDistribution()).append("\n");
+            sb.append("- Sĩ số: ")
+                    .append(data.getDemographics().getTotalParticipants())
+                    .append("\n");
+
+            sb.append("- Phân bố độ tuổi/lớp: ")
+                    .append(data.getDemographics().getGradeDistribution())
+                    .append("\n");
+        }
+
+        if (data.getPsychometricStats() != null) {
+            sb.append("- DISC chủ đạo: Nhóm ")
+                    .append(data.getPsychometricStats().getDominantDisc())
+                    .append("\n");
+
+            sb.append("- Phân bố DISC: ")
+                    .append(data.getPsychometricStats().getDiscDistribution())
+                    .append("\n");
         }
 
         if (data.getCoachingHealth() != null) {
-            sb.append("- Điểm tâm trạng (Mood): ").append(data.getCoachingHealth().getAvgMoodScore()).append("/10\n");
+            sb.append("- Điểm tâm trạng trung bình: ")
+                    .append(data.getCoachingHealth().getAvgMoodScore())
+                    .append("/10\n");
         }
 
         sb.append("\n--- YÊU CẦU CỤ THỂ ---\n");
-        // [LOGIC MỚI] Xử lý khi không có câu hỏi
+
         if (request.getFocusProblem() != null && !request.getFocusProblem().isBlank()) {
-            sb.append("Vấn đề trọng tâm: \"").append(request.getFocusProblem()).append("\"\n");
+            sb.append("Vấn đề trọng tâm: ")
+                    .append(request.getFocusProblem())
+                    .append("\n");
         } else {
-            // Tự động thêm câu này nếu frontend không gửi gì
-            sb.append("Vấn đề trọng tâm: Hãy phân tích tổng quan điểm mạnh, điểm yếu của lớp và đưa ra chiến thuật cân bằng nhất.\n");
+            sb.append("Vấn đề trọng tâm: Phân tích điểm mạnh và điểm yếu của lớp.\n");
         }
-        String tone = (request.getTone() != null) ? request.getTone() : "Chuyên nghiệp, Sư phạm, Ngắn gọn";
+
+        String tone = (request.getTone() != null)
+                ? request.getTone()
+                : "Chuyên nghiệp, sư phạm, ngắn gọn";
+
         sb.append("Tone giọng: ").append(tone).append("\n");
-        sb.append("\n--- CẤU TRÚC TRẢ LỜI (BẮT BUỘC JSON) ---\n");
-        sb.append("Hãy đóng vai một chuyên gia giáo dục và trả về kết quả dưới dạng JSON thuần túy (không có markdown ```json ở đầu/cuối), theo cấu trúc sau:\n");
+
+        sb.append("\n--- YÊU CẦU OUTPUT (JSON THUẦN) ---\n");
+
         sb.append("{\n");
-        sb.append("  \"insight\": \"Nhận định ngắn gọn (tối đa 2 câu) về không khí lớp học dựa trên DISC và Nội dung bài học.\",\n");
-        sb.append("  \"strategy\": [\"Gạch đầu dòng 1: Phương pháp truyền đạt phù hợp với nội dung khóa học\", \"Gạch đầu dòng 2: Cách tương tác với nhóm DISC chủ đạo\"],\n");
-        sb.append("  \"action\": \"Một hành động Ice-breaker hoặc câu hỏi Coaching cụ thể liên quan đến bài học.\"\n");
-        sb.append("}\n");
+        sb.append("  \"insight\": \"Nhận định ngắn gọn về lớp học\",\n");
+        sb.append("  \"strategy\": [\n");
+        sb.append("    \"Chiến thuật giảng dạy phù hợp\",\n");
+        sb.append("    \"Cách tương tác với DISC chủ đạo\"\n");
+        sb.append("  ],\n");
+        sb.append("  \"action\": \"Một ice-breaker hoặc câu hỏi coaching phù hợp\"\n");
+        sb.append("}");
 
         return sb.toString();
     }

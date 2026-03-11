@@ -182,7 +182,7 @@ public class OperatingServiceImpl implements OperatingService {
         if ("PENDING".equalsIgnoreCase(status)) {
             // === CASE A: PENDING -> Lấy COACHING SESSION (Gói to) ===
             // Cần đảm bảo Repository có hàm: findByOperatorIdAndOperatorStatus
-            List<CoachingSession> sessions = coachingSessionRepository.findByOperatorIdAndOperatorStatus(operatorId, "PENDING");
+            List<CoachingSession> sessions = coachingSessionRepository.findByOperatorIdAndOperatorStatus(operatorId, EOperatorStatus.PENDING);
 
             for (CoachingSession session : sessions) {
                 try {
@@ -1090,7 +1090,7 @@ public class OperatingServiceImpl implements OperatingService {
         // B. Cập nhật đồng loạt các Slot con
         for (CoachingSlot slot : newSlots) {
             slot.setOperatorStatus("ACCEPTED");
-            // Lưu ý: slot.setOperatorId(operatorId); // Đã gán từ lúc tạo session rồi, nhưng gán lại cho chắc cũng được
+            slot.setOperatorId(operatorId); // Đã gán từ lúc tạo session rồi, nhưng gán lại cho chắc cũng được
         }
         coachingSlotRepository.saveAll(newSlots);
 

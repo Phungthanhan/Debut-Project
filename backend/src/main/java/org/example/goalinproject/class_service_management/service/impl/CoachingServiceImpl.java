@@ -11,6 +11,8 @@ import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.class_service_management.service.CoachingService;
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.enrollment.dto.response.MyCoachingResponse;
+import org.example.goalinproject.enrollment.dto.response.MyCoachingSlotResponse;
 import org.example.goalinproject.enrollment.enums.TransactionType;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.interaction_feedback.enums.RefundType;
@@ -46,6 +48,7 @@ public class CoachingServiceImpl implements CoachingService {
     private final CoachingSlotRepository coachingSlotRepo;
     private final EmailService emailService;
     private final GoogleMeetService googleMeetService;
+    private final InstructorProfileRepository instructorProfileRepo;
 
     private User getCurrentUser() {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -142,9 +145,9 @@ public class CoachingServiceImpl implements CoachingService {
         User currentUser = getCurrentUser();
         Long instructorIdToSave = req.getInstructorId();
 
-        if (!isAdmin(currentUser)) {
-            instructorIdToSave = currentUser.getId();
-        }
+//        if (!isAdmin(currentUser)) {
+//            instructorIdToSave = currentUser.getId();
+//        }
 
         if (req.getOperatorId() != null) {
             User op = userRepo.findById(req.getOperatorId())
@@ -221,7 +224,7 @@ public class CoachingServiceImpl implements CoachingService {
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy profile học viên"));
 
             PaymentTransaction transaction = paymentRepo.findFirstByClassIdAndStudentIdAndStatusOrderByCreatedAtDesc(
-                    session.getId(), studentProfile.getId(), "SUCCESS"
+                    session.getId(), studentProfile.getId(), "PAID"
             ).orElse(null);
 
             if (transaction != null) {
@@ -318,6 +321,10 @@ public class CoachingServiceImpl implements CoachingService {
                             .endTime(slotReq.getEndTime())
                             .topic(slotReq.getTopic())
                             .meetingLink(slotReq.getMeetingLink() != null ? slotReq.getMeetingLink() : request.getMeetingLink())
+                            // 1. Gán Operator từ Session xuống Slot
+                            .operatorId(session.getOperatorId())
+                            .operatorStatus(session.getOperatorStatus() != null ? session.getOperatorStatus().name() : "PENDING")
+                            .method(slotReq.getMethod() != null ? slotReq.getMethod() : "ONLINE")
                             .sessionId(id)
                             .method(slotReq.getMethod())
                             .build()
@@ -383,7 +390,7 @@ public class CoachingServiceImpl implements CoachingService {
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy hồ sơ học viên!"));
             Long profileId = studentProfile.getId();
 
-            long count = paymentRepo.countByClassIdAndStudentIdAndStatus(
+            long count = paymentRepo.countByCoachingSessionIdAndStudentIdAndStatus(
                     session.getId(),
                     profileId,
                     TransactionStatus.PAID // Hoặc TransactionStatus.
@@ -472,5 +479,59 @@ public class CoachingServiceImpl implements CoachingService {
         return sessions.stream()
                 .map(this::convertToResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<MyCoachingResponse> getMyCoachingSchedule(Long userId) {
+        // 1. Tìm Student Profile từ userId của Token
+        StudentProfiles student = studentProfileRepo.findByUserId(userId)
+                .orElseThrow(() -> new RuntimeException("Student profile not found for user id: " + userId));
+
+        // 2. Lấy danh sách Coaching của học viên này (Chỉ lấy cái đã thanh toán / xác nhận)
+        // Nếu bạn muốn lấy cả chưa thanh toán thì dùng hàm findByStudentIdOrderByStartTimeDesc
+        List<CoachingSession> sessions = coachingRepo.findByStudentIdAndIsPaidTrueOrderByStartTimeDesc(userId);
+        log.info("getMyCoachingSchedule: sessions: " + sessions);
+
+        // 3. Map sang DTO
+        return sessions.stream().map(session -> {
+            String instructorName = "Mentor GoalIn";
+            String instructorAvatar = null;
+
+            // Truy xuất tên Mentor
+            if (session.getInstructorId() != null) {
+                InstructorProfile instructor = instructorProfileRepo.findById(session.getInstructorId()).orElse(null);
+                if (instructor != null && instructor.getUser() != null) {
+                    instructorName = instructor.getUser().getFullName();
+                    instructorAvatar = instructor.getAvatar();
+                }
+            }
+
+            List<MyCoachingSlotResponse> slotResponses = coachingSlotRepo.findBySessionIdOrderByStartTimeAsc(session.getId())
+                    .stream()
+                    .map(slot -> MyCoachingSlotResponse.builder()
+                            .id(slot.getId())
+                            .topic(slot.getTopic())
+                            .startTime(slot.getStartTime())
+                            .endTime(slot.getEndTime())
+                            .meetingLink(slot.getMeetingLink())
+                            .status(slot.getStatus())
+                            .build())
+                    .collect(Collectors.toList());
+
+            return MyCoachingResponse.builder()
+                    .id(session.getId())
+                    .title(session.getTitle())
+                    .description(session.getDescription())
+                    .instructorId(session.getInstructorId())
+                    .instructorName(instructorName)
+                    .instructorAvatar(instructorAvatar)
+                    .startTime(session.getStartTime())
+                    .endTime(session.getEndTime())
+                    .meetingLink(session.getMeetingLink())
+                    .status(session.getStatus() != null ? session.getStatus().name() : "SCHEDULED")
+                    .isPaid(session.getIsPaid())
+                    .slots(slotResponses)
+                    .build();
+        }).collect(Collectors.toList());
     }
 }

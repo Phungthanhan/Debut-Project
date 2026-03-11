@@ -21,5 +21,6 @@ public class CreateClassRequest {
     private LocalDateTime registrationDeadline;
     private Boolean requiresPaymentBeforeConfirm;
     private String thumbnail;
-    private Long operatorId; // 🔥 Thêm trường này
+    private Long operatorId;
+    private Long feedbackFormId;
 }
