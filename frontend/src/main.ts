@@ -9,6 +9,7 @@ import 'element-plus/dist/index.css'
 import './assets/styles/variables.css'
 import './assets/styles/ui-utilities.css'
 import vue3GoogleLogin from 'vue3-google-login' 
+import 'element-plus/theme-chalk/dark/css-vars.css' // BẮT BUỘC PHẢI CÓ DÒNG NÀY
 
 // 2. Import tất cả Icon
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
