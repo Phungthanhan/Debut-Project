@@ -41,7 +41,12 @@ import interactionRoutes from "@/modules/interaction_feedback/router";
 import workshopRoutes from "@/modules/workshop_management/router";
 import classServiceRoutes from "@/modules/class_service_management/router";
 import financeRoutes from "@/modules/finance/router";
-import { userReferralRoutes, internalReferralRoutes } from "@/modules/referral/router";
+
+// Import Referral Routes
+import {
+  userReferralRoutes,
+  internalReferralRoutes,
+} from "@/modules/referral/router";
 
 // =============================================================================
 // 3. DEFINE ROUTES CHUYÊN BIỆT
@@ -150,7 +155,7 @@ const routes: RouteRecordRaw[] = [
       ...teachingRoutes,
       ...workshopRoutes,
       ...interactionRoutes,
-      ...financeRoutes,
+      ...adminFinanceRoutes,
     ],
   },
 
@@ -190,16 +195,8 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
     children: [
       ...enrollmentRoutes,
-      ...userReferralRoutes, 
+      ...userReferralRoutes, // /enrollment/referral
     ],
-  },
-
-  // --- Catch All (404) - [TỪ FILE 1] LUÔN NẰM CUỐI CÙNG ---
-  {
-    path: "/:pathMatch(.*)*",
-    name: "not-found-fallback", 
-    component: NotFoundView,
-    meta: { title: "Không tìm thấy trang" },
   },
 ];
 

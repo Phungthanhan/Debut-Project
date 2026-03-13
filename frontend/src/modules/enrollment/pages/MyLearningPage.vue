@@ -4,19 +4,27 @@ import { useRouter } from 'vue-router';
 import { useEnrollmentStore } from '../store';
 import { 
   Clock, User, PlayCircle, BookOpen, AlertCircle, Loader2, 
-  CalendarDays, Video, MoreVertical, GraduationCap, Ticket 
+  CalendarDays, Video, MoreVertical, GraduationCap, Ticket,
+  Mic, X, PlayCircle as PlayCircleIcon, CheckCircle2
 } from 'lucide-vue-next';
+
+// Xóa import rỗng
+// import {  } from 'lucide-vue-next';
+
+import type { CoachingSession } from '../models'; // Thêm import model nếu cần dùng type cho ref
 
 const store = useEnrollmentStore();
 const router = useRouter(); 
-const activeTab = ref<'courses' | 'workshops'>('courses'); // Mặc định hiển thị khóa học
+
+// Thêm 'coaching' vào kiểu dữ liệu của activeTab
+const activeTab = ref<'courses' | 'workshops' | 'coaching'>('courses'); 
 
 onMounted(() => {
   store.fetchMyClasses();
+  store.fetchMyCoachingSchedule(); // Gọi API lấy lịch Coaching
 });
 
-// --- LOGIC PHÂN LOẠI (Dựa vào tên hoặc loại nếu có) ---
-// Giả định: Workshop sẽ có chữ "Workshop" trong tên hoặc type
+// --- LOGIC PHÂN LOẠI KHÓA HỌC & WORKSHOP ---
 const myWorkshops = computed(() => {
   return store.myClasses.filter(c => 
     c.title.toLowerCase().includes('workshop')
@@ -29,7 +37,7 @@ const myCourses = computed(() => {
   );
 });
 
-// Format ngày giờ
+// --- FORMAT THỜI GIAN ---
 const formatDateTime = (isoStr: string) => {
   if (!isoStr) return 'Đang cập nhật'; 
   const d = new Date(isoStr);
@@ -46,7 +54,7 @@ const getMonth = (isoStr: string) => {
   return `Tháng ${new Date(isoStr).getMonth() + 1}`;
 };
 
-// State loading cục bộ để hiện icon xoay xoay khi đang gọi API join
+// --- LOGIC VÀO LỚP HỌC (COURSES & WORKSHOPS) ---
 const joiningClassId = ref<number | null>(null);
 
 const handleJoinClass = async (classId: number) => {
@@ -65,6 +73,32 @@ const handleJoinClass = async (classId: number) => {
 const goToCourseDetail = (classId: number) => {
   router.push({ name: 'CourseDashboard', params: { id: classId } });
 };
+
+// --- LOGIC MODAL COACHING & VÀO PHÒNG MEET ---
+const selectedCoaching = ref<CoachingSession | null>(null);
+const showCoachingModal = ref(false);
+
+const openCoachingDetail = (session: CoachingSession) => {
+  selectedCoaching.value = session;
+  showCoachingModal.value = true;
+  // Chặn scroll body khi mở modal
+  document.body.style.overflow = 'hidden';
+};
+
+const closeCoachingModal = () => {
+  showCoachingModal.value = false;
+  selectedCoaching.value = null;
+  // Mở lại scroll
+  document.body.style.overflow = 'auto';
+};
+
+const handleJoinMeet = (link: string) => {
+  if (link) {
+    window.open(link, '_blank');
+  } else {
+    alert("Chưa có link cuộc gọi. Vui lòng chờ Giảng viên cập nhật.");
+  }
+};
 </script>
 
 <template>
@@ -78,10 +112,10 @@ const goToCourseDetail = (classId: number) => {
             <p class="text-gray-500 mt-1 text-sm">Quản lý lịch học và các sự kiện bạn đã đăng ký.</p>
           </div>
           
-          <div class="flex p-1 bg-gray-100 rounded-lg">
+          <div class="flex p-1 bg-gray-100 rounded-lg overflow-x-auto w-full md:w-auto">
             <button 
               @click="activeTab = 'courses'"
-              class="px-6 py-2 rounded-md text-sm font-bold transition-all flex items-center gap-2"
+              class="px-4 py-2 whitespace-nowrap rounded-md text-sm font-bold transition-all flex items-center gap-2"
               :class="activeTab === 'courses' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'"
             >
               <GraduationCap class="w-4 h-4" /> Khóa học
@@ -89,11 +123,19 @@ const goToCourseDetail = (classId: number) => {
             </button>
             <button 
               @click="activeTab = 'workshops'"
-              class="px-6 py-2 rounded-md text-sm font-bold transition-all flex items-center gap-2"
+              class="px-4 py-2 whitespace-nowrap rounded-md text-sm font-bold transition-all flex items-center gap-2"
               :class="activeTab === 'workshops' ? 'bg-white text-orange-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'"
             >
               <Ticket class="w-4 h-4" /> Workshop
               <span class="ml-1 bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded-full text-[10px]">{{ myWorkshops.length }}</span>
+            </button>
+            <button 
+              @click="activeTab = 'coaching'"
+              class="px-4 py-2 whitespace-nowrap rounded-md text-sm font-bold transition-all flex items-center gap-2"
+              :class="activeTab === 'coaching' ? 'bg-white text-purple-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'"
+            >
+              <Mic class="w-4 h-4" /> Coaching 1-1
+              <span class="ml-1 bg-purple-100 text-purple-600 px-1.5 py-0.5 rounded-full text-[10px]">{{ store.myCoachingSessions.length }}</span>
             </button>
           </div>
         </div>
@@ -102,7 +144,7 @@ const goToCourseDetail = (classId: number) => {
 
     <div class="container mx-auto px-4 py-8">
       
-      <div v-if="store.isFetchingClasses" class="flex flex-col items-center justify-center py-20">
+      <div v-if="store.isFetchingClasses || store.isFetchingCoaching" class="flex flex-col items-center justify-center py-20">
         <Loader2 class="w-10 h-10 animate-spin text-blue-500 mb-3" />
         <p class="text-gray-400">Đang đồng bộ dữ liệu...</p>
       </div>
@@ -248,16 +290,172 @@ const goToCourseDetail = (classId: number) => {
         </div>
       </div>
 
+      <div v-else-if="activeTab === 'coaching'" class="animate-fade-in">
+        
+        <div v-if="store.myCoachingSessions.length === 0" class="text-center py-24 bg-white rounded-3xl border border-dashed border-gray-300">
+          <Mic class="w-16 h-16 text-purple-200 mx-auto mb-4" />
+          <h3 class="text-lg font-bold text-gray-700">Chưa có lịch Coaching nào</h3>
+          <p class="text-gray-500 mb-6">Bạn chưa có lịch hẹn 1-1 nào sắp diễn ra.</p>
+          <router-link to="/enrollment/packages" class="text-purple-600 font-bold hover:underline">Tìm Mentor ngay →</router-link>
+        </div>
+
+        <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div 
+            v-for="session in store.myCoachingSessions" 
+            :key="session.id"
+            class="bg-white border border-gray-200 rounded-2xl shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col relative overflow-hidden group cursor-pointer"
+            @click="openCoachingDetail(session)"
+          >
+            <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-purple-500"></div>
+
+            <div class="p-6 flex-1 flex flex-col">
+              <div class="flex justify-between items-start mb-4">
+                <span class="bg-purple-100 text-purple-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
+                  Coaching 1-1
+                </span>
+                
+                <span class="text-xs font-bold px-2 py-1 rounded flex items-center gap-1 bg-gray-100 text-gray-600">
+                   <BookOpen class="w-3 h-3"/> {{ session.slots?.length || 0 }} buổi
+                </span>
+              </div>
+
+              <h3 class="text-lg font-bold text-gray-900 mb-1 line-clamp-2 group-hover:text-purple-600 transition-colors">{{ session.title || 'Phiên Coaching' }}</h3>
+              <p class="text-sm text-gray-500 mb-5 line-clamp-2">{{ session.description || 'Chưa có mô tả chi tiết.' }}</p>
+
+              <div class="mt-auto space-y-3 bg-gray-50 p-3 rounded-lg border border-gray-100">
+                <div class="flex items-center gap-2 text-sm text-gray-600">
+                  <User class="w-4 h-4 text-purple-500 shrink-0" />
+                  <span class="font-medium text-gray-800">Mentor:</span> 
+                  <span class="truncate">{{ session.instructorName || 'Đang cập nhật' }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="px-6 py-4 border-t border-gray-100 bg-white flex justify-center">
+              <span class="text-purple-600 font-bold text-sm flex items-center gap-2 group-hover:translate-x-1 transition-transform">
+                Xem chi tiết lộ trình &rarr;
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
     </div>
+
+    <div v-if="showCoachingModal" class="fixed inset-0 z-50 flex items-center justify-center px-4">
+      <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="closeCoachingModal"></div>
+      
+      <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-fade-in">
+        
+        <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-start bg-gray-50/50">
+          <div>
+            <span class="bg-purple-100 text-purple-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider mb-2 inline-block">Chi tiết lộ trình 1-1</span>
+            <h2 class="text-xl font-bold text-gray-900">{{ selectedCoaching?.title }}</h2>
+            <p class="text-sm text-gray-500 mt-1 flex items-center gap-2">
+              <User class="w-4 h-4" /> Mentor: {{ selectedCoaching?.instructorName }}
+            </p>
+          </div>
+          <button @click="closeCoachingModal" class="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div class="p-6 overflow-y-auto flex-1 custom-scrollbar">
+          
+          <div v-if="!selectedCoaching?.slots || selectedCoaching.slots.length === 0" class="text-center py-10 text-gray-500">
+            Chưa có lịch học cụ thể nào được xếp.
+          </div>
+
+          <div v-else class="relative border-l-2 border-purple-100 ml-3 md:ml-4 space-y-8">
+            <div 
+              v-for="(slot, index) in selectedCoaching.slots" 
+              :key="slot.id"
+              class="relative pl-6 md:pl-8"
+            >
+              <div 
+                class="absolute -left-[9px] top-1 w-4 h-4 rounded-full border-2 border-white shadow-sm flex items-center justify-center"
+                :class="slot.status === 'COMPLETED' ? 'bg-green-500' : 'bg-purple-500'"
+              >
+                <CheckCircle2 v-if="slot.status === 'COMPLETED'" class="w-3 h-3 text-white" />
+              </div>
+
+              <div class="bg-white border border-gray-100 rounded-xl p-4 hover:shadow-md transition-shadow">
+                <div class="flex flex-col md:flex-row md:justify-between md:items-start gap-4">
+                  
+                  <div class="flex-1">
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="text-xs font-bold text-gray-400">BUỔI {{ index + 1 }}</span>
+                      <span 
+                        class="text-[10px] px-2 py-0.5 rounded font-bold uppercase"
+                        :class="slot.status === 'COMPLETED' ? 'bg-green-100 text-green-700' : 'bg-purple-100 text-purple-700'"
+                      >
+                        {{ slot.status === 'COMPLETED' ? 'Đã học' : 'Sắp diễn ra' }}
+                      </span>
+                    </div>
+                    <h4 class="font-bold text-gray-900 text-lg">{{ slot.topic || 'Chưa cập nhật chủ đề' }}</h4>
+                    
+                    <div class="mt-3 flex items-center gap-2 text-sm text-gray-600 bg-gray-50 inline-flex px-3 py-1.5 rounded-lg border border-gray-100">
+                      <CalendarDays class="w-4 h-4 text-purple-500" />
+                      {{ formatDateTime(slot.startTime) }} - {{ formatDateTime(slot.endTime).split(' - ')[0] }}
+                    </div>
+                  </div>
+
+                  <div class="shrink-0 w-full md:w-auto mt-2 md:mt-0">
+                    <button 
+                      @click="handleJoinMeet(slot.meetingLink)"
+                      :disabled="slot.status === 'COMPLETED'"
+                      class="w-full md:w-auto px-5 py-2.5 rounded-lg font-bold text-sm shadow-sm transition-all flex justify-center items-center gap-2"
+                      :class="slot.status === 'COMPLETED' 
+                        ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200' 
+                        : 'bg-purple-600 hover:bg-purple-700 text-white shadow-purple-200 hover:shadow-md'"
+                    >
+                      <Video v-if="slot.status !== 'COMPLETED'" class="w-4 h-4" />
+                      {{ slot.status === 'COMPLETED' ? 'Đã kết thúc' : 'Vào phòng Meet' }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
   </div>
 </template>
 
 <style scoped>
 .animate-fade-in {
-  animation: fadeIn 0.5s ease-out;
+  animation: fadeIn 0.4s ease-out;
 }
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* Ẩn scrollbar cho thanh Tab tren Mobile */
+.overflow-x-auto::-webkit-scrollbar {
+  display: none;
+}
+.overflow-x-auto {
+  -ms-overflow-style: none; 
+  scrollbar-width: none;  
+}
+
+/* Thêm style cho thanh cuộn của Modal cho đẹp */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #f1f1f1; 
+  border-radius: 10px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #d8b4fe; 
+  border-radius: 10px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #a855f7; 
 }
 </style>

@@ -5,6 +5,7 @@ import org.example.goalinproject.class_service_management.dto.request.CoachingSc
 import org.example.goalinproject.class_service_management.dto.response.CoachingResponse;
 import org.example.goalinproject.class_service_management.dto.response.PageResponse;
 import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
+import org.example.goalinproject.enrollment.dto.response.MyCoachingResponse;
 import org.example.goalinproject.entity.CoachingSession;
 
 import java.util.List;
@@ -20,4 +21,5 @@ public interface CoachingService {
     void cancelSession(Long id, String reason);
     void handleOperatorDecision(Long sessionId, boolean isAccepted);
     List<CoachingResponse> getMyPendingPayments();
+    List<MyCoachingResponse> getMyCoachingSchedule(Long userId);
 }

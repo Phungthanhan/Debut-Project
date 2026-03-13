@@ -139,6 +139,8 @@ public class ScheduleServiceImpl implements ScheduleService {
                 .meetingUrl(request.getMeetingUrl())
                 .startTime(convertToUTC(request.getStartTime()))
                 .endTime(convertToUTC(request.getEndTime()))
+                .operatorId(clazz.getOperatorId())
+                .instructorId(clazz.getInstructorId())
                 .isCompleted(false)
                 .isCancelled(false)
                 .build();
@@ -171,6 +173,8 @@ public class ScheduleServiceImpl implements ScheduleService {
         schedule.setStartTime(convertToUTC(request.getStartTime()));
         schedule.setEndTime(convertToUTC(request.getEndTime()));
         schedule.setMeetingUrl(request.getMeetingUrl());
+        schedule.setOperatorId(clazz.getOperatorId());
+        schedule.setInstructorId(clazz.getInstructorId());
 
         return scheduleRepository.save(schedule);
     }
@@ -199,6 +203,8 @@ public class ScheduleServiceImpl implements ScheduleService {
                         .startTime(convertToUTC(start))
                         .endTime(convertToUTC(end))
                         .meetingUrl(request.getMeetingUrl())
+                        .operatorId(clazz.getOperatorId())
+                        .instructorId(clazz.getInstructorId())
                         .isCompleted(false)
                         .isCancelled(false)
                         .build();

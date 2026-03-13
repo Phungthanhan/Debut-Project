@@ -11,7 +11,7 @@ import {
   User,
   GraduationCap,
   Banknote,
-  Headset, // 🛠️ 1. IMPORT THÊM ICON TAI NGHE CHO TRỢ GIẢNG
+  Headset,
 } from "lucide-vue-next";
 import type { UserShortInfo } from "@/modules/user/services/user.service";
 
@@ -26,7 +26,7 @@ export const statusMap: Record<string, any> = {
   [CoachingStatus.DRAFT]: { type: "info", label: "Bản nháp", effect: "light" },
   [CoachingStatus.SCHEDULED]: {
     type: "warning",
-    label: "Chờ duyệt", // Đổi tên cho hợp ngữ cảnh
+    label: "Chờ duyệt",
     effect: "light",
   },
   [CoachingStatus.CONFIRMED]: {
@@ -46,7 +46,7 @@ export const statusMap: Record<string, any> = {
     effect: "plain",
   },
   [CoachingStatus.IN_PROGRESS]: {
-    type: "warning", // Màu cam
+    type: "warning",
     label: "Đang diễn ra",
     effect: "plain",
     color: "#e6a23c",
@@ -134,13 +134,11 @@ export const useCoachingColumns = (
           ),
         ]),
     },
-    // 🛠️ 2. SỬA LẠI CỘT INFO (NGƯỜI THAM GIA)
     {
       key: "info",
       label: "Người tham gia",
       minWidth: "240px",
       render: (_: any, row: any) => {
-        // Tạo mảng chứa thông tin Học viên và Giảng viên mặc định
         const participants = [
           h("div", { class: "flex items-center gap-2 text-xs" }, [
             h(
@@ -173,7 +171,6 @@ export const useCoachingColumns = (
           ]),
         ];
 
-        // Nếu có Trợ giảng (operatorId) thì push thêm 1 dòng nữa vào mảng
         if (row.operatorId) {
           let statusColor = "text-orange-500 bg-orange-50 border-orange-200";
           let statusText = "Đang chờ";
@@ -317,7 +314,7 @@ export const useCoachingColumns = (
     {
       key: "actions",
       label: "Thao tác",
-      width: "180px", // Tăng width để chứa đủ nút
+      width: "180px",
       align: "center",
       fixed: "right",
       render: (_: any, row: CoachingSession) => {
@@ -428,12 +425,11 @@ export const useCoachingColumns = (
           );
         }
 
+        // 🛠️ ĐÃ SỬA TẠI ĐÂY: Bỏ IN_PROGRESS và ACTIVE ra khỏi mảng các trạng thái cho phép hủy
         if (
           [
             CoachingStatus.SCHEDULED,
             CoachingStatus.CONFIRMED,
-            CoachingStatus.ACTIVE,
-            CoachingStatus.IN_PROGRESS,
           ].includes(status)
         ) {
           btns.push(

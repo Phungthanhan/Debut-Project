@@ -283,8 +283,8 @@ const handleUpdate = async () => {
                     <div class="space-y-4">
 
                         <div class="flex flex-col items-center gap-3 mb-4">
-                            <img :src="editForm.avatar || 'https://via.placeholder.com/150'"
-                                class="w-24 h-24 rounded-full object-cover border border-gray-300 shadow-sm" />
+                            <img :src="editForm.avatar || 'https://placehold.co/150x150?text=No+Image'"
+     class="w-24 h-24 rounded-full object-cover border border-gray-300 shadow-sm" />
                             <div class="relative overflow-hidden">
                                 <button
                                     class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded text-sm font-medium transition-colors">

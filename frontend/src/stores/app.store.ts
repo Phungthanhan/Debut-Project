@@ -1,18 +1,21 @@
+// frontend/src/stores/app.store.ts
 import { defineStore } from 'pinia';
-import { ElMessage, ElNotification } from 'element-plus'; // Import thư viện UI (Element Plus)
+import { ElMessage, ElNotification } from 'element-plus';
 
 export const useAppStore = defineStore('app', {
   state: () => ({
     // --- 1. CONFIG UI (Sidebar, Theme) ---
     sidebar: {
-      opened: true,
+      // Khởi tạo trạng thái sidebar từ localStorage hoặc mặc định là mở
+      opened: localStorage.getItem('sidebar_status') !== 'closed',
       withoutAnimation: false,
     },
     device: 'desktop',
-    isDark: false,
+    // Khởi tạo theme từ localStorage để tránh bị reset khi F5
+    isDark: localStorage.getItem('theme') === 'dark',
 
     // --- 2. GLOBAL STATE (Dùng chung cho cả app) ---
-    globalLoading: false, // Loading phủ toàn màn hình (Overlay)
+    globalLoading: false, 
   }),
 
   getters: {
@@ -23,18 +26,31 @@ export const useAppStore = defineStore('app', {
     // --- UI Actions ---
     toggleSidebar() {
       this.sidebar.opened = !this.sidebar.opened;
+      // Lưu trạng thái sidebar
+      localStorage.setItem('sidebar_status', this.sidebar.opened ? 'opened' : 'closed');
     },
+
     closeSidebar(withoutAnimation: boolean) {
       this.sidebar.opened = false;
       this.sidebar.withoutAnimation = withoutAnimation;
+      localStorage.setItem('sidebar_status', 'closed');
     },
+
+    // Hàm quan trọng nhất để điều khiển Dark Mode toàn cục
     toggleTheme() {
       this.isDark = !this.isDark;
+      this.applyTheme();
+    },
+
+    // Tách riêng logic apply để có thể gọi từ main.ts khi khởi tạo app
+    applyTheme() {
       const html = document.documentElement;
       if (this.isDark) {
         html.classList.add('dark');
+        localStorage.setItem('theme', 'dark');
       } else {
         html.classList.remove('dark');
+        localStorage.setItem('theme', 'light');
       }
     },
 
@@ -42,12 +58,12 @@ export const useAppStore = defineStore('app', {
     startLoading() {
       this.globalLoading = true;
     },
+
     stopLoading() {
       this.globalLoading = false;
     },
 
     // --- Notification Actions (Wrapper) ---
-    // Gọi hàm này giúp bạn dễ dàng thay đổi thư viện UI sau này mà không sửa từng file
     notifySuccess(message: string) {
       ElMessage.success({
         message: message,
@@ -59,12 +75,11 @@ export const useAppStore = defineStore('app', {
     notifyError(message: string) {
       ElMessage.error({
         message: message,
-        duration: 5000, // Lỗi thì hiện lâu hơn chút
+        duration: 5000,
         showClose: true,
       });
     },
     
-    // Dùng cho thông báo quan trọng (góc màn hình)
     notifyImportant(title: string, message: string) {
         ElNotification({
             title: title,

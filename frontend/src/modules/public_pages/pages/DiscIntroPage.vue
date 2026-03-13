@@ -215,21 +215,21 @@ onMounted(() => {
                   
                   <div>
                     <span class="block text-base md:text-xl font-black mb-1 uppercase tracking-wide" :style="{ color: type.color }">
-                      ⚡ Đặc tính:
+                      Đặc tính:
                     </span>
                     <span>{{ type.dacTinh }}</span>
                   </div>
 
                   <div>
                     <span class="block text-base md:text-xl font-black mb-1 uppercase tracking-wide" :style="{ color: type.color }">
-                      🌱 Bản chất:
+                      Bản chất:
                     </span>
                     <span>{{ type.banChat }}</span>
                   </div>
 
                   <div>
                     <span class="block text-base md:text-xl font-black mb-1 uppercase tracking-wide" :style="{ color: type.color }">
-                      👀 Dấu hiệu nhận biết:
+                      Dấu hiệu nhận biết:
                     </span>
                     <span>{{ type.dauHieu }}</span>
                   </div>
@@ -237,13 +237,13 @@ onMounted(() => {
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                     <div>
                       <span class="block text-base md:text-xl font-black mb-1 uppercase tracking-wide" :style="{ color: type.color }">
-                        🔥 Động lực:
+                        Động lực:
                       </span>
                       <span>{{ type.dongLuc }}</span>
                     </div>
                     <div>
                       <span class="block text-base md:text-xl font-black mb-1 uppercase tracking-wide" :style="{ color: type.color }">
-                        😨 Nỗi sợ:
+                        Nỗi sợ:
                       </span>
                       <span>{{ type.noiSo }}</span>
                     </div>
@@ -251,7 +251,7 @@ onMounted(() => {
 
                   <div class="pt-3 border-t" :style="{ borderColor: `${type.color}20` }">
                     <span class="block text-base md:text-xl font-black mb-1 uppercase tracking-wide" :style="{ color: type.color }">
-                      🎓 Góc độ chuyên gia:
+                      Góc độ chuyên gia:
                     </span>
                     <span class="italic text-slate-800 font-semibold">{{ type.chuyenGia }}</span>
                   </div>

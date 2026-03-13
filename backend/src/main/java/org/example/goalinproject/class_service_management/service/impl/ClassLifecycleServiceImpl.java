@@ -38,6 +38,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     private final NotificationService notificationService;
 
     private static final Logger logger = LoggerFactory.getLogger(ClassLifecycleServiceImpl.class);
+    private final FeedbackFormRepository feedbackFormRepository;
 
     // --- HELPER LOGGING ---
     private void logChange(Long classId, Long editorId, String editorName, String field, Object oldValObj, Object newValObj) {
@@ -113,6 +114,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
                 .registrationDeadline(request.getRegistrationDeadline())
                 .requiresPaymentBeforeConfirm(request.getRequiresPaymentBeforeConfirm())
                 .status(ClassStatus.DRAFT)
+                .feedbackFormId(request.getFeedbackFormId())
                 .build();
 
         ClassEntity savedClass = classRepository.save(newClass);
@@ -177,6 +179,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         logChange(id, editorId, editorName, "Mô tả", clazz.getDescription(), request.getDescription());
         logChange(id, editorId, editorName, "Ảnh", clazz.getThumbnail(), request.getThumbnail());
 
+
         // --- 🔥 LOGIC UPDATE GIẢNG VIÊN (DÙNG ID) ---
         Long oldInstId = clazz.getInstructorId();
         Long newInstId = request.getInstructorId();
@@ -233,6 +236,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         clazz.setRequiresPaymentBeforeConfirm(request.getRequiresPaymentBeforeConfirm());
         clazz.setThumbnail(request.getThumbnail());
         clazz.setServiceId(request.getServiceId());
+        clazz.setFeedbackFormId(request.getFeedbackFormId());
 
         return classRepository.save(clazz);
     }
@@ -396,6 +400,50 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         // 🔥 Update ID
         clazz.setOwnerId(newOwnerId);
         return classRepository.save(clazz);
+    }
+
+    @Transactional
+    public void updateFeedbackForm(Long classId, Long newFeedbackFormId) {
+        // 1. Lấy thông tin lớp học
+        ClassEntity classEntity = classRepository.findById(classId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học với ID: " + classId));
+
+        // 2. Kiểm tra Form Feedback mới dưới Database
+        FeedbackForm newForm = feedbackFormRepository.findById(newFeedbackFormId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy Form Feedback với ID: " + newFeedbackFormId));
+
+        if (!Boolean.TRUE.equals(newForm.getIsActive())) {
+            throw new RuntimeException("Form Feedback này đang bị khóa (Inactive)!");
+        }
+
+        // 🔥 3. LOGIC GHI LOG (Lấy tên Form cũ và mới để ghi cho đẹp)
+        Long oldFormId = classEntity.getFeedbackFormId();
+
+        // Nếu form mới trùng với form cũ thì bỏ qua, không cần lưu hay log gì cả
+        if (newFeedbackFormId.equals(oldFormId)) {
+            return;
+        }
+
+        String oldFormName = "Chưa có";
+        if (oldFormId != null) {
+            oldFormName = feedbackFormRepository.findById(oldFormId)
+                    .map(FeedbackForm::getName)
+                    .orElse("ID: " + oldFormId);
+        }
+
+        String newFormName = newForm.getName();
+
+        // Lấy thông tin người đang thao tác
+        String currentEmail = SecurityUtils.getCurrentUserEmail();
+        User currentUser = userRepository.findByEmail(currentEmail)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy User hiện tại"));
+
+        // Gọi hàm ghi log có sẵn của dự án
+        logChange(classId, currentUser.getId(), currentUser.getEmail(), "Form Feedback", oldFormName, newFormName);
+
+        // 4. Lưu vào Database
+        classEntity.setFeedbackFormId(newFeedbackFormId);
+        classRepository.save(classEntity);
     }
 
 

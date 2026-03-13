@@ -34,8 +34,6 @@ public class FinanceController {
                 .result(financeService.getDashboardStats(startDate, endDate, groupBy))
                 .build());
     }
-
-    // Yêu cầu quyền FINANCE_EXPORT hoặc là SUPER_ADMIN
     @PreAuthorize("hasAuthority('" + FinancePermissions.FINANCE_EXPORT + "') or hasRole('SUPER_ADMIN')")
     @GetMapping("/export")
     public void exportCsv(
@@ -45,8 +43,6 @@ public class FinanceController {
 
         response.setContentType("text/csv; charset=UTF-8");
         response.setHeader("Content-Disposition", "attachment; filename=\"Bao_Cao_Doanh_Thu_" + LocalDateTime.now() + ".csv\"");
-
-        // Thêm BOM UTF-8 để chống lỗi font tiếng Việt khi mở bằng Excel
         response.getOutputStream().write(new byte[] { (byte)0xEF, (byte)0xBB, (byte)0xBF });
 
         financeService.exportToCsv(response.getWriter(), startDate, endDate);

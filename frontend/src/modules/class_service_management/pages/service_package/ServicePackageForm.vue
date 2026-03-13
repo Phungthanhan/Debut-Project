@@ -70,7 +70,8 @@ const uploadFilesToServer = async () => {
 };
 
 const submitForm = async () => {
-  if (!validateForm()) return;
+  if (!validateForm()) return; // Nếu form không hợp lệ, dừng ngay lập tức
+  
   loading.value = true;
   try {
     const urls = await uploadFilesToServer();
