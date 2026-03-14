@@ -9,18 +9,19 @@ const workshopRoutes: RouteRecordRaw[] = [
     meta: {
       title: "Đề xuất Workshop của tôi",
       requiresAuth: true,
-      role: "INSTRUCTOR",
+      permissions: ["WORKSHOP_CREATE"], 
     },
   },
+  
   // 2. ADMIN LIST PROPOSALS
   {
-    path: "/admin/workshop-proposals", // Khớp với API của bạn cho dễ nhớ
+    path: "/admin/workshop-proposals", 
     name: "admin-workshop-proposals",
     component: () => import("./pages/admin/AdminProposalList.vue"),
     meta: {
       title: "Quản lý Đề Xuất",
       requiresAuth: true,
-      role: "OFFICE_ADMIN",
+      permissions: ["WORKSHOP_VIEW"], 
     },
   },
 
@@ -32,9 +33,11 @@ const workshopRoutes: RouteRecordRaw[] = [
     meta: {
       title: "Cấu hình & Vận hành Workshop",
       requiresAuth: true,
-      role: "OFFICE_ADMIN",
+      permissions: ["WORKSHOP_MANAGE"], 
     },
   },
+  
+  // 4. WORKSHOP OPERATOR CONFIRM (Trợ giảng xác nhận)
   {
     path: "/workshop-operator-confirm",
     name: "WorkshopOperatorConfirm",
@@ -42,7 +45,6 @@ const workshopRoutes: RouteRecordRaw[] = [
     meta: {
       title: "Xác nhận hỗ trợ Workshop",
       requiresAuth: true,
-      role: "OFFICE_STAFF",
     },
   },
 ];

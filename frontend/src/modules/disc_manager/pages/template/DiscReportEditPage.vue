@@ -250,6 +250,7 @@ const handleRegenerate = async () => {
         <div class="h-6 w-px bg-gray-300 mx-2"></div>
 
         <el-button 
+            v-permission="'DISC_REPORT_REGENERATE'"
             :icon="RefreshRight" 
             @click="handleRegenerate" 
             :loading="store.loading"
@@ -258,10 +259,12 @@ const handleRegenerate = async () => {
         >
             {{ cooldown > 0 ? `Wait ${cooldown}s` : 'AI Viết lại' }}
         </el-button>
-        <el-button @click="store.saveReport('SAVE_DRAFT')" :loading="store.submitting">
+        
+        <el-button v-permission="'DISC_REPORT_EDIT_DRAFT'" @click="store.saveReport('SAVE_DRAFT')" :loading="store.submitting">
             Lưu nháp
         </el-button>
-        <el-button type="primary" :icon="DocumentChecked" @click="handlePublish" :loading="store.submitting">
+
+        <el-button v-permission="'DISC_REPORT_PUBLISH'" type="primary" :icon="DocumentChecked" @click="handlePublish" :loading="store.submitting">
             Duyệt & Public
         </el-button>
       </div>

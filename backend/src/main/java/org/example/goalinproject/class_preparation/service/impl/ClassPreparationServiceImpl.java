@@ -48,10 +48,14 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
             ClassEntity clazz = classRepository.findById(classId)
                     .orElseThrow(() -> new RuntimeException("Lớp học không tồn tại ID: " + classId));
 
-            // Logic: Người gọi phải là Giảng viên (TeacherId) của lớp này
             if (!clazz.getInstructorId().equals(instructorProfileRepository.findByUserId(currentUserId).get().getId())) {
                 log.warn("Security Alert: User {} cố gắng truy cập Class {} của người khác", currentUserId, classId);
                 throw new RuntimeException("Bạn không có quyền truy cập lớp học này (Không phải giảng viên chủ nhiệm).");
+            }
+            Optional<InstructorProfile> profileOpt = instructorProfileRepository.findByUserId(currentUserId);
+            if (profileOpt.isEmpty() || !clazz.getInstructorId().equals(profileOpt.get().getId())) {
+                log.warn("Security Alert: User {} cố gắng truy cập Class {} không hợp lệ hoặc không có profile giảng viên", currentUserId, classId);
+                throw new RuntimeException("Bạn không có quyền truy cập lớp học này.");
             }
         }
 
@@ -212,7 +216,6 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
     // =========================================================================
     @Override
     public List<StudentCardResponse> getClassParticipants(Long classId, Long currentUserId) {
-        // [SECURE] Validate quyền sở hữu Lớp
         this.validateAccess(classId, null, currentUserId);
 
         List<ParticipationStatus> activeStatuses = Arrays.asList(ParticipationStatus.REGISTERED, ParticipationStatus.STUDYING);
@@ -527,10 +530,18 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
 
     @Override
     public List<TeachingSlotResponse> getInstructorSchedule(Long instructorId, LocalDate fromDate, LocalDate toDate) {
-        // [LOG 1] Kiểm tra đầu vào
         log.info("getInstructorSchedule START - InstructorID: {}, From: {}, To: {}", instructorId, fromDate, toDate);
 
         List<TeachingSlotResponse> schedule = new ArrayList<>();
+
+        Optional<InstructorProfile> instructorOpt = instructorProfileRepository.findByUserId(instructorId);
+        if (instructorOpt.isEmpty()) {
+            log.warn("User ID {} yêu cầu lấy lịch dạy nhưng không có Profile Giảng viên. Trả về list rỗng.", instructorId);
+            return schedule; // Trả về danh sách rỗng (êm dịu), không ném lỗi 400 nữa
+        }
+
+        // Lấy ra object instructor để tái sử dụng ở dưới
+        InstructorProfile instructor = instructorOpt.get();
 
         LocalDateTime startPeriod = fromDate.atStartOfDay();
         LocalDateTime endPeriod = toDate.atTime(23, 59, 59);
@@ -585,8 +596,9 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
         // =================================================================
         // B. LẤY LỊCH LỚP HỌC
         // =================================================================
+        // 🛠️ ĐÃ SỬA: Dùng instructor.getId() thay vì query lại repository
         List<ClassSchedule> classSchedules = classScheduleRepository.findByInstructorAndDateRange(
-                instructorProfileRepository.findByUserId(instructorId).get().getId(), startPeriod, endPeriod
+                instructor.getId(), startPeriod, endPeriod
         );
 
         // [LOG 5] Kết quả query Class

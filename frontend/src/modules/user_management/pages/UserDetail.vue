@@ -67,10 +67,13 @@ const formatJson = (str: string) => {
 
         <template v-else>
           <BaseButton v-if="userDetail.status === 'ACTIVE'" @click="toggleStatus"
+            v-permission="'USER_UPDATE'"
             class="!bg-red-50 !text-red-600 border-red-200">
             Khóa tài khoản
           </BaseButton>
-          <BaseButton v-else @click="toggleStatus" class="!bg-green-600 text-white">
+          <BaseButton v-else @click="toggleStatus" 
+            v-permission="'USER_UPDATE'"
+            class="!bg-green-600 text-white">
             Mở khóa tài khoản
           </BaseButton>
         </template>

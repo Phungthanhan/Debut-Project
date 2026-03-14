@@ -119,12 +119,14 @@ public class AdminCoachingController {
     }
 
     @PostMapping("/{id}/operator/accept")
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<Void> acceptOperatorRole(@PathVariable Long id) {
         coachingService.handleOperatorDecision(id, true);
         return ApiResponse.<Void>builder().message("Bạn đã CHẤP NHẬN trở thành Trợ giảng cho lớp này.").build();
     }
 
     @PostMapping("/{id}/operator/decline")
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<Void> declineOperatorRole(@PathVariable Long id) {
         coachingService.handleOperatorDecision(id, false);
         return ApiResponse.<Void>builder().message("Bạn đã TỪ CHỐI phân công Trợ giảng.").build();

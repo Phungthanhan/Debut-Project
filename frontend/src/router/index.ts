@@ -183,7 +183,7 @@ router.beforeEach(async (to, from, next) => {
 
   const isAuthenticated = authStore.isAuthenticated;
   const userRoles = authStore.user?.roles || [];
-  const userPermissions = authStore.user?.permissions || []; // [MỚI] Lấy danh sách quyền chi tiết
+  const userPermissions = authStore.permissions || [];
 
   // Logic Redirect
   if (to.meta.requiresAuth && !isAuthenticated) {

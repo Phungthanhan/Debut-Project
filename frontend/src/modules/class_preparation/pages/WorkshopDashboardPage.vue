@@ -14,7 +14,7 @@
       <div class="flex gap-2">
         <el-button @click="loadData">Làm mới dữ liệu</el-button>
         
-        <el-button type="primary" color="#4f46e5" @click="showAIDrawer = true">
+        <el-button v-permission="'CLASS_PREP_ACTION'" type="primary" color="#4f46e5" @click="showAIDrawer = true">
            <el-icon class="mr-2"><Cpu /></el-icon> Cố vấn AI
         </el-button>
       </div>

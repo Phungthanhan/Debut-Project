@@ -43,7 +43,10 @@
             placeholder="Dán link Drive/Youtube record vào đây..." 
             clearable
           >
-            <template #prefix><el-icon><Link /></el-icon></template>
+            <template #prefix>
+<el-icon>
+    <Link/>
+</el-icon></template>
           </el-input>
 
           <el-button 
@@ -58,7 +61,7 @@
             <el-icon><VideoPlay /></el-icon>
           </el-button>
 
-          <el-button type="primary" :loading="store.processing" @click="saveRecord">
+          <el-button v-permission="'OPERATING_ACTION_EXECUTE'" type="primary" :loading="store.processing" @click="saveRecord">
             Lưu Link
           </el-button>
         </div>
@@ -71,7 +74,7 @@
           <h3 class="font-bold text-gray-800 text-lg">2. Email Tổng kết buổi học</h3>
           <p class="text-xs text-gray-400">Gửi nội dung bài học, nhận xét và BTVN cho học viên.</p>
         </div>
-        <el-button plain size="small" :loading="store.processing" @click="saveDraft">
+        <el-button v-permission="'OPERATING_ACTION_EXECUTE'" plain size="small" :loading="store.processing" @click="saveDraft">
           <el-icon class="mr-1"><EditPen /></el-icon> Lưu nháp
         </el-button>
       </div>
@@ -93,7 +96,10 @@
                 placeholder="Tên hiển thị (Vd: Slide bài 1)" 
                 class="w-full md:w-1/3"
               >
-                 <template #prefix><el-icon><Document /></el-icon></template>
+                 <template #prefix>
+<el-icon>
+    <Document/>
+</el-icon></template>
               </el-input>
 
               <el-input 
@@ -101,7 +107,10 @@
                 placeholder="Dán link Drive/PDF..." 
                 class="w-full md:w-2/3"
               >
-                 <template #prefix><el-icon><Link /></el-icon></template>
+                 <template #prefix>
+<el-icon>
+    <Link/>
+</el-icon></template>
               </el-input>
               
               <el-button type="danger" circle plain @click="removeAttachment(index)">
@@ -162,6 +171,7 @@
           </p>
           
           <el-button 
+            v-permission="'OPERATING_ACTION_EXECUTE'"
             type="success" 
             size="large" 
             class="w-full font-bold shadow-md transition-transform active:scale-95"

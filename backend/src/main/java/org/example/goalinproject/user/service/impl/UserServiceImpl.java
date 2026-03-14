@@ -10,7 +10,7 @@ import org.example.goalinproject.user_management.dto.response.*;
 import org.example.goalinproject.user_management.service.AuditService;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
-
+import org.springframework.cache.annotation.CacheEvict;
 import org.example.goalinproject.entity.*;
 
 import org.example.goalinproject.repository.*;
@@ -308,6 +308,7 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
+    @CacheEvict(value = "user_permissions", key = "#targetUserId")
     public AssignRoleResponse assignUserRole(Long targetUserId, AssignRoleRequest request) {
         String adminEmail = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentAdmin = userRepository.findByEmail(adminEmail)

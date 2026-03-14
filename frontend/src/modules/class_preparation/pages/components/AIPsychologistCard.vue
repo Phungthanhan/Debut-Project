@@ -10,6 +10,7 @@
         </div>
         
         <el-button 
+            v-if="authStore.hasPermission('CLASS_PREP_ACTION') || authStore.hasPermission('COACHING_PREP_ACTION')"
             circle 
             size="small" 
             @click="$emit('refresh')" 
@@ -41,7 +42,10 @@
 
 <script setup lang="ts">
 import { MagicStick, Refresh, Loading, ChatLineSquare } from '@element-plus/icons-vue';
-import AIJsonRenderer from './AIJsonRenderer.vue'; // Tái sử dụng component cũ
+import AIJsonRenderer from './AIJsonRenderer.vue'; 
+import { useAuthStore } from '@/modules/auth/stores/auth.store'; 
+
+const authStore = useAuthStore();
 
 defineProps<{
   content: string,

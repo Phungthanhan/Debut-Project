@@ -111,6 +111,7 @@ export const useCoachingColumns = (
   operators: UserShortInfo[],
   actions: ColumnActions,
   isAdmin: boolean,
+  hasPermission: (perm: string) => boolean
 ) => {
   const columns = [
     {
@@ -237,25 +238,25 @@ export const useCoachingColumns = (
           ),
           row.isPaid
             ? h(
-                ElTag,
-                {
-                  type: "success",
-                  size: "small",
-                  effect: "light",
-                  class: "mt-1 border-0 bg-green-50 text-green-700",
-                },
-                () => "✔ Đã thanh toán",
-              )
+              ElTag,
+              {
+                type: "success",
+                size: "small",
+                effect: "light",
+                class: "mt-1 border-0 bg-green-50 text-green-700",
+              },
+              () => "✔ Đã thanh toán",
+            )
             : h(
-                ElTag,
-                {
-                  type: "danger",
-                  size: "small",
-                  effect: "plain",
-                  class: "mt-1 border-0 bg-red-50 text-red-600",
-                },
-                () => "Chưa thanh toán",
-              ),
+              ElTag,
+              {
+                type: "danger",
+                size: "small",
+                effect: "plain",
+                class: "mt-1 border-0 bg-red-50 text-red-600",
+              },
+              () => "Chưa thanh toán",
+            ),
         ]),
     },
     {
@@ -265,31 +266,31 @@ export const useCoachingColumns = (
       render: (_: any, row: CoachingSession) =>
         row.startTime
           ? h("div", { class: "text-sm" }, [
-              h(
-                "div",
-                {
-                  class:
-                    "font-semibold text-gray-700 flex items-center gap-1.5",
-                },
-                [
-                  h(CalendarIcon, { size: 13, class: "text-gray-400" }),
-                  new Date(row.startTime).toLocaleDateString("vi-VN"),
-                ],
-              ),
-              h(
-                "div",
-                { class: "text-xs text-gray-500 mt-1 pl-5" },
-                `${new Date(row.startTime).toLocaleTimeString("vi-VN").slice(0, 5)} - ${new Date(row.endTime!).toLocaleTimeString("vi-VN").slice(0, 5)}`,
-              ),
-            ])
-          : h(
-              "span",
+            h(
+              "div",
               {
                 class:
-                  "text-gray-400 italic text-xs bg-gray-100 px-2 py-1 rounded",
+                  "font-semibold text-gray-700 flex items-center gap-1.5",
               },
-              "Chưa xếp lịch",
+              [
+                h(CalendarIcon, { size: 13, class: "text-gray-400" }),
+                new Date(row.startTime).toLocaleDateString("vi-VN"),
+              ],
             ),
+            h(
+              "div",
+              { class: "text-xs text-gray-500 mt-1 pl-5" },
+              `${new Date(row.startTime).toLocaleTimeString("vi-VN").slice(0, 5)} - ${new Date(row.endTime!).toLocaleTimeString("vi-VN").slice(0, 5)}`,
+            ),
+          ])
+          : h(
+            "span",
+            {
+              class:
+                "text-gray-400 italic text-xs bg-gray-100 px-2 py-1 rounded",
+            },
+            "Chưa xếp lịch",
+          ),
     },
     {
       key: "status",
@@ -321,133 +322,57 @@ export const useCoachingColumns = (
         const btns = [];
         const status = row.status!;
         if (
+          hasPermission("COACHING_UPDATE") &&
           isAdmin &&
           (row.operatorId == null || row.operatorStatus === "DECLINED") &&
           ![CoachingStatus.COMPLETED, CoachingStatus.CANCELED].includes(status)
         ) {
           btns.push(
             createIconBtn(
-              row.operatorId == null
-                ? "Cần gán Trợ giảng"
-                : "Trợ giảng đã từ chối, cần đổi!",
-              Headset, 
-              "danger", 
-              () => actions.onEdit(row), 
-              "!text-red-500 hover:!bg-red-50 ring-1 ring-red-300 animate-pulse",
+              row.operatorId == null ? "Cần gán Trợ giảng" : "Trợ giảng đã từ chối, cần đổi!",
+              Headset, "danger", () => actions.onEdit(row), "!text-red-500 hover:!bg-red-50 ring-1 ring-red-300 animate-pulse",
             ),
           );
         }
+
+        // Xem chi tiết: AI VÀO ĐƯỢC TRANG NÀY ĐỀU ĐƯỢC XEM (Không cần check cứng)
         if (
-          [
-            CoachingStatus.CONFIRMED,
-            CoachingStatus.COMPLETED,
-            CoachingStatus.IN_PROGRESS,
-            CoachingStatus.ACTIVE,
-            CoachingStatus.CANCELED,
-          ].includes(status)
+          [CoachingStatus.CONFIRMED, CoachingStatus.COMPLETED, CoachingStatus.IN_PROGRESS, CoachingStatus.ACTIVE, CoachingStatus.CANCELED].includes(status)
         ) {
-          btns.push(
-            createIconBtn(
-              "Xem chi tiết",
-              Eye,
-              "primary",
-              () => actions.onViewDetail(row),
-              "!bg-blue-50 !text-blue-600 hover:!bg-blue-100",
-            ),
-          );
+          btns.push(createIconBtn("Xem chi tiết", Eye, "primary", () => actions.onViewDetail(row), "!bg-blue-50 !text-blue-600 hover:!bg-blue-100"));
         }
 
-        if (
-          ![CoachingStatus.COMPLETED, CoachingStatus.CANCELED].includes(status)
-        ) {
-          btns.push(
-            createIconBtn(
-              "Chỉnh sửa",
-              Edit,
-              "info",
-              () => actions.onEdit(row),
-              "!text-gray-500 hover:!text-blue-500",
-            ),
-          );
+        // 🛠️ CHECK QUYỀN UPDATE: Chỉnh sửa phiên
+        if (hasPermission("COACHING_UPDATE") && ![CoachingStatus.COMPLETED, CoachingStatus.CANCELED].includes(status)) {
+          btns.push(createIconBtn("Chỉnh sửa", Edit, "info", () => actions.onEdit(row), "!text-gray-500 hover:!text-blue-500"));
         }
 
-        if ([CoachingStatus.DRAFT, CoachingStatus.SCHEDULED].includes(status)) {
-          btns.push(
-            createIconBtn(
-              "Xếp lịch",
-              CalendarIcon,
-              "warning",
-              () => actions.onSchedule(row),
-              "!text-orange-500 hover:!bg-orange-50",
-            ),
-          );
+        // 🛠️ CHECK QUYỀN MANAGE_SCHEDULE: Xếp lịch
+        if (hasPermission("COACHING_MANAGE_SCHEDULE") && [CoachingStatus.DRAFT, CoachingStatus.SCHEDULED].includes(status)) {
+          btns.push(createIconBtn("Xếp lịch", CalendarIcon, "warning", () => actions.onSchedule(row), "!text-orange-500 hover:!bg-orange-50"));
         }
 
-        if (status === CoachingStatus.SCHEDULED) {
-          btns.push(
-            createIconBtn(
-              "Duyệt & Mở lớp",
-              CheckCircle,
-              "success",
-              () => actions.onChangeStatus(row, "confirm"),
-              "!text-teal-600 hover:!bg-teal-50",
-            ),
-          );
+        // 🛠️ CHECK QUYỀN MANAGE_SCHEDULE: Duyệt lớp
+        if (hasPermission("COACHING_MANAGE_SCHEDULE") && status === CoachingStatus.SCHEDULED) {
+          btns.push(createIconBtn("Duyệt & Mở lớp", CheckCircle, "success", () => actions.onChangeStatus(row, "confirm"), "!text-teal-600 hover:!bg-teal-50"));
         }
 
-        if (
-          [
-            CoachingStatus.CONFIRMED,
-            CoachingStatus.IN_PROGRESS,
-            CoachingStatus.ACTIVE,
-          ].includes(status)
-        ) {
-          btns.push(
-            createIconBtn(
-              "Xác nhận hoàn thành",
-              CheckSquare,
-              "success",
-              () => actions.onChangeStatus(row, "complete"),
-              "!text-emerald-600 hover:!bg-emerald-50",
-            ),
-          );
+        // 🛠️ CHECK QUYỀN MANAGE_SCHEDULE: Xác nhận hoàn thành
+        if (hasPermission("COACHING_MANAGE_SCHEDULE") && [CoachingStatus.CONFIRMED, CoachingStatus.IN_PROGRESS, CoachingStatus.ACTIVE].includes(status)) {
+          btns.push(createIconBtn("Xác nhận hoàn thành", CheckSquare, "success", () => actions.onChangeStatus(row, "complete"), "!text-emerald-600 hover:!bg-emerald-50"));
         }
 
-        if (status === CoachingStatus.DRAFT) {
-          btns.push(
-            createIconBtn(
-              "Xóa bản nháp",
-              Trash2,
-              "danger",
-              () => row.id && actions.onDelete(row.id),
-              "!text-red-400 hover:!bg-red-50 hover:!text-red-600",
-            ),
-          );
+        // 🛠️ CHECK QUYỀN DELETE: Xóa nháp
+        if (hasPermission("COACHING_DELETE") && status === CoachingStatus.DRAFT) {
+          btns.push(createIconBtn("Xóa bản nháp", Trash2, "danger", () => row.id && actions.onDelete(row.id), "!text-red-400 hover:!bg-red-50 hover:!text-red-600"));
         }
 
-        // 🛠️ ĐÃ SỬA TẠI ĐÂY: Bỏ IN_PROGRESS và ACTIVE ra khỏi mảng các trạng thái cho phép hủy
-        if (
-          [
-            CoachingStatus.SCHEDULED,
-            CoachingStatus.CONFIRMED,
-          ].includes(status)
-        ) {
-          btns.push(
-            createIconBtn(
-              "Hủy bỏ lớp học",
-              XCircle,
-              "danger",
-              () => actions.onChangeStatus(row, "cancel"),
-              "!text-gray-400 hover:!text-red-500",
-            ),
-          );
+        // 🛠️ CHECK QUYỀN MANAGE_SCHEDULE: Hủy lớp
+        if (hasPermission("COACHING_MANAGE_SCHEDULE") && [CoachingStatus.SCHEDULED, CoachingStatus.CONFIRMED].includes(status)) {
+          btns.push(createIconBtn("Hủy bỏ lớp học", XCircle, "danger", () => actions.onChangeStatus(row, "cancel"), "!text-gray-400 hover:!text-red-500"));
         }
 
-        return h(
-          "div",
-          { class: "flex items-center justify-center gap-1" },
-          btns,
-        );
+        return h("div", { class: "flex items-center justify-center gap-1" }, btns);
       },
     },
   ];

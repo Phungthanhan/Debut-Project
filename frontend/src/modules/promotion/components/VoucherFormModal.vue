@@ -297,13 +297,27 @@ const handleSubmit = async () => {
         >
           Hủy bỏ
         </button>
+
         <button 
+          v-if="!isEdit"
+          v-permission="'VOUCHER_CREATE'"
           @click="handleSubmit" 
           :disabled="isSubmitting" 
           class="px-6 py-2.5 text-white font-bold bg-blue-600 rounded-lg hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all flex items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
         >
           <span v-if="isSubmitting" class="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span>
-          {{ isEdit ? 'Cập Nhật Voucher' : 'Tạo Chiến Dịch' }}
+          Tạo Chiến Dịch
+        </button>
+
+        <button 
+          v-if="isEdit"
+          v-permission="'VOUCHER_UPDATE'"
+          @click="handleSubmit" 
+          :disabled="isSubmitting" 
+          class="px-6 py-2.5 text-white font-bold bg-blue-600 rounded-lg hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all flex items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+        >
+          <span v-if="isSubmitting" class="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span>
+          Cập Nhật Voucher
         </button>
       </div>
 

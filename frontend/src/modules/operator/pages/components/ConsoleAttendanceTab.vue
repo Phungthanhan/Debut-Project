@@ -40,6 +40,7 @@
       
       <div class="flex flex-col items-end">
         <el-button 
+          v-permission="'OPERATING_ACTION_EXECUTE'"
           type="primary" 
           size="large" 
           :loading="store.processing" 

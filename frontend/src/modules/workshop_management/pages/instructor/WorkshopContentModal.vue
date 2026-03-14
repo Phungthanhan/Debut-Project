@@ -111,12 +111,12 @@ const handleImageError = (e: Event) => {
         <div class="space-y-6 py-2" v-loading="loading">
 
             <div class="bg-blue-50 p-5 rounded-xl border border-blue-100 shadow-sm relative overflow-hidden">
-                <div class="flex justify-between items-center mb-4">
+               <div class="flex justify-between items-center mb-4">
                     <h4 class="font-bold text-blue-700 flex items-center gap-2">
                         <Clock class="w-5 h-5" /> Thông tin Lịch trình (Admin sắp xếp)
                     </h4>
 
-                    <el-button v-if="adminSchedule.startDate && !adminSchedule.isConfirmed" type="success" size="small"
+                    <el-button v-permission="'WORKSHOP_CREATE'" v-if="adminSchedule.startDate && !adminSchedule.isConfirmed" type="success" size="small"
                         @click="handleConfirmSchedule">
                         Xác Nhận Lịch Dạy
                     </el-button>
@@ -213,7 +213,7 @@ const handleImageError = (e: Event) => {
         <template #footer>
             <div class="flex justify-end gap-3 border-t pt-4">
                 <el-button @click="handleClose">Đóng</el-button>
-                <el-button type="primary" :loading="loading" @click="handleSubmit" class="px-8">Lưu Nội Dung</el-button>
+                <el-button v-permission="'WORKSHOP_CREATE'" type="primary" :loading="loading" @click="handleSubmit" class="px-8">Lưu Nội Dung</el-button>
             </div>
         </template>
     </el-dialog>

@@ -312,17 +312,17 @@ onMounted(() => {
             </div>
 
             <div class="flex gap-3">
-                <button @click="handleExport"
+                <button v-permission="'WORKSHOP_VIEW'" @click="handleExport"
                     class="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded hover:bg-gray-50 transition">
                     <Download class="w-4 h-4" /> Xuất DS
                 </button>
 
-                <button v-if="workshop.status !== 'cancelled'" @click="handleCancel"
+                <button v-permission="'WORKSHOP_MANAGE'" v-if="workshop.status !== 'cancelled'" @click="handleCancel"
                     class="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded hover:bg-red-100 transition font-medium">
                     <Ban class="w-4 h-4" /> Hủy Workshop
                 </button>
 
-                <button v-if="isEditable" @click="handlePublish" :disabled="!canPublish" :class="[
+                <button v-permission="'WORKSHOP_MANAGE'" v-if="isEditable" @click="handlePublish" :disabled="!canPublish" :class="[
                     'flex items-center gap-2 px-6 py-2 rounded text-white font-bold shadow-lg transition',
                     canPublish ? 'bg-green-600 hover:bg-green-700 shadow-green-200 cursor-pointer' : 'bg-gray-400 cursor-not-allowed shadow-none opacity-70'
                 ]"
@@ -421,10 +421,10 @@ onMounted(() => {
                             :disabled="!isEditable" />
                     </div>
 
-                    <button v-if="isEditable" @click="saveInfo"
-                        class="mt-2 w-full py-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 shadow-md shadow-blue-200 transition flex justify-center gap-2">
-                        <Save class="w-4 h-4" /> LƯU THÔNG TIN & MỜI TRỢ GIẢNG
-                    </button>
+                    <button v-permission="'WORKSHOP_MANAGE'" v-if="isEditable" @click="saveInfo"
+                class="mt-2 w-full py-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 shadow-md shadow-blue-200 transition flex justify-center gap-2">
+                <Save class="w-4 h-4" /> LƯU THÔNG TIN & MỜI TRỢ GIẢNG
+            </button>
                 </div>
             </div>
 
@@ -466,10 +466,10 @@ onMounted(() => {
                             size="large" :disabled="!isEditable" />
                     </div>
 
-                    <button v-if="isEditable" @click="saveRules"
-                        class="mt-2 w-full py-2 bg-purple-50 text-purple-600 font-bold rounded hover:bg-purple-100 transition flex justify-center gap-2">
-                        <Save class="w-4 h-4" /> Lưu Quy Tắc
-                    </button>
+                    <button v-permission="'WORKSHOP_MANAGE'" v-if="isEditable" @click="saveRules"
+                class="mt-2 w-full py-2 bg-purple-50 text-purple-600 font-bold rounded hover:bg-purple-100 transition flex justify-center gap-2">
+                <Save class="w-4 h-4" /> Lưu Quy Tắc
+            </button>
                 </div>
             </div>
         </div>
