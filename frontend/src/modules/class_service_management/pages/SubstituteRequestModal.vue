@@ -2,121 +2,199 @@
   <el-dialog
     v-model="visible"
     title="🆘 TÌM GIẢNG VIÊN DẠY THAY (SOS)"
-    width="500px"
+    width="550px"
     @close="handleClose"
     destroy-on-close
+    class="premium-dialog custom-inherit-font"
   >
-    <div class="p-2">
-      <el-alert
-        title="Tính năng này sẽ gửi thông báo đến giảng viên để tìm người dạy thay."
-        type="warning"
-        show-icon
-        :closable="false"
-        class="mb-4"
-      />
+    <div class="px-2 custom-inherit-font">
+      <div
+        class="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-2xl mb-5 flex gap-3 items-start shadow-sm"
+      >
+        <el-icon class="text-xl mt-0.5"><WarningFilled /></el-icon>
+        <span class="text-sm font-medium leading-relaxed"
+          >Tính năng này sẽ gửi thông báo khẩn cấp đến hệ thống giảng viên để
+          tìm người dạy thay.</span
+        >
+      </div>
 
       <el-form :model="form" label-position="top" :rules="rules" ref="formRef">
-        <div class="bg-gray-50 p-3 rounded mb-4 text-sm">
-          <p><strong>Lớp:</strong> {{ classData?.title }}</p>
-          <p v-if="scheduleData">
-            <strong>Buổi học:</strong>
-            {{ formatDateTime(scheduleData.startTime) }}
-          </p>
-          <p>
-            <strong>Giảng viên cũ:</strong>
-            <span class="font-bold text-blue-600">
+        <div
+          class="bg-slate-50 border border-slate-100 p-4 rounded-2xl mb-6 text-sm shadow-inner"
+        >
+          <div class="flex items-start gap-2 mb-2">
+            <span class="text-slate-500 font-medium w-24 flex-shrink-0"
+              >Lớp học:</span
+            >
+            <span class="font-bold text-slate-800">{{ classData?.title }}</span>
+          </div>
+          <div v-if="scheduleData" class="flex items-start gap-2 mb-2">
+            <span class="text-slate-500 font-medium w-24 flex-shrink-0"
+              >Buổi học:</span
+            >
+            <span
+              class="font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100"
+              >{{ formatDateTime(scheduleData.startTime) }}</span
+            >
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-500 font-medium w-24 flex-shrink-0"
+              >GV hiện tại:</span
+            >
+            <span
+              class="font-extrabold text-slate-800 flex items-center gap-1.5"
+            >
+              <el-avatar
+                :size="20"
+                icon="UserFilled"
+                class="bg-slate-200 text-slate-500"
+              />
               {{
                 scheduleData?.originalInstructorName ||
                 classData?.instructor?.fullName ||
                 "---"
               }}
             </span>
-          </p>
+          </div>
         </div>
 
-        <el-form-item label="Lý do tìm người thay" prop="reason">
+        <el-form-item
+          label="Lý do tìm người thay (*)"
+          prop="reason"
+          class="font-bold text-slate-700"
+        >
           <el-input
             v-model="form.reason"
             type="textarea"
             placeholder="VD: Giảng viên bị ốm đột xuất, xe hỏng..."
-            :rows="2"
+            :rows="3"
+            class="premium-input"
           />
         </el-form-item>
 
-        <el-form-item label="Phương thức tìm người thay thế">
-          <el-radio-group v-model="assignMode" class="mb-2">
-            <el-radio value="BROADCAST"
-              >📢 Gửi diện rộng (Tìm GV phù hợp)</el-radio
+        <el-form-item
+          label="Phương thức tìm kiếm"
+          class="font-bold text-slate-700 mt-4"
+        >
+          <el-radio-group v-model="assignMode" class="w-full flex gap-4">
+            <el-radio
+              value="BROADCAST"
+              class="!mr-0 flex-1 border border-slate-200 rounded-xl p-3 shadow-sm transition-all"
+              :class="{
+                'bg-indigo-50 border-indigo-500': assignMode === 'BROADCAST',
+              }"
             >
-            <el-radio value="DIRECT">🎯 Chỉ định đích danh</el-radio>
+              📢 Gửi diện rộng
+            </el-radio>
+            <el-radio
+              value="DIRECT"
+              class="!mr-0 flex-1 border border-slate-200 rounded-xl p-3 shadow-sm transition-all"
+              :class="{
+                'bg-indigo-50 border-indigo-500': assignMode === 'DIRECT',
+              }"
+            >
+              🎯 Chỉ định đích danh
+            </el-radio>
           </el-radio-group>
         </el-form-item>
 
-        <el-form-item
-          v-if="assignMode === 'DIRECT'"
-          label="Chọn giảng viên thay thế"
-          prop="targetInstructorId"
-        >
-          <el-select
-            v-model="form.targetInstructorId"
-            filterable
-            placeholder="Gõ tên hoặc email để tìm..."
-            class="w-full"
-            no-data-text="Không tìm thấy giảng viên"
+        <transition name="fade-slide">
+          <el-form-item
+            v-if="assignMode === 'DIRECT'"
+            label="Chọn giảng viên thay thế (*)"
+            prop="targetInstructorId"
+            class="font-bold text-slate-700"
           >
-            <el-option
-              v-for="gv in instructorList"
-              :key="gv.id"
-              :label="`${gv.fullName} - ${gv.email}`"
-              :value="gv.id"
-            />
-          </el-select>
-        </el-form-item>
+            <el-select
+              v-model="form.targetInstructorId"
+              filterable
+              placeholder="Gõ tên hoặc email để tìm..."
+              class="w-full premium-input"
+              size="large"
+              no-data-text="Không tìm thấy giảng viên"
+            >
+              <el-option
+                v-for="gv in instructorList"
+                :key="gv.id"
+                :label="`${gv.fullName} - ${gv.email}`"
+                :value="gv.id"
+              />
+            </el-select>
+          </el-form-item>
+        </transition>
 
-        <el-row :gutter="15">
-          <el-col :span="24">
+        <el-row :gutter="20">
+          <el-col :span="12" v-if="assignMode === 'BROADCAST'">
             <el-form-item
-              label="Điểm uy tín tối thiểu"
+              label="Uy tín tối thiểu"
               prop="minScore"
-              v-if="assignMode === 'BROADCAST'"
+              class="font-bold text-slate-700"
             >
               <el-input-number
                 v-model="form.minScore"
                 :min="0"
                 :max="100"
-                class="w-full"
+                class="w-full premium-input"
+                size="large"
+              />
+            </el-form-item>
+          </el-col>
+          <el-col :span="assignMode === 'BROADCAST' ? 12 : 24">
+            <el-form-item
+              label="Hạn chót nhận kèo (*)"
+              prop="expiresAt"
+              class="font-bold text-slate-700"
+            >
+              <el-date-picker
+                v-model="form.expiresAt"
+                type="datetime"
+                placeholder="Chọn thời gian"
+                class="w-full premium-input"
+                format="DD/MM/YYYY HH:mm"
+                :default-time="defaultTime"
+                size="large"
               />
             </el-form-item>
           </el-col>
         </el-row>
 
-        <el-form-item label="Hạn chót nhận kèo" prop="expiresAt">
-          <el-date-picker
-            v-model="form.expiresAt"
-            type="datetime"
-            placeholder="Chọn thời gian"
-            class="w-full"
-            format="DD/MM/YYYY HH:mm"
-            :default-time="defaultTime"
+        <el-form-item
+          label="Ghi chú cho Admin (Ẩn)"
+          prop="adminNote"
+          class="font-bold text-slate-700"
+        >
+          <el-input
+            v-model="form.adminNote"
+            placeholder="Ghi chú nội bộ..."
+            class="premium-input"
+            size="large"
           />
-        </el-form-item>
-
-        <el-form-item label="Ghi chú cho Admin (Ẩn)" prop="adminNote">
-          <el-input v-model="form.adminNote" placeholder="Note nội bộ..." />
         </el-form-item>
       </el-form>
     </div>
 
     <template #footer>
-      <span class="dialog-footer">
-        <el-button @click="handleClose">Hủy</el-button>
-        <el-button type="danger" :loading="loading" @click="handleSubmit">
-          <span v-if="assignMode === 'BROADCAST'"
-            >🚀 Gửi Yêu Cầu (Diện Rộng)</span
-          >
-          <span v-else>🎯 Gửi Lời Mời (Đích Danh)</span>
+      <div
+        class="flex justify-end gap-3 pt-4 border-t border-slate-100 custom-inherit-font"
+      >
+        <el-button
+          size="large"
+          class="!rounded-xl !font-semibold hover:bg-slate-50"
+          @click="handleClose"
+          >Hủy</el-button
+        >
+        <el-button
+          type="danger"
+          size="large"
+          :loading="loading"
+          @click="handleSubmit"
+          class="!rounded-xl !px-6 !font-bold shadow-rose-glow border-none"
+          style="background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)"
+        >
+          <span v-if="assignMode === 'BROADCAST'">🚀 Gửi Yêu Cầu SOS</span>
+          <span v-else>🎯 Gửi Lời Mời</span>
         </el-button>
-      </span>
+      </div>
     </template>
   </el-dialog>
 </template>
@@ -126,20 +204,18 @@ import { ref, reactive, computed, watch } from "vue";
 import { ElMessage } from "element-plus";
 import dayjs from "dayjs";
 import request from "@/shared/services/request";
+import { WarningFilled, UserFilled } from "@element-plus/icons-vue";
 
 const props = defineProps({
   visible: Boolean,
-  classData: Object, // Object lớp học
-  scheduleData: Object, // Object buổi học (nếu thay 1 buổi)
+  classData: Object,
+  scheduleData: Object,
 });
-
 const emit = defineEmits(["update:visible", "success"]);
 
 const formRef = ref();
 const loading = ref(false);
 const defaultTime = new Date(2000, 1, 1, 12, 0, 0);
-
-// State cho phần chọn GV
 const assignMode = ref("BROADCAST");
 const instructorList = ref<any[]>([]);
 
@@ -148,7 +224,7 @@ const form = reactive({
   minScore: 80,
   expiresAt: "",
   adminNote: "",
-  targetInstructorId: null, // Thêm trường này
+  targetInstructorId: null,
 });
 
 const rules = reactive({
@@ -156,23 +232,19 @@ const rules = reactive({
   expiresAt: [
     { required: true, message: "Vui lòng chọn hạn chót", trigger: "change" },
   ],
-  // Bắt buộc chọn GV nếu đang ở chế độ DIRECT
   targetInstructorId: [
     {
       required: true,
       validator: (rule: any, value: any, callback: any) => {
-        if (assignMode.value === "DIRECT" && !value) {
-          callback(new Error("Vui lòng chọn giảng viên thay thế"));
-        } else {
-          callback();
-        }
+        if (assignMode.value === "DIRECT" && !value)
+          callback(new Error("Vui lòng chọn giảng viên"));
+        else callback();
       },
       trigger: "change",
     },
   ],
 });
 
-// Hàm lấy danh sách GV
 const fetchInstructors = async () => {
   if (instructorList.value.length > 0) return;
   try {
@@ -183,25 +255,21 @@ const fetchInstructors = async () => {
   }
 };
 
-// Reset form khi mở modal
 watch(
   () => props.visible,
   (val) => {
     if (val) {
-      fetchInstructors(); // Lấy ds GV ngay khi mở modal
+      fetchInstructors();
       assignMode.value = "BROADCAST";
       form.reason = "";
       form.minScore = 80;
       form.targetInstructorId = null;
       form.adminNote = "";
-      // Mặc định hết hạn sau 2 tiếng hoặc trước giờ học 30p
-      if (props.scheduleData) {
+      if (props.scheduleData)
         form.expiresAt = dayjs(props.scheduleData.startTime)
           .subtract(30, "minute")
           .toDate();
-      } else {
-        form.expiresAt = dayjs().add(2, "hour").toDate();
-      }
+      else form.expiresAt = dayjs().add(2, "hour").toDate();
     }
   },
 );
@@ -210,11 +278,9 @@ const visible = computed({
   get: () => props.visible,
   set: (val) => emit("update:visible", val),
 });
-
 const handleClose = () => {
   visible.value = false;
 };
-
 const formatDateTime = (d: any) => dayjs(d).format("HH:mm DD/MM/YYYY");
 
 const handleSubmit = async () => {
@@ -233,15 +299,11 @@ const handleSubmit = async () => {
           reason: form.reason,
           minScore: form.minScore,
           adminNote: form.adminNote,
-          expiresAt: dayjs(form.expiresAt).format("YYYY-MM-DDTHH:mm:ss"), // Format chuẩn Java
-          // Gửi ID nếu chọn đích danh
+          expiresAt: dayjs(form.expiresAt).format("YYYY-MM-DDTHH:mm:ss"),
           targetInstructorId:
             assignMode.value === "DIRECT" ? form.targetInstructorId : null,
         };
-
-        // Gọi API Controller
         const res: any = await request.post("/substitute/request", payload);
-
         if (res.code === 1000 || res.code === 200) {
           ElMessage.success("Đã gửi lời mời thành công!");
           emit("success");
@@ -256,3 +318,55 @@ const handleSubmit = async () => {
   });
 };
 </script>
+
+<style scoped>
+.custom-inherit-font {
+  font-family: inherit !important;
+}
+.shadow-rose-glow {
+  box-shadow: 0 4px 14px rgba(244, 63, 94, 0.4);
+}
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: all 0.3s ease;
+}
+.fade-slide-enter-from,
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+:deep(.premium-input .el-input__wrapper),
+:deep(.premium-input .el-textarea__inner) {
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #e2e8f0 inset;
+  background-color: #f8fafc;
+  transition: all 0.3s;
+}
+:deep(.premium-input .el-input__wrapper.is-focus),
+:deep(.premium-input .el-textarea__inner:focus) {
+  box-shadow: 0 0 0 2px #6366f1 inset;
+  background-color: #fff;
+}
+:deep(.premium-dialog) {
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+:deep(.premium-dialog .el-dialog__header) {
+  padding: 24px 24px 10px;
+  font-weight: 800;
+  font-family: inherit !important;
+}
+:deep(.premium-dialog .el-dialog__title) {
+  font-weight: 800;
+  font-size: 1.2rem;
+  color: #1e293b;
+  font-family: inherit !important;
+}
+/* Chỉnh style cho radio buttons */
+:deep(.el-radio.is-bordered.is-checked) {
+  border-color: #6366f1;
+  background-color: #eef2ff;
+}
+</style>

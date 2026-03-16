@@ -12,8 +12,8 @@ export interface DiscWeight {
 }
 
 export interface AttendanceWeight {
-  '100_percent': number;
-  above_80_percent: number;
+  above_70_percent: number;
+  below_70_percent: number;
 }
 
 export interface Threshold {

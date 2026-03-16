@@ -3,23 +3,27 @@
     :model-value="visible"
     @update:model-value="emit('update:visible', $event)"
     title="⚠️ Xử lý Lớp Chờ Duyệt (Pending Decision)"
-    width="600px"
+    width="650px"
     destroy-on-close
     center
-    class="decision-modal"
+    class="premium-dialog custom-inherit-font"
   >
-    <div v-if="classData" class="px-2">
+    <div v-if="classData" class="px-2 custom-inherit-font">
       <div
-        class="bg-orange-50 border border-orange-200 rounded-lg p-3 mb-5 flex items-start gap-3"
+        class="bg-gradient-to-r from-amber-50 to-orange-50 border border-orange-200 rounded-2xl p-4 mb-6 flex items-start gap-4 shadow-sm"
       >
-        <el-icon class="text-orange-500 text-xl mt-1"
-          ><WarningFilled
-        /></el-icon>
+        <div
+          class="bg-orange-100 p-2 rounded-xl text-orange-500 mt-0.5 shadow-inner"
+        >
+          <el-icon class="text-2xl"><WarningFilled /></el-icon>
+        </div>
         <div>
-          <p class="font-bold text-gray-800 text-base">{{ classData.title }}</p>
-          <p class="text-sm text-gray-600 mt-1">
+          <p class="font-extrabold text-slate-800 text-lg tracking-tight">
+            {{ classData.title }}
+          </p>
+          <p class="text-sm text-slate-600 mt-1.5 leading-relaxed">
             Lớp đã quá hạn đăng ký nhưng sĩ số hiện tại (<span
-              class="font-bold text-red-600"
+              class="font-bold text-rose-500 bg-rose-50 px-1.5 py-0.5 rounded-md"
               >{{ classData.currentStudents || 0 }}/{{
                 classData.targetStudentCount
               }}</span
@@ -28,129 +32,172 @@
         </div>
       </div>
 
-      <p class="text-sm font-medium text-gray-700 mb-3">
+      <p class="text-sm font-bold text-slate-700 mb-4 tracking-wide uppercase">
         Chọn phương án xử lý:
       </p>
 
-      <div class="grid grid-cols-1 gap-3">
+      <div class="grid grid-cols-1 gap-4">
         <div
-          class="option-card border-2 rounded-lg p-4 cursor-pointer transition-all hover:shadow-md flex items-center gap-4"
+          class="option-card rounded-2xl p-4 cursor-pointer transition-all duration-300 flex items-center gap-4 border-2"
           :class="
             form.action === 'FORCE_OPEN'
-              ? 'border-green-500 bg-green-50'
-              : 'border-gray-200 bg-white'
+              ? 'border-emerald-500 bg-emerald-50 shadow-md ring-2 ring-emerald-100'
+              : 'border-slate-100 bg-white hover:border-emerald-200 hover:bg-slate-50'
           "
           @click="form.action = 'FORCE_OPEN'"
         >
-          <div class="p-2 rounded-full bg-green-100 text-green-600">
-            <el-icon size="20"><CircleCheckFilled /></el-icon>
+          <div
+            class="p-2.5 rounded-xl transition-colors"
+            :class="
+              form.action === 'FORCE_OPEN'
+                ? 'bg-emerald-500 text-white shadow-emerald-glow'
+                : 'bg-emerald-100 text-emerald-600'
+            "
+          >
+            <el-icon size="22"><CircleCheckFilled /></el-icon>
           </div>
-          <div>
-            <div class="font-bold text-gray-800">Mở Ép (Force Open)</div>
-            <div class="text-xs text-gray-500">
+          <div class="flex-1">
+            <div class="font-bold text-slate-800 text-base">
+              Mở Ép (Force Open)
+            </div>
+            <div class="text-xs text-slate-500 mt-0.5">
               Chấp nhận thiếu người, cho lớp chạy bình thường.
             </div>
           </div>
-          <div
-            v-if="form.action === 'FORCE_OPEN'"
-            class="ml-auto text-green-600"
-          >
-            <el-icon><Select /></el-icon>
+          <div v-if="form.action === 'FORCE_OPEN'" class="text-emerald-500">
+            <el-icon size="24"><Select /></el-icon>
           </div>
         </div>
 
         <div
-          class="option-card border-2 rounded-lg p-4 cursor-pointer transition-all hover:shadow-md flex items-center gap-4"
+          class="option-card rounded-2xl p-4 cursor-pointer transition-all duration-300 flex items-center gap-4 border-2"
           :class="
             form.action === 'EXTEND'
-              ? 'border-blue-500 bg-blue-50'
-              : 'border-gray-200 bg-white'
+              ? 'border-indigo-500 bg-indigo-50 shadow-md ring-2 ring-indigo-100'
+              : 'border-slate-100 bg-white hover:border-indigo-200 hover:bg-slate-50'
           "
           @click="form.action = 'EXTEND'"
         >
-          <div class="p-2 rounded-full bg-blue-100 text-blue-600">
-            <el-icon size="20"><Calendar /></el-icon>
+          <div
+            class="p-2.5 rounded-xl transition-colors"
+            :class="
+              form.action === 'EXTEND'
+                ? 'bg-indigo-500 text-white shadow-indigo-glow'
+                : 'bg-indigo-100 text-indigo-600'
+            "
+          >
+            <el-icon size="22"><Calendar /></el-icon>
           </div>
-          <div>
-            <div class="font-bold text-gray-800">Gia Hạn (Extend)</div>
-            <div class="text-xs text-gray-500">
+          <div class="flex-1">
+            <div class="font-bold text-slate-800 text-base">
+              Gia Hạn (Extend)
+            </div>
+            <div class="text-xs text-slate-500 mt-0.5">
               Dời ngày Deadline để tuyển thêm học viên.
             </div>
           </div>
-          <div v-if="form.action === 'EXTEND'" class="ml-auto text-blue-600">
-            <el-icon><Select /></el-icon>
+          <div v-if="form.action === 'EXTEND'" class="text-indigo-500">
+            <el-icon size="24"><Select /></el-icon>
           </div>
         </div>
 
         <div
           v-if="form.action === 'EXTEND'"
-          class="ml-14 p-3 bg-white border border-blue-200 rounded-md shadow-sm animate-fade-in"
+          class="ml-16 p-4 bg-white border border-indigo-100 rounded-xl shadow-sm animate-fade-in relative -mt-2"
         >
-          <label class="block text-xs font-bold text-gray-700 mb-1"
+          <div
+            class="absolute -top-2 left-6 w-4 h-4 bg-white border-t border-l border-indigo-100 transform rotate-45"
+          ></div>
+          <label
+            class="block text-xs font-bold text-slate-700 mb-2 uppercase tracking-wide"
             >Chọn hạn đăng ký mới (*)</label
           >
           <el-date-picker
             v-model="form.newDeadline"
             type="datetime"
-            placeholder="Chọn ngày giờ kết thúc tuyển sinh"
-            class="w-full"
+            placeholder="Chọn ngày giờ kết thúc tuyển sinh..."
+            class="w-full premium-input"
             format="DD/MM/YYYY HH:mm"
             :default-time="defaultTime"
+            size="large"
           />
         </div>
 
         <div
-          class="option-card border-2 rounded-lg p-4 cursor-pointer transition-all hover:shadow-md flex items-center gap-4"
+          class="option-card rounded-2xl p-4 cursor-pointer transition-all duration-300 flex items-center gap-4 border-2"
           :class="
             form.action === 'CANCEL'
-              ? 'border-red-500 bg-red-50'
-              : 'border-gray-200 bg-white'
+              ? 'border-rose-500 bg-rose-50 shadow-md ring-2 ring-rose-100'
+              : 'border-slate-100 bg-white hover:border-rose-200 hover:bg-slate-50'
           "
           @click="form.action = 'CANCEL'"
         >
-          <div class="p-2 rounded-full bg-red-100 text-red-600">
-            <el-icon size="20"><CircleCloseFilled /></el-icon>
+          <div
+            class="p-2.5 rounded-xl transition-colors"
+            :class="
+              form.action === 'CANCEL'
+                ? 'bg-rose-500 text-white shadow-rose-glow'
+                : 'bg-rose-100 text-rose-600'
+            "
+          >
+            <el-icon size="22"><CircleCloseFilled /></el-icon>
           </div>
-          <div>
-            <div class="font-bold text-gray-800">Hủy Lớp (Cancel)</div>
-            <div class="text-xs text-gray-500">
+          <div class="flex-1">
+            <div class="font-bold text-slate-800 text-base">
+              Hủy Lớp (Cancel)
+            </div>
+            <div class="text-xs text-slate-500 mt-0.5">
               Giải tán lớp, hoàn tiền cho học viên đã đóng.
             </div>
           </div>
-          <div v-if="form.action === 'CANCEL'" class="ml-auto text-red-600">
-            <el-icon><Select /></el-icon>
+          <div v-if="form.action === 'CANCEL'" class="text-rose-500">
+            <el-icon size="24"><Select /></el-icon>
           </div>
         </div>
 
         <div
           v-if="form.action === 'CANCEL'"
-          class="ml-14 p-3 bg-white border border-red-200 rounded-md shadow-sm animate-fade-in"
+          class="ml-16 p-4 bg-white border border-rose-100 rounded-xl shadow-sm animate-fade-in relative -mt-2"
         >
-          <label class="block text-xs font-bold text-gray-700 mb-1"
+          <div
+            class="absolute -top-2 left-6 w-4 h-4 bg-white border-t border-l border-rose-100 transform rotate-45"
+          ></div>
+          <label
+            class="block text-xs font-bold text-slate-700 mb-2 uppercase tracking-wide"
             >Lý do hủy lớp (*)</label
           >
           <el-input
             v-model="form.cancelReason"
             type="textarea"
-            rows="2"
+            :rows="3"
             placeholder="VD: Không đủ sĩ số tối thiểu..."
+            class="premium-input"
           />
         </div>
       </div>
     </div>
 
     <template #footer>
-      <span class="dialog-footer flex justify-end gap-3 pt-4 border-t mt-4">
-        <el-button @click="emit('update:visible', false)">Đóng</el-button>
+      <div
+        class="flex justify-end gap-3 pt-5 border-t border-slate-100 mt-2 custom-inherit-font"
+      >
+        <el-button
+          size="large"
+          class="!rounded-xl !font-semibold hover:bg-slate-50"
+          @click="emit('update:visible', false)"
+          >Đóng</el-button
+        >
         <el-button
           type="primary"
+          size="large"
           @click="handleSubmit"
           :loading="loading"
-          class="px-6"
+          class="!rounded-xl !px-8 !font-bold shadow-indigo-glow border-none"
+          style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)"
         >
           Xác nhận xử lý
         </el-button>
-      </span>
+      </div>
     </template>
   </el-dialog>
 </template>
@@ -166,26 +213,15 @@ import {
   CircleCloseFilled,
   Select,
 } from "@element-plus/icons-vue";
-import { ClassService } from "../services/class.service"; // Đảm bảo đường dẫn đúng
+import { ClassService } from "../services/class.service";
 
-// Props & Emits
-const props = defineProps({
-  visible: Boolean,
-  classData: Object, // Dữ liệu lớp học được truyền vào
-});
-
+const props = defineProps({ visible: Boolean, classData: Object });
 const emit = defineEmits(["update:visible", "success"]);
 
-// State
 const loading = ref(false);
-const defaultTime = new Date(2000, 1, 1, 23, 59, 59); // Mặc định chọn giờ là cuối ngày
-const form = reactive({
-  action: "EXTEND", // Mặc định
-  newDeadline: "",
-  cancelReason: "",
-});
+const defaultTime = new Date(2000, 1, 1, 23, 59, 59);
+const form = reactive({ action: "EXTEND", newDeadline: "", cancelReason: "" });
 
-// Reset form khi mở modal
 watch(
   () => props.visible,
   (val) => {
@@ -197,47 +233,33 @@ watch(
   },
 );
 
-// Submit Logic
-// Submit Logic
 const handleSubmit = async () => {
   if (!props.classData) return;
-
-  // 1. Validate dữ liệu đầu vào
-  if (form.action === "EXTEND" && !form.newDeadline) {
+  if (form.action === "EXTEND" && !form.newDeadline)
     return ElMessage.warning("Vui lòng chọn hạn đăng ký mới!");
-  }
-  if (form.action === "CANCEL" && !form.cancelReason) {
+  if (form.action === "CANCEL" && !form.cancelReason)
     return ElMessage.warning("Vui lòng nhập lý do hủy lớp!");
-  }
 
   loading.value = true;
   try {
-    // 2. Format ngày tháng về chuỗi "YYYY-MM-DD HH:mm:ss" 
-    // Việc này giúp tránh bị Axios tự động chuyển về giờ UTC (lệch 7 tiếng)
-    const formattedDeadline = form.newDeadline 
-      ? dayjs(form.newDeadline).format("YYYY-MM-DD HH:mm:ss") 
+    const formattedDeadline = form.newDeadline
+      ? dayjs(form.newDeadline).format("YYYY-MM-DD HH:mm:ss")
       : null;
-
-    // 3. Chuẩn bị Payload
     const payload = {
       action: form.action,
-      newDeadline: formattedDeadline, // Gửi chuỗi "2026-02-28 23:59:59"
+      newDeadline: formattedDeadline,
       cancelReason: form.cancelReason,
     };
-
-    // Debug để kiểm tra giá trị thực tế gửi đi trong Console
     console.log("🚀 Payload gửi lên Backend:", payload);
-
-    // 4. Gọi API xử lý
     await ClassService.handlePendingDecision(props.classData.id, payload);
-
-    // 5. Xử lý sau khi thành công
     ElMessage.success("Xử lý thành công!");
-    emit("update:visible", false); // Đóng modal
-    emit("success");               // Báo cho component cha reload lại danh sách
+    emit("update:visible", false);
+    emit("success");
   } catch (error: any) {
     console.error("Lỗi khi xử lý lớp:", error);
-    ElMessage.error(error.response?.data?.message || "Có lỗi xảy ra khi gửi yêu cầu");
+    ElMessage.error(
+      error.response?.data?.message || "Có lỗi xảy ra khi gửi yêu cầu",
+    );
   } finally {
     loading.value = false;
   }
@@ -245,17 +267,57 @@ const handleSubmit = async () => {
 </script>
 
 <style scoped>
+.custom-inherit-font {
+  font-family: inherit !important;
+}
 .animate-fade-in {
-  animation: fadeIn 0.3s ease-in-out;
+  animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
 }
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(-5px);
+    transform: translateY(-10px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
   }
+}
+.shadow-emerald-glow {
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+.shadow-indigo-glow {
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+.shadow-rose-glow {
+  box-shadow: 0 4px 12px rgba(244, 63, 94, 0.3);
+}
+
+:deep(.premium-input .el-input__wrapper),
+:deep(.premium-input .el-textarea__inner) {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px #e2e8f0 inset;
+  background-color: #f8fafc;
+  transition: all 0.3s;
+}
+:deep(.premium-input .el-input__wrapper.is-focus),
+:deep(.premium-input .el-textarea__inner:focus) {
+  box-shadow: 0 0 0 2px #6366f1 inset;
+  background-color: #fff;
+}
+:deep(.premium-dialog) {
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+:deep(.premium-dialog .el-dialog__header) {
+  padding: 24px 24px 10px;
+  margin-right: 0;
+}
+:deep(.premium-dialog .el-dialog__title) {
+  font-weight: 800;
+  font-size: 1.25rem;
+  color: #1e293b;
+  font-family: inherit !important;
 }
 </style>

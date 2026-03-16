@@ -10,7 +10,7 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
     meta: {
       title: 'Cấu hình Điểm CRM',
       requiresAuth: true,
-      roles: ['ADMIN', 'SUPER_ADMIN'] // Chỉ cấp Quản lý mới được sửa điểm
+      // roles: ['ADMIN', 'SUPER_ADMIN'] // Chỉ cấp Quản lý mới được sửa điểm
     }
   }
 ];

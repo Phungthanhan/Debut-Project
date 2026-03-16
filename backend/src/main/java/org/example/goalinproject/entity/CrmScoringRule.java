@@ -2,7 +2,7 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.example.goalinproject.crm.dto.response.ScoringRuleConfigDto.*;
+import org.example.goalinproject.crm.dto.request.ScoringRuleConfigDto.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
