@@ -25,4 +25,6 @@ public interface EmailService {
     void sendCoachingOperatorInvite(String toEmail, String operatorName, String classTitle, Long sessionId);
     void sendCoachingRoleNotification(String toEmail, String name, String role, String classTitle);
     void sendWorkshopOperatorInvite(String toEmail, String operatorName, String classTitle, Long classId);
+
+    void routeAndSendEmail(String toEmail, String notificationType, Map<String, Object> params);
 }

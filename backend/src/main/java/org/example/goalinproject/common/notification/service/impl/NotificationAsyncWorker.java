@@ -69,25 +69,43 @@ public class NotificationAsyncWorker {
                 .orElseThrow(() -> new RuntimeException("User not found: " + item.getUserId()));
 
         JsonNode root = objectMapper.readTree(item.getPayload());
-        boolean isSent;
 
-        // KIỂM TRA LOẠI EMAIL DỰA TRÊN PAYLOAD
+        // =====================================================================
+        // TRƯỜNG HỢP 1: GỬI THEO TEMPLATE TRÊN BREVO WEB (CÓ TEMPLATE ID)
+        // =====================================================================
         if (root.has("templateId") && root.get("templateId").asLong() > 0) {
-            // --- GỬI THEO TEMPLATE ---
             Long tid = root.get("templateId").asLong();
             Map<String, Object> params = objectMapper.convertValue(root.get("params"), Map.class);
 
-            isSent = emailService.sendTemplateEmail(user.getEmail(), tid, params);
-        } else {
-            // --- GỬI THEO TEXT (CŨ) ---
-            String subject = root.path("subject").asText("Thông báo từ GoalIn");
-            String content = root.path("content").asText("");
-
-            isSent = emailService.sendEmailSync(user.getEmail(), subject, content);
+            boolean isSent = emailService.sendTemplateEmail(user.getEmail(), tid, params);
+            if (!isSent) {
+                throw new RuntimeException("Brevo API Error: Failed to send Template Email");
+            }
+            return;
         }
 
+        // =====================================================================
+        // TRƯỜNG HỢP 2: GỬI QUA ROUTER (TỰ BUILD LAYOUT HTML TRONG JAVA)
+        // =====================================================================
+        // Lưu ý: typeStr này sẽ khớp với tên của Enum NotificationType (VD: WAITLIST_INVITE)
+        if (root.has("type") && !root.get("type").asText().equals("TEXT")) {
+            String typeStr = root.get("type").asText();
+            Map<String, Object> params = objectMapper.convertValue(root.get("params"), Map.class);
+
+            // Gọi hàm Router ở EmailServiceImpl để nó tự build khung HTML và gửi
+            emailService.routeAndSendEmail(user.getEmail(), typeStr, params);
+            return;
+        }
+
+        // =====================================================================
+        // TRƯỜNG HỢP 3: GỬI DẠNG TEXT CƠ BẢN (BACKWARD COMPATIBILITY)
+        // =====================================================================
+        String subject = root.path("subject").asText("Thông báo từ GoalIn");
+        String content = root.path("content").asText("");
+
+        boolean isSent = emailService.sendEmailSync(user.getEmail(), subject, content);
         if (!isSent) {
-            throw new RuntimeException("Email Service returned false (API Error)");
+            throw new RuntimeException("Brevo API Error: Failed to send Basic Email");
         }
     }
 

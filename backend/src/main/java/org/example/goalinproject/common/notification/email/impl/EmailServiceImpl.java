@@ -1,24 +1,23 @@
 package org.example.goalinproject.common.notification.email.impl;
 
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.disc.test.service.ClientDiscTestService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.ByteArrayResource;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,15 +27,13 @@ import java.util.Map;
 @Slf4j
 public class EmailServiceImpl implements EmailService {
 
-    // ==========================================
-    // DEPENDENCIES
-    // ==========================================
-    private final JavaMailSender javaMailSender;
     private final RestTemplate restTemplate;
 
-    // ==========================================
-    // PROPERTIES
-    // ==========================================
+    // Sử dụng @Autowired và @Lazy cho ClientDiscTestService để tránh lỗi Circular Dependency (Vòng lặp khởi tạo)
+    @Autowired
+    @Lazy
+    private ClientDiscTestService clientDiscTestService;
+
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
 
@@ -55,60 +52,19 @@ public class EmailServiceImpl implements EmailService {
     @Value("${brevo.sender.name}")
     private String senderName;
 
-    // ==========================================
-    // CORE SENDING METHODS (CƠ CHẾ GỬI)
-    // ==========================================
+    // =========================================================================
+    // 1. CORE SENDING METHODS (Hệ thống kết nối Brevo API)
+    // =========================================================================
 
-    // 1. Gửi qua SMTP (JavaMailSender) - Từ File 1
     @Override
     @Async
     public void sendEmail(String to, String subject, String body) {
-        try {
-            MimeMessage message = javaMailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(body, true);
-
-            javaMailSender.send(message);
-            log.info("Email sent successfully to {}", to);
-
-        } catch (MessagingException e) {
-            log.error("Failed to send email to {}", to, e);
-        }
-    }
-
-    // 2. Gửi qua API Brevo (Đổi tên để tránh trùng File 1)
-    @Async
-    public void sendEmail_API(String to, String subject, String body) {
         sendEmailSync(to, subject, body);
     }
 
-    // 3. Gửi có file đính kèm qua SMTP - Từ File 1
     @Override
     @Async
     public void sendEmailWithAttachment(String to, String subject, String body, String fileName, byte[] fileData) {
-        try {
-            MimeMessage message = javaMailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(body, true);
-            helper.addAttachment(fileName, new ByteArrayResource(fileData));
-
-            javaMailSender.send(message);
-            log.info("Email with attachment sent successfully to {}", to);
-
-        } catch (MessagingException e) {
-            log.error("Failed to send email with attachment to {}", to, e);
-        }
-    }
-
-    // 4. Gửi đồng bộ qua Brevo API - Từ File 2
-    @Override
-    public boolean sendEmailSync(String to, String subject, String body) {
         try {
             Map<String, Object> requestBody = new HashMap<>();
             requestBody.put("sender", Map.of("name", senderName, "email", senderEmail));
@@ -116,370 +72,341 @@ public class EmailServiceImpl implements EmailService {
             requestBody.put("subject", subject);
             requestBody.put("htmlContent", body);
 
-            return callBrevoApi(requestBody);
+            if (fileData != null && fileData.length > 0) {
+                String base64Content = Base64.getEncoder().encodeToString(fileData);
+                Map<String, String> attachment = new HashMap<>();
+                attachment.put("name", fileName);
+                attachment.put("content", base64Content);
+                requestBody.put("attachment", List.of(attachment));
+            }
+            callBrevoApi(requestBody);
         } catch (Exception e) {
-            log.error("Critical error sending API email: {}", e.getMessage());
-            return false;
+            log.error("Critical error sending API email with attachment: {}", e.getMessage());
         }
     }
 
-    // 5. Gửi Template qua Brevo API - Từ File 2
+    @Override
+    @Async
+    public boolean sendEmailSync(String to, String subject, String body) {
+        Map<String, Object> requestBody = new HashMap<>();
+        requestBody.put("sender", Map.of("name", senderName, "email", senderEmail));
+        requestBody.put("to", List.of(Map.of("email", to)));
+        requestBody.put("subject", subject);
+        requestBody.put("htmlContent", body);
+        return callBrevoApi(requestBody);
+    }
+
     @Override
     public boolean sendTemplateEmail(String to, Long templateId, Map<String, Object> params) {
-        try {
-            Map<String, Object> requestBody = new HashMap<>();
-            requestBody.put("sender", Map.of("name", senderName, "email", senderEmail));
-            requestBody.put("to", List.of(Map.of("email", to)));
-            requestBody.put("templateId", templateId);
-
-            if (params != null && !params.isEmpty()) {
-                requestBody.put("params", params);
-            }
-
-            return callBrevoApi(requestBody);
-        } catch (Exception e) {
-            log.error("Critical error sending Template email: {}", e.getMessage());
-            return false;
-        }
+        Map<String, Object> requestBody = new HashMap<>();
+        requestBody.put("sender", Map.of("name", senderName, "email", senderEmail));
+        requestBody.put("to", List.of(Map.of("email", to)));
+        requestBody.put("templateId", templateId);
+        if (params != null && !params.isEmpty()) requestBody.put("params", params);
+        return callBrevoApi(requestBody);
     }
 
-    // Helper method cho Brevo API
     private boolean callBrevoApi(Map<String, Object> requestBody) {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.set("api-key", apiKey);
-
             HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
             ResponseEntity<String> response = restTemplate.postForEntity(apiUrl, entity, String.class);
-
-            if (response.getStatusCode().is2xxSuccessful()) {
-                log.info("Brevo API Call Successful");
-                return true;
-            } else {
-                log.error("Brevo API error: {}", response.getBody());
-                return false;
-            }
+            return response.getStatusCode().is2xxSuccessful();
         } catch (Exception e) {
-            log.error("Rest Template Error: {}", e.getMessage());
+            log.error("Rest Template Error calling Brevo: {}", e.getMessage());
             return false;
         }
     }
 
-    // ==========================================
-    // BUSINESS EMAIL METHODS (CÁC MẪU EMAIL)
-    // ==========================================
+    // =========================================================================
+    // 2. EMAIL LAYOUT BUILDER (Trái tim của việc tối ưu giao diện)
+    // =========================================================================
+
+    private String buildEmailLayout(String themeColor, String headerIcon, String title, String mainContent, String buttonHtml) {
+        String btnRender = (buttonHtml != null && !buttonHtml.isBlank())
+                ? "<div style='text-align: center; margin-top: 25px;'>" + buttonHtml + "</div>"
+                : "";
+
+        return String.format("""
+            <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #f8f9fa;">
+                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border: 1px solid #e0e0e0;">
+                    
+                    <div style="background-color: %s; padding: 20px; text-align: center; color: white;">
+                        <h2 style="margin: 0; font-size: 22px;">%s %s</h2>
+                    </div>
+                    
+                    <div style="padding: 30px 20px;">
+                        %s
+                        %s
+                    </div>
+                    
+                    <div style="background-color: #f1f3f5; padding: 15px; text-align: center; border-top: 1px solid #e9ecef;">
+                        <p style="font-size: 12px; color: #868e96; margin: 0;">Đây là email tự động từ hệ thống Goalin.</p>
+                        <p style="font-size: 12px; color: #868e96; margin: 5px 0 0 0;">© 2026 Goalin Education. All rights reserved.</p>
+                    </div>
+                </div>
+            </div>
+            """, themeColor, headerIcon, title, mainContent, btnRender);
+    }
+
+    private String buildButton(String text, String url, String bgColor) {
+        return String.format("<a href='%s' target='_blank' style='background-color: %s; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; font-size: 16px;'>%s</a>", url, bgColor, text);
+    }
+
+    // =========================================================================
+    // 3. BUSINESS EMAIL METHODS (Gọi vào Layout Builder)
+    // =========================================================================
+
+    private static final String COLOR_SUCCESS = "#28a745"; // Xanh lá
+    private static final String COLOR_INFO    = "#0047AB"; // Xanh dương Goalin
+    private static final String COLOR_WARNING = "#E6A23C"; // Vàng cam
+    private static final String COLOR_DANGER  = "#d9534f"; // Đỏ
 
     @Override
     @Async
     public void sendInvitationEmail(String toEmail, String token, String roleName) {
-        String subject = "Lời mời tham gia hệ thống GoalIn";
         String link = frontendUrl + "/invite/accept?token=" + token;
+        String content = String.format("""
+            <p>Xin chào,</p>
+            <p>Bạn đã được mời tham gia hệ thống <strong>GoalIn</strong> với vai trò: <strong>%s</strong>.</p>
+            <p>Link này sẽ hết hạn sau 7 ngày.</p>
+            """, roleName);
 
-        String htmlContent = String.format("""
-                <div style="font-family: Arial, sans-serif; padding: 20px;">
-                    <h2>Xin chào,</h2>
-                    <p>Bạn đã được mời tham gia hệ thống <strong>GoalIn</strong> với vai trò: <strong>%s</strong>.</p>
-                    <p>Vui lòng nhấn vào nút bên dưới để chấp nhận lời mời và tạo tài khoản:</p>
-                
-                    <a href="%s" style="background-color: #4CAF50; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">
-                        Chấp nhận lời mời
-                    </a>
-                
-                    <p>Hoặc truy cập link: <a href="%s">%s</a></p>
-                    <p>Link này sẽ hết hạn sau 7 ngày.</p>
-                </div>
-                """, roleName, link, link, link);
-
-        sendEmail(toEmail, subject, htmlContent);
+        String html = buildEmailLayout(COLOR_SUCCESS, "👋", "Lời mời tham gia hệ thống", content, buildButton("Chấp nhận lời mời", link, COLOR_SUCCESS));
+        sendEmail(toEmail, "Lời mời tham gia hệ thống GoalIn", html);
     }
 
     @Override
-    @Async
     public void sendNewAdminPassword(String toEmail, String rawPassword) {
-        String subject = "[Goalin Project] Thông tin tài khoản Office Admin";
+        String content = String.format("""
+            <p>Xin chào,</p>
+            <p>Tài khoản <b>OFFICE ADMIN</b> của bạn đã được khởi tạo thành công.</p>
+            <div style="background-color: #f4f4f5; padding: 15px; border-radius: 5px; margin: 20px 0; border: 1px solid #dcdfe6;">
+                <p style="margin: 5px 0;">Email: <b>%s</b></p>
+                <p style="margin: 5px 0;">Mật khẩu tạm: <strong style="color: #d9534f; font-size: 18px;">%s</strong></p>
+                <p style="font-size: 12px; color: #666;"><i>*Vui lòng đổi mật khẩu ngay sau khi đăng nhập.</i></p>
+            </div>
+            """, toEmail, rawPassword);
 
-        String htmlContent = String.format("""
-                <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px;">
-                    <h2 style="color: #409EFF; text-align: center;">Chào mừng Admin mới!</h2>
-                    <p>Xin chào,</p>
-                    <p>Tài khoản <b>OFFICE ADMIN</b> của bạn đã được khởi tạo thành công.</p>
-                
-                    <div style="background-color: #f0f9eb; padding: 20px; border-radius: 8px; margin: 20px 0; border: 1px solid #c2e7b0; text-align: center;">
-                        <h3 style="margin-top: 0; color: #67c23a; font-size: 16px;">✨ Cách 1: Đăng nhập nhanh (Khuyên dùng)</h3>
-                        <p style="margin-bottom: 15px; color: #555;">Nhấn nút bên dưới để truy cập hệ thống ngay:</p>
-                        <a href="%s/auth/login" target="_blank" style="background-color: #28a745; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px; display: inline-block; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
-                           Đăng nhập ngay
-                        </a>
-                        <p style="font-size: 12px; color: #888; margin-top: 10px;">(Tại màn hình đăng nhập, chọn "Continue with Google")</p>
-                    </div>
-                
-                    <div style="background-color: #f4f4f5; padding: 15px; border-radius: 5px; margin: 20px 0; border: 1px solid #dcdfe6;">
-                        <h3 style="margin-top: 0; color: #909399;">🔑 Cách 2: Đăng nhập thủ công</h3>
-                        <p style="margin: 5px 0;">Email: <b>%s</b></p>
-                        <p style="margin: 5px 0;">Mật khẩu tạm: <strong style="color: #d9534f; font-size: 18px;">%s</strong></p>
-                        <p style="font-size: 12px;"><i>*Vui lòng đổi mật khẩu ngay sau khi đăng nhập.</i></p>
-                    </div>
-                
-                    <p>Link đăng nhập: <a href="%s/auth/login" style="color: #409EFF;">%s/auth/login</a></p>
-                    <br>
-                    <p style="text-align: center; color: #999;">Goalin Admin Team</p>
-                </div>
-                """,
-                frontendUrl,
-                toEmail,
-                rawPassword,
-                frontendUrl,
-                frontendUrl
-        );
-
-        sendEmail(toEmail, subject, htmlContent);
+        String html = buildEmailLayout(COLOR_INFO, "🛡️", "Chào mừng Admin mới!", content, buildButton("Đăng nhập hệ thống", frontendUrl + "/auth/login", COLOR_INFO));
+        sendEmail(toEmail, "[Goalin Project] Thông tin tài khoản Office Admin", html);
     }
 
     @Override
-    @Async
     public void sendClassPendingAlert(String toEmail, String operatorName, String classTitle, String reason) {
-        String subject = "⚠️ Cảnh báo: Lớp học cần xử lý gấp - " + classTitle;
-
-        String htmlContent = String.format("""
-            <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
-                <h2 style="color: #d9534f; border-bottom: 1px solid #eee; padding-bottom: 10px;">⚠️ Lớp học cần duyệt gấp</h2>
-                <p>Xin chào <b>%s</b>,</p>
-                <p>Lớp học <strong>%s</strong> đã hết hạn đăng ký nhưng chưa đủ điều kiện mở lớp.</p>
-                
-                <div style="background-color: #fff3cd; color: #856404; padding: 15px; border-radius: 6px; border: 1px solid #ffeeba; margin: 15px 0;">
-                    <strong>Lý do:</strong> %s
-                </div>
-                
-                <p>Vui lòng đăng nhập vào hệ thống để ra quyết định (Mở / Gia hạn / Hủy).</p>
-                
-                <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-top: 20px;">
-                  <tr>
-                    <td align="center" bgcolor="#007bff" style="border-radius: 6px;">
-                      <a href="%s/admin/classes" target="_blank" style="font-size: 16px; font-weight: bold; color: #ffffff; text-decoration: none; border-radius: 6px; padding: 12px 24px; display: inline-block; border: 1px solid #007bff;">
-                        Xử lý ngay
-                      </a>
-                    </td>
-                  </tr>
-                </table>
-                
-                <p style="font-size: 12px; color: #999; margin-top: 30px;">Đây là email tự động từ hệ thống Goalin.</p>
+        String content = String.format("""
+            <p>Xin chào <b>%s</b>,</p>
+            <p>Lớp học <strong>%s</strong> đã hết hạn đăng ký nhưng chưa đủ điều kiện mở lớp.</p>
+            <div style="background-color: #fff3cd; color: #856404; padding: 15px; border-radius: 6px; border: 1px solid #ffeeba; margin: 15px 0;">
+                <strong>Lý do:</strong> %s
             </div>
-            """, operatorName, classTitle, reason, frontendUrl);
+            <p>Vui lòng vào hệ thống để ra quyết định (Mở / Gia hạn / Hủy).</p>
+            """, operatorName, classTitle, reason);
 
-        sendEmail(toEmail, subject, htmlContent);
+        String html = buildEmailLayout(COLOR_DANGER, "⚠️", "Cần xử lý lớp học", content, buildButton("Xử lý ngay", frontendUrl + "/admin/classes", COLOR_DANGER));
+        sendEmail(toEmail, "⚠️ Cảnh báo: Lớp học cần xử lý gấp - " + classTitle, html);
     }
 
     @Override
-    @Async
     public void sendClassStatusUpdate(String toEmail, String recipientName, String classTitle, String status, String message) {
-        String subject = "";
-        String color = "#007bff";
-        String icon = "ℹ️";
+        String color = status.equals("FORCE_OPEN") || status.equals("CONFIRMED") ? COLOR_SUCCESS : (status.equals("CANCEL") ? COLOR_DANGER : COLOR_WARNING);
+        String subjectPrefix = status.equals("FORCE_OPEN") || status.equals("CONFIRMED") ? "✅ Lớp học bắt đầu" : (status.equals("CANCEL") ? "❌ Hủy lớp" : "📅 Gia hạn lớp");
 
-        if (status.equals("FORCE_OPEN") || status.equals("CONFIRMED")) {
-            subject = "✅ Lớp học chính thức bắt đầu: " + classTitle;
-            color = "#28a745";
-            icon = "✅";
-        } else if (status.equals("CANCEL")) {
-            subject = "❌ Thông báo hủy lớp: " + classTitle;
-            color = "#dc3545";
-            icon = "❌";
-        } else {
-            subject = "📅 Thông báo gia hạn: " + classTitle;
-            color = "#ffc107";
-            icon = "📅";
-        }
-
-        String htmlContent = String.format("""
-            <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
-                <h2 style="color: %s; border-bottom: 1px solid #eee; padding-bottom: 10px;">%s %s</h2>
-                <p>Xin chào <b>%s</b>,</p>
-                <p>Chúng tôi xin thông báo về trạng thái mới của lớp học <strong>%s</strong>:</p>
-                
-                <div style="background-color: #f8f9fa; border-left: 5px solid %s; padding: 15px; margin: 20px 0; border-radius: 4px;">
-                    %s
-                </div>
-                
-                <p>Cảm ơn bạn đã đồng hành cùng Goalin.</p>
-                <p style="font-size: 12px; color: #999; margin-top: 30px;">Mọi thắc mắc vui lòng liên hệ bộ phận hỗ trợ.</p>
+        String content = String.format("""
+            <p>Xin chào <b>%s</b>,</p>
+            <p>Chúng tôi xin thông báo về trạng thái mới của lớp học <strong>%s</strong>:</p>
+            <div style="background-color: #f8f9fa; border-left: 5px solid %s; padding: 15px; margin: 20px 0; border-radius: 4px; font-weight: bold;">
+                %s
             </div>
-            """, color, icon, subject, recipientName, classTitle, color, message);
+            """, recipientName, classTitle, color, message);
 
-        sendEmail(toEmail, subject, htmlContent);
+        String html = buildEmailLayout(color, "📢", subjectPrefix, content, "");
+        sendEmail(toEmail, subjectPrefix + ": " + classTitle, html);
     }
 
     @Override
-    @Async
     public void sendSubstituteInvite(String toEmail, String instructorName, String classTitle, LocalDateTime startTime) {
-        String subject = "🔥 [GẤP] Lời mời dạy thay lớp: " + classTitle;
         String timeStr = startTime.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
-
-        String htmlContent = String.format("""
-            <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
-                <h2 style="color: #d9534f; border-bottom: 1px solid #eee; padding-bottom: 10px;">🔥 Lời mời dạy thay (SOS)</h2>
-                <p>Xin chào <b>%s</b>,</p>
-                <p>Hệ thống đang tìm giảng viên dạy thay cho lớp: <strong>%s</strong></p>
-                
-                <div style="background-color: #fff3cd; color: #856404; padding: 15px; border-radius: 6px; border: 1px solid #ffeeba; margin: 15px 0;">
-                    <p style="margin: 5px 0;">⏰ <strong>Thời gian:</strong> %s</p>
-                </div>
-                
-                <p>Vui lòng đăng nhập vào hệ thống và bấm "Nhận ngay" trước khi người khác nhận mất!</p>
-                
-                <div style="text-align: center; margin-top: 20px;">
-                    <a href="%s/admin/classes" target="_blank" style="background-color: #d9534f; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
-                        Đăng nhập & Nhận kèo
-                    </a>
-                </div>
-                
-                <p style="font-size: 12px; color: #999; margin-top: 30px;">Goalin Admin Team.</p>
+        String content = String.format("""
+            <p>Xin chào <b>%s</b>,</p>
+            <p>Hệ thống đang cần gấp giảng viên dạy thay cho lớp: <strong>%s</strong></p>
+            <div style="background-color: #fff3cd; color: #856404; padding: 15px; border-radius: 6px; margin: 15px 0; font-weight: bold;">
+                ⏰ Thời gian: %s
             </div>
-            """,
-                instructorName != null ? instructorName : "Giảng viên",
-                classTitle,
-                timeStr,
-                frontendUrl
-        );
+            <p>Bấm nhận ngay trước khi người khác nhận mất nhé!</p>
+            """, instructorName != null ? instructorName : "Giảng viên", classTitle, timeStr);
 
-        sendEmail(toEmail, subject, htmlContent);
+        String html = buildEmailLayout(COLOR_DANGER, "🔥", "Lời mời dạy thay (SOS)", content, buildButton("Đăng nhập & Nhận kèo", frontendUrl + "/admin/classes", COLOR_DANGER));
+        sendEmail(toEmail, "🔥 [GẤP] Lời mời dạy thay lớp: " + classTitle, html);
     }
 
     @Override
-    @Async
     public void sendWaitlistInvitation(String toEmail, String studentName, String classTitle, LocalDateTime expireTime, Long classId) {
-        String subject = "🎉 Tin vui! Đã có chỗ trống tại lớp: " + classTitle;
         String timeStr = expireTime.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
-        String paymentLink = frontendUrl + "/classes/" + classId;
-
-        String htmlContent = String.format("""
-            <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
-                <h2 style="color: #28a745; border-bottom: 1px solid #eee; padding-bottom: 10px;">🎉 Chúc mừng! Đã có chỗ trống</h2>
-                <p>Xin chào <b>%s</b>,</p>
-                <p>Tin vui cho bạn! Lớp học <strong>%s</strong> mà bạn đang xếp hàng chờ hiện đã có chỗ trống và chúng tôi xin dành cơ hội này cho bạn.</p>
-                
-                <div style="background-color: #f8d7da; color: #721c24; padding: 15px; border-radius: 6px; border: 1px solid #f5c6cb; margin: 15px 0;">
-                    <p style="margin: 5px 0;">⏳ <strong>Hạn chót thanh toán giữ chỗ:</strong> %s</p>
-                </div>
-                
-                <p>Vui lòng hoàn tất thanh toán trước thời hạn trên. Nếu quá hạn, hệ thống sẽ tự động hủy lời mời và nhường chỗ cho học viên tiếp theo.</p>
-                
-                <div style="text-align: center; margin-top: 25px;">
-                    <a href="%s" target="_blank" style="background-color: #007bff; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
-                        Thanh toán ngay
-                    </a>
-                </div>
-                
-                <p style="font-size: 12px; color: #999; margin-top: 30px;">Hệ thống giáo dục Goalin.</p>
+        String content = String.format("""
+            <p>Xin chào <b>%s</b>,</p>
+            <p>Lớp học <strong>%s</strong> mà bạn đang chờ hiện đã có chỗ trống.</p>
+            <div style="background-color: #f8d7da; color: #721c24; padding: 15px; border-radius: 6px; margin: 15px 0;">
+                ⏳ <strong>Hạn chót thanh toán giữ chỗ:</strong> %s
             </div>
-            """,
-                studentName != null ? studentName : "Học viên",
-                classTitle,
-                timeStr,
-                paymentLink
-        );
+            <p>Nếu quá hạn, hệ thống sẽ nhường chỗ cho bạn khác.</p>
+            """, studentName != null ? studentName : "Học viên", classTitle, timeStr);
 
-        sendEmail(toEmail, subject, htmlContent);
+        String html = buildEmailLayout(COLOR_SUCCESS, "🎉", "Đã có chỗ trống!", content, buildButton("Thanh toán ngay", frontendUrl + "/classes/" + classId, COLOR_SUCCESS));
+        sendEmail(toEmail, "🎉 Tin vui! Đã có chỗ trống tại lớp: " + classTitle, html);
     }
 
     @Override
-    public void sendCriticalAlert(String message) {
-        String[] recipients = alertEmails.split(",");
-        for (String to : recipients) {
-            sendEmail(to.trim(), "🚨 SECURITY BREACH WARNING", message);
-        }
-    }
-
-    @Override
-    @Async
     public void sendCoachingRoleNotification(String toEmail, String name, String role, String classTitle) {
-        String subject = "🎉 Thông báo lớp Coaching mới: " + classTitle;
         String roleDisplay = role.equals("STUDENT") ? "Học viên" : "Giảng viên";
 
-        String htmlContent = String.format("""
-                <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
-                    <h2 style="color: #409EFF; border-bottom: 1px solid #eee; padding-bottom: 10px;">📅 Thông báo lớp Coaching</h2>
-                    <p>Xin chào <b>%s</b>,</p>
-                    <p>Bạn vừa được thêm vào lớp Coaching 1:1 với vai trò <strong>%s</strong>.</p>
-                
-                    <div style="background-color: #f0f9eb; color: #67c23a; padding: 15px; border-radius: 6px; border: 1px solid #c2e7b0; margin: 15px 0;">
-                        <p style="margin: 5px 0;">📚 <strong>Lớp học:</strong> %s</p>
-                    </div>
-                
-                    <p>Vui lòng đăng nhập vào hệ thống để xem chi tiết lịch học và nội dung chuẩn bị nhé!</p>
-                
-                    <div style="text-align: center; margin-top: 20px;">
-                        <a href="%s/coaching" target="_blank" style="background-color: #409EFF; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
-                            Truy cập Lớp học
-                        </a>
-                    </div>
-                
-                    <p style="font-size: 12px; color: #999; margin-top: 30px;">Goalin Admin Team.</p>
-                </div>
-                """, name != null ? name : toEmail, roleDisplay, classTitle, frontendUrl);
+        String paymentNote = "";
+        if ("STUDENT".equals(role)) {
+            paymentNote = "<p style=\"color: #d9534f; font-style: italic; margin-top: 10px;\">⚠️ Lưu ý: Vui lòng click vào nút bên dưới để tiến hành đóng học phí giữ chỗ!</p>";
+        }
 
-        sendEmail(toEmail, subject, htmlContent);
+        String targetPath = "/";
+        String buttonText = "Truy cập hệ thống";
+
+        if ("STUDENT".equals(role)) {
+            targetPath = "/enrollment/orders";
+            buttonText = "Thanh toán học phí";
+        } else if ("INSTRUCTOR".equals(role)) {
+            targetPath = "/instructor/coaching";
+            buttonText = "Xem lịch giảng dạy";
+        }
+
+        String content = String.format("""
+            <p>Xin chào <b>%s</b>,</p>
+            <p>Bạn vừa được xếp vào lớp Coaching 1:1 với vai trò: <strong>%s</strong>.</p>
+            <p style="margin-top:15px;">📚 <strong>Lớp học:</strong> %s</p>
+            %s
+            """, name != null ? name : toEmail, roleDisplay, classTitle, paymentNote);
+
+        String html = buildEmailLayout(COLOR_INFO, "📅", "Thông báo lớp Coaching", content, buildButton(buttonText, frontendUrl + targetPath, COLOR_INFO));
+        sendEmail(toEmail, "🎉 Thông báo lớp Coaching mới: " + classTitle, html);
+    }
+
+    private void sendGenericOperatorInvite(String toEmail, String operatorName, String classTitle, String type, String confirmUrl) {
+        String content = String.format("""
+            <p>Xin chào <b>%s</b>,</p>
+            <p>Bạn vừa được chỉ định làm Trợ giảng (Quản lý Record & Kỹ thuật) cho lớp %s:</p>
+            <div style="background-color: #fdf6ec; color: #e6a23c; padding: 15px; border-radius: 6px; border: 1px solid #faecd8; margin: 15px 0; font-size: 16px; font-weight: bold; text-align: center;">
+                %s
+            </div>
+            <p>Vui lòng kiểm tra lịch làm việc và xác nhận.</p>
+            """, operatorName != null ? operatorName : toEmail, type, classTitle);
+
+        String html = buildEmailLayout(COLOR_WARNING, "🎧", "Lời mời Trợ giảng", content, buildButton("Kiểm tra & Xác nhận", confirmUrl, COLOR_SUCCESS));
+        sendEmail(toEmail, "🎧 Yêu cầu hỗ trợ lớp " + type + ": " + classTitle, html);
     }
 
     @Override
-    @Async
     public void sendCoachingOperatorInvite(String toEmail, String operatorName, String classTitle, Long sessionId) {
-        String subject = "🎧 Yêu cầu hỗ trợ (Record) lớp Coaching: " + classTitle;
-        String confirmLink = frontendUrl + "/operator/coaching-confirm?sessionId=" + sessionId;
+        sendGenericOperatorInvite(toEmail, operatorName, classTitle, "Coaching", frontendUrl + "/operator/coaching-confirm?sessionId=" + sessionId);
+    }
 
-        String htmlContent = String.format("""
-                <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
-                    <h2 style="color: #E6A23C; border-bottom: 1px solid #eee; padding-bottom: 10px;">🎧 Lời mời Trợ giảng / Hỗ trợ kỹ thuật</h2>
-                    <p>Xin chào <b>%s</b>,</p>
-                    <p>Bạn vừa được chỉ định làm Trợ giảng (quản lý Record & Kỹ thuật) cho lớp Coaching:</p>
-                
-                    <div style="background-color: #fdf6ec; color: #e6a23c; padding: 15px; border-radius: 6px; border: 1px solid #faecd8; margin: 15px 0; font-size: 16px; font-weight: bold; text-align: center;">
-                        %s
-                    </div>
-                
-                    <p>Vui lòng kiểm tra lịch làm việc của bạn và bấm nút bên dưới để <strong>Xác nhận</strong> hoặc <strong>Từ chối</strong> nhận lớp này.</p>
-                
-                    <div style="text-align: center; margin-top: 25px;">
-                        <a href="%s" target="_blank" style="background-color: #67C23A; color: white; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; font-size: 16px;">
-                            Kiểm tra & Xác nhận ngay
-                        </a>
-                    </div>
-                
-                    <p style="font-size: 12px; color: #999; margin-top: 30px;">Goalin Admin Team.</p>
-                </div>
-                """, operatorName != null ? operatorName : toEmail, classTitle, confirmLink);
-
-        sendEmail(toEmail, subject, htmlContent);
+    @Override
+    public void sendWorkshopOperatorInvite(String toEmail, String operatorName, String classTitle, Long classId) {
+        sendGenericOperatorInvite(toEmail, operatorName, classTitle, "Workshop", frontendUrl + "/workshop-operator-confirm?classId=" + classId);
     }
 
     @Override
     @Async
-    public void sendWorkshopOperatorInvite(String toEmail, String operatorName, String classTitle, Long classId) {
-        String subject = "🎧 Yêu cầu hỗ trợ (Record) lớp Workshop: " + classTitle;
-        String confirmLink = frontendUrl + "/workshop-operator-confirm?classId=" + classId;
+    public void sendCriticalAlert(String message) {
+        String[] recipients = alertEmails.split(",");
 
-        String htmlContent = String.format("""
-                <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px; margin: 0 auto;">
-                    <h2 style="color: #8A2BE2; border-bottom: 1px solid #eee; padding-bottom: 10px;">🎧 Lời mời Trợ giảng Workshop</h2>
-                    <p>Xin chào <b>%s</b>,</p>
-                    <p>Bạn vừa được chỉ định làm Trợ giảng (quản lý Record & Kỹ thuật) cho lớp Workshop đại trà:</p>
-                
-                    <div style="background-color: #f3e8ff; color: #8A2BE2; padding: 15px; border-radius: 6px; border: 1px solid #e9d5ff; margin: 15px 0; font-size: 16px; font-weight: bold; text-align: center;">
-                        %s
-                    </div>
-                
-                    <p>Vui lòng kiểm tra lịch làm việc của bạn và bấm nút bên dưới để <strong>Xác nhận</strong> hoặc <strong>Từ chối</strong> nhận lớp này.</p>
-                
-                    <div style="text-align: center; margin-top: 25px;">
-                        <a href="%s" target="_blank" style="background-color: #67C23A; color: white; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; font-size: 16px;">
-                            Kiểm tra & Xác nhận ngay
-                        </a>
-                    </div>
-                
-                    <p style="font-size: 12px; color: #999; margin-top: 30px;">Goalin Admin Team.</p>
-                </div>
-                """, operatorName != null ? operatorName : toEmail, classTitle, confirmLink);
+        String htmlContent = buildEmailLayout(
+                COLOR_DANGER,
+                "🚨",
+                "CẢNH BÁO BẢO MẬT HỆ THỐNG",
+                "<p style='color: #d9534f; font-weight: bold;'>Phát hiện sự cố bảo mật / lỗi hệ thống nghiêm trọng:</p>" +
+                        "<div style='background-color: #f9f2f4; padding: 15px; border-left: 4px solid #d9534f; margin-top: 10px;'>" +
+                        message +
+                        "</div>",
+                ""
+        );
 
-        sendEmail(toEmail, subject, htmlContent);
+        for (String to : recipients) {
+            sendEmail(to.trim(), "🚨 [GẤP] CẢNH BÁO VI PHẠM BẢO MẬT HỆ THỐNG", htmlContent);
+        }
+    }
+
+    // =========================================================================
+    // 4. TEMPLATE ROUTER (Dành cho Async Worker gọi từ Queue)
+    // =========================================================================
+
+    @Override
+    public void routeAndSendEmail(String toEmail, String notificationType, Map<String, Object> params) {
+        if (params == null) params = new HashMap<>();
+
+        try {
+            switch (notificationType) {
+                case "INVITATION":
+                    sendInvitationEmail(toEmail, (String) params.get("token"), (String) params.get("roleName"));
+                    break;
+                case "NEW_ADMIN_PASSWORD":
+                    sendNewAdminPassword(toEmail, (String) params.get("rawPassword"));
+                    break;
+                case "CLASS_PENDING_ALERT":
+                    sendClassPendingAlert(toEmail, (String) params.get("operatorName"), (String) params.get("classTitle"), (String) params.get("reason"));
+                    break;
+                case "CLASS_STATUS_UPDATE":
+                    sendClassStatusUpdate(toEmail, (String) params.get("recipientName"), (String) params.get("classTitle"), (String) params.get("status"), (String) params.get("message"));
+                    break;
+                case "SUBSTITUTE_INVITE":
+                    LocalDateTime startTime = LocalDateTime.parse((String) params.get("startTime"));
+                    sendSubstituteInvite(toEmail, (String) params.get("instructorName"), (String) params.get("classTitle"), startTime);
+                    break;
+                case "WAITLIST_INVITE":
+                    LocalDateTime expireTime = LocalDateTime.parse((String) params.get("expireTime"));
+                    Long classId = Long.valueOf(params.get("classId").toString());
+                    sendWaitlistInvitation(toEmail, (String) params.get("studentName"), (String) params.get("classTitle"), expireTime, classId);
+                    break;
+                case "COACHING_ROLE_NOTI":
+                    sendCoachingRoleNotification(toEmail, (String) params.get("name"), (String) params.get("role"), (String) params.get("classTitle"));
+                    break;
+                case "COACHING_OPERATOR_INVITE":
+                    sendCoachingOperatorInvite(toEmail, (String) params.get("operatorName"), (String) params.get("classTitle"), Long.valueOf(params.get("sessionId").toString()));
+                    break;
+                case "WORKSHOP_OPERATOR_INVITE":
+                    sendWorkshopOperatorInvite(toEmail, (String) params.get("operatorName"), (String) params.get("classTitle"), Long.valueOf(params.get("classId").toString()));
+                    break;
+
+                // --- BỔ SUNG LOGIC XỬ LÝ ĐÍNH KÈM BÁO CÁO DISC ---
+                case "DISC_REPORT":
+                    Long userId = Long.valueOf(params.get("userId").toString());
+                    Long resultId = Long.valueOf(params.get("resultId").toString());
+                    String recipientName = (String) params.get("recipientName");
+
+                    // 1. Worker Tự động lấy/sinh file PDF
+                    byte[] pdfBytes = clientDiscTestService.getReportPdf(userId, resultId);
+
+                    // 2. Build nội dung Email
+                    String subject = "KẾT QUẢ BÀI TEST DISC CỦA BẠN - GOALIN PROJECT";
+                    String discBody = String.format("""
+                        <p>Xin chào <b>%s</b>,</p>
+                        <p>Chúc mừng bạn đã hoàn thành bài đánh giá năng lực DISC.</p>
+                        <p>Hệ thống gửi bạn báo cáo phân tích chi tiết trong file đính kèm bên dưới. Hãy đọc kỹ để hiểu rõ hơn về tiềm năng của bản thân nhé!</p>
+                        <p>Trân trọng,<br/>Đội ngũ GoalIn.</p>
+                        """, recipientName);
+
+                    String discHtmlContent = buildEmailLayout(COLOR_INFO, "📄", "Báo cáo DISC", discBody, buildButton("Xem lịch sử Test", frontendUrl + "/disc/history", COLOR_INFO));
+
+                    // 3. Gọi hàm gửi email CÓ ĐÍNH KÈM
+                    sendEmailWithAttachment(toEmail, subject, discHtmlContent, "DISC_Report_" + resultId + ".pdf", pdfBytes);
+                    break;
+
+                default:
+                    String title = (String) params.get("TITLE");
+                    String message = (String) params.get("MESSAGE");
+                    sendEmail(toEmail, title, message);
+                    break;
+            }
+        } catch (Exception e) {
+            log.error("Lỗi khi route email template cho type {}: {}", notificationType, e.getMessage());
+        }
     }
 }

@@ -71,6 +71,7 @@ public class NotificationDispatchServiceImpl implements NotificationDispatchServ
 
             // Đẩy việc sang luồng riêng (Async)
             asyncWorker.processNotificationItem(item);
+
         }
 
         Map<String, Object> summary = new HashMap<>();

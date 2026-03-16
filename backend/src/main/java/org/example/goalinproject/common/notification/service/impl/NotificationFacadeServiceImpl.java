@@ -41,12 +41,12 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
             return;
         }
 
-        // 1. Kênh WEB
+        // 1. Kênh WEB (Lưu vào DB để hiện quả chuông)
         if (channel == NotificationChannel.WEB_ONLY || channel == NotificationChannel.WEB_AND_EMAIL) {
             saveWebNotification(user, title, content, targetUrl, type);
         }
 
-        // 2. Kênh EMAIL
+        // 2. Kênh EMAIL (Đẩy vào Queue chờ Worker gửi)
         if (channel == NotificationChannel.EMAIL_ONLY || channel == NotificationChannel.WEB_AND_EMAIL) {
             pushToEmailQueue(user, title, content, type, params);
         }
@@ -66,21 +66,35 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
         try {
             Map<String, Object> payload = new HashMap<>();
 
-            Long templateId = type.getTemplateId();
+            // Đảm bảo params không bao giờ null
+            if (params == null) {
+                params = new HashMap<>();
+            }
 
-            if (templateId != null && templateId > 0) {
-                payload.put("type", "TEMPLATE");
-                payload.put("templateId", templateId);
+            // Gắn các thông tin cơ bản phòng hờ
+            params.putIfAbsent("userName", user.getEmail());
+            params.putIfAbsent("email", user.getEmail());
+            params.putIfAbsent("TITLE", title);
+            params.putIfAbsent("MESSAGE", content);
 
-                if (params == null) params = new HashMap<>();
-                if (!params.containsKey("userName")) params.put("userName", user.getEmail()); // Sửa vì User không còn getFullName()
-                if (!params.containsKey("email")) params.put("email", user.getEmail());
+            // Bắt buộc phải có params trong payload để Router có data build HTML
+            payload.put("params", params);
 
-                payload.put("params", params);
+            // Backup subject & content cho trường hợp gửi TEXT thuần
+            payload.put("subject", title);
+            payload.put("content", content);
+
+            // [QUAN TRỌNG ĐÃ SỬA]: Luôn truyền đúng tên Enum Type (VD: WAITLIST_INVITE) vào payload
+            if (type != null) {
+                payload.put("type", type.name());
+
+                // Nếu dùng mẫu sẵn trên Brevo Web thì truyền thêm ID
+                Long templateId = type.getTemplateId();
+                if (templateId != null && templateId > 0) {
+                    payload.put("templateId", templateId);
+                }
             } else {
                 payload.put("type", "TEXT");
-                payload.put("subject", title);
-                payload.put("content", content);
             }
 
             NotificationQueue queueItem = NotificationQueue.builder()
@@ -103,12 +117,12 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
 
     private void saveWebNotification(User user, String title, String content, String targetUrl, NotificationType type) {
         try {
-            // SỬA: Thay .user(user) thành .userId(user.getId())
             Notification notification = Notification.builder()
                     .userId(user.getId())
                     .title(title)
                     .content(content)
-                    .type(type.name())
+                    // Lưu lại type để App biết icon/màu sắc trên quả chuông
+                    .type(type != null ? type.name() : "SYSTEM")
                     .actionTarget(targetUrl)
                     .isRead(false)
                     .deletedAt(null)
