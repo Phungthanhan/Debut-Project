@@ -1,0 +1,41 @@
+package org.example.goalinproject.repository;
+
+import org.example.goalinproject.entity.CrmLead;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface CrmLeadRepository extends JpaRepository<CrmLead, Long> {
+
+    // --- CÁC HÀM NATIVE QUERY TRUY VẤN CHÉO DB ĐỂ TÍNH ĐIỂM (KHÔNG PHỤ THUỘC MODULE KHÁC) ---
+
+    // 1. Lấy user_id từ student_id
+    @Query(value = "SELECT user_id FROM student_profiles WHERE id = :studentId LIMIT 1", nativeQuery = true)
+    Long findUserIdByStudentId(@Param("studentId") Long studentId);
+
+    // 2. Đếm số bài test DISC đã làm xong
+    @Query(value = "SELECT COUNT(*) FROM disc_test_attempts WHERE user_id = :userId AND status IN ('SCORED', 'SUBMITTED', 'COMPLETED')", nativeQuery = true)
+    int countCompletedDiscTests(@Param("userId") Long userId);
+
+    // 3. Tính tổng số buổi học đã hoàn thành của một lớp
+    @Query(value = "SELECT COUNT(*) FROM class_schedules WHERE class_id = :classId AND is_completed = true", nativeQuery = true)
+    int countCompletedSchedulesByClass(@Param("classId") Long classId);
+
+    // 4. Tính số buổi học viên đó đã điểm danh (có mặt)
+    @Query(value = "SELECT COUNT(a.id) FROM student_schedule_attendances a " +
+            "JOIN class_schedules s ON a.schedule_id = s.id " +
+            "WHERE a.student_id = :studentId AND s.class_id = :classId AND a.is_checked_in = true", nativeQuery = true)
+    int countCheckedInSchedules(@Param("studentId") Long studentId, @Param("classId") Long classId);
+
+
+    // 5. Thuật toán Round-Robin: Lấy Sale đang xử lý ít Lead nhất (không tính thẻ đã WON/LOST)
+    @Query(value = "SELECT u.id FROM users u " +
+            "JOIN user_roles ur ON u.id = ur.user_id " +
+            "JOIN roles r ON ur.role_id = r.id " +
+            "WHERE r.name = 'OFFICE_STAFF' " + // <--- SỬA R.CODE THÀNH R.NAME Ở DÒNG NÀY
+            "ORDER BY (SELECT COUNT(l.id) FROM crm_leads l WHERE l.assigned_to = u.id AND l.current_stage IN ('NEW', 'CONTACTING')) ASC " +
+            "LIMIT 1", nativeQuery = true)
+    Long findNextSaleIdRoundRobin();
+}

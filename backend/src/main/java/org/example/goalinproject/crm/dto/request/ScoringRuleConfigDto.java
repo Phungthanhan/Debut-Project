@@ -1,5 +1,5 @@
 // File: src/main/java/org/example/goalinproject/crm/dto/ScoringRuleConfigDto.java
-package org.example.goalinproject.crm.dto;
+package org.example.goalinproject.crm.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Min;
@@ -45,10 +45,10 @@ public class ScoringRuleConfigDto {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class AttendanceWeight {
-        @JsonProperty("100_percent")
-        private Integer percent100;
-        @JsonProperty("above_80_percent")
-        private Integer above80Percent;
+        @JsonProperty("above_70_percent")
+        private Integer above70Percent;
+        @JsonProperty("below_70_percent")
+        private Integer below70Percent;
     }
 
     @Data

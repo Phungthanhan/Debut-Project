@@ -1,85 +1,142 @@
 <template>
-  <div class="page create-class-page">
-    <div class="container mx-auto p-4">
-      <div class="flex justify-between items-center mb-6">
+  <div
+    class="page create-class-page min-h-screen bg-slate-50 pb-12 custom-inherit-font"
+  >
+    <div
+      class="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-slate-200 px-4 md:px-8 py-4 mb-8 shadow-sm transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
+    >
+      <div class="flex items-center gap-4">
+        <div
+          class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100 shadow-inner"
+        >
+          <el-icon :size="24"
+            ><Platform v-if="!isEditMode" /><Edit v-else
+          /></el-icon>
+        </div>
         <div>
-          <h1 class="text-2xl font-bold text-gray-800">
-            {{ isEditMode ? "Cập Nhật Lớp" : "Tạo Lớp Mới" }}
+          <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">
+            {{ isEditMode ? "Cập Nhật Lớp Học" : "Tạo Lớp Học Mới" }}
           </h1>
-          <div class="flex items-center gap-2 mt-1">
-            <el-tag :type="statusColor">{{ form.status || "DRAFT" }}</el-tag>
-            <el-tag type="success" effect="dark" v-if="!form.instructorId"
-              >SMART BOOKING</el-tag
+          <div class="flex items-center gap-2 mt-1.5">
+            <el-tag
+              :type="statusColor"
+              effect="dark"
+              class="!rounded-md !px-3 font-semibold shadow-sm border-none"
+              >{{ form.status || "DRAFT" }}</el-tag
             >
+            <el-tag
+              type="success"
+              effect="plain"
+              class="!rounded-md !px-3 font-bold border-emerald-200 text-emerald-600 bg-emerald-50"
+              v-if="!form.instructorId"
+            >
+              ✨ SMART BOOKING
+            </el-tag>
           </div>
         </div>
-        <div class="flex gap-3">
-          <el-button @click="$router.back()">Thoát</el-button>
-
-          <el-button v-if="isEditMode" icon="Clock" @click="openHistoryDrawer">
-            Lịch sử
-          </el-button>
-
-          <el-button
-            v-if="!isReadOnly"
-            type="primary"
-            :loading="isSubmitting"
-            @click="handleSaveAll"
-          >
-            <el-icon class="mr-2"><Check /></el-icon> Lưu Tất Cả
-          </el-button>
-        </div>
       </div>
+      <div class="flex gap-3">
+        <el-button
+          size="large"
+          class="!rounded-xl !font-semibold hover:bg-slate-100"
+          @click="$router.back()"
+          >Thoát</el-button
+        >
+        <el-button
+          v-if="isEditMode"
+          size="large"
+          icon="Clock"
+          plain
+          type="info"
+          class="!rounded-xl !font-semibold"
+          @click="openHistoryDrawer"
+          >Lịch sử</el-button
+        >
+        <el-button
+          v-if="!isReadOnly"
+          type="primary"
+          size="large"
+          class="!rounded-xl !px-8 !font-bold shadow-indigo-glow border-none transition-transform hover:-translate-y-0.5"
+          style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)"
+          :loading="isSubmitting"
+          @click="handleSaveAll"
+        >
+          <el-icon class="mr-2"><Check /></el-icon> Lưu Tất Cả
+        </el-button>
+      </div>
+    </div>
 
-      <el-row :gutter="24">
-        <el-col :span="7">
+    <div class="max-w-[1600px] mx-auto px-4 md:px-8">
+      <el-row :gutter="32">
+        <el-col :span="24" :lg="8" class="mb-8 lg:mb-0">
           <div
-            class="bg-white p-5 rounded shadow border border-gray-200 h-full overflow-y-auto"
+            class="bg-white p-6 rounded-3xl shadow-lg border border-slate-200 h-full overflow-y-auto custom-scrollbar relative"
             style="max-height: 1050px"
           >
-            <h3 class="font-bold text-lg mb-4 text-blue-700">
-              1. Thiết lập lớp học
-            </h3>
+            <div
+              class="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100"
+            >
+              <div
+                class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-extrabold text-sm"
+              >
+                1
+              </div>
+              <h3 class="font-extrabold text-xl text-slate-800">
+                Thiết lập thông tin
+              </h3>
+            </div>
+
             <el-form
               :model="form"
               label-position="top"
               :rules="rules"
               ref="formRef"
+              class="premium-form"
             >
               <div
-                class="p-3 rounded border mb-4 transition-colors duration-300"
+                class="p-4 rounded-2xl border-2 mb-6 transition-colors duration-300"
                 :class="
                   form.instructorId
-                    ? 'bg-blue-50 border-blue-200'
-                    : 'bg-green-50 border-green-200'
+                    ? 'bg-indigo-50 border-indigo-100'
+                    : 'bg-emerald-50 border-emerald-100'
                 "
               >
                 <el-form-item
                   label="Giảng viên phụ trách"
                   prop="instructorId"
-                  class="mb-0"
+                  class="mb-0 font-bold text-slate-700"
                 >
-                  <div class="flex justify-between items-center mb-2">
-                    <span class="text-xs text-gray-500">{{
-                      form.instructorId
-                        ? "Đã chọn GV cụ thể"
-                        : "Chế độ gợi ý tự động"
-                    }}</span>
+                  <div class="flex justify-between items-center mb-2.5 w-full">
+                    <span
+                      class="text-xs font-semibold px-2 py-1 rounded-md"
+                      :class="
+                        form.instructorId
+                          ? 'bg-indigo-100 text-indigo-700'
+                          : 'bg-emerald-100 text-emerald-700'
+                      "
+                    >
+                      {{
+                        form.instructorId
+                          ? "Đã chọn GV cụ thể"
+                          : "Đang dùng Gợi ý Tự động"
+                      }}
+                    </span>
                     <el-button
                       v-if="form.instructorId"
                       type="danger"
                       link
                       size="small"
+                      class="!font-bold hover:text-rose-500"
                       @click="handleResetInstructor"
                     >
                       <el-icon class="mr-1"><RefreshLeft /></el-icon> Chọn lại
-                      (Smart Booking)
                     </el-button>
                   </div>
                   <el-select
                     v-model="form.instructorId"
-                    placeholder="-- Chọn GV --"
-                    class="w-full"
+                    placeholder="-- Chọn Giảng Viên --"
+                    class="w-full premium-input"
+                    size="large"
                     filterable
                     clearable
                     :disabled="isReadOnly"
@@ -91,9 +148,17 @@
                       :label="gv.fullName || gv.email"
                       :value="gv.id"
                     >
-                      <div class="flex justify-between w-full">
-                        <span>{{ gv.fullName || gv.email }}</span>
-                        <el-tag size="small" v-if="gv.rankingScore"
+                      <div class="flex justify-between items-center w-full">
+                        <span class="font-bold text-slate-800">{{
+                          gv.fullName || gv.email
+                        }}</span>
+                        <el-tag
+                          size="small"
+                          type="warning"
+                          effect="dark"
+                          round
+                          v-if="gv.rankingScore"
+                          class="shadow-sm"
                           >⭐ {{ gv.rankingScore }}</el-tag
                         >
                       </div>
@@ -110,19 +175,30 @@
                 @refresh="initData"
               />
 
-              <el-form-item label="Tên lớp học" prop="title">
+              <el-form-item
+                label="Tên lớp học (*)"
+                prop="title"
+                class="font-bold text-slate-700 mt-2"
+              >
                 <el-input
                   v-model="form.title"
-                  placeholder=""
+                  placeholder="Nhập tên lớp học"
                   :disabled="isReadOnly"
+                  class="premium-input"
+                  size="large"
                 />
               </el-form-item>
 
-              <el-form-item label="Gói dịch vụ" prop="serviceId">
+              <el-form-item
+                label="Gói dịch vụ (*)"
+                prop="serviceId"
+                class="font-bold text-slate-700"
+              >
                 <el-select
                   v-model="form.serviceId"
                   placeholder="Chọn dịch vụ"
-                  class="w-full"
+                  class="w-full premium-input"
+                  size="large"
                   @change="onServiceChange"
                   :disabled="isReadOnly"
                 >
@@ -135,29 +211,47 @@
                 </el-select>
               </el-form-item>
 
-              <el-row :gutter="10">
-                <el-col :span="12"
-                  ><el-form-item label="Học phí"
-                    ><el-input-number
+              <el-row :gutter="16">
+                <el-col :span="12">
+                  <el-form-item
+                    label="Học phí (VND)"
+                    class="font-bold text-slate-700"
+                  >
+                    <el-input-number
                       v-model="form.price"
                       disabled
-                      class="w-full"
-                      :controls="false" /></el-form-item
-                ></el-col>
-                <el-col :span="12"
-                  ><el-form-item label="Sĩ số"
-                    ><el-input-number
+                      class="w-full premium-input-number"
+                      size="large"
+                      :controls="false"
+                    />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                  <el-form-item
+                    label="Sĩ số tối đa"
+                    class="font-bold text-slate-700"
+                  >
+                    <el-input-number
                       v-model="form.targetStudentCount"
-                      class="w-full"
-                      :disabled="isReadOnly" /></el-form-item
-                ></el-col>
+                      class="w-full premium-input"
+                      size="large"
+                      :disabled="isReadOnly"
+                    />
+                  </el-form-item>
+                </el-col>
               </el-row>
-              <el-form-item label="Hạn đăng ký" prop="registrationDeadline">
+
+              <el-form-item
+                label="Hạn đăng ký (*)"
+                prop="registrationDeadline"
+                class="font-bold text-slate-700"
+              >
                 <div class="flex gap-2 w-full">
                   <el-date-picker
                     v-model="form.registrationDeadline"
                     type="datetime"
-                    class="flex-1"
+                    class="flex-1 premium-input"
+                    size="large"
                     format="DD/MM/YYYY HH:mm"
                     :disabled="isReadOnly || isClassOpen"
                   />
@@ -166,84 +260,112 @@
                     type="warning"
                     icon="Timer"
                     plain
+                    size="large"
+                    class="!rounded-xl !font-bold hover:shadow-md transition-shadow"
                     @click="openExtensionDialog"
                     >Gia hạn</el-button
                   >
                 </div>
               </el-form-item>
-              <el-form-item>
-                <div class="flex items-end gap-2 w-full">
-                  <FeedbackFormSelect 
-                    v-model="form.feedbackFormId" 
-                    :disabled="isReadOnly && !isEditingFeedback" 
+
+              <el-form-item class="mb-6">
+                <div
+                  class="flex items-end gap-3 w-full bg-slate-50 p-4 rounded-2xl border border-slate-100"
+                >
+                  <FeedbackFormSelect
+                    v-model="form.feedbackFormId"
+                    :disabled="isReadOnly && !isEditingFeedback"
                     class="flex-1"
                   />
-                  
+
                   <el-button
                     v-if="isReadOnly && !isEditingFeedback"
                     type="primary"
-                    link
+                    plain
                     icon="Edit"
+                    size="large"
                     @click="isEditingFeedback = true"
-                    class="mb-1"
+                    class="!rounded-xl !font-bold bg-white"
                   >
-                    Đổi Form
+                    Đổi
                   </el-button>
 
                   <template v-if="isEditingFeedback">
                     <el-button
                       type="success"
                       icon="Check"
-                      size="small"
+                      size="large"
+                      class="!rounded-xl !px-5 shadow-emerald-glow border-none"
+                      style="
+                        background: linear-gradient(
+                          135deg,
+                          #10b981 0%,
+                          #059669 100%
+                        );
+                      "
                       :loading="isSavingFeedback"
                       @click="submitUpdateFeedback"
-                      class="mb-1"
+                      >Lưu</el-button
                     >
-                      Lưu
-                    </el-button>
                     <el-button
                       type="info"
                       plain
-                      size="small"
+                      size="large"
+                      class="!rounded-xl bg-white"
                       @click="cancelEditFeedback"
-                      class="mb-1"
+                      >Hủy</el-button
                     >
-                      Hủy
-                    </el-button>
                   </template>
                 </div>
               </el-form-item>
 
-              <div class="bg-gray-50 p-3 rounded border border-gray-200 mb-4">
-                <el-form-item class="mb-0">
-                  <div class="flex justify-between w-full items-center">
-                    <span class="text-sm font-medium"
-                      >Bắt buộc thanh toán ngay?</span
-                    >
-                    <el-switch
-                      v-model="form.requiresPaymentBeforeConfirm"
-                      :disabled="isReadOnly"
-                    />
-                  </div>
-                </el-form-item>
-              </div>
-
-              <div v-if="finalSchedules.length > 0" class="mt-4 pt-4 border-t">
-                <div class="flex justify-between items-center mb-2">
-                  <span class="font-bold text-gray-700 text-sm"
-                    >Danh sách buổi học ({{ finalSchedules.length }})</span
+              <div
+                class="bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100/50 mb-6 flex justify-between items-center transition-all hover:bg-indigo-50"
+              >
+                <div>
+                  <span class="text-sm font-extrabold text-slate-800 block"
+                    >Thanh toán ngay?</span
+                  >
+                  <span class="text-xs text-slate-500"
+                    >Yêu cầu đóng tiền trước khi chốt đơn.</span
                   >
                 </div>
-                <div class="max-h-60 overflow-y-auto pr-1 custom-scrollbar">
+                <el-switch
+                  v-model="form.requiresPaymentBeforeConfirm"
+                  :disabled="isReadOnly"
+                  style="--el-switch-on-color: #4f46e5"
+                />
+              </div>
+
+              <div
+                v-if="finalSchedules.length > 0"
+                class="mt-6 pt-6 border-t border-slate-100"
+              >
+                <div class="flex justify-between items-center mb-3">
+                  <span class="font-extrabold text-slate-800 text-base"
+                    >Buổi học ({{ finalSchedules.length }})</span
+                  >
+                </div>
+                <div
+                  class="max-h-64 overflow-y-auto pr-2 custom-scrollbar space-y-2.5"
+                >
                   <div
                     v-for="(sch, idx) in finalSchedules"
                     :key="sch.id || idx"
-                    class="bg-blue-50 p-2 rounded mb-2 border border-blue-100 flex justify-between items-start text-sm hover:shadow-sm transition-all"
+                    class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex justify-between items-center hover:shadow-md transition-shadow group"
                   >
                     <div>
-                      <div class="font-bold text-blue-800">{{ sch.title }}</div>
-                      <div class="text-xs text-gray-600 flex items-center mt-1">
-                        <el-icon class="mr-1"><Clock /></el-icon>
+                      <div
+                        class="font-extrabold text-indigo-700 text-sm group-hover:text-indigo-600 transition-colors"
+                      >
+                        {{ sch.title }}
+                      </div>
+                      <div
+                        class="text-xs text-slate-500 flex items-center mt-1 font-medium"
+                      >
+                        <el-icon class="mr-1.5 text-indigo-400"
+                          ><Clock
+                        /></el-icon>
                         {{ formatDateTime(sch.start || sch.startTime) }} -
                         {{ formatTime(sch.end || sch.endTime) }}
                       </div>
@@ -253,7 +375,8 @@
                       icon="Delete"
                       circle
                       size="small"
-                      text
+                      plain
+                      class="opacity-70 hover:opacity-100 hover:!bg-rose-50"
                       @click="handleRemoveSingleSchedule(sch.id)"
                     />
                   </div>
@@ -263,64 +386,101 @@
           </div>
         </el-col>
 
-        <el-col :span="17">
-          <ClassScheduleTab
-            ref="scheduleTabRef"
-            :instructor-id="form.instructorId"
-            :initial-schedules="initialSchedules"
-            :current-class-id="isEditMode ? Number(classId) : null"
-            :class-data="form"
-            @update:schedules="handleUpdateSchedules"
-            @select-instructor="handleAutoSelectInstructor"
-          />
+        <el-col :span="24" :lg="16">
+          <div
+            class="bg-white p-2 rounded-3xl shadow-lg border border-slate-200 h-full flex flex-col premium-tabs-wrapper"
+          >
+            <el-tabs
+              type="border-card"
+              class="premium-tabs flex-1 border-none shadow-none h-full flex flex-col"
+              :class="{ 'hide-tab-headers': !isEditMode }"
+            >
+              <el-tab-pane label="📅 Xếp Lịch Học" class="h-full flex-1 p-2">
+                <ClassScheduleTab
+                  ref="scheduleTabRef"
+                  :instructor-id="form.instructorId"
+                  :initial-schedules="initialSchedules"
+                  :current-class-id="isEditMode ? Number(classId) : null"
+                  :class-data="form"
+                  @update:schedules="handleUpdateSchedules"
+                  @select-instructor="handleAutoSelectInstructor"
+                />
+              </el-tab-pane>
+
+              <el-tab-pane
+                label="🎓 Học viên chính thức"
+                v-if="isEditMode"
+                class="p-2"
+              >
+                <ClassStudentList :class-id="classId" />
+              </el-tab-pane>
+
+              <el-tab-pane
+                label="⏳ Danh sách chờ (Waitlist)"
+                v-if="isEditMode"
+                class="p-2"
+              >
+                <ClassWaitlistTab :class-id="classId" />
+              </el-tab-pane>
+            </el-tabs>
+          </div>
         </el-col>
       </el-row>
-
-      <div v-if="isEditMode" class="mt-8">
-        <el-tabs type="border-card" class="class-bottom-tabs">
-          <el-tab-pane label="🎓 Học viên chính thức">
-            <ClassStudentList :class-id="classId" />
-          </el-tab-pane>
-          <el-tab-pane label="⏳ Danh sách chờ (Waitlist)">
-            <ClassWaitlistTab :class-id="classId" />
-          </el-tab-pane>
-        </el-tabs>
-      </div>
     </div>
 
     <el-dialog
       v-model="extensionDialog.visible"
-      title="Gia hạn thời gian đăng ký"
-      width="400px"
+      title="⏱ Gia hạn đăng ký"
+      width="450px"
       append-to-body
       destroy-on-close
+      class="premium-dialog custom-inherit-font"
     >
-      <div class="mb-3">
-        <p class="mb-2 text-gray-600">
-          Lớp học: <b>{{ form.title }}</b>
-        </p>
-        <p class="text-sm text-gray-500 mb-4">
-          Vui lòng chọn hạn đăng ký mới (Phải lớn hơn thời điểm hiện tại).
-        </p>
-
+      <div class="px-2 mb-2 custom-inherit-font">
+        <div class="bg-amber-50 p-4 rounded-xl border border-amber-100 mb-5">
+          <p class="mb-1 text-slate-600 text-sm">
+            Lớp học: <b class="text-slate-800">{{ form.title }}</b>
+          </p>
+          <p class="text-xs text-amber-700 font-medium">
+            Chọn ngày giờ hết hạn mới. Yêu cầu phải lớn hơn thời điểm hiện tại.
+          </p>
+        </div>
+        <label class="font-bold text-slate-700 text-sm block mb-2"
+          >Hạn đăng ký mới</label
+        >
         <el-date-picker
           v-model="extensionDialog.newDate"
           type="datetime"
-          placeholder="Chọn hạn mới"
+          placeholder="Chọn ngày giờ..."
           format="DD/MM/YYYY HH:mm"
-          class="w-full"
+          class="w-full premium-input"
+          size="large"
           :disabled-date="(time) => time.getTime() < Date.now()"
         />
       </div>
       <template #footer>
-        <el-button @click="extensionDialog.visible = false">Hủy</el-button>
-        <el-button
-          type="primary"
-          :loading="extensionDialog.loading"
-          @click="submitExtension"
+        <div
+          class="flex justify-end gap-3 pt-4 border-t border-slate-100 custom-inherit-font"
         >
-          Xác nhận gia hạn
-        </el-button>
+          <el-button
+            size="large"
+            class="!rounded-xl hover:bg-slate-50"
+            @click="extensionDialog.visible = false"
+            >Hủy</el-button
+          >
+          <el-button
+            type="warning"
+            size="large"
+            :loading="extensionDialog.loading"
+            @click="submitExtension"
+            class="!rounded-xl !px-6 !font-bold border-none shadow-md"
+            style="
+              background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+              color: white;
+            "
+            >Xác nhận gia hạn</el-button
+          >
+        </div>
       </template>
     </el-dialog>
 
@@ -328,59 +488,78 @@
       v-model="showHistory"
       title="Lịch sử thay đổi"
       direction="rtl"
-      size="450px"
+      size="480px"
+      class="premium-drawer custom-inherit-font"
     >
-      <div
-        v-if="loadingHistory"
-        class="py-10 text-center"
-        v-loading="true"
-      ></div>
-
+      <div v-if="loadingHistory" class="py-20 flex justify-center items-center">
+        <el-icon class="is-loading text-4xl text-indigo-500"
+          ><Loading
+        /></el-icon>
+      </div>
       <div
         v-else-if="historyLogs.length === 0"
-        class="text-center text-gray-400 mt-10"
+        class="flex flex-col items-center justify-center h-full text-slate-400 opacity-60"
       >
-        <el-icon class="text-4xl mb-2"><InfoFilled /></el-icon>
-        <p>Chưa có lịch sử thay đổi nào.</p>
+        <el-icon class="text-6xl mb-4"><InfoFilled /></el-icon>
+        <p class="text-lg font-medium">Chưa có lịch sử thay đổi nào.</p>
       </div>
-
-      <el-timeline v-else class="mt-4 px-2">
+      <el-timeline v-else class="mt-4 px-4 premium-timeline">
         <el-timeline-item
           v-for="(log, idx) in historyLogs"
           :key="log.id"
           :timestamp="formatLogTime(log.timestamp)"
           placement="top"
-          :type="idx === 0 ? 'primary' : ''"
-          :hollow="idx === 0"
+          :color="idx === 0 ? '#4f46e5' : '#cbd5e1'"
+          :size="idx === 0 ? 'large' : 'normal'"
         >
-          <el-card shadow="hover" class="border-l-4 border-l-blue-400">
-            <div class="flex justify-between items-start mb-2">
-              <span class="font-bold text-gray-800">{{ log.editorName }}</span>
-              <el-tag size="small" effect="plain">{{ log.actionType }}</el-tag>
+          <el-card
+            shadow="hover"
+            class="premium-timeline-card border-none bg-slate-50 transition-shadow duration-300 rounded-2xl"
+            :class="{ 'ring-1 ring-indigo-200 bg-white shadow-md': idx === 0 }"
+          >
+            <div class="flex justify-between items-start mb-3">
+              <span
+                class="font-extrabold text-slate-800 flex items-center gap-2"
+              >
+                <el-avatar
+                  :size="24"
+                  icon="UserFilled"
+                  class="bg-indigo-100 text-indigo-600"
+                />
+                {{ log.editorName }}
+              </span>
+              <el-tag
+                size="small"
+                :type="log.actionType === 'SCHEDULE' ? 'warning' : 'primary'"
+                effect="light"
+                class="!rounded-md font-bold border-none shadow-sm"
+                >{{ log.actionType }}</el-tag
+              >
             </div>
-
-            <div class="text-sm text-gray-600 mb-1">
+            <div class="text-sm text-slate-600 mb-2 leading-relaxed">
               <span v-if="log.actionType === 'SCHEDULE'">
-                <el-tag type="warning" size="small" effect="dark" class="mr-1"
-                  >LỊCH HỌC</el-tag
-                >
-                {{ log.newValue }}
+                <b class="text-slate-800">{{ log.newValue }}</b>
               </span>
               <span v-else>
-                Đã sửa trường:
-                <b class="text-blue-600">{{ log.fieldChanged }}</b>
+                Đã sửa mục:
+                <b class="text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">{{
+                  log.fieldChanged
+                }}</b>
               </span>
             </div>
-
             <div
               v-if="log.actionType !== 'SCHEDULE'"
-              class="bg-gray-50 p-2 rounded text-xs border border-gray-100"
+              class="bg-white p-3 rounded-xl text-xs border border-slate-100 shadow-sm mt-2 flex flex-col gap-1.5"
             >
-              <div class="text-red-400 line-through mb-1">
-                Cũ: {{ log.oldValue || "(Trống)" }}
+              <div class="flex items-start gap-2 text-rose-500">
+                <el-icon class="mt-0.5"><Close /></el-icon>
+                <span class="line-through opacity-80">{{
+                  log.oldValue || "(Trống)"
+                }}</span>
               </div>
-              <div class="text-green-600 font-bold">
-                Mới: {{ log.newValue || "(Trống)" }}
+              <div class="flex items-start gap-2 text-emerald-600 font-bold">
+                <el-icon class="mt-0.5"><Check /></el-icon>
+                <span>{{ log.newValue || "(Trống)" }}</span>
               </div>
             </div>
           </el-card>
@@ -400,48 +579,44 @@ import {
   Clock,
   Timer,
   InfoFilled,
+  Platform,
+  Edit,
+  Close,
+  Loading,
 } from "@element-plus/icons-vue";
 import request from "@/shared/services/request";
 import { ClassService } from "../services/class.service";
 import { ElMessage, ElMessageBox } from "element-plus";
 import moment from "moment";
+
 import ClassScheduleTab from "@/modules/class_service_management/pages/ClassScheduleTab.vue";
 import ClassStudentList from "@/modules/class_service_management/pages/ClassStudentList.vue";
 import ClassOperatorSection from "@/modules/class_service_management/pages/ClassOperatorSection.vue";
 import FeedbackFormSelect from "@/modules/class_service_management/pages/FeedbackFormSelect.vue";
-
-// 🔥 ĐÃ SỬA: Import Component Tab Waitlist mới tạo
 import ClassWaitlistTab from "@/modules/class_service_management/pages/ClassWaitlistTab.vue";
 
-// 🔥 IMPORT STORE
 import { useClassStore } from "@/modules/class_service_management/stores/class.store";
 
-// --- LOGIC ĐỔI FORM FEEDBACK TRỰC TIẾP ---
+// --- Form Feedback Logic (100% giữ nguyên) ---
 const isEditingFeedback = ref(false);
 const isSavingFeedback = ref(false);
-const originalFeedbackId = ref(null); // Biến lưu tạm để lỡ user bấm "Hủy" thì quay về data cũ
+const originalFeedbackId = ref(null);
 
 const cancelEditFeedback = () => {
-  form.feedbackFormId = originalFeedbackId.value; // Khôi phục ID cũ
-  isEditingFeedback.value = false; // Khóa lại ô select
+  form.feedbackFormId = originalFeedbackId.value;
+  isEditingFeedback.value = false;
 };
-
 const submitUpdateFeedback = async () => {
-  if (!form.feedbackFormId) {
+  if (!form.feedbackFormId)
     return ElMessage.warning("Vui lòng chọn 1 Form Feedback!");
-  }
-  
   isSavingFeedback.value = true;
   try {
-    // Gọi API PATCH mà anh em mình viết bên Backend
     await request.patch(`/admin/classes/${classId.value}/feedback-form`, {
-      feedbackFormId: form.feedbackFormId
+      feedbackFormId: form.feedbackFormId,
     });
-    
     ElMessage.success("Đã đổi Form Feedback thành công!");
-    originalFeedbackId.value = form.feedbackFormId; // Cập nhật lại ID gốc
-    isEditingFeedback.value = false; // Khóa ô select lại
-    
+    originalFeedbackId.value = form.feedbackFormId;
+    isEditingFeedback.value = false;
   } catch (e: any) {
     ElMessage.error(e.response?.data?.message || "Lỗi khi đổi form feedback");
   } finally {
@@ -449,10 +624,10 @@ const submitUpdateFeedback = async () => {
   }
 };
 
+// --- Setup ---
 const route = useRoute();
 const router = useRouter();
-const classStore = useClassStore(); // 🔥 Khởi tạo Store
-
+const classStore = useClassStore();
 const formRef = ref();
 const scheduleTabRef = ref();
 
@@ -482,29 +657,22 @@ const rules = reactive({
   ],
 });
 
-// 🔥 DÙNG COMPUTED LẤY DATA TỪ STORE
 const instructorOptions = computed(() => classStore.instructors);
 const serviceOptions = computed(() => classStore.services);
-
 const initialSchedules = ref<any[]>([]);
 const finalSchedules = ref<any[]>([]);
-
 const extensionDialog = reactive({
   visible: false,
   loading: false,
   newDate: "",
 });
-
 const showHistory = ref(false);
 const loadingHistory = ref(false);
 const historyLogs = ref<any[]>([]);
 
-// --- 1. KHỞI TẠO DỮ LIỆU ---
 const initData = async () => {
   try {
-    // 🔥 GỌI STORE ĐỂ TẢI DỮ LIỆU CHUNG (Instructors, Services, CurrentUser)
     await classStore.initData();
-
     if (isEditMode.value) {
       const resDetail: any = await ClassService.getClassDetail(
         Number(classId.value),
@@ -513,19 +681,14 @@ const initData = async () => {
         const data = resDetail.result;
         Object.assign(form, data);
         originalFeedbackId.value = data.feedbackFormId;
-
-        // Map Giảng viên
         if (data.instructor) {
           form.instructorId = data.instructor.id;
           form.instructor = data.instructor;
         }
-
-        // Map Operator
         if (data.operator) {
           form.operatorId = data.operator.id;
           form.operatorStatus = data.operatorStatus;
         }
-
         const resSched: any = await request.get(
           `/admin/classes/${classId.value}/schedules`,
         );
@@ -536,7 +699,6 @@ const initData = async () => {
           end: s.endTime,
           meetingUrl: s.meetingUrl,
         }));
-
         initialSchedules.value = loadedSchedules;
         finalSchedules.value = [...loadedSchedules];
       }
@@ -564,43 +726,27 @@ watch(
     }
   },
 );
-
 onMounted(() => initData());
 
-// --- 2. HANDLERS ---
-
+// --- Handlers ---
 const onServiceChange = (val: any) => {
-  // Tìm trong store (serviceOptions là computed)
   const s = serviceOptions.value.find((i) => i.id === val);
   if (s) {
     form.price = s.defaultPrice;
     form.targetStudentCount = s.targetStudentCount;
   }
 };
-
 const handleResetInstructor = () => {
   form.instructorId = null;
   finalSchedules.value = [];
 };
-
 const handleManualSelectInstructor = (val: any) => {
   const selected = instructorOptions.value.find((i) => i.id === val);
-  if (selected) {
-    form.instructor = selected;
-  }
+  if (selected) form.instructor = selected;
 };
-
-// 🔥 XỬ LÝ KHI SMART BOOKING CHỌN GV
 const handleAutoSelectInstructor = (candidate: any) => {
-  console.log("🔥 [Parent] Selected Instructor:", candidate);
   const exists = instructorOptions.value.find((i) => i.id === candidate.id);
-
-  if (!exists) {
-    // Nếu GV này mới chưa có trong list Store, ta thêm tạm vào Store
-    // (Pinia cho phép mutate state trực tiếp)
-    classStore.instructors.push(candidate);
-  }
-
+  if (!exists) classStore.instructors.push(candidate);
   form.instructorId = candidate.id;
   form.instructor = candidate;
   ElMessage.success(`Đã chọn: ${candidate.fullName}`);
@@ -609,29 +755,24 @@ const handleAutoSelectInstructor = (candidate: any) => {
 const handleUpdateSchedules = (schedules: any[]) => {
   finalSchedules.value = schedules;
 };
-
 const handleRemoveSingleSchedule = async (id: any) => {
   const isDraft = String(id).includes("draft_");
-
   if (isDraft) {
     if (scheduleTabRef.value) scheduleTabRef.value.removeSchedule(id);
     finalSchedules.value = finalSchedules.value.filter((s) => s.id !== id);
     ElMessage.success("Đã xóa lịch nháp");
   } else {
     try {
-      await ElMessageBox.confirm(
-        "Bạn có chắc muốn xóa buổi học này không?",
-        "Xác nhận xóa",
-        { type: "warning", confirmButtonText: "Xóa ngay" },
-      );
+      await ElMessageBox.confirm("Xóa buổi học này?", "Xác nhận xóa", {
+        type: "warning",
+        confirmButtonText: "Xóa",
+      });
       await request.delete(`/admin/classes/schedules/${id}`);
       if (scheduleTabRef.value) scheduleTabRef.value.removeSchedule(id);
       finalSchedules.value = finalSchedules.value.filter((s) => s.id !== id);
-      ElMessage.success("Đã xóa buổi học thành công");
+      ElMessage.success("Đã xóa buổi học");
     } catch (e) {
-      if (e !== "cancel") {
-        ElMessage.error("Lỗi khi xóa lịch: " + e);
-      }
+      if (e !== "cancel") ElMessage.error("Lỗi xóa lịch: " + e);
     }
   }
 };
@@ -640,13 +781,10 @@ const openExtensionDialog = () => {
   extensionDialog.newDate = form.registrationDeadline || new Date();
   extensionDialog.visible = true;
 };
-
 const submitExtension = async () => {
-  if (!extensionDialog.newDate)
-    return ElMessage.warning("Vui lòng chọn ngày giờ!");
-  if (new Date(extensionDialog.newDate).getTime() <= Date.now()) {
-    return ElMessage.warning("Hạn đăng ký mới phải ở tương lai!");
-  }
+  if (!extensionDialog.newDate) return ElMessage.warning("Chọn ngày giờ!");
+  if (new Date(extensionDialog.newDate).getTime() <= Date.now())
+    return ElMessage.warning("Phải ở tương lai!");
   extensionDialog.loading = true;
   try {
     const formattedDate = moment(extensionDialog.newDate).format(
@@ -657,12 +795,12 @@ const submitExtension = async () => {
       formattedDate,
     );
     if (res.code === 1000 || res.code === 200) {
-      ElMessage.success(`Đã gia hạn thành công!`);
+      ElMessage.success(`Đã gia hạn!`);
       form.registrationDeadline = extensionDialog.newDate;
       extensionDialog.visible = false;
     }
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.message || "Lỗi khi gia hạn");
+    ElMessage.error(e.response?.data?.message || "Lỗi gia hạn");
   } finally {
     extensionDialog.loading = false;
   }
@@ -675,45 +813,33 @@ const openHistoryDrawer = async () => {
     const res: any = await request.get(`/admin/classes/${classId.value}/logs`);
     historyLogs.value = res.result || [];
   } catch (e) {
-    console.error(e);
-    ElMessage.error("Không tải được lịch sử thay đổi");
+    ElMessage.error("Lỗi tải lịch sử");
   } finally {
     loadingHistory.value = false;
   }
 };
+const formatLogTime = (time: string) =>
+  moment(time).format("HH:mm - DD/MM/YYYY");
 
-const formatLogTime = (time: string) => {
-  return moment(time).format("HH:mm - DD/MM/YYYY");
-};
-
-// --- 3. SAVE ALL ---
 const handleSaveAll = async () => {
   if (!formRef.value) return;
   await formRef.value.validate(async (valid: boolean) => {
     if (valid) {
       if (!form.instructorId)
         return ElMessage.warning("Vui lòng chọn Giảng viên!");
-
-      if (scheduleTabRef.value && !scheduleTabRef.value.validateOverlap()) {
-        return ElMessage.error(
-          "Lịch học đang bị trùng với lịch bận của GV này!",
-        );
-      }
-
+      if (scheduleTabRef.value && !scheduleTabRef.value.validateOverlap())
+        return ElMessage.error("Trùng lịch GV!");
       if (finalSchedules.value.length === 0)
-        return ElMessage.warning("Cần tạo ít nhất 1 buổi học!");
+        return ElMessage.warning("Tạo ít nhất 1 buổi học!");
 
       isSubmitting.value = true;
       try {
         let targetId = isEditMode.value ? Number(classId.value) : null;
-
         const payload = { ...form };
-
-        if (payload.registrationDeadline) {
+        if (payload.registrationDeadline)
           payload.registrationDeadline = moment(
             payload.registrationDeadline,
           ).format("YYYY-MM-DD HH:mm:ss");
-        }
 
         if (!isEditMode.value) {
           const res: any = await ClassService.createClass(payload);
@@ -726,33 +852,26 @@ const handleSaveAll = async () => {
           finalSchedules.value.map((s) => {
             const payload = {
               title: s.title,
-              // 🔥 Đã ép kiểu chuỗi giờ Local
               startTime: moment(s.start || s.startTime).format(
                 "YYYY-MM-DDTHH:mm:ss",
               ),
               endTime: moment(s.end || s.endTime).format("YYYY-MM-DDTHH:mm:ss"),
               meetingUrl: s.meetingUrl || "",
             };
-
-            // 🔴 THÊM DÒNG DEBUG NÀY VÀO ĐÂY ĐỂ BẮT QUẢ TANG:
-            console.log("🚀 BẮT QUẢ TANG PAYLOAD GỬI ĐI: ", payload);
-
-            if (String(s.id).includes("draft_")) {
+            if (String(s.id).includes("draft_"))
               return request.post(
                 `/admin/classes/${targetId}/schedules`,
                 payload,
               );
-            } else {
+            else
               return request.put(`/admin/classes/schedules/${s.id}`, payload);
-            }
           }),
         );
 
         ElMessage.success("Lưu thành công!");
         router.push("/admin/classes");
       } catch (e: any) {
-        const msg = e.response?.data?.message || "Lỗi không xác định";
-        ElMessage.error("Lỗi lưu: " + msg);
+        ElMessage.error("Lỗi lưu: " + (e.response?.data?.message || "Lỗi"));
       } finally {
         isSubmitting.value = false;
       }
@@ -763,13 +882,8 @@ const handleSaveAll = async () => {
 const formatDateTime = (d: any) => moment(d).format("DD/MM/YYYY HH:mm");
 const formatTime = (d: any) => moment(d).format("HH:mm");
 const isClassOpen = computed(() => form.status === "OPEN");
-
-const isReadOnly = computed(
-  () =>
-    form.status === "OPEN" ||
-    form.status === "CLOSED" ||
-    form.status === "CONFIRMED" ||
-    form.status === "CANCELLED",
+const isReadOnly = computed(() =>
+  ["OPEN", "CLOSED", "CONFIRMED", "CANCELLED"].includes(form.status),
 );
 const statusColor = computed(() =>
   form.status === "OPEN" ? "success" : "info",
@@ -777,17 +891,108 @@ const statusColor = computed(() =>
 </script>
 
 <style scoped>
+.custom-inherit-font {
+  font-family: inherit !important;
+}
+.shadow-indigo-glow {
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+}
+.shadow-emerald-glow {
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+}
+
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
   background-color: #cbd5e1;
-  border-radius: 4px;
+  border-radius: 10px;
 }
-/* Style thêm cho phần Tabs đẹp hơn */
-.class-bottom-tabs {
-  border-radius: 8px;
+.custom-scrollbar::-webkit-scrollbar-track {
+  background-color: transparent;
+}
+
+/* Custom Inputs Premium */
+:deep(.premium-input .el-input__wrapper),
+:deep(.premium-input .el-select__wrapper) {
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #e2e8f0 inset;
+  background-color: #f8fafc;
+  transition: all 0.3s;
+}
+:deep(.premium-input-number .el-input__wrapper) {
+  border-radius: 12px;
+  background-color: #f1f5f9;
+  cursor: not-allowed;
+}
+:deep(.premium-input .el-input__wrapper.is-focus),
+:deep(.premium-input .el-select__wrapper.is-focus) {
+  box-shadow: 0 0 0 2px #6366f1 inset;
+  background-color: #fff;
+}
+:deep(.premium-form .el-form-item__label) {
+  padding-bottom: 4px;
+}
+
+/* Custom Tabs Premium */
+.premium-tabs-wrapper {
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+:deep(.premium-tabs.el-tabs--border-card) {
+  border: none !important;
+  background: transparent;
+}
+:deep(.premium-tabs .el-tabs__header) {
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  border-radius: 20px 20px 0 0;
+}
+:deep(.premium-tabs .el-tabs__item) {
+  border: none !important;
+  color: #64748b;
+  font-weight: 700;
+  font-family: inherit !important;
+  height: 50px;
+  line-height: 50px;
+  padding: 0 24px !important;
+  transition: all 0.3s;
+  margin-top: 4px;
+  border-radius: 12px 12px 0 0;
+}
+:deep(.premium-tabs .el-tabs__item.is-active) {
+  color: #4f46e5;
+  background-color: #fff;
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.02);
+}
+:deep(.premium-tabs .el-tabs__content) {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+}
+.hide-tab-headers :deep(.el-tabs__header) {
+  display: none;
+}
+
+/* Premium Drawer & Timeline */
+:deep(.premium-drawer .el-drawer__header) {
+  padding: 24px;
+  margin-bottom: 0;
+  font-weight: 800;
+  font-size: 1.25rem;
+  color: #1e293b;
+  border-bottom: 1px solid #f1f5f9;
+  font-family: inherit !important;
+}
+:deep(.premium-timeline .el-timeline-item__timestamp) {
+  font-weight: 700;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+:deep(.premium-dialog .el-dialog__header) {
+  font-family: inherit !important;
+  font-weight: 800;
+  font-size: 1.2rem;
 }
 </style>

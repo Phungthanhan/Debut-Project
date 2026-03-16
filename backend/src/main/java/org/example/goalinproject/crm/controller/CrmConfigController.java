@@ -1,53 +1,37 @@
-// File: src/main/java/org/example/goalinproject/crm/controller/CrmConfigController.java
 package org.example.goalinproject.crm.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.response.ApiResponse;
-import org.example.goalinproject.crm.dto.ScoringRuleConfigDto;
+import org.example.goalinproject.common.constant.CrmPermissions; // Import hằng số
+import org.example.goalinproject.crm.dto.request.ScoringRuleConfigDto;
 import org.example.goalinproject.crm.service.CrmConfigService;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/crm")
+@RequestMapping("/crm")
 @RequiredArgsConstructor
 public class CrmConfigController {
 
     private final CrmConfigService configService;
 
-    // API-CRM-001: Lấy danh mục Tags (Giảng viên, Sale đều gọi được)
     @GetMapping("/tags")
-    public ResponseEntity<?> getTags() {
-        return ResponseEntity.ok(ApiResponse.builder()
-                .code(200)
-                .message("Tags retrieved successfully")
-                .result(configService.getActiveTags())
-                .build());
+    public ApiResponse<?> getTags() {
+        return ApiResponse.success(configService.getActiveTags(), "Tags retrieved successfully");
     }
 
-    // Lấy cấu hình hiện tại
-    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPER_ADMIN')")
+    // ĐỔI PHÂN QUYỀN VIEW Ở ĐÂY
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_CONFIG_VIEW + "')")
     @GetMapping("/configs/scoring-rules")
-    public ResponseEntity<?> getScoringRules() {
-        return ResponseEntity.ok(ApiResponse.builder()
-                .code(200)
-                .message("Rules retrieved successfully")
-                .result(configService.getScoringRules())
-                .build());
+    public ApiResponse<?> getScoringRules() {
+        return ApiResponse.success(configService.getScoringRules(), "Rules retrieved successfully");
     }
 
-    // API-CRM-002: Cập nhật cấu hình
-    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPER_ADMIN')")
+    // ĐỔI PHÂN QUYỀN UPDATE Ở ĐÂY
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_CONFIG_UPDATE + "')")
     @PutMapping("/configs/scoring-rules")
-    public ResponseEntity<?> updateScoringRules(@RequestBody ScoringRuleConfigDto configDto) {
-        // Todo: Extract Admin ID from SecurityContext. Here we mock as 1L.
+    public ApiResponse<?> updateScoringRules(@RequestBody ScoringRuleConfigDto configDto) {
         Long adminId = 1L;
-
-        return ResponseEntity.ok(ApiResponse.builder()
-                .code(200)
-                .message("Scoring rules updated successfully")
-                .result(configService.updateScoringRules(configDto, adminId))
-                .build());
+        return ApiResponse.success(configService.updateScoringRules(configDto, adminId), "Scoring rules updated successfully");
     }
 }

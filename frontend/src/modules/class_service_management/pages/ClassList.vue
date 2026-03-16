@@ -1,16 +1,32 @@
 <template>
-  <div class="page class-list-page">
-    <div class="w-full px-4 py-4">
-      <div class="header-action flex justify-between items-center mb-4">
-        <div>
-          <h1 class="text-2xl font-bold text-primary">Quản lý Lớp học</h1>
-          <p class="text-secondary text-sm">
-            Danh sách các lớp học, trạng thái và lịch trình.
-          </p>
+  <div
+    class="page class-list-page min-h-screen bg-slate-50 p-4 md:p-6 lg:p-8 custom-inherit-font"
+  >
+    <div class="max-w-7xl mx-auto space-y-6">
+      <div
+        class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 transition-all hover:shadow-md"
+      >
+        <div class="flex items-center gap-5">
+          <div
+            class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100"
+          >
+            <el-icon :size="28"><Platform /></el-icon>
+          </div>
+          <div>
+            <h1
+              class="text-2xl md:text-3xl font-bold text-slate-800 tracking-tight"
+            >
+              Quản lý Lớp học
+            </h1>
+            <p class="text-slate-500 mt-1 text-sm">
+              Danh sách chi tiết, trạng thái và lịch trình các lớp học của bạn.
+            </p>
+          </div>
         </div>
         <el-button
           type="primary"
-          size="large"
+          class="!rounded-xl !h-12 !px-6 !text-base !font-semibold shadow-sm hover:shadow-md transition-all"
+          color="#4f46e5"
           @click="$router.push('/admin/classes/create')"
         >
           <el-icon class="mr-2"><Plus /></el-icon> Tạo lớp mới
@@ -18,115 +34,191 @@
       </div>
 
       <div
-        class="ui-card mb-4 flex gap-3 p-3 bg-white rounded border border-gray-200"
+        class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-wrap gap-4 items-center"
       >
         <el-input
           v-model="filter.keyword"
           placeholder="Tìm kiếm theo tên lớp..."
-          class="w-64"
-          prefix-icon="Search"
+          class="w-full md:w-80 custom-radius"
+          size="large"
           clearable
           @clear="fetchData"
           @keyup.enter="fetchData"
-        />
+        >
+          <template #prefix>
+            <el-icon class="text-slate-400"><Search /></el-icon>
+          </template>
+        </el-input>
+
         <el-select
           v-model="filter.status"
-          placeholder="Trạng thái"
+          placeholder="Tất cả trạng thái"
           clearable
+          size="large"
           @change="fetchData"
-          class="w-48"
+          class="w-full md:w-64 custom-radius"
         >
           <el-option label="Tất cả" value="" />
-          <el-option label="⚠️ Chờ duyệt (Pending)" value="PENDING_DECISION" />
-          <el-option label="Nháp (Draft)" value="DRAFT" />
-          <el-option label="Đang mở (Open)" value="OPEN" />
-          <el-option label="Đã chốt (Confirmed)" value="CONFIRMED" />
-          <el-option label="Đã đóng (Closed)" value="CLOSED" />
-          <el-option label="Đã hủy (Cancelled)" value="CANCELLED" />
+          <el-option
+            label="⚠️ Chờ duyệt (Pending Decision)"
+            value="PENDING_DECISION"
+          />
+          <el-option label="📝 Nháp (Draft)" value="DRAFT" />
+          <el-option label="🟢 Đang mở (Open)" value="OPEN" />
+          <el-option label="🔒 Đã chốt (Confirmed)" value="CONFIRMED" />
+          <el-option label="🏁 Đã đóng (Closed)" value="CLOSED" />
+          <el-option label="❌ Đã hủy (Cancelled)" value="CANCELLED" />
         </el-select>
-        <el-button @click="fetchData">Tìm kiếm</el-button>
+
+        <el-button
+          size="large"
+          type="primary"
+          plain
+          class="!rounded-lg !px-6"
+          @click="fetchData"
+        >
+          Áp dụng
+        </el-button>
       </div>
 
       <div
-        class="ui-card bg-white rounded border border-gray-200 overflow-hidden"
+        class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden"
       >
         <el-table
           v-loading="loading"
           :data="tableData"
           style="width: 100%"
-          size="large"
-          border
-          stripe
+          class="custom-clean-table"
         >
           <el-table-column
             prop="id"
             label="ID"
-            width="60"
+            width="80"
             align="center"
-            sortable
             fixed="left"
-          />
-
-          <el-table-column label="Thông tin lớp học" min-width="250">
+          >
             <template #default="{ row }">
-              <div class="font-bold text-primary text-base">
-                {{ row.title }}
-              </div>
-              <div class="text-xs text-secondary truncate mt-1">
-                {{ row.description }}
-              </div>
-              <div class="text-xs text-gray-400 mt-1">
-                Deadline: {{ formatDate(row.registrationDeadline) }}
-              </div>
-              <div class="text-xs text-blue-500 mt-1" v-if="row.owner">
-                👑 Owner: {{ row.owner.email }}
+              <span class="text-slate-400 font-medium">#{{ row.id }}</span>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="Thông tin lớp học" min-width="300">
+            <template #default="{ row }">
+              <div class="py-2 pr-4">
+                <div
+                  class="font-bold text-slate-800 text-base mb-1 hover:text-indigo-600 transition-colors cursor-pointer line-clamp-1"
+                >
+                  {{ row.title }}
+                </div>
+                <div class="text-xs text-slate-500 line-clamp-2 mb-2">
+                  {{ row.description }}
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <span
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-50 text-amber-600 text-xs font-medium border border-amber-100"
+                  >
+                    <el-icon><Calendar /></el-icon>
+                    Hạn ĐK: {{ formatDate(row.registrationDeadline) }}
+                  </span>
+                  <span
+                    v-if="row.owner"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-600 text-xs font-medium border border-indigo-100"
+                  >
+                    👑 Owner: {{ row.owner.email }}
+                  </span>
+                </div>
               </div>
             </template>
           </el-table-column>
 
-          <el-table-column label="Giảng viên" min-width="200">
+          <el-table-column label="Giảng viên" min-width="220">
             <template #default="{ row }">
-              <div v-if="row.instructor" class="flex items-center gap-2">
-                <el-avatar :size="30" class="flex-shrink-0" icon="UserFilled" />
+              <div v-if="row.instructor" class="flex items-center gap-3 py-1">
+                <el-avatar
+                  :size="38"
+                  class="flex-shrink-0 bg-slate-100 text-slate-400"
+                  icon="UserFilled"
+                  src="https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png"
+                />
                 <div class="flex flex-col overflow-hidden">
-                  <span class="text-sm font-semibold text-gray-700 truncate">
+                  <span class="text-sm font-semibold text-slate-700 truncate">
                     {{ row.instructor.fullName || row.instructorName }}
                   </span>
-                  <span class="text-xs text-gray-500 truncate">
+                  <span class="text-xs text-slate-400 truncate">
                     {{ row.instructor.email || row.instructorEmail }}
                   </span>
                 </div>
               </div>
-              <div v-else-if="row.instructorId" class="text-sm text-gray-500">
-                ID: {{ row.instructorId }} (Chưa load tên)
+              <div
+                v-else-if="row.instructorId"
+                class="text-sm text-slate-400 italic"
+              >
+                ID: {{ row.instructorId }} (Đang tải...)
               </div>
-              <el-tag v-else type="info" size="small">Chưa phân công</el-tag>
+              <el-tag
+                v-else
+                type="info"
+                size="small"
+                class="!rounded-md border-dashed border-slate-300 bg-slate-50 text-slate-500"
+              >
+                Chưa phân công
+              </el-tag>
             </template>
           </el-table-column>
 
-          <el-table-column label="Học phí" width="130" align="right">
-            <template #default="{ row }">
-              <span class="font-mono font-bold">{{
-                formatCurrency(row.price)
-              }}</span>
-            </template>
-          </el-table-column>
-
-          <el-table-column label="Sĩ số" width="80" align="center">
+          <el-table-column label="Học phí" width="140" align="right">
             <template #default="{ row }">
               <span
-                :class="{
-                  'text-red-600 font-bold': row.status === 'PENDING_DECISION',
-                }"
+                class="font-medium text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-100 text-sm"
               >
-                {{ row.currentStudents || 0 }}/{{ row.targetStudentCount }}
+                {{ formatCurrency(row.price) }}
               </span>
             </template>
           </el-table-column>
 
-          <el-table-column label="Trạng thái" width="140" align="center">
+          <el-table-column label="Sĩ số" width="120" align="center">
             <template #default="{ row }">
-              <el-tag :type="getStatusColor(row.status)" effect="light" round>
+              <div
+                class="flex flex-col items-center justify-center w-full px-2"
+              >
+                <span
+                  class="text-sm font-semibold"
+                  :class="
+                    row.status === 'PENDING_DECISION'
+                      ? 'text-rose-500'
+                      : 'text-slate-700'
+                  "
+                >
+                  {{ row.currentStudents || 0 }}
+                  <span class="text-slate-400 font-normal"
+                    >/ {{ row.targetStudentCount }}</span
+                  >
+                </span>
+                <div
+                  class="w-full bg-slate-100 h-1.5 rounded-full mt-1.5 overflow-hidden"
+                  v-if="row.targetStudentCount > 0"
+                >
+                  <div
+                    class="h-full rounded-full transition-all duration-500"
+                    :class="
+                      row.status === 'PENDING_DECISION'
+                        ? 'bg-rose-400'
+                        : 'bg-indigo-500'
+                    "
+                    :style="`width: ${Math.min(((row.currentStudents || 0) / row.targetStudentCount) * 100, 100)}%`"
+                  ></div>
+                </div>
+              </div>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="Trạng thái" width="150" align="center">
+            <template #default="{ row }">
+              <el-tag
+                :type="getStatusColor(row.status)"
+                effect="light"
+                class="!rounded-full !px-3 !border-none font-medium shadow-sm"
+              >
                 {{ getStatusLabel(row.status) }}
               </el-tag>
             </template>
@@ -135,27 +227,25 @@
           <el-table-column
             fixed="right"
             label="Thao tác"
-            width="250"
+            width="260"
             align="center"
           >
             <template #default="{ row }">
-              <div class="flex justify-center items-center gap-1">
+              <div class="flex justify-center items-center gap-1.5">
                 <el-tooltip
                   content="🆘 Tìm GV dạy thay"
                   placement="top"
                   v-if="['OPEN', 'CONFIRMED'].includes(row.status)"
                 >
-                  <div>
-                    <el-button
-                      type="danger"
-                      plain
-                      size="small"
-                      circle
-                      @click="openSubstituteModal(row)"
-                    >
-                      <span class="font-bold text-xs">SOS</span>
-                    </el-button>
-                  </div>
+                  <el-button
+                    type="danger"
+                    plain
+                    circle
+                    size="small"
+                    @click="openSubstituteModal(row)"
+                  >
+                    <span class="font-bold text-[10px]">SOS</span>
+                  </el-button>
                 </el-tooltip>
 
                 <el-tooltip
@@ -163,16 +253,14 @@
                   placement="top"
                   v-if="row.status === 'PENDING_DECISION'"
                 >
-                  <div>
-                    <el-button
-                      type="danger"
-                      icon="Warning"
-                      class="animate-pulse shadow-red-glow"
-                      circle
-                      size="small"
-                      @click="openDecisionModal(row)"
-                    />
-                  </div>
+                  <el-button
+                    type="danger"
+                    icon="Warning"
+                    class="animate-pulse"
+                    circle
+                    size="small"
+                    @click="openDecisionModal(row)"
+                  />
                 </el-tooltip>
 
                 <el-tooltip
@@ -180,14 +268,15 @@
                   placement="top"
                   v-if="!['CLOSED', 'CANCELLED'].includes(row.status)"
                 >
-                  <div>
-                    <el-button
-                      link
-                      type="info"
-                      :icon="Switch"
-                      @click="openTransferModal(row)"
-                    />
-                  </div>
+                  <el-button
+                    type="info"
+                    plain
+                    circle
+                    size="small"
+                    @click="openTransferModal(row)"
+                  >
+                    <el-icon><Switch /></el-icon>
+                  </el-button>
                 </el-tooltip>
 
                 <el-tooltip
@@ -195,14 +284,14 @@
                   placement="top"
                   v-if="['DRAFT', 'OPEN'].includes(row.status)"
                 >
-                  <div>
-                    <el-button
-                      link
-                      type="primary"
-                      icon="Edit"
-                      @click="handleEdit(row.id)"
-                    />
-                  </div>
+                  <el-button
+                    type="primary"
+                    plain
+                    circle
+                    icon="Edit"
+                    size="small"
+                    @click="handleEdit(row.id)"
+                  />
                 </el-tooltip>
 
                 <el-tooltip
@@ -210,17 +299,24 @@
                   placement="top"
                   v-if="row.status === 'OPEN'"
                 >
-                  <div>
-                    <el-popconfirm
-                      title="Chốt lớp này?"
-                      @confirm="handleConfirm(row.id)"
-                      width="200"
-                    >
-                      <template #reference>
-                        <el-button link type="warning" icon="CircleCheck" />
-                      </template>
-                    </el-popconfirm>
-                  </div>
+                  <el-popconfirm
+                    title="Chốt lớp này?"
+                    @confirm="handleConfirm(row.id)"
+                    width="200"
+                    confirm-button-text="Chốt"
+                    cancel-button-text="Hủy"
+                    confirm-button-type="warning"
+                  >
+                    <template #reference>
+                      <el-button
+                        type="warning"
+                        plain
+                        circle
+                        icon="CircleCheck"
+                        size="small"
+                      />
+                    </template>
+                  </el-popconfirm>
                 </el-tooltip>
 
                 <el-tooltip
@@ -228,66 +324,76 @@
                   placement="top"
                   v-if="row.status === 'DRAFT'"
                 >
-                  <div>
-                    <el-button
-                      link
-                      type="success"
-                      icon="VideoPlay"
-                      @click="handlePublish(row.id)"
-                    />
-                  </div>
+                  <el-button
+                    type="success"
+                    plain
+                    circle
+                    icon="VideoPlay"
+                    size="small"
+                    @click="handlePublish(row.id)"
+                  />
                 </el-tooltip>
 
                 <el-tooltip
                   content="Kết thúc"
                   v-if="['OPEN', 'CONFIRMED'].includes(row.status)"
                 >
-                  <div>
-                    <el-button
-                      link
-                      icon="Finished"
-                      @click="handleClose(row.id)"
-                      style="color: #626aef"
-                    />
-                  </div>
+                  <el-button
+                    plain
+                    circle
+                    icon="Finished"
+                    size="small"
+                    @click="handleClose(row.id)"
+                    class="text-indigo-500 border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300"
+                  />
                 </el-tooltip>
 
                 <el-tooltip content="Xóa" v-if="row.status === 'DRAFT'">
-                  <div>
-                    <el-popconfirm
-                      title="Xóa vĩnh viễn?"
-                      @confirm="handleDelete(row.id)"
-                      width="200"
-                    >
-                      <template #reference>
-                        <el-button link type="danger" icon="Delete" />
-                      </template>
-                    </el-popconfirm>
-                  </div>
+                  <el-popconfirm
+                    title="Xóa vĩnh viễn?"
+                    @confirm="handleDelete(row.id)"
+                    width="200"
+                    confirm-button-type="danger"
+                  >
+                    <template #reference>
+                      <el-button
+                        type="danger"
+                        plain
+                        circle
+                        icon="Delete"
+                        size="small"
+                      />
+                    </template>
+                  </el-popconfirm>
                 </el-tooltip>
 
                 <el-tooltip
                   content="Hủy"
                   v-if="['OPEN', 'CONFIRMED'].includes(row.status)"
                 >
-                  <div>
-                    <el-button
-                      link
-                      type="danger"
-                      icon="CircleClose"
-                      @click="handleCancel(row.id)"
-                    />
-                  </div>
+                  <el-button
+                    type="danger"
+                    plain
+                    circle
+                    icon="CircleClose"
+                    size="small"
+                    @click="handleCancel(row.id)"
+                  />
                 </el-tooltip>
               </div>
             </template>
           </el-table-column>
         </el-table>
 
-        <div class="flex justify-end mt-4 p-2">
+        <div
+          class="flex justify-between items-center p-4 bg-white border-t border-slate-100"
+        >
+          <span class="text-sm text-slate-500"
+            >Tổng cộng: <b class="text-slate-800">{{ total }}</b> lớp học</span
+          >
           <el-pagination
             background
-            layout="total, prev, pager, next"
+            layout="prev, pager, next"
             :total="total"
             :page-size="filter.limit"
             @current-change="handlePageChange"
@@ -330,7 +436,9 @@ import {
   Delete,
   CircleCheck,
   Warning,
-  Switch,
+  Switch, // Vẫn giữ import
+  Calendar,
+  Platform,
 } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 
@@ -388,7 +496,6 @@ const openTransferModal = (row: any) => {
   transferModal.visible = true;
 };
 
-// Sửa hàm handlePublish
 const handlePublish = async (id: number) => {
   try {
     await ElMessageBox.confirm("Mở tuyển sinh lớp này?", "Xác nhận", {
@@ -415,7 +522,6 @@ const handleDelete = async (id: number) => {
   }
 };
 
-// Sửa hàm handleCancel
 const handleCancel = async (id: number) => {
   try {
     const { value: reason } = await ElMessageBox.prompt(
@@ -433,23 +539,22 @@ const handleCancel = async (id: number) => {
   }
 };
 
-// Sửa hàm handleClose
 const handleClose = async (id: number) => {
   try {
     await ElMessageBox.confirm("Kết thúc khóa học này?", "Xác nhận", {
       confirmButtonText: "Kết thúc",
-      type: "warning", // Thêm type cho đẹp
+      type: "warning",
     });
     await ClassService.closeClass(id);
     ElMessage.success("Đã kết thúc khóa học");
     fetchData();
   } catch (e: any) {
-    // Chỉ bỏ qua nếu user bấm Cancel, còn lỗi API thì phải hiện
     if (e !== "cancel") {
       ElMessage.error(e.response?.data?.message || "Lỗi khi kết thúc lớp");
     }
   }
 };
+
 const handleConfirm = async (id: number) => {
   try {
     await ClassService.confirmClass(id);
@@ -519,46 +624,66 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.text-primary {
-  color: var(--color-primary);
+/* 1. KẾ THỪA FONT CHỮ TOÀN BỘ TỪ SYSTEM/PORTAL CỦA BẠN */
+.custom-inherit-font {
+  font-family: inherit !important;
 }
-.text-secondary {
-  color: var(--text-secondary);
+
+/* 2. CHỈNH SỬA LẠI CSS TABLE ĐỂ KHÔNG PHÁ VỠ CẤU TRÚC MẶC ĐỊNH */
+:deep(.custom-clean-table.el-table) {
+  --el-table-border-color: #f1f5f9;
+  --el-table-header-bg-color: #f8fafc;
+  --el-table-row-hover-bg-color: #f8fafc;
+  --el-table-bg-color: #ffffff;
 }
-.font-mono {
-  font-family: "Roboto Mono", monospace;
-  font-weight: 500;
+:deep(.custom-clean-table.el-table th.el-table__cell) {
+  color: #64748b;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  border-right: none !important;
+  background-color: #f8fafc !important;
 }
-.truncate {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+:deep(.custom-clean-table.el-table td.el-table__cell) {
+  border-right: none !important;
 }
+:deep(.custom-clean-table.el-table::before) {
+  display: none;
+}
+
+/* 3. INPUT VÀ SELECT BO GÓC NHẸ NHÀNG */
+:deep(.custom-radius .el-input__wrapper),
+:deep(.custom-radius .el-select__wrapper) {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #e2e8f0 inset;
+  background-color: #fff;
+}
+:deep(.custom-radius .el-input__wrapper.is-focus),
+:deep(.custom-radius .el-select__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px #4f46e5 inset;
+}
+
+/* 4. HIỆU ỨNG NHẤP NHÁY VÀ GLOW CHO NÚT CẢNH BÁO (Warning) */
 .animate-pulse {
   animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-.shadow-red-glow {
-  box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7);
-  animation: red-glow 1.5s infinite;
 }
 @keyframes pulse {
   0%,
   100% {
     opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7);
   }
   50% {
-    opacity: 0.7;
+    opacity: 0.8;
+    transform: scale(1.05);
+    box-shadow: 0 0 0 6px rgba(244, 63, 94, 0);
   }
 }
-@keyframes red-glow {
-  0% {
-    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7);
-  }
-  70% {
-    box-shadow: 0 0 0 10px rgba(220, 38, 38, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
-  }
+
+/* Xóa viền đen ở các el-button khi active (Lỗi mặc định của trình duyệt) */
+:deep(.el-button:focus) {
+  outline: none;
 }
 </style>
