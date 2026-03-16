@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, h } from 'vue';
 import { ElMessage, ElMessageBox, ElTag } from 'element-plus';
+import { useAuthStore } from '@/modules/auth/stores/auth.store'; // Nhớ trỏ đúng đường dẫn
+const authStore = useAuthStore();
 
 // Import Custom Components
 import BaseTable from '@/shared/components/base/BaseTable.vue';
@@ -65,20 +67,27 @@ const columns = [
         render: (_: any, row: any) => {
             if (row.status !== 'pending') return null;
 
-            return h('div', { class: 'flex justify-end gap-2' }, [
-                h(BaseButton, {
-                    size: 'sm',
-                    variant: 'outline',
-                    onClick: () => handleResend(row.id)
-                }, () => 'Gửi lại'),
+            const actionButtons = [];
 
-                h(BaseButton, {
-                    size: 'sm',
-                    variant: 'ghost', // Hoặc 'destructive' tùy component của bạn
-                    class: 'text-red-500 hover:bg-red-50', // Thêm class màu đỏ thủ công nếu variant ko hỗ trợ
-                    onClick: () => handleDelete(row.id)
-                }, () => 'Hủy')
-            ]);
+            // 🛠️ Check quyền USER_CREATE mới cho hiển thị nút "Gửi lại"
+            if (authStore.hasPermission('USER_CREATE')) {
+                actionButtons.push(
+                    h(BaseButton, {
+                        size: 'sm', variant: 'outline', onClick: () => handleResend(row.id)
+                    }, () => 'Gửi lại')
+                );
+            }
+
+            // 🛠️ Check quyền USER_DELETE mới cho hiển thị nút "Hủy"
+            if (authStore.hasPermission('USER_DELETE')) {
+                actionButtons.push(
+                    h(BaseButton, {
+                        size: 'sm', variant: 'ghost', class: 'text-red-500 hover:bg-red-50', onClick: () => handleDelete(row.id)
+                    }, () => 'Hủy')
+                );
+            }
+
+            return h('div', { class: 'flex justify-end gap-2' }, actionButtons);
         }
     }
 ];
@@ -143,7 +152,7 @@ onMounted(() => {
     <div class="p-6 space-y-6">
         <div class="flex justify-between items-center">
             <h2 class="text-xl font-bold text-[var(--text-primary)]">Quản lý Lời mời nhân sự</h2>
-            <BaseButton @click="showModal = true" class="!bg-blue-600 text-white">
+            <BaseButton v-permission="'USER_CREATE'" @click="showModal = true" class="!bg-blue-600 text-white">
                 + Mời nhân sự mới
             </BaseButton>
         </div>

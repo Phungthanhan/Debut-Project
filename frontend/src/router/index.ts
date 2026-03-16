@@ -232,7 +232,7 @@ router.beforeEach(async (to, from, next) => {
 
   const isAuthenticated = authStore.isAuthenticated;
   const userRoles = authStore.user?.roles || [];
-  const userPermissions = authStore.user?.permissions || [];
+  const userPermissions = authStore.user?.permissions || []; // [MỚI] Lấy danh sách quyền chi tiết
 
   // Logic Redirect
   if (to.meta.requiresAuth && !isAuthenticated) {

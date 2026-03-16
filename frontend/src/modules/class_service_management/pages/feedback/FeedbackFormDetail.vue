@@ -11,7 +11,9 @@ import DataTable from "@/shared/components/base/BaseTable.vue";
 import { useFeedbackFormStore } from "@/modules/class_service_management/stores/feedbackForm.store";
 import { storeToRefs } from "pinia";
 import type { FeedbackQuestion, FeedbackForm } from "../../services/feedback.service";
+import { useAuthStore } from "@/modules/auth/stores/auth.store";
 
+const authStore = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 const formId = Number(route.params.id);
@@ -89,14 +91,29 @@ const questionColumns = [
   },
   {
     key: 'actions', label: '', width: '100px', align: 'center', fixed: 'right',
-    render: (_: any, row: any) => h('div', { class: 'flex justify-center gap-2' }, [
-      h(ElTooltip, { content: 'Sửa', placement: 'top', effect: 'dark' }, {
-        default: () => h(ElButton, { size: 'small', circle: true, plain: true, type: 'primary', onClick: () => openEdit(row) }, { default: () => h(Edit, { size: 14 }) })
-      }),
-      h(ElTooltip, { content: 'Xóa', placement: 'top', effect: 'dark' }, {
-        default: () => h(ElButton, { size: 'small', circle: true, plain: true, type: 'danger', onClick: () => handleDeleteQuestion(row.id!) }, { default: () => h(Trash2, { size: 14 }) })
-      })
-    ])
+    render: (_: any, row: any) => {
+      const btns = [];
+      
+      // 🛠️ CHECK QUYỀN UPDATE ĐỂ HIỆN NÚT SỬA
+      if (authStore.hasPermission('FEEDBACK_FORM_UPDATE')) {
+        btns.push(
+          h(ElTooltip, { content: 'Sửa', placement: 'top', effect: 'dark' }, {
+            default: () => h(ElButton, { size: 'small', circle: true, plain: true, type: 'primary', onClick: () => openEdit(row) }, { default: () => h(Edit, { size: 14 }) })
+          })
+        );
+      }
+      
+      // 🛠️ CHECK QUYỀN DELETE ĐỂ HIỆN NÚT XÓA
+      if (authStore.hasPermission('FEEDBACK_FORM_DELETE')) {
+        btns.push(
+          h(ElTooltip, { content: 'Xóa', placement: 'top', effect: 'dark' }, {
+            default: () => h(ElButton, { size: 'small', circle: true, plain: true, type: 'danger', onClick: () => handleDeleteQuestion(row.id!) }, { default: () => h(Trash2, { size: 14 }) })
+          })
+        );
+      }
+
+      return h('div', { class: 'flex justify-center gap-2' }, btns);
+    }
   }
 ];
 </script>
@@ -142,11 +159,11 @@ const questionColumns = [
                   <span class="text-xs font-bold" :class="instructorQuestion ? 'text-indigo-600' : 'text-gray-400'">
                     {{ instructorQuestion ? 'Đang bật' : 'Đang tắt' }}
                   </span>
-                  <BaseSwitch :model-value="!!instructorQuestion" @update:model-value="handleToggleInstructor"
-                    size="sm" />
+                  <div v-permission="'FEEDBACK_FORM_UPDATE'">
+                    <BaseSwitch :model-value="!!instructorQuestion" @update:model-value="handleToggleInstructor" size="sm" />
+                  </div>
                 </div>
               </div>
-            </div>
           </div>
 
           <div class="lg:col-span-8 space-y-4">
@@ -156,7 +173,9 @@ const questionColumns = [
                 <span class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full">{{ customQuestions.length
                 }}</span>
               </h2>
-              <BaseButton variant="primary" @click="openAdd" class="!rounded-full !px-5 shadow-lg shadow-blue-500/20">
+              <BaseButton 
+                v-permission="'FEEDBACK_FORM_UPDATE'"
+                variant="primary" @click="openAdd" class="!rounded-full !px-5 shadow-lg shadow-blue-500/20">
                 <Plus class="w-4 h-4 mr-1" /> Thêm câu hỏi
               </BaseButton>
             </div>

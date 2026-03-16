@@ -13,7 +13,7 @@
           <el-option label="Theo Năm" value="year" />
         </el-select>
 
-        <el-date-picker
+       <el-date-picker
           v-model="dateRange"
           type="daterange"
           :shortcuts="dateShortcuts"
@@ -24,7 +24,7 @@
           :clearable="false"
           @change="loadData"
         />
-        <el-button type="success" icon="Download" @click="handleExport">Xuất CSV</el-button>
+        <el-button v-permission="'FINANCE_EXPORT'" type="success" icon="Download" @click="handleExport">Xuất CSV</el-button>
       </div>
     </div>
 
@@ -127,7 +127,8 @@ const handleExport = () => {
 const revenueChartOption = computed(() => {
   const data = store.dashboardData?.revenueByTime || [];
   return {
-    tooltip: { trigger: 'axis', formatter: (p: any) => `${p[0].name}<br/><b>${formatMoney(p[0].value)}</b>` },
+    tooltip: { trigger: 'axis', formatter: (p: any) => `${p[0].name}<br/>
+<b>${formatMoney(p[0].value)}</b>` },
     grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
     xAxis: { type: 'category', boundaryGap: false, data: data.map(d => d.timePeriod) },
     yAxis: { type: 'value', axisLabel: { formatter: (val: number) => (val / 1000000) + 'M' } },

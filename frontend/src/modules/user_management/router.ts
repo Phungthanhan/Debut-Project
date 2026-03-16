@@ -8,31 +8,29 @@ const adminRoutes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       title: "Quản lý lời mời nhân sự",
-      role: "ADMIN",
+      permissions: ["USER_VIEW"], 
     },
   },
   {
     path: "/admin/users",
     component: () => import("@/modules/user_management/pages/UserManagement.vue"),
-    meta: { requiresAuth: true, roles: ["SUPER_ADMIN", "OFFICE_ADMIN"] },
+    meta: { requiresAuth: true, permissions: ["USER_VIEW"] },
   },
   {
     path: "/admin/users/:id",
     component: () => import("@/modules/user_management/pages/UserDetail.vue"),
-    meta: { requiresAuth: true, roles: ["SUPER_ADMIN", "OFFICE_ADMIN"] },
+    meta: { requiresAuth: true, permissions: ["USER_VIEW"] },
   },
   {
     path: "/admin/roles",
     component: () => import("@/modules/user_management/pages/RoleManagement.vue"),
-    // ...
+    meta: { requiresAuth: true, permissions: ["ROLE_VIEW"] },
   },
   {
-  path: '/admin/manage-admins',
-  component: () => import('@/modules/user_management/pages/CreateAdmin.vue'),
-  meta: { requiresAuth: true, roles: ['SUPER_ADMIN'] } 
-}
-  // Sau này có thêm các trang admin khác thì thêm vào đây
-  // { path: 'admin/users', ... }
+    path: '/admin/manage-admins', 
+    component: () => import('@/modules/user_management/pages/CreateAdmin.vue'),
+    meta: { requiresAuth: true, permissions: ['ADMIN_MANAGE'] } 
+  }
 ];
 
 export default adminRoutes;

@@ -100,7 +100,7 @@ onMounted(fetchData);
               </div>
             </td>
             <td class="px-6 py-4 text-right">
-              <button 
+              <button v-permission="'REFERRAL_UPDATE_STATUS'"
                 @click="handleToggleStatus(item)"
                 class="text-xs font-bold px-3 py-1.5 rounded border transition"
                 :class="item.isActive ? 'text-red-600 border-red-200 hover:bg-red-50' : 'text-green-600 border-green-200 hover:bg-green-50'"

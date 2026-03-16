@@ -74,12 +74,14 @@ public class WorkshopController {
                 .build();
     }
     @PostMapping("/{id}/operator/accept")
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<Void> acceptOperatorRole(@PathVariable Long id) {
         service.handleOperatorDecision(id, true);
         return ApiResponse.<Void>builder().message("Bạn đã CHẤP NHẬN hỗ trợ Workshop này.").build();
     }
 
     @PostMapping("/{id}/operator/decline")
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<Void> declineOperatorRole(@PathVariable Long id) {
         service.handleOperatorDecision(id, false);
         return ApiResponse.<Void>builder().message("Bạn đã TỪ CHỐI hỗ trợ Workshop.").build();

@@ -125,7 +125,7 @@ export const useAuthStore = defineStore("auth", {
       try {
         const [resProfile, resPerm] = await Promise.all([
           request.get<any, ApiResponse<UserProfile>>("/users/me"),
-          request.get<any, ApiResponse<string[]>>("/users/user/permissions"),
+          request.get<any, ApiResponse<string[]>>("/auth/me/permissions"), 
         ]);
 
         if (resProfile.code === 1000 && resProfile.result) {

@@ -8,11 +8,14 @@ import {
     Upload, 
     InfoFilled, 
     Refresh,
-    EditPen // [NEW] Icon sửa
+    EditPen 
 } from '@element-plus/icons-vue';
 import * as XLSX from 'xlsx';
 import { useDiscStore } from '../../stores/disc.store';
 import DiscService, { type DiscScoringRule } from '../../services/disc.service';
+
+// 🛠️ THÊM IMPORT AUTH STORE
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 
 // --- ĐỊNH NGHĨA KIỂU DỮ LIỆU ---
 interface FactorData {
@@ -23,15 +26,15 @@ interface FactorData {
 }
 
 const discStore = useDiscStore();
+const authStore = useAuthStore(); // Khởi tạo authStore
+
 const rules = ref<DiscScoringRule[]>([]);
 const loading = ref(false);
 const creating = ref(false);
 const showCreateDialog = ref(false);
 const activeTab = ref('graph1_most');
 
-// Biến theo dõi trạng thái Sửa
 const editingId = ref<number | null>(null);
-
 const templateId = computed(() => discStore.currentTemplate?.id);
 
 // --- CẤU HÌNH SỐ CÂU HỎI (DYNAMIC) ---
@@ -46,17 +49,14 @@ const maxQuestions = computed(() => newRuleForm.value.questionCount || 28);
 const sizeNormal = computed(() => maxQuestions.value + 1); 
 const sizeDiff = computed(() => (maxQuestions.value * 2) + 1); 
 
-// Hàm tạo mảng rỗng
 const createArray = (size: number) => Array(size).fill(0);
 
-// State dữ liệu
 const scoringData = reactive({
     graph1_most: { D: [], I: [], S: [], C: [] } as FactorData,
     graph2_least: { D: [], I: [], S: [], C: [] } as FactorData,
     graph3_diff: { D: [], I: [], S: [], C: [] } as FactorData
 });
 
-// Hàm khởi tạo lại dữ liệu
 const initScoringData = () => {
     const sNorm = sizeNormal.value;
     const sDiff = sizeDiff.value;
@@ -66,8 +66,7 @@ const initScoringData = () => {
     scoringData.graph3_diff = { D: createArray(sDiff), I: createArray(sDiff), S: createArray(sDiff), C: createArray(sDiff) };
 };
 
-// Watch số câu hỏi để reset bảng, TRỪ KHI đang ở chế độ Edit
-watch(() => newRuleForm.value.questionCount, (newVal, oldVal) => {
+watch(() => newRuleForm.value.questionCount, (newVal) => {
     if (!editingId.value) {
         initScoringData();
     }
@@ -87,7 +86,6 @@ const fetchRules = async () => {
 watch(templateId, (newId) => { if (newId) fetchRules(); }, { immediate: true });
 
 // --- EXCEL LOGIC ---
-
 const downloadTemplate = () => {
     const rows = [];
     const Q = maxQuestions.value;
@@ -128,13 +126,9 @@ const handleFileUpload = (file: File) => {
         try {
             const data = new Uint8Array(e.target?.result as ArrayBuffer);
             const workbook = XLSX.read(data, { type: 'array' });
-            
             const sheetName = workbook.SheetNames[0];
             if (!sheetName) return ElMessage.error("File lỗi: Không tìm thấy Sheet nào.");
-
             const sheet = workbook.Sheets[sheetName];
-            if (!sheet) return ElMessage.error("File lỗi: Không đọc được dữ liệu Sheet.");
-
             const jsonData: any[] = XLSX.utils.sheet_to_json(sheet);
 
             if (jsonData.length < sizeNormal.value) {
@@ -142,78 +136,53 @@ const handleFileUpload = (file: File) => {
                 return;
             }
 
-            // Nếu đang edit hay create thì cũng reset data trước khi map
-            if (!editingId.value) {
-                 initScoringData();
-            }
+            if (!editingId.value) initScoringData();
 
             for (let i = 0; i < sizeDiff.value; i++) {
                 const row = jsonData[i];
                 if (!row) continue;
-
                 if (i < sizeNormal.value) {
                     scoringData.graph1_most.D[i] = row["Most_D"] || 0;
                     scoringData.graph1_most.I[i] = row["Most_I"] || 0;
                     scoringData.graph1_most.S[i] = row["Most_S"] || 0;
                     scoringData.graph1_most.C[i] = row["Most_C"] || 0;
-
                     scoringData.graph2_least.D[i] = row["Least_D"] || 0;
                     scoringData.graph2_least.I[i] = row["Least_I"] || 0;
                     scoringData.graph2_least.S[i] = row["Least_S"] || 0;
                     scoringData.graph2_least.C[i] = row["Least_C"] || 0;
                 }
-
                 scoringData.graph3_diff.D[i] = row["Diff_D"] || 0;
                 scoringData.graph3_diff.I[i] = row["Diff_I"] || 0;
                 scoringData.graph3_diff.S[i] = row["Diff_S"] || 0;
                 scoringData.graph3_diff.C[i] = row["Diff_C"] || 0;
             }
             ElMessage.success("Import thành công!");
-        } catch (err) {
-            console.error(err);
-            ElMessage.error("Lỗi đọc file Excel.");
-        }
+        } catch (err) { ElMessage.error("Lỗi đọc file Excel."); }
     };
     reader.readAsArrayBuffer(file);
     return false; 
 };
 
-// --- [NEW] EDIT LOGIC ---
 const handleEdit = (row: DiscScoringRule) => {
     editingId.value = row.id;
     newRuleForm.value.name = row.name;
     newRuleForm.value.description = row.description || '';
-    
-    // [FIX LỖI] Xử lý trường hợp ruleConfig bị null trong DB
-    // Nếu row.ruleConfig null thì gán bằng object rỗng {} để không bị crash
     const rawConfig = (row as any).ruleConfig || (row as any).config || (row as any).rule_config || {};
-    
-    // Kiểm tra nếu config rỗng thì báo warning nhẹ
-    if (Object.keys(rawConfig).length === 0) {
-        console.warn("Cảnh báo: Không tìm thấy dữ liệu cấu hình (ruleConfig) trong bản ghi này.");
-    }
-
-    // Lấy số câu hỏi, nếu không có trong config thì mặc định 28
     const qCount = rawConfig.meta_questions || 28;
     newRuleForm.value.questionCount = qCount;
 
-    // Đợi Vue cập nhật xong state mới fill dữ liệu
     setTimeout(() => {
-        // [FIX LỖI] Kiểm tra kỹ norms trước khi copy
         if (rawConfig.norms) {
-            // Deep copy an toàn
             scoringData.graph1_most = JSON.parse(JSON.stringify(rawConfig.norms.graph1_most || {}));
             scoringData.graph2_least = JSON.parse(JSON.stringify(rawConfig.norms.graph2_least || {}));
             scoringData.graph3_diff = JSON.parse(JSON.stringify(rawConfig.norms.graph3_diff || {}));
         } else {
-            // Nếu data cũ bị lỗi không có norms, ta reset về mặc định để người dùng nhập mới
             initScoringData();
         }
         showCreateDialog.value = true;
     }, 50);
 };
 
-// --- [UPDATE] SAVE LOGIC (CREATE OR UPDATE) ---
 const handleSave = async () => {
     if (!newRuleForm.value.name.trim()) return ElMessage.warning('Vui lòng nhập tên cấu hình');
     if (!templateId.value) return;
@@ -237,11 +206,9 @@ const handleSave = async () => {
 
         let res;
         if (editingId.value) {
-            // Update
             res = await DiscService.updateScoringRule(templateId.value, editingId.value, payload);
             ElMessage.success('Cập nhật thành công');
         } else {
-            // Create
             res = await DiscService.createScoringRule(templateId.value, payload);
             ElMessage.success('Tạo mới thành công');
         }
@@ -253,9 +220,7 @@ const handleSave = async () => {
         }
     } catch (e: any) { 
         ElMessage.error(e.response?.data?.message || 'Lỗi khi lưu cấu hình'); 
-    } finally { 
-        creating.value = false; 
-    }
+    } finally { creating.value = false; }
 };
 
 const handleCloseDialog = () => {
@@ -296,7 +261,7 @@ const getRuleLabel = (type: string) => {
                 <h3 class="text-lg font-bold text-gray-800">Quản lý thang điểm (Flexible)</h3>
                 <p class="text-sm text-gray-500">Cấu hình quy đổi điểm thô sang điểm biểu đồ</p>
             </div>
-            <el-button type="primary" :icon="Plus" @click="showCreateDialog = true; editingId = null">
+            <el-button v-permission="'DISC_TEMPLATE_UPDATE'" type="primary" :icon="Plus" @click="showCreateDialog = true; editingId = null">
                 Tạo cấu hình mới
             </el-button>
         </div>
@@ -314,15 +279,15 @@ const getRuleLabel = (type: string) => {
              <el-table-column label="Thao tác" width="180" :align="'center'">
                 <template #default="{ row }">
                     <div class="flex justify-center gap-2">
-                        <el-button type="warning" link size="small" :icon="EditPen" @click="handleEdit(row)">
+                        <el-button v-if="authStore.hasPermission('DISC_TEMPLATE_UPDATE')" type="warning" link size="small" :icon="EditPen" @click="handleEdit(row)">
                             Sửa
                         </el-button>
 
-                        <el-button v-if="!row.isActive" type="primary" link size="small" :icon="Check" 
+                        <el-button v-if="!row.isActive && authStore.hasPermission('DISC_TEMPLATE_UPDATE')" type="primary" link size="small" :icon="Check" 
                             @click="handleActivate(row)">
                             Áp dụng
                         </el-button>
-                        <span v-else class="text-xs text-green-600 font-bold flex items-center pt-1">
+                        <span v-else-if=\"row.isActive\" class="text-xs text-green-600 font-bold flex items-center pt-1">
                             <el-icon><Check /></el-icon> Active
                         </span>
                     </div>
@@ -357,7 +322,7 @@ const getRuleLabel = (type: string) => {
                 </div>
                 <div class="flex gap-2">
                     <el-button size="small" :icon="Download" @click="downloadTemplate">Tải mẫu Excel</el-button>
-                    <el-upload action="#" :show-file-list="false" accept=".xlsx, .xls" :before-upload="handleFileUpload">
+                    <el-upload v-if="authStore.hasPermission('DISC_TEMPLATE_UPDATE')" action="#" :show-file-list="false" accept=".xlsx, .xls" :before-upload="handleFileUpload">
                         <el-button size="small" type="success" :icon="Upload">Upload Excel</el-button>
                     </el-upload>
                 </div>
@@ -460,10 +425,11 @@ const getRuleLabel = (type: string) => {
 
             <template #footer>
                 <div class="flex justify-between items-center w-full">
-                     <el-button type="info" link :icon="Refresh" @click="initScoringData">Reset Data</el-button>
+                     <el-button v-if="authStore.hasPermission('DISC_TEMPLATE_UPDATE')" type="info" link :icon="Refresh" @click="initScoringData">Reset Data</el-button>
+                     <div v-else></div>
                      <div class="flex gap-3">
                         <el-button @click="showCreateDialog = false">Hủy</el-button>
-                        <el-button type="primary" :loading="creating" @click="handleSave">
+                        <el-button v-permission="'DISC_TEMPLATE_UPDATE'" type="primary" :loading="creating" @click="handleSave">
                             <el-icon class="mr-1"><Check /></el-icon> 
                             {{ editingId ? 'Cập nhật' : 'Lưu mới' }}
                         </el-button>
@@ -473,7 +439,7 @@ const getRuleLabel = (type: string) => {
         </el-dialog>
     </div>
 </template>
-
+ 
 <style scoped>
 :deep(table .el-input-number .el-input__inner) { text-align: center; border: none; background: transparent; box-shadow: none; font-size: 13px; height: 36px; font-weight: 500; color: #374151; }
 :deep(table .el-input__wrapper) { box-shadow: none !important; padding: 0; background-color: transparent; border-radius: 0; }

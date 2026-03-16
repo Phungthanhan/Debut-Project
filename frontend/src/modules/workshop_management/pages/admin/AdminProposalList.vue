@@ -10,7 +10,9 @@ import {
 import DataTable from '@/shared/components/base/BaseTable.vue';
 import { useWorkshopStore, type WorkshopProposal } from '@/modules/workshop_management/stores/workshop.store';
 import { storeToRefs } from 'pinia';
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 
+const authStore = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 const store = useWorkshopStore();
@@ -172,10 +174,12 @@ const columns = [
             }, { default: () => [h(Eye, { size: 14, class: 'mr-1' }), 'Xem'] }));
 
             if (row.status?.toLowerCase() === 'approved' && row.approvedClassId) {
-                buttons.push(h(ElButton, {
-                    type: 'warning', plain: true, size: 'small', class: 'ml-2',
-                    onClick: () => goToSetup(row.approvedClassId)
-                }, { default: () => [h(Settings, { size: 14, class: 'mr-1' }), 'Cấu hình'] }));
+                if (authStore.hasPermission('WORKSHOP_MANAGE')) {
+                    buttons.push(h(ElButton, {
+                        type: 'warning', plain: true, size: 'small', class: 'ml-2',
+                        onClick: () => goToSetup(row.approvedClassId)
+                    }, { default: () => [h(Settings, { size: 14, class: 'mr-1' }), 'Cấu hình'] }));
+                }
             }
             return h('div', { class: 'flex items-center justify-center' }, buttons);
         }
@@ -328,10 +332,10 @@ onActivated(() => { fetchData(); });
             <template #footer>
                 <div class="flex justify-end gap-3 pt-4 border-t"
                     v-if="selectedProposal?.status?.toLowerCase() === 'pending'">
-                    <el-button type="danger" :icon="XCircle" @click="handleReject" :loading="processing">
+                    <el-button v-permission="'WORKSHOP_MANAGE'" type="danger" :icon="XCircle" @click="handleReject" :loading="processing">
                         Từ Chối
                     </el-button>
-                    <el-button type="success" :icon="CheckCircle" @click="handleApprove" :loading="processing">
+                    <el-button v-permission="'WORKSHOP_MANAGE'" type="success" :icon="CheckCircle" @click="handleApprove" :loading="processing">
                         Phê Duyệt
                     </el-button>
                 </div>

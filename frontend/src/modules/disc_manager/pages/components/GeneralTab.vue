@@ -214,7 +214,7 @@ const handleSave = async (formEl: FormInstance | undefined) => {
       </el-form-item>
 
       <div class="flex justify-end mt-4">
-        <el-button type="primary" :loading="loading" @click="handleSave(formRef)" class="hover-lift">
+        <el-button v-permission="props.isCreate ? 'DISC_TEMPLATE_CREATE' : 'DISC_TEMPLATE_UPDATE'" type="primary" :loading="loading" @click="handleSave(formRef)" class="hover-lift">
           {{ isCreate ? 'Tạo bài Test' : 'Lưu thay đổi' }}
         </el-button>
       </div>

@@ -3,10 +3,13 @@ package org.example.goalinproject.auth.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.auth.dto.request.*;
+import org.example.goalinproject.auth.security.SecurityUtils;
 import org.example.goalinproject.auth.service.AuthenticationService;
+import org.example.goalinproject.auth.service.PermissionService;
 import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.auth.dto.response.LoginResponse;
+import org.example.goalinproject.repository.UserRepository;
 import org.example.goalinproject.user.dto.response.UserResponse;
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.user.dto.request.RegisterInstructorRequest;
@@ -26,6 +29,9 @@ import java.util.Map;
 public class AuthenticationController {
     private final UserService userService;
     private final AuthenticationService authenticationService;
+    private final PermissionService permissionService;
+    private final UserRepository userRepository;
+
     @PostMapping("/social-login")
     public ApiResponse<LoginResponse> socialLogin(@RequestBody SocialLoginRequest request) {
         return ApiResponse.<LoginResponse>builder()
@@ -117,9 +123,13 @@ public class AuthenticationController {
     @GetMapping("/me/permissions")
     @PreAuthorize("isAuthenticated()")
     public ApiResponse<List<String>> getMyPermissions() {
+        // Lấy User từ Security Context (hoặc dùng annotaion @CurrentUser User user nếu bạn đã setup)
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        User user = userRepository.findByEmail(email).orElseThrow();
+
         return ApiResponse.<List<String>>builder()
                 .code(1000)
-                .result(userService.getMyPermissions())
+                .result(permissionService.getUserPermissions(user.getId()))
                 .build();
     }
 

@@ -7,7 +7,9 @@ import WorkshopRequestModal from '@/modules/workshop_management/pages/instructor
 import WorkshopContentModal from '@/modules/workshop_management/pages/instructor/WorkshopContentModal.vue';
 import { useWorkshopStore, type WorkshopProposal } from '@/modules/workshop_management/stores/workshop.store';
 import { storeToRefs } from 'pinia';
+import { useAuthStore } from '@/modules/auth/stores/auth.store'; // Import store
 
+const authStore = useAuthStore(); // Khởi tạo store
 const store = useWorkshopStore();
 const { myProposals: proposals, loading } = storeToRefs(store);
 
@@ -68,14 +70,16 @@ const columns = [
         key: 'actions', label: 'Thao tác', width: '150px', align: 'center', fixed: 'right',
         render: (_: any, row: any) => {
             const status = row.status ? row.status.toLowerCase() : '';
+            // 🛠️ Lấy quyền CREATE từ Store
+            const canCreate = authStore.hasPermission('WORKSHOP_CREATE'); 
 
-            if (status === 'draft') {
+            if (status === 'draft' && canCreate) { // 🛠️ Check quyền
                 return h(ElButton, {
                     type: 'primary', plain: true, size: 'small',
                     onClick: () => openEditModal(row)
                 }, { default: () => [h(Edit, { size: 14, class: 'mr-1' }), 'Sửa'] });
             }
-            if (status === 'rejected') {
+            if (status === 'rejected' && canCreate) { // 🛠️ Check quyền
                 const btn = h(ElButton, {
                     type: 'danger', plain: true, size: 'small',
                     onClick: () => openEditModal(row)
@@ -85,7 +89,7 @@ const columns = [
                 }
                 return btn;
             }
-            if (status === 'approved') {
+            if (status === 'approved' && canCreate) { // 🛠️ Check quyền
                 return h(ElButton, {
                     type: 'success', plain: true, size: 'small',
                     onClick: () => {
@@ -94,6 +98,7 @@ const columns = [
                     }
                 }, { default: () => [h(Edit, { size: 14, class: 'mr-1' }), 'Cập nhật & Lịch'] });
             }
+            // Nút XEM thì ai cũng thấy được (miễn là vào được trang này)
             return h(ElButton, {
                 type: 'info', plain: true, size: 'small',
                 onClick: () => openEditModal(row)
@@ -115,7 +120,7 @@ onMounted(fetchData);
                 </h1>
                 <p class="text-gray-500 text-sm mt-1">Quản lý các đề xuất Workshop của bạn.</p>
             </div>
-            <ElButton type="primary" size="large" @click="openCreateModal" class="!font-bold shadow-md shadow-blue-200">
+            <ElButton v-permission="'WORKSHOP_CREATE'" type="primary" size="large" @click="openCreateModal" class="!font-bold shadow-md shadow-blue-200">
                 <Plus class="w-5 h-5 mr-1" /> Đề Xuất Mới
             </ElButton>
         </div>

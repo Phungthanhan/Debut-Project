@@ -41,13 +41,63 @@ watch(() => props.modelValue, (val) => {
 
 const generatePackageCode = () => `PKG_${Date.now().toString().slice(-6)}`;
 
+const normalizeText = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
+
 const validateForm = () => {
   let isValid = true;
   Object.keys(errors).forEach(key => (errors as any)[key] = "");
-  if (fileList.value.length === 0) { ElMessage.error("Vui lòng tải lên ít nhất 1 hình ảnh!"); isValid = false; }
-  if (isEdit.value && !form.code?.trim()) { errors.code = "Mã gói bắt buộc"; isValid = false; }
-  if (!form.name?.trim()) { errors.name = "Tên gói bắt buộc"; isValid = false; }
-  if (Number(form.defaultPrice) < 0) { errors.defaultPrice = "Giá không âm"; isValid = false; }
+
+  // 1. Kiểm tra Hình ảnh
+  if (fileList.value.length === 0) { 
+    ElMessage.error("Vui lòng tải lên ít nhất 1 hình ảnh!"); 
+    isValid = false; 
+  }
+
+  // 2. Kiểm tra Mã gói (Chỉ validate khi Edit)
+  if (isEdit.value && !form.code?.trim()) { 
+    errors.code = "Mã gói không được để trống"; 
+    isValid = false; 
+  }
+
+  // 3. Kiểm tra Tên gói (Không rỗng và Không trùng lặp)
+  if (!form.name?.trim()) { 
+    errors.name = "Tên gói không được để trống"; 
+    isValid = false; 
+  } else {
+    // Check trùng tên với các gói đang hiển thị trên bảng (Ngoại trừ chính nó đang Edit)
+    const normalizedNewName = normalizeText(form.name);
+    const isDuplicateName = store.services.some(pkg => 
+      normalizeText(pkg.name) === normalizedNewName && pkg.id !== form.id
+    );
+    if (isDuplicateName) {
+      errors.name = "Tên gói dịch vụ này đã tồn tại!";
+      isValid = false;
+    }
+  }
+
+  // 4. Kiểm tra Giá tiền
+  if (form.defaultPrice === '' || form.defaultPrice === null || Number(form.defaultPrice) < 0) { 
+    errors.defaultPrice = "Học phí phải là số dương"; 
+    isValid = false; 
+  }
+
+  // 5. Kiểm tra logic Sĩ số (Min - Max)
+  const minCount = Number(form.minStudentCount) || 0;
+  const targetCount = Number(form.targetStudentCount) || 0;
+
+  if (minCount < 0) {
+    errors.minStudentCount = "Không được là số âm";
+    isValid = false;
+  }
+  if (targetCount < 0) {
+    errors.targetStudentCount = "Không được là số âm";
+    isValid = false;
+  }
+  if (targetCount < minCount) {
+    errors.targetStudentCount = "Mục tiêu (Max) phải lớn hơn hoặc bằng Tối thiểu (Min)";
+    isValid = false;
+  }
+
   return isValid;
 };
 
@@ -192,12 +242,14 @@ const submitForm = async () => {
               <span class="text-[10px] text-gray-400">Hiển thị trên trang chủ</span>
             </div>
           </div>
-          <div class="h-8 w-[1px] bg-gray-200"></div>
-          <div class="flex items-center gap-3 cursor-pointer group" @click="form.isActive = !form.isActive">
+          <div class="p-4 bg-gray-50 rounded-lg border border-gray-100 flex items-center justify-between">
+          <div class="flex items-center gap-2 text-gray-700 font-medium">
+            <el-icon class="text-indigo-500"><Info /></el-icon> Trạng thái hiển thị
+          </div>
+          <div v-permission="'SERVICE_PACKAGE_ACTIVATE'" class="flex items-center gap-3 cursor-pointer group" @click="form.isActive = !form.isActive">
             <BaseSwitch :modelValue="form.isActive ?? false" size="sm" />
             <div class="flex flex-col">
-              <span class="text-sm font-bold text-gray-800 group-hover:text-green-600 transition-colors">Đang hoạt
-                động</span>
+              <span class="text-sm font-bold text-gray-800 group-hover:text-green-600 transition-colors">Đang hoạt động</span>
               <span class="text-[10px] text-gray-400">Cho phép đăng ký</span>
             </div>
           </div>
@@ -207,9 +259,22 @@ const submitForm = async () => {
       <template #footer>
         <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
           <BaseButton variant="outline" @click="emit('update:modelValue', false)" class="!px-6">Hủy bỏ</BaseButton>
-          <BaseButton variant="default" @click="submitForm" :disabled="loading"
-            class="!bg-indigo-600 hover:!bg-indigo-700 shadow-lg shadow-indigo-200 !px-6">{{ isEdit ? 'Lưu cập nhật' :
-            'Tạo gói mới' }}</BaseButton>
+          
+          <BaseButton 
+            v-if="!isEdit"
+            v-permission="'SERVICE_PACKAGE_CREATE'" 
+            variant="default" @click="submitForm" :disabled="loading"
+            class="!bg-indigo-600 hover:!bg-indigo-700 shadow-lg shadow-indigo-200 !px-6">
+            Tạo gói mới
+          </BaseButton>
+
+          <BaseButton 
+            v-if="isEdit"
+            v-permission="'SERVICE_PACKAGE_UPDATE'" 
+            variant="default" @click="submitForm" :disabled="loading"
+            class="!bg-indigo-600 hover:!bg-indigo-700 shadow-lg shadow-indigo-200 !px-6">
+            Lưu cập nhật
+          </BaseButton>
         </div>
       </template>
     </ElDialog>

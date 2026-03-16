@@ -8,7 +8,9 @@ import DataTable from '@/shared/components/base/BaseTable.vue';
 // Import Store
 import { useAdminStore } from '@/modules/user_management/stores/admin.store';
 import { storeToRefs } from 'pinia';
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 
+const authStore = useAuthStore();
 const router = useRouter();
 const adminStore = useAdminStore();
 const { users, isLoading, roles } = storeToRefs(adminStore);
@@ -51,10 +53,20 @@ const columns = [
                 return code === 'SUPER_ADMIN' || code === 'OFFICE_ADMIN';
             });
 
-            return h('div', { class: 'flex justify-end gap-2' }, [
-                !isSystemAdmin ? h(BaseButton, { size: 'sm', variant: 'outline', onClick: () => openAssignRole(row) }, () => 'Phân quyền') : null,
+            const actionButtons = [];
+
+            // 🛠️ Nút Phân Quyền yêu cầu có USER_UPDATE
+            if (!isSystemAdmin && authStore.hasPermission('USER_UPDATE')) {
+                actionButtons.push(
+                    h(BaseButton, { size: 'sm', variant: 'outline', onClick: () => openAssignRole(row) }, () => 'Phân quyền')
+                );
+            }
+
+            actionButtons.push(
                 h(BaseButton, { size: 'sm', variant: 'ghost', onClick: () => router.push(`/admin/users/${row.userId || row.id}`) }, () => 'Chi tiết')
-            ])
+            );
+
+            return h('div', { class: 'flex justify-end gap-2' }, actionButtons);
         }
     }
 ];

@@ -115,8 +115,6 @@ const handleApprove = async (row: DiscTemplate, isApproved: boolean) => {
 };
 
 const handleClone = (row: DiscTemplate) => {
-  // ... (Giữ nguyên logic Clone xịn xò của bạn ở đây) ...
-  // Để ngắn gọn tôi không paste lại đoạn clone trùng mã ở trên, bạn cứ giữ nguyên nhé.
    ElMessageBox.confirm(`Nhân bản "${row.title}"?`, 'Xác nhận', { type: 'warning' })
     .then(async () => {
         await DiscService.cloneTemplate(row.id);
@@ -126,7 +124,6 @@ const handleClone = (row: DiscTemplate) => {
 };
 
 const handleDelete = async (row: DiscTemplate) => {
-    // ... (Giữ nguyên logic Delete) ...
     await ElMessageBox.confirm('Chắc chắn xóa (ẩn)?', 'Warning', { type: 'warning' });
     await DiscService.updateStatus(row.id, DiscStatus.DEPRECATED);
     ElMessage.success('Đã xóa');
@@ -148,7 +145,6 @@ const getStatusTag = (status: DiscStatus) => {
 };
 
 const getAccessLevelStyle = (level: DiscAccessLevel) => {
-  // ... (Giữ nguyên style đẹp của bạn) ...
   switch (level) {
     case DiscAccessLevel.OPEN: return { color: '#10b981', borderColor: '#10b981', bg: '#ecfdf5' };
     case DiscAccessLevel.INTERNAL: return { color: '#3b82f6', borderColor: '#3b82f6', bg: '#eff6ff' };
@@ -160,10 +156,6 @@ const getAccessLevelStyle = (level: DiscAccessLevel) => {
 onMounted(async () => {
   // 1. Kiểm tra nếu mất user do F5 thì lấy lại
   if (!authStore.user) {
-     // console.log("Mất user do F5, đang lấy lại...");
-     
-     // ⚠️ QUAN TRỌNG: Hãy thay 'getMyInfo()' bằng tên hàm đúng trong auth.store.ts của bạn
-     // Ví dụ: await authStore.getProfile(); hoặc await authStore.init();
      try {
          await authStore.fetchUserProfile(); 
      } catch (e) {
@@ -185,7 +177,7 @@ onMounted(async () => {
           <h1 class="text-2xl font-bold text-gray-800">Quản lý Đề thi DISC</h1>
           <p class="text-gray-500 text-sm">Phân quyền, phê duyệt và xuất bản đề thi.</p>
         </div>
-        <el-button type="primary" size="large" @click="goToCreate">
+        <el-button v-permission="'DISC_TEMPLATE_CREATE'" type="primary" size="large" @click="goToCreate">
           <el-icon class="mr-2"><Plus /></el-icon> Tạo đề mới
         </el-button>
       </div>
@@ -257,7 +249,7 @@ onMounted(async () => {
                     </el-button>
                 </el-tooltip>
 
-                <div v-if="isOfficeAdmin && row.status === DiscStatus.PENDING_REVIEW" class="flex bg-orange-50 px-2 py-1 rounded border border-orange-200">
+                <div v-if="isOfficeAdmin && row.status === DiscStatus.PENDING_REVIEW" v-permission="'DISC_TEMPLATE_PUBLISH'" class="flex bg-orange-50 px-2 py-1 rounded border border-orange-200">
                     <el-tooltip content="Duyệt & Xuất bản">
                         <el-button type="success" size="small" circle @click="handleApprove(row, true)">
                              <el-icon><Check /></el-icon>
@@ -273,7 +265,7 @@ onMounted(async () => {
                 <template v-else>
                     <el-tooltip content="Chỉnh sửa">
                       <el-button 
-                        v-if="(row.createdBy === currentUserId && row.status !== DiscStatus.PUBLISHED) || !isOfficeAdmin"
+                        v-if="authStore.hasPermission('DISC_TEMPLATE_UPDATE') && ((row.createdBy === currentUserId && row.status !== DiscStatus.PUBLISHED) || !isOfficeAdmin)"
                         type="primary" link 
                         @click="goToEdit(row.id)"
                       >
@@ -281,7 +273,7 @@ onMounted(async () => {
                       </el-button>
                     </el-tooltip>
 
-                    <el-button type="warning" link @click="handleClone(row)">
+                    <el-button v-if="authStore.hasPermission('DISC_TEMPLATE_CLONE')" type="warning" link @click="handleClone(row)">
                         <el-icon size="18"><CopyDocument /></el-icon>
                     </el-button>
 
@@ -290,7 +282,7 @@ onMounted(async () => {
                         <template #dropdown>
                             <el-dropdown-menu>
                                 <el-dropdown-item :icon="View">Xem trước</el-dropdown-item>
-                                <el-dropdown-item :icon="Delete" class="!text-red-500" @click="handleDelete(row)">Xóa</el-dropdown-item>
+                                <el-dropdown-item v-if="authStore.hasPermission('DISC_TEMPLATE_DELETE')" :icon="Delete" class="!text-red-500" @click="handleDelete(row)">Xóa</el-dropdown-item>
                             </el-dropdown-menu>
                         </template>
                     </el-dropdown>

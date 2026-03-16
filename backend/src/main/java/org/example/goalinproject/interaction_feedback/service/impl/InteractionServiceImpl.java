@@ -158,7 +158,7 @@ public class InteractionServiceImpl implements InteractionService {
 
     // =================================================================
     // 3. XEM LẠI ĐÁNH GIÁ (Convert ngược từ Text sang Rating)
-    // =================================================================
+    // ======================================   ===========================
     @Override
     public FeedbackDetailResponse getSavedRating(Long classId) {
         // 1. Lấy thông tin User hiện tại đang đăng nhập

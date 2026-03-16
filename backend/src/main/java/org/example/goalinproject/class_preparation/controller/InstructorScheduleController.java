@@ -10,6 +10,7 @@ import org.example.goalinproject.entity.User;
 import org.example.goalinproject.repository.InstructorProfileRepository;
 import org.example.goalinproject.teaching_management.service.InstructorService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -22,9 +23,9 @@ import java.util.List;
 public class InstructorScheduleController {
 
     private final ClassPreparationService classPreparationService;
-    private final InstructorProfileRepository instructorProfileRepository;
 
     @GetMapping("/schedule")
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<List<TeachingSlotResponse>> getMySchedule(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -32,7 +33,7 @@ public class InstructorScheduleController {
 
         // Logic mặc định: Nếu không truyền gì cả -> Lấy lịch HÔM NAY
         if (from == null) from = LocalDate.now();
-        if (to == null) to = from; // Nếu chỉ truyền from -> Lấy 1 ngày từ from
+        if (to == null) to = from;
 
         // 2. Gọi Service với khoảng thời gian
         return ApiResponse.<List<TeachingSlotResponse>>builder()

@@ -12,6 +12,7 @@ import org.example.goalinproject.promotion.service.PromotionService;
 import org.example.goalinproject.repository.ClassRepository;
 import org.example.goalinproject.repository.ServiceRepository;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -27,6 +28,7 @@ public class PromotionController {
 
     // --- 1. VALIDATE VOUCHER ---
     @GetMapping("/validate-voucher")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> validateVoucher(
             @RequestParam String code,
             @RequestParam Long classId,
@@ -64,6 +66,7 @@ public class PromotionController {
 
     // --- 2. VALIDATE REFERRAL ---
     @GetMapping("/validate-referral")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> validateReferral(
             @RequestParam String code,
             @CurrentUser User currentUser
@@ -85,6 +88,7 @@ public class PromotionController {
 
     // --- 3. LẤY LIST VOUCHER KHẢ DỤNG ---
     @GetMapping("/available-vouchers")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> getAvailableVouchers(@RequestParam(defaultValue = "0") BigDecimal orderAmount) {
         return ResponseEntity.ok(ApiResponse.builder()
                 .code(1000)
@@ -94,6 +98,7 @@ public class PromotionController {
 
     // --- 4. LẤY DANH SÁCH VOUCHER CỦA TÔI ---
     @GetMapping("/my-vouchers")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> getMyVouchers(@CurrentUser User currentUser) {
         if (currentUser == null) throw new RuntimeException("Vui lòng đăng nhập");
         return ResponseEntity.ok(ApiResponse.builder()

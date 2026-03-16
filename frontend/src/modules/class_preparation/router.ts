@@ -7,27 +7,32 @@ const classPrepRoutes: RouteRecordRaw[] = [
         path: '/class-preparation/schedule', // URL: /class-preparation/schedule
         name: 'TeachingSchedule',
         component: () => import('./pages/TeachingSchedulePage.vue'),
-        meta: { 
+        meta: {
             title: 'Lịch giảng dạy',
-            requiresAuth: true 
+            requiresAuth: true
         }
     },
     {
-        // URL: /classes/1004/dashboard
+        // Trang Dashboard Lớp học / Workshop -> Cần quyền CLASS_PREP_VIEW
         path: 'classes/:id/dashboard',
         name: 'WorkshopDashboard',
         component: () => import('./pages/WorkshopDashboardPage.vue'),
-        meta: { 
+        meta: {
             title: 'Chuẩn bị lớp học',
-            requiresAuth: true 
+            requiresAuth: true,
+            permissions: ['CLASS_PREP_VIEW']
         }
     },
     {
-        // [MỚI] URL cho Coaching 1-1
+        // Trang Dashboard Coaching 1-1 -> Cần quyền COACHING_PREP_VIEW
         path: 'coaching-sessions/:id/dashboard',
         name: 'CoachingDashboard',
         component: () => import('./pages/CoachingDashboardPage.vue'),
-        meta: { title: 'Phiên Coaching 1-1' }
+        meta: {
+            title: 'Phiên Coaching 1-1',
+            requiresAuth: true,
+            permissions: ['COACHING_PREP_VIEW']
+        }
     }
 ];
 

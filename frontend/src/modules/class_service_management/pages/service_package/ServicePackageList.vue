@@ -8,7 +8,9 @@ import ServicePackageForm from "./ServicePackageForm.vue";
 import ServicePackageFilter from "./ServicePackageFilter.vue";
 import { useServicePackageStore, type ServicePackageExtended } from "@/modules/class_service_management/stores/servicePackage.store";
 import { storeToRefs } from "pinia";
+import { useAuthStore } from '@/modules/auth/stores/auth.store'; 
 
+const authStore = useAuthStore();
 const store = useServicePackageStore();
 const { services, loading, total, filters } = storeToRefs(store);
 
@@ -34,7 +36,6 @@ watch(() => filters.value, () => {
 const handleSizeChange = (val: number) => { pageSize.value = val; currentPage.value = 1; loadData(); };
 const handleCurrentChange = (val: number) => { currentPage.value = val; loadData(); };
 
-// --- ACTIONS ---
 const openCreate = () => { selectedService.value = null; showModal.value = true; };
 const openEdit = (row: ServicePackageExtended) => { selectedService.value = row; showModal.value = true; };
 
@@ -110,23 +111,54 @@ const columns = [
   },
   {
     key: 'isPublic', label: 'Công khai', width: '120px', align: 'center',
-    render: (val: boolean, row: any) => h('div', { class: 'flex flex-col items-center gap-1' }, [
-      h(BaseSwitch, { modelValue: !!val, size: 'sm', 'onUpdate:modelValue': (v: boolean) => handleTogglePublic(v, row) }),
-      h('span', { class: `text-[10px] font-bold ${val ? 'text-blue-600' : 'text-gray-400'}` }, val ? 'Public' : 'Hidden')
-    ])
+    render: (val: boolean, row: any) => {
+      // 🛠️ CHECK QUYỀN UPDATE ĐỂ ĐỔI TRẠNG THÁI PUBLIC
+      const hasUpdatePerm = authStore.hasPermission('SERVICE_PACKAGE_UPDATE');
+      
+      return h('div', { class: 'flex flex-col items-center gap-1' }, [
+        h(BaseSwitch, { 
+          modelValue: !!val, 
+          size: 'sm',
+          disabled: !hasUpdatePerm, // Mờ đi nếu không có quyền
+          'onUpdate:modelValue': (v: boolean) => {
+            if (hasUpdatePerm) handleTogglePublic(v, row);
+          } 
+        }),
+        h('span', { class: `text-[10px] font-bold ${val ? 'text-blue-600' : 'text-gray-400'}` }, val ? 'Public' : 'Hidden')
+      ])
+    }
   },
   {
     key: 'isActive', label: 'Trạng thái', width: '120px', align: 'center',
-    render: (val: boolean, row: any) => h('div', { class: 'flex flex-col items-center gap-1' }, [
-      h(BaseSwitch, { modelValue: !!val, size: 'sm', 'onUpdate:modelValue': (v: boolean) => handleToggleStatus(v, row) }),
-      h('span', { class: `text-[10px] font-bold ${val ? 'text-green-600' : 'text-red-400'}` }, val ? 'Active' : 'Inactive')
-    ])
+    render: (val: boolean, row: any) => {
+      // 🛠️ CHECK QUYỀN ACTIVATE ĐỂ BẬT/TẮT GÓI DỊCH VỤ
+      const hasActivatePerm = authStore.hasPermission('SERVICE_PACKAGE_ACTIVATE');
+      
+      return h('div', { class: 'flex flex-col items-center gap-1' }, [
+        h(BaseSwitch, { 
+          modelValue: !!val, 
+          size: 'sm', 
+          disabled: !hasActivatePerm, // Mờ đi nếu không có quyền
+          'onUpdate:modelValue': (v: boolean) => {
+            if (hasActivatePerm) handleToggleStatus(v, row);
+          } 
+        }),
+        h('span', { class: `text-[10px] font-bold ${val ? 'text-green-600' : 'text-red-400'}` }, val ? 'Active' : 'Inactive')
+      ])
+    }
   },
   {
     key: 'actions', label: '', width: '100px', fixed: 'right', align: 'center',
-    render: (_: any, row: any) => h('div', { class: 'flex justify-center gap-1' }, [
-      createIconBtn('Chỉnh sửa', Edit, 'primary', () => openEdit(row))
-    ])
+    render: (_: any, row: any) => {
+      const buttons = [];
+      
+      // 🛠️ CHECK QUYỀN UPDATE ĐỂ HIỆN NÚT CHỈNH SỬA
+      if (authStore.hasPermission('SERVICE_PACKAGE_UPDATE')) {
+        buttons.push(createIconBtn('Chỉnh sửa', Edit, 'primary', () => openEdit(row)));
+      }
+      
+      return h('div', { class: 'flex justify-center gap-1' }, buttons);
+    }
   }
 ];
 
@@ -145,7 +177,7 @@ onMounted(loadData);
           <p class="text-gray-500 mt-2 text-base font-medium">Cấu hình các gói học phí và dịch vụ đào tạo.</p>
         </div>
 
-        <el-button type="primary" size="large" @click="openCreate"
+        <el-button v-permission="'SERVICE_PACKAGE_CREATE'" @click="openCreate"
           class="!rounded-full !font-bold !px-6 !py-5 transition-transform hover:scale-105 shadow-lg shadow-indigo-500/30 !bg-indigo-600 !border-indigo-600">
           <el-icon class="mr-2">
             <Plus />

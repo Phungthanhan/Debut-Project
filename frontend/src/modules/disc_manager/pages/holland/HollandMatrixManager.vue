@@ -3,7 +3,9 @@ import { ref, reactive, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus, Edit, Delete, Connection } from '@element-plus/icons-vue';
 import DiscService from '../../services/disc.service';
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 
+const authStore = useAuthStore();
 const loading = ref(false);
 const matrices = ref<any[]>([]);
 
@@ -122,17 +124,17 @@ const formatCareers = (careersData: any) => {
     <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
       
       <div class="flex justify-between items-center mb-6">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-lg flex items-center justify-center">
-             <el-icon size="24"><Connection /></el-icon>
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-lg flex items-center justify-center">
+               <el-icon size="24"><Connection /></el-icon>
+            </div>
+            <div>
+              <h1 class="text-xl font-bold text-slate-800">Ma trận Nghề nghiệp (DISC x Holland)</h1>
+              <p class="text-sm text-slate-500">Cấu hình luật mapping gợi ý nghề nghiệp dựa trên tính cách & đam mê.</p>
+            </div>
           </div>
-          <div>
-            <h1 class="text-xl font-bold text-slate-800">Ma trận Nghề nghiệp (DISC x Holland)</h1>
-            <p class="text-sm text-slate-500">Cấu hình luật mapping gợi ý nghề nghiệp dựa trên tính cách & đam mê.</p>
-          </div>
+          <el-button v-permission="'DISC_TEMPLATE_UPDATE'" type="primary" :icon="Plus" @click="openCreateDialog">Thêm quy tắc mới</el-button>
         </div>
-        <el-button type="primary" :icon="Plus" @click="openCreateDialog">Thêm quy tắc mới</el-button>
-      </div>
 
       <el-table :data="matrices" v-loading="loading" style="width: 100%" class="border rounded-lg">
         <el-table-column prop="id" label="ID" width="80" align="center" />
@@ -165,8 +167,8 @@ const formatCareers = (careersData: any) => {
 
         <el-table-column label="Thao tác" width="150" align="right">
           <template #default="{ row }">
-            <el-button type="primary" link :icon="Edit" @click="openEditDialog(row)">Sửa</el-button>
-            <el-button type="danger" link :icon="Delete" @click="handleDelete(row.id)">Xóa</el-button>
+            <el-button v-if="authStore.hasPermission('DISC_TEMPLATE_UPDATE')" type="primary" link :icon="Edit" @click="openEditDialog(row)">Sửa</el-button>
+            <el-button v-if="authStore.hasPermission('DISC_TEMPLATE_DELETE')" type="danger" link :icon="Delete" @click="handleDelete(row.id)">Xóa</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -217,7 +219,7 @@ const formatCareers = (careersData: any) => {
         <template #footer>
           <div class="flex justify-end gap-2">
             <el-button @click="dialogVisible = false">Hủy</el-button>
-            <el-button type="primary" :loading="loading" @click="handleSubmit">
+            <el-button v-permission="'DISC_TEMPLATE_UPDATE'" type="primary" :loading="loading" @click="handleSubmit">
               Lưu cấu hình
             </el-button>
           </div>
