@@ -1,5 +1,5 @@
 // File: src/main/java/org/example/goalinproject/crm/dto/ScoringRuleConfigDto.java
-package org.example.goalinproject.crm.dto;
+package org.example.goalinproject.crm.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Min;

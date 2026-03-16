@@ -1,7 +1,7 @@
 package org.example.goalinproject.crm.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.example.goalinproject.crm.dto.ScoringRuleConfigDto;
+import org.example.goalinproject.crm.dto.response.ScoringRuleConfigDto;
 import org.example.goalinproject.entity.CrmScoringRule;
 import org.example.goalinproject.entity.CrmTag;
 import org.example.goalinproject.crm.repository.CrmScoringRuleRepository;

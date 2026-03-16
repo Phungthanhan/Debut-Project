@@ -15,13 +15,17 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
   }
 ];
 
-// 2. Tuyến đường cho Sale/Giảng viên (Gắn vào InternalLayout - /portal)
+// 2. Tuyến đường cho Sale/Staff (Gắn vào InternalLayout - /portal)
 export const crmPortalRoutes: RouteRecordRaw[] = [
-  // Ngày mai chúng ta sẽ code trang Kanban Board và đưa vào mảng này:
-  // {
-  //   path: 'kanban', // URL sẽ là /portal/kanban
-  //   name: 'CrmKanbanBoard',
-  //   component: () => import('@/modules/crm/pages/KanbanBoard.vue'),
-  //   meta: { title: 'Quản lý Tiến độ (Kanban)' }
-  // }
+  {
+    path: 'kanban', // Khi gắn vào InternalLayout ("/portal"), URL sẽ là /portal/kanban
+    name: 'CrmKanbanBoard',
+    component: () => import('@/modules/crm/pages/KanbanBoard.vue'),
+    meta: { 
+      title: 'Quản lý Tiến độ (Kanban)',
+      requiresAuth: true,
+      // Theo BRD: Chỉ Sale (OFFICE_STAFF) và Quản lý mới được thấy bảng Kanban
+      roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF'] 
+    }
+  }
 ];

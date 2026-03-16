@@ -1,7 +1,9 @@
 {
   "dependencies": {
+    "@microsoft/fetch-event-source": "^2.0.1",
     "echarts": "^6.0.0",
-    "vue-echarts": "^8.0.1"
+    "vue-echarts": "^8.0.1",
+    "vuedraggable": "^4.1.0"
   },
   "devDependencies": {
     "@types/echarts": "^4.9.22"

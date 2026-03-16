@@ -3,14 +3,14 @@ package org.example.goalinproject.crm.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.response.ApiResponse;
-import org.example.goalinproject.crm.dto.ScoringRuleConfigDto;
+import org.example.goalinproject.crm.dto.response.ScoringRuleConfigDto;
 import org.example.goalinproject.crm.service.CrmConfigService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/crm")
+@RequestMapping("/crm")
 @RequiredArgsConstructor
 public class CrmConfigController {
 

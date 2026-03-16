@@ -6,3 +6,5 @@ declare module '*.vue' {
   const component: DefineComponent<{}, {}, any>
   export default component
 }
+// Thêm dòng này vào cuối file env.d.ts
+declare module 'vuedraggable';
