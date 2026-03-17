@@ -34,8 +34,6 @@ public class CrmLeadController {
     }
 
     // API-CRM-004: Tính lại điểm Lead (Trigger ngầm)
-    // Thường API này sẽ được gọi nội bộ giữa các Server,
-    // nhưng tạm thời cứ để mở để test
     @PostMapping("/{id}/recalculate-score")
     public ApiResponse<?> recalculateScore(@PathVariable("id") Long leadId) {
         return ApiResponse.success(

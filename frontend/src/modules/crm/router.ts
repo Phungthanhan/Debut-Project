@@ -12,7 +12,22 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
       requiresAuth: true,
       // roles: ['ADMIN', 'SUPER_ADMIN'] // Chỉ cấp Quản lý mới được sửa điểm
     }
-  }
+  },
+  {
+      path: '/crm/automation/templates',
+      name: 'CrmTemplateStudio',
+      component: () => import('@/modules/crm/pages/TemplateStudio.vue'),
+      meta: {
+        title: 'Thiết Kế Mẫu',
+        requiresAuth: true
+      }
+    },
+    {
+      path: '/crm/automation/workflows',
+      name: 'CrmWorkflowBuilder',
+      component: () => import('@/modules/crm/pages/WorkflowBuilder.vue'),
+      meta: { title: 'Kịch Bản Tự Động', requiresAuth: true }
+    },
 ];
 
 // 2. Tuyến đường cho Sale/Giảng viên (Gắn vào InternalLayout - /portal)

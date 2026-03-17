@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 @Repository
 public interface CrmLeadRepository extends JpaRepository<CrmLead, Long> {
 
@@ -38,4 +40,7 @@ public interface CrmLeadRepository extends JpaRepository<CrmLead, Long> {
             "ORDER BY (SELECT COUNT(l.id) FROM crm_leads l WHERE l.assigned_to = u.id AND l.current_stage IN ('NEW', 'CONTACTING')) ASC " +
             "LIMIT 1", nativeQuery = true)
     Long findNextSaleIdRoundRobin();
+
+    @Query("SELECT DISTINCT l FROM CrmLead l JOIN l.tags t WHERE t.code IN :tagCodes")
+    List<CrmLead> findLeadsByTagCodes(@Param("tagCodes") List<String> tagCodes);
 }

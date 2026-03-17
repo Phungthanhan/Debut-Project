@@ -3,11 +3,12 @@ package org.example.goalinproject.crm.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.crm.dto.request.QuickCaptureRequestDto;
 import org.example.goalinproject.crm.dto.response.QuickCaptureResponseDto;
+import org.example.goalinproject.crm.enums.LeadStage; // 🌟 IMPORT ENUM KHANG VIẾT
+import org.example.goalinproject.crm.enums.LeadType;  // 🌟 IMPORT ENUM KHANG VIẾT
 import org.example.goalinproject.crm.repository.CrmScoringRuleRepository;
 import org.example.goalinproject.crm.repository.CrmTagRepository;
 import org.example.goalinproject.crm.service.CrmLeadService;
 import org.example.goalinproject.entity.*;
-import org.example.goalinproject.crm.repository.*; // Nhớ check lại đường dẫn import repository
 import org.example.goalinproject.repository.CrmActivityRepository;
 import org.example.goalinproject.repository.CrmLeadRepository;
 import org.springframework.stereotype.Service;
@@ -30,32 +31,28 @@ public class CrmLeadServiceImpl implements CrmLeadService {
     @Override
     @Transactional
     public QuickCaptureResponseDto createQuickLead(QuickCaptureRequestDto request, Long instructorId) {
-        // Lấy cấu hình điểm
         CrmScoringRule rule = ruleRepository.findById(1L)
                 .orElseThrow(() -> new RuntimeException("Chưa cấu hình bộ quy tắc chấm điểm CRM!"));
 
-        // 🌟 GỌI HÀM DÙNG CHUNG ĐỂ TÍNH ĐIỂM
         int totalScore = calculateTotalScoreFromScratch(
                 request.getStudentId(),
                 request.getClassId(),
-                request.getInstructorRating(), // Truyền thêm rating lúc tạo Lead
+                request.getInstructorRating(),
                 rule
         );
 
-        // 🌟 GỌI HÀM DÙNG CHUNG ĐỂ PHÂN LOẠI HOT/WARM
+        // 🌟 SỬ DỤNG ENUM LEAD TYPE
         String leadType = classifyLead(totalScore, rule);
 
-        // Tự động chia Sale
         Long assignedSaleId = leadRepository.findNextSaleIdRoundRobin();
         if (assignedSaleId == null) {
-            assignedSaleId = 1L; // Fallback
+            assignedSaleId = 1L;
         }
 
-        // Lưu Database
         CrmLead lead = CrmLead.builder()
                 .studentId(request.getStudentId())
                 .classId(request.getClassId())
-                .currentStage("NEW")
+                .currentStage(LeadStage.NEW.name()) // 🌟 SỬ DỤNG ENUM LEAD STAGE
                 .totalScore(totalScore)
                 .leadType(leadType)
                 .assignedTo(assignedSaleId)
@@ -71,7 +68,7 @@ public class CrmLeadServiceImpl implements CrmLeadService {
 
         if (request.getQuickNote() != null && !request.getQuickNote().trim().isEmpty()) {
             CrmActivity noteActivity = CrmActivity.builder()
-                    .lead(lead)
+                    .leadId(lead.getId())
                     .activityType("NOTE")
                     .content("Giảng viên ghi chú: " + request.getQuickNote())
                     .createdBy(instructorId)
@@ -99,10 +96,9 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         int oldScore = lead.getTotalScore() != null ? lead.getTotalScore() : 0;
         String oldType = lead.getLeadType();
 
-        // 🌟 GỌI HÀM DÙNG CHUNG ĐỂ TÍNH ĐIỂM (Lúc tính lại thì Rating mặc định là null hoặc lấy từ DB nếu có lưu)
         int newScore = calculateTotalScoreFromScratch(lead.getStudentId(), lead.getClassId(), null, rule);
 
-        // 🌟 GỌI HÀM DÙNG CHUNG ĐỂ PHÂN LOẠI
+        // 🌟 SỬ DỤNG ENUM LEAD TYPE
         String newType = classifyLead(newScore, rule);
 
         lead.setTotalScore(newScore);
@@ -111,7 +107,7 @@ public class CrmLeadServiceImpl implements CrmLeadService {
 
         if (!oldType.equals(newType)) {
             CrmActivity activity = CrmActivity.builder()
-                    .lead(lead)
+                    .leadId(lead.getId())
                     .activityType("STAGE_CHANGE")
                     .content("Hệ thống tự động thay đổi phân loại từ " + oldType + " sang " + newType + " (Điểm mới: " + newScore + ")")
                     .build();
@@ -128,19 +124,17 @@ public class CrmLeadServiceImpl implements CrmLeadService {
     }
 
     // =========================================================================================
-    // CÁC HÀM HỖ TRỢ DÙNG CHUNG (Để không phải viết lặp lại code)
+    // CÁC HÀM HỖ TRỢ DÙNG CHUNG
     // =========================================================================================
 
     private int calculateTotalScoreFromScratch(Long studentId, Long classId, Integer instructorRating, CrmScoringRule rule) {
         int totalScore = 0;
 
-        // 1. Điểm Rating
         int rating = instructorRating != null ? instructorRating : 0;
         if (rating == 5) totalScore += rule.getRatingWeights().getStar5();
         else if (rating == 4) totalScore += rule.getRatingWeights().getStar4();
         else if (rating == 3) totalScore += rule.getRatingWeights().getStar3();
 
-        // 2. Điểm chuyên cần
         if (classId != null && studentId != null) {
             int completedSchedules = leadRepository.countCompletedSchedulesByClass(classId);
             if (completedSchedules > 0) {
@@ -154,7 +148,6 @@ public class CrmLeadServiceImpl implements CrmLeadService {
             }
         }
 
-        // 3. Điểm DISC
         if (studentId != null) {
             Long userId = leadRepository.findUserIdByStudentId(studentId);
             if (userId != null) {
@@ -168,12 +161,13 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         return totalScore;
     }
 
+    // 🌟 TÍCH HỢP ENUM TẠI ĐÂY
     private String classifyLead(int totalScore, CrmScoringRule rule) {
         if (totalScore >= rule.getThresholds().getHotMin()) {
-            return "HOT";
+            return LeadType.HOT.name();
         } else if (totalScore >= rule.getThresholds().getWarmMin()) {
-            return "WARM";
+            return LeadType.WARM.name();
         }
-        return "COLD";
+        return LeadType.COLD.name();
     }
 }

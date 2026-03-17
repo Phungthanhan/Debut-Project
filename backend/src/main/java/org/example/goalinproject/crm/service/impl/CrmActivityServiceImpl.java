@@ -31,10 +31,10 @@ public class CrmActivityServiceImpl implements CrmActivityService {
 
         // 2. Tạo bản ghi lịch sử tương tác (Timeline)
         CrmActivity activity = CrmActivity.builder()
-                .lead(lead)
-                .activityType(request.getType()) // VD: CALL, MEETING
-                .outcome(request.getOutcome())   // VD: INTERESTED, NOT_ANSWER
-                .content(request.getNote())      // Ghi chú của Sale
+                .leadId(lead.getId())
+                .activityType(request.getType())
+                .outcome(request.getOutcome())
+                .content(request.getNote())
                 .createdBy(saleId)
                 .build();
 
@@ -49,7 +49,7 @@ public class CrmActivityServiceImpl implements CrmActivityService {
 
             // Log thêm 1 dòng hệ thống tự cộng điểm cho rõ ràng
             CrmActivity systemLog = CrmActivity.builder()
-                    .lead(lead)
+                    .leadId(lead.getId())
                     .activityType("SYSTEM_ACTION")
                     .content("Hệ thống tự động cộng 10 điểm do tương tác tích cực.")
                     .build();

@@ -64,7 +64,6 @@ public class CrmLead {
         updatedAt = LocalDateTime.now();
     }
 
-    // --- QUAN HỆ NHIỀU-NHIỀU VỚI BẢNG TAGS ---
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "crm_lead_tags",
