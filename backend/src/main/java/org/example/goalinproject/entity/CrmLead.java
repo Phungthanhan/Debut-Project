@@ -1,8 +1,9 @@
 package org.example.goalinproject.entity;
 
-
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.crm.enums.LeadStage;
+import org.example.goalinproject.crm.enums.LeadType;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -27,17 +28,19 @@ public class CrmLead {
     @Column(name = "class_id")
     private Long classId;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "current_stage", nullable = false, length = 50)
     @Builder.Default
-    private String currentStage = "NEW";
+    private LeadStage currentStage = LeadStage.NEW;
 
     @Column(name = "total_score")
     @Builder.Default
     private Integer totalScore = 0;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "lead_type", length = 20)
     @Builder.Default
-    private String leadType = "COLD"; // HOT, WARM, COLD
+    private LeadType leadType = LeadType.COLD;
 
     @Column(name = "assigned_to")
     private Long assignedTo;
@@ -45,7 +48,7 @@ public class CrmLead {
     @Column(name = "sla_deadline")
     private LocalDateTime slaDeadline;
 
-    @Version // Phục vụ Optimistic Locking cho Khang kéo thẻ
+    @Version
     @Column(name = "version", nullable = false)
     @Builder.Default
     private Integer version = 1;
