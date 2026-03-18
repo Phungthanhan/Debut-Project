@@ -2,8 +2,8 @@
   <div class="p-4 md:p-6 h-[calc(100vh-64px)] flex flex-col bg-gray-50 dark:bg-[#121212] overflow-hidden">
     
     <KanbanHeader 
-      title="Bảng Bán Hàng (Sale Pipeline)" 
-      subtitle="Quản lý và theo dõi tiến độ chuyển đổi. Dữ liệu đồng bộ Real-time." 
+      title="Bảng Bán Hàng (Real-time)" 
+      subtitle="Quản lý tiến độ với WebSocket. Dữ liệu đồng bộ tức thì không độ trễ." 
     />
 
     <div 
@@ -79,55 +79,103 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import draggable from 'vuedraggable';
-import { fetchEventSource } from '@microsoft/fetch-event-source'; // Thư viện trị bệnh 401 SSE
+import SockJS from 'sockjs-client';
+import { Client } from '@stomp/stompjs';
+
 import { crmKanbanService } from '../services/crm-kanban.service';
 import type { KanbanBoardData, KanbanCard } from '../models/crm-kanban.model';
 import { useAppStore } from '@/stores/app.store';
-import { useAuthStore } from '@/modules/auth/stores/auth.store'; // Import để lấy JWT Token
-import { ElMessage, ElNotification } from 'element-plus';
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
+import { ElMessage } from 'element-plus';
 
+// Import các Component con
 import KanbanHeader from '../components/KanbanHeader.vue';
 import KanbanCardComponent from '../components/KanbanCard.vue';
 import LeadDetailDrawer from '../components/LeadDetailDrawer.vue';
 
+// Alias để template gọi Component cho gọn
 const KanbanCard = KanbanCardComponent;
+
 const appStore = useAppStore();
 const authStore = useAuthStore();
+
+// State
 const isLoading = ref(true);
 const boardData = ref<KanbanBoardData>({ stages: [] });
-
 const drawerVisible = ref(false);
-const selectedLead = ref<KanbanCard | null>(null);
+const selectedLead = ref<KanbanCard | null | undefined>(null);
+let stompClient: Client | null = null;
 
-// --- 1. LOGIC VUỐT CHUỘT NGANG ---
-const boardWrapper = ref<HTMLElement | null>(null);
-let isDown = false; let startX = 0; let scrollLeft = 0;
-
-const startDrag = (e: MouseEvent) => {
-  if (!boardWrapper.value || (e.target as HTMLElement).closest('.kanban-card')) return;
-  isDown = true; startX = e.pageX - boardWrapper.value.offsetLeft; scrollLeft = boardWrapper.value.scrollLeft;
+// --- 1. LOGIC WEBSOCKET (REAL-TIME QUEUE) ---
+const connectWebSocket = () => {
+ const socket = new SockJS('http://localhost:8080/api/v1/ws-crm');
+  
+  stompClient = new Client({
+    webSocketFactory: () => socket as any,
+    connectHeaders: { Authorization: `Bearer ${authStore.accessToken}` },
+    debug: (str) => { /* console.log(str) - Tắt log nếu không cần thiết */ },
+    onConnect: () => {
+      console.log('✅ Đã kết nối WebSocket CRM Queue');
+      
+      // Lắng nghe sự thật từ Server phát sóng
+      stompClient?.subscribe('/topic/board', (message) => {
+        const payload = JSON.parse(message.body);
+        if (payload.type === 'CARD_MOVED') {
+          syncCardSilently(payload.cardId, payload.newStage);
+        }
+      });
+    },
+    onStompError: (frame) => {
+      console.error('Lỗi Broker:', frame.headers['message']);
+      ElMessage.error('Mất kết nối thời gian thực. Đang thử lại...');
+    }
+  });
+  stompClient.activate();
 };
-const stopDrag = () => { isDown = false; };
-const doDrag = (e: MouseEvent) => {
-  if (!isDown || !boardWrapper.value) return;
-  e.preventDefault();
-  boardWrapper.value.scrollLeft = scrollLeft - ((e.pageX - boardWrapper.value.offsetLeft) - startX) * 1.5;
+
+// --- 2. HÀM ĐỒNG BỘ IM LẶNG (SILENT SYNC) CHUẨN TYPESCRIPT ---
+const syncCardSilently = (cardId: number, trueStageCode: string) => {
+  let foundCard: KanbanCard | null = null;
+
+  // 1. Tìm và "rút" thẻ khỏi cột cũ
+  boardData.value.stages.forEach(stage => {
+    if (!stage || !stage.cards) return; // Bảo vệ nếu stage bị rỗng
+    
+    const idx = stage.cards.findIndex(c => c.id === cardId);
+    if (idx !== -1) {
+      // Dùng splice để cắt thẻ ra khỏi mảng, nó trả về 1 mảng chứa phần tử bị cắt
+      const extractedCards = stage.cards.splice(idx, 1);
+      // Ép kiểu chuẩn xác để TypeScript ngừng gạch đỏ
+      foundCard = extractedCards[0] as KanbanCard; 
+    }
+  });
+
+  // 2. Nạp thẻ vào đầu cột mới
+  if (foundCard) {
+    const newStage = boardData.value.stages.find(s => s?.code === trueStageCode);
+    if (newStage && newStage.cards) {
+      // Kiểm tra xem thẻ đã có trong cột mới chưa (chống duplicate)
+      if (!newStage.cards.some(c => c.id === cardId)) {
+        newStage.cards.unshift(foundCard);
+      }
+    }
+  }
 };
 
-// --- 2. LẤY DỮ LIỆU & LOAD MORE TỐI ƯU ---
-const fetchBoard = async (showLoading = true) => {
-  if (showLoading) isLoading.value = true;
+// --- 2. LOGIC LẤY DỮ LIỆU & TẢI THÊM ---
+const fetchBoard = async () => {
+  isLoading.value = true;
   try {
     const data = await crmKanbanService.getBoard();
     if (data && data.stages) {
       data.stages.forEach((s: any) => { 
         if (!s.cards) s.cards = []; 
-        s.isLoadingMore = false; // Biến local để xoay icon loading của từng cột
+        s.isLoadingMore = false; 
       });
       boardData.value = data;
     }
   } catch (error) {
-    if (showLoading) appStore.notifyError('Lỗi tải dữ liệu Kanban.');
+    appStore.notifyError('Lỗi tải dữ liệu Kanban.');
   } finally {
     isLoading.value = false;
   }
@@ -148,106 +196,64 @@ const handleLoadMore = async (stage: any) => {
   }
 };
 
-// --- 3. KÉO THẢ & GỌI API (SILENT REVERT 409) ---
+// --- 3. KÉO THẢ (GỬI LỆNH WEBSOCKET) ---
 interface DragEventDetail { added?: { element: KanbanCard; newIndex: number }; }
-// --- LOGIC CHỐNG SPAM API (DEBOUNCE) ---
-// Tạo một bộ nhớ tạm để lưu các thẻ đang chờ gửi API
-const pendingMoves = new Map<number, ReturnType<typeof setTimeout>>();
 
 const onCardMoved = (eventDetail: DragEventDetail, targetStageCode: string) => {
   if (eventDetail.added) {
     const card = eventDetail.added.element;
-
-    // 1. Giao diện (VueDraggable) đã tự thả thẻ vào cột mới.
-    // 2. Nếu thẻ này đang có lệnh chờ gửi API trước đó, HỦY LỆNH ĐÓ NGAY!
-    if (pendingMoves.has(card.id)) {
-      clearTimeout(pendingMoves.get(card.id)!);
+    
+    if (stompClient && stompClient.connected) {
+      stompClient.publish({
+        destination: `/app/move-card/${card.id}`,
+        // 🔥 Gửi cả 2 định dạng chữ để Spring Boot không thể trượt được
+        body: JSON.stringify({ 
+          target_stage_code: targetStageCode, 
+          targetStageCode: targetStageCode 
+        })
+      });
+    } else {
+      ElMessage.warning('Đang mất mạng. Không thể chuyển thẻ.');
     }
-
-    // 3. Đặt lịch mới: 800ms sau nếu không ai đụng vào thẻ này nữa thì mới gọi API
-    const timeoutId = setTimeout(async () => {
-      try {
-        const updatedCard = await crmKanbanService.moveCard(card.id, targetStageCode, card.version);
-        card.version = updatedCard.version;
-        ElMessage.success({ message: `Đã lưu vị trí thẻ #${card.id}`, duration: 1500 });
-      } catch (error: any) {
-        if (error.response?.status === 409) {
-          ElNotification({
-            title: 'Đã có người sửa đổi',
-            message: `Thẻ #${card.id} vừa được người khác xử lý. Đang đồng bộ lại...`,
-            type: 'warning', position: 'bottom-right'
-          });
-        } else {
-          ElMessage.error('Lỗi mạng. Vui lòng tải lại trang.');
-        }
-        fetchBoard(false); // Hoàn tác UI về chuẩn Server
-      } finally {
-        // Xóa lịch trình sau khi chạy xong
-        pendingMoves.delete(card.id);
-      }
-    }, 800); // Thời gian chờ 800ms
-
-    // Lưu ID của lịch trình vào Map
-    pendingMoves.set(card.id, timeoutId);
   }
 };
 
-// --- 4. KÊNH SSE REAL-TIME CHỐNG LỖI 401 & 404 ---
-let abortController = new AbortController();
+// --- 4. VUỐT CHUỘT NGANG ---
+const boardWrapper = ref<HTMLElement | null>(null);
+let isDown = false; let startX = 0; let scrollLeft = 0;
 
-const setupSSE = () => {
-  // 🔥 Trỏ thẳng cổng 8080 để kết nối an toàn
-  const url = 'http://localhost:8080/api/v1/crm/notifications/stream'; 
-  
-  fetchEventSource(url, {
-    method: 'GET',
-    headers: {
-      'Authorization': `Bearer ${authStore.accessToken}`, // 🔥 Truyền Token chống lỗi 401
-      'Accept': 'text/event-stream'
-    },
-    signal: abortController.signal,
-    onmessage(ev) {
-      if (ev.event === 'CARD_MOVED') {
-        const data = JSON.parse(ev.data);
-        const { card: updatedCard, oldStage: oldStageCode, newStage: newStageCode } = data;
-
-        // Xóa ở cột cũ
-        const oldStage = boardData.value.stages.find(s => s.code === oldStageCode);
-        if (oldStage) oldStage.cards = oldStage.cards.filter(c => c.id !== updatedCard.id);
-
-        // Nạp vào cột mới
-        const newStage = boardData.value.stages.find(s => s.code === newStageCode);
-        if (newStage && !newStage.cards.some(c => c.id === updatedCard.id)) {
-          newStage.cards.unshift(updatedCard);
-        }
-
-        ElMessage({ message: `Thẻ #${updatedCard.id} vừa được chuyển vị trí.`, type: 'info', duration: 3000 });
-      }
-    },
-    onerror(err) {
-      console.error('SSE Error:', err);
-      return 5000; // Thử kết nối lại sau 5s nếu mất mạng
-    }
-  });
+const startDrag = (e: MouseEvent) => {
+  if (!boardWrapper.value || (e.target as HTMLElement).closest('.kanban-card')) return;
+  isDown = true; startX = e.pageX - boardWrapper.value.offsetLeft; scrollLeft = boardWrapper.value.scrollLeft;
+};
+const stopDrag = () => { isDown = false; };
+const doDrag = (e: MouseEvent) => {
+  if (!isDown || !boardWrapper.value) return;
+  e.preventDefault();
+  boardWrapper.value.scrollLeft = scrollLeft - ((e.pageX - boardWrapper.value.offsetLeft) - startX) * 1.5;
 };
 
-// --- 5. COMPONENT EVENTS ---
-const openLeadDetails = (card: KanbanCard) => { selectedLead.value = card; drawerVisible.value = true; };
-const handleCall = (card: KanbanCard) => { ElMessage.success(`Đang gọi ${card.studentName}...`); };
-const handleMessage = (card: KanbanCard) => { ElMessage.success(`Mở chat với ${card.studentName}...`); };
+// --- 5. SỰ KIỆN TỪ COMPONENT CON ---
+const openLeadDetails = (card: KanbanCard) => {
+  selectedLead.value = card;
+  drawerVisible.value = true;
+};
+const handleCall = (card: KanbanCard) => { ElMessage.success(`Đang mở tổng đài gọi cho ${card.studentName}...`); };
+const handleMessage = (card: KanbanCard) => { ElMessage.success(`Mở khung chat Zalo/Email cho ${card.studentName}...`); };
 
+// --- LIFECYCLE ---
 onMounted(() => {
   fetchBoard();
-  setupSSE();
+  connectWebSocket();
 });
 
 onBeforeUnmount(() => {
-  abortController.abort(); // Tắt kết nối SSE khi chuyển sang trang khác
+  if (stompClient) stompClient.deactivate(); // Tắt WS khi rời trang
 });
 </script>
 
 <style scoped>
-.card-ghost { opacity: 0.3; background-color: #e2e8f0; border: 2px dashed #94a3b8; border-radius: 0.75rem; }
+.card-ghost { opacity: 0.3; background-color: #e2e8f0; border: 2px dashed #94a3b8; border-radius: 0.75rem; transform: scale(0.98); }
 .custom-scrollbar::-webkit-scrollbar { height: 12px; }
 .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 6px; margin: 0 10px; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; border: 2px solid #f1f5f9; }

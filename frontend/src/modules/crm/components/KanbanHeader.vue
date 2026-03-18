@@ -13,5 +13,8 @@
 
 <script setup lang="ts">
 import { Search, Plus } from '@element-plus/icons-vue';
-defineProps<{ title: string; subtitle: string }>();
+defineProps<{
+  title: string;
+  subtitle: string;
+}>();
 </script>

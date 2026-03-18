@@ -2,12 +2,8 @@ package org.example.goalinproject.crm.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.response.ApiResponse;
-<<<<<<< HEAD
-import org.example.goalinproject.crm.dto.response.ScoringRuleConfigDto;
-=======
 import org.example.goalinproject.common.constant.CrmPermissions; // Import hằng số
 import org.example.goalinproject.crm.dto.request.ScoringRuleConfigDto;
->>>>>>> 8b44d6e85f8ad5fdc2f365c75c02069259fda869
 import org.example.goalinproject.crm.service.CrmConfigService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;

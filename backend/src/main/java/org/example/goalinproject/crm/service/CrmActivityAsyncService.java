@@ -3,7 +3,7 @@ package org.example.goalinproject.crm.service;
 
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.entity.CrmActivity;
-import org.example.goalinproject.crm.repository.CrmActivityRepository;
+import org.example.goalinproject.repository.CrmActivityRepository;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -17,7 +17,7 @@ public class CrmActivityAsyncService {
     @Async("taskExecutor")
     public void logStageChangeAsync(Long leadId, String oldStage, String newStage, Long userId) {
         CrmActivity log = CrmActivity.builder()
-                .leadId(leadId)
+                .leadId(leadId) // 🔥 Đã sửa từ .lead() thành .leadId() để khớp với Entity
                 .activityType("STAGE_CHANGED")
                 .content(String.format("Đã kéo thẻ từ %s sang %s", oldStage, newStage))
                 .createdBy(userId)

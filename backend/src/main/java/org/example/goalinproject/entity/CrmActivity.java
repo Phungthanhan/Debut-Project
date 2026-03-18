@@ -2,11 +2,6 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-<<<<<<< HEAD
-import org.hibernate.annotations.CreationTimestamp;
-=======
-
->>>>>>> 8b44d6e85f8ad5fdc2f365c75c02069259fda869
 import java.time.LocalDateTime;
 
 @Entity
@@ -21,22 +16,21 @@ public class CrmActivity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "lead_id", nullable = false)
+    @Column(name = "lead_id")
     private Long leadId;
 
-    @Column(name = "activity_type", nullable = false, length = 50)
+    @Column(name = "activity_type")
     private String activityType;
 
-    @Column(name = "outcome", length = 50)
+    @Column(name = "outcome")
     private String outcome;
 
-    @Column(nullable = false, columnDefinition = "TEXT")
+    @Column(name = "content", columnDefinition = "TEXT")
     private String content;
 
     @Column(name = "created_by")
     private Long createdBy;
 
-    @CreationTimestamp
-    @Column(name = "created_at", updatable = false)
+    @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
 }

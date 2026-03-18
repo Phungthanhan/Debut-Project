@@ -5,11 +5,10 @@
     class="bg-white dark:bg-[#2a2a2a] p-3.5 rounded-xl border transition-all relative overflow-hidden group hover:shadow-lg cursor-pointer"
     :class="[
       borderClass,
-      /* Bỏ nền đỏ nếu đã ở cột WON */
-      {'bg-red-50/40 dark:bg-red-900/10': isViolated && stageCode !== LeadStage.WON}
+      {'bg-red-50/40 dark:bg-red-900/10': isViolated && stageCode !== 'WON'}
     ]"
   >
-    <div v-if="isViolated && stageCode !== LeadStage.WON" class="absolute left-0 top-0 bottom-0 w-1 bg-red-500"></div>
+    <div v-if="isViolated && stageCode !== 'WON'" class="absolute left-0 top-0 bottom-0 w-1 bg-red-500"></div>
 
     <div class="flex justify-between items-start pl-1">
       <div class="flex items-center gap-3">
@@ -32,7 +31,7 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-1.5 mt-3 pl-1">
-      <div v-if="isViolated && stageCode !== LeadStage.WON" class="flex items-center gap-1 text-[10px] text-red-600 font-bold bg-red-100 dark:bg-red-900/50 border border-red-200 px-1.5 py-0.5 rounded-sm">
+      <div v-if="isViolated && stageCode !== 'WON'" class="flex items-center gap-1 text-[10px] text-red-600 font-bold bg-red-100 dark:bg-red-900/50 border border-red-200 px-1.5 py-0.5 rounded-sm">
         <el-icon><Timer /></el-icon> Quá hạn
       </div>
       
@@ -64,16 +63,22 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Timer, Phone, ChatDotRound } from '@element-plus/icons-vue';
-import { LeadType, SlaStatus, LeadStage, type KanbanCard } from '../models/crm-kanban.model';
+import { LeadType, SlaStatus, type KanbanCard } from '../models/crm-kanban.model';
 
+// 🔥 FIX TYPE ERROR: Khai báo rõ kiểu dữ liệu nhận vào
 const props = defineProps<{
-  card: KanbanCard;
-  stageCode: string | LeadStage; // Bổ sung prop này để check xem đang ở cột nào
+  card?: KanbanCard;
+  stageCode?: string;
 }>();
 
-defineEmits(['click-card', 'call', 'message']);
+// 🔥 FIX TYPE ERROR: Khai báo rõ kiểu dữ liệu phát ra (Emit)
+defineEmits<{
+  (e: 'click-card', card: KanbanCard): void;
+  (e: 'call', card: KanbanCard): void;
+  (e: 'message', card: KanbanCard): void;
+}>();
 
-const isViolated = computed(() => props.card.slaStatus === SlaStatus.VIOLATED);
+const isViolated = computed(() => props.card?.slaStatus === SlaStatus.VIOLATED);
 
 const getInitials = (name?: string) => {
   if (!name || name.trim() === '') return 'U';
@@ -81,19 +86,16 @@ const getInitials = (name?: string) => {
 };
 
 const borderClass = computed(() => {
-  if (isViolated.value && props.stageCode !== LeadStage.WON) return 'border-red-300 dark:border-red-800';
-  if (props.card.leadType === LeadType.HOT) return 'border-orange-200 dark:border-orange-800/50';
+  if (isViolated.value && props.stageCode !== 'WON') return 'border-red-300 dark:border-red-800';
+  if (props.card?.leadType === LeadType.HOT) return 'border-orange-200 dark:border-orange-800/50';
   return 'border-gray-200 dark:border-gray-700/80';
 });
 
 const scoreClass = computed(() => {
-  switch(props.card.leadType) {
-    case LeadType.HOT: 
-      return 'bg-gradient-to-r from-orange-400 to-red-500 text-white border-none';
-    case LeadType.WARM: 
-      return 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400';
-    default: 
-      return 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400';
+  switch(props.card?.leadType) {
+    case LeadType.HOT: return 'bg-gradient-to-r from-orange-400 to-red-500 text-white border-none';
+    case LeadType.WARM: return 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400';
+    default: return 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400';
   }
 });
 </script>

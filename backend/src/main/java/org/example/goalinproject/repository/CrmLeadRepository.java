@@ -1,6 +1,9 @@
 package org.example.goalinproject.repository;
 
+import org.example.goalinproject.crm.enums.LeadStage;
 import org.example.goalinproject.entity.CrmLead;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -38,4 +41,11 @@ public interface CrmLeadRepository extends JpaRepository<CrmLead, Long> {
             "ORDER BY (SELECT COUNT(l.id) FROM crm_leads l WHERE l.assigned_to = u.id AND l.current_stage IN ('NEW', 'CONTACTING')) ASC " +
             "LIMIT 1", nativeQuery = true)
     Long findNextSaleIdRoundRobin();
+
+    long countByCurrentStage(LeadStage currentStage);
+    long countByCurrentStageAndAssignedTo(LeadStage currentStage, Long assignedTo);
+
+    Page<CrmLead> findByCurrentStageOrderBySlaDeadlineAsc(LeadStage currentStage, Pageable pageable);
+    Page<CrmLead> findByCurrentStageAndAssignedToOrderBySlaDeadlineAsc(LeadStage currentStage, Long assignedTo, Pageable pageable);
+
 }
