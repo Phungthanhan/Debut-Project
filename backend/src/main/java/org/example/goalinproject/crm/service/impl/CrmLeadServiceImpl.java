@@ -17,10 +17,9 @@ import org.example.goalinproject.repository.CrmLeadRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
+import java.text.Normalizer;
+import java.util.*;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -45,13 +44,10 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                 rule
         );
 
-
         LeadType leadType = classifyLead(totalScore, rule);
 
         Long assignedSaleId = leadRepository.findNextSaleIdRoundRobin();
-        if (assignedSaleId == null) {
-            assignedSaleId = 1L;
-        }
+        if (assignedSaleId == null) assignedSaleId = 1L;
 
         CrmLead lead = CrmLead.builder()
                 .studentId(request.getStudentId())
@@ -63,9 +59,36 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                 .createdBy(instructorId)
                 .build();
 
-        if (request.getTagIds() != null && !request.getTagIds().isEmpty()) {
-            List<CrmTag> tags = tagRepository.findAllById(request.getTagIds());
-            lead.setTags(new HashSet<>(tags));
+        // 🌟 LOGIC TỰ ĐỘNG CHUẨN HÓA VÀ TẠO TAG MỚI
+        if (request.getTags() != null && !request.getTags().isEmpty()) {
+            Set<CrmTag> leadTags = new HashSet<>();
+            for (String tagInput : request.getTags()) {
+                String inputTrimmed = tagInput.trim();
+
+                // 1. Tìm xem mã chính xác (bỏ qua Hoa/Thường) đã có chưa? (VD: input là "#DuHoc" hoặc "#duhoc")
+                Optional<CrmTag> existingTag = tagRepository.findByCodeIgnoreCase(inputTrimmed);
+
+                if (existingTag.isPresent()) {
+                    leadTags.add(existingTag.get()); // Nếu có rồi thì lấy dùng luôn
+                } else {
+                    // 2. Nếu chưa có, tiến hành chuẩn hóa tiếng Việt thành mã code mới
+                    String normalizedCode = normalizeTagCode(inputTrimmed);
+
+                    // 3. Tìm lại một lần nữa theo mã đã chuẩn hóa
+                    CrmTag tag = tagRepository.findByCodeIgnoreCase(normalizedCode).orElseGet(() -> {
+                        CrmTag newTag = CrmTag.builder()
+                                .code(normalizedCode)
+                                // Làm đẹp tên: Nếu user gõ "#depzai", ta cắt dấu # đi để tên hiển thị là "depzai"
+                                .name(inputTrimmed.startsWith("#") ? inputTrimmed.substring(1) : inputTrimmed)
+                                .color("#6366f1")
+                                .isActive(true)
+                                .build();
+                        return tagRepository.save(newTag);
+                    });
+                    leadTags.add(tag);
+                }
+            }
+            lead.setTags(leadTags);
         }
 
         lead = leadRepository.save(lead);
@@ -83,7 +106,7 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         return QuickCaptureResponseDto.builder()
                 .leadId(lead.getId())
                 .totalScore(totalScore)
-                .leadType(leadType.name()) // 🌟 Ép kiểu về String cho Frontend đọc
+                .leadType(leadType.name())
                 .assignedTo(assignedSaleId)
                 .build();
     }
@@ -223,6 +246,28 @@ public class CrmLeadServiceImpl implements CrmLeadService {
             return LeadType.WARM;
         }
         return LeadType.COLD;
+    }
+
+    // =========================================================================================
+    // HÀM CHUẨN HÓA: ÉP TIẾNG VIỆT CÓ DẤU -> MÃ CODE CHUẨN KHÔNG DẤU (VD: "Khóa Học" -> "#khoa_hoc")
+    // =========================================================================================
+    private String normalizeTagCode(String name) {
+        if (name == null || name.trim().isEmpty()) return "";
+
+        // Lowercase và Xóa dấu tiếng Việt
+        String temp = name.trim().toLowerCase();
+        temp = Normalizer.normalize(temp, Normalizer.Form.NFD);
+        Pattern pattern = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
+        temp = pattern.matcher(temp).replaceAll("");
+        temp = temp.replace("đ", "d").replace("đ", "d");
+
+        // Giữ lại chữ và số, thay khoảng trắng/kí tự lạ bằng dấu gạch dưới "_"
+        temp = temp.replaceAll("[^a-z0-9]+", "_");
+
+        // Cắt bỏ dấu gạch dưới dư thừa ở 2 đầu
+        temp = temp.replaceAll("^_|_$", "");
+
+        return "#" + temp;
     }
 
 

@@ -19,6 +19,8 @@ public class QuickCaptureRequestDto {
     @Max(value = 5, message = "Đánh giá tối đa là 5 sao")
     private Integer instructorRating;
 
-    private List<Long> tagIds;
+    // 🌟 ĐÃ SỬA: Đổi từ List<Long> tagIds sang List<String> tags
+    private List<String> tags;
+
     private String quickNote;
 }
