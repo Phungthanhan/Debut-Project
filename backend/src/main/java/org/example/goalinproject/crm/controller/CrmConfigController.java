@@ -15,6 +15,7 @@ public class CrmConfigController {
 
     private final CrmConfigService configService;
 
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_CREATE + "') or hasAuthority('" + CrmPermissions.CRM_LEAD_VIEW + "')")
     @GetMapping("/tags")
     public ApiResponse<?> getTags() {
         return ApiResponse.success(configService.getActiveTags(), "Tags retrieved successfully");

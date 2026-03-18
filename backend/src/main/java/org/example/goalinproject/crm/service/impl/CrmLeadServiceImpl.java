@@ -1,6 +1,7 @@
 package org.example.goalinproject.crm.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.crm.dto.request.ConvertLeadRequestDto;
 import org.example.goalinproject.crm.dto.request.QuickCaptureRequestDto;
 import org.example.goalinproject.crm.dto.response.QuickCaptureResponseDto;
 import org.example.goalinproject.crm.enums.LeadStage; // 🌟 IMPORT ENUM
@@ -8,7 +9,9 @@ import org.example.goalinproject.crm.enums.LeadType;  // 🌟 IMPORT ENUM
 import org.example.goalinproject.crm.repository.CrmScoringRuleRepository;
 import org.example.goalinproject.crm.repository.CrmTagRepository;
 import org.example.goalinproject.crm.service.CrmLeadService;
+import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.*;
+import org.example.goalinproject.repository.ClassParticipationRepository;
 import org.example.goalinproject.repository.CrmActivityRepository;
 import org.example.goalinproject.repository.CrmLeadRepository;
 import org.springframework.stereotype.Service;
@@ -27,6 +30,7 @@ public class CrmLeadServiceImpl implements CrmLeadService {
     private final CrmTagRepository tagRepository;
     private final CrmActivityRepository activityRepository;
     private final CrmScoringRuleRepository ruleRepository;
+    private final ClassParticipationRepository participationRepository; // 🌟 THÊM REPOSITORY ĐỂ LƯU VÀO LỚP
 
     @Override
     @Transactional
@@ -41,7 +45,7 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                 rule
         );
 
-        // 🌟 ĐÃ SỬA: Nhận về kiểu LeadType (Enum)
+
         LeadType leadType = classifyLead(totalScore, rule);
 
         Long assignedSaleId = leadRepository.findNextSaleIdRoundRobin();
@@ -52,9 +56,9 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         CrmLead lead = CrmLead.builder()
                 .studentId(request.getStudentId())
                 .classId(request.getClassId())
-                .currentStage(LeadStage.NEW) // 🌟 Gán thẳng Enum LeadStage
+                .currentStage(LeadStage.NEW)
                 .totalScore(totalScore)
-                .leadType(leadType) // 🌟 Gán thẳng Enum LeadType
+                .leadType(leadType)
                 .assignedTo(assignedSaleId)
                 .createdBy(instructorId)
                 .build();
@@ -127,6 +131,53 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         return result;
     }
 
+    // ====================================================================
+    // 🚀 API-CRM-106: LOGIC CHỐT ĐƠN (CONVERT LEAD)
+    // ====================================================================
+    @Override
+    @Transactional
+    public Map<String, Object> convertLead(Long leadId, ConvertLeadRequestDto request, Long saleId) {
+        CrmLead lead = leadRepository.findById(leadId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy khách hàng tiềm năng với ID: " + leadId));
+
+        if (lead.getCurrentStage() == LeadStage.WON) {
+            throw new RuntimeException("Khách hàng này đã được chốt đơn thành công trước đó!");
+        }
+
+        String regDataJson = "{\"final_price\": " + request.getFinalPrice() + "}";
+
+        ClassParticipation participation = ClassParticipation.builder()
+                .classId(request.getClassId())
+                .studentId(lead.getStudentId())
+                .registrationData(regDataJson)
+                .status(ParticipationStatus .REGISTERED)
+                .build();
+
+        participation = participationRepository.save(participation);
+
+        // 3. Khóa thẻ Kanban (Chuyển sang WON)
+        lead.setCurrentStage(LeadStage.WON);
+        leadRepository.save(lead);
+
+        // 4. Ghi vết ăn mừng vào Timeline
+        CrmActivity activity = CrmActivity.builder()
+                .leadId(lead.getId())
+                .activityType("STAGE_CHANGE")
+                .outcome("SUCCESS")
+                .content("🎉 CHỐT ĐƠN THÀNH CÔNG! Đã ghi danh học viên vào Lớp học ID: " + request.getClassId() +
+                        " với giá: " + request.getFinalPrice() + " VNĐ")
+                .createdBy(saleId)
+                .build();
+        activityRepository.save(activity);
+
+        // 5. Trả về đúng format
+        Map<String, Object> response = new HashMap<>();
+        response.put("crm_status", LeadStage.WON.name());
+        response.put("participation_id", participation.getId());
+
+        return response;
+    }
+
     // =========================================================================================
     // CÁC HÀM HỖ TRỢ DÙNG CHUNG
     // =========================================================================================
@@ -165,7 +216,6 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         return totalScore;
     }
 
-    // 🌟 ĐÃ SỬA: Hàm này giờ trả về trực tiếp Enum LeadType (Không có .name() nữa)
     private LeadType classifyLead(int totalScore, CrmScoringRule rule) {
         if (totalScore >= rule.getThresholds().getHotMin()) {
             return LeadType.HOT;
@@ -174,4 +224,6 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         }
         return LeadType.COLD;
     }
+
+
 }

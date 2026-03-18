@@ -1,9 +1,11 @@
 package org.example.goalinproject.crm.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.constant.CrmPermissions;
 import org.example.goalinproject.crm.dto.request.SendBulkRequestDto;
 import org.example.goalinproject.crm.service.CrmCampaignService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -18,6 +20,7 @@ public class CrmCampaignController {
     private final CrmCampaignService campaignService;
 
     // API-CRM-005: Gửi Chiến dịch hàng loạt (Bất đồng bộ)
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_CAMPAIGN_SEND + "')")
     @PostMapping("/send-bulk")
     public ResponseEntity<?> sendBulkAsync(@RequestBody SendBulkRequestDto request) {
         // 1. Tạo một mã Job ID ngẫu nhiên để theo dõi tiến trình
