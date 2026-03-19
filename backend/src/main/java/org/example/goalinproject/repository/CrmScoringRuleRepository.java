@@ -1,4 +1,4 @@
-package org.example.goalinproject.crm.repository;
+package org.example.goalinproject.repository;
 
 import org.example.goalinproject.entity.CrmScoringRule;
 import org.springframework.data.jpa.repository.JpaRepository;

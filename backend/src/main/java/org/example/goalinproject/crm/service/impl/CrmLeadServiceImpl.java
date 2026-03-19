@@ -2,17 +2,15 @@ package org.example.goalinproject.crm.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j; // 🌟 ĐÃ THÊM LOG
-import org.example.goalinproject.crm.dto.request.AssignLeadRequestDto;
 import org.example.goalinproject.crm.dto.request.ConvertLeadRequestDto;
 import org.example.goalinproject.crm.dto.request.QuickCaptureRequestDto;
 import org.example.goalinproject.crm.dto.request.SendSingleEmailRequestDto; // 🌟 ĐÃ THÊM IMPORT
-import org.example.goalinproject.crm.dto.response.LeadResponseDto;
 import org.example.goalinproject.crm.dto.response.QuickCaptureResponseDto;
 import org.example.goalinproject.crm.dto.response.SaleStaffResponseDto;
 import org.example.goalinproject.crm.enums.LeadStage;
 import org.example.goalinproject.crm.enums.LeadType;
-import org.example.goalinproject.crm.repository.CrmScoringRuleRepository;
-import org.example.goalinproject.crm.repository.CrmTagRepository;
+import org.example.goalinproject.repository.CrmScoringRuleRepository;
+import org.example.goalinproject.repository.CrmTagRepository;
 import org.example.goalinproject.crm.service.CrmCampaignService;
 import org.example.goalinproject.crm.service.CrmLeadService;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
