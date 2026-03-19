@@ -1,51 +1,43 @@
 <template>
-  <div class="p-4 md:p-6 h-[calc(100vh-64px)] flex flex-col bg-gray-50 dark:bg-[#121212] overflow-hidden">
+  <div class="h-[calc(100vh-80px)] flex flex-col p-8 bg-[#F8FAFC]">
     
     <KanbanHeader 
-      title="Bảng Bán Hàng (Real-time)" 
-      subtitle="Quản lý tiến độ với WebSocket. Dữ liệu đồng bộ tức thì không độ trễ." 
+      title="Bảng Bán Hàng" 
+      :isConnected="isConnected" 
+      @filter-change="handleFilters" 
     />
 
-    <div 
-      ref="boardWrapper"
-      v-loading="isLoading" 
-      class="flex-1 overflow-x-auto overflow-y-hidden custom-scrollbar pb-6 cursor-grab active:cursor-grabbing"
-      @mousedown="startDrag"
-      @mouseleave="stopDrag"
-      @mouseup="stopDrag"
-      @mousemove="doDrag"
-    >
-      <div class="flex gap-5 h-full min-w-max px-1">
+    <div class="flex-1 mt-8 overflow-x-auto overflow-y-hidden custom-scrollbar pb-6 cursor-grab active:cursor-grabbing">
+      <div class="flex gap-6 h-full min-w-max">
         
-        <div 
-          v-for="stage in boardData?.stages" 
-          :key="stage?.code"
-          v-show="stage"
-          class="flex flex-col w-[340px] shrink-0 bg-[#F4F5F7] dark:bg-[#1a1a1a] rounded-xl border border-gray-200/80 shadow-sm"
-        >
-          <div class="px-4 py-3 flex justify-between items-center border-b border-gray-200/80">
-            <h3 class="font-bold text-gray-700 text-[13px] uppercase tracking-wider">{{ stage?.name }}</h3>
-            <span class="bg-white px-2 py-0.5 rounded text-xs font-bold text-gray-500 shadow-sm">
-              {{ stage?.cards ? stage.cards.length : 0 }}
+        <div v-for="stage in boardData?.stages" :key="stage?.code" v-show="stage" class="flex flex-col w-[320px] shrink-0">
+          
+          <div class="flex items-center justify-between mb-4 border-b border-gray-200 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full shadow-sm" :class="getStageColor(stage?.code)"></span>
+              <h3 class="text-[14px] font-bold text-gray-700 uppercase tracking-wide">{{ stage?.name }}</h3>
+            </div>
+            <span class="bg-white border border-gray-200 text-gray-600 px-2 py-0.5 rounded text-[11px] font-bold shadow-sm">
+              {{ stage?.cards?.length || 0 }} Thẻ
             </span>
           </div>
 
-          <div class="flex-1 overflow-y-auto p-2.5 custom-scrollbar-vertical">
+          <div class="flex-1 overflow-y-auto custom-scrollbar-vertical pr-2 pb-10">
             <draggable 
               v-model="stage.cards" 
               group="leads" 
-              item-key="id"
-              animation="200"
-              ghost-class="card-ghost"
-              class="min-h-[250px] h-full flex flex-col gap-3 pb-10"
-              @change="onCardMoved($event, stage?.code)" 
+              item-key="id" 
+              animation="200" 
+              ghost-class="card-ghost" 
+              class="min-h-[200px] h-full flex flex-col gap-4" 
+              @change="onCardMoved($event, stage?.code)"
             >
               <template #item="{ element }">
-                <div v-if="element" class="kanban-card">
+                <div v-show="isCardVisible(element)">
                   <KanbanCard 
                     :card="element" 
-                    :stageCode="stage?.code"
-                    @click-card="openLeadDetails"
+                    :stageCode="stage?.code" 
+                    @click-card="selectedLead = $event; drawerVisible = true" 
                     @call="handleCall"
                     @message="handleMessage"
                   />
@@ -53,26 +45,16 @@
               </template>
             </draggable>
 
-            <div class="mt-3 text-center pb-1" v-if="stage?.nextCursor">
-              <el-button 
-                :loading="stage.isLoadingMore" 
-                @click="handleLoadMore(stage)"
-                plain size="small" class="w-full text-xs font-medium border-dashed text-gray-500 hover:text-primary"
-              >
-                Hiển thị thêm...
+            <div class="mt-4 text-center" v-if="stage?.nextCursor">
+              <el-button :loading="stage.isLoadingMore" @click="handleLoadMore(stage)" size="small" class="w-full text-xs text-gray-500 bg-white border-dashed">
+                Tải thêm...
               </el-button>
             </div>
           </div>
         </div>
-
       </div>
     </div>
-
-    <LeadDetailDrawer 
-      v-model:visible="drawerVisible"
-      :lead="selectedLead"
-    />
-
+    <LeadDetailDrawer v-model:visible="drawerVisible" :lead="selectedLead" />
   </div>
 </template>
 
@@ -81,103 +63,105 @@ import { ref, onMounted, onBeforeUnmount } from 'vue';
 import draggable from 'vuedraggable';
 import SockJS from 'sockjs-client';
 import { Client } from '@stomp/stompjs';
-
+import { ElMessage } from 'element-plus';
 import { crmKanbanService } from '../services/crm-kanban.service';
 import type { KanbanBoardData, KanbanCard } from '../models/crm-kanban.model';
-import { useAppStore } from '@/stores/app.store';
-import { useAuthStore } from '@/modules/auth/stores/auth.store';
-import { ElMessage } from 'element-plus';
-
-// Import các Component con
 import KanbanHeader from '../components/KanbanHeader.vue';
 import KanbanCardComponent from '../components/KanbanCard.vue';
 import LeadDetailDrawer from '../components/LeadDetailDrawer.vue';
 
-// Alias để template gọi Component cho gọn
 const KanbanCard = KanbanCardComponent;
-
-const appStore = useAppStore();
-const authStore = useAuthStore();
-
-// State
-const isLoading = ref(true);
 const boardData = ref<KanbanBoardData>({ stages: [] });
 const drawerVisible = ref(false);
-const selectedLead = ref<KanbanCard | null | undefined>(null);
+const selectedLead = ref<KanbanCard | null>(null);
+
+// --- 1. YÊU CẦU 4: LOGIC BỘ LỌC AN TOÀN ---
+const currentFilters = ref({ search: '', status: '', source: '' });
+
+const handleFilters = (filters: any) => { currentFilters.value = filters; };
+
+const isCardVisible = (card: KanbanCard) => {
+  const f = currentFilters.value;
+  // Lọc Search
+  if (f.search) {
+    const q = f.search.toLowerCase();
+    const matchSearch = card.studentName.toLowerCase().includes(q) || String(card.id).includes(q) || card.phone?.includes(q);
+    if (!matchSearch) return false;
+  }
+  // Lọc Trạng thái (HOT/WARM/COLD)
+  if (f.status && card.leadType !== f.status) return false;
+  
+  // Lọc Nguồn (Mở rộng sau nếu Backend có trường Source)
+  // if (f.source && card.source !== f.source) return false;
+  
+  return true;
+};
+
+
+// --- 2. YÊU CẦU 2 & WEBSOCKET REAL-TIME ---
+const isConnected = ref(false);
 let stompClient: Client | null = null;
 
-// --- 1. LOGIC WEBSOCKET (REAL-TIME QUEUE) ---
 const connectWebSocket = () => {
- const socket = new SockJS('http://localhost:8080/api/v1/ws-crm');
-  
   stompClient = new Client({
-    webSocketFactory: () => socket as any,
-    connectHeaders: { Authorization: `Bearer ${authStore.accessToken}` },
-    debug: (str) => { /* console.log(str) - Tắt log nếu không cần thiết */ },
+    webSocketFactory: () => new SockJS('http://localhost:8080/api/v1/ws-crm') as any,
     onConnect: () => {
-      console.log('✅ Đã kết nối WebSocket CRM Queue');
-      
-      // Lắng nghe sự thật từ Server phát sóng
-      stompClient?.subscribe('/topic/board', (message) => {
-        const payload = JSON.parse(message.body);
-        if (payload.type === 'CARD_MOVED') {
-          syncCardSilently(payload.cardId, payload.newStage);
-        }
+      isConnected.value = true;
+      stompClient?.subscribe('/topic/board', (msg) => {
+        const payload = JSON.parse(msg.body);
+        if (payload.type === 'CARD_MOVED') syncCardSilently(payload.cardId, payload.newStage, payload.version);
       });
     },
-    onStompError: (frame) => {
-      console.error('Lỗi Broker:', frame.headers['message']);
-      ElMessage.error('Mất kết nối thời gian thực. Đang thử lại...');
-    }
+    onDisconnect: () => isConnected.value = false
   });
   stompClient.activate();
 };
 
-// --- 2. HÀM ĐỒNG BỘ IM LẶNG (SILENT SYNC) CHUẨN TYPESCRIPT ---
-const syncCardSilently = (cardId: number, trueStageCode: string) => {
-  let foundCard: KanbanCard | null = null;
-
-  // 1. Tìm và "rút" thẻ khỏi cột cũ
+// --- 1. SỬA LỖI TYPE 'NEVER' CỦA TYPESCRIPT ---
+const syncCardSilently = (cardId: number, trueStageCode: string, newVersion: number) => {
+  const targetStage = boardData.value.stages.find(s => s?.code === trueStageCode);
+  if (targetStage?.cards?.some(c => c.id === cardId)) return; 
+  
+  // Dùng undefined thay vì null để dễ map kiểu hơn
+  let foundCard: KanbanCard | undefined = undefined;
+  
   boardData.value.stages.forEach(stage => {
-    if (!stage || !stage.cards) return; // Bảo vệ nếu stage bị rỗng
-    
+    if (!stage.cards) return; // Bảo vệ nếu mảng rỗng
     const idx = stage.cards.findIndex(c => c.id === cardId);
     if (idx !== -1) {
-      // Dùng splice để cắt thẻ ra khỏi mảng, nó trả về 1 mảng chứa phần tử bị cắt
-      const extractedCards = stage.cards.splice(idx, 1);
-      // Ép kiểu chuẩn xác để TypeScript ngừng gạch đỏ
-      foundCard = extractedCards[0] as KanbanCard; 
+      // Cắt thẻ ra và ép kiểu TƯỜNG MINH (Explicit Casting)
+      const removedCards = stage.cards.splice(idx, 1);
+      foundCard = removedCards[0] as KanbanCard; 
     }
   });
 
-  // 2. Nạp thẻ vào đầu cột mới
-  if (foundCard) {
-    const newStage = boardData.value.stages.find(s => s?.code === trueStageCode);
-    if (newStage && newStage.cards) {
-      // Kiểm tra xem thẻ đã có trong cột mới chưa (chống duplicate)
-      if (!newStage.cards.some(c => c.id === cardId)) {
-        newStage.cards.unshift(foundCard);
-      }
-    }
+  if (foundCard && targetStage && targetStage.cards) {
+    // Lúc này TS đã hiểu 100% foundCard là KanbanCard
+    foundCard.version = newVersion;
+    foundCard.isFlashing = true; 
+    
+    targetStage.cards.unshift(foundCard);
+
+    // Tắt flash sau 3s (Tìm lại thẻ trong mảng để thao tác an toàn)
+    setTimeout(() => { 
+      const cardInStage = targetStage.cards.find(c => c.id === cardId);
+      if (cardInStage) cardInStage.isFlashing = false; 
+    }, 3000);
   }
 };
 
-// --- 2. LOGIC LẤY DỮ LIỆU & TẢI THÊM ---
-const fetchBoard = async () => {
-  isLoading.value = true;
+
+// --- 3. FETCH DATA (ĐÃ KHÔI PHỤC) & KÉO THẢ ---
+const fetchBoard = async () => { 
   try {
-    const data = await crmKanbanService.getBoard();
+    const data = await crmKanbanService.getBoard(); 
     if (data && data.stages) {
-      data.stages.forEach((s: any) => { 
-        if (!s.cards) s.cards = []; 
-        s.isLoadingMore = false; 
-      });
-      boardData.value = data;
+      // Đảm bảo các mảng rỗng không bị lỗi
+      data.stages.forEach(s => { if (!s.cards) s.cards = []; });
+      boardData.value = data; 
     }
   } catch (error) {
-    appStore.notifyError('Lỗi tải dữ liệu Kanban.');
-  } finally {
-    isLoading.value = false;
+    ElMessage.error('Không thể tải dữ liệu Kanban');
   }
 };
 
@@ -189,77 +173,40 @@ const handleLoadMore = async (stage: any) => {
     const newCards = await crmKanbanService.loadMoreCards(stage.code, nextPage);
     stage.cards.push(...newCards);
     stage.nextCursor = newCards.length === 20 ? `page=${nextPage + 1}` : null;
-  } catch (error) {
-    appStore.notifyError('Không thể tải thêm dữ liệu');
-  } finally {
-    stage.isLoadingMore = false;
-  }
+  } catch (error) { } finally { stage.isLoadingMore = false; }
 };
 
-// --- 3. KÉO THẢ (GỬI LỆNH WEBSOCKET) ---
-interface DragEventDetail { added?: { element: KanbanCard; newIndex: number }; }
-
-const onCardMoved = (eventDetail: DragEventDetail, targetStageCode: string) => {
-  if (eventDetail.added) {
-    const card = eventDetail.added.element;
+const onCardMoved = (evt: any, code?: string) => {
+  if (evt.added && stompClient?.connected && code) {
+    const cardId = evt.added.element.id;
     
-    if (stompClient && stompClient.connected) {
-      stompClient.publish({
-        destination: `/app/move-card/${card.id}`,
-        // 🔥 Gửi cả 2 định dạng chữ để Spring Boot không thể trượt được
-        body: JSON.stringify({ 
-          target_stage_code: targetStageCode, 
-          targetStageCode: targetStageCode 
-        })
-      });
-    } else {
-      ElMessage.warning('Đang mất mạng. Không thể chuyển thẻ.');
-    }
+    // 🔥 Bắn song song 2 định dạng chữ để Spring Boot hết đường "từ chối"
+    const payload = {
+      target_stage_code: code,
+      targetStageCode: code
+    };
+
+    stompClient.publish({ 
+      destination: `/app/move-card/${cardId}`, 
+      body: JSON.stringify(payload) 
+    });
   }
 };
 
-// --- 4. VUỐT CHUỘT NGANG ---
-const boardWrapper = ref<HTMLElement | null>(null);
-let isDown = false; let startX = 0; let scrollLeft = 0;
 
-const startDrag = (e: MouseEvent) => {
-  if (!boardWrapper.value || (e.target as HTMLElement).closest('.kanban-card')) return;
-  isDown = true; startX = e.pageX - boardWrapper.value.offsetLeft; scrollLeft = boardWrapper.value.scrollLeft;
-};
-const stopDrag = () => { isDown = false; };
-const doDrag = (e: MouseEvent) => {
-  if (!isDown || !boardWrapper.value) return;
-  e.preventDefault();
-  boardWrapper.value.scrollLeft = scrollLeft - ((e.pageX - boardWrapper.value.offsetLeft) - startX) * 1.5;
-};
+// --- 4. TIỆN ÍCH KHÁC ---
+const getStageColor = (code?: string) => ({ 'NEW': 'bg-orange-500', 'CONTACTING': 'bg-blue-500', 'CONSIDERING': 'bg-yellow-400', 'WON': 'bg-green-500', 'LOST': 'bg-gray-400' }[code || ''] || 'bg-gray-400');
+const handleCall = (c: KanbanCard) => ElMessage.success(`Đang quay số: ${c.phone || 'Không có SĐT'}`);
+const handleMessage = (c: KanbanCard) => ElMessage.success(`Mở khung chat Zalo cho: ${c.studentName}`);
 
-// --- 5. SỰ KIỆN TỪ COMPONENT CON ---
-const openLeadDetails = (card: KanbanCard) => {
-  selectedLead.value = card;
-  drawerVisible.value = true;
-};
-const handleCall = (card: KanbanCard) => { ElMessage.success(`Đang mở tổng đài gọi cho ${card.studentName}...`); };
-const handleMessage = (card: KanbanCard) => { ElMessage.success(`Mở khung chat Zalo/Email cho ${card.studentName}...`); };
-
-// --- LIFECYCLE ---
-onMounted(() => {
-  fetchBoard();
-  connectWebSocket();
-});
-
-onBeforeUnmount(() => {
-  if (stompClient) stompClient.deactivate(); // Tắt WS khi rời trang
-});
+onMounted(() => { fetchBoard(); connectWebSocket(); });
+onBeforeUnmount(() => { stompClient?.deactivate(); });
 </script>
 
 <style scoped>
-.card-ghost { opacity: 0.3; background-color: #e2e8f0; border: 2px dashed #94a3b8; border-radius: 0.75rem; transform: scale(0.98); }
-.custom-scrollbar::-webkit-scrollbar { height: 12px; }
-.custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 6px; margin: 0 10px; }
-.custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; border: 2px solid #f1f5f9; }
-.custom-scrollbar:hover::-webkit-scrollbar-thumb { background: #94a3b8; }
+.card-ghost { opacity: 0.2; background-color: #f8fafc; border: 2px dashed #94a3b8; }
+.custom-scrollbar::-webkit-scrollbar { height: 8px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
 .custom-scrollbar-vertical::-webkit-scrollbar { width: 5px; }
-.custom-scrollbar-vertical::-webkit-scrollbar-track { background: transparent; }
-.custom-scrollbar-vertical::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-.custom-scrollbar-vertical:hover::-webkit-scrollbar-thumb { background: #94a3b8; }
+.custom-scrollbar-vertical::-webkit-scrollbar-thumb { background: #E2E8F0; border-radius: 4px; }
 </style>

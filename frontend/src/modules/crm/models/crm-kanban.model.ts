@@ -29,14 +29,17 @@ export interface KanbanTag {
 export interface KanbanCard {
   id: number;
   studentName: string;
-  avatar: string;
+  avatar?: string;
+  phone?: string;
+  email?: string;
   totalScore: number;
-  leadType: LeadType;      // 🔥 Sử dụng Enum
-  slaStatus: SlaStatus;    // 🔥 Sử dụng Enum
-  version: number;
-  tags: KanbanTag[];
+  leadType: LeadType; // HOT, WARM, COLD
+  slaStatus: SlaStatus; // NORMAL, WARNING, VIOLATED
+  slaDeadline?: string; // ISO string, ví dụ: "2026-03-18T15:30:00Z"
+  version?: number;
+  tags: { id: number; name: string; color: string }[];
+  isFlashing?: boolean; // 🔥 Thuộc tính tạm cho hiệu ứng flash
 }
-
 export interface KanbanStage {
   code: LeadStage | string; 
   name: string;

@@ -2,100 +2,103 @@
   <div 
     v-if="card"
     @click="$emit('click-card', card)"
-    class="bg-white dark:bg-[#2a2a2a] p-3.5 rounded-xl border transition-all relative overflow-hidden group hover:shadow-lg cursor-pointer"
-    :class="[
-      borderClass,
-      {'bg-red-50/40 dark:bg-red-900/10': isViolated && stageCode !== 'WON'}
-    ]"
+    class="bg-white rounded-[12px] p-5 border border-gray-200 hover:shadow-lg transition-all duration-200 cursor-pointer relative"
+    :class="{'ring-2 ring-red-400': isViolated && stageCode !== 'WON', 'flash-highlight': card.isFlashing}"
   >
-    <div v-if="isViolated && stageCode !== 'WON'" class="absolute left-0 top-0 bottom-0 w-1 bg-red-500"></div>
-
-    <div class="flex justify-between items-start pl-1">
+    <div class="flex justify-between items-start">
       <div class="flex items-center gap-3">
-        <el-avatar :size="36" class="bg-primary text-white text-sm font-bold shadow-sm shrink-0">
+        <img v-if="card.avatar" :src="card.avatar" class="w-10 h-10 rounded-full object-cover shadow-sm" />
+        <div v-else class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-sm shadow-sm">
           {{ getInitials(card.studentName) }}
-        </el-avatar>
-        <div class="flex flex-col justify-center">
-          <h4 class="font-bold text-[14px] text-gray-800 dark:text-gray-100 line-clamp-1 group-hover:text-primary transition-colors leading-tight">
-            {{ card.studentName || 'Khách hàng ẩn' }}
-          </h4>
-          <p class="text-[11px] text-gray-400 font-mono mt-0.5">#{{ card.id }}</p>
+        </div>
+        <div>
+          <h4 class="font-bold text-[14px] text-gray-900 leading-tight">{{ card.studentName || 'Khách hàng ẩn' }}</h4>
+          <span class="text-[11px] font-medium" :class="isViolated ? 'text-red-500' : 'text-gray-400'">
+            SLA: {{ slaCountdown }}
+          </span>
         </div>
       </div>
+      <button class="text-gray-400 hover:text-gray-600"><el-icon><MoreFilled /></el-icon></button>
+    </div>
 
-      <div class="shrink-0">
-        <span :class="scoreClass" class="px-2 py-1 rounded-md flex items-center gap-1 text-[12px] font-bold shadow-sm">
-          {{ card.totalScore }}đ
-        </span>
+    <div class="mt-4 space-y-2">
+      <div class="flex items-center gap-2.5 text-[13px] text-gray-500">
+        <el-icon class="text-gray-400"><Phone /></el-icon>
+        <span>{{ card.phone || 'Chưa cập nhật SĐT' }}</span>
+      </div>
+      <div class="flex items-center gap-2.5 text-[13px] text-gray-500">
+        <el-icon class="text-gray-400"><Message /></el-icon>
+        <span class="truncate">{{ card.email || 'Chưa cập nhật Email' }}</span>
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-1.5 mt-3 pl-1">
-      <div v-if="isViolated && stageCode !== 'WON'" class="flex items-center gap-1 text-[10px] text-red-600 font-bold bg-red-100 dark:bg-red-900/50 border border-red-200 px-1.5 py-0.5 rounded-sm">
-        <el-icon><Timer /></el-icon> Quá hạn
-      </div>
-      
-      <span 
-        v-for="tag in card.tags" 
-        :key="tag.id"
-        class="px-2 py-0.5 text-[10px] font-medium rounded-full bg-gray-50 dark:bg-[#1e1e1e] border border-gray-200 dark:border-gray-700"
-        :style="{ color: tag.color }"
-      >
-        {{ tag.name }}
+    <div class="mt-4 flex flex-wrap items-center gap-2">
+      <span class="px-2.5 py-1 text-[11px] font-bold rounded-md" :class="getLabelColor(card.leadType)">
+        {{ getLabelText(card.leadType) }}
       </span>
-    </div>
-
-    <div class="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
-      <el-tooltip content="Gọi điện ngay" placement="top">
-        <button @click.stop="$emit('call', card)" class="w-8 h-8 flex items-center justify-center rounded-full bg-green-100 text-green-600 hover:bg-green-500 hover:text-white transition-colors shadow-sm">
-          <el-icon><Phone /></el-icon>
-        </button>
-      </el-tooltip>
-      <el-tooltip content="Nhắn tin" placement="top">
-        <button @click.stop="$emit('message', card)" class="w-8 h-8 flex items-center justify-center rounded-full bg-blue-100 text-blue-600 hover:bg-blue-500 hover:text-white transition-colors shadow-sm">
-          <el-icon><ChatDotRound /></el-icon>
-        </button>
-      </el-tooltip>
+      
+      <div class="ml-auto flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <el-tooltip content="Gọi điện" placement="top">
+          <button @click.stop="$emit('call', card)" class="p-1.5 rounded bg-green-50 text-green-600 hover:bg-green-500 hover:text-white transition-colors"><el-icon><Phone /></el-icon></button>
+        </el-tooltip>
+        <el-tooltip content="Nhắn Zalo/Email" placement="top">
+          <button @click.stop="$emit('message', card)" class="p-1.5 rounded bg-blue-50 text-blue-600 hover:bg-blue-500 hover:text-white transition-colors"><el-icon><ChatDotRound /></el-icon></button>
+        </el-tooltip>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import { Timer, Phone, ChatDotRound } from '@element-plus/icons-vue';
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
+import { MoreFilled, Phone, Message, ChatDotRound } from '@element-plus/icons-vue';
 import { LeadType, SlaStatus, type KanbanCard } from '../models/crm-kanban.model';
 
-// 🔥 FIX TYPE ERROR: Khai báo rõ kiểu dữ liệu nhận vào
-const props = defineProps<{
-  card?: KanbanCard;
-  stageCode?: string;
-}>();
-
-// 🔥 FIX TYPE ERROR: Khai báo rõ kiểu dữ liệu phát ra (Emit)
-defineEmits<{
-  (e: 'click-card', card: KanbanCard): void;
-  (e: 'call', card: KanbanCard): void;
-  (e: 'message', card: KanbanCard): void;
-}>();
+const props = defineProps<{ card?: KanbanCard; stageCode?: string; }>();
+defineEmits<{ (e: 'click-card', c: KanbanCard): void; (e: 'call', c: KanbanCard): void; (e: 'message', c: KanbanCard): void; }>();
 
 const isViolated = computed(() => props.card?.slaStatus === SlaStatus.VIOLATED);
+const getInitials = (name?: string) => name ? name.trim().charAt(0).toUpperCase() : 'U';
 
-const getInitials = (name?: string) => {
-  if (!name || name.trim() === '') return 'U';
-  return name.trim().charAt(0).toUpperCase();
+// Việt hóa Label
+const getLabelColor = (type?: LeadType) => {
+  if (type === LeadType.HOT) return 'bg-orange-50 text-orange-600'; 
+  if (type === LeadType.WARM) return 'bg-cyan-50 text-cyan-600'; 
+  return 'bg-gray-100 text-gray-600'; 
+};
+const getLabelText = (type?: LeadType) => {
+  if (type === LeadType.HOT) return 'Ưu tiên cao';
+  if (type === LeadType.WARM) return 'Đang chăm sóc';
+  return 'Chưa phản hồi';
 };
 
-const borderClass = computed(() => {
-  if (isViolated.value && props.stageCode !== 'WON') return 'border-red-300 dark:border-red-800';
-  if (props.card?.leadType === LeadType.HOT) return 'border-orange-200 dark:border-orange-800/50';
-  return 'border-gray-200 dark:border-gray-700/80';
-});
+// Đếm ngược SLA
+const slaCountdown = ref('--:--');
+let timerInterval: ReturnType<typeof setInterval> | null = null;
 
-const scoreClass = computed(() => {
-  switch(props.card?.leadType) {
-    case LeadType.HOT: return 'bg-gradient-to-r from-orange-400 to-red-500 text-white border-none';
-    case LeadType.WARM: return 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400';
-    default: return 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400';
-  }
-});
+const updateSlaCountdown = () => {
+  if (!props.card?.slaDeadline) { slaCountdown.value = 'Không có'; return; }
+  if (props.stageCode === 'WON') { slaCountdown.value = 'Hoàn thành'; return; }
+  
+  const distance = new Date(props.card.slaDeadline).getTime() - new Date().getTime();
+  const isPast = distance < 0;
+  const absDistance = Math.abs(distance);
+  
+  const hours = Math.floor(absDistance / (1000 * 60 * 60));
+  const minutes = Math.floor((absDistance % (1000 * 60 * 60)) / (1000 * 60));
+  
+  slaCountdown.value = isPast ? `Quá hạn ${hours}h ${minutes}p` : `Còn ${hours}h ${minutes}p`;
+};
+
+onMounted(() => { updateSlaCountdown(); timerInterval = setInterval(updateSlaCountdown, 60000); });
+onBeforeUnmount(() => { if (timerInterval) clearInterval(timerInterval); });
 </script>
+
+<style scoped>
+/* 🔥 YÊU CẦU 1: HIỆU ỨNG CHỚP SÁNG (FLASH GREEN) */
+.flash-highlight { animation: flashEffect 3s cubic-bezier(0.4, 0, 0.2, 1); }
+@keyframes flashEffect {
+  0% { background-color: #dcfce7; border-color: #22c55e; transform: scale(1.02); box-shadow: 0 10px 25px rgba(34, 197, 94, 0.3); }
+  100% { background-color: white; border-color: #e5e7eb; transform: scale(1); box-shadow: none; }
+}
+</style>
