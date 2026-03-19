@@ -169,7 +169,7 @@ const handleLoadMore = async (stage: any) => {
   if (!stage.nextCursor) return;
   stage.isLoadingMore = true;
   try {
-    const nextPage = parseInt(stage.nextCursor.split('=')[1] || '1');
+    const nextPage = parseInt(stage.nextCursor.split("=")[1] || "1");
     const newCards = await crmKanbanService.loadMoreCards(stage.code, nextPage);
     stage.cards.push(...newCards);
     stage.nextCursor = newCards.length === 20 ? `page=${nextPage + 1}` : null;

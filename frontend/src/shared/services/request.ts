@@ -6,15 +6,15 @@ const baseURL = 'http://localhost:8080/api/v1';
 
 const request: AxiosInstance = axios.create({
     baseURL,
-    timeout: 10000,
+    timeout: 30000, 
     headers: {
         'Content-Type': 'application/json'
     }
 });
 
 // --- BIẾN QUẢN LÝ REFRESH TOKEN ---
-let isRefreshing = false; // Cờ đánh dấu đang trong quá trình lấy token mới
-let failedQueue: any[] = []; // Hàng đợi chứa các request bị lỗi 401 đang chờ xử lý
+let isRefreshing = false; 
+let failedQueue: any[] = []; 
 
 // Hàm xử lý hàng đợi: Duyệt qua các request đang chờ và quyết định Retry hoặc Reject
 const processQueue = (error: any, token: string | null = null) => {

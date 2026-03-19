@@ -4,7 +4,7 @@ import type { RouteRecordRaw } from 'vue-router';
 // 1. Tuyến đường cho Admin (Gắn vào MainLayout)
 export const crmAdminRoutes: RouteRecordRaw[] = [
   {
-    path: 'crm/settings', // Khi gắn vào MainLayout ("/"), URL sẽ là /crm/settings
+    path: '/crm/settings', // Khi gắn vào MainLayout ("/"), URL sẽ là /crm/settings
     name: 'CrmScoringSettings',
     component: () => import('@/modules/crm/pages/ScoringRuleSettings.vue'),
     meta: {
@@ -18,7 +18,7 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
 // 2. Tuyến đường cho Sale/Staff (Gắn vào InternalLayout - /portal)
 export const crmPortalRoutes: RouteRecordRaw[] = [
   {
-    path: 'kanban', // Khi gắn vào InternalLayout ("/portal"), URL sẽ là /portal/kanban
+    path: '/kanban', // Khi gắn vào InternalLayout ("/portal"), URL sẽ là /portal/kanban
     name: 'CrmKanbanBoard',
     component: () => import('@/modules/crm/pages/KanbanBoard.vue'),
     meta: { 
