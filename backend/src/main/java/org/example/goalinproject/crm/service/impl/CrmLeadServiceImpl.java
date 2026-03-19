@@ -6,28 +6,16 @@ import org.example.goalinproject.crm.dto.request.ConvertLeadRequestDto;
 import org.example.goalinproject.crm.dto.request.QuickCaptureRequestDto;
 import org.example.goalinproject.crm.dto.request.SendSingleEmailRequestDto; // 🌟 ĐÃ THÊM IMPORT
 import org.example.goalinproject.crm.dto.response.QuickCaptureResponseDto;
-<<<<<<< HEAD
-import org.example.goalinproject.crm.enums.LeadStage; // 🌟 IMPORT ENUM
-import org.example.goalinproject.crm.enums.LeadType;  // 🌟 IMPORT ENUM
-import org.example.goalinproject.crm.repository.CrmScoringRuleRepository;
-import org.example.goalinproject.crm.repository.CrmTagRepository;
-=======
 import org.example.goalinproject.crm.dto.response.SaleStaffResponseDto;
 import org.example.goalinproject.crm.enums.LeadStage;
 import org.example.goalinproject.crm.enums.LeadType;
 import org.example.goalinproject.repository.CrmScoringRuleRepository;
 import org.example.goalinproject.repository.CrmTagRepository;
 import org.example.goalinproject.crm.service.CrmCampaignService;
->>>>>>> 85948888546c943235a89129afc7dcde84e3c284
 import org.example.goalinproject.crm.service.CrmLeadService;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.*;
-<<<<<<< HEAD
-import org.example.goalinproject.repository.CrmActivityRepository;
-import org.example.goalinproject.repository.CrmLeadRepository;
-=======
 import org.example.goalinproject.repository.*;
->>>>>>> 85948888546c943235a89129afc7dcde84e3c284
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,31 +51,17 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                 rule
         );
 
-<<<<<<< HEAD
-        // 🌟 ĐÃ SỬA: Nhận về kiểu LeadType (Enum)
-        LeadType leadType = classifyLead(totalScore, rule);
-
-        Long assignedSaleId = leadRepository.findNextSaleIdRoundRobin();
-        if (assignedSaleId == null) {
-            assignedSaleId = 1L;
-        }
-=======
         LeadType leadType = classifyLead(totalScore, rule);
 
         Long assignedSaleId = leadRepository.findNextSaleIdRoundRobin();
         if (assignedSaleId == null) assignedSaleId = 1L;
->>>>>>> 85948888546c943235a89129afc7dcde84e3c284
 
         CrmLead lead = CrmLead.builder()
                 .studentId(request.getStudentId())
                 .classId(request.getClassId())
-<<<<<<< HEAD
-                .currentStage(LeadStage.NEW) // 🌟 Gán thẳng Enum LeadStage
-=======
                 .currentStage(LeadStage.NEW)
->>>>>>> 85948888546c943235a89129afc7dcde84e3c284
                 .totalScore(totalScore)
-                .leadType(leadType) // 🌟 Gán thẳng Enum LeadType
+                .leadType(leadType)
                 .assignedTo(assignedSaleId)
                 .createdBy(instructorId)
                 .build();
@@ -134,11 +108,7 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         return QuickCaptureResponseDto.builder()
                 .leadId(lead.getId())
                 .totalScore(totalScore)
-<<<<<<< HEAD
-                .leadType(leadType.name()) // 🌟 Ép kiểu về String cho Frontend đọc
-=======
                 .leadType(leadType.name())
->>>>>>> 85948888546c943235a89129afc7dcde84e3c284
                 .assignedTo(assignedSaleId)
                 .build();
     }
@@ -153,19 +123,9 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                 .orElseThrow(() -> new RuntimeException("Chưa cấu hình rule"));
 
         int oldScore = lead.getTotalScore() != null ? lead.getTotalScore() : 0;
-<<<<<<< HEAD
-
-        // 🌟 ĐÃ SỬA: Lấy kiểu LeadType
         LeadType oldType = lead.getLeadType();
 
         int newScore = calculateTotalScoreFromScratch(lead.getStudentId(), lead.getClassId(), null, rule);
-
-        // 🌟 ĐÃ SỬA: Nhận về kiểu LeadType
-=======
-        LeadType oldType = lead.getLeadType();
-
-        int newScore = calculateTotalScoreFromScratch(lead.getStudentId(), lead.getClassId(), null, rule);
->>>>>>> 85948888546c943235a89129afc7dcde84e3c284
         LeadType newType = classifyLead(newScore, rule);
 
         lead.setTotalScore(newScore);
@@ -214,13 +174,8 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         Map<String, Object> result = new HashMap<>();
         result.put("old_score", oldScore);
         result.put("new_score", newScore);
-<<<<<<< HEAD
-        result.put("old_type", oldType != null ? oldType.name() : null); // Ép về String
-        result.put("new_type", newType.name()); // Ép về String
-=======
         result.put("old_type", oldType != null ? oldType.name() : null);
         result.put("new_type", newType.name());
->>>>>>> 85948888546c943235a89129afc7dcde84e3c284
 
         return result;
     }
@@ -307,10 +262,6 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         return totalScore;
     }
 
-<<<<<<< HEAD
-    // 🌟 ĐÃ SỬA: Hàm này giờ trả về trực tiếp Enum LeadType (Không có .name() nữa)
-=======
->>>>>>> 85948888546c943235a89129afc7dcde84e3c284
     private LeadType classifyLead(int totalScore, CrmScoringRule rule) {
         if (totalScore >= rule.getThresholds().getHotMin()) {
             return LeadType.HOT;
@@ -318,8 +269,6 @@ public class CrmLeadServiceImpl implements CrmLeadService {
             return LeadType.WARM;
         }
         return LeadType.COLD;
-<<<<<<< HEAD
-=======
     }
 
     private String normalizeTagCode(String name) {
@@ -435,6 +384,5 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                     .createdAt(lead.getCreatedAt() != null ? lead.getCreatedAt().toString() : "")
                     .build();
         }).toList();
->>>>>>> 85948888546c943235a89129afc7dcde84e3c284
     }
 }

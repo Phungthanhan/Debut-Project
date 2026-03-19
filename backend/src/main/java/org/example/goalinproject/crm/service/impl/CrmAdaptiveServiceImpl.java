@@ -4,7 +4,7 @@ import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.crm.dto.request.AdaptiveEmailDTO;
 import org.example.goalinproject.crm.dto.response.DiscSuggestionResponse;
-import org.example.goalinproject.crm.repository.CrmTemplateRepository;
+import org.example.goalinproject.repository.CrmTemplateRepository;
 import org.example.goalinproject.crm.service.CrmAdaptiveService;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.CrmActivityRepository;
