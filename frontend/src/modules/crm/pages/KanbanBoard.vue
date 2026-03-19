@@ -66,9 +66,8 @@ import { Client } from '@stomp/stompjs';
 import { ElMessage } from 'element-plus';
 import { crmKanbanService } from '../services/crm-kanban.service';
 import type { KanbanBoardData, KanbanCard } from '../models/crm-kanban.model';
-import KanbanHeader from '../components/KanbanHeader.vue';
 import KanbanCardComponent from '../components/KanbanCard.vue';
-import LeadDetailDrawer from '../components/LeadDetailDrawer.vue';
+import LeadDetailDrawer from '@/modules/crm/pages/LeadDetailDrawer.vue';
 
 const KanbanCard = KanbanCardComponent;
 const boardData = ref<KanbanBoardData>({ stages: [] });

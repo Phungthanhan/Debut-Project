@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 @Repository
 public interface CrmLeadRepository extends JpaRepository<CrmLead, Long> {
 
@@ -48,4 +50,14 @@ public interface CrmLeadRepository extends JpaRepository<CrmLead, Long> {
     Page<CrmLead> findByCurrentStageOrderBySlaDeadlineAsc(LeadStage currentStage, Pageable pageable);
     Page<CrmLead> findByCurrentStageAndAssignedToOrderBySlaDeadlineAsc(LeadStage currentStage, Long assignedTo, Pageable pageable);
 
+    @Query("SELECT DISTINCT l FROM CrmLead l JOIN l.tags t WHERE t.code IN :tagCodes")
+    List<CrmLead> findLeadsByTagCodes(@Param("tagCodes") List<String> tagCodes);
+
+
+    // ====================================================================
+    // 🌟 6. THÊM MỚI: TÌM LEAD BỊ BỎ QUÊN (SLA_VIOLATED)
+    // ====================================================================
+    // Spring Data JPA tự động hiểu: Tìm các Lead có currentStage = ? VÀ createdAt < ?
+    List<CrmLead> findByCurrentStageAndCreatedAtBefore(LeadStage stage, java.time.LocalDateTime time);
+    CrmLead findFirstByStudentId(Long studentId);
 }

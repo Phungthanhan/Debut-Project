@@ -5,6 +5,7 @@ import type { ScoringRuleConfig, CrmTag } from '../models/crm-config.model';
 // Đã bỏ '/api/v1' vì request.ts đã tự động handle
 const BASE_URL = '/crm'; 
 
+
 export const crmConfigService = {
   async getTags(): Promise<CrmTag[]> {
     const res: any = await request.get(`${BASE_URL}/tags`);

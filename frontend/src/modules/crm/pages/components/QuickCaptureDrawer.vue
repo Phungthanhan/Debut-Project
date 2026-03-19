@@ -89,24 +89,27 @@
           </div>
 
           <div class="input-group">
-            <el-form-item prop="tagIds">
+            <el-form-item prop="tags">
               <template #label
                 ><span class="font-bold text-slate-700 text-[15px]"
                   >🏷️ Nhãn nhu cầu (Tags)</span
                 ></template
               >
               <el-select
-                v-model="form.tagIds"
+                v-model="form.tags"
                 multiple
+                filterable
+                allow-create
+                default-first-option
                 placeholder="VD: Du học, IELTS Pro..."
                 class="w-full custom-select"
                 size="large"
               >
                 <el-option
                   v-for="tag in availableTags"
-                  :key="tag.id"
+                  :key="tag.code"
                   :label="tag.name"
-                  :value="tag.id"
+                  :value="tag.name"
                 >
                   <span class="flex items-center gap-2 font-medium">
                     <span
@@ -205,7 +208,7 @@ const form = reactive({
   studentId: null as number | null,
   classId: null as number | null,
   instructorRating: 3,
-  tagIds: [],
+  tags: [] as string[], // 🌟 Đã sửa từ tagIds thành tags (mảng String)
   quickNote: "",
 });
 
@@ -221,7 +224,7 @@ const open = (
   // Gán mảng học sinh thật vào dropdown
   classStudents.value = students || [];
 
-  form.tagIds = [];
+  form.tags = [];
   form.quickNote = "";
   form.instructorRating = 3;
 

@@ -10,4 +10,5 @@ import java.util.List;
 public interface CrmActivityRepository extends JpaRepository<CrmActivity, Long> {
     List<CrmActivity> findByLeadIdOrderByCreatedAtDesc(Long leadId);
 
+    boolean existsByLeadIdAndActivityTypeAndContentContaining(Long leadId, String activityType, String contentSearch);
 }

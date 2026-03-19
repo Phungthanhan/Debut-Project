@@ -159,8 +159,10 @@ const handleSubmit = async () => {
   if (!newOwnerId.value) return;
 
   // Tìm thông tin nhân viên mới để hiển thị trong câu hỏi xác nhận
-  const selectedUser = userOptions.value.find(u => u.id === newOwnerId.value);
-  const newOwnerName = selectedUser ? `${selectedUser.fullName} (${selectedUser.email})` : "nhân viên này";
+  const selectedUser = userOptions.value.find((u) => u.id === newOwnerId.value);
+  const newOwnerName = selectedUser
+    ? `${selectedUser.fullName} (${selectedUser.email})`
+    : "nhân viên này";
 
   try {
     // 🔥 BƯỚC XÁC NHẬN (Confirm)
@@ -173,7 +175,7 @@ const handleSubmit = async () => {
         type: "warning",
         dangerouslyUseHTMLString: true, // Cho phép dùng thẻ <b> và <br/>
         customClass: "premium-confirm-box", // Tùy chọn: để sếp custom CSS sau này
-      }
+      },
     );
 
     // Nếu bấm OK thì mới chạy xuống dưới
@@ -182,7 +184,7 @@ const handleSubmit = async () => {
       props.classData.id,
       newOwnerId.value,
     );
-    
+
     if (res.code === 1000) {
       ElMessage.success("Đã chuyển quyền sở hữu thành công!");
       emit("success");
@@ -191,7 +193,8 @@ const handleSubmit = async () => {
       ElMessage.error(res.message);
     }
   } catch (e: any) {
-    if (e !== 'cancel') { // Nếu không phải người dùng bấm nút Hủy thì mới báo lỗi
+    if (e !== "cancel") {
+      // Nếu không phải người dùng bấm nút Hủy thì mới báo lỗi
       ElMessage.error(e.response?.data?.message || "Lỗi khi chuyển quyền");
     }
   } finally {

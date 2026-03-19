@@ -2,6 +2,11 @@ package org.example.goalinproject.crm.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.crm.dto.request.ScoringRuleConfigDto;
+<<<<<<< HEAD
+=======
+import org.example.goalinproject.repository.CrmScoringRuleRepository;
+import org.example.goalinproject.repository.CrmTagRepository;
+>>>>>>> 85948888546c943235a89129afc7dcde84e3c284
 import org.example.goalinproject.entity.CrmScoringRule;
 import org.example.goalinproject.entity.CrmTag;
 import org.example.goalinproject.crm.repository.CrmScoringRuleRepository;

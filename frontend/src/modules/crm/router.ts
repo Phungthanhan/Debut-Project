@@ -10,7 +10,39 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
     meta: {
       title: 'Cấu hình Điểm CRM',
       requiresAuth: true,
-      // roles: ['ADMIN', 'SUPER_ADMIN'] // Chỉ cấp Quản lý mới được sửa điểm
+    }
+  },
+  {
+      path: '/crm/automation/templates',
+      name: 'CrmTemplateStudio',
+      component: () => import('@/modules/crm/pages/TemplateStudio.vue'),
+      meta: {
+        title: 'Thiết Kế Mẫu',
+        requiresAuth: true
+      }
+    },
+    {
+      path: '/crm/automation/workflows',
+      name: 'CrmWorkflowBuilder',
+      component: () => import('@/modules/crm/pages/WorkflowBuilder.vue'),
+      meta: { title: 'Kịch Bản Tự Động', requiresAuth: true }
+    },
+    {
+    path: 'crm/leads', 
+    name: 'CrmLeadTable',
+    component: () => import('@/modules/crm/pages/LeadManagementTable.vue'),
+    meta: {
+      title: 'Danh sách Khách hàng',
+      requiresAuth: true
+    }
+  },
+  {
+  path: 'crm/reports', 
+    name: 'ReportDashboard',
+    component: () => import('@/modules/crm/pages/ReportDashboard.vue'),
+    meta: {
+      title: 'Báo cáo Hiệu suất',
+      requiresAuth: true
     }
   }
 ];
