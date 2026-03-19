@@ -8,4 +8,5 @@ public class CrmPermissions {
     // Cứ viết sẵn 2 quyền này cho ngày mai làm tính năng Giảng viên/Sale
     public static final String CRM_LEAD_CREATE = "CRM_LEAD_CREATE";
     public static final String CRM_LEAD_VIEW = "CRM_LEAD_VIEW";
+    public static final String CRM_LEAD_UPDATE = "CRM_LEAD_UPDATE";
 }
