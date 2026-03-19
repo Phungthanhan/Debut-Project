@@ -1,0 +1,20 @@
+package org.example.goalinproject.coaching_group.service;
+
+import org.example.goalinproject.coaching_group.dto.request.WithdrawRequest;
+import org.example.goalinproject.coaching_group.dto.response.WalletBalanceResponse;
+import org.example.goalinproject.coaching_group.dto.response.WalletTransactionResponse;
+import org.example.goalinproject.coaching_group.dto.response.WithdrawResponse;
+import org.example.goalinproject.entity.UserWallet;
+
+import java.util.List;
+
+public interface WalletService {
+    WalletBalanceResponse getMyBalance(Long userId);
+
+    // Hàm phụ trợ dùng chung cho các API nạp/rút sau này
+    UserWallet getOrCreateWallet(Long userId);
+
+    List<WalletTransactionResponse> getTransactionHistory(Long userId);
+
+    WithdrawResponse requestWithdrawal(Long userId, WithdrawRequest request);
+}

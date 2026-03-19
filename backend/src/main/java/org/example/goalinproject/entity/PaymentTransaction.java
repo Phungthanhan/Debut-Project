@@ -34,6 +34,9 @@ public class PaymentTransaction {
     @Column(name = "class_id")
     private Long classId;
 
+    @Column(name = "package_id")
+    private Long packageId;
+
     @Column(name = "coaching_session_id")
     private Long coachingSessionId; // 🔥 Thêm dòng này
 

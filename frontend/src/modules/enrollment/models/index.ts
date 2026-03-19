@@ -123,6 +123,7 @@ export interface MyClass {
   title: string;
   thumbnail: string;
   instructorName: string;
+  classTypeName: string;
   startTime: string;
   endTime: string;
   nextSession: string;

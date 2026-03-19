@@ -1,8 +1,7 @@
 <template>
   <div class="p-6 bg-gray-50 min-h-screen">
     
-    <!-- HEADER -->
-    <div class="mb-6 flex justify-between items-center">
+    <div class="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
       <div>
         <h1 class="text-2xl font-bold text-gray-800">
           {{ store.insights?.class_info?.name || 'Đang tải...' }}
@@ -11,16 +10,24 @@
           Chủ đề: {{ store.insights?.class_info?.session_topic }}
         </p>
       </div>
-      <el-button @click="loadData(true)" :icon="Refresh">Làm mới dữ liệu</el-button>
+      
+      <div class="flex gap-2 flex-wrap">
+        <el-button @click="loadData(true)" :icon="Refresh">Làm mới dữ liệu</el-button>
+        <el-button 
+           type="danger" 
+           @click="handleCompleteClass" 
+           :loading="store.completingSchedule"
+           class="font-bold shadow-lg shadow-red-200"
+        >
+           <el-icon class="mr-2"><CircleCheckFilled /></el-icon> Kết thúc phiên
+        </el-button>
+      </div>
     </div>
 
-    <!-- MAIN GRID -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
-        <!-- CỘT TRÁI: THÔNG TIN HỌC VIÊN & HEALTH CHECK -->
         <div class="lg:col-span-1 space-y-6">
             
-            <!-- Thẻ tóm tắt học viên -->
             <el-card shadow="never" class="border-gray-200 rounded-xl" v-loading="store.loading">
               <div v-if="currentStudent" class="flex flex-col items-center text-center py-4">
                 <el-avatar :size="80" :src="currentStudent.avatar" class="mb-4 text-2xl font-bold bg-indigo-100 text-indigo-600">
@@ -40,14 +47,12 @@
               </div>
             </el-card>
 
-            <!-- Coaching Health Check (Tái sử dụng Component cũ) -->
             <CoachingHealthCheck 
                 :health="store.insights?.coaching_health" 
                 :class-info="store.insights?.class_info"
                 v-loading="store.loading"
             />
 
-            <!-- Nút Ghi Chú Nhanh -->
             <el-card shadow="never" class="bg-indigo-50 border-indigo-100 text-center py-2">
                 <el-button type="primary" size="large" class="w-full !py-5 text-lg shadow-lg shadow-indigo-200" @click="openStudentProfile">
                     <el-icon class="mr-2"><EditPen /></el-icon> Mở hồ sơ & Ghi chú
@@ -56,7 +61,6 @@
             </el-card>
         </div>
 
-        <!-- CỘT PHẢI: KỊCH BẢN TIẾP CẬN TỪ AI -->
         <div class="lg:col-span-2">
             <el-card shadow="never" class="border-gray-200 rounded-xl h-full" v-loading="store.aiLoading">
                 <template #header>
@@ -70,24 +74,19 @@
                     </div>
                 </template>
                 
-                <!-- Skeleton loading -->
                 <div v-if="store.aiLoading" class="py-10">
                    <el-skeleton :rows="5" animated />
                 </div>
 
-                <!-- Hiển thị Kết quả AI (Parse từ JSON) -->
                 <div v-else-if="aiAdvice" class="space-y-5">
                     
-                    <!-- 1. CÁCH TIẾP CẬN -->
                     <div class="bg-blue-50 p-5 rounded-xl border border-blue-100">
                         <h4 class="font-bold text-blue-800 flex items-center gap-2 mb-2 text-base">
                             💡 Cách tiếp cận
                         </h4>
-                        {{ console.log(aiAdvice) }}
                         <p class="text-gray-700 leading-relaxed text-sm">{{ aiAdvice.approach }}</p>
                     </div>
 
-                    <!-- 2. MẸO GIAO TIẾP -->
                     <div class="bg-emerald-50 p-5 rounded-xl border border-emerald-100">
                         <h4 class="font-bold text-emerald-800 flex items-center gap-2 mb-3 text-base">
                             💬 Mẹo giao tiếp & Truyền đạt
@@ -100,7 +99,6 @@
                         </ul>
                     </div>
 
-                    <!-- 3. ĐIỀU CẦN TRÁNH -->
                     <div class="bg-red-50 p-5 rounded-xl border border-red-100">
                         <h4 class="font-bold text-red-800 flex items-center gap-2 mb-3 text-base">
                             ⚠️ Tuyệt đối tránh
@@ -114,12 +112,10 @@
                     </div>
                 </div>
 
-                <!-- Fallback nếu AI trả về lỗi hoặc không phải JSON -->
                 <div v-else-if="store.aiAnalysisResult" class="text-gray-600 bg-gray-50 p-4 rounded-lg whitespace-pre-line text-sm">
                     {{ store.aiAnalysisResult }}
                 </div>
 
-                <!-- Trạng thái trống -->
                 <div v-else class="text-gray-400 text-center py-16 flex flex-col items-center">
                     <el-icon class="text-4xl mb-3 opacity-50"><Cpu /></el-icon>
                     <p>Hệ thống đang chuẩn bị phân tích tâm lý học viên...</p>
@@ -128,7 +124,6 @@
         </div>
     </div>
 
-    <!-- DRAWER GHI CHÚ & HỒ SƠ -->
     <StudentProfileDrawer 
         v-model="showProfileDrawer"
         :student-id="currentStudentId"
@@ -143,17 +138,21 @@
 
 <script setup lang="ts">
 import { onMounted, ref, onUnmounted, computed } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useClassPrepStore } from '../stores/class_preparation.store';
-import { EditPen, Cpu, Refresh, Check, Close } from '@element-plus/icons-vue';
+import { EditPen, Cpu, Refresh, Check, Close, CircleCheckFilled } from '@element-plus/icons-vue';
+import { ElMessageBox, ElMessage } from 'element-plus';
 
 // Components
 import CoachingHealthCheck from './components/CoachingHealthCheck.vue';
 import StudentProfileDrawer from './components/StudentProfileDrawer.vue';
 
 const route = useRoute();
+const router = useRouter();
 const store = useClassPrepStore();
+
 const sessionId = Number(route.params.id);
+const scheduleId = Number(route.query.scheduleId); // Lấy scheduleId từ query param
 
 // State
 const showProfileDrawer = ref(false);
@@ -171,12 +170,11 @@ const currentStudent = computed(() => {
 const aiAdvice = computed(() => {
     if (!store.aiAnalysisResult) return null;
     try {
-        // Xóa bỏ các ký tự markdown rác nếu AI lỡ sinh ra (```json ... ```)
         let cleanStr = store.aiAnalysisResult.replace(/```json/g, '').replace(/```/g, '').trim();
         return JSON.parse(cleanStr);
     } catch (error) {
         console.error('Không thể parse JSON từ AI:', error);
-        return null; // Trả về null để UI dùng Fallback text thường
+        return null;
     }
 });
 
@@ -200,7 +198,6 @@ const handleRefreshAI = () => {
     if (cooldown.value > 0) return;
     store.generateAnalysis(sessionId, 'COACHING', true);
     
-    // Đếm ngược chống spam AI
     cooldown.value = COOLDOWN_SECONDS;
     intervalId = setInterval(() => {
         cooldown.value--;
@@ -224,6 +221,25 @@ const handleSaveNote = async (noteData: any) => {
     if (currentStudentId.value) {
         await store.submitNote(sessionId, currentStudentId.value, noteData, 'COACHING');    
     }
+};
+
+const handleCompleteClass = async () => {
+  if (!scheduleId) {
+    ElMessage.error("Không tìm thấy thông tin lịch học hợp lệ.");
+    return;
+  }
+
+  await ElMessageBox.confirm(
+    'Bạn có chắc chắn muốn kết thúc phiên Coaching này? Thao tác này sẽ ghi nhận hoàn thành và tính công giảng dạy cho bạn.',
+    'Xác nhận kết thúc',
+    { confirmButtonText: 'Kết thúc ngay', cancelButtonText: 'Hủy', type: 'warning' }
+  );
+
+  const success = await store.completeClassSchedule(scheduleId);
+  if (success) {
+    // Văng về màn hình lịch dạy sau khi chốt xong
+    router.push('/class-preparation/schedule');
+  }
 };
 
 onMounted(() => {

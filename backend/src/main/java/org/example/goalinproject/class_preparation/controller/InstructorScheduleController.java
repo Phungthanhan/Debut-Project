@@ -39,4 +39,19 @@ public class InstructorScheduleController {
                 .result(classPreparationService.getInstructorSchedule(currentUser.getId(), from, to))
                 .build();
     }
+
+    // API 5.7: Kết thúc buổi học
+    @PutMapping("/schedules/{scheduleId}/complete")
+    // @PreAuthorize("hasAuthority('...')")
+    public ApiResponse<Void> completeClassSchedule(
+            @PathVariable Long scheduleId,
+            @CurrentUser User currentUser) {
+
+        classPreparationService.completeClassSchedule(scheduleId, currentUser.getId());
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Buổi học đã kết thúc thành công")
+                .build();
+    }
 }

@@ -11,9 +11,11 @@ import org.example.goalinproject.class_preparation.service.ClassPreparationServi
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
+import org.example.goalinproject.user.enums.TeachingStatus;
 import org.example.goalinproject.user.service.UserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.example.goalinproject.user.enums.TeachingStatus;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -665,5 +667,57 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
                 .attendanceStatus("PRESENT")
                 .isHotLead(true)
                 .build());
+    }
+
+    @Override
+    @Transactional
+    public void completeClassSchedule(Long scheduleId, Long currentUserId) {
+        // 1. Tìm lịch học
+        ClassSchedule schedule = classScheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new RuntimeException("Lịch học không tồn tại."));
+
+        // 2. Validate quyền: Chỉ giảng viên được phân công mới được kết thúc lớp
+        Long instructorProfileId = instructorProfileRepository.findByUserId(currentUserId).get().getId();
+        if (!schedule.getInstructorId().equals(instructorProfileId)) {
+            throw new RuntimeException("Bạn không có quyền kết thúc buổi học này.");
+        }
+
+        // 3. Đổi trạng thái thành Đã hoàn thành
+        schedule.setIsCompleted(true);
+        classScheduleRepository.save(schedule);
+
+        // (Tùy chọn) Nếu đây là buổi học ĐẦU TIÊN và DUY NHẤT, bạn có thể chuyển trạng thái
+        // của ClassEntity (bảng classes) thành COMPLETED luôn.
+        ClassEntity clazz = classRepository.findById(schedule.getClassId()).orElse(null);
+        if (clazz != null && clazz.getStatus() != org.example.goalinproject.enrollment.enums.ClassStatus.COMPLETED) {
+            // Giả sử lớp này chỉ có 1 buổi, kết thúc lịch học -> kết thúc lớp
+            clazz.setStatus(org.example.goalinproject.enrollment.enums.ClassStatus.COMPLETED);
+            classRepository.save(clazz);
+        }
+
+        log.info("Instructor {} completed schedule ID: {}", currentUserId, scheduleId);
+    }
+
+    @Override
+    @Transactional
+    public Boolean completeSchedule(Long scheduleId, Long instructorId) {
+        log.info("Teacher requested to complete schedule ID: {}", scheduleId);
+
+        // 1. Tìm lịch dạy trong Database
+        ClassSchedule schedule = classScheduleRepository.findClassScheduleByClassId(scheduleId);
+        if(schedule == null) return false;
+
+        InstructorProfile instructorProfile = instructorProfileRepository.findByUserId(instructorId).orElseThrow(() -> new RuntimeException("Không tìm thấy instructor profiles"));
+        // 2. Tùy chọn: Validate xem người bấm nút có phải là giảng viên của lớp này không (Bảo mật)
+        // (Nếu bạn có biến currentUser truyền vào hàm)
+
+        if(instructorProfile.getTeachingStatus().equals(TeachingStatus.PENDING) || instructorProfile.getTeachingStatus().equals(TeachingStatus.SUSPENDED)){
+            return false;
+
+        }
+        schedule.setIsCompleted(true);
+        classScheduleRepository.save(schedule);
+
+        return true;
     }
 }

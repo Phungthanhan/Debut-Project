@@ -2,6 +2,8 @@ package org.example.goalinproject.enrollment.dto.response;
 
 import lombok.Builder;
 import lombok.Data;
+import org.example.goalinproject.enrollment.enums.EClassType;
+
 import java.time.LocalDateTime;
 
 @Data
@@ -11,6 +13,7 @@ public class MyClassResponse {
     private String title;
     private String thumbnail;
     private String instructorName;
+    private EClassType classTypeName;
 
     private LocalDateTime startTime;
     private LocalDateTime endTime;

@@ -23,4 +23,8 @@ public interface ClassPreparationService {
     List<TeachingSlotResponse> getInstructorSchedule(Long instructorId, LocalDate fromDate, LocalDate toDate);
 
     List<StudentCardResponse> getCoachingParticipants(Long sessionId, Long currentUserId);
+
+    void completeClassSchedule(Long scheduleId, Long instructorId);
+
+    Boolean completeSchedule(Long scheduleId, Long instructorId);
 }

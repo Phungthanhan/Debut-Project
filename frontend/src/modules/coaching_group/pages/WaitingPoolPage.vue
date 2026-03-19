@@ -1,0 +1,153 @@
+<template>
+  <div class="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+    <div class="max-w-2xl w-full">
+      
+      <div v-if="store.loading" class="text-center py-20">
+        <el-icon class="is-loading text-4xl text-indigo-600 mb-4"><Loading /></el-icon>
+        <p class="text-gray-500">Đang kiểm tra trạng thái...</p>
+      </div>
+
+      <div v-else-if="statusData" class="bg-white rounded-3xl shadow-xl overflow-hidden animate-fade-in">
+        
+        <div class="bg-gradient-to-b from-indigo-50 to-white pt-12 pb-8 text-center relative overflow-hidden">
+          <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+            <div class="w-48 h-48 bg-indigo-200 rounded-full opacity-50 animate-ping absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2"></div>
+            <div class="w-32 h-32 bg-indigo-300 rounded-full opacity-40 animate-ping absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" style="animation-delay: 0.5s"></div>
+          </div>
+
+          <div class="relative z-10 w-24 h-24 bg-indigo-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-xl shadow-indigo-200">
+            <el-icon class="text-4xl text-white"><Search /></el-icon>
+          </div>
+
+          <h2 class="relative z-10 text-2xl md:text-3xl font-extrabold text-gray-800 mb-3">
+            Đang tìm kiếm đồng đội...
+          </h2>
+          <p class="relative z-10 text-gray-500 max-w-md mx-auto px-4">
+            Hệ thống AI đang quét các bạn có cùng khung giờ rảnh và nhóm tính cách để ghép vào lớp học tối ưu nhất cho bạn.
+          </p>
+        </div>
+
+        <div class="p-8 border-t border-gray-100">
+          <h3 class="font-bold text-gray-800 text-lg mb-4">Thông tin giữ chỗ của bạn</h3>
+          
+          <div class="bg-gray-50 rounded-xl p-5 space-y-4 border border-gray-200">
+            <div class="flex justify-between items-start border-b border-gray-200 pb-4 border-dashed">
+              <span class="text-gray-500">Lộ trình mục tiêu:</span>
+              <span class="font-bold text-gray-800 text-right max-w-[60%]">
+                {{ statusData.blueprintName || 'Lộ trình chuẩn' }}
+              </span>
+            </div>
+
+            <div class="flex justify-between items-start border-b border-gray-200 pb-4 border-dashed">
+              <span class="text-gray-500">Thời gian chờ:</span>
+              <span class="font-bold text-indigo-600">
+                Ngày thứ {{ statusData.daysWaiting || 1 }} / 30 ngày
+              </span>
+            </div>
+
+            <div class="flex justify-between items-start border-b border-gray-200 pb-4 border-dashed">
+              <span class="text-gray-500">Tiền cọc (30%):</span>
+              <span class="font-bold text-gray-800">
+                <el-icon class="text-green-500 mr-1"><CircleCheckFilled /></el-icon> Đã thanh toán
+              </span>
+            </div>
+
+            <div>
+              <span class="text-gray-500 block mb-2">Các khung giờ bạn đã chọn:</span>
+              <div class="flex flex-wrap gap-2">
+                <el-tag 
+                  v-for="(slot, idx) in statusData.selectedSlots" 
+                  :key="idx"
+                  type="info"
+                  effect="plain"
+                  class="font-medium bg-white"
+                >
+                  <el-icon class="mr-1"><Clock /></el-icon> {{ slot }}
+                </el-tag>
+                <span v-if="!statusData.selectedSlots?.length" class="text-sm font-bold text-gray-700">Linh hoạt mọi khung giờ</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-6 bg-green-50 border border-green-200 rounded-xl p-4 flex items-start">
+            <el-icon class="text-green-600 text-xl mt-0.5 mr-3"><Lock /></el-icon>
+            <div>
+              <h4 class="font-bold text-green-800 text-sm">Cam kết hoàn tiền 100%</h4>
+              <p class="text-green-700 text-xs mt-1 leading-relaxed">
+                Trong trường hợp quá 30 ngày vẫn chưa ghép được lớp phù hợp, hệ thống sẽ tự động hoàn trả 100% số tiền cọc vào Ví nội bộ của bạn.
+              </p>
+            </div>
+          </div>
+          
+          <div class="mt-8 flex justify-center">
+             <el-button link type="danger" @click="handleCancelRequest">
+                Tôi muốn rút khỏi bể chờ & Hoàn tiền
+             </el-button>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
+import { useCoachingGroupStore } from '../stores/coaching_group.store';
+import { Search, Loading, Clock, Lock, CircleCheckFilled } from '@element-plus/icons-vue';
+import { ElMessageBox } from 'element-plus';
+
+const router = useRouter();
+const store = useCoachingGroupStore();
+
+const statusData = computed(() => store.journeyStatus);
+
+onMounted(async () => {
+  await store.fetchJourneyStatus();
+
+  // ĐIỀU HƯỚNG THÔNG MINH
+  // Nếu backend báo đã MATCHED, văng thẳng sang trang Đóng nốt 70%
+  if (statusData.value?.currentStage === 'MATCHED') {
+    router.replace(`/enrollment/coaching-group/matched/${statusData.value.matchedClassId}`);
+  }
+});
+
+const handleCancelRequest = () => {
+  ElMessageBox.confirm(
+    'Bạn có chắc chắn muốn rút khỏi Bể chờ? Lộ trình hiện tại sẽ bị hủy và hệ thống sẽ tính toán hoàn tiền cọc về Ví theo chính sách.',
+    'Xác nhận hủy chờ',
+    {
+      confirmButtonText: 'Tôi muốn Hủy',
+      cancelButtonText: 'Tiếp tục chờ',
+      type: 'warning',
+      confirmButtonClass: 'el-button--danger'
+    }
+  ).then(() => {
+    // Nếu đồng ý, văng sang trang Yêu cầu Hoàn tiền (API 2.6 / 2.7)
+    // Ở trang đó sẽ có chi tiết số tiền bị trừ (nếu có)
+    router.push('/enrollment/coaching-group/refund-request');
+  }).catch(() => {});
+};
+</script>
+
+<style scoped>
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+.animate-fade-in {
+  animation: fadeIn 0.4s ease-out forwards;
+}
+/* Hiệu ứng Radar Ping */
+@keyframes ping {
+  75%, 100% {
+    transform: translate(-50%, -50%) scale(2);
+    opacity: 0;
+  }
+}
+.animate-ping {
+  animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+</style>

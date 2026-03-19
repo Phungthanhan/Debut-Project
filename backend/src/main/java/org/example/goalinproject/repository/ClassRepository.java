@@ -99,4 +99,15 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
             "(SELECT COUNT(p) FROM ClassParticipation p WHERE p.classId = c.id AND p.status = 'REGISTERED')) " +
             "FROM ClassEntity c WHERE c.id = :classId")
     Integer getRemainingSlots(@Param("classId") Long classId);
+
+    List<ClassEntity> findByStatusOrderByCreatedAtDesc(ClassStatus status);
+
+    // Tìm lớp theo Trạng thái VÀ Loại lớp
+    List<ClassEntity> findByStatusAndClassTypeIdOrderByCreatedAtDesc(ClassStatus status, Long classTypeId);
+
+    // Tìm tất cả lớp theo Loại lớp (dùng khi không truyền status)
+    List<ClassEntity> findByClassTypeIdOrderByCreatedAtDesc(Long classTypeId);
+
+    // Đếm số lượng lớp theo Status và ClassType
+    long countByStatusAndClassTypeId(org.example.goalinproject.enrollment.enums.ClassStatus status, Long classTypeId);
 }

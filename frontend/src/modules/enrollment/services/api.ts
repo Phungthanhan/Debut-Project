@@ -90,5 +90,14 @@ export const EnrollmentAPI = {
   // 🔥 [THÊM MỚI] 3. Lấy danh sách Lịch học Coaching 1-1 của học viên
   getMyCoachingSchedule() {
     return request.get<ApiResponse<CoachingSession[]>>('/enrollment/coaching/my-schedule');
+  },
+
+  getPendingSurvey() {
+    // Trả về null nếu không nợ bài nào
+    return request.get<ApiResponse<any>>('/coaching-surveys/pending');
+  },
+
+  submitCoachingSurvey(surveyId: number, payload: { answers: { questionId: number, selectedOptionId: string }[] }) {
+    return request.post<ApiResponse<any>>(`/coaching-surveys/${surveyId}/submit`, payload);
   }
 };

@@ -82,4 +82,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "AND (:keyword = '' " +
             "     OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')))")
     Page<User> searchOperators(@Param("keyword") String keyword, Pageable pageable);
+
+
 }
