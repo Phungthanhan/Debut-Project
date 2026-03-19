@@ -59,4 +59,40 @@ public class CrmLeadController {
                 "Chuyển đổi khách hàng thành công! Đã ghi danh vào lớp."
         );
     }
+
+
+    //Lấy danh sách nhân viên Sale
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_VIEW + "')")
+    @GetMapping("/sales-staff")
+    public ApiResponse<?> getSalesStaffList() {
+        return ApiResponse.success(
+                leadService.getSalesStaffList(),
+                "Lấy danh sách nhân viên Sale thành công"
+        );
+    }
+
+    //Admin/Manager chỉ định Lead thủ công
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_UPDATE + "')")
+    @PutMapping("/{id}/assign")
+    public ApiResponse<?> assignLeadManually(
+            @PathVariable("id") Long leadId,
+            @Valid @RequestBody org.example.goalinproject.crm.dto.request.AssignLeadRequestDto request,
+            @CurrentUser User currentUser
+    ) {
+        Long assignerId = currentUser.getId(); // Lấy ID của Admin đang thực hiện gán
+        return ApiResponse.success(
+                leadService.assignLeadManually(leadId, request, assignerId),
+                "Phân công Lead thủ công thành công"
+        );
+    }
+
+    //Lấy danh sách toàn bộ Lead
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_VIEW + "')")
+    @GetMapping
+    public ApiResponse<?> getAllLeads() {
+        return ApiResponse.success(
+                leadService.getAllLeads(),
+                "Lấy danh sách Lead thành công"
+        );
+    }
 }

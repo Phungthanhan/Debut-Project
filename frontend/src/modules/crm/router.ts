@@ -28,6 +28,15 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
       component: () => import('@/modules/crm/pages/WorkflowBuilder.vue'),
       meta: { title: 'Kịch Bản Tự Động', requiresAuth: true }
     },
+    {
+    path: 'crm/leads', 
+    name: 'CrmLeadTable',
+    component: () => import('@/modules/crm/pages/LeadManagementTable.vue'),
+    meta: {
+      title: 'Danh sách Khách hàng',
+      requiresAuth: true
+    }
+  },
 ];
 
 // 2. Tuyến đường cho Sale/Giảng viên (Gắn vào InternalLayout - /portal)

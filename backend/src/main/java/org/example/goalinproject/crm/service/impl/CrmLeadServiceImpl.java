@@ -1,9 +1,12 @@
 package org.example.goalinproject.crm.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.crm.dto.request.AssignLeadRequestDto;
 import org.example.goalinproject.crm.dto.request.ConvertLeadRequestDto;
 import org.example.goalinproject.crm.dto.request.QuickCaptureRequestDto;
+import org.example.goalinproject.crm.dto.response.LeadResponseDto;
 import org.example.goalinproject.crm.dto.response.QuickCaptureResponseDto;
+import org.example.goalinproject.crm.dto.response.SaleStaffResponseDto;
 import org.example.goalinproject.crm.enums.LeadStage; // 🌟 IMPORT ENUM
 import org.example.goalinproject.crm.enums.LeadType;  // 🌟 IMPORT ENUM
 import org.example.goalinproject.crm.repository.CrmScoringRuleRepository;
@@ -16,6 +19,8 @@ import org.example.goalinproject.repository.CrmActivityRepository;
 import org.example.goalinproject.repository.CrmLeadRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.example.goalinproject.repository.UserRepository;
+import org.example.goalinproject.crm.dto.response.SaleStaffResponseDto;
 
 import java.text.Normalizer;
 import java.util.*;
@@ -30,6 +35,8 @@ public class CrmLeadServiceImpl implements CrmLeadService {
     private final CrmActivityRepository activityRepository;
     private final CrmScoringRuleRepository ruleRepository;
     private final ClassParticipationRepository participationRepository; // 🌟 THÊM REPOSITORY ĐỂ LƯU VÀO LỚP
+    private final UserRepository userRepository;
+
 
     @Override
     @Transactional
@@ -268,6 +275,116 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         temp = temp.replaceAll("^_|_$", "");
 
         return "#" + temp;
+    }
+
+    // ====================================================================
+    // 🚀 API: LẤY DANH SÁCH NHÂN VIÊN SALE
+    // ====================================================================
+    @Override
+    public List<SaleStaffResponseDto> getSalesStaffList() {
+        // Lấy danh sách User có Role là Sale (Hoặc Office Admin tùy thiết kế của bạn)
+        // Lưu ý: Nếu Role Sale của bạn tên khác (VD: "OFFICE_ADMIN"), hãy đổi lại chữ "SALE" bên dưới nhé.
+        List<User> sales = userRepository.findByRoles_Name("OFFICE_STAFF");
+
+        return sales.stream().map(user -> org.example.goalinproject.crm.dto.response.SaleStaffResponseDto.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .fullName(user.getFullName() != null ? user.getFullName() : user.getEmail()) // Fallback lấy email nếu chưa có tên
+                .build()
+        ).toList();
+    }
+
+    // ====================================================================
+    // 🚀 API: CHỈ ĐỊNH LEAD THỦ CÔNG
+    // ====================================================================
+    @Override
+    @Transactional
+    public Map<String, Object> assignLeadManually(Long leadId, org.example.goalinproject.crm.dto.request.AssignLeadRequestDto request, Long assignerId) {
+        CrmLead lead = leadRepository.findById(leadId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy khách hàng tiềm năng với ID: " + leadId));
+
+        Long oldSaleId = lead.getAssignedTo();
+        Long newSaleId = request.getSaleId();
+
+        if (newSaleId.equals(oldSaleId)) {
+            throw new RuntimeException("Khách hàng này hiện đã và đang được phụ trách bởi nhân viên này rồi!");
+        }
+
+        // Kiểm tra nhân viên Sale mới có tồn tại không
+        User newSale = userRepository.findById(newSaleId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy nhân viên Sale với ID: " + newSaleId));
+
+        // 1. Cập nhật ID Sale mới
+        lead.setAssignedTo(newSaleId);
+        leadRepository.save(lead);
+
+        // 2. Lấy tên người phụ trách cũ để ghi Log
+        String oldSaleName = "Chưa phân công";
+        if (oldSaleId != null) {
+            oldSaleName = userRepository.findById(oldSaleId)
+                    .map(u -> u.getFullName() != null ? u.getFullName() : u.getEmail())
+                    .orElse("Sale ID: " + oldSaleId);
+        }
+
+        String newSaleName = newSale.getFullName() != null ? newSale.getFullName() : newSale.getEmail();
+
+        // 3. Ghi vết vào Timeline (crm_activities)
+        CrmActivity activity = CrmActivity.builder()
+                .leadId(lead.getId())
+                .activityType("ASSIGNMENT") // Type mới dành cho việc gán
+                .content("Quản lý đã thay đổi người phụ trách. Từ [" + oldSaleName + "] chuyển sang [" + newSaleName + "]")
+                .createdBy(assignerId)
+                .build();
+        activityRepository.save(activity);
+
+        // 4. Trả về kết quả
+        Map<String, Object> response = new HashMap<>();
+        response.put("lead_id", lead.getId());
+        response.put("assigned_to", newSaleId);
+        response.put("assigned_name", newSaleName);
+        response.put("message", "Đã phân công lại khách hàng thành công!");
+
+        return response;
+    }
+
+    // ====================================================================
+    // 🚀 API: LẤY DANH SÁCH TẤT CẢ LEAD (ĐÃ FIX LỖI NULL)
+    // ====================================================================
+    @Override
+    public List<org.example.goalinproject.crm.dto.response.LeadResponseDto> getAllLeads() {
+        List<CrmLead> leads = leadRepository.findAll();
+
+        return leads.stream().map(lead -> {
+            // 1. Khởi tạo giá trị mặc định tránh lỗi rỗng trên UI
+            String stuName = "Chưa cập nhật";
+            String stuEmail = "Chưa có email";
+
+            // 2. Logic truy xuất lấy Tên và Email của học viên thông qua studentId
+            if (lead.getStudentId() != null) {
+                Long userId = leadRepository.findUserIdByStudentId(lead.getStudentId());
+                if (userId != null) {
+                    User u = userRepository.findById(userId).orElse(null);
+                    if (u != null) {
+                        stuName = u.getFullName() != null ? u.getFullName() : "Học viên #" + lead.getStudentId();
+                        stuEmail = u.getEmail() != null ? u.getEmail() : "Chưa có email";
+                    }
+                }
+            }
+
+            // 3. Đóng gói vào DTO (bao gồm 2 trường mới)
+            return org.example.goalinproject.crm.dto.response.LeadResponseDto.builder()
+                    .id(lead.getId())
+                    .studentId(lead.getStudentId())
+                    .studentName(stuName)      // 🌟 Dữ liệu mới thêm: Tên
+                    .studentEmail(stuEmail)    // 🌟 Dữ liệu mới thêm: Email
+                    .classId(lead.getClassId())
+                    .currentStage(lead.getCurrentStage() != null ? lead.getCurrentStage().name() : "NEW")
+                    .totalScore(lead.getTotalScore() != null ? lead.getTotalScore() : 0)
+                    .leadType(lead.getLeadType() != null ? lead.getLeadType().name() : "COLD")
+                    .assignedTo(lead.getAssignedTo())
+                    .createdAt(lead.getCreatedAt() != null ? lead.getCreatedAt().toString() : "")
+                    .build();
+        }).toList();
     }
 
 
