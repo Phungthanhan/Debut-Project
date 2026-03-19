@@ -1,5 +1,6 @@
 package org.example.goalinproject.repository;
 
+import org.example.goalinproject.crm.enums.LeadStage;
 import org.example.goalinproject.entity.CrmLead;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -43,4 +44,12 @@ public interface CrmLeadRepository extends JpaRepository<CrmLead, Long> {
 
     @Query("SELECT DISTINCT l FROM CrmLead l JOIN l.tags t WHERE t.code IN :tagCodes")
     List<CrmLead> findLeadsByTagCodes(@Param("tagCodes") List<String> tagCodes);
+
+
+    // ====================================================================
+    // 🌟 6. THÊM MỚI: TÌM LEAD BỊ BỎ QUÊN (SLA_VIOLATED)
+    // ====================================================================
+    // Spring Data JPA tự động hiểu: Tìm các Lead có currentStage = ? VÀ createdAt < ?
+    List<CrmLead> findByCurrentStageAndCreatedAtBefore(LeadStage stage, java.time.LocalDateTime time);
+    CrmLead findFirstByStudentId(Long studentId);
 }

@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.annotation.CurrentUser; // Import Annotation này
 import org.example.goalinproject.common.constant.CrmPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
+import org.example.goalinproject.crm.dto.request.AssignLeadRequestDto;
 import org.example.goalinproject.crm.dto.request.ConvertLeadRequestDto;
 import org.example.goalinproject.crm.dto.request.QuickCaptureRequestDto;
 import org.example.goalinproject.crm.service.CrmLeadService;
@@ -76,7 +77,7 @@ public class CrmLeadController {
     @PutMapping("/{id}/assign")
     public ApiResponse<?> assignLeadManually(
             @PathVariable("id") Long leadId,
-            @Valid @RequestBody org.example.goalinproject.crm.dto.request.AssignLeadRequestDto request,
+            @Valid @RequestBody AssignLeadRequestDto request,
             @CurrentUser User currentUser
     ) {
         Long assignerId = currentUser.getId(); // Lấy ID của Admin đang thực hiện gán

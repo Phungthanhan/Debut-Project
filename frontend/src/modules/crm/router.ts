@@ -10,7 +10,6 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
     meta: {
       title: 'Cấu hình Điểm CRM',
       requiresAuth: true,
-      // roles: ['ADMIN', 'SUPER_ADMIN'] // Chỉ cấp Quản lý mới được sửa điểm
     }
   },
   {
@@ -37,6 +36,15 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
       requiresAuth: true
     }
   },
+  {
+  path: 'crm/reports', 
+    name: 'ReportDashboard',
+    component: () => import('@/modules/crm/pages/ReportDashboard.vue'),
+    meta: {
+      title: 'Báo cáo Hiệu suất',
+      requiresAuth: true
+    }
+  }
 ];
 
 // 2. Tuyến đường cho Sale/Giảng viên (Gắn vào InternalLayout - /portal)

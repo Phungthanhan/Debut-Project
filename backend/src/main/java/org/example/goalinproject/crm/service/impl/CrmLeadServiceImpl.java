@@ -1,26 +1,25 @@
 package org.example.goalinproject.crm.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j; // 🌟 ĐÃ THÊM LOG
 import org.example.goalinproject.crm.dto.request.AssignLeadRequestDto;
 import org.example.goalinproject.crm.dto.request.ConvertLeadRequestDto;
 import org.example.goalinproject.crm.dto.request.QuickCaptureRequestDto;
+import org.example.goalinproject.crm.dto.request.SendSingleEmailRequestDto; // 🌟 ĐÃ THÊM IMPORT
 import org.example.goalinproject.crm.dto.response.LeadResponseDto;
 import org.example.goalinproject.crm.dto.response.QuickCaptureResponseDto;
 import org.example.goalinproject.crm.dto.response.SaleStaffResponseDto;
-import org.example.goalinproject.crm.enums.LeadStage; // 🌟 IMPORT ENUM
-import org.example.goalinproject.crm.enums.LeadType;  // 🌟 IMPORT ENUM
+import org.example.goalinproject.crm.enums.LeadStage;
+import org.example.goalinproject.crm.enums.LeadType;
 import org.example.goalinproject.crm.repository.CrmScoringRuleRepository;
 import org.example.goalinproject.crm.repository.CrmTagRepository;
+import org.example.goalinproject.crm.service.CrmCampaignService;
 import org.example.goalinproject.crm.service.CrmLeadService;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.*;
-import org.example.goalinproject.repository.ClassParticipationRepository;
-import org.example.goalinproject.repository.CrmActivityRepository;
-import org.example.goalinproject.repository.CrmLeadRepository;
+import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.example.goalinproject.repository.UserRepository;
-import org.example.goalinproject.crm.dto.response.SaleStaffResponseDto;
 
 import java.text.Normalizer;
 import java.util.*;
@@ -28,14 +27,17 @@ import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j // 🌟 ĐÃ THÊM ANNOTATION LOG
 public class CrmLeadServiceImpl implements CrmLeadService {
 
     private final CrmLeadRepository leadRepository;
     private final CrmTagRepository tagRepository;
     private final CrmActivityRepository activityRepository;
     private final CrmScoringRuleRepository ruleRepository;
-    private final ClassParticipationRepository participationRepository; // 🌟 THÊM REPOSITORY ĐỂ LƯU VÀO LỚP
+    private final ClassParticipationRepository participationRepository;
     private final UserRepository userRepository;
+    private final CrmWorkflowRepository workflowRepository;
+    private final CrmCampaignService campaignService;
 
 
     @Override
@@ -66,26 +68,21 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                 .createdBy(instructorId)
                 .build();
 
-        // 🌟 LOGIC TỰ ĐỘNG CHUẨN HÓA VÀ TẠO TAG MỚI
         if (request.getTags() != null && !request.getTags().isEmpty()) {
             Set<CrmTag> leadTags = new HashSet<>();
             for (String tagInput : request.getTags()) {
                 String inputTrimmed = tagInput.trim();
 
-                // 1. Tìm xem mã chính xác (bỏ qua Hoa/Thường) đã có chưa? (VD: input là "#DuHoc" hoặc "#duhoc")
                 Optional<CrmTag> existingTag = tagRepository.findByCodeIgnoreCase(inputTrimmed);
 
                 if (existingTag.isPresent()) {
-                    leadTags.add(existingTag.get()); // Nếu có rồi thì lấy dùng luôn
+                    leadTags.add(existingTag.get());
                 } else {
-                    // 2. Nếu chưa có, tiến hành chuẩn hóa tiếng Việt thành mã code mới
                     String normalizedCode = normalizeTagCode(inputTrimmed);
 
-                    // 3. Tìm lại một lần nữa theo mã đã chuẩn hóa
                     CrmTag tag = tagRepository.findByCodeIgnoreCase(normalizedCode).orElseGet(() -> {
                         CrmTag newTag = CrmTag.builder()
                                 .code(normalizedCode)
-                                // Làm đẹp tên: Nếu user gõ "#depzai", ta cắt dấu # đi để tên hiển thị là "depzai"
                                 .name(inputTrimmed.startsWith("#") ? inputTrimmed.substring(1) : inputTrimmed)
                                 .color("#6366f1")
                                 .isActive(true)
@@ -128,13 +125,9 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                 .orElseThrow(() -> new RuntimeException("Chưa cấu hình rule"));
 
         int oldScore = lead.getTotalScore() != null ? lead.getTotalScore() : 0;
-
-        // 🌟 ĐÃ SỬA: Lấy kiểu LeadType
         LeadType oldType = lead.getLeadType();
 
         int newScore = calculateTotalScoreFromScratch(lead.getStudentId(), lead.getClassId(), null, rule);
-
-        // 🌟 ĐÃ SỬA: Nhận về kiểu LeadType
         LeadType newType = classifyLead(newScore, rule);
 
         lead.setTotalScore(newScore);
@@ -152,11 +145,39 @@ public class CrmLeadServiceImpl implements CrmLeadService {
             activityRepository.save(activity);
         }
 
+        // ====================================================================
+        // 🌟 NHÁNH 3: BẮN SỰ KIỆN "BECAME_HOT" (ĐÃ HOÀN THIỆN TODO)
+        // ====================================================================
+        if (newType == LeadType.HOT && oldType != LeadType.HOT) {
+            log.info("🔥 [Event] Phát hiện Lead ID {} vừa lên hạng KHÁCH NÓNG! Kích hoạt Bot...", lead.getId());
+
+            List<org.example.goalinproject.entity.CrmWorkflow> hotWorkflows = workflowRepository.findAll().stream()
+                    .filter(w -> w.getIsActive() && "BECAME_HOT".equals(w.getTriggerType()))
+                    .toList();
+
+            for (org.example.goalinproject.entity.CrmWorkflow w : hotWorkflows) {
+                if ("SEND_EMAIL".equals(w.getActionType()) && w.getActionTemplateId() != null) {
+                    log.info("📧 [Bot] Đang gửi chùm Email VIP chăm sóc tức thì cho khách Nóng...");
+
+                    // 🌟 Khởi tạo DTO gửi cá nhân
+                    SendSingleEmailRequestDto singleRequest = new SendSingleEmailRequestDto();
+                    singleRequest.setTemplateId(w.getActionTemplateId());
+                    singleRequest.setStudentId(lead.getStudentId());
+
+                    // Tạo mã JobID định danh cho chiến dịch này
+                    String jobId = "AUTO-HOT-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+
+                    // Bắn sang Campaign Service để chạy ngầm
+                    campaignService.sendSingleEmailAsync(singleRequest, jobId);
+                }
+            }
+        }
+
         Map<String, Object> result = new HashMap<>();
         result.put("old_score", oldScore);
         result.put("new_score", newScore);
-        result.put("old_type", oldType != null ? oldType.name() : null); // Ép về String
-        result.put("new_type", newType.name()); // Ép về String
+        result.put("old_type", oldType != null ? oldType.name() : null);
+        result.put("new_type", newType.name());
 
         return result;
     }
@@ -185,11 +206,9 @@ public class CrmLeadServiceImpl implements CrmLeadService {
 
         participation = participationRepository.save(participation);
 
-        // 3. Khóa thẻ Kanban (Chuyển sang WON)
         lead.setCurrentStage(LeadStage.WON);
         leadRepository.save(lead);
 
-        // 4. Ghi vết ăn mừng vào Timeline
         CrmActivity activity = CrmActivity.builder()
                 .leadId(lead.getId())
                 .activityType("STAGE_CHANGE")
@@ -200,7 +219,6 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                 .build();
         activityRepository.save(activity);
 
-        // 5. Trả về đúng format
         Map<String, Object> response = new HashMap<>();
         response.put("crm_status", LeadStage.WON.name());
         response.put("participation_id", participation.getId());
@@ -255,23 +273,16 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         return LeadType.COLD;
     }
 
-    // =========================================================================================
-    // HÀM CHUẨN HÓA: ÉP TIẾNG VIỆT CÓ DẤU -> MÃ CODE CHUẨN KHÔNG DẤU (VD: "Khóa Học" -> "#khoa_hoc")
-    // =========================================================================================
     private String normalizeTagCode(String name) {
         if (name == null || name.trim().isEmpty()) return "";
 
-        // Lowercase và Xóa dấu tiếng Việt
         String temp = name.trim().toLowerCase();
         temp = Normalizer.normalize(temp, Normalizer.Form.NFD);
         Pattern pattern = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
         temp = pattern.matcher(temp).replaceAll("");
         temp = temp.replace("đ", "d").replace("đ", "d");
 
-        // Giữ lại chữ và số, thay khoảng trắng/kí tự lạ bằng dấu gạch dưới "_"
         temp = temp.replaceAll("[^a-z0-9]+", "_");
-
-        // Cắt bỏ dấu gạch dưới dư thừa ở 2 đầu
         temp = temp.replaceAll("^_|_$", "");
 
         return "#" + temp;
@@ -282,14 +293,12 @@ public class CrmLeadServiceImpl implements CrmLeadService {
     // ====================================================================
     @Override
     public List<SaleStaffResponseDto> getSalesStaffList() {
-        // Lấy danh sách User có Role là Sale (Hoặc Office Admin tùy thiết kế của bạn)
-        // Lưu ý: Nếu Role Sale của bạn tên khác (VD: "OFFICE_ADMIN"), hãy đổi lại chữ "SALE" bên dưới nhé.
         List<User> sales = userRepository.findByRoles_Name("OFFICE_STAFF");
 
         return sales.stream().map(user -> org.example.goalinproject.crm.dto.response.SaleStaffResponseDto.builder()
                 .id(user.getId())
                 .email(user.getEmail())
-                .fullName(user.getFullName() != null ? user.getFullName() : user.getEmail()) // Fallback lấy email nếu chưa có tên
+                .fullName(user.getFullName() != null ? user.getFullName() : user.getEmail())
                 .build()
         ).toList();
     }
@@ -310,15 +319,12 @@ public class CrmLeadServiceImpl implements CrmLeadService {
             throw new RuntimeException("Khách hàng này hiện đã và đang được phụ trách bởi nhân viên này rồi!");
         }
 
-        // Kiểm tra nhân viên Sale mới có tồn tại không
         User newSale = userRepository.findById(newSaleId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy nhân viên Sale với ID: " + newSaleId));
 
-        // 1. Cập nhật ID Sale mới
         lead.setAssignedTo(newSaleId);
         leadRepository.save(lead);
 
-        // 2. Lấy tên người phụ trách cũ để ghi Log
         String oldSaleName = "Chưa phân công";
         if (oldSaleId != null) {
             oldSaleName = userRepository.findById(oldSaleId)
@@ -328,16 +334,14 @@ public class CrmLeadServiceImpl implements CrmLeadService {
 
         String newSaleName = newSale.getFullName() != null ? newSale.getFullName() : newSale.getEmail();
 
-        // 3. Ghi vết vào Timeline (crm_activities)
         CrmActivity activity = CrmActivity.builder()
                 .leadId(lead.getId())
-                .activityType("ASSIGNMENT") // Type mới dành cho việc gán
+                .activityType("ASSIGNMENT")
                 .content("Quản lý đã thay đổi người phụ trách. Từ [" + oldSaleName + "] chuyển sang [" + newSaleName + "]")
                 .createdBy(assignerId)
                 .build();
         activityRepository.save(activity);
 
-        // 4. Trả về kết quả
         Map<String, Object> response = new HashMap<>();
         response.put("lead_id", lead.getId());
         response.put("assigned_to", newSaleId);
@@ -348,18 +352,16 @@ public class CrmLeadServiceImpl implements CrmLeadService {
     }
 
     // ====================================================================
-    // 🚀 API: LẤY DANH SÁCH TẤT CẢ LEAD (ĐÃ FIX LỖI NULL)
+    // 🚀 API: LẤY DANH SÁCH TẤT CẢ LEAD
     // ====================================================================
     @Override
     public List<org.example.goalinproject.crm.dto.response.LeadResponseDto> getAllLeads() {
         List<CrmLead> leads = leadRepository.findAll();
 
         return leads.stream().map(lead -> {
-            // 1. Khởi tạo giá trị mặc định tránh lỗi rỗng trên UI
             String stuName = "Chưa cập nhật";
             String stuEmail = "Chưa có email";
 
-            // 2. Logic truy xuất lấy Tên và Email của học viên thông qua studentId
             if (lead.getStudentId() != null) {
                 Long userId = leadRepository.findUserIdByStudentId(lead.getStudentId());
                 if (userId != null) {
@@ -371,12 +373,11 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                 }
             }
 
-            // 3. Đóng gói vào DTO (bao gồm 2 trường mới)
             return org.example.goalinproject.crm.dto.response.LeadResponseDto.builder()
                     .id(lead.getId())
                     .studentId(lead.getStudentId())
-                    .studentName(stuName)      // 🌟 Dữ liệu mới thêm: Tên
-                    .studentEmail(stuEmail)    // 🌟 Dữ liệu mới thêm: Email
+                    .studentName(stuName)
+                    .studentEmail(stuEmail)
                     .classId(lead.getClassId())
                     .currentStage(lead.getCurrentStage() != null ? lead.getCurrentStage().name() : "NEW")
                     .totalScore(lead.getTotalScore() != null ? lead.getTotalScore() : 0)
@@ -386,6 +387,4 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                     .build();
         }).toList();
     }
-
-
 }

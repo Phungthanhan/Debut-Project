@@ -112,28 +112,104 @@
         <div class="w-full lg:w-2/3 flex flex-col gap-6">
           <el-card
             shadow="never"
-            class="!rounded-2xl !border-slate-200 h-full flex flex-col"
+            class="!rounded-2xl !border-slate-200 h-full flex flex-col relative"
           >
+            <div class="mb-4">
+              <el-select
+                v-model="selectedQuickTemplate"
+                @change="loadQuickTemplate"
+                placeholder="🪄 Chọn mẫu có sẵn (Tiết kiệm thời gian)..."
+                class="w-full custom-select"
+                size="large"
+              >
+                <el-option
+                  v-for="(tpl, idx) in quickTemplates"
+                  :key="idx"
+                  :label="tpl.label"
+                  :value="tpl.content"
+                />
+              </el-select>
+            </div>
+
             <el-form-item prop="content" class="mb-0 flex-1">
               <template #label>
-                <div class="flex items-center gap-2 mb-1 w-full">
-                  <span class="font-bold text-slate-800 text-[15px]"
-                    >📝 Nội dung chi tiết
-                    <span class="text-red-500">*</span></span
+                <div class="flex items-center justify-between mb-1 w-full pr-1">
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-slate-800 text-[15px]"
+                      >📝 Nội dung chi tiết
+                      <span class="text-red-500">*</span></span
+                    >
+                    <span
+                      class="text-[13px] text-slate-400 font-normal border-l border-slate-200 pl-2"
+                    >
+                      {{
+                        form.type === "EMAIL" && isCodeMode
+                          ? "Soạn thảo mã HTML"
+                          : form.type === "EMAIL"
+                            ? "Trực quan như Word"
+                            : "Văn bản thuần túy (Tối đa 160 ký tự)"
+                      }}
+                    </span>
+                  </div>
+
+                  <div
+                    v-if="form.type === 'EMAIL'"
+                    class="flex items-center gap-2"
                   >
-                  <span
-                    class="text-[13px] text-slate-400 font-normal border-l border-slate-200 pl-2"
-                    >Hỗ trợ định dạng HTML cơ bản</span
-                  >
+                    <span
+                      :class="[
+                        'text-xs font-semibold',
+                        isCodeMode ? 'text-indigo-600' : 'text-slate-400',
+                      ]"
+                    >
+                      &lt;/&gt; Chế độ Code HTML
+                    </span>
+                    <el-switch
+                      v-model="isCodeMode"
+                      style="
+                        --el-switch-on-color: #4f46e5;
+                        --el-switch-off-color: #cbd5e1;
+                      "
+                    />
+                  </div>
                 </div>
               </template>
 
+              <div v-if="form.type === 'EMAIL'" class="w-full h-full">
+                <el-input
+                  v-if="isCodeMode"
+                  ref="contentInputRef"
+                  v-model="form.content"
+                  type="textarea"
+                  :rows="12"
+                  placeholder="Dán mã HTML chuẩn vào đây (VD: <div>Xin chào {{student_name}}</div>)"
+                  class="code-mode-editor"
+                />
+
+                <div
+                  v-else
+                  class="border border-slate-200 rounded-xl overflow-hidden"
+                >
+                  <QuillEditor
+                    ref="quillRef"
+                    v-model:content="form.content"
+                    contentType="html"
+                    theme="snow"
+                    class="bg-white min-h-[250px] text-[15px] font-sans"
+                    placeholder="Xin chào {{student_name}}, bắt đầu soạn thảo nội dung tại đây..."
+                  />
+                </div>
+              </div>
+
               <el-input
+                v-else
                 ref="contentInputRef"
                 v-model="form.content"
                 type="textarea"
-                :rows="12"
-                placeholder="Xin chào {{student_name}}, bắt đầu soạn thảo nội dung tại đây..."
+                :rows="8"
+                maxlength="160"
+                show-word-limit
+                placeholder="Nhập nội dung tin nhắn SMS... VD: Goalin chao {{student_name}}, lich hoc cua ban..."
                 class="premium-editor"
               />
             </el-form-item>
@@ -163,14 +239,26 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from "vue";
+import { ref, reactive, computed, watch, onMounted, nextTick } from "vue";
 import type { FormInstance, FormRules } from "element-plus";
 import { useCrmAutomationStore } from "@/modules/crm/stores/crm-automation.store";
+import { QuillEditor } from "@vueup/vue-quill";
+import "@vueup/vue-quill/dist/vue-quill.snow.css";
+
+// 🌟 Import Service để gọi API lấy mẫu
+import { crmAutomationService } from "@/modules/crm/services/crm-automation.service";
 
 const formRef = ref<FormInstance>();
 const contentInputRef = ref();
+const quillRef = ref();
 
 const automationStore = useCrmAutomationStore();
+
+// Biến điều khiển Công tắc Code Mode
+const isCodeMode = ref(false);
+
+// Biến lưu trữ toàn bộ mẫu từ Database
+const dbTemplates = ref<any[]>([]);
 
 const form = reactive({
   name: "",
@@ -178,6 +266,28 @@ const form = reactive({
   content: "",
   variables: [] as string[],
 });
+
+onMounted(async () => {
+  try {
+    const res = await crmAutomationService.getTemplates();
+    const data = res.data || res;
+    dbTemplates.value = data.result || data.data || data || [];
+  } catch (error) {
+    console.error("Lỗi khi tải danh sách mẫu cũ:", error);
+  }
+});
+
+// Reset trạng thái khi đổi loại Email/SMS
+watch(
+  () => form.type,
+  (newType, oldType) => {
+    if (newType !== oldType) {
+      form.content = "";
+      selectedQuickTemplate.value = "";
+      isCodeMode.value = false; // Tắt Code Mode khi chuyển tab
+    }
+  },
+);
 
 const rules: FormRules = {
   name: [{ required: true, message: "Vui lòng nhập tên mẫu", trigger: "blur" }],
@@ -193,37 +303,97 @@ const availableVariables = [
   { label: "Link Thanh Toán", code: "{{payment_link}}" },
 ];
 
+// 🌟 Kho mẫu Nhanh & Mẫu từ Database (Clone Template)
+const selectedQuickTemplate = ref("");
+const quickTemplates = computed(() => {
+  // 1. Lọc ra các mẫu cùng loại (EMAIL hoặc SMS) từ Database
+  const filteredTemplates = dbTemplates.value.filter(
+    (tpl) => tpl.type === form.type,
+  );
+
+  // 2. Chuyển đổi định dạng để đưa vào Dropdown
+  const apiTemplates = filteredTemplates.map((tpl) => ({
+    label: `🔄 [Mẫu cũ] ${tpl.name}`,
+    content: tpl.content,
+  }));
+
+  // 3. Nối thêm các mẫu mặc định cho người mới
+  if (form.type === "EMAIL") {
+    return [
+      {
+        label: "✨ Khung HTML Trống (Có bo góc, đổ bóng sẵn)",
+        content: `<div style="font-family: 'Segoe UI', sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">\n<h2 style="color: #1e40af;">Tiêu đề chiến dịch ở đây...</h2>\n<p style="color: #475569; font-size: 16px;">Xin chào {{student_name}},</p>\n<p style="color: #475569; font-size: 16px;">Bắt đầu soạn thảo nội dung chính tại đây...</p>\n</div>`,
+      },
+      {
+        label: "💌 Mẫu 1: Chúc mừng ghi danh thành công",
+        content: `<div style="font-family: 'Segoe UI', sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">\n<h2 style="color: #1e40af;">🎉 Chúc mừng bạn, {{student_name}}!</h2>\n<p style="color: #475569; font-size: 16px;">Chào mừng bạn đã chính thức ghi danh thành công vào khóa học <strong>{{class_name}}</strong>. Chúng tôi rất hào hứng được đồng hành cùng bạn!</p>\n<p style="color: #475569; font-size: 16px;">Mọi thắc mắc trong quá trình học, vui lòng liên hệ trực tiếp với chuyên viên <strong>{{sale_name}}</strong>.</p>\n<p style="text-align: center; margin-top: 30px;"><a href="#" style="background-color: #2563eb; color: #ffffff; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: bold;">Đăng nhập hệ thống</a></p>\n</div>`,
+      },
+      ...apiTemplates,
+    ];
+  } else {
+    // SMS Templates
+    return [
+      {
+        label: "📱 Mẫu SMS 1: Chúc mừng ghi danh",
+        content: `Goalin chuc mung {{student_name}} da ghi danh thanh cong lop {{class_name}}. Chuyen vien {{sale_name}} se lien he ho tro ban som nhat.`,
+      },
+      ...apiTemplates,
+    ];
+  }
+});
+
+const loadQuickTemplate = async (val: string) => {
+  form.content = val;
+
+  // Nếu đang ở Email Mode và Không phải Code Mode -> Bắt Quill vẽ lại
+  if (form.type === "EMAIL" && !isCodeMode.value && quillRef.value) {
+    await nextTick();
+    quillRef.value.setHTML(val);
+  }
+};
+
+// 🌟 Chèn Biến Động thông minh (Hỗ trợ cả 3 trạng thái)
 const insertVariable = (variableCode: string) => {
   const cleanVarCode = variableCode.replace(/[{}]/g, "");
   if (!form.variables.includes(cleanVarCode)) {
     form.variables.push(cleanVarCode);
   }
 
-  const inputEl = contentInputRef.value?.textarea;
-  if (inputEl) {
-    const startPos = inputEl.selectionStart;
-    const endPos = inputEl.selectionEnd;
+  // Trạng thái 1: Đang ở chế độ soạn Word của Email
+  if (form.type === "EMAIL" && !isCodeMode.value && quillRef.value) {
+    const quill = quillRef.value.getQuill();
+    const selection = quill.getSelection(true);
+    quill.insertText(selection.index, variableCode);
+    quill.setSelection(selection.index + variableCode.length);
+  }
+  // Trạng thái 2: Đang ở Code Mode (Email) HOẶC đang soạn SMS
+  else {
+    const inputEl = contentInputRef.value?.textarea;
+    if (inputEl) {
+      const startPos = inputEl.selectionStart;
+      const endPos = inputEl.selectionEnd;
 
-    form.content =
-      form.content.substring(0, startPos) +
-      variableCode +
-      form.content.substring(endPos, form.content.length);
+      form.content =
+        form.content.substring(0, startPos) +
+        variableCode +
+        form.content.substring(endPos, form.content.length);
 
-    setTimeout(() => {
-      inputEl.focus();
-      inputEl.setSelectionRange(
-        startPos + variableCode.length,
-        startPos + variableCode.length,
-      );
-    }, 0);
-  } else {
-    form.content += variableCode;
+      setTimeout(() => {
+        inputEl.focus();
+        inputEl.setSelectionRange(
+          startPos + variableCode.length,
+          startPos + variableCode.length,
+        );
+      }, 0);
+    } else {
+      form.content += variableCode;
+    }
   }
 };
 
 const previewContent = computed(() => {
   if (!form.content)
-    return '<span class="text-slate-500 italic font-light">Chưa có nội dung. Bạn hãy gõ thử gì đó nhé...</span>';
+    return '<span class="text-slate-500 italic font-light">Chưa có nội dung. Bạn hãy gõ thử hoặc nạp mẫu có sẵn nhé...</span>';
 
   let preview = form.content;
   preview = preview.replace(
@@ -240,7 +410,7 @@ const previewContent = computed(() => {
   );
   preview = preview.replace(
     /{{payment_link}}/g,
-    '<a href="#" class="text-[#38bdf8] underline decoration-[#38bdf8]/40 underline-offset-4 hover:decoration-[#38bdf8] transition-colors mx-0.5">Link thanh toán</a>',
+    '<a href="#" class="text-[#38bdf8] underline decoration-[#38bdf8]/40 underline-offset-4 hover:decoration-[#38bdf8] transition-colors mx-0.5">goalin.vn/pay</a>',
   );
   return preview;
 });
@@ -260,7 +430,14 @@ const submitTemplate = async () => {
         form.name = "";
         form.content = "";
         form.variables = [];
+        selectedQuickTemplate.value = "";
+        isCodeMode.value = false;
         if (formRef.value) formRef.value.clearValidate();
+
+        // Cập nhật lại list dbTemplates sau khi tạo thành công để có thể clone ngay
+        const res = await crmAutomationService.getTemplates();
+        const data = res.data || res;
+        dbTemplates.value = data.result || data.data || data || [];
       } catch (error) {
         console.error(error);
       }
@@ -278,6 +455,12 @@ const submitTemplate = async () => {
 }
 :deep(.custom-input .el-input__wrapper.is-focus) {
   box-shadow: 0 0 0 2px #6366f1 inset !important;
+}
+
+:deep(.custom-select .el-input__wrapper) {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px #e2e8f0 inset;
+  padding: 8px 14px;
 }
 
 :deep(.custom-radio .el-radio-button__inner) {
@@ -300,6 +483,47 @@ const submitTemplate = async () => {
   margin-right: 0;
 }
 
+/* CSS Tùy chỉnh cho Quill Editor */
+:deep(.ql-toolbar.ql-snow) {
+  border: none;
+  border-bottom: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+  padding: 12px;
+}
+:deep(.ql-container.ql-snow) {
+  border: none;
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+:deep(.ql-editor) {
+  min-height: 250px;
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.8;
+  color: #1e293b;
+}
+
+/* CSS Tùy chỉnh cho Code Mode Editor */
+:deep(.code-mode-editor .el-textarea__inner) {
+  font-family: "Fira Code", "Courier New", Courier, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  padding: 16px;
+  border-radius: 12px;
+  background-color: #0f172a; /* Nền tối giống VSCode */
+  border: 1px solid #e2e8f0;
+  color: #38bdf8; /* Chữ màu xanh sáng */
+  resize: vertical;
+  transition: all 0.2s;
+}
+:deep(.code-mode-editor .el-textarea__inner:focus) {
+  box-shadow: 0 0 0 2px #818cf8 inset;
+  border-color: #4f46e5;
+}
+
+/* CSS Tùy chỉnh cho Textarea của SMS */
 :deep(.premium-editor .el-textarea__inner) {
   font-family: "Inter", system-ui, sans-serif;
   font-size: 15px;
