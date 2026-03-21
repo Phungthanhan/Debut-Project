@@ -67,7 +67,7 @@
               <div class="text-lg font-black text-indigo-600">
                 {{ formatCurrency(pathway.defaultPrice) }}
               </div>
-              <el-button type="primary" round @click="goToBooking(pathway.blueprintId)">
+              <el-button type="primary" round @click="goToBooking(pathway.blueprintId!)">
                 Đăng ký <el-icon class="ml-1"><Right /></el-icon>
               </el-button>
             </div>

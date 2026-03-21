@@ -19,4 +19,14 @@ public class PoolHeatmapResponse {
 
     @JsonProperty("waiting_count")
     private Long waitingCount;
+
+    // 🔥 BA TRƯỜNG MỚI ĐỂ FRONTEND CHIA TAB/ACCORDION
+    @JsonProperty("target_type")
+    private String targetType;
+
+    @JsonProperty("pathway_name")
+    private String pathwayName;
+
+    @JsonProperty("session_index")
+    private Integer sessionIndex;
 }

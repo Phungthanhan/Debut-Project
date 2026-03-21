@@ -1,12 +1,13 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import AdminService, { 
-  type PoolHeatmapResponse, 
-  type AdminWithdrawalResponse, 
+import AdminService, {
+  type PoolHeatmapResponse,
+  type AdminWithdrawalResponse,
   type PathwayDetailResponse,
   type CoachingClassResponse
 } from '../services/admin.service';
+
 import { ca } from 'element-plus/es/locale/index.mjs';
 
 export const useAdminStore = defineStore('adminStore', () => {
@@ -15,20 +16,18 @@ export const useAdminStore = defineStore('adminStore', () => {
   // ==========================================
   const heatmapData = ref<PoolHeatmapResponse[]>([]);
   const loadingHeatmap = ref(false);
-  
+ 
   const withdrawals = ref<AdminWithdrawalResponse[]>([]);
   const loadingFinance = ref(false);
 
   const pathways = ref<PathwayDetailResponse[]>([]);
   const loadingPathways = ref(false);
 
-  const draftStudents = ref<any[]>([]); 
+  const draftStudents = ref<any[]>([]);
   const loadingStudents = ref(false);
-
   // THÊM: 2 State còn thiếu để lưu danh sách Lớp Nháp và Giảng viên
   const draftClasses = ref<any[]>([]);
   const availableCoaches = ref<any[]>([]);
-
   const surveys = ref<any[]>([]); // Danh sách bài khảo sát
   const loadingSurveys = ref(false);
   const coachingClasses = ref<CoachingClassResponse[]>([]);
@@ -77,7 +76,7 @@ export const useAdminStore = defineStore('adminStore', () => {
       const res = await AdminService.approveDraftClass(classId, payload);
       if (res.code === 1000) {
         ElMessage.success('Duyệt Lớp Đề xuất thành công!');
-        await fetchHeatmap(); 
+        await fetchHeatmap();
         return true;
       }
     } catch (e: any) {
@@ -108,7 +107,7 @@ export const useAdminStore = defineStore('adminStore', () => {
 
   const fetchStudentsInClass = async (classId: number) => {
     loadingStudents.value = true;
-    draftStudents.value = []; 
+    draftStudents.value = [];
     try {
       const res = await AdminService.getStudentsInClass(classId);
       if (res.code === 1000) {
@@ -155,13 +154,13 @@ export const useAdminStore = defineStore('adminStore', () => {
 
   const handleWithdrawal = async (id: number, action: 'approve' | 'reject', payload: any) => {
     try {
-      const res = action === 'approve' 
+      const res = action === 'approve'
         ? await AdminService.approveWithdrawal(id, payload)
         : await AdminService.rejectWithdrawal(id, payload);
-        
+       
       if (res.code === 1000) {
         ElMessage.success(`Đã ${action === 'approve' ? 'duyệt' : 'từ chối'} thành công.`);
-        await fetchWithdrawals('PENDING'); 
+        await fetchWithdrawals('PENDING');
         return true;
       }
     } catch (e: any) {
@@ -243,7 +242,7 @@ export const useAdminStore = defineStore('adminStore', () => {
       const res = await AdminService.createManualClass(payload);
       if (res.code === 1000) {
         ElMessage.success('Khởi tạo Lớp học thủ công thành công!');
-        await fetchCoachingClasses(); 
+        await fetchCoachingClasses();
         return true;
       }
     } catch (e: any) {
@@ -343,7 +342,6 @@ export const useAdminStore = defineStore('adminStore', () => {
       loadingLogs.value = false;
     }
   };
-
   const fetchClassStatistics = async () => {
     try {
       const res = await AdminService.getClassStatistics();
@@ -352,27 +350,82 @@ export const useAdminStore = defineStore('adminStore', () => {
       console.error("Lỗi lấy thống kê", e);
     }
   };
+  // --- ACTIONS CHO BLUEPRINT ---
+  const updateBlueprint = async (id: number, payload: any) => {
+    try {
+      const res = await AdminService.updateBlueprint(id, payload);
+      if (res.code === 1000) {
+        ElMessage.success('Cập nhật Giáo trình thành công!');
+        await fetchBlueprints();
+        return true;
+      }
+    } catch (e: any) {
+      ElMessage.error(e.response?.data?.message || 'Lỗi cập nhật Giáo trình');
+    }
+    return false;
+  };
 
+  const toggleBlueprintStatus = async (id: number) => {
+    try {
+      const res = await AdminService.toggleBlueprintStatus(id);
+      if (res.code === 1000) {
+        ElMessage.success(res.result ? 'Đã mở khóa Giáo trình' : 'Đã đóng băng Giáo trình');
+        await fetchBlueprints();
+        return true;
+      }
+    } catch (e: any) {
+      ElMessage.error('Lỗi đổi trạng thái Giáo trình');
+    }
+    return false;
+  };
+
+  // --- ACTIONS CHO PATHWAY ---
+  const updatePathway = async (id: number, payload: any) => {
+    try {
+      const res = await AdminService.updatePathway(id, payload);
+      if (res.code === 1000) {
+        ElMessage.success('Cập nhật Gói lộ trình thành công!');
+        await fetchPathways();
+        return true;
+      }
+    } catch (e: any) {
+      ElMessage.error(e.response?.data?.message || 'Lỗi cập nhật Gói');
+    }
+    return false;
+  };
+
+  const togglePathwayStatus = async (id: number) => {
+    try {
+      const res = await AdminService.togglePathwayStatus(id);
+      if (res.code === 1000) {
+        ElMessage.success(res.result ? 'Đã mở bán lại Gói lộ trình' : 'Đã ngừng kinh doanh Gói này');
+        await fetchPathways();
+        return true;
+      }
+    } catch (e: any) {
+      ElMessage.error('Lỗi đổi trạng thái Gói');
+    }
+    return false;
+  };
   return {
     // Heatmap & Class
     heatmapData, loadingHeatmap, fetchHeatmap, openNewClass, approveDraftClass,
-    
     // Draft Classes & Coaches (Mới thêm)
     draftClasses, availableCoaches, fetchDraftClasses, fetchAvailableCoaches,
-    
     draftStudents, loadingStudents, fetchStudentsInClass,
-    
     // Pathway
     pathways, loadingPathways, fetchPathways,
-
     surveys, loadingSurveys, fetchSurveys, createSurvey, updateSurvey, deleteSurvey, fetchBlueprints, blueprints,
-
     coachingClasses, loadingClasses,
     fetchCoachingClasses, createManualClass, updateClass, cancelClass,removeStudentFromClass,
     coachingOperators, classLogs, loadingLogs, searchOperators, fetchClassLogs,
+    updateBlueprint, toggleBlueprintStatus, updatePathway, togglePathwayStatus,
     availableStudentsPool, fetchAvailableStudentsForClass, addStudentToClass, statistics, fetchClassStatistics,
-    
     // Finance
+
     withdrawals, loadingFinance, fetchWithdrawals, handleWithdrawal
+
   };
+
 });
+

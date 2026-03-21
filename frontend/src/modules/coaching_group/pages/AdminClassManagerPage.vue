@@ -330,26 +330,55 @@
           <p class="text-gray-500 font-medium">Lớp đang trống.<br/>Chưa có học sinh nào được gán vào lớp này.</p>
         </div>
         
-        <div v-else class="flex-1 overflow-y-auto space-y-3 pr-2 custom-scrollbar">
-          <div v-for="stu in draftStudents" :key="stu.studentId" class="flex items-center gap-4 p-4 bg-white border border-gray-200 rounded-xl shadow-sm hover:border-indigo-300 transition-colors group">
-            <el-avatar :size="48" class="shadow-sm border-2 border-white bg-indigo-100 text-indigo-700 font-bold">{{ stu.studentName?.charAt(0) || 'U' }}</el-avatar>
+        <div v-else class="flex-1 overflow-y-auto space-y-3 pr-2 custom-scrollbar pb-6">
+          <div v-for="stu in draftStudents" :key="stu.studentId" 
+               class="flex items-center gap-3 p-3 bg-white border border-gray-200 rounded-xl shadow-sm hover:border-indigo-300 transition-colors group">
+            
+            <el-avatar :size="42" class="shadow-sm border-2 border-white bg-indigo-100 text-indigo-700 font-bold">
+              {{ stu.studentName?.charAt(0) || 'U' }}
+            </el-avatar>
+            
             <div class="flex-1 min-w-0">
-              <div class="font-bold text-gray-900 truncate text-base">{{ stu.studentName }}</div>
-              <div class="text-xs text-gray-500 truncate">Học viên GoalIn</div>
+              <div class="font-bold text-gray-900 truncate text-sm mb-1">{{ stu.studentName }}</div>
+              
+              <div class="flex flex-col gap-1.5 mt-1">
+                <div class="flex items-center gap-1.5">
+                  <el-tag v-if="stu.bookingStatus === 'CONFIRMED'" size="small" type="success" effect="dark" class="font-bold border-0">
+                    ✅ Đã chốt suất
+                  </el-tag>
+                  <el-tag v-else-if="stu.bookingStatus === 'MATCHED'" size="small" type="warning" effect="dark" class="font-bold border-0">
+                    ⏳ Đang giục nộp tiền
+                  </el-tag>
+                  <el-tag v-else size="small" type="info" effect="dark" class="font-bold border-0">
+                    📝 Mới đề xuất
+                  </el-tag>
+                  
+                  <el-tag v-if="stu.discType" size="small" type="danger" effect="plain" class="font-bold border-red-200 text-red-600">
+                    {{ stu.discType }}
+                  </el-tag>
+                </div>
+                
+                <div class="flex items-center gap-2 text-[11px] font-medium bg-gray-50 px-2 py-1 rounded w-fit border border-gray-100 mt-1">
+                  <span class="text-gray-500">Cọc 30%: <span class="text-gray-800 font-bold">{{ formatVND(stu.depositAmount) }}</span></span>
+                  <span class="text-gray-300">|</span>
+                  <span v-if="stu.bookingStatus === 'CONFIRMED'" class="text-green-600 font-bold flex items-center gap-1">
+                    <el-icon><Check /></el-icon> Đã nộp đủ: {{ formatVND(stu.totalPackagePrice) }}
+                  </span>
+                  <span v-else class="text-orange-600 font-bold flex items-center gap-1 animate-pulse">
+                    <el-icon><Warning /></el-icon> Còn nợ 70%
+                  </span>
+                </div>
+              </div>
             </div>
             
-            <div class="flex flex-col items-end gap-1 shrink-0">
-              <div class="flex items-center gap-2">
-                <el-tag v-if="stu.discType" size="small" type="danger" effect="plain" class="font-bold border-red-200 text-red-600">{{ stu.discType }}</el-tag>
-                
-                <el-popconfirm title="Trả học viên này về Bể chờ?" confirm-button-text="Rút" confirm-button-type="warning" @confirm="removeStudent(stu.classId, stu.studentId)">
-                  <template #reference>
-                    <el-button type="warning" plain circle size="small" class="opacity-0 group-hover:opacity-100 transition-opacity">
-                      <el-icon><RefreshLeft /></el-icon>
-                    </el-button>
-                  </template>
-                </el-popconfirm>
-              </div>
+            <div class="shrink-0">
+              <el-popconfirm title="Đá học viên này về Bể chờ?" confirm-button-text="Xóa" confirm-button-type="danger" @confirm="removeStudent(stu.classId, stu.studentId)">
+                <template #reference>
+                  <el-button type="danger" plain circle size="small" class="opacity-0 group-hover:opacity-100 transition-opacity">
+                    <el-icon><Delete /></el-icon>
+                  </el-button>
+                </template>
+              </el-popconfirm>
             </div>
           </div>
         </div>
@@ -525,6 +554,11 @@ const openEditDrawer = async (row: any) => {
   await adminStore.fetchClassLogs(row.id);
 };
 
+const formatVND = (val: number | undefined) => {
+  if (!val) return '0 ₫';
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
+};
+
 const submitForm = async (actionType: 'CREATE' | 'SAVE' | 'PUBLISH') => {
   if (!formData.value.title || !formData.value.coachId || !formData.value.timeSlot || !formData.value.operatorId) {
     return ElMessage.warning('Vui lòng điền đầy đủ Mentor, OPERATOR và Lịch!');
@@ -539,14 +573,28 @@ const submitForm = async (actionType: 'CREATE' | 'SAVE' | 'PUBLISH') => {
     } else {
       if (!formData.value.id) return;
       
+      // 🔥 FIX LỖI: BẺ LÁI SANG GỌI API APPROVE ĐỂ KÍCH HOẠT LOGIC GỬI MAIL & MỞ KHÓA HỌC SINH
       if (actionType === 'PUBLISH') {
-        formData.value.status = 'OPEN'; // Đổi status thành OPEN khi Publish
-      }
-      
-      const success = await adminStore.updateClass(formData.value.id, {...formData.value});
-      if (success) {
-        ElMessage.success(actionType === 'PUBLISH' ? 'Đã chính thức mở lớp!' : 'Đã lưu thay đổi');
-        isDrawerVisible.value = false;
+        const success = await adminStore.approveDraftClass(formData.value.id, {
+          coachId: formData.value.coachId,
+          timeSlot: formData.value.timeSlot
+        });
+        
+        if (success) {
+          // Cái ElMessage.success('Duyệt Lớp Đề xuất thành công!') đã có sẵn trong action của Pinia store rồi
+          isDrawerVisible.value = false;
+          // Cập nhật lại danh sách lớp để thấy lớp đã nhảy sang tab OPEN
+          await adminStore.fetchCoachingClasses();
+          // Cập nhật lại thống kê số lượng
+          if(adminStore.fetchClassStatistics) adminStore.fetchClassStatistics();
+        }
+      } else {
+        // LUỒNG SAVE BÌNH THƯỜNG (Chỉ cập nhật vỏ)
+        const success = await adminStore.updateClass(formData.value.id, {...formData.value});
+        if (success) {
+          ElMessage.success('Đã lưu thay đổi');
+          isDrawerVisible.value = false;
+        }
       }
     }
   } finally {

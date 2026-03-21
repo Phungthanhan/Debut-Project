@@ -6,11 +6,14 @@ export interface ApiResponse<T> { code: number; message: string; result: T; }
 export interface TargetTypeRequest { target_type: 'TARGET_9_11' | 'TARGET_12'; }
 export interface TargetTypeResponse { user_id: number; target_type: string; }
 
-// UPDATE: Đổi tên DTO cho chuẩn nghiệp vụ Mua Gói
-export interface SuggestedPathway {
-  blueprintId: number; // Tạm giữ key này để FE đỡ lỗi tốn time, nhưng thực chất Backend đang nhét pathwayId vào đây
+// 🔥 ĐÃ GỘP VÀ CHUẨN HÓA DTO LỘ TRÌNH (Khớp với backend trả về)
+export interface SuggestedPathwayDto {
+  id: number;            // ID chuẩn của Pathway
+  blueprintId?: number;  // Tạm giữ lại để tương thích ngược nếu cần
   name: string;             
-  defaultPrice: number;     
+  defaultPrice: number;    
+  price?: number;        // Thêm price phòng hờ
+  totalSessions?: number;// Thêm số buổi
   matchScore: number;       
   matchedTags: string[];    
   description?: string;
@@ -26,14 +29,23 @@ export interface DepositRequest {
 
 export interface DepositResponse { bookingId: number; status: string; paymentUrl?: string; }
 
-// UPDATE: Thêm session index để vẽ Progress Bar
+// Đã cập nhật đủ các trường mới của hệ thống Pathway & AI
 export interface JourneyStatusResponse {
-  currentStage: string; 
-  blueprintName?: string; // Tên Pathway
-  totalPrice?: number;    
-  currentSessionIndex?: number; // MỚI: Buổi hiện tại
-  totalSessions?: number;       // MỚI: Tổng số buổi
+  hasPackage: boolean;
+  currentStage: string;
+  currentTags?: string[];
+  pathwayName?: string;          
+  targetSessionIndex?: number;  
+  totalSessions?: number;
+  daysWaiting?: number;         
+  selectedSlots?: string[];     
   matchedClassId?: number;
+  className?: string;            
+  totalPrice?: number;
+  depositAmount?: number;    
+  finalAmount?: number;      
+  blueprintName?: string;
+  currentSessionIndex?: number;
 }
 
 export interface PayFinalRequest { useCredit: boolean; }
@@ -51,10 +63,9 @@ class CoachingGroupService {
   
   selectTargetType(data: TargetTypeRequest) { return request.post<any, ApiResponse<TargetTypeResponse>>('/coaching-journey/target-type', data); }
 
-  // 2.3 Lấy Lộ trình gợi ý (Pathway)
-  getSuggestedPathways() { return request.get<any, ApiResponse<SuggestedPathway[]>>('/classes/recommended'); }
+  // 🔥 SỬA LẠI ĐỂ DÙNG SuggestedPathwayDto
+  getSuggestedPathways() { return request.get<any, ApiResponse<SuggestedPathwayDto[]>>('/classes/recommended'); }
 
-  // 2.4 Đặt cọc (Đổi url từ blueprint_id -> pathway_id theo backend)
   submitDeposit(pathwayId: number, data: DepositRequest) {
     return request.post<any, ApiResponse<DepositResponse>>(`/classes/${pathwayId}/book`, data);
   }
@@ -71,7 +82,10 @@ class CoachingGroupService {
   getAvailabilitiesByDateRange(startDate: string, endDate: string) {
     return request.get<any, ApiResponse<InstructorAvailabilityDto[]>>('/coach/availability', { params: { startDate, endDate } });
   }
-  saveAvailabilities(data: InstructorAvailabilityDto[]) { return request.post<any, ApiResponse<any>>('/coach/availability', { slots: data }); }
+  
+  saveAvailabilities(data: InstructorAvailabilityDto[]) { 
+    return request.post<any, ApiResponse<any>>('/coach/availability', { slots: data }); 
+  }
 }
 
 export default new CoachingGroupService();

@@ -17,7 +17,8 @@ public interface TagRepository extends JpaRepository<Tag, Long> {
     List<String> findTagKeysByUserId(@Param("userId") Long userId);
 
     // Thêm vào file TagRepository.java đã có:
-    @Query("SELECT t.tagKey FROM Tag t JOIN BlueprintRequiredTag brt ON t.id = brt.tagId WHERE brt.blueprintId = :blueprintId")
+    // 🔥 ĐÃ FIX: Dùng dấu phẩy (,) và WHERE thay vì JOIN ON
+    @Query("SELECT t.tagKey FROM Tag t, BlueprintMatchingTag brt WHERE t.id = brt.tagId AND brt.blueprintId = :blueprintId")
     List<String> findRequiredTagKeysByBlueprintId(@Param("blueprintId") Long blueprintId);
 
     // Thêm vào TagRepository.java:

@@ -22,7 +22,7 @@ public class AdminInstructorController {
     // API Lấy danh sách giảng viên để gán vào lớp
     @GetMapping("/instructors")
     // Dùng chung quyền quản lý lớp/bể chờ
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_STAFF_VIEW + "')")
     public ApiResponse<List<InstructorResponse>> getAvailableInstructors() {
 
         List<InstructorResponse> response = adminInstructorService.getAvailableInstructors();

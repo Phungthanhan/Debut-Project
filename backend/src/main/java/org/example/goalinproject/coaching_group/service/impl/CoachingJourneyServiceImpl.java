@@ -36,6 +36,8 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
     // === REPO MỚI THÊM VÀO ===
     private final StudentJourneyRepository studentJourneyRepository;
     private final CoachingPathwayRepository coachingPathwayRepository;
+    private final ClassRepository classRepository;
+    private final BookingTimeSlotRepository bookingTimeSlotRepository;
 
     @Override
     @Transactional
@@ -126,39 +128,45 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
     public JourneyStatusResponse getJourneyStatus(Long userId) {
         log.info("Checking journey status for user: {}", userId);
 
-        // 1. Lấy thông tin Thẻ (Tags)
         List<String> currentTags = tagRepository.findTagKeysByUserId(userId);
 
-        // Khởi tạo các biến mặc định
         String currentStage = "NO_PACKAGE";
         String pathwayName = null;
-        Long matchedClassId = null;
-        BigDecimal totalPrice = BigDecimal.ZERO;
-        Integer currentSession = 0;
+        Integer targetSessionIndex = 0;
         Integer totalSessions = 0;
 
-        // 2. Tìm cái "Vé Tàu" (Hành trình đang chạy) của user
+        Long matchedClassId = null;
+        String className = null;
+        BigDecimal totalPrice = BigDecimal.ZERO;
+        BigDecimal depositAmount = BigDecimal.ZERO;
+        BigDecimal finalAmount = BigDecimal.ZERO;
+
+        Integer daysWaiting = 0;
+        List<String> selectedSlots = new ArrayList<>();
+
+        // 1. Tìm Hành trình đang chạy
         Optional<StudentJourney> activeJourney = studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS);
 
         if (activeJourney.isPresent()) {
             StudentJourney journey = activeJourney.get();
-            currentSession = journey.getCurrentSessionIndex();
+            targetSessionIndex = journey.getCurrentSessionIndex();
             totalSessions = journey.getTotalPurchasedSessions();
 
-            // Kéo thông tin Gói Lộ trình (Pathway) ra để lấy Tên và Giá tiền
             if (journey.getPathwayId() != null) {
                 CoachingPathway pathway = coachingPathwayRepository.findById(journey.getPathwayId()).orElse(null);
                 if (pathway != null) {
                     pathwayName = pathway.getName();
                     totalPrice = pathway.getPrice();
+                    // Tính sẵn cọc 30% và 70% còn lại
+                    depositAmount = totalPrice.multiply(new BigDecimal("0.30"));
+                    finalAmount = totalPrice.subtract(depositAmount);
                 }
             }
 
-            // 3. Quét Bể chờ (Class Booking) để xem tiến độ hiện tại của Buổi học này
-            // Lưu ý: Bác phải thêm trạng thái PROPOSED_MATCH vào list này nhé
+            // 2. Quét Bể chờ (Class Booking)
             List<BookingStatus> activeStatuses = Arrays.asList(
                     BookingStatus.WAITING,
-                    BookingStatus.PROPOSED_MATCH, // AI đề xuất, chờ admin chốt
+                    BookingStatus.PROPOSED_MATCH,
                     BookingStatus.MATCHED,
                     BookingStatus.CONFIRMED
             );
@@ -171,46 +179,64 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
                 BookingStatus status = booking.getStatus();
                 matchedClassId = booking.getMatchedClassId();
 
+                // Tính số ngày đã chờ
+                daysWaiting = (int) java.time.temporal.ChronoUnit.DAYS.between(booking.getCreatedAt(), LocalDateTime.now());
+                if (daysWaiting < 1) daysWaiting = 1;
+
+                // Lấy danh sách khung giờ đã đăng ký
+                List<BookingTimeSlot> timeSlots = bookingTimeSlotRepository.findByBookingId(booking.getId());
+                for (BookingTimeSlot ts : timeSlots) {
+                    selectedSlots.add(ts.getDayOfWeek().name() + " - " + ts.getTimeSlot());
+                }
+
+                // Lấy tên Lớp do AI ghép (nếu đã Matched)
+                if (matchedClassId != null) {
+                    ClassEntity matchedClass = classRepository.findById(matchedClassId).orElse(null);
+                    if (matchedClass != null) {
+                        className = matchedClass.getTitle(); // Lôi tên lớp AI ra khoe với học sinh
+                    }
+                }
+
                 switch (status) {
                     case WAITING:
-                        currentStage = "WAITING_POOL"; // Nằm chờ gom
-                        break;
                     case PROPOSED_MATCH:
+                        currentStage = "WAITING_POOL";
+                        break;
                     case MATCHED:
-                        currentStage = "MATCHED"; // AI gom xong, có thể đang đợi đóng cọc hoặc đợi Admin xếp GV
+                        currentStage = "MATCHED";
                         break;
                     case CONFIRMED:
-                        currentStage = "IN_CLASS"; // Sắp học
+                        currentStage = "IN_CLASS";
                         break;
                 }
             } else {
-                // Đã mua vé nhưng chưa bị ném vào Bể chờ (Có thể do lỗi hệ thống hoặc đang làm Survey nợ)
                 currentStage = "PENDING_ROUTING";
             }
         } else {
-            // Không có hành trình IN_PROGRESS. Kiểm tra ví xem có credit không.
+            // Không có hành trình. Kiểm tra ví xem có credit không.
             UserWallet wallet = userWalletRepository.findByUserId(userId).orElse(null);
             if (wallet != null && wallet.getAvailableCredit() != null && wallet.getAvailableCredit().intValue() > 0) {
                 currentStage = "READY_TO_BOOK";
             }
         }
 
-        // 4. Trả về kết quả
+        // 3. Trả về kết quả hoàn hảo cho Frontend
         return JourneyStatusResponse.builder()
                 .hasPackage(activeJourney.isPresent())
                 .currentStage(currentStage)
                 .currentTags(currentTags)
 
-                // THÔNG TIN HÀNH TRÌNH
-                .blueprintName(pathwayName) // Tạm giữ nguyên tên field cũ để FE không sập, nhưng data truyền vào là PathwayName
-                .currentSessionIndex(currentSession) // Thêm trường mới
-                .totalSessions(totalSessions)        // Thêm trường mới
+                .pathwayName(pathwayName)
+                .targetSessionIndex(targetSessionIndex)
+                .totalSessions(totalSessions)
+                .daysWaiting(daysWaiting)
+                .selectedSlots(selectedSlots)
 
-                // THÔNG TIN TÀI CHÍNH & LỚP
                 .matchedClassId(matchedClassId)
+                .className(className)
                 .totalPrice(totalPrice)
-                // (Tôi bỏ depositAmount và finalAmount vì ở mô hình mới học sinh mua trọn gói Pathway 1 lần)
-
+                .depositAmount(depositAmount)
+                .finalAmount(finalAmount)
                 .build();
     }
 }

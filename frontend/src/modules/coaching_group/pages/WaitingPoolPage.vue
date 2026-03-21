@@ -23,25 +23,28 @@
             Đang tìm kiếm đồng đội...
           </h2>
           <p class="relative z-10 text-gray-500 max-w-md mx-auto px-4">
-            Hệ thống AI đang quét các bạn có cùng khung giờ rảnh và nhóm tính cách để ghép vào lớp học tối ưu nhất cho bạn.
+            Hệ thống AI đang đối chiếu <strong>Tính cách (DISC)</strong>, <strong>Kết quả Khảo sát</strong> và <strong>Giờ rảnh</strong> của bạn để ghép vào lớp học tối ưu nhất.
           </p>
         </div>
 
         <div class="p-8 border-t border-gray-100">
-          <h3 class="font-bold text-gray-800 text-lg mb-4">Thông tin giữ chỗ của bạn</h3>
+          <h3 class="font-bold text-gray-800 text-lg mb-4">Thông tin tiến trình học</h3>
           
           <div class="bg-gray-50 rounded-xl p-5 space-y-4 border border-gray-200">
             <div class="flex justify-between items-start border-b border-gray-200 pb-4 border-dashed">
-              <span class="text-gray-500">Lộ trình mục tiêu:</span>
-              <span class="font-bold text-gray-800 text-right max-w-[60%]">
-                {{ statusData.blueprintName || 'Lộ trình chuẩn' }}
-              </span>
+              <span class="text-gray-500">Đang chờ lớp cho:</span>
+              <div class="text-right">
+                <div class="font-bold text-gray-800">{{ statusData.pathwayName || 'Lộ trình Coaching' }}</div>
+                <el-tag size="small" type="primary" effect="dark" class="mt-1">
+                  Buổi {{ statusData.targetSessionIndex || 1 }}
+                </el-tag>
+              </div>
             </div>
 
             <div class="flex justify-between items-start border-b border-gray-200 pb-4 border-dashed">
-              <span class="text-gray-500">Thời gian chờ:</span>
+              <span class="text-gray-500">Thời gian đã chờ:</span>
               <span class="font-bold text-indigo-600">
-                Ngày thứ {{ statusData.daysWaiting || 1 }} / 30 ngày
+                Ngày thứ {{ statusData.daysWaiting || 1 }} / 14 ngày
               </span>
             </div>
 
@@ -53,7 +56,7 @@
             </div>
 
             <div>
-              <span class="text-gray-500 block mb-2">Các khung giờ bạn đã chọn:</span>
+              <span class="text-gray-500 block mb-2">Các khung giờ bạn đã đăng ký:</span>
               <div class="flex flex-wrap gap-2">
                 <el-tag 
                   v-for="(slot, idx) in statusData.selectedSlots" 
@@ -72,16 +75,16 @@
           <div class="mt-6 bg-green-50 border border-green-200 rounded-xl p-4 flex items-start">
             <el-icon class="text-green-600 text-xl mt-0.5 mr-3"><Lock /></el-icon>
             <div>
-              <h4 class="font-bold text-green-800 text-sm">Cam kết hoàn tiền 100%</h4>
+              <h4 class="font-bold text-green-800 text-sm">Cam kết hoàn tiền tự động</h4>
               <p class="text-green-700 text-xs mt-1 leading-relaxed">
-                Trong trường hợp quá 30 ngày vẫn chưa ghép được lớp phù hợp, hệ thống sẽ tự động hoàn trả 100% số tiền cọc vào Ví nội bộ của bạn.
+                Trong trường hợp quá thời hạn quy định mà AI vẫn chưa ghép được lớp phù hợp với bạn, hệ thống sẽ tự động hoàn trả 100% số tiền cọc vào Ví nội bộ.
               </p>
             </div>
           </div>
           
           <div class="mt-8 flex justify-center">
              <el-button link type="danger" @click="handleCancelRequest">
-                Tôi muốn rút khỏi bể chờ & Hoàn tiền
+               Tôi muốn rút khỏi lộ trình & Yêu cầu hoàn tiền
              </el-button>
           </div>
         </div>
@@ -107,7 +110,6 @@ const statusData = computed(() => store.journeyStatus);
 onMounted(async () => {
   await store.fetchJourneyStatus();
 
-  // ĐIỀU HƯỚNG THÔNG MINH
   // Nếu backend báo đã MATCHED, văng thẳng sang trang Đóng nốt 70%
   if (statusData.value?.currentStage === 'MATCHED') {
     router.replace(`/enrollment/coaching-group/matched/${statusData.value.matchedClassId}`);
@@ -116,17 +118,15 @@ onMounted(async () => {
 
 const handleCancelRequest = () => {
   ElMessageBox.confirm(
-    'Bạn có chắc chắn muốn rút khỏi Bể chờ? Lộ trình hiện tại sẽ bị hủy và hệ thống sẽ tính toán hoàn tiền cọc về Ví theo chính sách.',
-    'Xác nhận hủy chờ',
+    'Bạn có chắc chắn muốn hủy gói lộ trình này? Phí cọc sẽ được hoàn lại vào ví tín dụng theo chính sách của chúng tôi.',
+    'Xác nhận hủy',
     {
-      confirmButtonText: 'Tôi muốn Hủy',
+      confirmButtonText: 'Đồng ý hủy',
       cancelButtonText: 'Tiếp tục chờ',
       type: 'warning',
       confirmButtonClass: 'el-button--danger'
     }
   ).then(() => {
-    // Nếu đồng ý, văng sang trang Yêu cầu Hoàn tiền (API 2.6 / 2.7)
-    // Ở trang đó sẽ có chi tiết số tiền bị trừ (nếu có)
     router.push('/enrollment/coaching-group/refund-request');
   }).catch(() => {});
 };
@@ -140,7 +140,6 @@ const handleCancelRequest = () => {
 .animate-fade-in {
   animation: fadeIn 0.4s ease-out forwards;
 }
-/* Hiệu ứng Radar Ping */
 @keyframes ping {
   75%, 100% {
     transform: translate(-50%, -50%) scale(2);

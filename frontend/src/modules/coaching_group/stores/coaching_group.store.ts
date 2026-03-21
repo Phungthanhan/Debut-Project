@@ -8,7 +8,7 @@ import CoachingGroupService, {
   type WithdrawRequest,
   type CancelPreviewResponse,
   type InstructorAvailabilityDto,
-  type SuggestedPathway // Đã sửa tên import cho khớp với Service của bạn
+  type SuggestedPathwayDto 
 } from '../services/coaching_group.service';
 
 export const useCoachingGroupStore = defineStore('coachingGroupStore', {
@@ -17,12 +17,10 @@ export const useCoachingGroupStore = defineStore('coachingGroupStore', {
   // STATE
   // ==========================
   state: () => ({
-    // Loading states
     loading: false,
     loadingSuggested: false,
     processingDeposit: false,
 
-    // Data Học sinh
     isBlueprintsLoaded: false,
     journeyStatus: null as JourneyStatusResponse | null,
     walletBalance: 0,
@@ -34,13 +32,13 @@ export const useCoachingGroupStore = defineStore('coachingGroupStore', {
     loadingPreview: false,
     cancelingClass: false,
 
-    // Data Giảng viên
     myAvailabilities: [] as InstructorAvailabilityDto[],
     loadingAvailability: false,
     savingAvailability: false,
     isAvailabilityLoaded: false,
-    suggestedPathways: [] as SuggestedPathway[],
-isPathwaysLoaded: false,
+    
+    suggestedPathways: [] as SuggestedPathwayDto[],
+    isPathwaysLoaded: false,
   }),
 
   // ==========================
@@ -48,14 +46,13 @@ isPathwaysLoaded: false,
   // ==========================
   actions: {
     
-    // 1. Lưu Định hướng (Target Type)
     async submitTargetType(payload: TargetTypeRequest) {
       this.loading = true;
       try {
         const res = await CoachingGroupService.selectTargetType(payload);
         if (res.code === 1000) {
           ElMessage.success('Đã lưu định hướng thành công!');
-          this.isBlueprintsLoaded = false; // Reset cache
+          this.isBlueprintsLoaded = false; 
           return true;
         }
         return false;
@@ -69,22 +66,22 @@ isPathwaysLoaded: false,
     },
 
     async fetchSuggestedPathways(force = false) {
-  if (this.isPathwaysLoaded && !force) return;
-  this.loadingSuggested = true;
-  try {
-    const res = await CoachingGroupService.getSuggestedPathways();
-    if (res.code === 1000) {
-      this.suggestedPathways = res.result || [];
-      this.isPathwaysLoaded = true;
-    }
-  } catch (error) {
-    ElMessage.error('Không thể tải lộ trình gợi ý lúc này.');
-  } finally {
-    this.loadingSuggested = false;
-  }
-},
+      if (this.isPathwaysLoaded && !force) return;
+      this.loadingSuggested = true;
+      try {
+        const res = await CoachingGroupService.getSuggestedPathways();
+        if (res.code === 1000) {
+          // 🔥 ĐÃ FIX LỖI TYPO Ở ĐÂY (trước đó bác ghi là this.SuggestedPathwayDto)
+          this.suggestedPathways = res.result || [];
+          this.isPathwaysLoaded = true;
+        }
+      } catch (error) {
+        ElMessage.error('Không thể tải lộ trình gợi ý lúc này.');
+      } finally {
+        this.loadingSuggested = false;
+      }
+    },
 
-    // 3. Xử lý đóng cọc 30%
     async processDeposit(pathwayId: number, payload: DepositRequest) {
       this.processingDeposit = true;
       try {
@@ -102,7 +99,6 @@ isPathwaysLoaded: false,
       }
     },
 
-    // 4. Lấy trạng thái hành trình
     async fetchJourneyStatus() {
       this.loading = true;
       try {
@@ -117,7 +113,6 @@ isPathwaysLoaded: false,
       }
     },
 
-    // 5. Lấy số dư ví
     async fetchWalletBalance() {
       try {
         const res = await CoachingGroupService.getWalletBalance();
@@ -129,7 +124,6 @@ isPathwaysLoaded: false,
       }
     },
 
-    // 6. Thanh toán nốt 70%
     async processFinalPayment(matchedClassId: number, useCredit: boolean) {
       this.processingFinalPayment = true;
       try {
@@ -146,7 +140,6 @@ isPathwaysLoaded: false,
       }
     },
 
-    // 7. Lấy lịch sử giao dịch ví
     async fetchTransactions() {
       this.loadingTransactions = true;
       try {
@@ -161,7 +154,6 @@ isPathwaysLoaded: false,
       }
     },
 
-    // 8. Rút tiền
     async requestWithdrawal(payload: WithdrawRequest) {
       this.withdrawing = true;
       try {
@@ -181,7 +173,6 @@ isPathwaysLoaded: false,
       }
     },
 
-    // 9. Xem trước hoàn tiền
     async fetchRefundPreview(classId: number) {
       this.loadingPreview = true;
       try {
@@ -197,7 +188,6 @@ isPathwaysLoaded: false,
       }
     },
 
-    // 10. Xác nhận hủy
     async confirmCancelAndRefund(classId: number) {
       this.cancelingClass = true;
       try {
@@ -215,18 +205,11 @@ isPathwaysLoaded: false,
       }
     },
 
-    // ==========================================
-    // ACTIONS DÀNH CHO GIẢNG VIÊN (COACH)
-    // ==========================================
-
-    // 11. Lấy lịch rảnh hiện tại của Coach
-    // Truyền startDate và endDate (VD: '2026-03-16', '2026-03-22') hoặc rỗng để lấy toàn bộ tương lai
     async fetchMyAvailabilities(force = false, startDate = '', endDate = '') {
       if (this.isAvailabilityLoaded && !force) return;
 
       this.loadingAvailability = true;
       try {
-        // Gọi API với query params startDate, endDate như bạn đã định nghĩa trong service
         const res = await CoachingGroupService.getAvailabilitiesByDateRange(startDate, endDate);
         if (res.code === 1000 || res.code === 200) {
           this.myAvailabilities = res.result || [];
@@ -240,24 +223,15 @@ isPathwaysLoaded: false,
       }
     },
 
-    // 12. Lưu lịch rảnh mới
     async saveAvailabilities(slots: InstructorAvailabilityDto[]) {
       this.savingAvailability = true;
       try {
-        // Do backend nhận @RequestBody RegisterAvailabilityRequest { slots: [...] }
-        // nên ta gọi qua service (lưu ý service hiện tại đang truyền data trực tiếp,
-        // nếu service của bạn đang là: saveAvailabilities(data: InstructorAvailabilityDto[]) 
-        // thì ta bọc object { slots: data } để gửi xuống API)
         const payload = { slots: slots };
-        
-        // *Ghi chú: Nếu hàm service của bạn nhận `data` và gọi thẳng Axios, 
-        // hãy đảm bảo bạn truyền payload là { slots: slots } như dưới đây.
-        // Tôi ép kiểu 'any' tạm ở đây để bypass Type checking nếu Interface chưa update kịp
         const res = await CoachingGroupService.saveAvailabilities(payload as any);
         
         if (res.code === 1000 || res.code === 200) {
           ElMessage.success('Đã cập nhật lịch rảnh thành công!');
-          this.myAvailabilities = slots; // Cập nhật lại UI tạm
+          this.myAvailabilities = slots; 
           return true;
         }
         return false;
@@ -274,10 +248,9 @@ isPathwaysLoaded: false,
   // GETTERS
   // ==========================
   getters: {
-    // Getter để tìm nhanh 1 Blueprint từ danh sách đã cache
+    // 🔥 ĐÃ FIX LOGIC: Tìm theo id HOẶC blueprintId để an toàn 100%
     getPathwayById: (state) => {
-  // Nhớ là Backend trả blueprintId nhưng chứa ID của Pathway
-  return (id: number) => state.suggestedPathways.find(p => p.blueprintId === id); 
-}
+      return (id: number) => state.suggestedPathways.find(p => p.id === id || p.blueprintId === id); 
+    }
   }
 });

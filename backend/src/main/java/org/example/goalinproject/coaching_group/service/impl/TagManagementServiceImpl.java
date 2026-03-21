@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.coaching_group.dto.request.CreateTagRequest;
 import org.example.goalinproject.coaching_group.dto.response.TagResponse;
 import org.example.goalinproject.coaching_group.service.TagManagementService;
+import org.example.goalinproject.common.AuditlogService;
 import org.example.goalinproject.entity.Tag;
 import org.example.goalinproject.repository.TagRepository;
 import org.springframework.stereotype.Service;
@@ -19,10 +20,11 @@ import java.util.stream.Collectors;
 public class TagManagementServiceImpl implements TagManagementService {
 
     private final TagRepository tagRepository;
+    private final AuditlogService auditlogService;
 
     @Override
     @Transactional
-    public TagResponse createTag(CreateTagRequest request) {
+    public TagResponse createTag(CreateTagRequest request, Long adminId) {
         log.info("Admin is creating a new Tag: {}", request.getTagKey());
 
         // 1. Chuẩn hóa tag_key (Thường để in hoa và không dấu cách)
@@ -42,6 +44,7 @@ public class TagManagementServiceImpl implements TagManagementService {
 
         // 4. Lưu vào Database
         tag = tagRepository.save(tag);
+        auditlogService.logAction(adminId, "CREATE", "Tag", tag.getId(), null, tag);
 
         // 5. Trả về kết quả
         return TagResponse.builder()
@@ -67,7 +70,7 @@ public class TagManagementServiceImpl implements TagManagementService {
 
     @Override
     @Transactional
-    public Boolean deleteTag(Long id) {
+    public Boolean deleteTag(Long id, Long adminId) {
         log.info("Admin is deleting tag ID: {}", id);
 
         Tag tag = tagRepository.findById(id)
@@ -79,6 +82,7 @@ public class TagManagementServiceImpl implements TagManagementService {
         }
 
         try {
+            auditlogService.logAction(adminId, "DELETE", "Tag", id, tag, null);
             tagRepository.delete(tag);
             return true;
         } catch (Exception e) {

@@ -110,4 +110,6 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
 
     // Đếm số lượng lớp theo Status và ClassType
     long countByStatusAndClassTypeId(org.example.goalinproject.enrollment.enums.ClassStatus status, Long classTypeId);
+
+    List<ClassEntity> findByBlueprintIdAndStatus(Long blueprintId, ClassStatus status);
 }

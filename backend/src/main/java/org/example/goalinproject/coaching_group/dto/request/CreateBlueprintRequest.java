@@ -12,8 +12,8 @@ public class CreateBlueprintRequest {
     @JsonProperty("prerequisiteId")
     private Long prerequisiteId;
 
-    @JsonProperty("requiredTags")
-    private List<String> requiredTags;
+    @JsonProperty("matchingTags")
+    private List<String> matchingTags;
 
     @JsonProperty("defaultPrice")
     private BigDecimal defaultPrice; // Nên truyền giá tiền của buổi này vào

@@ -15,18 +15,15 @@ import java.util.Optional;
 
 @Repository
 public interface ClassBookingRepository extends JpaRepository<ClassBooking, Long> {
-    // Tìm booking đang active (WAITING, MATCHED, CONFIRMED) mới nhất của học viên
+
     Optional<ClassBooking> findFirstByStudentIdAndStatusInOrderByUpdatedAtDesc(
             Long studentId, List<BookingStatus> statuses);
 
-    // Thêm vào ClassBookingRepository:
     Optional<ClassBooking> findByStudentIdAndMatchedClassIdAndStatus(
             Long studentId, Long matchedClassId, BookingStatus status);
 
     Optional<ClassBooking> findByStudentIdAndBlueprintIdAndStatus(Long studentId, Long blueprintId, BookingStatus status);
 
-    // Lấy danh sách ID các bài Khảo sát mà Học sinh chưa làm sau khi đã tham gia lớp (CONFIRMED)
-    // Lấy danh sách ID các bài Khảo sát mà Học sinh chưa làm sau khi đã tham gia lớp (CONFIRMED)
     @Query("SELECT sb.surveyId FROM ClassBooking cb " +
             "JOIN SessionBlueprint sb ON cb.blueprintId = sb.id " +
             "WHERE cb.studentId = :studentId " +
@@ -38,22 +35,33 @@ public interface ClassBookingRepository extends JpaRepository<ClassBooking, Long
             "ORDER BY cb.updatedAt DESC")
     List<Long> findPendingSurveyIds(@Param("studentId") Long studentId);
 
-    // API 4.5: Lấy Biểu đồ nhiệt Bể chờ (Gom nhóm theo Khung giờ và Thẻ điều kiện)
+    // =========================================================================
     // API 4.5: Lấy Biểu đồ nhiệt Bể chờ
-    @Query("SELECT bts.dayOfWeek, bts.timeSlot, t.tagKey, COUNT(DISTINCT cb.studentId) " +
-            "FROM ClassBooking cb, BookingTimeSlot bts, BlueprintRequiredTag brt, Tag t " +
-            "WHERE cb.id = bts.bookingId " +
-            "AND cb.blueprintId = brt.blueprintId " +
-            "AND brt.tagId = t.id " +
-            "AND cb.status = 'WAITING' " + // 🔥 Rút gọn lại thành chuỗi cho an toàn
-            "GROUP BY bts.dayOfWeek, bts.timeSlot, t.tagKey " +
-            "ORDER BY COUNT(DISTINCT cb.studentId) DESC")
+    // 🔥 ĐÃ FIX LẤY "BÙA HỘ MỆNH": Bao gồm WAITING, PROPOSED_MATCH, và CONFIRMED rớt lớp
+    // =========================================================================
+    @Query(value = "SELECT " +
+            "bts.day_of_week, " +
+            "bts.time_slot, " +
+            "t.tag_key, " +
+            "COUNT(DISTINCT cb.student_id), " +
+            "sp.target_type, " +
+            "pw.name, " +
+            "cb.target_session_index " +
+            "FROM class_bookings cb " +
+            "JOIN booking_time_slots bts ON cb.id = bts.booking_id " +
+            "JOIN blueprint_matching_tags brt ON cb.blueprint_id = brt.blueprint_id " +
+            "JOIN tags t ON brt.tag_id = t.id " +
+            "JOIN student_profiles sp ON cb.student_id = sp.user_id " +
+            "JOIN coaching_pathways pw ON cb.pathway_id = pw.id " +
+            "WHERE (cb.status IN ('WAITING', 'PROPOSED_MATCH') " +
+            "   OR (cb.status = 'CONFIRMED' AND cb.matched_class_id IS NULL)) " +
+            "GROUP BY bts.day_of_week, bts.time_slot, t.tag_key, sp.target_type, pw.name, cb.target_session_index " +
+            "ORDER BY COUNT(DISTINCT cb.student_id) DESC",
+            nativeQuery = true)
     List<Object[]> getPoolHeatmapData();
 
-    // 1. Dùng cho Job Match Classes: Tìm tất cả học sinh đang ở Bể chờ của một Blueprint
     List<ClassBooking> findByBlueprintIdAndStatusOrderByCreatedAtAsc(Long blueprintId, BookingStatus status);
 
-    // 2. Dùng cho Job Deadline Check: Lấy các booking MATCHED quá 24h chưa thanh toán nốt
     @Query("SELECT cb FROM ClassBooking cb " +
             "WHERE cb.status = org.example.goalinproject.coaching_group.enums.BookingStatus.MATCHED " +
             "AND cb.updatedAt < :deadlineTime")
@@ -67,30 +75,88 @@ public interface ClassBookingRepository extends JpaRepository<ClassBooking, Long
 
     @Query(value = "SELECT sb.survey_id FROM session_blueprints sb " +
             "WHERE sb.survey_id IS NOT NULL " +
-            // Điều kiện 1: Học sinh CHƯA nộp bài khảo sát này
             "AND sb.survey_id NOT IN (SELECT survey_id FROM coaching_survey_responses WHERE student_id = :studentId) " +
             "AND ( " +
-            // Điều kiện 2: Học sinh đang nằm trong Bể chờ của Blueprint này
             "   sb.id IN (SELECT blueprint_id FROM class_bookings WHERE student_id = :studentId) " +
             "   OR " +
-            // Điều kiện 3: Hoặc Học sinh đang học Lớp chính thức thuộc Blueprint này
             "   sb.id IN (SELECT c.blueprint_id FROM class_participations cp JOIN classes c ON cp.class_id = c.id WHERE cp.student_id = :studentId) " +
             ") LIMIT 1", nativeQuery = true)
     Long findFirstPendingSurveyId(@Param("studentId") Long studentId);
 
     Page<ClassBooking> findByBlueprintIdAndStatusOrderByCreatedAtAsc(Long blueprintId, BookingStatus status, Pageable pageable);
 
+    // 🔥 API MỚI DÀNH RIÊNG CHO CHỨC NĂNG "VỚT HỌC VIÊN TỪ BỂ CHỜ" (Cho phép vớt cả ông có Bùa)
+    @Query("SELECT cb FROM ClassBooking cb WHERE cb.blueprintId = :blueprintId " +
+            "AND (cb.status = 'WAITING' OR (cb.status = 'CONFIRMED' AND cb.matchedClassId IS NULL)) " +
+            "ORDER BY cb.createdAt ASC")
+    Page<ClassBooking> findAvailableBookingsByBlueprintId(@Param("blueprintId") Long blueprintId, Pageable pageable);
+
     Optional<ClassBooking> findByStudentIdAndMatchedClassId(Long studentId, Long matchedClassId);
 
-    // 🔥 LỰA CHỌN 2: BỐC HỌC SINH TỪ BỂ CHỜ DỰA THEO THẺ CỦA BLUEPRINT (Đồng bộ 100% với Heatmap)
-    @Query("SELECT cb FROM ClassBooking cb, BookingTimeSlot bs, BlueprintRequiredTag brt, Tag t " +
-            "WHERE cb.id = bs.bookingId " +
-            "AND cb.blueprintId = brt.blueprintId " +
-            "AND brt.tagId = t.id " +
-            "AND cb.status = 'WAITING' " +
+    List<ClassBooking> findByStatusAndUpdatedAtBefore(BookingStatus status, LocalDateTime time);
+
+    @Query("SELECT cb FROM ClassBooking cb " +
+            "WHERE cb.status = :status " +
+            "AND cb.updatedAt < :deadlineTime")
+    List<ClassBooking> findExpiredMatches(
+            @Param("deadlineTime") LocalDateTime deadlineTime,
+            @Param("status") BookingStatus status);
+
+    @Query("SELECT cb FROM ClassBooking cb " +
+            "JOIN ClassEntity c ON cb.matchedClassId = c.id " +
+            "JOIN SessionBlueprint sb ON cb.blueprintId = sb.id " +
+            "WHERE cb.status = :bookingStatus " +
+            "AND c.status = :classStatus " +
+            "AND c.updatedAt < :deadlineTime " +
+            "AND sb.surveyId IS NOT NULL " +
+            "AND NOT EXISTS (" +
+            "   SELECT 1 FROM SurveyResponse sr " +
+            "   WHERE sr.surveyId = sb.surveyId AND sr.studentId = cb.studentId" +
+            ")")
+    List<ClassBooking> findExpiredSurveys(
+            @Param("deadlineTime") LocalDateTime deadlineTime,
+            @Param("bookingStatus") BookingStatus bookingStatus,
+            @Param("classStatus") org.example.goalinproject.enrollment.enums.ClassStatus classStatus);
+
+    // =========================================================================
+    // TÌM CHI TIẾT Ô HEATMAP ĐỂ GẮP LỚP (BAO GỒM CẢ NGƯỜI CÓ BÙA)
+    // =========================================================================
+    @Query("SELECT cb FROM ClassBooking cb " +
+            "JOIN BookingTimeSlot bs ON cb.id = bs.bookingId " +
+            "JOIN BlueprintMatchingTag brt ON cb.blueprintId = brt.blueprintId " +
+            "JOIN Tag t ON brt.tagId = t.id " +
+            "WHERE (cb.status IN ('WAITING', 'PROPOSED_MATCH') " +
+            "   OR (cb.status = 'CONFIRMED' AND cb.matchedClassId IS NULL)) " +
             "AND t.tagKey = :tagKey " +
+            "AND bs.dayOfWeek = :dayOfWeek " +
             "AND bs.timeSlot = :timeSlot")
     List<ClassBooking> findWaitingBookingsByTagAndTime(
             @Param("tagKey") String tagKey,
+            @Param("dayOfWeek") org.example.goalinproject.coaching_group.enums.DayOfWeekEnum dayOfWeek,
             @Param("timeSlot") String timeSlot);
+
+    Optional<ClassBooking> findByStudentIdAndStatusInOrderByUpdatedAtDesc(Long studentId, List<BookingStatus> bookingStatuses);
+
+    // =========================================================================
+    // SEARCH THỦ CÔNG (TÌM TẤT CẢ TỤI BƠ VƠ KỂ CẢ CÓ BÙA)
+    // =========================================================================
+    @Query("SELECT cb FROM ClassBooking cb " +
+            "JOIN StudentProfiles sp ON cb.studentId = sp.user.id " +
+            "JOIN User u ON sp.user.id = u.id " +
+            "WHERE (cb.status IN ('WAITING', 'PROPOSED_MATCH', 'MATCHED') " +
+            "   OR (cb.status = 'CONFIRMED' AND cb.matchedClassId IS NULL)) " +
+            "AND (:#{#targetType == null} = true OR sp.targetType = :targetType) " +
+            "AND (LOWER(sp.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+            "OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+    List<ClassBooking> searchStudentsForPool(
+            @Param("keyword") String keyword,
+            @Param("targetType") String targetType);
+
+    // =========================================================================
+    // 🔥 HÀM MỚI DÀNH CHO AI MATCHING: TÌM TẤT CẢ HỌC SINH ĐỂ GOM
+    // =========================================================================
+    @Query("SELECT cb FROM ClassBooking cb WHERE cb.status = 'WAITING' OR (cb.status = 'CONFIRMED' AND cb.matchedClassId IS NULL)")
+    List<ClassBooking> findStudentsForAiMatching();
+
+    Optional<ClassBooking> findByStudentIdAndBlueprintId(Long studentId, Long blueprintId);
 }

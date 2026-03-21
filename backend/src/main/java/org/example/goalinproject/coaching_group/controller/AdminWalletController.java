@@ -36,7 +36,7 @@ public class AdminWalletController {
 
     // API 6.5: Kế toán duyệt yêu cầu rút tiền (Đã CK thành công)
     @PutMapping("/withdrawals/{withdraw_id}/approve")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_FINANCE_VIEW + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_FINANCE_MANAGE + "')")
     public ApiResponse<Boolean> approveWithdrawal(
             @PathVariable("withdraw_id") Long withdrawId,
             @RequestBody ApproveWithdrawalRequest request) {
@@ -52,7 +52,7 @@ public class AdminWalletController {
 
     // API 6.6: Kế toán từ chối yêu cầu rút tiền
     @PutMapping("/withdrawals/{withdraw_id}/reject")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_FINANCE_VIEW + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_FINANCE_MANAGE + "')")
     public ApiResponse<Boolean> rejectWithdrawal(
             @PathVariable("withdraw_id") Long withdrawId,
             @RequestBody RejectWithdrawalRequest request) {

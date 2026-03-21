@@ -34,8 +34,8 @@
             <el-icon class="text-2xl"><MagicStick /></el-icon>
           </div>
           <div class="flex-1">
-            <h3 class="font-bold text-lg text-gray-800 leading-tight">Vét Đáy Bể (Fallback)</h3>
-            <p class="text-xs text-gray-500 mt-1 mb-3 line-clamp-2">Gom các học sinh đã đợi quá lâu thành lớp kể cả khi chưa đủ sĩ số tối thiểu.</p>
+            <h3 class="font-bold text-lg text-gray-800 leading-tight">Cơ Chế Nới Lỏng (Fallback)</h3>
+            <p class="text-xs text-gray-500 mt-1 mb-3 line-clamp-2">Ép mở lớp cho những học sinh đã chờ quá lâu bằng cách tự động giảm yêu cầu sĩ số tối thiểu.</p>
             <el-button type="warning" class="w-full font-bold shadow-sm" :loading="loadingFallback" @click="runJob('fallback')">
               Ép Mở Lớp
             </el-button>
@@ -50,7 +50,7 @@
           </div>
           <div class="flex-1">
             <h3 class="font-bold text-lg text-gray-800 leading-tight">Kiểm tra Deadline</h3>
-            <p class="text-xs text-gray-500 mt-1 mb-3 line-clamp-2">Rà soát và xử lý học sinh sắp hết 14 ngày chờ (Cảnh báo/Hoàn tiền).</p>
+            <p class="text-xs text-gray-500 mt-1 mb-3 line-clamp-2">Rà soát phạt học sinh quá hạn thanh toán hoặc cố tình không nộp bài khảo sát.</p>
             <el-button type="danger" plain class="w-full font-bold shadow-sm" :loading="loadingDeadline" @click="runJob('deadline')">
               Quét Hạn Chót
             </el-button>
@@ -117,8 +117,10 @@
                 <el-icon><Calendar /></el-icon> Đã chờ: {{ calculateWaitDays(stu.createdAt) }} ngày
               </div>
             </div>
-            <div class="shrink-0">
-              <el-tag size="small" type="danger" effect="plain" class="font-bold border-red-200 text-red-600">{{ stu.discType }}</el-tag>
+            
+            <div class="shrink-0 flex flex-col items-end gap-1">
+              <el-tag v-if="stu.discType" size="small" type="danger" effect="plain" class="font-bold border-red-200 text-red-600">DISC_{{ stu.discType }}</el-tag>
+              <el-tag v-if="stu.targetType" size="small" type="primary" effect="plain" class="font-bold">{{ stu.targetType }}</el-tag>
             </div>
           </div>
         </div>
@@ -163,7 +165,6 @@ const runJob = async (jobType: 'match' | 'deadline' | 'fallback') => {
 
     if (res?.code === 1000 || res?.code === 200) {
       ElMessage.success(`Thuật toán (${jobType}) đã chạy xong! Đang tải lại bể chờ...`);
-      // Vừa chạy Job xong là lấy lại dữ liệu Heatmap luôn cho Admin sướng con mắt
       await store.fetchHeatmap();
     }
   } catch (e: any) {
@@ -173,8 +174,16 @@ const runJob = async (jobType: 'match' | 'deadline' | 'fallback') => {
 };
 
 // --- LOGIC HEATMAP ---
+// --- LOGIC HEATMAP (PHIÊN BẢN CÂN MỌI LOẠI DATA BACKEND) ---
+// --- LOGIC HEATMAP (ĐÃ FIX CHUẨN VỚI BACKEND DTO) ---
 const processedHeatmap = computed(() => {
-  return store.heatmapData.sort((a, b) => b.waiting_count - a.waiting_count);
+  if (!store.heatmapData || !Array.isArray(store.heatmapData)) return [];
+  
+  return store.heatmapData.map((item: any) => ({
+    time_slot: item.time_slot || item.timeSlot || 'FLEXIBLE',
+    tag_key: item.tag_key || item.tagKey || 'UNKNOWN',
+    waiting_count: item.waiting_count || item.waitingCount || 0
+  })).sort((a, b) => b.waiting_count - a.waiting_count);
 });
 
 const getHeatmapColor = (count: number) => {
@@ -191,15 +200,20 @@ const loadingCellStudents = ref(false);
 const cellStudents = ref<any[]>([]);
 
 const openCellDetails = async (cell: any) => {
+  if (!cell || !cell.tag_key || !cell.time_slot) {
+    ElMessage.warning('Dữ liệu ô không hợp lệ!');
+    return;
+  }
+
   selectedCell.value = cell;
   showCellDetails.value = true;
   loadingCellStudents.value = true;
   
   try {
-    // GỌI API LẤY DANH SÁCH HỌC SINH CỦA Ô NÀY (Cần bổ sung Backend)
+    // Truyền thẳng time_slot (đã có dạng MON_MORNING) xuống Backend
     const res = await AdminService.getStudentsInHeatmapCell(cell.tag_key, cell.time_slot);
+    
     if (res.code === 1000) {
-      
       cellStudents.value = res.result || [];
     }
   } catch (e) {
@@ -210,7 +224,6 @@ const openCellDetails = async (cell: any) => {
 };
 
 const goToManualClassCreation = () => {
-  // Chuyển Admin sang trang Quản lý lớp để tự tạo lớp
   router.push({ name: 'AdminCoachingClassManager' });
 };
 
@@ -220,7 +233,9 @@ const calculateWaitDays = (createdAt: string) => {
   return Math.floor(diffTime / (1000 * 60 * 60 * 24));
 };
 
-onMounted(() => { store.fetchHeatmap(); });
+onMounted(() => { 
+  store.fetchHeatmap(); 
+});
 </script>
 
 <style scoped>

@@ -8,6 +8,7 @@ import org.example.goalinproject.coaching_group.dto.response.*;
 import org.example.goalinproject.coaching_group.enums.BookingStatus;
 import org.example.goalinproject.coaching_group.enums.CoachingGroupActivityAction;
 import org.example.goalinproject.coaching_group.service.AdminClassManagementService;
+import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.enrollment.enums.EClassType;
 import org.example.goalinproject.entity.*;
@@ -44,11 +45,13 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
     private final InstructorProfileRepository instructorProfileRepository;
     private final CoachingGroupActivityLogRepository coachingGroupActivityLogRepository;
     private final UserRepository userRepository; // Nhớ tiêm cái này vào nhé bác
+    private final EmailService emailService;
+    private final CoachingPathwayRepository coachingPathwayRepository;
 
     @Override
     @Transactional
     public OpenClassResponse openClass(OpenClassRequest request, Long adminId) {
-        log.info("Admin is manually opening a new class for blueprint ID: {}", request.getBlueprintId());
+        log.info("Admin is manually creating an EMPTY DRAFT class for blueprint ID: {}", request.getBlueprintId());
         ClassType classType = classTypeRepository.findByCode(EClassType.GROUP_COACHING).orElseThrow(() -> new RuntimeException("Class type not found"));
 
         SessionBlueprint blueprint = blueprintRepository.findById(request.getBlueprintId())
@@ -68,12 +71,13 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
         newClass.setInstructorId(request.getCoachId());
         newClass.setTargetStudentCount(request.getMaxSize());
         newClass.setPrice(BigDecimal.ZERO);
-        newClass.setStatus(ClassStatus.OPEN);
-        newClass.setSchedulePattern("Khai giảng lúc: " + request.getTimeSlot().format(DateTimeFormatter.ofPattern("HH:mm")));
+        newClass.setStatus(ClassStatus.DRAFT);
+        newClass.setSchedulePattern("Dự kiến khai giảng: " + request.getTimeSlot().format(DateTimeFormatter.ofPattern("HH:mm")));
 
         // Lưu lớp để lấy ID
         newClass = classRepository.save(newClass);
-// Lấy thời lượng từ Blueprint (Giả sử mặc định là 120 phút nếu chưa nhập)
+
+        // Lấy thời lượng từ Blueprint
         int durationMinutes = blueprint.getDurationMinutes() != null ? blueprint.getDurationMinutes() : 120;
 
         ClassSchedule firstSchedule = new ClassSchedule();
@@ -81,48 +85,24 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
         firstSchedule.setInstructorId(request.getCoachId());
         firstSchedule.setOperatorId(request.getOperatorId());
         firstSchedule.setStartTime(request.getTimeSlot());
-        firstSchedule.setEndTime(request.getTimeSlot().plusMinutes(durationMinutes)); // 🔥 Tự tính giờ kết thúc
+        firstSchedule.setEndTime(request.getTimeSlot().plusMinutes(durationMinutes));
+        firstSchedule.setTitle(blueprint.getName() != null ? blueprint.getName() : "Buổi 1");
         firstSchedule.setIsCancelled(false);
         classScheduleRepository.save(firstSchedule);
 
-        // 🔥 LOGIC MỚI: BỐC HỌC SINH TỪ BỂ CHỜ NHÉT VÀO LỚP
-        Pageable limit = PageRequest.of(0, request.getMaxSize()); // Lấy đúng bằng capacity của lớp
-        List<ClassBooking> waitingStudents = classBookingRepository
-                .findByBlueprintIdAndStatusOrderByCreatedAtAsc(blueprint.getId(), BookingStatus.WAITING, limit)
-                .getContent();
+        // 🔥 ĐÃ CẮT BỎ ĐOẠN TỰ ĐỘNG BỐC HỌC SINH Ở ĐÂY 🔥
+        // Lớp tạo ra thủ công sẽ hoàn toàn TRỐNG (0 học sinh). Admin sẽ tự gắp sau.
 
-        for (ClassBooking booking : waitingStudents) {
-            // Gắn mã lớp vào vé của học sinh
-            booking.setMatchedClassId(newClass.getId());
+        log.info("Lớp DRAFT {} đã tạo thành công. Sĩ số hiện tại: 0 (Đợi Admin thêm thủ công).", newClass.getId());
+        logActivity(newClass.getId(), adminId, userRepository.findById(adminId).get().getEmail(), CoachingGroupActivityAction.CREATE_CLASS, "Khởi tạo LỚP NHÁP (Trống) từ Blueprint " + request.getBlueprintId());
 
-            int currentSession = booking.getTargetSessionIndex() != null ? booking.getTargetSessionIndex() : 1;
-
-            if (currentSession == 1) {
-                // Đợi buổi 1 -> Cọc 30% -> Chuyển MATCHED để giục đóng nốt
-                booking.setStatus(BookingStatus.MATCHED);
-            } else {
-                // Từ buổi 2 -> Full tiền -> Cho thẳng vào lớp
-                booking.setStatus(BookingStatus.CONFIRMED);
-
-                ClassParticipation participation = new ClassParticipation();
-                participation.setClassId(newClass.getId());
-                Long profileId = studentProfileRepository.findByUserId(booking.getStudentId()).get().getId();
-                participation.setStudentId(profileId);
-                participation.setLeadStatus(org.example.goalinproject.class_preparation.enums.LeadStatus.CONVERTED);
-                classParticipationRepository.save(participation);
-            }
-            classBookingRepository.save(booking);
-        }
-
-        log.info("Lớp {} đã tạo thành công. Đã bốc {} học sinh từ bể chờ vào lớp.", newClass.getId(), waitingStudents.size());
-        logActivity(newClass.getId(), adminId, userRepository.findById(adminId).get().getEmail(), CoachingGroupActivityAction.CREATE_CLASS, "Khởi tạo lớp mới từ Blueprint " + request.getBlueprintId());
         return OpenClassResponse.builder()
                 .classId(newClass.getId())
                 .build();
     }
 
     // =======================================================================
-    // 2. DUYỆT LỚP ĐỀ XUẤT (ADMIN CHỐT GIẢNG VIÊN CHO LỚP DO AI GOM)
+    // 2. DUYỆT LỚP ĐỀ XUẤT (ADMIN CHỐT GIẢNG VIÊN & MỞ LỚP)
     // =======================================================================
     @Override
     @Transactional
@@ -143,26 +123,56 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
         draftClass.setSchedulePattern("Khai giảng lúc: " + timeSlot.format(DateTimeFormatter.ofPattern("HH:mm")));
         classRepository.save(draftClass);
 
-        // 3. Tạo Lịch học
+        // 3. Lấy thời lượng từ Blueprint (Tránh hardcode 2 tiếng)
+        org.example.goalinproject.entity.SessionBlueprint blueprint = blueprintRepository.findById(draftClass.getBlueprintId())
+                .orElseThrow(() -> new RuntimeException("Blueprint không tồn tại"));
+        int durationMinutes = blueprint.getDurationMinutes() != null ? blueprint.getDurationMinutes() : 120;
+
+        // 4. Tạo Lịch học (Kèm Operator)
         ClassSchedule firstSchedule = new ClassSchedule();
         firstSchedule.setClassId(draftClass.getId());
         firstSchedule.setInstructorId(coachId);
+        firstSchedule.setOperatorId(draftClass.getOperatorId()); // Gắn Operator vào lịch
         firstSchedule.setStartTime(timeSlot);
-        firstSchedule.setEndTime(timeSlot.plusHours(2));
+        firstSchedule.setEndTime(timeSlot.plusMinutes(durationMinutes));
+        firstSchedule.setTitle(blueprint.getName() != null ? blueprint.getName() : "Buổi 1");
         firstSchedule.setIsCancelled(false);
-        classScheduleRepository.save(firstSchedule);
+        firstSchedule = classScheduleRepository.save(firstSchedule);
 
-        // 4. MỞ KHÓA CHO HỌC SINH (Chuyển từ PROPOSED_MATCH sang MATCHED hoặc CONFIRMED)
+        // 🔥 GỬI MAIL CHO GIẢNG VIÊN VÀ OPERATOR
+        userRepository.findById(coachId).ifPresent(coach -> {
+            emailService.sendCoachingRoleNotification(coach.getEmail(), coach.getFullName(), "INSTRUCTOR", draftClass.getTitle());
+        });
+
+        if (draftClass.getOperatorId() != null) {
+            ClassSchedule finalFirstSchedule = firstSchedule;
+            userRepository.findById(draftClass.getOperatorId()).ifPresent(op -> {
+                // sessionId ở đây chính là scheduleId
+                emailService.sendCoachingOperatorInvite(op.getEmail(), op.getFullName(), draftClass.getTitle(), finalFirstSchedule.getId());
+            });
+        }
+
+        // 5. MỞ KHÓA CHO HỌC SINH & GỬI MAIL
         List<ClassBooking> proposedBookings = classBookingRepository.findByMatchedClassIdAndStatus(classId, BookingStatus.PROPOSED_MATCH);
 
         for (ClassBooking booking : proposedBookings) {
             int currentSession = booking.getTargetSessionIndex() != null ? booking.getTargetSessionIndex() : 1;
 
+            // Lấy thông tin user để gửi mail
+            User studentUser = userRepository.findById(booking.getStudentId()).orElse(null);
+            String studentName = studentUser != null ? studentUser.getFullName() : "Học viên";
+            String studentEmail = studentUser != null ? studentUser.getEmail() : null;
+
             if (currentSession == 1) {
-                // Đang đợi buổi 1 -> Mới cọc 30% -> Chuyển thành MATCHED để giục đi đóng tiền nốt
+                // Đợi buổi 1 -> Cọc 30% -> Chuyển thành MATCHED
                 booking.setStatus(BookingStatus.MATCHED);
+
+                // Gửi mail báo học viên đóng tiền nốt trong 24h
+                if (studentEmail != null) {
+                    emailService.sendWaitlistInvitation(studentEmail, studentName, draftClass.getTitle(), LocalDateTime.now().plusHours(24), draftClass.getId());
+                }
             } else {
-                // Từ buổi 2 trở đi -> Đã full tiền -> Chuyển thành CONFIRMED và cho vào lớp luôn
+                // Từ buổi 2 trở đi -> Chuyển thành CONFIRMED và cho vào lớp luôn
                 booking.setStatus(BookingStatus.CONFIRMED);
 
                 ClassParticipation participation = new ClassParticipation();
@@ -171,20 +181,21 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                 participation.setStudentId(profileId);
                 participation.setLeadStatus(org.example.goalinproject.class_preparation.enums.LeadStatus.CONVERTED);
                 classParticipationRepository.save(participation);
+
+                // Gửi mail báo học viên đã có suất vào thẳng lớp học
+                if (studentEmail != null) {
+                    emailService.sendClassStatusUpdate(studentEmail, studentName, draftClass.getTitle(), "CONFIRMED", "Bạn đã được đặc cách xếp thẳng vào lớp, hãy chuẩn bị cho chặng học sắp tới nhé!");
+                }
             }
             classBookingRepository.save(booking);
         }
 
-        log.info("Successfully approved DRAFT class ID {}. Unlocked {} students.", classId, proposedBookings.size());
+        log.info("Successfully approved DRAFT class ID {}. Unlocked {} students & Emails Sent.", classId, proposedBookings.size());
 
         return OpenClassResponse.builder()
                 .classId(draftClass.getId())
                 .build();
     }
-
-    // Nhớ khai báo hàm này trong interface AdminClassManagementService nữa nhé
-    // Nhớ tiêm thêm cái này ở đầu file nhé:
-    // private final ClassTypeRepository classTypeRepository;
 
     @Override
     public List<CoachingClassAdminResponse> getClassesByStatus(String statusStr) {
@@ -255,16 +266,18 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
     public List<StudentInClassResponse> getStudentsByClassId(Long classId) {
         log.info("Fetching students for class ID: {}", classId);
 
-        // 1. Tìm tất cả các Booking đang được gán vào lớp này
-        // (Bao gồm cả PROPOSED_MATCH, MATCHED, CONFIRMED)
         List<ClassBooking> bookings = classBookingRepository.findByMatchedClassId(classId);
 
-        // 2. Map sang DTO và chọc vào Profile để lấy Tên + Tính cách
         return bookings.stream().map(booking -> {
+            StudentProfiles profile = studentProfileRepository.findByUserId(booking.getStudentId()).orElse(null);
 
-            // Theo cấu trúc DB của bác: studentId trong bảng class_bookings chính là user_id
-            StudentProfiles profile = studentProfileRepository.findByUserId(booking.getStudentId())
-                    .orElse(null);
+            // 🔥 Lấy thông tin giá tiền từ Pathway
+            BigDecimal totalPrice = BigDecimal.ZERO;
+            if (booking.getPathwayId() != null) {
+                totalPrice = coachingPathwayRepository.findById(booking.getPathwayId())
+                        .map(org.example.goalinproject.entity.CoachingPathway::getPrice)
+                        .orElse(BigDecimal.ZERO);
+            }
 
             return StudentInClassResponse.builder()
                     .studentId(booking.getStudentId())
@@ -272,6 +285,10 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                     .targetType(profile != null ? profile.getTargetType() : "Chưa rõ")
                     .discType(profile != null ? profile.getLatestDiscType() : null)
                     .classId(classId)
+                    .bookingStatus(booking.getStatus().name())
+                    // 🔥 BƠM TIỀN VÀO DTO
+                    .depositAmount(booking.getDepositAmount() != null ? booking.getDepositAmount() : BigDecimal.ZERO)
+                    .totalPackagePrice(totalPrice)
                     .build();
 
         }).collect(java.util.stream.Collectors.toList());
@@ -347,15 +364,25 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
 
         // 3. NHẢ HỌC SINH VỀ LẠI BỂ CHỜ
         // Tìm tất cả các vé (bookings) đang được gắn với lớp này
+        // 3. NHẢ HỌC SINH VỀ LẠI BỂ CHỜ
         List<ClassBooking> bookings = classBookingRepository.findByMatchedClassId(classId);
 
         for (ClassBooking booking : bookings) {
-            // Xóa mã lớp đã ghép, đổi lại thành WAITING để AI ghép lại vào đợt sau
+            // Xóa mã lớp đã ghép
             booking.setMatchedClassId(null);
-            booking.setStatus(BookingStatus.WAITING);
+
+            // 🔥 LOGIC MỚI: BẢO LƯU TRẠNG THÁI ĐÓNG TIỀN
+            if (booking.getStatus() == BookingStatus.CONFIRMED) {
+                // Đã đóng full 100%: Giữ nguyên chữ CONFIRMED để làm "bùa hộ mệnh" không bị đòi tiền nữa.
+                // AI sẽ tự biết vớt những ông mang bùa này.
+            } else {
+                // Mới cọc 30% (MATCHED) hoặc đang kẹt (PROPOSED_MATCH): Trả về WAITING như bình thường
+                booking.setStatus(BookingStatus.WAITING);
+            }
+
             classBookingRepository.save(booking);
 
-            // Tìm và xóa Participation (Danh sách học sinh chính thức trong lớp) nếu có
+            // Tìm và xóa Participation (Danh sách học sinh chính thức)
             studentProfileRepository.findByUserId(booking.getStudentId())
                     .flatMap(profile -> classParticipationRepository.findByStudentIdAndClassId(profile.getId(), classId))
                     .ifPresent(classParticipationRepository::delete);
@@ -390,7 +417,7 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
         ClassEntity clazz = classRepository.findById(classId).orElseThrow(() -> new RuntimeException("Lớp không tồn tại"));
 
         // Tìm tất cả học sinh đang WAITING của cái Blueprint này
-        List<ClassBooking> waitingBookings = classBookingRepository.findByBlueprintIdAndStatusOrderByCreatedAtAsc(clazz.getBlueprintId(), BookingStatus.WAITING, Pageable.unpaged()).getContent();
+        List<ClassBooking> waitingBookings = classBookingRepository.findAvailableBookingsByBlueprintId(clazz.getBlueprintId(), Pageable.unpaged()).getContent();
 
         return waitingBookings.stream().map(booking -> {
             StudentProfiles profile = studentProfileRepository.findByUserId(booking.getStudentId()).orElse(null);
@@ -427,7 +454,7 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
         int currentSession = booking.getTargetSessionIndex() != null ? booking.getTargetSessionIndex() : 1;
 
         if (currentSession == 1) {
-            booking.setStatus(BookingStatus.MATCHED);
+            booking.setStatus(BookingStatus.PROPOSED_MATCH);
         } else {
             booking.setStatus(BookingStatus.CONFIRMED);
             ClassParticipation participation = new ClassParticipation();

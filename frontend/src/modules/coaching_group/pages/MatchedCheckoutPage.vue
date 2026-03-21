@@ -15,28 +15,29 @@
             <el-icon class="text-4xl text-white"><Medal /></el-icon>
           </div>
           <h1 class="text-2xl md:text-3xl font-extrabold mb-2">
-            Ghép lớp thành công!
+            AI Đã Ghép Lớp Thành Công!
           </h1>
           <p class="text-green-50 text-sm md:text-base">
-            Chúng tôi đã tìm thấy những đồng đội tuyệt vời có cùng định hướng và thời gian rảnh với bạn.
+            Lớp học được thiết kế dành riêng cho nhóm tính cách của bạn đã sẵn sàng.
           </p>
         </div>
 
         <div class="p-6 md:p-8">
           <h3 class="font-bold text-gray-800 text-lg mb-4 flex items-center">
-            <el-icon class="mr-2 text-indigo-600"><Tickets /></el-icon> Chi tiết thanh toán
+            <el-icon class="mr-2 text-indigo-600"><Tickets /></el-icon> Thông tin Lớp & Thanh toán
           </h3>
 
           <div class="bg-gray-50 rounded-2xl p-6 border border-gray-200 mb-6 space-y-4">
-            <div class="flex justify-between items-center pb-4 border-b border-gray-200 border-dashed">
-              <span class="text-gray-500">Lớp học:</span>
-              <span class="font-bold text-gray-800 text-right max-w-[60%]">
-                {{ journeyStatus.blueprintName || 'Lộ trình huấn luyện chuyên sâu' }}
+            
+            <div class="flex flex-col pb-4 border-b border-gray-200 border-dashed">
+              <span class="text-gray-500 text-sm mb-1">Tên Lớp (Phân loại tự động):</span>
+              <span class="font-black text-indigo-900 text-lg leading-tight">
+                {{ journeyStatus.className || `${journeyStatus.pathwayName} - Buổi ${journeyStatus.targetSessionIndex}` }}
               </span>
             </div>
 
-            <div class="flex justify-between items-center text-sm">
-              <span class="text-gray-500">Tổng học phí:</span>
+            <div class="flex justify-between items-center text-sm mt-4">
+              <span class="text-gray-500">Tổng học phí Lộ trình:</span>
               <span class="font-medium text-gray-700">{{ formatCurrency(totalPrice) }}</span>
             </div>
 
@@ -67,10 +68,10 @@
                   </div>
                 </div>
                 <el-switch 
-  v-model="useCredit" 
-  style="--el-switch-on-color: #4f46e5"
-  @click.stop
-/>
+                  v-model="useCredit" 
+                  style="--el-switch-on-color: #4f46e5"
+                  @click.stop
+                />
               </div>
 
               <div v-if="useCredit" class="mt-4 pt-4 border-t border-indigo-100/50 text-sm animate-fade-in space-y-2">
@@ -96,7 +97,7 @@
             :loading="store.processingFinalPayment"
             @click="handleCheckout"
           >
-            {{ cashNeeded > 0 ? 'Thanh toán VNPay & Vào lớp' : 'Xác nhận trừ ví & Vào lớp' }}
+            {{ cashNeeded > 0 ? 'Thanh toán & Vào lớp ngay' : 'Xác nhận trừ ví & Vào lớp' }}
             <el-icon class="ml-2"><Right /></el-icon>
           </el-button>
 
@@ -123,18 +124,15 @@ const useCredit = ref(false);
 const journeyStatus = computed(() => store.journeyStatus);
 
 // ==== TÍNH TOÁN TIỀN BẠC ====
-// Giả lập tính toán từ depositAmount (Cọc 30% -> Tổng 100% -> Nốt 70%)
 const depositAmount = computed(() => journeyStatus.value?.depositAmount || 0);
 const totalPrice = computed(() => journeyStatus.value?.totalPrice || 0);
 const finalAmount = computed(() => journeyStatus.value?.finalAmount || 0);
 
-// Tiền trừ vào ví
 const walletDeduction = computed(() => {
   if (!useCredit.value) return 0;
   return Math.min(store.walletBalance, finalAmount.value);
 });
 
-// Tiền phải đóng thêm qua VNPAY
 const cashNeeded = computed(() => {
   return finalAmount.value - walletDeduction.value;
 });
@@ -144,11 +142,9 @@ const formatCurrency = (val: number) => {
 };
 
 onMounted(async () => {
-  // Lấy trạng thái hành trình (nếu F5 trang)
   if (!store.journeyStatus) {
     await store.fetchJourneyStatus();
   }
-  // Lấy số dư ví hiện tại
   await store.fetchWalletBalance();
 });
 
@@ -157,18 +153,15 @@ const handleCheckout = async () => {
   
   if (result) {
     if (result.paymentUrl) {
-      // Ví không đủ hoặc không dùng ví -> Văng ra VNPay
       window.location.href = result.paymentUrl;
     } else {
-      // Trả đủ 100% bằng Ví -> Thành công ngay lập tức (API trả về null paymentUrl)
       ElMessageBox.alert(
-        'Thanh toán thành công bằng Ví tín dụng! Chào mừng bạn chính thức gia nhập lớp học.',
+        'Thanh toán thành công! Chào mừng bạn chính thức gia nhập lớp học.',
         'Vào lớp thành công',
         {
           confirmButtonText: 'Đến không gian lớp học',
           type: 'success',
           callback: () => {
-            // Chuyển hướng đến dashboard của Lớp/Workshop
             router.push('/enrollment/dashboard'); 
           }
         }

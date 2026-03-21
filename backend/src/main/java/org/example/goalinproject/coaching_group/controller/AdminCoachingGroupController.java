@@ -29,7 +29,7 @@ public class AdminCoachingGroupController {
     private final AdminClassManagementService adminClassManagementService;
 
     @GetMapping
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_CLASS_VIEW + "')")
     public ApiResponse<List<CoachingClassAdminResponse>> getClasses(
             @RequestParam(required = false) String status) {
 
@@ -45,7 +45,7 @@ public class AdminCoachingGroupController {
     // API 4.4: CMS Mở lớp thực tế từ Blueprint (Tự tạo thủ công)
     // SỬA LẠI ĐƯỜNG DẪN NÀY THÊM CHỮ "/manual"
     @PostMapping("/manual")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_CLASS_CREATE + "')")
     public ApiResponse<OpenClassResponse> openClass(
             @RequestBody OpenClassRequest request, @CurrentUser User user) {
 
@@ -62,7 +62,7 @@ public class AdminCoachingGroupController {
     // FIX: BỔ SUNG API DUYỆT LỚP DO AI ĐỀ XUẤT (DRAFT -> OPEN)
     // ============================================================
     @PutMapping("/{class_id}/approve-draft")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_CLASS_APPROVE + "')")
     public ApiResponse<OpenClassResponse> approveDraftClass(
             @PathVariable("class_id") Long classId,
             @RequestBody ApproveDraftRequest request) { // Bác nhớ tạo class ApproveDraftRequest chứa coachId và timeSlot nhé
@@ -79,7 +79,7 @@ public class AdminCoachingGroupController {
     }
 
     @GetMapping("/{class_id}/students")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_CLASS_VIEW + "')")
     public ApiResponse<List<StudentInClassResponse>> getStudentsInClass(@PathVariable("class_id") Long classId) {
         // Truy vấn class_bookings theo matched_class_id = classId và status = PROPOSED_MATCH (hoặc MATCHED/CONFIRMED)
         // JOIN sang bảng student_profiles để lấy Tên và TargetType / DiscType trả về cho FE.
@@ -96,7 +96,7 @@ public class AdminCoachingGroupController {
     // BỔ SUNG: API SỬA THÔNG TIN LỚP (ĐỔI GIẢNG VIÊN, ĐỔI GIỜ)
     // ============================================================
     @PutMapping("/{class_id}")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_CLASS_UPDATE + "')")
     public ApiResponse<Boolean> updateClass(
             @PathVariable("class_id") Long classId,
             @RequestBody OpenClassRequest request,
@@ -115,7 +115,7 @@ public class AdminCoachingGroupController {
     // BỔ SUNG: API HỦY LỚP (CHUYỂN SANG CANCELLED VÀ NHẢ HỌC SINH)
     // ============================================================
     @DeleteMapping("/{class_id}")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_CLASS_CANCEL + "')")
     public ApiResponse<Boolean> cancelClass(@PathVariable("class_id") Long classId) {
 
         Boolean result = adminClassManagementService.cancelClassAndReleaseStudents(classId);
@@ -128,7 +128,7 @@ public class AdminCoachingGroupController {
     }
 
     @DeleteMapping("/{class_id}/students/{student_id}")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_CLASS_KICK_STUDENT + "')")
     public ApiResponse<Boolean> removeStudentFromClass(
             @PathVariable("class_id") Long classId,
             @PathVariable("student_id") Long studentId,
@@ -140,7 +140,7 @@ public class AdminCoachingGroupController {
 
     // Lấy danh sách học sinh đang trong BỂ CHỜ phù hợp với lớp này
     @GetMapping("/{class_id}/available-students")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_CLASS_VIEW + "')")
     public ApiResponse<List<StudentInClassResponse>> getAvailableStudents(@PathVariable("class_id") Long classId) {
         List<StudentInClassResponse> students = adminClassManagementService.getAvailableStudentsForClass(classId);
         return ApiResponse.<List<StudentInClassResponse>>builder().code(1000).message("Thành công").result(students).build();
@@ -148,7 +148,7 @@ public class AdminCoachingGroupController {
 
     // Gắp học sinh từ BỂ CHỜ nhét vào lớp
     @PostMapping("/{class_id}/students/{student_id}")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_CLASS_UPDATE + "')")
     public ApiResponse<Boolean> addStudentToClass(
             @PathVariable("class_id") Long classId,
             @PathVariable("student_id") Long studentId) {
@@ -160,7 +160,7 @@ public class AdminCoachingGroupController {
     // API: LẤY LỊCH SỬ THAO TÁC (AUDIT LOG) CỦA LỚP COACHING
     // ============================================================
     @GetMapping("/{class_id}/logs")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_CLASS_VIEW + "')")
     public ApiResponse<List<CoachingGroupActivityLog>> getClassLogs(@PathVariable("class_id") Long classId) {
 
         List<CoachingGroupActivityLog> logs = adminClassManagementService.getClassActivityLogs(classId);
@@ -176,7 +176,7 @@ public class AdminCoachingGroupController {
     // API: TÌM KIẾM NHÂN VIÊN VẬN HÀNH (OPERATOR) CHO COACHING
     // ============================================================
     @GetMapping("/operators/search")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_STAFF_VIEW + "')")
     public ApiResponse<List<OperatorResponse>> searchCoachingOperators(
             @RequestParam(required = false, defaultValue = "") String keyword,
             @RequestParam(defaultValue = "1") int page,
@@ -195,7 +195,7 @@ public class AdminCoachingGroupController {
     // API: LẤY THỐNG KÊ DASHBOARD
     // ============================================================
     @GetMapping("/statistics")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_STATISTICS_VIEW + "')")
     public ApiResponse<ClassStatisticsResponse> getStatistics() {
 
         ClassStatisticsResponse stats = adminClassManagementService.getClassStatistics();

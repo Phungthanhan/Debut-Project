@@ -19,7 +19,7 @@ const coachingRoutes: RouteRecordRaw[] = [
   {
     path: 'coaching-group/booking/:id',
     name: 'BlueprintBooking',
-    component: () => import('./pages/BlueprintBookingPage.vue'),
+    component: () => import('./pages/PathwayBookingPage.vue'),
     meta: { title: 'Đăng ký & Chọn giờ', requiresAuth: true }
   },
   {
@@ -102,6 +102,12 @@ const coachingRoutes: RouteRecordRaw[] = [
     path: 'admin/coaching-group/pool-heatmap',
     name: 'AdminPoolHeatmap',
     component: () => import('./pages/PoolHeatmapPage.vue'),
+    meta: { title: 'Biểu đồ nhiệt Bể chờ', requiresAuth: true, requiresAdmin: true }
+  },
+  {
+    path: 'admin/coaching-group/pool-heatmaps',
+    name: 'AdminPoolHeatmap',
+    component: () => import('./pages/PoolHeatmapPages.vue'),
     meta: { title: 'Biểu đồ nhiệt Bể chờ', requiresAuth: true, requiresAdmin: true }
   },
   {

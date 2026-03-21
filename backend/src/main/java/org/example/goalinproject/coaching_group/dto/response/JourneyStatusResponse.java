@@ -2,7 +2,6 @@ package org.example.goalinproject.coaching_group.dto.response;
 
 import lombok.Builder;
 import lombok.Data;
-
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -10,20 +9,20 @@ import java.util.List;
 @Builder
 public class JourneyStatusResponse {
     private boolean hasPackage;
-    private int availableCredits;
-    private int totalSessions;
-    private int currentSessionIndex;
     private String currentStage;
     private List<String> currentTags;
 
-    // THÊM MỚI TỪ ĐÂY
-    private String blueprintName;
+    // THÔNG TIN HÀNH TRÌNH (Chuẩn hóa tên biến)
+    private String pathwayName;          // Frontend đang đọc biến này
+    private Integer targetSessionIndex;  // Frontend đang đọc biến này (Đổi từ currentSessionIndex)
+    private Integer totalSessions;
+    private Integer daysWaiting;         // Số ngày đã chờ trong bể
+    private List<String> selectedSlots;  // Danh sách giờ đã đăng ký
+
+    // THÔNG TIN LỚP & TÀI CHÍNH
     private Long matchedClassId;
-
-    private BigDecimal totalPrice;     // Tổng học phí
-    private BigDecimal depositAmount;  // Đã cọc 30%
-    private BigDecimal finalAmount;    // Cần đóng nốt 70%
-
-    private List<String> selectedSlots;
-    private Integer daysWaiting;
+    private String className;            // Tên lớp AI đã ghép (Rất quan trọng cho trang Matched)
+    private BigDecimal totalPrice;
+    private BigDecimal depositAmount;    // Frontend cần để tính toán
+    private BigDecimal finalAmount;      // 70% còn lại
 }

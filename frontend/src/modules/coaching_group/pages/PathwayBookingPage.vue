@@ -11,24 +11,24 @@
           
           <div class="lg:col-span-2 p-8 border-b lg:border-b-0 lg:border-r border-gray-100 bg-gray-50/50">
             <el-tag effect="dark" type="success" class="mb-4 font-bold tracking-widest uppercase">
-              Bước 1: Đặt cọc giữ chỗ
+              Bước 1: Đặt cọc giữ chỗ Lộ Trình
             </el-tag>
             <h1 class="text-2xl font-extrabold text-gray-900 mb-2 leading-tight">
               {{ pathway.name }}
             </h1>
             <p class="text-gray-500 text-sm mb-6">
-              Gói lộ trình được thiết kế đặc biệt dựa trên hồ sơ định hướng của bạn. Đội ngũ CSKH sẽ xếp lớp ngay khi ghép đủ nhóm.
+              Gói lộ trình gồm <strong>{{ pathway.totalSessions || 'nhiều' }} buổi học</strong> chuyên sâu. Bạn chỉ cần đặt cọc 1 lần, AI của chúng tôi sẽ tự động phân tích tính cách và ghép bạn vào các lớp học phù hợp nhất cho từng buổi.
             </p>
 
             <div class="space-y-4 mb-8">
               <div class="flex justify-between items-center py-3 border-b border-gray-200 border-dashed">
                 <span class="text-gray-600">Học phí trọn gói</span>
-                <span class="font-bold text-gray-800">{{ formatCurrency(pathway.defaultPrice) }}</span>
+                <span class="font-bold text-gray-800">{{ formatCurrency(pathway.price || pathway.defaultPrice) }}</span>
               </div>
               <div class="flex justify-between items-center py-3">
                 <div>
-                  <span class="font-bold text-indigo-700 text-lg">Tiền cọc giữ chỗ (30%)</span>
-                  <div class="text-xs text-indigo-400 mt-1">Sẽ hoàn lại nếu không ghép được lớp</div>
+                  <span class="font-bold text-indigo-700 text-lg">Tiền cọc (30%)</span>
+                  <div class="text-xs text-indigo-400 mt-1">Hoàn 100% nếu không có lớp</div>
                 </div>
                 <span class="text-2xl font-black text-indigo-600">{{ formatCurrency(depositAmount) }}</span>
               </div>
@@ -61,9 +61,9 @@
           </div>
 
           <div class="lg:col-span-3 p-8 flex flex-col">
-            <h3 class="text-xl font-bold text-gray-800 mb-2">Ma trận thời gian rảnh</h3>
+            <h3 class="text-xl font-bold text-gray-800 mb-2">Đăng ký khung giờ rảnh</h3>
             <p class="text-sm text-gray-500 mb-6">
-              Click vào các ô tương ứng với khoảng thời gian bạn <span class="font-bold text-green-600">có thể học</span>. Hệ thống AI sẽ quét và ghép lớp dựa trên các khung giờ này.
+              Hãy chọn các khoảng thời gian bạn <span class="font-bold text-green-600">chắc chắn có thể tham gia học</span> hàng tuần. Hệ thống AI sẽ ưu tiên các khung giờ này để tìm đồng đội cho bạn.
             </p>
 
             <div class="overflow-x-auto mb-6 pb-2">
@@ -107,12 +107,12 @@
               >
                 {{ getLabel(slot.dayOfWeek, slot.timeSlot) }}
               </el-tag>
-              <span v-if="selectedSlots.length === 0" class="text-sm text-red-400 italic mt-1">Chưa chọn khung giờ nào</span>
+              <span v-if="selectedSlots.length === 0" class="text-sm text-red-400 italic mt-1">Hãy chọn ít nhất 1 khung giờ</span>
             </div>
 
             <div class="bg-yellow-50 text-yellow-800 text-sm p-4 rounded-lg mb-auto flex items-start border border-yellow-200">
               <el-icon class="mr-2 mt-0.5 text-lg"><InfoFilled /></el-icon>
-              <p>Sau khi đóng cọc, bạn sẽ được đưa vào "Bể chờ". Nếu sau 30 ngày không ghép được lịch phù hợp, hệ thống sẽ tự động hoàn 100% tiền cọc về Ví của bạn.</p>
+              <p>Sau khi đóng cọc, bạn sẽ được đưa vào "Bể chờ". Chúng tôi cam kết ghép lớp trong tối đa 14 ngày. Nếu không thành công, hoàn cọc tự động 100%.</p>
             </div>
 
             <el-button 
@@ -131,7 +131,7 @@
 
       <div v-else class="text-center py-20">
         <el-icon class="is-loading text-4xl text-indigo-600 mb-4"><Loading /></el-icon>
-        <p class="text-gray-500">Đang tải dữ liệu lộ trình...</p>
+        <p class="text-gray-500">Đang tải thông tin Lộ trình...</p>
       </div>
 
     </div>
@@ -190,15 +190,14 @@ const getLabel = (dayVal: string, timeVal: string) => {
   return `${dayName} - ${timeName}`;
 };
 
-// Đổi sang lấy Pathway từ store
 const pathway = computed(() => {
   return store.getPathwayById(pathwayId);
 });
 
-// Tính cọc 30% dựa trên giá của Pathway
 const depositAmount = computed(() => {
   if (!pathway.value) return 0;
-  return Math.round(pathway.value.defaultPrice * 0.3);
+  const price = pathway.value.price || pathway.value.defaultPrice || 0;
+  return Math.round(price * 0.3);
 });
 
 const formatCurrency = (val: number) => {
@@ -223,7 +222,6 @@ const handleCheckout = async () => {
     availableSlots: selectedSlots.value 
   };
 
-  // Gọi hàm processDeposit với pathwayId
   const result = await store.processDeposit(pathwayId, payload);
   
   if (result) {
@@ -231,13 +229,13 @@ const handleCheckout = async () => {
       window.location.href = result.paymentUrl;
     } else {
       ElMessageBox.alert(
-        'Thanh toán cọc thành công! Bạn đã được thêm vào Bể chờ. Vui lòng kiểm tra thông báo thường xuyên.',
+        'Thanh toán cọc thành công! Bạn đã được thêm vào Bể chờ để AI quét lớp.',
         'Hoàn tất giữ chỗ',
         {
-          confirmButtonText: 'Về trang chủ',
+          confirmButtonText: 'Đến Bể chờ',
           type: 'success',
           callback: () => {
-            router.push('/enrollment/dashboard'); 
+            router.push('/enrollment/coaching-group/waiting-pool'); 
           }
         }
       );
