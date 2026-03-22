@@ -1,7 +1,7 @@
 // src/main/java/org/example/goalinproject/crm/service/CrmKanbanService.java
 package org.example.goalinproject.crm.service;
 
-import org.example.goalinproject.crm.dto.KanbanResponseDto;
+import org.example.goalinproject.crm.dto.response.KanbanResponseDto;
 
 public interface CrmKanbanService {
     KanbanResponseDto getInitialBoard(Long assigneeId);

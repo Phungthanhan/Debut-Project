@@ -1,5 +1,4 @@
-// src/main/java/org/example/goalinproject/crm/dto/KanbanResponseDto.java
-package org.example.goalinproject.crm.dto;
+package org.example.goalinproject.crm.dto.response;
 
 import lombok.Builder;
 import lombok.Data;

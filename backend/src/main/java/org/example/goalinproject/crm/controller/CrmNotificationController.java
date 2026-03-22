@@ -2,6 +2,7 @@
 package org.example.goalinproject.crm.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.crm.service.CrmSseService;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,8 +19,7 @@ public class CrmNotificationController {
 
     // API-CRM-007: Mở luồng kết nối SSE
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream() {
-        Long currentUserId = 1L; // TODO: Lấy từ JWT Token thực tế sau
+    public SseEmitter stream(@CurrentUser Long currentUserId) { // 🔥 Xóa Mock 1L, gắn thẳng vào param
         return sseService.subscribe(currentUserId);
     }
 }

@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.exception.DataConflictException;
-import org.example.goalinproject.crm.dto.KanbanResponseDto;
+import org.example.goalinproject.crm.dto.response.KanbanResponseDto;
 import org.example.goalinproject.crm.service.CrmActivityAsyncService;
 import org.example.goalinproject.crm.service.CrmSseService;
 import org.example.goalinproject.entity.CrmLead;

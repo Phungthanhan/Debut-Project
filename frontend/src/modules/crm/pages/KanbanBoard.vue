@@ -68,11 +68,13 @@ import { crmKanbanService } from '../services/crm-kanban.service';
 import type { KanbanBoardData, KanbanCard } from '../models/crm-kanban.model';
 import KanbanCardComponent from '../components/KanbanCard.vue';
 import LeadDetailDrawer from '@/modules/crm/pages/LeadDetailDrawer.vue';
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 
 const KanbanCard = KanbanCardComponent;
 const boardData = ref<KanbanBoardData>({ stages: [] });
 const drawerVisible = ref(false);
 const selectedLead = ref<KanbanCard | null>(null);
+const authStore = useAuthStore();
 
 // --- 1. YÊU CẦU 4: LOGIC BỘ LỌC AN TOÀN ---
 const currentFilters = ref({ search: '', status: '', source: '' });
@@ -104,6 +106,9 @@ let stompClient: Client | null = null;
 const connectWebSocket = () => {
   stompClient = new Client({
     webSocketFactory: () => new SockJS('http://localhost:8080/api/v1/ws-crm') as any,
+    connectHeaders: {
+      Authorization: `Bearer ${authStore.accessToken}` 
+    },
     onConnect: () => {
       isConnected.value = true;
       stompClient?.subscribe('/topic/board', (msg) => {
