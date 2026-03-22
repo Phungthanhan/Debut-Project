@@ -254,8 +254,8 @@ const lecturers = [
             <div class="lg:w-1/2 relative min-h-[750px] md:min-h-[850px] flex flex-col py-10 reveal-on-scroll">
               
               <svg class="absolute inset-0 w-full h-full pointer-events-none hidden md:block z-0 overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
-                <path d="M 80 -15 C 50 5, 25 5, 25 15 C 25 25, 70 25, 70 35 C 70 45, 30 50, 30 60 C 30 70, 70 70, 70 90 L 95 95" fill="none" stroke="#bfdbfe" stroke-width="2" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>
-                <path d="M 80 -15 C 50 5, 25 5, 25 15 C 25 25, 70 25, 70 35 C 70 45, 30 50, 30 60 C 30 70, 70 70, 70 90 L 95 95" fill="none" stroke="#e0e7ff" stroke-width="8" opacity="0.3" vector-effect="non-scaling-stroke"/>
+                <path d="M 80 -15 C 50 5, 25 5, 25 15 C 25 25, 70 25, 70 35 C 70 45, 30 50, 30 60 C 30 70, 70 70, 70 95" fill="none" stroke="#bfdbfe" stroke-width="2" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>
+                <path d="M 80 -15 C 50 5, 25 5, 25 15 C 25 25, 70 25, 70 35 C 70 45, 30 50, 30 60 C 30 70, 70 70, 70 95" fill="none" stroke="#e0e7ff" stroke-width="8" opacity="0.3" vector-effect="non-scaling-stroke"/>
               </svg>
 
               <div class="absolute top-0 bottom-0 left-8 w-0.5 border-l-2 border-dashed border-blue-200 block md:hidden"></div>
@@ -316,7 +316,7 @@ const lecturers = [
                 </div>
               </div>
 
-              <div class="roadmap-node absolute transform-gpu left-8 md:left-[70%] top-[85%] md:top-[95%] z-30 flex flex-col items-start md:items-center w-[calc(100%-2rem)] md:w-auto pb-4">
+              <div class="roadmap-node absolute transform-gpu left-8 md:left-[45%] md:-translate-x-1/2 top-[80%] md:top-[97%] z-30 flex flex-col items-start md:items-center w-[calc(100%-2rem)] md:w-auto pb-4">
                 <div class="absolute left-0 md:left-1/2 top-0 md:-top-10 -translate-y-1/2 md:-translate-x-1/2 w-14 h-14 md:w-20 md:h-20 rounded-full border-[6px] md:border-[8px] border-white bg-green-500 flex items-center justify-center shadow-xl z-20 animate-pulse-slow">
                   <el-icon class="text-2xl md:text-3xl text-white"><Flag/></el-icon>
                 </div>
@@ -349,7 +349,7 @@ const lecturers = [
         </div>
       </section>
 
-      <section class="py-20 md:py-32 bg-white">
+      <section class="py-20 md:py-320 bg-white">
         <div class="container mx-auto px-4 md:px-6">
           
           <div class="text-center mb-20 md:mb-28 reveal-on-scroll">
@@ -402,7 +402,7 @@ const lecturers = [
       </section>
 
       <section class="py-20 md:py-32 lg:py-40 bg-slate-50 border-y border-slate-200 overflow-hidden relative">
-        <div class="absolute top-0 right-0 w-[400px] h-[400px] md:w-[600px] md:h-[600px] bg-blue-200 rounded-full mix-blend-multiply filter blur-[150px] opacity-40"></div>
+        <div class="absolute top-0 right-0 w-[40px] h-[40px] md:w-[60px] md:h-[60px] bg-blue-200 rounded-full mix-blend-multiply filter blur-[150px] opacity-40"></div>
         
         <div class="container mx-auto px-4 md:px-6 relative z-10">
           <div class="max-w-4xl mx-auto text-center mb-16 md:mb-20 reveal-on-scroll">

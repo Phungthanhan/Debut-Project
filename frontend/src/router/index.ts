@@ -13,10 +13,14 @@ import MainLayout from "@/layouts/MainLayout.vue";
 import UserLayout from "@/layouts/UserLayout.vue";
 import InternalLayout from "@/layouts/InternalLayout.vue"; // Layout CRM mới
 import AdminLayout from "@/layouts/AdminLayout.vue"; // Layout Super Admin
+import PublicLayout from "@/modules/public_pages/components/PublicLayout.vue"; // 🌟 THÊM DÒNG NÀY
 const NotFoundView = () => import("@/modules/NotFoundView.vue");
 
 // [MỚI TỪ FILE 1] Import HomePage
 import HomePage from "@/modules/public_pages/pages/HomePage.vue";
+// 🌟 THÊM DÒNG NÀY: Import giao diện Dark Mode mới của bạn
+import GoalinDarkHome from "@/modules/public_pages/pages/GoalinDarkHome.vue"; 
+// (Lưu ý: Đảm bảo đường dẫn import khớp với nơi bạn vừa lưu file mới nhé)
 
 // =============================================================================
 // 2. IMPORT MODULE ROUTES (Gộp từ cả 2 File)
@@ -85,13 +89,20 @@ const routes: RouteRecordRaw[] = [
   
   // --- [TỪ FILE 1] Nhóm trang tĩnh & Trang chủ ---
   {
-    path: "/home_page",
-    name: "home",
-    component: HomePage,
-    meta: { 
-      title: "Trang chủ Goalin",
-      requiresAuth: false 
-    },
+    path: "/",
+    component: PublicLayout, // 🌟 BƯỚC 1: Gọi Layout ra bọc ở ngoài
+    meta: { requiresAuth: false },
+    children: [
+      {
+        path: "", // 🌟 BƯỚC 2: Đường dẫn rỗng (Tự động load vào PublicLayout khi truy cập /home_page)
+        name: "home",
+        component: GoalinDarkHome,
+        meta: { 
+          title: "Trang chủ Goalin",
+          requiresAuth: false 
+        },
+      }
+    ]
   },
   ...publicRoutes,
   ...systemRoutes,
@@ -111,14 +122,15 @@ const routes: RouteRecordRaw[] = [
     },
   },
 
+
   // --- Nhóm Admin / Main Layout (QUAN TRỌNG: Gộp Module) ---
   {
-    path: "/",
+    path: "/admin", // 🌟 1. Đổi thành /admin để tách biệt với Trang chủ
     component: MainLayout,
     meta: { requiresAuth: true },
     children: [
       {
-        path: "",
+        path: "dashboard", // 🌟 2. Đổi thành "dashboard"
         name: "dashboard",
         component: () => import("@/modules/DashboardView.vue"),
         meta: { title: "Tổng quan" },
@@ -211,7 +223,7 @@ const router = createRouter({
 });
 
 // =============================================================================
-// 6. GUARDS (Ưu tiên bản của File 2 vì bảo mật cao hơn)
+// 6. GUARDS (Bảo vệ đường dẫn)
 // =============================================================================
 router.beforeEach(async (to, from, next) => {
   document.title = (to.meta.title as string)
@@ -220,7 +232,7 @@ router.beforeEach(async (to, from, next) => {
     
   const authStore = useAuthStore();
 
-  // Check Session
+  // 1. Phục hồi Session nếu có Token nhưng chưa có thông tin User (khi F5)
   if (authStore.accessToken && !authStore.user) {
     try {
       await authStore.fetchUserProfile();
@@ -232,42 +244,65 @@ router.beforeEach(async (to, from, next) => {
 
   const isAuthenticated = authStore.isAuthenticated;
   const userRoles = authStore.user?.roles || [];
-  const userPermissions = authStore.user?.permissions || []; // [MỚI] Lấy danh sách quyền chi tiết
+  const userPermissions = authStore.permissions || []; // Đã sửa lỗi lấy permissions ở bài trước
 
-  // Logic Redirect
+  // =================================================================
+  // 🌟 LOGIC ĐIỀU HƯỚNG THÔNG MINH (ĐÃ FIX LỖI F5)
+  // =================================================================
+  
+  // 1. Chưa đăng nhập mà đòi vào trang yêu cầu bảo mật -> Đuổi ra Login
   if (to.meta.requiresAuth && !isAuthenticated) {
-    next({ name: "login" });
-  } else if (to.path.startsWith("/auth") && isAuthenticated) {
-    next({ name: "dashboard" });
-  } else {
-    // 1. Auto bypass nếu là SUPER_ADMIN
-    if (userRoles.includes("SUPER_ADMIN")) {
-      return next();
-    }
-
-    // 2. Check Role (Dành cho các màn hình phân tách theo vai trò như Staff, Instructor)
-    if (to.meta.roles) {
-      const requiredRoles = to.meta.roles as string[];
-      const hasRole = requiredRoles.some((role) => userRoles.includes(role));
-      if (!hasRole) {
-        alert("Bạn không có vai trò để truy cập trang này!");
-        return next({ name: "dashboard" }); 
-      }
-    }
-
-    // 3. Check Permissions (Dành cho các module bảo mật cao như Finance, Voucher)
-    if (to.meta.permissions) {
-      const requiredPermissions = to.meta.permissions as string[];
-      const hasPerm = requiredPermissions.some((perm) => userPermissions.includes(perm));
-      if (!hasPerm) {
-        alert("Bạn không có quyền hạn (Permission) để thực hiện chức năng này!");
-        return next({ name: "dashboard" });
-      }
-    }
-
-    // Nếu qua được hết các chốt chặn -> Cho phép vào
-    next();
+    return next({ name: "login" });
   }
+
+  // 2. ĐÃ ĐĂNG NHẬP RỒI MÀ LẠI VÀO TRANG CHỦ (/) HOẶC LOGIN -> ĐẨY THẲNG VÀO DASHBOARD
+  if (isAuthenticated && (to.path === "/" || to.path.startsWith("/auth"))) {
+    if (userRoles.includes("SUPER_ADMIN")) {
+      return next("/super-admin");
+    } else if (userRoles.includes("INSTRUCTOR")) {
+      return next("/instructor/dashboard");
+    } else if (userRoles.includes("STUDENT")) {
+      return next("/enrollment/my-learning");
+    } else {
+      // Dành cho ADMIN, OFFICE_STAFF...
+      return next({ name: "dashboard" }); 
+    }
+  }
+
+  // =================================================================
+  // 🌟 LOGIC KIỂM TRA QUYỀN HẠN (ROLE & PERMISSION)
+  // =================================================================
+  
+  // Auto bypass nếu là SUPER_ADMIN
+  if (userRoles.includes("SUPER_ADMIN")) {
+    return next();
+  }
+
+  // Check Role (Màn hình dành riêng cho Staff, Instructor...)
+  if (to.meta.roles) {
+    const requiredRoles = to.meta.roles as string[];
+    const hasRole = requiredRoles.some((role) => userRoles.includes(role));
+    if (!hasRole) {
+      // Dùng console.warn thay vì alert để UX tốt hơn, tự động đẩy về dashboard
+      console.warn("Truy cập bị từ chối: Không đủ Role.");
+      return next({ name: "dashboard" }); 
+    }
+  }
+
+  // Check Permissions (Các tính năng đặc biệt)
+  if (to.meta.permissions) {
+    const requiredPermissions = to.meta.permissions as string[];
+    const hasPerm = requiredPermissions.some((perm) => userPermissions.includes(perm));
+    
+    if (!hasPerm) {
+      console.warn("Truy cập bị từ chối: Không có Permission:", requiredPermissions);
+      // Trả về dashboard nếu không có quyền
+      return next({ name: "dashboard" });
+    }
+  }
+
+  // Nếu qua được hết các chốt chặn -> Cho phép vào
+  next();
 });
 
 export default router;

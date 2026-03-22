@@ -19,8 +19,8 @@ public enum NotificationType {
     CLASS_STATUS_UPDATE(0L, "Cập nhật trạng thái lớp học"),
     SUBSTITUTE_INVITE(0L, "Mời dạy thay (SOS)"),
     WAITLIST_INVITE(0L, "Mời đăng ký từ danh sách chờ (Waitlist)"),
-    COACHING_ROLE_NOTI(0L, "Thông báo vai trò lớp Coaching"),
-    COACHING_OPERATOR_INVITE(0L, "Lời mời Trợ giảng lớp Coaching"),
+    COACHING_ROLE_NOTI(1L, "Thông báo vai trò lớp Coaching"),
+    COACHING_OPERATOR_INVITE(1L, "Lời mời Trợ giảng lớp Coaching"),
     WORKSHOP_OPERATOR_INVITE(0L, "Lời mời Trợ giảng Workshop");
 
     private final Long templateId;

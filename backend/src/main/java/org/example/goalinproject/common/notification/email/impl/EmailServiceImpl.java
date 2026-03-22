@@ -3,6 +3,7 @@ package org.example.goalinproject.common.notification.email.impl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.common.notification.enums.NotificationType;
 import org.example.goalinproject.disc.test.service.ClientDiscTestService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,7 +30,7 @@ public class EmailServiceImpl implements EmailService {
 
     private final RestTemplate restTemplate;
 
-    // Sử dụng @Autowired và @Lazy cho ClientDiscTestService để tránh lỗi Circular Dependency (Vòng lặp khởi tạo)
+    // Sử dụng @Autowired và @Lazy cho ClientDiscTestService để tránh lỗi Circular Dependency
     @Autowired
     @Lazy
     private ClientDiscTestService clientDiscTestService;
@@ -108,6 +109,13 @@ public class EmailServiceImpl implements EmailService {
 
     private boolean callBrevoApi(Map<String, Object> requestBody) {
         try {
+            // 1. Thêm hàm .trim() để gọt sạch dấu cách thừa, ngăn lỗi ngớ ngẩn
+            String cleanApiKey = (apiKey != null) ? apiKey.trim() : "";
+            // 2. Log ra để kiểm tra xem Spring có lấy đúng key không (chỉ in 10 số đầu để bảo mật)
+            log.info("🚀 Đang gọi Brevo với API Key dài: {} ký tự. Bắt đầu bằng: {}",
+                    cleanApiKey.length(),
+                    cleanApiKey.length() > 10 ? cleanApiKey.substring(0, 10) + "..." : "RỖNG/LỖI");
+
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.set("api-key", apiKey);
@@ -258,60 +266,20 @@ public class EmailServiceImpl implements EmailService {
         sendEmail(toEmail, "🎉 Tin vui! Đã có chỗ trống tại lớp: " + classTitle, html);
     }
 
+
+
+
+
     @Override
     public void sendCoachingRoleNotification(String toEmail, String name, String role, String classTitle) {
-        String roleDisplay = role.equals("STUDENT") ? "Học viên" : "Giảng viên";
 
-        String paymentNote = "";
-        if ("STUDENT".equals(role)) {
-            paymentNote = "<p style=\"color: #d9534f; font-style: italic; margin-top: 10px;\">⚠️ Lưu ý: Vui lòng click vào nút bên dưới để tiến hành đóng học phí giữ chỗ!</p>";
-        }
-
-        String targetPath = "/";
-        String buttonText = "Truy cập hệ thống";
-
-        if ("STUDENT".equals(role)) {
-            targetPath = "/enrollment/orders";
-            buttonText = "Thanh toán học phí";
-        } else if ("INSTRUCTOR".equals(role)) {
-            targetPath = "/instructor/coaching";
-            buttonText = "Xem lịch giảng dạy";
-        }
-
-        String content = String.format("""
-            <p>Xin chào <b>%s</b>,</p>
-            <p>Bạn vừa được xếp vào lớp Coaching 1:1 với vai trò: <strong>%s</strong>.</p>
-            <p style="margin-top:15px;">📚 <strong>Lớp học:</strong> %s</p>
-            %s
-            """, name != null ? name : toEmail, roleDisplay, classTitle, paymentNote);
-
-        String html = buildEmailLayout(COLOR_INFO, "📅", "Thông báo lớp Coaching", content, buildButton(buttonText, frontendUrl + targetPath, COLOR_INFO));
-        sendEmail(toEmail, "🎉 Thông báo lớp Coaching mới: " + classTitle, html);
-    }
-
-    private void sendGenericOperatorInvite(String toEmail, String operatorName, String classTitle, String type, String confirmUrl) {
-        String content = String.format("""
-            <p>Xin chào <b>%s</b>,</p>
-            <p>Bạn vừa được chỉ định làm Trợ giảng (Quản lý Record & Kỹ thuật) cho lớp %s:</p>
-            <div style="background-color: #fdf6ec; color: #e6a23c; padding: 15px; border-radius: 6px; border: 1px solid #faecd8; margin: 15px 0; font-size: 16px; font-weight: bold; text-align: center;">
-                %s
-            </div>
-            <p>Vui lòng kiểm tra lịch làm việc và xác nhận.</p>
-            """, operatorName != null ? operatorName : toEmail, type, classTitle);
-
-        String html = buildEmailLayout(COLOR_WARNING, "🎧", "Lời mời Trợ giảng", content, buildButton("Kiểm tra & Xác nhận", confirmUrl, COLOR_SUCCESS));
-        sendEmail(toEmail, "🎧 Yêu cầu hỗ trợ lớp " + type + ": " + classTitle, html);
-    }
-
-    @Override
-    public void sendCoachingOperatorInvite(String toEmail, String operatorName, String classTitle, Long sessionId) {
-        sendGenericOperatorInvite(toEmail, operatorName, classTitle, "Coaching", frontendUrl + "/operator/coaching-confirm?sessionId=" + sessionId);
     }
 
     @Override
     public void sendWorkshopOperatorInvite(String toEmail, String operatorName, String classTitle, Long classId) {
-        sendGenericOperatorInvite(toEmail, operatorName, classTitle, "Workshop", frontendUrl + "/workshop-operator-confirm?classId=" + classId);
+
     }
+
 
     @Override
     @Async
@@ -332,6 +300,11 @@ public class EmailServiceImpl implements EmailService {
         for (String to : recipients) {
             sendEmail(to.trim(), "🚨 [GẤP] CẢNH BÁO VI PHẠM BẢO MẬT HỆ THỐNG", htmlContent);
         }
+    }
+
+    @Override
+    public void sendCoachingOperatorInvite(String toEmail, String operatorName, String classTitle, Long sessionId) {
+
     }
 
     // =========================================================================
@@ -365,15 +338,7 @@ public class EmailServiceImpl implements EmailService {
                     Long classId = Long.valueOf(params.get("classId").toString());
                     sendWaitlistInvitation(toEmail, (String) params.get("studentName"), (String) params.get("classTitle"), expireTime, classId);
                     break;
-                case "COACHING_ROLE_NOTI":
-                    sendCoachingRoleNotification(toEmail, (String) params.get("name"), (String) params.get("role"), (String) params.get("classTitle"));
-                    break;
-                case "COACHING_OPERATOR_INVITE":
-                    sendCoachingOperatorInvite(toEmail, (String) params.get("operatorName"), (String) params.get("classTitle"), Long.valueOf(params.get("sessionId").toString()));
-                    break;
-                case "WORKSHOP_OPERATOR_INVITE":
-                    sendWorkshopOperatorInvite(toEmail, (String) params.get("operatorName"), (String) params.get("classTitle"), Long.valueOf(params.get("classId").toString()));
-                    break;
+
 
                 // --- BỔ SUNG LOGIC XỬ LÝ ĐÍNH KÈM BÁO CÁO DISC ---
                 case "DISC_REPORT":

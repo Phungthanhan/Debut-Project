@@ -77,13 +77,13 @@ public class NotificationAsyncWorker {
             Long tid = root.get("templateId").asLong();
             Map<String, Object> params = objectMapper.convertValue(root.get("params"), Map.class);
 
+            // params lúc này đã chứa đủ buttonText, targetUrl...
             boolean isSent = emailService.sendTemplateEmail(user.getEmail(), tid, params);
             if (!isSent) {
-                throw new RuntimeException("Brevo API Error: Failed to send Template Email");
+                throw new RuntimeException("Brevo API Error");
             }
             return;
         }
-
         // =====================================================================
         // TRƯỜNG HỢP 2: GỬI QUA ROUTER (TỰ BUILD LAYOUT HTML TRONG JAVA)
         // =====================================================================
