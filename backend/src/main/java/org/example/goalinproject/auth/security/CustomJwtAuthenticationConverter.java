@@ -17,40 +17,38 @@ import java.util.Set;
 @Component
 @RequiredArgsConstructor
 public class CustomJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
-
     private final PermissionService permissionService;
 
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
-        // 1. Lấy chuỗi scope từ Token (Ví dụ: "ROLE_ADMIN ROLE_INSTRUCTOR")
+        // 1. Lấy chuỗi scope từ JWT (VD: "ROLE_SUPER_ADMIN ROLE_INSTRUCTOR")
         String scope = jwt.getClaimAsString("scope");
 
+        // Dùng HashSet để TỰ ĐỘNG LOẠI BỎ CÁC QUYỀN TRÙNG LẶP (nếu 2 role có chung 1 permission)
         Set<GrantedAuthority> authorities = new HashSet<>();
 
-        if (scope != null && !scope.isEmpty()) {
+        if (scope != null && !scope.isBlank()) {
             String[] roles = scope.split(" ");
 
             for (String roleName : roles) {
-                // A. Thêm Role vào Authority (Giữ nguyên "ROLE_ADMIN")
+                // A. Nạp Role vào túi (Ví dụ: ROLE_SUPER_ADMIN)
                 authorities.add(new SimpleGrantedAuthority(roleName));
 
-                // B. Fetch Permission từ DB dựa trên Role
-                // Cắt bỏ "ROLE_" để lấy tên gốc: "ROLE_ADMIN" -> "ADMIN"
+                // B. Cắt bỏ chữ "ROLE_" để lấy tên gốc (SUPER_ADMIN) mang đi truy vấn DB
                 String rawRoleName = roleName.replace("ROLE_", "");
 
-                // Gọi Service lấy quyền
+                // C. Lấy danh sách Permission từ DB và nạp tiếp vào túi
                 List<String> permissions = permissionService.getPermissionsByRole(rawRoleName);
-
-                if (permissions != null) {
+                if (permissions != null && !permissions.isEmpty()) {
                     for (String permissionCode : permissions) {
-                        // Thêm quyền vào list (VD: DISC_TEMPLATE_CREATE)
+                        // Nạp Permission (Ví dụ: CRM_LEAD_UPDATE)
                         authorities.add(new SimpleGrantedAuthority(permissionCode));
                     }
                 }
             }
         }
 
-        // Trả về Token chứa cả ROLE lẫn Permission
+        // 2. Trả về Token chứa 1 User nhưng ôm trọn N Role và vô số Permission
         return new JwtAuthenticationToken(jwt, authorities);
     }
 }

@@ -62,11 +62,12 @@ public interface CrmLeadRepository extends JpaRepository<CrmLead, Long> {
     // Spring Data JPA tự động hiểu: Tìm các Lead có currentStage = ? VÀ createdAt < ?
     List<CrmLead> findByCurrentStageAndCreatedAtBefore(LeadStage stage, java.time.LocalDateTime time);
     CrmLead findFirstByStudentId(Long studentId);
-    @Query("SELECT COUNT(l) FROM CrmLead l WHERE l.assignedTo = :userId AND l.createdAt >= :startOfDay AND l.createdAt < :endOfDay")
-    long countNewLeadsAssigned(Long userId, LocalDateTime startOfDay, LocalDateTime endOfDay);
+    @Query(value = "SELECT COUNT(*) FROM crm_leads WHERE assigned_to = :userId AND CAST(created_at AS DATE) = CAST(:targetDate AS DATE)", nativeQuery = true)
+    long countNewLeadsAssigned(@Param("userId") Long userId, @Param("targetDate") java.time.LocalDate targetDate);
 
-    @Query("SELECT COUNT(l) FROM CrmLead l WHERE l.assignedTo = :userId AND l.currentStage = :stage AND l.updatedAt >= :startOfDay AND l.updatedAt < :endOfDay")
-    long countLeadsByStageAndDate(Long userId, LeadStage stage, LocalDateTime startOfDay, LocalDateTime endOfDay);
+    // 2. Đếm Lead đã Chốt/Trượt trong ngày
+    @Query(value = "SELECT COUNT(*) FROM crm_leads WHERE assigned_to = :userId AND current_stage = :stage AND CAST(updated_at AS DATE) = CAST(:targetDate AS DATE)", nativeQuery = true)
+    long countLeadsByStageAndDate(@Param("userId") Long userId, @Param("stage") String stage, @Param("targetDate") java.time.LocalDate targetDate);
     @Query("SELECT COUNT(l) FROM CrmLead l WHERE l.assignedTo = :userId AND l.currentStage NOT IN :excludedStages AND l.slaDeadline < :now")
     long countSlaViolatedLeads(Long userId, List<LeadStage> excludedStages, LocalDateTime now);
 

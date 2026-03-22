@@ -29,7 +29,9 @@ import teachingRoutes from "@/modules/teaching_management/router";
 import interactionRoutes from "@/modules/interaction_feedback/router";
 import workshopRoutes from "@/modules/workshop_management/router";
 import classServiceRoutes from "@/modules/class_service_management/router";
-import adminFinanceRoutes, { studentFinanceRoutes } from "@/modules/finance/router";
+import adminFinanceRoutes, {
+  studentFinanceRoutes,
+} from "@/modules/finance/router";
 import { crmAdminRoutes, crmPortalRoutes } from "@/modules/crm/router";
 // Import Referral Routes
 import {
@@ -47,36 +49,40 @@ const instructorRoutes: RouteRecordRaw = {
       path: "dashboard",
       name: "InstructorDashboard",
       component: () => import("@/modules/dashboard/pages/StaffDashboard.vue"),
-      meta: { title: "Tổng quan Giảng viên" }
+      meta: { title: "Tổng quan Giảng viên" },
     },
     {
       path: "schedule",
       name: "InstructorSchedule",
-      component: () => import("@/modules/class_preparation/pages/TeachingSchedulePage.vue"),
-      meta: { title: "Lịch giảng dạy" }
+      component: () =>
+        import("@/modules/class_preparation/pages/TeachingSchedulePage.vue"),
+      meta: { title: "Lịch giảng dạy" },
     },
     {
       path: "classes",
-      component: () => import("@/modules/class_service_management/pages/ClassList.vue"),
-      meta: { title: "Lớp học phụ trách" }
+      component: () =>
+        import("@/modules/class_service_management/pages/ClassList.vue"),
+      meta: { title: "Lớp học phụ trách" },
     },
     {
       path: "coaching",
-      component: () => import("@/modules/class_service_management/pages/coaching_1_1/CoachingList.vue"),
-      meta: { title: "Phiên Coaching 1:1" }
+      component: () =>
+        import("@/modules/class_service_management/pages/coaching_1_1/CoachingList.vue"),
+      meta: { title: "Phiên Coaching 1:1" },
     },
     {
       path: "feedbacks",
-      component: () => import("@/modules/class_service_management/pages/feedback/check_feedback/ClassFeedbackList.vue"),
-      meta: { title: "Đánh giá từ học viên" }
-    }
-  ]
+      component: () =>
+        import("@/modules/class_service_management/pages/feedback/check_feedback/ClassFeedbackList.vue"),
+      meta: { title: "Đánh giá từ học viên" },
+    },
+  ],
 };
 
 const routes: RouteRecordRaw[] = [
   ...authRoutes,
   ...discTestRoutes,
-  
+
   // Nhóm Admin
   {
     path: "/",
@@ -157,7 +163,6 @@ const routes: RouteRecordRaw[] = [
   },
 ];
 
-
 // 4. SETUP ROUTER
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -186,7 +191,7 @@ router.beforeEach(async (to, from, next) => {
 
   const isAuthenticated = authStore.isAuthenticated;
   const userRoles = authStore.user?.roles || [];
-  const userPermissions = authStore.user?.permissions || []; // [MỚI] Lấy danh sách quyền chi tiết
+  const userPermissions = authStore.permissions || [];
 
   // Logic Redirect
   if (to.meta.requiresAuth && !isAuthenticated) {
@@ -205,16 +210,20 @@ router.beforeEach(async (to, from, next) => {
       const hasRole = requiredRoles.some((role) => userRoles.includes(role));
       if (!hasRole) {
         alert("Bạn không có vai trò để truy cập trang này!");
-        return next({ name: "dashboard" }); 
+        return next({ name: "dashboard" });
       }
     }
 
     // 3. Check Permissions (Dành cho các module bảo mật cao như Finance, Voucher)
     if (to.meta.permissions) {
       const requiredPermissions = to.meta.permissions as string[];
-      const hasPerm = requiredPermissions.some((perm) => userPermissions.includes(perm));
+      const hasPerm = requiredPermissions.some((perm) =>
+        userPermissions.includes(perm),
+      );
       if (!hasPerm) {
-        alert("Bạn không có quyền hạn (Permission) để thực hiện chức năng này!");
+        alert(
+          "Bạn không có quyền hạn (Permission) để thực hiện chức năng này!",
+        );
         return next({ name: "dashboard" });
       }
     }

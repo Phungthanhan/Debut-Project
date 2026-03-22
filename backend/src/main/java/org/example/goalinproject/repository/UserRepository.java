@@ -82,4 +82,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "AND (:keyword = '' " +
             "     OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')))")
     Page<User> searchOperators(@Param("keyword") String keyword, Pageable pageable);
+
+    @Query("SELECT DISTINCT u FROM User u JOIN u.roles r JOIN r.permissions p WHERE p.code = :permissionCode")
+    List<User> findUsersByPermissionCode(@Param("permissionCode") String permissionCode);
 }
