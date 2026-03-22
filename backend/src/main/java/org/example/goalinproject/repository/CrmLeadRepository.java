@@ -38,11 +38,17 @@ public interface CrmLeadRepository extends JpaRepository<CrmLead, Long> {
 
 
     // 5. Thuật toán Round-Robin: Lấy Sale đang xử lý ít Lead nhất (không tính thẻ đã WON/LOST)
+    // Trong CrmLeadRepository.java
     @Query(value = "SELECT u.id FROM users u " +
             "JOIN user_roles ur ON u.id = ur.user_id " +
-            "JOIN roles r ON ur.role_id = r.id " +
-            "WHERE r.name = 'OFFICE_STAFF' " + // <--- SỬA R.CODE THÀNH R.NAME Ở DÒNG NÀY
-            "ORDER BY (SELECT COUNT(l.id) FROM crm_leads l WHERE l.assigned_to = u.id AND l.current_stage IN ('NEW', 'CONTACTING')) ASC " +
+            "JOIN role_permissions rp ON ur.role_id = rp.role_id " +
+            "JOIN permissions p ON rp.permission_id = p.id " +
+            "LEFT JOIN crm_sale_profiles csp ON u.id = csp.user_id " +
+            "WHERE p.code = 'CRM_LEAD_RECEIVE' " + // 🌟 Check đúng Quyền là Sale
+            "AND (csp.is_auto_receive IS NULL OR csp.is_auto_receive = true) " + // 🌟 Check không bị khóa
+            "ORDER BY (SELECT COUNT(l.id) FROM crm_leads l " +
+            "          WHERE l.assigned_to = u.id " +
+            "          AND l.current_stage IN ('NEW', 'CONTACTING')) ASC " +
             "LIMIT 1", nativeQuery = true)
     Long findNextSaleIdRoundRobin();
 

@@ -45,7 +45,16 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
       requiresAuth: true
     }
   },
-  
+  // 🌟 THÊM ROUTE MỚI VÀO ĐÂY
+  {
+    path: '/crm/sales-management',
+    name: 'CrmSaleManagement',
+    component: () => import('@/modules/crm/pages/SaleManagement.vue'),
+    meta: {
+      title: 'Quản lý Đội Sale',
+      requiresAuth: true,
+    }
+  }
 ];
 
 // 2. Tuyến đường cho Sale/Staff (Gắn vào InternalLayout - /portal)
@@ -70,5 +79,6 @@ export const crmPortalRoutes: RouteRecordRaw[] = [
       requiresAuth: true,
       roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF'] // Chỉ sếp mới được xem
     }
-  }
+  },
+  
 ];

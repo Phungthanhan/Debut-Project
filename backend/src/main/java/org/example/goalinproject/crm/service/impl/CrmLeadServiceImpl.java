@@ -54,7 +54,6 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         LeadType leadType = classifyLead(totalScore, rule);
 
         Long assignedSaleId = leadRepository.findNextSaleIdRoundRobin();
-        if (assignedSaleId == null) assignedSaleId = 1L;
 
         CrmLead lead = CrmLead.builder()
                 .studentId(request.getStudentId())
@@ -66,29 +65,14 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                 .createdBy(instructorId)
                 .build();
 
+        // ====================================================================
+        // 🌟 ĐÃ FIX: CHỈ TÌM VÀ GẮN TAG CÓ SẴN (KHÔNG TỰ ĐỘNG SINH TAG MỚI)
+        // ====================================================================
         if (request.getTags() != null && !request.getTags().isEmpty()) {
             Set<CrmTag> leadTags = new HashSet<>();
-            for (String tagInput : request.getTags()) {
-                String inputTrimmed = tagInput.trim();
-
-                Optional<CrmTag> existingTag = tagRepository.findByCodeIgnoreCase(inputTrimmed);
-
-                if (existingTag.isPresent()) {
-                    leadTags.add(existingTag.get());
-                } else {
-                    String normalizedCode = normalizeTagCode(inputTrimmed);
-
-                    CrmTag tag = tagRepository.findByCodeIgnoreCase(normalizedCode).orElseGet(() -> {
-                        CrmTag newTag = CrmTag.builder()
-                                .code(normalizedCode)
-                                .name(inputTrimmed.startsWith("#") ? inputTrimmed.substring(1) : inputTrimmed)
-                                .color("#6366f1")
-                                .isActive(true)
-                                .build();
-                        return tagRepository.save(newTag);
-                    });
-                    leadTags.add(tag);
-                }
+            for (String tagCode : request.getTags()) {
+                // Chỉ gắn vào Lead nếu Tag đó đã được Admin tạo sẵn trong Database
+                tagRepository.findByCodeIgnoreCase(tagCode.trim()).ifPresent(leadTags::add);
             }
             lead.setTags(leadTags);
         }
@@ -271,27 +255,13 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         return LeadType.COLD;
     }
 
-    private String normalizeTagCode(String name) {
-        if (name == null || name.trim().isEmpty()) return "";
-
-        String temp = name.trim().toLowerCase();
-        temp = Normalizer.normalize(temp, Normalizer.Form.NFD);
-        Pattern pattern = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
-        temp = pattern.matcher(temp).replaceAll("");
-        temp = temp.replace("đ", "d").replace("đ", "d");
-
-        temp = temp.replaceAll("[^a-z0-9]+", "_");
-        temp = temp.replaceAll("^_|_$", "");
-
-        return "#" + temp;
-    }
-
     // ====================================================================
-    // 🚀 API: LẤY DANH SÁCH NHÂN VIÊN SALE
-    // ====================================================================
+// 🚀 API: LẤY DANH SÁCH NHÂN VIÊN SALE (CHO DROPDOWN GÁN THỦ CÔNG)
+// ====================================================================
     @Override
     public List<SaleStaffResponseDto> getSalesStaffList() {
-        List<User> sales = userRepository.findByRoles_Name("OFFICE_STAFF");
+        // 🌟 SỬA Ở ĐÂY: Thay findByRoles_Name bằng hàm query theo Permission
+        List<User> sales = userRepository.findAllSalesStaffByPermission();
 
         return sales.stream().map(user -> org.example.goalinproject.crm.dto.response.SaleStaffResponseDto.builder()
                 .id(user.getId())

@@ -64,4 +64,55 @@ public class CrmConfigServiceImpl implements CrmConfigService {
                 .thresholds(new ScoringRuleConfigDto.Threshold(80, 50))
                 .build();
     }
+
+    // ====================================================================
+    // 🌟 QUẢN LÝ TAG (CRUD)
+    // ====================================================================
+    @Override
+    @Transactional
+    public CrmTag createTag(org.example.goalinproject.crm.dto.request.CrmTagRequestDto request) {
+        // Kiểm tra xem mã Tag đã tồn tại chưa
+        if (tagRepository.findByCodeIgnoreCase(request.getCode()).isPresent()) {
+            throw new RuntimeException("Mã Tag này đã tồn tại trong hệ thống!");
+        }
+
+        CrmTag tag = CrmTag.builder()
+                .name(request.getName())
+                .code(request.getCode())
+                .color(request.getColor() != null ? request.getColor() : "#6366f1") // Màu mặc định
+                .isActive(true)
+                .build();
+        return tagRepository.save(tag);
+    }
+
+    @Override
+    @Transactional
+    public CrmTag updateTag(Long tagId, org.example.goalinproject.crm.dto.request.CrmTagRequestDto request) {
+        CrmTag tag = tagRepository.findById(tagId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy Nhãn (Tag) này!"));
+
+        // Nếu Admin đổi mã code, phải check xem có bị trùng với code khác không
+        if (!tag.getCode().equalsIgnoreCase(request.getCode())) {
+            if (tagRepository.findByCodeIgnoreCase(request.getCode()).isPresent()) {
+                throw new RuntimeException("Mã Tag này đã tồn tại trong hệ thống!");
+            }
+        }
+
+        tag.setName(request.getName());
+        tag.setCode(request.getCode());
+        if (request.getColor() != null) tag.setColor(request.getColor());
+
+        return tagRepository.save(tag);
+    }
+
+    @Override
+    @Transactional
+    public void deleteTag(Long tagId) {
+        CrmTag tag = tagRepository.findById(tagId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy Nhãn (Tag) này!"));
+
+        // Soft delete: Chỉ ẩn đi để không làm mất dữ liệu báo cáo cũ
+        tag.setIsActive(false);
+        tagRepository.save(tag);
+    }
 }

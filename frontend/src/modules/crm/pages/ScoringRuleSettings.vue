@@ -45,7 +45,10 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-3 shrink-0">
+        <div
+          v-show="activeTab === 'scoring'"
+          class="flex items-center gap-3 shrink-0 animate-in fade-in duration-300"
+        >
           <el-button
             @click="store.fetchRules()"
             :disabled="store.isSaving"
@@ -64,105 +67,194 @@
         </div>
       </div>
 
-      <el-form
-        :model="localForm"
-        :rules="rules"
-        ref="ruleFormRef"
-        label-position="top"
+      <div
+        class="flex items-center gap-2 p-1.5 bg-card/60 backdrop-blur-md border border-white/40 rounded-2xl w-fit shadow-sm"
       >
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <div
-            class="group bg-card rounded-[var(--radius)] p-7 shadow-sm border border-border hover:border-primary/30 hover:shadow-md transition-all duration-300 relative overflow-hidden"
-          >
-            <div
-              class="absolute top-0 left-0 w-1 h-full bg-yellow-400 opacity-0 group-hover:opacity-100 transition-opacity"
-            ></div>
-            <h2
-              class="text-xl font-bold mb-6 flex items-center gap-3 text-foreground"
-            >
-              <div class="p-2.5 bg-yellow-100 rounded-xl text-yellow-600">
-                <span class="text-xl">⭐</span>
-              </div>
-              1. Đánh giá từ Giảng viên
-            </h2>
-            <div class="space-y-5">
-              <el-form-item prop="ratingWeight.5_star">
-                <template #label
-                  ><span class="font-semibold text-foreground"
-                    >Mức 5 Sao (Rất quan tâm)</span
-                  ></template
-                >
-                <el-input-number
-                  v-model="localForm.ratingWeight['5_star']"
-                  :min="0"
-                  :max="100"
-                  class="w-full !rounded-xl"
-                  controls-position="right"
-                  size="large"
-                />
-              </el-form-item>
-              <el-form-item prop="ratingWeight.4_star">
-                <template #label
-                  ><span class="font-semibold text-foreground"
-                    >Mức 4 Sao (Quan tâm vừa)</span
-                  ></template
-                >
-                <el-input-number
-                  v-model="localForm.ratingWeight['4_star']"
-                  :min="0"
-                  :max="100"
-                  class="w-full !rounded-xl"
-                  controls-position="right"
-                  size="large"
-                />
-              </el-form-item>
-              <el-form-item prop="ratingWeight.3_star" class="mb-0">
-                <template #label
-                  ><span class="font-semibold text-foreground"
-                    >Mức 3 Sao (Bình thường)</span
-                  ></template
-                >
-                <el-input-number
-                  v-model="localForm.ratingWeight['3_star']"
-                  :min="0"
-                  :max="100"
-                  class="w-full !rounded-xl"
-                  controls-position="right"
-                  size="large"
-                />
-              </el-form-item>
-            </div>
-          </div>
+        <button
+          @click="activeTab = 'scoring'"
+          :class="
+            activeTab === 'scoring'
+              ? 'bg-primary text-primary-foreground shadow-md'
+              : 'text-muted-foreground hover:text-foreground hover:bg-white/50'
+          "
+          class="px-6 py-3 rounded-xl font-semibold text-sm transition-all duration-300 flex items-center gap-2"
+        >
+          <span class="text-lg">🎯</span> Quy tắc chấm điểm
+        </button>
+        <button
+          @click="activeTab = 'tags'"
+          :class="
+            activeTab === 'tags'
+              ? 'bg-indigo-500 text-white shadow-md'
+              : 'text-muted-foreground hover:text-foreground hover:bg-white/50'
+          "
+          class="px-6 py-3 rounded-xl font-semibold text-sm transition-all duration-300 flex items-center gap-2"
+        >
+          <span class="text-lg">🏷️</span> Quản lý Nhãn (Tags)
+        </button>
+      </div>
 
-          <div class="space-y-8">
+      <div
+        v-show="activeTab === 'scoring'"
+        class="animate-in fade-in slide-in-from-bottom-4 duration-500"
+      >
+        <el-form
+          :model="localForm"
+          :rules="rules"
+          ref="ruleFormRef"
+          label-position="top"
+        >
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <div
               class="group bg-card rounded-[var(--radius)] p-7 shadow-sm border border-border hover:border-primary/30 hover:shadow-md transition-all duration-300 relative overflow-hidden"
             >
               <div
-                class="absolute top-0 left-0 w-1 h-full bg-purple-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                class="absolute top-0 left-0 w-1 h-full bg-yellow-400 opacity-0 group-hover:opacity-100 transition-opacity"
               ></div>
               <h2
                 class="text-xl font-bold mb-6 flex items-center gap-3 text-foreground"
               >
-                <div class="p-2.5 bg-purple-100 rounded-xl text-purple-600">
-                  <span class="text-xl">🧠</span>
+                <div class="p-2.5 bg-yellow-100 rounded-xl text-yellow-600">
+                  <span class="text-xl">⭐</span>
                 </div>
-                2. Tương tác Bài test DISC
+                1. Đánh giá từ Giảng viên
               </h2>
-              <div class="grid grid-cols-2 gap-6">
-                <el-tooltip
-                  content="Cộng điểm khi học sinh hoàn thành test"
-                  placement="top"
-                  effect="light"
+              <div class="space-y-5">
+                <el-form-item prop="ratingWeight.5_star">
+                  <template #label
+                    ><span class="font-semibold text-foreground"
+                      >Mức 5 Sao (Rất quan tâm)</span
+                    ></template
+                  >
+                  <el-input-number
+                    v-model="localForm.ratingWeight['5_star']"
+                    :min="0"
+                    :max="100"
+                    class="w-full !rounded-xl"
+                    controls-position="right"
+                    size="large"
+                  />
+                </el-form-item>
+                <el-form-item prop="ratingWeight.4_star">
+                  <template #label
+                    ><span class="font-semibold text-foreground"
+                      >Mức 4 Sao (Quan tâm vừa)</span
+                    ></template
+                  >
+                  <el-input-number
+                    v-model="localForm.ratingWeight['4_star']"
+                    :min="0"
+                    :max="100"
+                    class="w-full !rounded-xl"
+                    controls-position="right"
+                    size="large"
+                  />
+                </el-form-item>
+                <el-form-item prop="ratingWeight.3_star" class="mb-0">
+                  <template #label
+                    ><span class="font-semibold text-foreground"
+                      >Mức 3 Sao (Bình thường)</span
+                    ></template
+                  >
+                  <el-input-number
+                    v-model="localForm.ratingWeight['3_star']"
+                    :min="0"
+                    :max="100"
+                    class="w-full !rounded-xl"
+                    controls-position="right"
+                    size="large"
+                  />
+                </el-form-item>
+              </div>
+            </div>
+
+            <div class="space-y-8">
+              <div
+                class="group bg-card rounded-[var(--radius)] p-7 shadow-sm border border-border hover:border-primary/30 hover:shadow-md transition-all duration-300 relative overflow-hidden"
+              >
+                <div
+                  class="absolute top-0 left-0 w-1 h-full bg-purple-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                ></div>
+                <h2
+                  class="text-xl font-bold mb-6 flex items-center gap-3 text-foreground"
                 >
-                  <el-form-item prop="discWeight.per_test" class="mb-0">
+                  <div class="p-2.5 bg-purple-100 rounded-xl text-purple-600">
+                    <span class="text-xl">🧠</span>
+                  </div>
+                  2. Tương tác Bài test DISC
+                </h2>
+                <div class="grid grid-cols-2 gap-6">
+                  <el-tooltip
+                    content="Cộng điểm khi học sinh hoàn thành test"
+                    placement="top"
+                    effect="light"
+                  >
+                    <el-form-item prop="discWeight.per_test" class="mb-0">
+                      <template #label
+                        ><span class="font-semibold text-foreground"
+                          >Điểm cộng/lượt</span
+                        ></template
+                      >
+                      <el-input-number
+                        v-model="localForm.discWeight.per_test"
+                        :min="0"
+                        :max="50"
+                        class="w-full !rounded-xl"
+                        controls-position="right"
+                        size="large"
+                      />
+                    </el-form-item>
+                  </el-tooltip>
+                  <el-tooltip
+                    content="Ngưỡng max tránh spam điểm"
+                    placement="top"
+                    effect="light"
+                  >
+                    <el-form-item prop="discWeight.max_score" class="mb-0">
+                      <template #label
+                        ><span class="font-semibold text-foreground"
+                          >Điểm trần (Max)</span
+                        ></template
+                      >
+                      <el-input-number
+                        v-model="localForm.discWeight.max_score"
+                        :min="0"
+                        :max="100"
+                        class="w-full !rounded-xl"
+                        controls-position="right"
+                        size="large"
+                      />
+                    </el-form-item>
+                  </el-tooltip>
+                </div>
+              </div>
+
+              <div
+                class="group bg-card rounded-[var(--radius)] p-7 shadow-sm border border-border hover:border-primary/30 hover:shadow-md transition-all duration-300 relative overflow-hidden"
+              >
+                <div
+                  class="absolute top-0 left-0 w-1 h-full bg-teal-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                ></div>
+                <h2
+                  class="text-xl font-bold mb-6 flex items-center gap-3 text-foreground"
+                >
+                  <div class="p-2.5 bg-teal-100 rounded-xl text-teal-600">
+                    <span class="text-xl">📅</span>
+                  </div>
+                  3. Điểm Chuyên cần
+                </h2>
+                <div class="grid grid-cols-2 gap-6">
+                  <el-form-item
+                    prop="attendanceWeight.above_70_percent"
+                    class="mb-0"
+                  >
                     <template #label
                       ><span class="font-semibold text-foreground"
-                        >Điểm cộng/lượt</span
+                        >Đi học ≥ 70%</span
                       ></template
                     >
                     <el-input-number
-                      v-model="localForm.discWeight.per_test"
+                      v-model="localForm.attendanceWeight.above_70_percent"
                       :min="0"
                       :max="50"
                       class="w-full !rounded-xl"
@@ -170,178 +262,128 @@
                       size="large"
                     />
                   </el-form-item>
-                </el-tooltip>
-                <el-tooltip
-                  content="Ngưỡng max tránh spam điểm"
-                  placement="top"
-                  effect="light"
-                >
-                  <el-form-item prop="discWeight.max_score" class="mb-0">
+                  <el-form-item
+                    prop="attendanceWeight.below_70_percent"
+                    class="mb-0"
+                  >
                     <template #label
                       ><span class="font-semibold text-foreground"
-                        >Điểm trần (Max)</span
+                        >Đi học < 70%</span
                       ></template
                     >
                     <el-input-number
-                      v-model="localForm.discWeight.max_score"
+                      v-model="localForm.attendanceWeight.below_70_percent"
                       :min="0"
-                      :max="100"
+                      :max="50"
                       class="w-full !rounded-xl"
                       controls-position="right"
                       size="large"
                     />
                   </el-form-item>
-                </el-tooltip>
+                </div>
               </div>
             </div>
 
             <div
-              class="group bg-card rounded-[var(--radius)] p-7 shadow-sm border border-border hover:border-primary/30 hover:shadow-md transition-all duration-300 relative overflow-hidden"
+              class="lg:col-span-2 relative p-[2px] rounded-[calc(var(--radius)+4px)] bg-gradient-to-r from-primary/30 via-orange-400/30 to-red-500/30 shadow-lg"
             >
-              <div
-                class="absolute top-0 left-0 w-1 h-full bg-teal-500 opacity-0 group-hover:opacity-100 transition-opacity"
-              ></div>
-              <h2
-                class="text-xl font-bold mb-6 flex items-center gap-3 text-foreground"
-              >
-                <div class="p-2.5 bg-teal-100 rounded-xl text-teal-600">
-                  <span class="text-xl">📅</span>
-                </div>
-                3. Điểm Chuyên cần
-              </h2>
-              <div class="grid grid-cols-2 gap-6">
-                <el-form-item
-                  prop="attendanceWeight.above_70_percent"
-                  class="mb-0"
+              <div class="bg-card rounded-[var(--radius)] p-8 h-full">
+                <h2
+                  class="text-2xl font-bold mb-8 flex items-center gap-3 text-foreground"
                 >
-                  <template #label
-                    ><span class="font-semibold text-foreground"
-                      >Đi học ≥ 70%</span
-                    ></template
+                  <div class="p-3 bg-primary/10 rounded-2xl text-primary">
+                    <span class="text-2xl">🎯</span>
+                  </div>
+                  4. Ngưỡng Phân Loại Lead Tự Động
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div
+                    class="relative p-6 rounded-2xl border-2 border-red-100 bg-gradient-to-b from-red-50/50 to-transparent overflow-hidden group hover:border-red-300 transition-colors"
                   >
-                  <el-input-number
-                    v-model="localForm.attendanceWeight.above_70_percent"
-                    :min="0"
-                    :max="50"
-                    class="w-full !rounded-xl"
-                    controls-position="right"
-                    size="large"
-                  />
-                </el-form-item>
-                <el-form-item
-                  prop="attendanceWeight.below_70_percent"
-                  class="mb-0"
-                >
-                  <template #label
-                    ><span class="font-semibold text-foreground"
-                      >Đi học < 70%</span
-                    ></template
-                  >
-                  <el-input-number
-                    v-model="localForm.attendanceWeight.below_70_percent"
-                    :min="0"
-                    :max="50"
-                    class="w-full !rounded-xl"
-                    controls-position="right"
-                    size="large"
-                  />
-                </el-form-item>
-              </div>
-            </div>
-          </div>
-          <div
-            class="lg:col-span-2 relative p-[2px] rounded-[calc(var(--radius)+4px)] bg-gradient-to-r from-primary/30 via-orange-400/30 to-red-500/30 shadow-lg"
-          >
-            <div class="bg-card rounded-[var(--radius)] p-8 h-full">
-              <h2
-                class="text-2xl font-bold mb-8 flex items-center gap-3 text-foreground"
-              >
-                <div class="p-3 bg-primary/10 rounded-2xl text-primary">
-                  <span class="text-2xl">🎯</span>
-                </div>
-                4. Ngưỡng Phân Loại Lead Tự Động
-              </h2>
+                    <div
+                      class="absolute right-0 top-0 w-24 h-24 bg-red-500/5 rounded-bl-full pointer-events-none"
+                    ></div>
+                    <el-form-item prop="threshold.hot_min" class="mb-0">
+                      <template #label>
+                        <div
+                          class="flex items-center gap-2 font-extrabold text-red-600 text-lg mb-1"
+                        >
+                          <span class="animate-pulse">🔥</span> Ngưỡng tối thiểu
+                          (HOT Lead)
+                        </div>
+                      </template>
+                      <el-input-number
+                        v-model="localForm.threshold.hot_min"
+                        :min="0"
+                        :max="200"
+                        class="w-full shadow-sm"
+                        controls-position="right"
+                        size="large"
+                      />
+                    </el-form-item>
+                    <div
+                      class="mt-4 flex items-center gap-2 text-sm text-red-700 bg-red-100/50 px-4 py-2.5 rounded-lg border border-red-100"
+                    >
+                      <span class="font-bold">Hành động:</span> ≥
+                      {{ localForm.threshold.hot_min }} điểm -> Đẩy thẳng cho
+                      Sale VIP.
+                    </div>
+                  </div>
 
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div
-                  class="relative p-6 rounded-2xl border-2 border-red-100 bg-gradient-to-b from-red-50/50 to-transparent overflow-hidden group hover:border-red-300 transition-colors"
-                >
                   <div
-                    class="absolute right-0 top-0 w-24 h-24 bg-red-500/5 rounded-bl-full pointer-events-none"
-                  ></div>
-                  <el-form-item prop="threshold.hot_min" class="mb-0">
-                    <template #label>
-                      <div
-                        class="flex items-center gap-2 font-extrabold text-red-600 text-lg mb-1"
-                      >
-                        <span class="animate-pulse">🔥</span> Ngưỡng tối thiểu
-                        (HOT Lead)
-                      </div>
-                    </template>
-                    <el-input-number
-                      v-model="localForm.threshold.hot_min"
-                      :min="0"
-                      :max="200"
-                      class="w-full shadow-sm"
-                      controls-position="right"
-                      size="large"
-                    />
-                  </el-form-item>
-                  <div
-                    class="mt-4 flex items-center gap-2 text-sm text-red-700 bg-red-100/50 px-4 py-2.5 rounded-lg border border-red-100"
+                    class="relative p-6 rounded-2xl border-2 border-orange-100 bg-gradient-to-b from-orange-50/50 to-transparent overflow-hidden group hover:border-orange-300 transition-colors"
                   >
-                    <span class="font-bold">Hành động:</span> ≥
-                    {{ localForm.threshold.hot_min }} điểm -> Đẩy thẳng cho Sale
-                    VIP.
+                    <div
+                      class="absolute right-0 top-0 w-24 h-24 bg-orange-500/5 rounded-bl-full pointer-events-none"
+                    ></div>
+                    <el-form-item prop="threshold.warm_min" class="mb-0">
+                      <template #label>
+                        <div
+                          class="flex items-center gap-2 font-extrabold text-orange-500 text-lg mb-1"
+                        >
+                          ☀️ Ngưỡng trung bình (WARM Lead)
+                        </div>
+                      </template>
+                      <el-input-number
+                        v-model="localForm.threshold.warm_min"
+                        :min="0"
+                        :max="200"
+                        class="w-full shadow-sm"
+                        controls-position="right"
+                        size="large"
+                      />
+                    </el-form-item>
+                    <div
+                      class="mt-4 flex items-center gap-2 text-sm text-orange-700 bg-orange-100/50 px-4 py-2.5 rounded-lg border border-orange-100"
+                    >
+                      <span class="font-bold">Hành động:</span> Từ
+                      {{ localForm.threshold.warm_min }} ->
+                      {{ localForm.threshold.hot_min - 1 }} điểm.
+                    </div>
                   </div>
                 </div>
 
-                <div
-                  class="relative p-6 rounded-2xl border-2 border-orange-100 bg-gradient-to-b from-orange-50/50 to-transparent overflow-hidden group hover:border-orange-300 transition-colors"
-                >
+                <div class="mt-6 flex justify-center">
                   <div
-                    class="absolute right-0 top-0 w-24 h-24 bg-orange-500/5 rounded-bl-full pointer-events-none"
-                  ></div>
-                  <el-form-item prop="threshold.warm_min" class="mb-0">
-                    <template #label>
-                      <div
-                        class="flex items-center gap-2 font-extrabold text-orange-500 text-lg mb-1"
-                      >
-                        ☀️ Ngưỡng trung bình (WARM Lead)
-                      </div>
-                    </template>
-                    <el-input-number
-                      v-model="localForm.threshold.warm_min"
-                      :min="0"
-                      :max="200"
-                      class="w-full shadow-sm"
-                      controls-position="right"
-                      size="large"
-                    />
-                  </el-form-item>
-                  <div
-                    class="mt-4 flex items-center gap-2 text-sm text-orange-700 bg-orange-100/50 px-4 py-2.5 rounded-lg border border-orange-100"
+                    class="inline-flex items-center gap-2 px-6 py-2 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-sm font-medium"
                   >
-                    <span class="font-bold">Hành động:</span> Từ
-                    {{ localForm.threshold.warm_min }} ->
-                    {{ localForm.threshold.hot_min - 1 }} điểm.
+                    ❄️ Hệ thống tự động xếp loại
+                    <span class="font-bold text-slate-700">COLD Lead</span> nếu
+                    điểm dưới {{ localForm.threshold.warm_min }}
                   </div>
-                </div>
-              </div>
-
-              <div class="mt-6 flex justify-center">
-                <div
-                  class="inline-flex items-center gap-2 px-6 py-2 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-sm font-medium"
-                >
-                  ❄️ Hệ thống tự động xếp loại
-                  <span class="font-bold text-slate-700">COLD Lead</span> nếu
-                  điểm dưới {{ localForm.threshold.warm_min }}
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </el-form>
+        </el-form>
+      </div>
+
+      <div
+        v-show="activeTab === 'tags'"
+        class="animate-in fade-in slide-in-from-bottom-4 duration-500"
+      >
+        <TagManagementTab />
+      </div>
     </div>
   </div>
 </template>
@@ -349,8 +391,12 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useCrmConfigStore } from "../stores/crm-config.store";
-import { ElMessageBox, ElMessage } from 'element-plus'; 
+import { ElMessageBox, ElMessage } from "element-plus";
 import type { FormInstance, FormRules } from "element-plus";
+import TagManagementTab from "./components/TagManagementTab.vue";
+
+// State quản lý Tab
+const activeTab = ref("scoring");
 
 const store = useCrmConfigStore();
 const ruleFormRef = ref<FormInstance>();
@@ -390,34 +436,30 @@ onMounted(async () => {
 
 const submitForm = async () => {
   if (!ruleFormRef.value) return;
-  
+
   await ruleFormRef.value.validate(async (valid) => {
     if (valid) {
       try {
-        // Bật hộp thoại cảnh báo
         await ElMessageBox.confirm(
-          'Việc thay đổi cấu hình sẽ lập tức áp dụng cho các Lead mới được tạo. Bạn có chắc chắn muốn lưu các thay đổi này không?',
-          '⚠️ Cảnh báo cấu hình',
+          "Việc thay đổi cấu hình sẽ lập tức áp dụng cho các Lead mới được tạo. Bạn có chắc chắn muốn lưu các thay đổi này không?",
+          "⚠️ Cảnh báo cấu hình",
           {
-            confirmButtonText: 'Đồng ý Lưu',
-            cancelButtonText: 'Hủy bỏ',
-            type: 'warning',
-            center: true, // Căn giữa cho đẹp
-          }
+            confirmButtonText: "Đồng ý Lưu",
+            cancelButtonText: "Hủy bỏ",
+            type: "warning",
+            center: true,
+          },
         );
-        
-        // Nếu user bấm "Đồng ý Lưu" thì mới chạy lệnh bên dưới
+
         await store.updateRules(localForm.value);
-        
       } catch (error) {
-        // Nếu user bấm "Hủy bỏ" hoặc tắt popup
         ElMessage({
-          type: 'info',
-          message: 'Đã hủy thao tác lưu',
+          type: "info",
+          message: "Đã hủy thao tác lưu",
         });
       }
     } else {
-      ElMessage.error('Vui lòng kiểm tra lại các trường bị lỗi đỏ!');
+      ElMessage.error("Vui lòng kiểm tra lại các trường bị lỗi đỏ!");
     }
   });
 };

@@ -99,9 +99,7 @@
                 v-model="form.tags"
                 multiple
                 filterable
-                allow-create
-                default-first-option
-                placeholder="VD: Du học, IELTS Pro..."
+                placeholder="Nhấp để chọn nhãn nhu cầu..."
                 class="w-full custom-select"
                 size="large"
               >
@@ -109,14 +107,20 @@
                   v-for="tag in availableTags"
                   :key="tag.code"
                   :label="tag.name"
-                  :value="tag.name"
+                  :value="tag.code"
                 >
-                  <span class="flex items-center gap-2 font-medium">
+                  <span class="flex items-center justify-between w-full">
+                    <span class="flex items-center gap-2 font-medium">
+                      <span
+                        class="w-2.5 h-2.5 rounded-full shadow-sm"
+                        :style="{ backgroundColor: tag.color || '#4f46e5' }"
+                      ></span>
+                      {{ tag.name }}
+                    </span>
                     <span
-                      class="w-2.5 h-2.5 rounded-full shadow-sm"
-                      :style="{ backgroundColor: tag.color || '#4f46e5' }"
-                    ></span>
-                    {{ tag.name }}
+                      class="text-xs text-slate-400 font-mono font-semibold"
+                      >{{ tag.code }}</span
+                    >
                   </span>
                 </el-option>
               </el-select>
@@ -192,8 +196,7 @@ import { ref, reactive, onMounted } from "vue";
 import type { FormInstance, FormRules } from "element-plus";
 import { crmConfigService } from "@/modules/crm/services/crm-config.service";
 import { useCrmLeadStore } from "@/modules/crm/stores/crm-lead.store";
-import { ElMessageBox, ElMessage } from "element-plus";
-
+import { ElMessage } from "element-plus";
 
 const visible = ref(false);
 const formRef = ref<FormInstance>();
@@ -253,17 +256,25 @@ const submitForm = async () => {
   await formRef.value.validate(async (valid) => {
     if (valid) {
       // 🌟 1. IN RA CONSOLE ĐỂ KIỂM TRA TRƯỚC KHI GỬI
-      console.log("📦 Dữ liệu chuẩn bị gửi xuống Backend:", JSON.parse(JSON.stringify(form)));
+      console.log(
+        "📦 Dữ liệu chuẩn bị gửi xuống Backend:",
+        JSON.parse(JSON.stringify(form)),
+      );
 
       try {
         await leadStore.quickCapture(form);
-        setTimeout(() => { visible.value = false; }, 500);
+        setTimeout(() => {
+          visible.value = false;
+        }, 500);
       } catch (error: any) {
         // 🌟 2. BẮT CHI TIẾT LỖI TỪ BACKEND TRẢ VỀ
         console.error("❌ Chi tiết lỗi Backend từ chối:", error.response?.data);
-        
+
         // Hiển thị thẳng cái lỗi của Backend ra màn hình cho dễ sửa
-        const errorMsg = error.response?.data?.message || JSON.stringify(error.response?.data) || "Lỗi 400: Sai định dạng dữ liệu";
+        const errorMsg =
+          error.response?.data?.message ||
+          JSON.stringify(error.response?.data) ||
+          "Lỗi 400: Sai định dạng dữ liệu";
         ElMessage.error(errorMsg);
       }
     }

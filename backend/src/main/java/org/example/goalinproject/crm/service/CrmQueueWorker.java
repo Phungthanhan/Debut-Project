@@ -1,4 +1,3 @@
-// src/main/java/org/example/goalinproject/crm/service/CrmQueueWorker.java
 package org.example.goalinproject.crm.service;
 
 import jakarta.annotation.PostConstruct;
@@ -74,8 +73,6 @@ public class CrmQueueWorker {
         lead.setCurrentStage(LeadStage.valueOf(safeStage));
         lead.setUpdatedBy(cmd.userId());
 
-        // 🔥 ĐÃ XÓA DÒNG setVersion() Ở ĐÂY. Để cho Hibernate tự động tăng version!
-
         // Lưu xuống DB (Lúc này Hibernate sẽ update thành công)
         CrmLead savedLead = leadRepository.save(lead);
         System.out.println("✅ [Worker] Đã lưu thẻ #" + savedLead.getId() + " vào PostgreSQL thành công.");
@@ -88,7 +85,7 @@ public class CrmQueueWorker {
                 "type", "CARD_MOVED",
                 "cardId", savedLead.getId(),
                 "newStage", savedLead.getCurrentStage().name(),
-                "version", savedLead.getVersion() // Trả version mới nhất cho FE nếu cần
+                "version", savedLead.getVersion()
         ));
         System.out.println("📡 [Worker] Đã phát sóng WebSocket cho các máy khác!");
     }
