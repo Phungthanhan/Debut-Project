@@ -20,49 +20,49 @@ const MasterRecoveryView = () =>
 // 2. Định nghĩa mảng Routes
 const superAdminRoutes: RouteRecordRaw[] = [
   {
-    path: '/dashboard', 
+    path: 'dashboard', // 🌟 Đã xóa dấu "/"
     name: 'AdminDashboard',
-    component: () => import("@/modules/dashboard/pages/StaffDashboard.vue"), // Hoặc view dashboard của bạn
+    component: () => import("@/modules/dashboard/pages/StaffDashboard.vue"), 
     meta: { title: 'Dashboard Quản trị' }
   },
   {
-    path: '/admins', // Đổi từ 'users' thành 'admins' cho khớp Sidebar 
+    path: 'admins', // 🌟 Đã xóa dấu "/"
     name: 'AdminUsers',
     component: AdminUserView,
     meta: { title: 'Quản lý người dùng' }
   },
   {
-    path: "/roles", // -> /super-admin/roles
+    path: "roles", // 🌟 Đã xóa dấu "/" -> Sẽ tự nối thành /super-admin/roles
     name: "AdminRoles",
     component: RolePermissionView,
     meta: { title: "Phân quyền & Vai trò" },
   },
   {
-    path: "/audit-logs", // -> /super-admin/audit-logs
+    path: "audit-logs", // 🌟 Đã xóa dấu "/"
     name: "AdminAuditLogs",
     component: AuditLogView,
     meta: { title: "Nhật ký hệ thống" },
   },
   {
-    path: '/system-config', // ĐỔI TỪ 'settings' THÀNH 'system-config' 
+    path: 'system-config', // 🌟 Đã xóa dấu "/"
     name: 'AdminSettings',
     component: SystemConfigView,
     meta: { title: 'Cấu hình hệ thống' }
   },
   {
-    path: "/referrals", // -> /super-admin/referrals
+    path: "referrals", // 🌟 Đã xóa dấu "/"
     name: "AdminReferrals",
     component: ReferralView,
     meta: { title: "Quản lý giới thiệu" },
   },
   {
-    path: "/emergency-vault-recovery-access",
+    // Đưa ra thành đường dẫn Absolute vì trang này không cần đăng nhập 
+    // (Nên tách nó ra khỏi layout Super Admin ở file gốc, xem hướng dẫn bên dưới)
+    path: "/emergency-vault-recovery-access", 
     name: "MasterRecovery",
     component: MasterRecoveryView,
     meta: {
       title: "Hệ thống Phục hồi Khẩn cấp",
-      // Quan trọng: Cho phép truy cập mà không cần login
-      // vì Recovery Key dùng khi mất account Admin
       requiresAuth: false,
     },
   },
