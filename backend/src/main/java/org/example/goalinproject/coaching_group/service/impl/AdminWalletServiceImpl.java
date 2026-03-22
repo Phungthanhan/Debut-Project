@@ -1,22 +1,35 @@
 package org.example.goalinproject.coaching_group.service.impl;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.example.goalinproject.coaching_group.dto.response.AdminUserWalletViewResponse;
 import org.example.goalinproject.coaching_group.dto.response.AdminWithdrawalResponse;
+import org.example.goalinproject.coaching_group.dto.response.WalletTransactionResponse;
 import org.example.goalinproject.coaching_group.enums.WalletTransactionType;
 import org.example.goalinproject.coaching_group.enums.WithdrawalStatus;
 import org.example.goalinproject.coaching_group.service.AdminWalletService;
-import org.example.goalinproject.entity.UserWallet;
-import org.example.goalinproject.entity.WithdrawalRequest;
-import org.example.goalinproject.repository.UserWalletRepository;
-import org.example.goalinproject.repository.WithdrawalRequestRepository;
+import org.example.goalinproject.entity.*;
+import org.example.goalinproject.repository.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.example.goalinproject.coaching_group.dto.request.ApproveWithdrawalRequest;
 import org.springframework.transaction.annotation.Transactional;
 import org.example.goalinproject.coaching_group.dto.request.RejectWithdrawalRequest;
-import org.example.goalinproject.entity.WalletTransaction;
-import org.example.goalinproject.repository.WalletTransactionRepository;
+import org.apache.poi.ss.usermodel.*;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -28,46 +41,72 @@ public class AdminWalletServiceImpl implements AdminWalletService {
     private final WithdrawalRequestRepository withdrawalRequestRepository;
     private final UserWalletRepository userWalletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
+    private final AdminWalletLogRepository adminWalletLogRepository;
+    private final HttpServletRequest httpServletRequest;
+    private final UserRepository userRepository;
 
     @Override
     public List<AdminWithdrawalResponse> getWithdrawalRequests(String status) {
-        log.info("Admin is fetching withdrawal requests. Filter status: {}", status);
-
-        List<WithdrawalRequest> requests;
-
-        // FIX LỖI ÉP KIỂU ENUM: Parse String sang Enum trước khi query
-        if (status != null && !status.isBlank()) {
-            try {
-                WithdrawalStatus enumStatus = WithdrawalStatus.valueOf(status.toUpperCase());
-                requests = withdrawalRequestRepository.findByStatusOrderByCreatedAtDesc(enumStatus);
-            } catch (IllegalArgumentException e) {
-                // Nếu FE truyền nhảm status=XYZ thì ném lỗi
-                throw new RuntimeException("Trạng thái lọc không hợp lệ: " + status);
-            }
-        } else {
-            requests = withdrawalRequestRepository.findAllByOrderByCreatedAtDesc();
-        }
+        List<WithdrawalRequest> requests = (status != null && !status.isEmpty())
+                ? withdrawalRequestRepository.findByStatus(WithdrawalStatus.valueOf(status))
+                : withdrawalRequestRepository.findAll();
 
         return requests.stream().map(req -> {
-            Long userId = userWalletRepository.findById(req.getWalletId())
-                    .map(UserWallet::getUserId)
-                    .orElse(null);
+            // Lấy thông tin User
+            UserWallet wallet = userWalletRepository.findById(req.getWalletId()).orElseThrow();
+            User user = userRepository.findById(wallet.getUserId()).orElseThrow();
+
+            // 🔥 CHẠY RADAR KIỂM TRA RỦI RO
+            List<String> flags = checkFraud(req, wallet.getId());
 
             return AdminWithdrawalResponse.builder()
                     .withdrawId(req.getId())
-                    .userId(userId)
+                    .userId(user.getId())
+                    .fullName(user.getFullName())
                     .amount(req.getAmount())
-                    .status(req.getStatus().name()) // Trả về String cho FE
                     .bankName(req.getBankCode())
                     .accountNumber(req.getAccountNumber())
+                    .accountName(req.getAccountName())
+                    .status(req.getStatus().toString())
                     .createdAt(req.getCreatedAt())
+                    .adminNote(req.getTransactionCode())
+                    .fraudFlags(flags) // Gắn cờ vào đây
                     .build();
         }).collect(Collectors.toList());
     }
 
+    // 🔥 LOGIC RADAR BẮT GIAN LẬN
+    private List<String> checkFraud(WithdrawalRequest req, Long walletId) {
+        List<String> flags = new ArrayList<>();
+
+        // RULE 1: Rút quá nhanh (< 5 phút từ lần nạp cuối)
+        walletTransactionRepository.findFirstByWalletIdAndTransactionTypeOrderByCreatedAtDesc(walletId, WalletTransactionType.DEPOSIT)
+                .ifPresent(tx -> {
+                    long minutes = Duration.between(tx.getCreatedAt(), req.getCreatedAt()).toMinutes();
+                    if (minutes <= 5 && minutes >= 0) {
+                        flags.add("⚡ RÚT SIÊU TỐC: Vừa nạp tiền " + minutes + " phút trước.");
+                    }
+                });
+
+        // RULE 2: Số dư ảo (Tổng tiền đòi rút > Tổng lịch sử Nạp + Hoàn)
+        BigDecimal historicalInflow = walletTransactionRepository.sumHistoricalInflow(walletId,
+                Arrays.asList(WalletTransactionType.DEPOSIT, WalletTransactionType.REFUND));
+        if (req.getAmount().compareTo(historicalInflow) > 0) {
+            flags.add("⚠️ SỐ DƯ BẤT THƯỜNG: Đòi rút " + req.getAmount() + "đ nhưng lịch sử Nạp/Hoàn chỉ có " + historicalInflow + "đ.");
+        }
+
+        // RULE 3: Trùng STK (Phát hiện Clone)
+        int duplicateCount = withdrawalRequestRepository.countDistinctWalletsByAccountNumber(req.getAccountNumber());
+        if (duplicateCount > 1) {
+            flags.add("👯 CLONE TÀI KHOẢN: STK này đang được liên kết với " + duplicateCount + " tài khoản học viên khác nhau.");
+        }
+
+        return flags;
+    }
+
     @Override
     @Transactional
-    public Boolean approveWithdrawal(Long withdrawId, ApproveWithdrawalRequest request) {
+    public Boolean approveWithdrawal(Long withdrawId, ApproveWithdrawalRequest request, User currentAdmin) {
         log.info("Admin is approving withdrawal request ID: {}", withdrawId);
 
         WithdrawalRequest withdrawal = withdrawalRequestRepository.findById(withdrawId)
@@ -79,18 +118,22 @@ public class AdminWalletServiceImpl implements AdminWalletService {
         }
 
         withdrawal.setStatus(WithdrawalStatus.APPROVED);
+        withdrawal.setTransactionCode(request.getTxCode()); // request.getTxCode() là từ DTO ApproveWithdrawalRequest
         withdrawal.setTxRef(request.getTxCode());
         withdrawal.setAdminNote(request.getNote());
 
         withdrawalRequestRepository.save(withdrawal);
+
         log.info("Successfully approved withdrawal ID: {}", withdrawId);
+        saveLog(currentAdmin, withdrawal, "APPROVE",
+                "Đã duyệt chuyển khoản. Mã GD ngân hàng: " + request.getTxCode());
 
         return true;
     }
 
     @Override
     @Transactional
-    public Boolean rejectWithdrawal(Long withdrawId, RejectWithdrawalRequest request) {
+    public Boolean rejectWithdrawal(Long withdrawId, RejectWithdrawalRequest request, User currentAdmin) {
         log.info("Admin is REJECTING withdrawal request ID: {}", withdrawId);
 
         WithdrawalRequest withdrawal = withdrawalRequestRepository.findById(withdrawId)
@@ -120,7 +163,110 @@ public class AdminWalletServiceImpl implements AdminWalletService {
         walletTransactionRepository.save(tx);
 
         log.info("Successfully rejected withdrawal ID: {} and refunded {} to wallet.", withdrawId, withdrawal.getAmount());
+        saveLog(currentAdmin, withdrawal, "REJECT",
+                "Từ chối rút tiền. Lý do: " + request.getReason());
 
         return true;
+    }
+
+    @Override
+    public AdminUserWalletViewResponse getUserWalletView(Long userId) {
+        // 1. Lấy ví của user
+        UserWallet wallet = userWalletRepository.findByUserId(userId)
+                .orElseThrow(() -> new RuntimeException("Người dùng chưa có ví"));
+
+        // 2. Lấy lịch sử giao dịch
+        List<WalletTransaction> transactions = walletTransactionRepository.findByWalletIdOrderByCreatedAtDesc(wallet.getId());
+
+        // 3. Map sang DTO
+        List<WalletTransactionResponse> txList = transactions.stream().map(tx -> WalletTransactionResponse.builder()
+                .id(tx.getId())
+                .type(tx.getTransactionType().toString())
+                .amount(tx.getAmount())
+                .date(tx.getCreatedAt())
+                .note(tx.getNote())
+                .build()
+        ).collect(Collectors.toList());
+
+        return AdminUserWalletViewResponse.builder()
+                .currentBalance(wallet.getAvailableCredit())
+                .transactions(txList)
+                .build();
+    }
+
+    @Override
+    public ByteArrayInputStream exportWithdrawalsToExcel(LocalDateTime start, LocalDateTime end) {
+        List<WithdrawalRequest> requests = withdrawalRequestRepository.findByDateRange(start, end);
+
+        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("Withdrawals Report");
+
+            // 1. Tạo Header
+            Row headerRow = sheet.createRow(0);
+            String[] columns = {"ID", "Người rút", "Số tiền", "Ngân hàng", "STK", "Chủ TK", "Trạng thái", "Ngày tạo", "Mã giao dịch"};
+            for (int i = 0; i < columns.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(columns[i]);
+                // (Tùy chọn) Bác có thể thêm style in đậm cho header ở đây
+            }
+
+            // 2. Đổ dữ liệu
+            int rowIdx = 1;
+            for (WithdrawalRequest req : requests) {
+                Row row = sheet.createRow(rowIdx++);
+                row.createCell(0).setCellValue(req.getId());
+                row.createCell(1).setCellValue(req.getAccountName()); // Hoặc tên user từ bảng User
+                row.createCell(2).setCellValue(req.getAmount().doubleValue());
+                row.createCell(3).setCellValue(req.getBankCode());
+                row.createCell(4).setCellValue(req.getAccountNumber());
+                row.createCell(5).setCellValue(req.getAccountName());
+                row.createCell(6).setCellValue(req.getStatus().toString());
+                row.createCell(7).setCellValue(req.getCreatedAt().toString());
+                row.createCell(8).setCellValue(req.getTransactionCode() != null ? req.getTransactionCode() : "");
+            }
+
+            workbook.write(out);
+            return new ByteArrayInputStream(out.toByteArray());
+        } catch (IOException e) {
+            throw new RuntimeException("Lỗi khi xuất file Excel: " + e.getMessage());
+        }
+    }
+
+    // Sửa lại Helper Method ghi log
+    private void saveLog(User admin, WithdrawalRequest withdrawReq, String action, String note) {
+        String ip = httpServletRequest.getHeader("X-Forwarded-For");
+        if (ip == null || ip.isEmpty()) ip = httpServletRequest.getRemoteAddr();
+
+        // Lấy tên học viên (Giả sử bác có hàm này, hoặc lấy từ bảng User)
+        String studentName = withdrawReq.getAccountName(); // Hoặc query từ User Repo
+
+        AdminWalletLog logEntry = AdminWalletLog.builder()
+                .adminId(admin.getId())
+                .adminName(admin.getFullName())
+                .action(action)
+                .withdrawalRequestId(withdrawReq.getId())
+                .amount(withdrawReq.getAmount())
+                .targetUserName(studentName) // 🔥 Ghi vào log
+                .targetBankInfo(withdrawReq.getBankCode() + " - " + withdrawReq.getAccountNumber()) // 🔥 Ghi vào log
+                .note(note)
+                .ipAddress(ip)
+                .createdAt(LocalDateTime.now())
+                .build();
+
+        adminWalletLogRepository.save(logEntry);
+    }
+
+    @Override
+    public List<AdminWalletLog> getAllWalletLogs() {
+        return adminWalletLogRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    @Override
+    public Page<AdminWalletLog> getWalletLogs(String keyword, String action, Pageable pageable) {
+        // Fix lỗi param rỗng từ FE gửi lên
+        String safeAction = (action != null && !action.trim().isEmpty()) ? action : null;
+        String safeKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword : null;
+
+        return adminWalletLogRepository.searchLogs(safeKeyword, safeAction, pageable);
     }
 }

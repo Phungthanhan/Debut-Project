@@ -48,11 +48,15 @@ export interface PoolHeatmapResponse {
 export interface AdminWithdrawalResponse {
   withdraw_id: number;
   user_id: number;
+  full_name: string; // Thêm fullName
   amount: number;
   bank_name: string;
   account_number: string;
+  account_name: string; // Thêm accountName
   status: string;
   created_at: string;
+  admin_note: string; // Thêm adminNote
+  fraud_flags?: string[]; // Sửa tên biến này
 }
 
 // THÊM MỚI: Interface cho Survey
@@ -228,5 +232,22 @@ class AdminService {
   toggleRefundRuleStatus(id: number) {
     return request.patch<any, ApiResponse<boolean>>(`/admin/refund-rules/${id}/toggle-status`);
   }
+
+  fetchUserWalletHistory(userId : number) {
+    return request.get<any, ApiResponse<any[]>>(`/admin/wallet/users/${userId}/history`);
+  }
+
+  // 🔥 BỔ SUNG: API Xuất file Excel đối soát
+  exportWithdrawals(start: string, end: string) {
+    return request.get('/admin/wallet/withdrawals/export', {
+      params: { start, end },
+      responseType: 'blob', // Bắt buộc phải có để xử lý file nhị phân
+    });
+  }
+
+  // Trong class AdminService
+getAdminWalletLogs(params: { page: number, size: number, keyword?: string, action?: string }) {
+  return request.get<any, ApiResponse<any>>('/admin/wallet/logs', { params });
+}
 }
 export default new AdminService();

@@ -44,6 +44,9 @@ public class WithdrawalRequest {
     @Column(name = "tx_ref")
     private String txRef;
 
+    @Column(name = "transaction_code", length = 100)
+    private String transactionCode;
+
     @Column(name = "admin_note", length = 500)
     private String adminNote;
 

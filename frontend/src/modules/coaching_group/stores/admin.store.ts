@@ -36,7 +36,6 @@ export const useAdminStore = defineStore('adminStore', () => {
   const availableStudentsPool = ref<any[]>([]);
   const coachingOperators = ref<any[]>([]);
   const classLogs = ref<any[]>([]);
-  const loadingLogs = ref(false);
   const statistics = ref({
     inProgressCount: 0,
     draftCount: 0,
@@ -44,6 +43,9 @@ export const useAdminStore = defineStore('adminStore', () => {
   });
   const refundRules = ref<any[]>([]);
   const loadingRules = ref(false);
+  const adminWalletLogs = ref<any[]>([]);
+  const logTotal = ref(0); // Tổng số bản ghi để phân trang
+  const loadingLogs = ref(false);
   // ==========================================
   // 2. ACTIONS: BỂ CHỜ & LỚP HỌC (HEATMAP & CLASSES)
   // ==========================================
@@ -450,6 +452,71 @@ export const useAdminStore = defineStore('adminStore', () => {
     return false;
   };
 
+  const fetchUserWalletHistory = async (userId : number) =>{
+    try {
+        // Gọi đến API Admin Wallet mới tạo
+        const res = await AdminService.fetchUserWalletHistory(userId);
+        if (res.code === 1000) {
+          return res.result; // Trả về { currentBalance, transactions }
+        }
+      } catch (error) {
+        console.error("Lỗi soi ví:", error);
+        return null;
+      }
+  };
+
+  const exportWithdrawalExcel = async (start: string, end: string) => {
+    try {
+      const response: any = await AdminService.exportWithdrawals(start, end);
+      
+      // 1. Tạo một Blob từ dữ liệu trả về
+      const blob = new Blob([response], { 
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+      });
+
+      // 2. Tạo đường dẫn URL ảo cho Blob
+      const url = window.URL.createObjectURL(blob);
+      
+      // 3. Tạo thẻ <a> ẩn để kích hoạt download
+      const link = document.createElement('a');
+      link.href = url;
+      
+      // Đặt tên file kèm ngày tháng cho chuyên nghiệp
+      const fileName = `DoiSoat_RutTien_${new Date().toISOString().slice(0,10)}.xlsx`;
+      link.setAttribute('download', fileName);
+      
+      // 4. Kích hoạt click và dọn dẹp
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      ElMessage.success('Tải file đối soát thành công!');
+      return true;
+    } catch (e) {
+      console.error("Lỗi xuất Excel:", e);
+      ElMessage.error('Không thể xuất file Excel lúc này.');
+      return false;
+    }
+  };
+
+  // Action mới
+  const fetchAdminWalletLogs = async (params: any) => {
+    loadingLogs.value = true;
+    try {
+      const res = await AdminService.getAdminWalletLogs(params);
+      if (res.code === 1000) {
+        // Spring Boot Page trả về dữ liệu trong 'content'
+        adminWalletLogs.value = res.result.content || [];
+        logTotal.value = res.result.totalElements || 0;
+      }
+    } catch (e) {
+      console.error("Lỗi tải Audit Logs", e);
+    } finally {
+      loadingLogs.value = false;
+    }
+  };
+
   return {
     // Heatmap & Class
     heatmapData, loadingHeatmap, fetchHeatmap, openNewClass, approveDraftClass,
@@ -464,10 +531,10 @@ export const useAdminStore = defineStore('adminStore', () => {
     coachingOperators, classLogs, loadingLogs, searchOperators, fetchClassLogs,
     updateBlueprint, toggleBlueprintStatus, updatePathway, togglePathwayStatus,
     refundRules, loadingRules, fetchRefundRules, updateRefundRule, toggleRefundRuleStatus,
-    availableStudentsPool, fetchAvailableStudentsForClass, addStudentToClass, statistics, fetchClassStatistics,
+    availableStudentsPool, fetchAvailableStudentsForClass, addStudentToClass, statistics, fetchClassStatistics,fetchUserWalletHistory,
     // Finance
-
-    withdrawals, loadingFinance, fetchWithdrawals, handleWithdrawal
+    exportWithdrawalExcel, logTotal,
+    withdrawals, loadingFinance, fetchWithdrawals, handleWithdrawal,adminWalletLogs, fetchAdminWalletLogs,
 
   };
 
