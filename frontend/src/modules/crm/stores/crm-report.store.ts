@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { crmReportService } from '../services/crm-report.service';
 import { useAppStore } from '@/stores/app.store';
+import type { TeamDailySummaryResponse, DailyPerformanceResponse } from '../models/crm-report.model';
 
 export const useCrmReportStore = defineStore('crmReport', () => {
   const appStore = useAppStore();
@@ -11,10 +12,15 @@ export const useCrmReportStore = defineStore('crmReport', () => {
   const saleStats = ref<any[]>([]);
   const tagStats = ref<any[]>([]);
 
+  // 🔥 THÊM MỚI: State cho Báo cáo Ngày
+  const teamSummary = ref<TeamDailySummaryResponse[]>([]);
+  const staffDetail = ref<DailyPerformanceResponse | null>(null);
+  const loadingTeam = ref(false);
+  const loadingDetail = ref(false);
+
   const fetchAllReports = async () => {
     isLoading.value = true;
     try {
-      // Gọi 3 API cùng lúc để tăng tốc độ load trang (Chạy song song)
       const [instructors, sales, tags] = await Promise.all([
         crmReportService.getInstructorConversion(),
         crmReportService.getSalePerformance(),
@@ -32,11 +38,47 @@ export const useCrmReportStore = defineStore('crmReport', () => {
     }
   };
 
+  // 🔥 THÊM MỚI: Action tải báo cáo Đội
+  const fetchTeamSummary = async (date: string) => {
+    loadingTeam.value = true;
+    try {
+      teamSummary.value = await crmReportService.getTeamDailySummary(date) || [];
+    } catch (error: any) {
+      console.error(error);
+      appStore.notifyError('Lỗi khi tải báo cáo đội Sale');
+      teamSummary.value = [];
+    } finally {
+      loadingTeam.value = false;
+    }
+  };
+
+  // 🔥 THÊM MỚI: Action tải chi tiết Nhân viên
+  const fetchStaffDetail = async (userId: number, date: string) => {
+    loadingDetail.value = true;
+    try {
+      staffDetail.value = await crmReportService.getStaffDailyPerformance(userId, date) || null;
+    } catch (error: any) {
+      console.error(error);
+      appStore.notifyError('Lỗi khi tải chi tiết nhân viên');
+      staffDetail.value = null;
+    } finally {
+      loadingDetail.value = false;
+    }
+  };
+
   return {
     isLoading,
     instructorStats,
     saleStats,
     tagStats,
-    fetchAllReports
+    // Trả ra các state mới
+    teamSummary,
+    staffDetail,
+    loadingTeam,
+    loadingDetail,
+    // Trả ra các action
+    fetchAllReports,
+    fetchTeamSummary,
+    fetchStaffDetail
   };
 });

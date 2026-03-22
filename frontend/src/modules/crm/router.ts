@@ -44,7 +44,8 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
       title: 'Báo cáo Hiệu suất',
       requiresAuth: true
     }
-  }
+  },
+  
 ];
 
 // 2. Tuyến đường cho Sale/Staff (Gắn vào InternalLayout - /portal)
@@ -58,6 +59,16 @@ export const crmPortalRoutes: RouteRecordRaw[] = [
       requiresAuth: true,
       // Theo BRD: Chỉ Sale (OFFICE_STAFF) và Quản lý mới được thấy bảng Kanban
       roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF'] 
+    }
+  },
+  {
+    path: '/team-daily-report',
+    name: 'TeamDailyDashboard',
+    component: () => import('@/modules/crm/pages/TeamDailyDashboard.vue'),
+    meta: { 
+      title: 'Báo cáo Ngày của Đội',
+      requiresAuth: true,
+      roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF'] // Chỉ sếp mới được xem
     }
   }
 ];

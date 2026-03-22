@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
 import java.util.List;
 
 @Repository
@@ -60,4 +62,15 @@ public interface CrmLeadRepository extends JpaRepository<CrmLead, Long> {
     // Spring Data JPA tự động hiểu: Tìm các Lead có currentStage = ? VÀ createdAt < ?
     List<CrmLead> findByCurrentStageAndCreatedAtBefore(LeadStage stage, java.time.LocalDateTime time);
     CrmLead findFirstByStudentId(Long studentId);
+    @Query("SELECT COUNT(l) FROM CrmLead l WHERE l.assignedTo = :userId AND l.createdAt >= :startOfDay AND l.createdAt < :endOfDay")
+    long countNewLeadsAssigned(Long userId, LocalDateTime startOfDay, LocalDateTime endOfDay);
+
+    @Query("SELECT COUNT(l) FROM CrmLead l WHERE l.assignedTo = :userId AND l.currentStage = :stage AND l.updatedAt >= :startOfDay AND l.updatedAt < :endOfDay")
+    long countLeadsByStageAndDate(Long userId, LeadStage stage, LocalDateTime startOfDay, LocalDateTime endOfDay);
+    @Query("SELECT COUNT(l) FROM CrmLead l WHERE l.assignedTo = :userId AND l.currentStage NOT IN :excludedStages AND l.slaDeadline < :now")
+    long countSlaViolatedLeads(Long userId, List<LeadStage> excludedStages, LocalDateTime now);
+
+    // 4. Lấy danh sách Lead WON trong ngày - Đã sửa thành truyền Enum
+    @Query("SELECT l FROM CrmLead l WHERE l.assignedTo = :userId AND l.currentStage = :stage AND l.updatedAt >= :startOfDay AND l.updatedAt < :endOfDay ORDER BY l.updatedAt DESC")
+    List<CrmLead> findWonLeadsToday(Long userId, LeadStage stage, LocalDateTime startOfDay, LocalDateTime endOfDay);
 }
