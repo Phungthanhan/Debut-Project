@@ -183,9 +183,7 @@ public class CrmReportServiceImpl implements CrmReportService {
         java.time.LocalDateTime endOfDay = startOfDay.plusDays(1);
         java.time.LocalDateTime now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
 
-        // 1. Lấy danh sách toàn bộ nhân viên Sale
-        // LƯU Ý: Khang có thể sửa hàm findAll() này thành hàm tìm User theo Role (VD: role = 'OFFICE_STAFF') cho chuẩn với logic team bạn nhé.
-        List<User> salesTeam = userRepository.findAll();
+        List<User> salesTeam = userRepository.findByRoles_Name("SALE");
 
         List<TeamDailySummaryResponse> result = new ArrayList<>();
 
