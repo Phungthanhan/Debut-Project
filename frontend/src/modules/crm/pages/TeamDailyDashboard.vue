@@ -1,12 +1,31 @@
 <template>
-  <div class="p-8 bg-[#F8FAFC] min-h-[calc(100vh-80px)]">
-    <div class="flex justify-between items-end mb-8">
+  <div class="space-y-8" v-loading="isLoading">
+    <div
+      class="flex flex-col md:flex-row md:items-center justify-between gap-6"
+    >
       <div>
-        <h1 class="text-[28px] font-bold text-gray-900 tracking-tight">Báo Cáo Năng Suất Đội Sale</h1>
-        <p class="text-sm text-gray-500 font-medium mt-1">Tổng quan hiệu suất và phát hiện điểm mù trong 5 phút.</p>
+        <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">
+          <span v-if="!userId" class="text-indigo-600"
+            >Báo cáo Ngày của Đội</span
+          >
+          <span v-else class="text-indigo-600"
+            >Báo cáo Cá nhân: {{ currentStaff?.fullName || "---" }}</span
+          >
+        </h1>
+        <p class="text-slate-500 mt-2 text-[15px] leading-relaxed">
+          <span v-if="!userId">
+            Tổng hợp KPI hiệu suất của toàn đội Sale trong ngày hôm nay. Dữ liệu
+            được cập nhật theo thời gian thực.
+          </span>
+          <span v-else>
+            KPI hiệu suất cá nhân của nhân viên:
+            <b>{{ currentStaff?.fullName }}</b
+            >.
+          </span>
+        </p>
       </div>
-      
-      <div class="flex items-center gap-3">
+
+      <div class="flex items-center gap-4 shrink-0">
         <el-date-picker
           v-model="selectedDate"
           type="date"
@@ -14,115 +33,264 @@
           format="DD/MM/YYYY"
           value-format="YYYY-MM-DD"
           :clearable="false"
-          @change="loadData"
-          class="custom-datepicker"
+          class="!w-[160px] custom-datepicker"
         />
-        <el-button type="primary" class="bg-blue-600" @click="loadData">
-          <el-icon class="mr-2"><Refresh /></el-icon> Làm mới
-        </el-button>
+
+        <div
+          v-if="!userId"
+          class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-purple-500/5 border border-indigo-500/10 flex items-center justify-center shadow-inner relative overflow-hidden group"
+        >
+          <span class="text-3xl drop-shadow-md">📊</span>
+        </div>
       </div>
     </div>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-      <el-table 
-        :data="sortedTeamData" 
-        style="width: 100%" 
-        v-loading="loadingTeam" 
-        header-cell-class-name="bg-gray-50/50 text-gray-500 font-bold text-xs uppercase tracking-wider"
-        @row-click="openStaffDetail"
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
+      <div
+        class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center justify-center gap-2 hover:border-indigo-100 hover:shadow-indigo-500/5 transition-all"
       >
-        <el-table-column label="Nhân viên Sale" min-width="250">
-          <template #default="{ row }">
-            <div class="flex items-center gap-3 cursor-pointer group">
-              <el-avatar :size="40" class="bg-blue-100 text-blue-600 font-bold">{{ row.staffName.charAt(0) }}</el-avatar>
-              <div>
-                <div class="font-bold text-gray-900 group-hover:text-blue-600">{{ row.staffName }}</div>
-                <div class="text-xs text-gray-400">ID: #{{ row.staffId }}</div>
-              </div>
-            </div>
-          </template>
-        </el-table-column>
+        <div
+          class="w-12 h-12 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 text-2xl shadow-inner"
+        >
+          🆕
+        </div>
+        <p class="text-4xl font-black text-slate-800">
+          {{ dashboardData.newLeads || 0 }}
+        </p>
+        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">
+          LEAD MỚI
+        </p>
+      </div>
 
-        <el-table-column label="Lead Mới" align="center" width="120">
-          <template #default="{ row }">
-            <span class="font-semibold text-gray-700">{{ row.overview.newLeadsAssigned }}</span>
-          </template>
-        </el-table-column>
+      <div
+        class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center justify-center gap-2 hover:border-indigo-100 hover:shadow-indigo-500/5 transition-all"
+      >
+        <div
+          class="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center text-amber-600 text-2xl shadow-inner"
+        >
+          📞
+        </div>
+        <p class="text-4xl font-black text-slate-800">
+          {{ dashboardData.contacted || 0 }}
+        </p>
+        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">
+          ĐANG LIÊN HỆ
+        </p>
+      </div>
 
-        <el-table-column label="Tương Tác" align="center" width="120">
-          <template #default="{ row }">
-            <span class="font-bold text-gray-800">{{ row.overview.totalActivities }}</span>
-          </template>
-        </el-table-column>
+      <div
+        class="bg-white p-6 rounded-2xl shadow-sm border border-emerald-100 flex flex-col items-center justify-center gap-2 hover:border-emerald-200 hover:shadow-emerald-500/5 transition-all"
+      >
+        <div
+          class="w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 text-2xl shadow-inner"
+        >
+          🏆
+        </div>
+        <p class="text-4xl font-black text-emerald-600">
+          {{ dashboardData.won || 0 }}
+        </p>
+        <p
+          class="text-xs font-bold text-emerald-600/80 uppercase tracking-wider"
+        >
+          THÀNH CÔNG
+        </p>
+      </div>
 
-        <el-table-column label="Chốt (WON)" align="center" width="150">
-          <template #default="{ row }">
-            <span class="px-3 py-1 rounded-full bg-green-50 text-green-600 font-bold border border-green-100">
-              {{ row.overview.leadsWon }} Đơn
-            </span>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="Quá Hạn SLA" align="center" width="150">
-          <template #default="{ row }">
-            <span v-if="row.overview.slaViolated > 0" class="px-3 py-1 rounded-full bg-red-50 text-red-600 font-bold border border-red-100 animate-pulse">
-              <el-icon class="mr-1"><Warning /></el-icon> {{ row.overview.slaViolated }}
-            </span>
-            <span v-else class="text-gray-300 font-medium">0</span>
-          </template>
-        </el-table-column>
-      </el-table>
+      <div
+        class="bg-gradient-to-br from-indigo-500 to-purple-600 p-6 rounded-2xl shadow-lg text-white flex justify-between items-center relative overflow-hidden group"
+      >
+        <div
+          class="absolute -right-4 -top-4 w-20 h-20 bg-white/10 rounded-full scale-100 group-hover:scale-110 transition-transform duration-500"
+        ></div>
+        <div>
+          <p
+            class="text-indigo-100 text-xs font-bold uppercase tracking-wider mb-2"
+          >
+            Tỉ lệ chốt (%)
+          </p>
+          <div class="text-4xl font-black">
+            {{ dashboardData.winRate || 0 }}%
+          </div>
+        </div>
+        <div
+          class="w-16 h-16 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-3xl shadow-lg relative z-10"
+        >
+          📈
+        </div>
+      </div>
     </div>
 
-   <StaffDailyDetailDrawer 
-      v-model:visible="drawerVisible" 
-      :staffId="selectedStaffId" 
-      :staffName="selectedStaffName"
-      :date="selectedDate || ''" 
-    />
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div class="bg-white p-7 rounded-2xl shadow-sm border border-slate-100">
+        <h3
+          class="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2"
+        >
+          <span class="w-2 h-6 bg-indigo-500 rounded-full"></span>
+          Xu hướng chốt đơn (7 ngày gần nhất)
+        </h3>
+        <div
+          class="h-[250px] bg-slate-50 rounded-xl flex items-center justify-center border-2 border-dashed border-slate-200 text-slate-400"
+        >
+          [Component Biểu đồ Line Chart]
+        </div>
+      </div>
+
+      <div class="bg-white p-7 rounded-2xl shadow-sm border border-slate-100">
+        <h3
+          class="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2"
+        >
+          <span class="w-2 h-6 bg-purple-500 rounded-full"></span>
+          <span v-if="!userId">Tỉ lệ Lead theo Nguồn</span>
+          <span v-else>Top 3 Nguồn Lead hiệu quả nhất</span>
+        </h3>
+        <div
+          class="h-[250px] bg-slate-50 rounded-xl flex items-center justify-center border-2 border-dashed border-slate-200 text-slate-400"
+        >
+          [Component Biểu đồ Chart]
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
-import { storeToRefs } from 'pinia';
-import { Refresh, Warning } from '@element-plus/icons-vue';
-import { useCrmReportStore } from '../stores/crm-report.store';
-import StaffDailyDetailDrawer from '../components/StaffDailyDetailDrawer.vue'; 
+import { ref, computed, onMounted, watch } from "vue";
+import { ElMessage } from "element-plus";
+import dayjs from "dayjs";
 
-const store = useCrmReportStore();
-const { teamSummary, loadingTeam } = storeToRefs(store);
+// 🌟 Import các API Services & Store
+import { crmSaleService } from "../services/crm-sale.service";
+import { useCrmReportStore } from "../stores/crm-report.store";
+import { storeToRefs } from "pinia";
 
-const selectedDate = ref(new Date().toISOString().split('T')[0]);
+// KHAI BÁO PROPS
+const props = defineProps<{
+  userId?: number;
+  allStaff?: any[];
+}>();
 
-const drawerVisible = ref(false);
-const selectedStaffId = ref<number | null>(null);
-const selectedStaffName = ref('');
+// KHỞI TẠO BIẾN
+const reportStore = useCrmReportStore();
+const { teamSummary } = storeToRefs(reportStore);
 
-const loadData = () => {
-  if (!selectedDate.value) return; // Nếu bị undefined thì không gọi API
-  store.fetchTeamSummary(selectedDate.value);
-};
+const isLoading = ref(false);
+const selectedDate = ref(dayjs().format("YYYY-MM-DD")); // Mặc định là ngày hôm nay
+const dashboardData = ref<any>({});
 
-// Thuật toán Sắp xếp: Ai vi phạm SLA đưa lên đầu -> Xong đến ai chốt đơn nhiều nhất
-const sortedTeamData = computed(() => {
-  return [...teamSummary.value].sort((a, b) => {
-    if (b.overview.slaViolated !== a.overview.slaViolated) {
-      return b.overview.slaViolated - a.overview.slaViolated;
+// TÌM NHÂN VIÊN ĐANG CHỌN (NẾU CÓ PROPS)
+const currentStaff = computed(() => {
+  if (!props.userId || !props.allStaff) return null;
+  return (
+    props.allStaff.find((s) => s.id === props.userId) || {
+      id: props.userId,
+      fullName: "Unknown",
     }
-    return b.overview.leadsWon - a.overview.leadsWon;
-  });
+  );
 });
 
-const openStaffDetail = (row: any) => {
-  selectedStaffId.value = row.staffId;
-  selectedStaffName.value = row.staffName;
-  drawerVisible.value = true;
+// 🚀 HÀM GỌI API ĐỘNG (LẤY DỮ LIỆU)
+const fetchDashboardData = async () => {
+  if (!selectedDate.value) return;
+  isLoading.value = true;
+
+  try {
+    if (props.userId) {
+      // 🚀 GỌI API BÁO CÁO CÁ NHÂN ĐÃ CÓ SẴN
+      const res: any = await crmSaleService.getSalePerformance(
+        props.userId,
+        selectedDate.value,
+      );
+      // Bóc tách đúng cấu trúc từ CrmReportServiceImpl trả về
+      const result = res.result || res.data;
+      if (result && result.overview) {
+        dashboardData.value = {
+          newLeads: result.overview.newLeadsAssigned, // Khớp với Backend
+          contacted: result.overview.totalActivities, // Hoặc overview.contacted tùy bạn map
+          won: result.overview.leadsWon,
+          lost: result.overview.leadsLost,
+          // Tự tính winRate từ số liệu Won/Lost trả về
+          winRate:
+            result.overview.leadsWon + result.overview.leadsLost === 0
+              ? 0
+              : Math.round(
+                  (result.overview.leadsWon /
+                    (result.overview.leadsWon + result.overview.leadsLost)) *
+                    100 *
+                    10,
+                ) / 10,
+        };
+      }
+    } else {
+      // 2. CHẾ ĐỘ TOÀN ĐỘI: Gọi API thống kê team (Qua Pinia Store)
+      await reportStore.fetchTeamSummary(selectedDate.value);
+
+      // Tự động tính tổng số liệu của toàn đội từ mảng teamSummary
+      let totalNew = 0,
+        totalContacted = 0,
+        totalWon = 0,
+        totalLost = 0;
+
+      if (teamSummary.value && Array.isArray(teamSummary.value)) {
+        teamSummary.value.forEach((staff: any) => {
+          totalNew += staff.newLeads || staff.overview?.newLeads || 0;
+          totalContacted += staff.contacted || staff.overview?.contacted || 0;
+          totalWon +=
+            staff.won || staff.overview?.leadsWon || staff.overview?.won || 0;
+          totalLost +=
+            staff.lost ||
+            staff.overview?.leadsLost ||
+            staff.overview?.lost ||
+            0;
+        });
+      }
+
+      const totalResolved = totalWon + totalLost;
+      const winRate =
+        totalResolved === 0
+          ? 0
+          : Math.round((totalWon / totalResolved) * 100 * 10) / 10;
+
+      // Gắn dữ liệu tổng cho Dashboard
+      dashboardData.value = {
+        newLeads: totalNew,
+        contacted: totalContacted,
+        won: totalWon,
+        lost: totalLost,
+        winRate: winRate,
+      };
+    }
+  } catch (error) {
+    console.error("Lỗi lấy báo cáo:", error);
+    ElMessage.error("Không thể tải dữ liệu báo cáo");
+  } finally {
+    isLoading.value = false;
+  }
 };
 
-onMounted(() => { loadData(); });
+// 🔄 LẮNG NGHE SỰ THAY ĐỔI
+// 1. Khi đổi nhân viên trong Drawer -> Gọi lại API
+watch(
+  () => props.userId,
+  (newId) => {
+    if (newId) fetchDashboardData();
+  },
+);
+
+// 2. Khi đổi Ngày trên bộ lọc -> Gọi lại API
+watch(selectedDate, () => {
+  fetchDashboardData();
+});
+
+// CHẠY LẦN ĐẦU KHI MỞ TRANG
+onMounted(() => {
+  fetchDashboardData();
+});
 </script>
 
 <style scoped>
-.custom-datepicker :deep(.el-input__wrapper) { box-shadow: none !important; border: 1px solid #E5E7EB; border-radius: 8px; }
+:deep(.custom-datepicker .el-input__wrapper) {
+  border-radius: 12px;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  padding: 8px 12px;
+}
 </style>

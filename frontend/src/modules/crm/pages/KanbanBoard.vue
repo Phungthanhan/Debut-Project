@@ -180,14 +180,16 @@ const handleLoadMore = async (stage: any) => {
   } catch (error) { } finally { stage.isLoadingMore = false; }
 };
 
-const onCardMoved = (evt: any, code?: string) => {
-  if (evt.added && stompClient?.connected && code) {
-    const cardId = evt.added.element.id;
+const onCardMoved = (evt: any, targetStageCode?: string) => {
+  if (evt.added && stompClient?.connected && targetStageCode) {
+    const card = evt.added.element; 
+    const cardId = card.id;
     
-    // 🔥 Bắn song song 2 định dạng chữ để Spring Boot hết đường "từ chối"
+    // Gửi cả 2 định dạng để đảm bảo Spring Boot (Jackson) đọc được
     const payload = {
-      target_stage_code: code,
-      targetStageCode: code
+      target_stage_code: targetStageCode, 
+      targetStageCode: targetStageCode,   
+      version: card.version    
     };
 
     stompClient.publish({ 

@@ -261,7 +261,7 @@ public class CrmLeadServiceImpl implements CrmLeadService {
     @Override
     public List<SaleStaffResponseDto> getSalesStaffList() {
         // 🌟 SỬA Ở ĐÂY: Thay findByRoles_Name bằng hàm query theo Permission
-        List<User> sales = userRepository.findAllSalesStaffByPermission();
+        List<User> sales = userRepository.findUsersByPermissionCode("CRM_LEAD_UPDATE");
 
         return sales.stream().map(user -> org.example.goalinproject.crm.dto.response.SaleStaffResponseDto.builder()
                 .id(user.getId())

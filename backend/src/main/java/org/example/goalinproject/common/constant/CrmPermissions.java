@@ -23,5 +23,4 @@ public class CrmPermissions {
     // 3. QUẢN LÝ ĐỘI NGŨ SALE (ADMIN) 🌟 MỚI THÊM
     public static final String CRM_SALE_VIEW = "CRM_SALE_VIEW";         // Quyền xem danh sách hiệu suất Sale
     public static final String CRM_SALE_UPDATE = "CRM_SALE_UPDATE";     // Quyền Bật/Tắt nhận khách tự động
-    public static final String CRM_LEAD_RECEIVE = "CRM_LEAD_RECEIVE";   // Quyền định danh (Ai có quyền này mới là Sale)
 }

@@ -21,8 +21,7 @@ public class CrmSaleServiceImpl implements CrmSaleService {
 
     @Override
     public List<SaleStaffResponseDto> getSalesStaffList() {
-        // 1. Lấy tất cả user có quyền CRM_LEAD_RECEIVE
-        List<User> sales = userRepository.findAllSalesStaffByPermission();
+        List<User> sales = userRepository.findUsersByPermissionCode("CRM_LEAD_UPDATE");
 
         return sales.stream().map(user -> {
             // 2. Tìm profile cấu hình, nếu chưa có thì mặc định là true

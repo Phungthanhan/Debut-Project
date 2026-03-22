@@ -112,9 +112,17 @@ public class CrmKanbanServiceImpl implements CrmKanbanService {
 
         String oldStage = lead.getCurrentStage().name();
         lead.setCurrentStage(LeadStage.valueOf(targetStageCode));
+
+        // 🔥 FIX NGHIỆP VỤ:
+        // 1. Nếu kéo sang WON (Chốt đơn) -> Ép luôn người kéo thành chủ sở hữu để tính KPI
+        // 2. Nếu thẻ chưa có chủ -> Người kéo tự động nhận
+        if (targetStageCode.equals("WON") || lead.getAssignedTo() == null) {
+            lead.setAssignedTo(userId);
+        }
+
+        lead.setUpdatedAt(java.time.LocalDateTime.now());
         lead.setUpdatedBy(userId);
 
-        // Bước 1: Lưu vào DB (Rất nhanh vì chỉ update 1 field)
         CrmLead savedLead = leadRepository.save(lead);
         KanbanResponseDto.KanbanCardDto resultDto = mapToCardDto(savedLead);
 

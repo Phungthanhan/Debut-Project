@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.example.goalinproject.crm.enums.LeadStage;
 import org.example.goalinproject.crm.enums.LeadType;
+import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -58,7 +59,7 @@ public class CrmLead {
 
     @Column(name = "created_at", updatable = false, insertable = false)
     private LocalDateTime createdAt;
-
+    @UpdateTimestamp
     @Column(name = "updated_at", insertable = false)
     private LocalDateTime updatedAt;
 
