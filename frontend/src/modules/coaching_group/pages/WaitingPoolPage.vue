@@ -100,7 +100,7 @@ import { computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCoachingGroupStore } from '../stores/coaching_group.store';
 import { Search, Loading, Clock, Lock, CircleCheckFilled } from '@element-plus/icons-vue';
-import { ElMessageBox } from 'element-plus';
+import { ElMessageBox, ElMessage } from 'element-plus';
 
 const router = useRouter();
 const store = useCoachingGroupStore();
@@ -110,9 +110,19 @@ const statusData = computed(() => store.journeyStatus);
 onMounted(async () => {
   await store.fetchJourneyStatus();
 
-  // Nếu backend báo đã MATCHED, văng thẳng sang trang Đóng nốt 70%
-  if (statusData.value?.currentStage === 'MATCHED') {
-    router.replace(`/enrollment/coaching-group/matched/${statusData.value.matchedClassId}`);
+  const stage = statusData.value?.currentStage;
+
+  // 1. Đã ghép lớp nhưng CHƯA nộp nốt 70% -> Văng sang trang Checkout
+  if (stage === 'MATCHED') {
+    // Lưu ý: Bác check lại xem router của bác có chữ /enrollment không nhé, 
+    // theo file router bác gửi lúc nãy thì chỉ là /coaching-group/matched/
+    router.replace(`/coaching-group/matched/${statusData.value?.matchedClassId}`);
+  } 
+  // 2. 🔥 FIX: Đã có lớp chính thức (Đã đóng full 100%) -> Văng sang Dashboard Học tập
+  else if (stage === 'IN_CLASS') {
+    ElMessage.success('Bạn đã có lớp chính thức!');
+    // Thay đổi đường dẫn này thành trang Dashboard / Danh sách lớp của học sinh
+    router.replace('/dashboard'); 
   }
 });
 

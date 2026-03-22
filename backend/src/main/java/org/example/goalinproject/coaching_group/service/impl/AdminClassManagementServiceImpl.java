@@ -67,6 +67,7 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
         newClass.setClassTypeId(classType.getId());
         newClass.setBlueprintId(blueprint.getId());
         newClass.setOperatorId(request.getOperatorId());
+        newClass.setOperatorStatus(EOperatorStatus.PENDING);
         newClass.setRequiresPaymentBeforeConfirm(Boolean.TRUE);
         newClass.setInstructorId(request.getCoachId());
         newClass.setTargetStudentCount(request.getMaxSize());
@@ -453,17 +454,36 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
         booking.setMatchedClassId(classId);
         int currentSession = booking.getTargetSessionIndex() != null ? booking.getTargetSessionIndex() : 1;
 
-        if (currentSession == 1) {
+        // 🔥 FIX LOGIC: Dựa vào trạng thái Lớp học để gán trạng thái Vé (Booking)
+        if (clazz.getStatus() == ClassStatus.DRAFT) {
+            // LỚP ĐANG LÀ NHÁP (DRAFT)
+            // Không cần biết Buổi 1 hay Buổi n, cứ nhét vào lớp nháp thì trạng thái là Đề Xuất (PROPOSED_MATCH)
             booking.setStatus(BookingStatus.PROPOSED_MATCH);
+            log.info("Admin đã thêm thủ công User {} vào LỚP NHÁP {}. Đang ở trạng thái PROPOSED_MATCH.", userId, classId);
+
         } else {
-            booking.setStatus(BookingStatus.CONFIRMED);
-            ClassParticipation participation = new ClassParticipation();
-            participation.setClassId(classId);
-            Long profileId = studentProfileRepository.findByUserId(userId).get().getId();
-            participation.setStudentId(profileId);
-            participation.setLeadStatus(org.example.goalinproject.class_preparation.enums.LeadStatus.CONVERTED);
-            classParticipationRepository.save(participation);
+            // LỚP ĐÃ MỞ (OPEN / IN_PROGRESS...)
+            if (currentSession == 1) {
+                // Buổi 1: Đòi nốt 70% tiền
+                booking.setStatus(BookingStatus.MATCHED);
+                log.info("Admin đã thêm thủ công User {} vào LỚP MỞ {}. Đòi nốt 70% (MATCHED).", userId, classId);
+
+                // (Tùy chọn) Bác có thể cắm hàm gửi email nhắc đóng tiền ở đây
+            } else {
+                // Từ Buổi 2: Có bùa VIP, vứt thẳng vào lớp
+                booking.setStatus(BookingStatus.CONFIRMED);
+
+                ClassParticipation participation = new ClassParticipation();
+                participation.setClassId(classId);
+                Long profileId = studentProfileRepository.findByUserId(userId).get().getId();
+                participation.setStudentId(profileId);
+                participation.setLeadStatus(org.example.goalinproject.class_preparation.enums.LeadStatus.CONVERTED);
+                classParticipationRepository.save(participation);
+
+                log.info("Admin đã thêm thủ công User {} (VIP Buổi {}) vào LỚP MỞ {}. Đã duyệt thẳng (CONFIRMED).", userId, currentSession, classId);
+            }
         }
+
         classBookingRepository.save(booking);
 
         return true;

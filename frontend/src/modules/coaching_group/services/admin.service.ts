@@ -218,5 +218,15 @@ class AdminService {
   togglePathwayStatus(id: number) {
     return request.patch<any, ApiResponse<boolean>>(`/admin/pathways/${id}/toggle-status`);
   }
+  // --- REFUND RULES API ---
+  getRefundRules() {
+    return request.get<any, ApiResponse<any[]>>('/admin/refund-rules');
+  }
+  updateRefundRule(id: number, data: { feePercentage: number, description: string }) {
+    return request.put<any, ApiResponse<any>>(`/admin/refund-rules/${id}`, data);
+  }
+  toggleRefundRuleStatus(id: number) {
+    return request.patch<any, ApiResponse<boolean>>(`/admin/refund-rules/${id}/toggle-status`);
+  }
 }
 export default new AdminService();

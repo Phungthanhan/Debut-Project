@@ -144,85 +144,127 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
         Integer daysWaiting = 0;
         List<String> selectedSlots = new ArrayList<>();
 
-        // 1. Tìm Hành trình đang chạy
-        Optional<StudentJourney> activeJourney = studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS);
+        // =================================================================
+        // 1. QUÉT BỂ CHỜ (Class Booking) - ĐÂY LÀ CHÂN ÁI ĐỂ TÌM TIỀN!
+        // =================================================================
+        List<BookingStatus> activeStatuses = Arrays.asList(
+                BookingStatus.WAITING,
+                BookingStatus.PROPOSED_MATCH,
+                BookingStatus.MATCHED,
+                BookingStatus.CONFIRMED
+        );
 
-        if (activeJourney.isPresent()) {
-            StudentJourney journey = activeJourney.get();
-            targetSessionIndex = journey.getCurrentSessionIndex();
-            totalSessions = journey.getTotalPurchasedSessions();
+        Optional<ClassBooking> activeBooking = classBookingRepository
+                .findFirstByStudentIdAndStatusInOrderByUpdatedAtDesc(userId, activeStatuses);
 
-            if (journey.getPathwayId() != null) {
-                CoachingPathway pathway = coachingPathwayRepository.findById(journey.getPathwayId()).orElse(null);
+        if (activeBooking.isPresent()) {
+            ClassBooking booking = activeBooking.get();
+            BookingStatus status = booking.getStatus();
+            log.info("Booking status {}", status);
+            matchedClassId = booking.getMatchedClassId();
+            targetSessionIndex = booking.getTargetSessionIndex() != null ? booking.getTargetSessionIndex() : 1;
+
+            // 🔥 TÍNH TOÁN TIỀN NONG TỪ PATHWAY ID TRONG BOOKING
+            if (booking.getPathwayId() != null) {
+                CoachingPathway pathway = coachingPathwayRepository.findById(booking.getPathwayId()).orElse(null);
                 if (pathway != null) {
                     pathwayName = pathway.getName();
+                    totalSessions = pathway.getTotalSessions();
                     totalPrice = pathway.getPrice();
-                    // Tính sẵn cọc 30% và 70% còn lại
-                    depositAmount = totalPrice.multiply(new BigDecimal("0.30"));
+
+                    // Lấy số tiền ĐÃ CỌC THỰC TẾ từ DB (Hoặc tự nhân 30% nếu lỡ DB lưu null)
+                    depositAmount = booking.getDepositAmount() != null ? booking.getDepositAmount() : totalPrice.multiply(new BigDecimal("0.30"));
+
+                    // Phần còn lại = Tổng - Cọc
                     finalAmount = totalPrice.subtract(depositAmount);
                 }
             }
 
-            // 2. Quét Bể chờ (Class Booking)
-            List<BookingStatus> activeStatuses = Arrays.asList(
-                    BookingStatus.WAITING,
-                    BookingStatus.PROPOSED_MATCH,
-                    BookingStatus.MATCHED,
-                    BookingStatus.CONFIRMED
-            );
+            // Tính số ngày đã chờ
+            daysWaiting = (int) java.time.temporal.ChronoUnit.DAYS.between(booking.getCreatedAt(), LocalDateTime.now());
+            if (daysWaiting < 1) daysWaiting = 1;
 
-            Optional<ClassBooking> activeBooking = classBookingRepository
-                    .findFirstByStudentIdAndStatusInOrderByUpdatedAtDesc(userId, activeStatuses);
-
-            if (activeBooking.isPresent()) {
-                ClassBooking booking = activeBooking.get();
-                BookingStatus status = booking.getStatus();
-                matchedClassId = booking.getMatchedClassId();
-
-                // Tính số ngày đã chờ
-                daysWaiting = (int) java.time.temporal.ChronoUnit.DAYS.between(booking.getCreatedAt(), LocalDateTime.now());
-                if (daysWaiting < 1) daysWaiting = 1;
-
-                // Lấy danh sách khung giờ đã đăng ký
-                List<BookingTimeSlot> timeSlots = bookingTimeSlotRepository.findByBookingId(booking.getId());
-                for (BookingTimeSlot ts : timeSlots) {
-                    selectedSlots.add(ts.getDayOfWeek().name() + " - " + ts.getTimeSlot());
-                }
-
-                // Lấy tên Lớp do AI ghép (nếu đã Matched)
-                if (matchedClassId != null) {
-                    ClassEntity matchedClass = classRepository.findById(matchedClassId).orElse(null);
-                    if (matchedClass != null) {
-                        className = matchedClass.getTitle(); // Lôi tên lớp AI ra khoe với học sinh
+            // Lấy danh sách khung giờ đã đăng ký
+            // Lấy danh sách khung giờ đã đăng ký
+            List<BookingTimeSlot> timeSlots = bookingTimeSlotRepository.findByBookingId(booking.getId());
+            for (BookingTimeSlot ts : timeSlots) {
+                // Dịch thứ trong tuần (DayOfWeekEnum)
+                String dayName = "Chưa rõ";
+                if (ts.getDayOfWeek() != null) {
+                    switch (ts.getDayOfWeek()) {
+                        case MON: dayName = "Thứ 2"; break;
+                        case TUE: dayName = "Thứ 3"; break;
+                        case WED: dayName = "Thứ 4"; break;
+                        case THU: dayName = "Thứ 5"; break;
+                        case FRI: dayName = "Thứ 6"; break;
+                        case SAT: dayName = "Thứ 7"; break;
+                        case SUN: dayName = "Chủ nhật"; break;
                     }
                 }
 
-                switch (status) {
-                    case WAITING:
-                    case PROPOSED_MATCH:
-                        currentStage = "WAITING_POOL";
-                        break;
-                    case MATCHED:
-                        currentStage = "MATCHED";
-                        break;
-                    case CONFIRMED:
-                        currentStage = "IN_CLASS";
-                        break;
+                // Dịch khung giờ (timeSlot)
+                String timeLabel = ts.getTimeSlot(); // Gốc có thể là MORNING, AFTERNOON...
+                if (timeLabel != null) {
+                    switch (timeLabel.toUpperCase()) {
+                        case "MORNING": timeLabel = "Sáng (08:00 - 12:00)"; break;
+                        case "AFTERNOON": timeLabel = "Chiều (13:00 - 17:00)"; break;
+                        case "EVENING": timeLabel = "Tối (18:00 - 22:00)"; break;
+                        // Nếu vẫn còn lọt data cũ kiểu "19:00" thì nó sẽ hiển thị nguyên gốc
+                    }
                 }
-            } else {
-                currentStage = "PENDING_ROUTING";
+
+                selectedSlots.add(dayName + " - " + timeLabel);
+            }
+
+            // Lấy tên Lớp do AI ghép (nếu đã Matched)
+            if (matchedClassId != null) {
+                ClassEntity matchedClass = classRepository.findById(matchedClassId).orElse(null);
+                if (matchedClass != null) {
+                    className = matchedClass.getTitle(); // Lôi tên lớp AI ra khoe với học sinh
+                }
+            }
+
+            // SET CURRENT STAGE CHO FRONTEND BIẾT ĐƯỜNG MÀ ĐI
+            switch (status) {
+                case WAITING:
+                    log.info("Waiting for journey status {}", status);
+                    currentStage = "WAITING_POOL";
+                    break;
+                case PROPOSED_MATCH:
+                    currentStage = "WAITING_POOL";
+                    break;
+                case MATCHED:
+                    currentStage = "MATCHED"; // Frontend thấy chữ này sẽ nhảy sang trang Thanh Toán 70%
+                    break;
+                case CONFIRMED:
+                    currentStage = "IN_CLASS";
+                    break;
             }
         } else {
-            // Không có hành trình. Kiểm tra ví xem có credit không.
+            // Không tìm thấy vé Booking nào. Kiểm tra ví xem có credit không.
             UserWallet wallet = userWalletRepository.findByUserId(userId).orElse(null);
             if (wallet != null && wallet.getAvailableCredit() != null && wallet.getAvailableCredit().intValue() > 0) {
                 currentStage = "READY_TO_BOOK";
             }
         }
 
-        // 3. Trả về kết quả hoàn hảo cho Frontend
+        // =================================================================
+        // 2. KIỂM TRA HÀNH TRÌNH (Student Journey) ĐỂ XEM TIẾN ĐỘ
+        // =================================================================
+        Optional<StudentJourney> activeJourney = studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS);
+        if (activeJourney.isPresent()) {
+            StudentJourney journey = activeJourney.get();
+            // Cập nhật lại số buổi đã học từ Hành trình (nếu có)
+            targetSessionIndex = journey.getCurrentSessionIndex();
+            totalSessions = journey.getTotalPurchasedSessions();
+            currentStage = "IN_CLASS"; // Ưu tiên trạng thái Hành trình nếu đã nộp full tiền
+        }
+
+        // =================================================================
+        // 3. TRẢ VỀ FRONTEND
+        // =================================================================
         return JourneyStatusResponse.builder()
-                .hasPackage(activeJourney.isPresent())
+                .hasPackage(activeJourney.isPresent() || activeBooking.isPresent())
                 .currentStage(currentStage)
                 .currentTags(currentTags)
 

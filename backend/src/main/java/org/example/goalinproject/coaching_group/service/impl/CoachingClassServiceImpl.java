@@ -26,6 +26,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 @Service
@@ -99,6 +100,21 @@ public class CoachingClassServiceImpl implements CoachingClassService {
     public PaymentRedirectResponse bookAndDeposit(Long userId, Long pathwayId, BookClassRequest request, String clientIp) {
         log.info("User {} đặt cọc mua Gói lộ trình (Pathway) {}", userId, pathwayId);
 
+        // 🔥 CHỐT CHẶN: Kiểm tra xem học sinh có đang học dở dang gói nào không?
+        boolean isCurrentlyStudying = studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS).isPresent();
+        if (isCurrentlyStudying) {
+            throw new RuntimeException("Bạn đang có một Lộ trình học dở dang. Vui lòng hoàn thành lộ trình hiện tại trước khi đăng ký gói mới!");
+        }
+
+        // 🔥 CHỐT CHẶN 2: Kiểm tra xem học sinh có đang kẹt ở Bể chờ hoặc chưa thanh toán xong không?
+        List<BookingStatus> blockingStatuses = Arrays.asList(
+                BookingStatus.PENDING_DEPOSIT, BookingStatus.WAITING,
+                BookingStatus.PROPOSED_MATCH, BookingStatus.MATCHED, BookingStatus.CONFIRMED
+        );
+        boolean isStuckInPool = classBookingRepository.findFirstByStudentIdAndStatusInOrderByUpdatedAtDesc(userId, blockingStatuses).isPresent();
+        if (isStuckInPool) {
+            throw new RuntimeException("Bạn đang có một yêu cầu đăng ký chưa hoàn tất hoặc đang chờ xếp lớp. Vui lòng kiểm tra lại 'Không gian học tập'!");
+        }
         // 1. Lấy thông tin Gói Lộ Trình
         CoachingPathway pathway = coachingPathwayRepository.findById(pathwayId)
                 .orElseThrow(() -> new RuntimeException("Gói Lộ trình không tồn tại"));
@@ -249,11 +265,13 @@ public class CoachingClassServiceImpl implements CoachingClassService {
     public CancelPreviewResponse previewCancelRefund(Long userId, Long classId) {
         log.info("Preview refund for User {} and Class/Blueprint ID {}", userId, classId);
 
+        // Tìm Booking của học sinh (Bao gồm cả việc tìm người có Bùa Hộ Mệnh đang ở bể chờ)
         ClassBooking booking = classBookingRepository.findByStudentIdAndMatchedClassIdAndStatus(userId, classId, BookingStatus.CONFIRMED)
                 .orElseGet(() -> classBookingRepository.findByStudentIdAndMatchedClassIdAndStatus(userId, classId, BookingStatus.MATCHED)
                         .orElseGet(() -> classBookingRepository.findByStudentIdAndBlueprintIdAndStatus(userId, classId, BookingStatus.WAITING)
-                                .orElseThrow(() -> new RuntimeException("Không tìm thấy dữ liệu lớp học có thể hủy của bạn."))));
-
+                                // 🔥 FIX 3: Bổ sung tìm kiếm cho người đã đóng 100% nhưng đang nằm ở Bể chờ (Chưa có mã lớp)
+                                .orElseGet(() -> classBookingRepository.findByStudentIdAndBlueprintIdAndStatus(userId, classId, BookingStatus.CONFIRMED)
+                                        .orElseThrow(() -> new RuntimeException("Không tìm thấy dữ liệu lớp học có thể hủy của bạn.")))));
         // Lấy giá trị của CẢ GÓI thay vì 1 buổi
         CoachingPathway pathway = coachingPathwayRepository.findById(booking.getPathwayId()).get();
         BigDecimal totalPaid = BigDecimal.ZERO;
@@ -348,11 +366,13 @@ public class CoachingClassServiceImpl implements CoachingClassService {
 
         CancelPreviewResponse preview = this.previewCancelRefund(userId, classId);
 
+        // Tìm Booking của học sinh (Bao gồm cả việc tìm người có Bùa Hộ Mệnh đang ở bể chờ)
         ClassBooking booking = classBookingRepository.findByStudentIdAndMatchedClassIdAndStatus(userId, classId, BookingStatus.CONFIRMED)
                 .orElseGet(() -> classBookingRepository.findByStudentIdAndMatchedClassIdAndStatus(userId, classId, BookingStatus.MATCHED)
                         .orElseGet(() -> classBookingRepository.findByStudentIdAndBlueprintIdAndStatus(userId, classId, BookingStatus.WAITING)
-                                .orElseThrow(() -> new RuntimeException("Không tìm thấy dữ liệu lớp học có thể hủy của bạn."))));
-
+                                // 🔥 FIX 3: Bổ sung tìm kiếm cho người đã đóng 100% nhưng đang nằm ở Bể chờ (Chưa có mã lớp)
+                                .orElseGet(() -> classBookingRepository.findByStudentIdAndBlueprintIdAndStatus(userId, classId, BookingStatus.CONFIRMED)
+                                        .orElseThrow(() -> new RuntimeException("Không tìm thấy dữ liệu lớp học có thể hủy của bạn.")))));
         // Hủy Booking
         booking.setStatus(BookingStatus.CANCELLED);
         classBookingRepository.save(booking);

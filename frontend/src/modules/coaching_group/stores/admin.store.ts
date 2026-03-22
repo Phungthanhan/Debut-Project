@@ -42,6 +42,8 @@ export const useAdminStore = defineStore('adminStore', () => {
     draftCount: 0,
     totalEnrolledStudents: 0
   });
+  const refundRules = ref<any[]>([]);
+  const loadingRules = ref(false);
   // ==========================================
   // 2. ACTIONS: BỂ CHỜ & LỚP HỌC (HEATMAP & CLASSES)
   // ==========================================
@@ -407,6 +409,47 @@ export const useAdminStore = defineStore('adminStore', () => {
     }
     return false;
   };
+
+  const fetchRefundRules = async () => {
+    loadingRules.value = true;
+    try {
+      const res = await AdminService.getRefundRules();
+      if (res.code === 1000) refundRules.value = res.result || [];
+    } catch (e) {
+      ElMessage.error('Lỗi tải danh sách luật hoàn tiền');
+    } finally {
+      loadingRules.value = false;
+    }
+  };
+
+  const updateRefundRule = async (id: number, payload: any) => {
+    try {
+      const res = await AdminService.updateRefundRule(id, payload);
+      if (res.code === 1000) {
+        ElMessage.success('Đã cập nhật phần trăm phí!');
+        await fetchRefundRules();
+        return true;
+      }
+    } catch (e: any) {
+      ElMessage.error('Lỗi cập nhật luật');
+    }
+    return false;
+  };
+
+  const toggleRefundRuleStatus = async (id: number) => {
+    try {
+      const res = await AdminService.toggleRefundRuleStatus(id);
+      if (res.code === 1000) {
+        ElMessage.success('Đã đổi trạng thái luật');
+        await fetchRefundRules();
+        return true;
+      }
+    } catch (e: any) {
+      ElMessage.error('Lỗi đổi trạng thái');
+    }
+    return false;
+  };
+
   return {
     // Heatmap & Class
     heatmapData, loadingHeatmap, fetchHeatmap, openNewClass, approveDraftClass,
@@ -420,6 +463,7 @@ export const useAdminStore = defineStore('adminStore', () => {
     fetchCoachingClasses, createManualClass, updateClass, cancelClass,removeStudentFromClass,
     coachingOperators, classLogs, loadingLogs, searchOperators, fetchClassLogs,
     updateBlueprint, toggleBlueprintStatus, updatePathway, togglePathwayStatus,
+    refundRules, loadingRules, fetchRefundRules, updateRefundRule, toggleRefundRuleStatus,
     availableStudentsPool, fetchAvailableStudentsForClass, addStudentToClass, statistics, fetchClassStatistics,
     // Finance
 

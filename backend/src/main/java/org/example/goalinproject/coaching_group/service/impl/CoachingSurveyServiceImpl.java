@@ -179,12 +179,17 @@ public class CoachingSurveyServiceImpl implements CoachingSurveyService {
                     ClassBooking newBooking = new ClassBooking();
                     newBooking.setStudentId(userId);
                     newBooking.setBlueprintId(nextBlueprintId);
-                    newBooking.setStatus(BookingStatus.WAITING);
+
+                    // 🔥 FIX 1: Gắn bùa VIP (Đã đóng 100% tiền) cho chặng tiếp theo
+                    newBooking.setStatus(BookingStatus.CONFIRMED);
+
                     newBooking.setTargetSessionIndex(nextIndex);
-                    // newBooking.setPathwayId(journey.getPathwayId()); // Nếu bác cần lưu pathwayId
+
+                    // 🔥 FIX 2: Bắt buộc truyền ID Gói Lộ Trình để tính tiền không bị 0 đồng
+                    newBooking.setPathwayId(journey.getPathwayId());
 
                     classBookingRepository.save(newBooking);
-                    log.info("🚀 Routing: Đã đưa học sinh {} vào Bể chờ Buổi {} (Blueprint: {})", userId, nextIndex, nextBlueprintId);
+                    log.info("🚀 Routing: Đã đưa học sinh {} vào Bể chờ Buổi {} với BÙA VIP (Blueprint: {})", userId, nextIndex, nextBlueprintId);
                 }
             } catch (Exception e) {
                 log.error("Lỗi khi parse JSON pathway_snapshot của user {}: {}", userId, e.getMessage());

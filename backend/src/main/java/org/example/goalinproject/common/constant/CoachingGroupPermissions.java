@@ -53,4 +53,7 @@ public class CoachingGroupPermissions {
     // =========================================================================
     public static final String COACHING_FINANCE_VIEW = "COACHING_FINANCE_VIEW";       // Xem danh sách yêu cầu rút tiền
     public static final String COACHING_FINANCE_MANAGE = "COACHING_FINANCE_MANAGE";   // Duyệt hoặc Từ chối yêu cầu rút tiền
+
+    public static final String COACHING_REFUND_RULE_VIEW = "COACHING_REFUND_RULE_VIEW";
+    public static final String COACHING_REFUND_RULE_MANAGE = "COACHING_REFUND_RULE_MANAGE";
 }

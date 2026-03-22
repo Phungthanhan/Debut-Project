@@ -134,6 +134,9 @@ public class CoachingPaymentServiceImpl implements CoachingPaymentService {
     // =================================================================
     // HÀM PRIVATE: XỬ LÝ KHI GIAO DỊCH VNPAY THÀNH CÔNG (MÃ 00)
     // =================================================================
+    // =================================================================
+    // HÀM PRIVATE: XỬ LÝ KHI GIAO DỊCH VNPAY THÀNH CÔNG (MÃ 00)
+    // =================================================================
     private void processSuccessfulPayment(PaymentTransaction txn, String vnp_TransactionNo) {
         // 1. Cập nhật giao dịch thành công
         txn.setStatus(TransactionStatus.PAID);
@@ -153,22 +156,17 @@ public class CoachingPaymentServiceImpl implements CoachingPaymentService {
                 ClassBooking booking = classBookingRepository.findById(bookingId).orElse(null);
                 if (booking != null) {
 
-                    // TRƯỜNG HỢP 1: ĐẶT CỌC 30% THÀNH CÔNG -> VÀO BỂ CHỜ & CHỤP SNAPSHOT LỘ TRÌNH
+                    // TRƯỜNG HỢP 1: ĐẶT CỌC 30% THÀNH CÔNG -> CHỈ VÀO BỂ CHỜ (WAITING)
                     if ("DEP".equals(prefix)) {
                         booking.setStatus(BookingStatus.WAITING);
                         classBookingRepository.save(booking);
                         log.info("Booking {} moved to WAITING pool after successful deposit.", bookingId);
 
-                        // === LOGIC MỚI: TẠO "VÉ TÀU" (STUDENT JOURNEY) ===
-                        // Ở màn hình đăng ký ban đầu, UI gọi API truyền lên id của CoachingPathway.
-                        // Lưu ý: Bác cần sửa màn hình Booking để khi nhấn nút Mua, nó truyền `pathway_id` vào cột nào đó
-                        // trong `class_bookings` (VD: thay blueprint_id bằng pathway_id) để lấy ra ở đây.
-                        // (Dưới đây giả định booking.getBlueprintId() chính là pathway_id học sinh vừa mua)
-
-                        createStudentJourneySnapshot(booking.getStudentId(), booking.getBlueprintId());
+                        // ❌ ĐÃ XÓA DÒNG `createStudentJourneySnapshot` Ở ĐÂY ❌
+                        // Mới cọc 30% thì chưa in vé tàu (Chưa cho trạng thái IN_PROGRESS)
                     }
 
-                    // TRƯỜNG HỢP 2: ĐÓNG NỐT 70% THÀNH CÔNG -> XÁC NHẬN VÀO LỚP
+                    // TRƯỜNG HỢP 2: ĐÓNG NỐT 70% THÀNH CÔNG -> XÁC NHẬN VÀO LỚP VÀ IN VÉ TÀU
                     else if ("FIN".equals(prefix)) {
                         booking.setStatus(BookingStatus.CONFIRMED);
                         classBookingRepository.save(booking);
@@ -182,6 +180,15 @@ public class CoachingPaymentServiceImpl implements CoachingPaymentService {
 
                         log.info("Booking {} CONFIRMED. Student {} officially joined class {}.",
                                 bookingId, booking.getStudentId(), booking.getMatchedClassId());
+
+                        // 🔥 ĐÃ CHUYỂN DÒNG NÀY XUỐNG ĐÂY: Chỉ in Vé tàu (Student Journey) khi đã đóng 100%
+                        // Lưu ý: Lúc này booking.getPathwayId() mới là chuẩn xác (ID của gói).
+                        // Trước đó code cũ lấy blueprintId là sai bét.
+                        if (booking.getPathwayId() != null) {
+                            createStudentJourneySnapshot(booking.getStudentId(), booking.getPathwayId());
+                        } else {
+                            log.error("Không thể in vé tàu cho Booking {}: Bị thiếu Pathway ID!", bookingId);
+                        }
                     }
                 }
             } catch (NumberFormatException e) {

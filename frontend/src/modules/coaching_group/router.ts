@@ -152,6 +152,13 @@ const coachingRoutes: RouteRecordRaw[] = [
     component: () => import('./pages/AdminClassManagerPage.vue'),
     meta: { title: 'Quản lý Lớp Coaching', requiresAuth: true, requiresAdmin: true }
   },
+
+  {
+    path: 'admin/coaching-group/refund-rules',
+    name: 'AdminRefundRuleManager',
+    component: () => import('./pages/RefundRuleManagerPage.vue'),
+    meta: { title: 'Cấu hình Luật Hoàn Tiền', requiresAuth: true, requiresAdmin: true }
+  },
 ];
 
 export default coachingRoutes;
