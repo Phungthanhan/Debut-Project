@@ -20,7 +20,11 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
     @Query("SELECT MIN(s.startTime) FROM ClassSchedule s WHERE s.classId = :classId")
     LocalDateTime findStartDateByClassId(@Param("classId") Long classId);
 
-    @Query("SELECT s FROM ClassSchedule s WHERE s.endTime < :now AND s.isCancelled = false")
+    @Query("SELECT s FROM ClassSchedule s, ClassEntity c " +
+            "WHERE s.classId = c.id " +
+            "AND s.endTime < :now " +
+            "AND (s.isCancelled = false OR s.isCancelled IS NULL) " +
+            "AND c.status IN ('OPEN', 'IN_PROGRESS')")
     List<ClassSchedule> findSchedulesPastEndTime(@Param("now") LocalDateTime now);
 
     // 3. Tìm ngày kết thúc (Max end time)
@@ -125,14 +129,4 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
 
     // Chỉ tìm theo thời gian kết thúc và chưa có link Record
     List<ClassSchedule> findByEndTimeBetweenAndRecordingUrlIsNull(LocalDateTime startTime, LocalDateTime endTime);
-
-    // =======================================================
-    // [COACHING GROUP] CÁC HÀM PHỤC VỤ TÍNH TOÁN REFUND
-    // =======================================================
-
-    // Đếm tổng số buổi học của một lớp (class_id)
-    long countByClassId(Long classId);
-
-    // Đếm số buổi học đã diễn ra trước một mốc thời gian (now)
-    long countByClassIdAndStartTimeBefore(Long classId, LocalDateTime now);
 }

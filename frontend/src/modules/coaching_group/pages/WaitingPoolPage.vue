@@ -128,16 +128,15 @@ onMounted(async () => {
 
 const handleCancelRequest = () => {
   ElMessageBox.confirm(
-    'Bạn có chắc chắn muốn hủy gói lộ trình này? Phí cọc sẽ được hoàn lại vào ví tín dụng theo chính sách của chúng tôi.',
+    'Bạn có chắc chắn muốn rút khỏi lộ trình này? Phí cọc sẽ được hoàn lại vào ví tín dụng theo chính sách của hệ thống.',
     'Xác nhận hủy',
-    {
-      confirmButtonText: 'Đồng ý hủy',
-      cancelButtonText: 'Tiếp tục chờ',
-      type: 'warning',
-      confirmButtonClass: 'el-button--danger'
-    }
+    { confirmButtonText: 'Đồng ý hủy', cancelButtonText: 'Tiếp tục chờ', type: 'warning' }
   ).then(() => {
-    router.push('/enrollment/coaching-group/refund-request');
+    const pathwayId = statusData.value?.pathwayId;
+    if (!pathwayId) return ElMessage.error("Lỗi dữ liệu: Không tìm thấy ID Gói Lộ Trình.");
+    
+    // 🔥 Đẩy pathwayId sang trang Refund Request
+    router.push({ name: 'RefundRequest', params: { id: pathwayId } });
   }).catch(() => {});
 };
 </script>

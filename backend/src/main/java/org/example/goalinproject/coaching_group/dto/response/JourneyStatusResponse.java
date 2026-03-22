@@ -11,6 +11,7 @@ public class JourneyStatusResponse {
     private boolean hasPackage;
     private String currentStage;
     private List<String> currentTags;
+    private Long pathwayId; // 🔥 Thêm trường này để FE biết đường gọi hàm Hủy
 
     // THÔNG TIN HÀNH TRÌNH (Chuẩn hóa tên biến)
     private String pathwayName;          // Frontend đang đọc biến này

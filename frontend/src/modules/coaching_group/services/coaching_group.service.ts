@@ -34,7 +34,8 @@ export interface JourneyStatusResponse {
   hasPackage: boolean;
   currentStage: string;
   currentTags?: string[];
-  pathwayName?: string;          
+  pathwayName?: string;     
+  pathwayId?: number;     
   targetSessionIndex?: number;  
   totalSessions?: number;
   daysWaiting?: number;         
@@ -52,7 +53,7 @@ export interface PayFinalRequest { useCredit: boolean; }
 export interface WalletBalanceResponse { availableCredit: number; }
 export interface PaymentRedirectResponse { status: string; bookingId: number; paymentUrl?: string; }
 export interface WalletTransactionResponse { id: number; amount: number; transactionType: string; note: string; date: string; }
-export interface WithdrawRequest { amount: number; bankName: string; accountNumber: string; accountName: string; }
+export interface WithdrawRequest { amount: number; bankName: string; accountNumber: string; accountName: string; otp : string }
 export interface WithdrawResponse { id?: number; status?: string; }
 export interface CancelPreviewResponse { totalPaid: number; feeAmount: number; refundAmount: number; appliedRule: string; }
 export interface CancelClassResponse { refundedAmount: number; refundTo: string; }
@@ -85,6 +86,11 @@ class CoachingGroupService {
   
   saveAvailabilities(data: InstructorAvailabilityDto[]) { 
     return request.post<any, ApiResponse<any>>('/coach/availability', { slots: data }); 
+  }
+
+  // 🔥 BỔ SUNG: API yêu cầu gửi OTP rút tiền
+  sendWithdrawalOtp() { 
+    return request.post<any, ApiResponse<any>>('/wallet/send-otp'); 
   }
 }
 

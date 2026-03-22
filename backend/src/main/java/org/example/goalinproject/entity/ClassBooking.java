@@ -29,7 +29,7 @@ public class ClassBooking {
     private Long blueprintId;
 
     @Column(name = "pathway_id", nullable = false)
-    private Long PathwayId;
+    private Long pathwayId;
 
     @Column(name = "matched_class_id")
     private Long matchedClassId;

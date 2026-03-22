@@ -7,9 +7,7 @@ import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.ClassEntity;
 import org.example.goalinproject.entity.ClassParticipation;
 import org.example.goalinproject.entity.ClassSchedule;
-import org.example.goalinproject.repository.ClassParticipationRepository;
-import org.example.goalinproject.repository.ClassRepository;
-import org.example.goalinproject.repository.ClassScheduleRepository;
+import org.example.goalinproject.repository.*;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,7 +23,8 @@ public class CoachingClassCronJob {
     private final ClassRepository classRepository;
     private final ClassScheduleRepository classScheduleRepository;
     private final ClassParticipationRepository participationRepository;
-
+    private final InstructorAvailabilityRepository instructorAvailabilityRepository;
+    private final WalletOtpRepository otpRepository;
     // Chạy mỗi 15 phút một lần
     @Scheduled(cron = "0 0/15 * * * *")
     @Transactional
@@ -54,6 +53,36 @@ public class CoachingClassCronJob {
 
                 log.info("[CRONJOB] Lớp ID {} đã tự động chuyển sang COMPLETED.", clazz.getId());
             }
+        }
+    }
+
+    // =======================================================================
+    // JOB 2: DỌN RÁC LỊCH RẢNH CỦA GIẢNG VIÊN (Chạy vào 2h sáng mỗi ngày)
+    // =======================================================================
+    @Scheduled(cron = "0 0 2 * * ?")
+    @Transactional
+    public void cleanUpInstructorAvailabilities() {
+        log.info("🧹 [CRONJOB] Bắt đầu dọn dẹp lịch rảnh (Availability) đã qua hạn...");
+
+        try {
+            // Xóa tất cả các slot có thời gian kết thúc trước thời điểm hiện tại
+            int deletedCount = instructorAvailabilityRepository.deletePastAvailabilities(LocalDateTime.now());
+            log.info("🧹 [CRONJOB] Đã dọn dẹp thành công {} bản ghi lịch rảnh rác.", deletedCount);
+        } catch (Exception e) {
+            log.error("❌ [CRONJOB] Lỗi khi dọn dẹp lịch rảnh: ", e);
+        }
+    }
+
+    @Scheduled(cron = "0 0 2 * * ?")
+    @Transactional
+    public void cleanUpWalletOtp(){
+        log.info("[CRON JOB] Bắt đầu dọn dẹp otp ví đã qua hạn");
+        try {
+            // Xóa tất cả các slot có thời gian kết thúc trước thời điểm hiện tại
+            int deletedCount = otpRepository.deleteExpiredOtps(LocalDateTime.now());
+            log.info("🧹 [CRONJOB] Đã dọn dẹp thành công {} bản ghi lịch rảnh rác.", deletedCount);
+        } catch (Exception e) {
+            log.error("❌ [CRONJOB] Lỗi khi dọn dẹp lịch rảnh: ", e);
         }
     }
 }

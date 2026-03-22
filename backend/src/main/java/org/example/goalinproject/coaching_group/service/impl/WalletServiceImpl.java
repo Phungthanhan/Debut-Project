@@ -6,18 +6,16 @@ import org.example.goalinproject.coaching_group.dto.response.WalletBalanceRespon
 import org.example.goalinproject.coaching_group.enums.WalletTransactionType;
 import org.example.goalinproject.coaching_group.enums.WithdrawalStatus;
 import org.example.goalinproject.coaching_group.service.WalletService;
-import org.example.goalinproject.entity.UserWallet;
-import org.example.goalinproject.repository.UserWalletRepository;
+import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.entity.*;
+import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.example.goalinproject.coaching_group.dto.response.WalletTransactionResponse;
-import org.example.goalinproject.entity.WalletTransaction;
-import org.example.goalinproject.repository.WalletTransactionRepository;
 import org.example.goalinproject.coaching_group.dto.request.WithdrawRequest;
 import org.example.goalinproject.coaching_group.dto.response.WithdrawResponse;
-import org.example.goalinproject.entity.WithdrawalRequest;
-import org.example.goalinproject.repository.WithdrawalRequestRepository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -31,6 +29,11 @@ public class WalletServiceImpl implements WalletService {
     private final UserWalletRepository userWalletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final WithdrawalRequestRepository withdrawalRequestRepository;
+    // ... các repo cũ
+    private final WalletOtpRepository walletOtpRepository;
+    private final UserRepository userRepository;
+    private final EmailService emailService;
+    private final StudentProfileRepository studentProfileRepository;
 
     @Override
     @Transactional
@@ -84,6 +87,21 @@ public class WalletServiceImpl implements WalletService {
     public WithdrawResponse requestWithdrawal(Long userId, WithdrawRequest request) {
         log.info("User {} is requesting to withdraw {}", userId, request.getAmount());
 
+        WalletOtp activeOtp = walletOtpRepository.findFirstByUserIdAndIsUsedFalseOrderByExpiryTimeDesc(userId)
+                .orElseThrow(() -> new RuntimeException("Bạn chưa yêu cầu mã OTP. Vui lòng bấm 'Gửi mã OTP' trước."));
+
+        if (activeOtp.getExpiryTime().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("Mã OTP đã hết hạn (quá 5 phút). Vui lòng yêu cầu mã mới.");
+        }
+
+        if (!activeOtp.getOtpCode().equals(request.getOtp())) {
+            throw new RuntimeException("Mã OTP không chính xác.");
+        }
+
+        // OTP đúng -> Đánh dấu đã dùng để không bị xài lại
+        activeOtp.setUsed(true);
+        walletOtpRepository.save(activeOtp);
+
         // 1. Validate đầu vào
         if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new RuntimeException("Số tiền rút phải lớn hơn 0");
@@ -136,5 +154,36 @@ public class WalletServiceImpl implements WalletService {
                 .withdrawId(withdrawalRecord.getId())
                 .status(withdrawalRecord.getStatus().toString())
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public void sendWithdrawalOtp(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng."));
+
+        StudentProfiles studentProfiles = studentProfileRepository.findByUserId(userId).get();
+
+        // 1. Sinh random 6 số (VD: 048291)
+        String otp = String.format("%06d", new java.util.Random().nextInt(999999));
+
+        // 2. Lưu vào Database
+        WalletOtp walletOtp = new WalletOtp();
+        walletOtp.setUserId(userId);
+        walletOtp.setOtpCode(otp);
+        walletOtp.setExpiryTime(LocalDateTime.now().plusMinutes(5)); // Mã sống được 5 phút
+        walletOtpRepository.save(walletOtp);
+
+        // 3. Gửi Email (Bác có thể tự viết thêm hàm sendSimpleEmail trong EmailService nếu chưa có)
+        String subject = "[Goalin] Mã xác thực rút tiền";
+        String content = "Xin chào " + studentProfiles.getFullName() + ",<br/><br/>"
+                + "Bạn vừa có yêu cầu rút tiền từ Ví tín dụng Goalin.<br/>"
+                + "Mã xác thực (OTP) của bạn là: <b style='font-size:24px; color:red;'>" + otp + "</b><br/>"
+                + "Mã này có hiệu lực trong vòng 5 phút. Tuyệt đối không chia sẻ mã này cho bất kỳ ai.<br/><br/>"
+                + "Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email này hoặc liên hệ hỗ trợ.";
+
+        // Gọi hàm gửi mail (Giả sử bác có hàm gửi mail HTML cơ bản)
+        emailService.sendEmail(user.getEmail(), subject, content);
+        // LƯU Ý: Chỗ này bác gọi cái hàm send mail có sẵn trong dự án của nhóm bác nhé!
     }
 }

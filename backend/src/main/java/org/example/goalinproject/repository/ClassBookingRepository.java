@@ -73,15 +73,20 @@ public interface ClassBookingRepository extends JpaRepository<ClassBooking, Long
 
     List<ClassBooking> findByMatchedClassId(Long matchedClassId);
 
-    @Query(value = "SELECT sb.survey_id FROM session_blueprints sb " +
-            "WHERE sb.survey_id IS NOT NULL " +
-            "AND sb.survey_id NOT IN (SELECT survey_id FROM coaching_survey_responses WHERE student_id = :studentId) " +
-            "AND ( " +
-            "   sb.id IN (SELECT blueprint_id FROM class_bookings WHERE student_id = :studentId) " +
-            "   OR " +
-            "   sb.id IN (SELECT c.blueprint_id FROM class_participations cp JOIN classes c ON cp.class_id = c.id WHERE cp.student_id = :studentId) " +
-            ") LIMIT 1", nativeQuery = true)
-    Long findFirstPendingSurveyId(@Param("studentId") Long studentId);
+    // 🔥 FIX: CHỈ BÁO NỢ KHẢO SÁT KHI LỚP ĐÃ CHỐT SỔ (COMPLETED)
+    @Query("SELECT bp.surveyId FROM ClassBooking cb " +
+            "JOIN ClassEntity c ON cb.matchedClassId = c.id " +
+            "JOIN SessionBlueprint bp ON cb.blueprintId = bp.id " +
+            "WHERE cb.studentId = :userId " +
+            "AND cb.status = 'CONFIRMED' " + // Vé đã được duyệt vào học
+            "AND c.status = 'COMPLETED' " +  // Lớp đã kết thúc
+            "AND bp.surveyId IS NOT NULL " + // Blueprint có bài khảo sát
+            "AND NOT EXISTS (" +
+            "    SELECT 1 FROM CoachingSurveyResponse csr " +
+            "    WHERE csr.surveyId = bp.surveyId " +
+            "    AND csr.studentId = :userId" +
+            ")")
+    Long findFirstPendingSurveyId(@Param("userId") Long userId);
 
     Page<ClassBooking> findByBlueprintIdAndStatusOrderByCreatedAtAsc(Long blueprintId, BookingStatus status, Pageable pageable);
 
@@ -159,4 +164,9 @@ public interface ClassBookingRepository extends JpaRepository<ClassBooking, Long
     List<ClassBooking> findStudentsForAiMatching();
 
     Optional<ClassBooking> findByStudentIdAndBlueprintId(Long studentId, Long blueprintId);
+
+    long countByMatchedClassIdAndStatusIn(Long matchedClassId, List<BookingStatus> statuses);
+
+    Optional<ClassBooking> findFirstByStudentIdAndPathwayIdAndStatusInOrderByUpdatedAtDesc(
+            Long studentId, Long pathwayId, List<BookingStatus> statuses);
 }

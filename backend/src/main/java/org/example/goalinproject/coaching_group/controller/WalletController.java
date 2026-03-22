@@ -58,4 +58,14 @@ public class WalletController {
                 .result(response)
                 .build();
     }
+
+    // 🔥 API MỚI: YÊU CẦU GỬI MÃ OTP
+    @PostMapping("/send-otp")
+    public ApiResponse<Void> sendWithdrawalOtp(@CurrentUser User currentUser) {
+        walletService.sendWithdrawalOtp(currentUser.getId());
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã gửi mã OTP thành công")
+                .build();
+    }
 }

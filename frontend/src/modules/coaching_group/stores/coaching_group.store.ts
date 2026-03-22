@@ -241,7 +241,21 @@ export const useCoachingGroupStore = defineStore('coachingGroupStore', {
       } finally {
         this.savingAvailability = false;
       }
-    }
+    },
+    // 🔥 BỔ SUNG: Action xử lý gửi OTP
+    async sendWithdrawalOtp() {
+      // Có thể thêm loading state nếu bác muốn: this.sendingOtp = true;
+      try {
+        const res = await CoachingGroupService.sendWithdrawalOtp();
+        if (res.code === 1000 || res.code === 200) {
+          return true;
+        }
+        return false;
+      } catch (error: any) {
+        ElMessage.error(error.response?.data?.message || 'Không thể gửi mã OTP lúc này.');
+        return false;
+      }
+    },
   },
 
   // ==========================

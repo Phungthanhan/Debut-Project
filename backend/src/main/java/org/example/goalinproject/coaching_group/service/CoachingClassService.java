@@ -16,7 +16,6 @@ public interface CoachingClassService {
     // 2. Đóng nốt (Ví Refund hoặc VNPAY)
     PaymentRedirectResponse payFinal(Long userId, Long matchedClassId, PayFinalRequest request, String clientIp);
 
-    CancelPreviewResponse previewCancelRefund(Long userId, Long classId); // classId có thể là blueprintId (đang chờ) hoặc matchedClassId (đã ghép)
-
-    CancelClassResponse cancelClassAndRefund(Long userId, Long classId, CancelClassRequest request);
+    CancelPreviewResponse previewCancelRefund(Long userId, Long pathwayId);
+    CancelClassResponse cancelClassAndRefund(Long userId, Long pathwayId, CancelClassRequest request);
 }

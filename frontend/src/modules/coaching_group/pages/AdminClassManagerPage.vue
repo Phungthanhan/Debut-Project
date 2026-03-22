@@ -39,19 +39,32 @@
 
     <el-card shadow="never" class="rounded-2xl border-gray-200">
       
-      <div class="mb-4 flex items-center gap-2">
-        <span class="text-sm font-bold text-gray-500">Lọc theo:</span>
-        <el-radio-group v-model="statusFilter" @change="handleFilterChange" size="default">
-          <el-radio-button label="">Tất cả</el-radio-button>
-          <el-radio-button label="DRAFT">Nháp</el-radio-button>
-          <el-radio-button label="OPEN">Chờ khai giảng</el-radio-button>
-          <el-radio-button label="IN_PROGRESS">Đang học</el-radio-button>
-          <el-radio-button label="COMPLETED">Đã xong</el-radio-button>
-          <el-radio-button label="CANCELLED">Đã hủy</el-radio-button>
-        </el-radio-group>
+      <div class="mb-6 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
+        <div class="flex items-center gap-2 overflow-x-auto w-full xl:w-auto pb-2 xl:pb-0">
+          <span class="text-sm font-bold text-gray-500 whitespace-nowrap">Lọc theo:</span>
+          <el-radio-group v-model="statusFilter" @change="handleFilterChange" size="default" class="flex-shrink-0">
+            <el-radio-button label="">Tất cả</el-radio-button>
+            <el-radio-button label="DRAFT">Nháp</el-radio-button>
+            <el-radio-button label="OPEN">Chờ khai giảng</el-radio-button>
+            <el-radio-button label="IN_PROGRESS">Đang học</el-radio-button>
+            <el-radio-button label="COMPLETED">Đã xong</el-radio-button>
+            <el-radio-button label="CANCELLED">Đã hủy</el-radio-button>
+          </el-radio-group>
+        </div>
+
+        <div class="w-full xl:w-80">
+          <el-input
+            v-model="searchQuery"
+            placeholder="Tìm theo Mã, Tên Lớp, Mentor..."
+            clearable
+            size="large"
+            :prefix-icon="Search"
+            class="shadow-sm"
+          />
+        </div>
       </div>
 
-      <el-table :data="coachingClasses" v-loading="loadingClasses" style="width: 100%" :header-cell-style="{background:'#f8fafc', color:'#4b5563', fontWeight:'bold'}">
+      <el-table :data="paginatedClasses" v-loading="loadingClasses" style="width: 100%" :header-cell-style="{background:'#f8fafc', color:'#4b5563', fontWeight:'bold'}">
         
         <el-table-column label="Mã Lớp" prop="id" width="100" align="center">
           <template #default="{ row }"><span class="font-black text-indigo-900 bg-indigo-50 px-2 py-1 rounded-md">#{{ row.id }}</span></template>
@@ -133,6 +146,21 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div class="mt-6 flex justify-between items-center bg-gray-50 px-4 py-3 rounded-xl border border-gray-100">
+        <div class="text-sm font-medium text-gray-500">
+          Tổng cộng <strong class="text-indigo-600">{{ filteredClasses.length }}</strong> lớp
+        </div>
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :page-sizes="[10, 20, 50, 100]"
+          :background="true"
+          layout="sizes, prev, pager, next, jumper"
+          :total="filteredClasses.length"
+        />
+      </div>
+
     </el-card>
 
     <el-drawer v-model="isDrawerVisible" :title="formMode === 'CREATE' ? '🚀 KHỞI TẠO LỚP MỚI' : '⚙️ CÀI ĐẶT LỚP HỌC'" size="500px" destroy-on-close>
@@ -409,10 +437,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useAdminStore } from '../stores/admin.store';
-import { Plus, Edit, Delete, Calendar, Setting, VideoCamera, DataLine, Warning, UserFilled, Check, User, WarningFilled, Document, Promotion, RefreshLeft } from '@element-plus/icons-vue';
+import { Plus, Edit, Delete, Calendar, Setting, VideoCamera, DataLine, Warning, UserFilled, Check, User, WarningFilled, Document, Promotion, RefreshLeft, Search } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 
 const adminStore = useAdminStore();
@@ -422,7 +450,12 @@ const {
   coachingOperators, classLogs, loadingLogs, statistics 
 } = storeToRefs(adminStore);
 
+// 🔥 KHAI BÁO STATE TÌM KIẾM & PHÂN TRANG 🔥
 const statusFilter = ref('');
+const searchQuery = ref('');
+const currentPage = ref(1);
+const pageSize = ref(10);
+
 const isAddStudentModalVisible = ref(false);
 
 // Drawer Form State
@@ -441,6 +474,38 @@ const formData = ref({
   timeSlot: '',
   status: 'DRAFT'
 });
+
+// 🔥 COMPUTED CHO TÌM KIẾM (Client-side) 🔥
+const filteredClasses = computed(() => {
+  let result = coachingClasses.value;
+  
+  if (searchQuery.value) {
+    const q = searchQuery.value.toLowerCase();
+    result = result.filter(c => 
+      (c.title && c.title.toLowerCase().includes(q)) || 
+      (c.id && c.id.toString().includes(q)) ||
+      (c.instructorName && c.instructorName.toLowerCase().includes(q))
+    );
+  }
+  return result;
+});
+
+// 🔥 COMPUTED CHO PHÂN TRANG (Cắt mảng đã lọc) 🔥
+const paginatedClasses = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value;
+  const end = start + pageSize.value;
+  return filteredClasses.value.slice(start, end);
+});
+
+// Khi thay đổi Tab Radio hoặc Gõ tìm kiếm, ép nó nhảy về trang 1
+watch(searchQuery, () => {
+  currentPage.value = 1;
+});
+
+const handleFilterChange = (val: string) => {
+  currentPage.value = 1; // Reset trang 1 khi lọc
+  adminStore.fetchCoachingClasses(val);
+};
 
 const searchOp = (query: string) => {
   if (query) adminStore.searchOperators(query);
@@ -464,16 +529,12 @@ const selectedClassTitle = ref('');
 
 onMounted(async () => {
   adminStore.fetchCoachingClasses();
-  // 🔥 Gọi hàm fetch thống kê ngay khi load trang
   if(adminStore.fetchClassStatistics) adminStore.fetchClassStatistics();
 
   if (availableCoaches.value.length === 0) adminStore.fetchAvailableCoaches();
   if (blueprints.value?.length === 0 && adminStore.fetchBlueprints) adminStore.fetchBlueprints();
-  // Fetch pathways để render Group Options
   if (pathways.value?.length === 0 && adminStore.fetchPathways) adminStore.fetchPathways();
 });
-
-const handleFilterChange = (val: string) => adminStore.fetchCoachingClasses(val);
 
 // Helpers
 const formatAgeGroup = (age: string) => {
@@ -528,7 +589,6 @@ const openEditDrawer = async (row: any) => {
   formData.value = { 
     id: row.id, title: row.title, blueprintId: row.blueprintId,
     coachId: row.instructorId, 
-    // 🔥 ĐÃ CÓ DATA TỪ BACKEND
     operatorId: row.operatorId,
     operatorStatus: row.operatorStatus, 
     capacity: row.capacity || 10,
@@ -537,20 +597,16 @@ const openEditDrawer = async (row: any) => {
   
   isDrawerVisible.value = true;
   
-  // 🔥 BƯỚC "MỒI" DỮ LIỆU CHO EL-SELECT
   if (row.operatorId && row.operatorName) {
-    // Nếu lớp đã có CSKH, tống luôn họ vào mảng để El-Select hiển thị được Tên
     adminStore.coachingOperators = [{
       id: row.operatorId,
       fullName: row.operatorName,
-      email: 'Đã phân công' // Đoạn này để tạm vì API getClasses không trả email
+      email: 'Đã phân công' 
     }];
   } else {
-    // Nếu chưa có, tải danh sách mặc định
     adminStore.searchOperators('');
   }
 
-  // Tải Audit Log
   await adminStore.fetchClassLogs(row.id);
 };
 
@@ -573,7 +629,6 @@ const submitForm = async (actionType: 'CREATE' | 'SAVE' | 'PUBLISH') => {
     } else {
       if (!formData.value.id) return;
       
-      // 🔥 FIX LỖI: BẺ LÁI SANG GỌI API APPROVE ĐỂ KÍCH HOẠT LOGIC GỬI MAIL & MỞ KHÓA HỌC SINH
       if (actionType === 'PUBLISH') {
         const success = await adminStore.approveDraftClass(formData.value.id, {
           coachId: formData.value.coachId,
@@ -581,15 +636,11 @@ const submitForm = async (actionType: 'CREATE' | 'SAVE' | 'PUBLISH') => {
         });
         
         if (success) {
-          // Cái ElMessage.success('Duyệt Lớp Đề xuất thành công!') đã có sẵn trong action của Pinia store rồi
           isDrawerVisible.value = false;
-          // Cập nhật lại danh sách lớp để thấy lớp đã nhảy sang tab OPEN
           await adminStore.fetchCoachingClasses();
-          // Cập nhật lại thống kê số lượng
           if(adminStore.fetchClassStatistics) adminStore.fetchClassStatistics();
         }
       } else {
-        // LUỒNG SAVE BÌNH THƯỜNG (Chỉ cập nhật vỏ)
         const success = await adminStore.updateClass(formData.value.id, {...formData.value});
         if (success) {
           ElMessage.success('Đã lưu thay đổi');
@@ -619,7 +670,6 @@ const removeStudent = async (classId: number, studentId: number) => {
     ElMessage.success("Đã trả học viên về Bể chờ!");
     await adminStore.fetchStudentsInClass(classId);
     await adminStore.fetchCoachingClasses(); 
-    // 🔥 Gọi lại thống kê
     if(adminStore.fetchClassStatistics) adminStore.fetchClassStatistics();
   }
 };
@@ -636,7 +686,6 @@ const handleAddStudent = async (studentId: number) => {
     isAddStudentModalVisible.value = false;
     await adminStore.fetchStudentsInClass(selectedClassId.value);
     await adminStore.fetchCoachingClasses();
-    // 🔥 Gọi lại thống kê
     if(adminStore.fetchClassStatistics) adminStore.fetchClassStatistics();
   }
 };

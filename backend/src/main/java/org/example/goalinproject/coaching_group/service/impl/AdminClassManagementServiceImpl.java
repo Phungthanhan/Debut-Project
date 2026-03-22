@@ -244,7 +244,13 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                     .orElse(null);
 
             // Lấy sĩ số thực tế (Dùng lại hàm count có sẵn của bác)
-            long enrolledCount = classParticipationRepository.countConfirmedParticipants(clazz.getId());
+            // 🔥 FIX: Đếm sĩ số từ bảng ClassBooking (Bao gồm cả người chờ nộp tiền và người đã chốt)
+            List<BookingStatus> activeClassStatuses = java.util.Arrays.asList(
+                    BookingStatus.PROPOSED_MATCH, // Đang ở lớp Nháp
+                    BookingStatus.MATCHED,        // Đang chờ đóng 70%
+                    BookingStatus.CONFIRMED       // Đã đóng full tiền
+            );
+            long enrolledCount = classBookingRepository.countByMatchedClassIdAndStatusIn(clazz.getId(), activeClassStatuses);
 
             return CoachingClassAdminResponse.builder()
                     .id(clazz.getId())

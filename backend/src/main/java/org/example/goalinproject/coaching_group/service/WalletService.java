@@ -17,4 +17,6 @@ public interface WalletService {
     List<WalletTransactionResponse> getTransactionHistory(Long userId);
 
     WithdrawResponse requestWithdrawal(Long userId, WithdrawRequest request);
+
+    void sendWithdrawalOtp(Long userId);
 }

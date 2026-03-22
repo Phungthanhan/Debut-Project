@@ -97,4 +97,9 @@ public interface InstructorAvailabilityRepository extends JpaRepository<Instruct
             @Param("startTime") LocalDateTime startTime,
             @Param("endTime") LocalDateTime endTime
     );
+
+    // 🔥 BỔ SUNG: Dọn dẹp toàn bộ lịch rảnh đã trôi qua trong quá khứ
+    @Modifying
+    @Query("DELETE FROM InstructorAvailability i WHERE i.endTime < :now")
+    int deletePastAvailabilities(@Param("now") LocalDateTime now);
 }

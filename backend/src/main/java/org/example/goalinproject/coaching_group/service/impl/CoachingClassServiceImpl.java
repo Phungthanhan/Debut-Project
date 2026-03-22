@@ -262,45 +262,43 @@ public class CoachingClassServiceImpl implements CoachingClassService {
     // 4. XEM TRƯỚC HỦY VÀ HOÀN TIỀN
     // =================================================================
     @Override
-    public CancelPreviewResponse previewCancelRefund(Long userId, Long classId) {
-        log.info("Preview refund for User {} and Class/Blueprint ID {}", userId, classId);
+    public CancelPreviewResponse previewCancelRefund(Long userId, Long pathwayId) {
+        log.info("Preview refund for User {} and Pathway ID {}", userId, pathwayId);
 
-        // Tìm Booking của học sinh (Bao gồm cả việc tìm người có Bùa Hộ Mệnh đang ở bể chờ)
-        ClassBooking booking = classBookingRepository.findByStudentIdAndMatchedClassIdAndStatus(userId, classId, BookingStatus.CONFIRMED)
-                .orElseGet(() -> classBookingRepository.findByStudentIdAndMatchedClassIdAndStatus(userId, classId, BookingStatus.MATCHED)
-                        .orElseGet(() -> classBookingRepository.findByStudentIdAndBlueprintIdAndStatus(userId, classId, BookingStatus.WAITING)
-                                // 🔥 FIX 3: Bổ sung tìm kiếm cho người đã đóng 100% nhưng đang nằm ở Bể chờ (Chưa có mã lớp)
-                                .orElseGet(() -> classBookingRepository.findByStudentIdAndBlueprintIdAndStatus(userId, classId, BookingStatus.CONFIRMED)
-                                        .orElseThrow(() -> new RuntimeException("Không tìm thấy dữ liệu lớp học có thể hủy của bạn.")))));
-        // Lấy giá trị của CẢ GÓI thay vì 1 buổi
-        CoachingPathway pathway = coachingPathwayRepository.findById(booking.getPathwayId()).get();
+        // 1. Tìm Booking (Vé) của học sinh dựa trên Gói lộ trình
+        List<BookingStatus> activeStatuses = Arrays.asList(
+                BookingStatus.WAITING, BookingStatus.PROPOSED_MATCH,
+                BookingStatus.MATCHED, BookingStatus.CONFIRMED
+        );
+
+        ClassBooking booking = classBookingRepository.findFirstByStudentIdAndPathwayIdAndStatusInOrderByUpdatedAtDesc(
+                userId, pathwayId, activeStatuses
+        ).orElseThrow(() -> new RuntimeException("Không tìm thấy dữ liệu đặt cọc hợp lệ hoặc bạn đã hoàn thành lộ trình (Không thể tự hủy)."));
+
+        CoachingPathway pathway = coachingPathwayRepository.findById(booking.getPathwayId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy Gói Lộ Trình tương ứng."));
+
+        // 2. Tính tiền gốc đã nộp
         BigDecimal totalPaid = BigDecimal.ZERO;
-        String ruleCode = "";
-
-        if (booking.getStatus() == BookingStatus.WAITING || booking.getStatus() == BookingStatus.MATCHED) {
-            totalPaid = booking.getDepositAmount(); // Mới đóng 30%
+        if (booking.getStatus() == BookingStatus.WAITING || booking.getStatus() == BookingStatus.MATCHED || booking.getStatus() == BookingStatus.PROPOSED_MATCH) {
+            totalPaid = booking.getDepositAmount() != null ? booking.getDepositAmount() : BigDecimal.ZERO; // Mới đóng 30%
         } else if (booking.getStatus() == BookingStatus.CONFIRMED) {
             totalPaid = pathway.getPrice(); // Đã đóng 100%
         }
 
+        // 3. Khởi tạo biến luật hoàn tiền
+        String ruleCode = "WAITING_POOL";
         BigDecimal refundAmount = BigDecimal.ZERO;
         BigDecimal feeAmount = BigDecimal.ZERO;
         String ruleDescription = "";
 
-        // Tái sử dụng StudentJourney để xem học sinh đã học được mấy buổi rồi
         StudentJourney journey = studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS).orElse(null);
 
-        if (booking.getStatus() == BookingStatus.WAITING || booking.getStatus() == BookingStatus.MATCHED) {
-            ruleCode = "WAITING_POOL";
-            CoachingRefundRule rule = coachingRefundRuleRepository.findByRuleCodeAndIsActiveTrue(ruleCode).orElseThrow();
-            ruleDescription = rule.getDescription();
-            feeAmount = totalPaid.multiply(rule.getFeePercentage()).divide(new BigDecimal("100"), 0, java.math.RoundingMode.HALF_UP);
-            refundAmount = totalPaid.subtract(feeAmount);
-        }
-        else if (booking.getStatus() == BookingStatus.CONFIRMED) {
+        // 4. KIỂM TRA LUẬT CHO NGƯỜI ĐÃ ĐÓNG FULL TIỀN (CONFIRMED)
+        if (booking.getStatus() == BookingStatus.CONFIRMED) {
 
-            // NẾU HỌC SINH ĐANG Ở BUỔI 2 TRỞ ĐI (Tức là đã khai giảng)
             if (journey != null && journey.getCurrentSessionIndex() > 1) {
+                // Đã học buổi 2 trở đi
                 ruleCode = "AFTER_START";
                 CoachingRefundRule rule = coachingRefundRuleRepository.findByRuleCodeAndIsActiveTrue(ruleCode).orElseThrow();
                 ruleDescription = rule.getDescription();
@@ -309,37 +307,40 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                 long pastSessions = journey.getCurrentSessionIndex() - 1; // Số buổi ĐÃ HỌC XONG
 
                 if (totalSessions > 0) {
-                    // Khấu trừ số tiền tương ứng với các buổi đã học
                     BigDecimal pricePerSession = totalPaid.divide(BigDecimal.valueOf(totalSessions), 2, java.math.RoundingMode.HALF_UP);
                     feeAmount = pricePerSession.multiply(BigDecimal.valueOf(pastSessions));
                     refundAmount = totalPaid.subtract(feeAmount);
                 }
             } else {
-                // CHƯA KHAI GIẢNG (Đang đợi buổi 1) -> Check 48h (Giữ nguyên logic cũ của bác)
-                ClassSchedule firstSchedule = classScheduleRepository.findFirstByClassIdOrderByStartTimeAsc(booking.getMatchedClassId()).orElse(null);
+                // Chưa khai giảng (hoặc đang kẹt ở bể chờ nhưng đóng full)
+                ClassSchedule firstSchedule = null;
+                if (booking.getMatchedClassId() != null) {
+                    firstSchedule = classScheduleRepository.findFirstByClassIdOrderByStartTimeAsc(booking.getMatchedClassId()).orElse(null);
+                }
+
                 if (firstSchedule == null) {
                     ruleCode = "WAITING_POOL";
-                    CoachingRefundRule rule = coachingRefundRuleRepository.findByRuleCodeAndIsActiveTrue(ruleCode).orElseThrow();
-                    feeAmount = totalPaid.multiply(rule.getFeePercentage()).divide(new BigDecimal("100"), 0, java.math.RoundingMode.HALF_UP);
-                    refundAmount = totalPaid.subtract(feeAmount);
-                    ruleDescription = rule.getDescription();
                 } else {
-                    LocalDateTime now = LocalDateTime.now();
-                    long hoursUntilStart = ChronoUnit.HOURS.between(now, firstSchedule.getStartTime());
-
+                    long hoursUntilStart = java.time.temporal.ChronoUnit.HOURS.between(LocalDateTime.now(), firstSchedule.getStartTime());
                     if (hoursUntilStart >= 48) {
                         ruleCode = "BEFORE_48H";
                     } else {
                         ruleCode = "LESS_THAN_48H";
                     }
-
-                    CoachingRefundRule rule = coachingRefundRuleRepository.findByRuleCodeAndIsActiveTrue(ruleCode).orElseThrow();
-                    ruleDescription = rule.getDescription();
-
-                    feeAmount = totalPaid.multiply(rule.getFeePercentage()).divide(new BigDecimal("100"), 0, java.math.RoundingMode.HALF_UP);
-                    refundAmount = totalPaid.subtract(feeAmount);
                 }
+
+                CoachingRefundRule rule = coachingRefundRuleRepository.findByRuleCodeAndIsActiveTrue(ruleCode).orElseThrow();
+                ruleDescription = rule.getDescription();
+                feeAmount = totalPaid.multiply(rule.getFeePercentage()).divide(new BigDecimal("100"), 0, java.math.RoundingMode.HALF_UP);
+                refundAmount = totalPaid.subtract(feeAmount);
             }
+        }
+        // 5. KIỂM TRA LUẬT CHO NGƯỜI MỚI CỌC 30% (WAITING, MATCHED)
+        else {
+            CoachingRefundRule rule = coachingRefundRuleRepository.findByRuleCodeAndIsActiveTrue(ruleCode).orElseThrow();
+            ruleDescription = rule.getDescription();
+            feeAmount = totalPaid.multiply(rule.getFeePercentage()).divide(new BigDecimal("100"), 0, java.math.RoundingMode.HALF_UP);
+            refundAmount = totalPaid.subtract(feeAmount);
         }
 
         if (refundAmount.compareTo(BigDecimal.ZERO) < 0) refundAmount = BigDecimal.ZERO;
@@ -357,34 +358,37 @@ public class CoachingClassServiceImpl implements CoachingClassService {
     // =================================================================
     @Override
     @Transactional
-    public CancelClassResponse cancelClassAndRefund(Long userId, Long classId, CancelClassRequest request) {
-        log.info("User {} confirms canceling class/blueprint {}", userId, classId);
+    public CancelClassResponse cancelClassAndRefund(Long userId, Long pathwayId, CancelClassRequest request) {
+        log.info("User {} confirms canceling pathway ID {}", userId, pathwayId);
 
         if (!Boolean.TRUE.equals(request.getConfirm())) {
             throw new RuntimeException("Bạn chưa xác nhận thao tác hủy lớp.");
         }
 
-        CancelPreviewResponse preview = this.previewCancelRefund(userId, classId);
+        // Gọi lại hàm Preview ở trên để lấy chính xác số tiền
+        CancelPreviewResponse preview = this.previewCancelRefund(userId, pathwayId);
 
-        // Tìm Booking của học sinh (Bao gồm cả việc tìm người có Bùa Hộ Mệnh đang ở bể chờ)
-        ClassBooking booking = classBookingRepository.findByStudentIdAndMatchedClassIdAndStatus(userId, classId, BookingStatus.CONFIRMED)
-                .orElseGet(() -> classBookingRepository.findByStudentIdAndMatchedClassIdAndStatus(userId, classId, BookingStatus.MATCHED)
-                        .orElseGet(() -> classBookingRepository.findByStudentIdAndBlueprintIdAndStatus(userId, classId, BookingStatus.WAITING)
-                                // 🔥 FIX 3: Bổ sung tìm kiếm cho người đã đóng 100% nhưng đang nằm ở Bể chờ (Chưa có mã lớp)
-                                .orElseGet(() -> classBookingRepository.findByStudentIdAndBlueprintIdAndStatus(userId, classId, BookingStatus.CONFIRMED)
-                                        .orElseThrow(() -> new RuntimeException("Không tìm thấy dữ liệu lớp học có thể hủy của bạn.")))));
+        List<BookingStatus> activeStatuses = Arrays.asList(
+                BookingStatus.WAITING, BookingStatus.PROPOSED_MATCH,
+                BookingStatus.MATCHED, BookingStatus.CONFIRMED
+        );
+
+        ClassBooking booking = classBookingRepository.findFirstByStudentIdAndPathwayIdAndStatusInOrderByUpdatedAtDesc(
+                userId, pathwayId, activeStatuses
+        ).orElseThrow(() -> new RuntimeException("Không tìm thấy dữ liệu lớp học có thể hủy của bạn."));
+
         // Hủy Booking
         booking.setStatus(BookingStatus.CANCELLED);
         classBookingRepository.save(booking);
 
-        // Hủy Vé Tàu (Hành trình)
+        // Hủy Vé Tàu (Student Journey)
         studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS)
                 .ifPresent(journey -> {
                     journey.setStatus(JourneyStatus.CANCELLED);
                     studentJourneyRepository.save(journey);
                 });
 
-        // Hủy suất học thực tế
+        // Xóa khỏi danh sách lớp thực tế
         if (booking.getMatchedClassId() != null) {
             classParticipationRepository.findByClassIdAndStudentId(booking.getMatchedClassId(), userId)
                     .ifPresent(participation -> {
@@ -394,7 +398,7 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                     });
         }
 
-        // Hoàn tiền vào ví (Giữ nguyên logic cũ của bác)
+        // Bơm tiền vào ví
         BigDecimal refundAmount = preview.getRefundAmount();
         if (refundAmount.compareTo(BigDecimal.ZERO) > 0) {
             UserWallet wallet = userWalletRepository.findByUserId(userId)

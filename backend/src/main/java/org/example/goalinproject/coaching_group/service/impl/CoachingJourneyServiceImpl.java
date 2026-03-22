@@ -134,6 +134,7 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
         String pathwayName = null;
         Integer targetSessionIndex = 0;
         Integer totalSessions = 0;
+        Long currentPathwayId = null;
 
         Long matchedClassId = null;
         String className = null;
@@ -163,6 +164,8 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
             log.info("Booking status {}", status);
             matchedClassId = booking.getMatchedClassId();
             targetSessionIndex = booking.getTargetSessionIndex() != null ? booking.getTargetSessionIndex() : 1;
+
+            currentPathwayId = booking.getPathwayId();
 
             // 🔥 TÍNH TOÁN TIỀN NONG TỪ PATHWAY ID TRONG BOOKING
             if (booking.getPathwayId() != null) {
@@ -267,7 +270,7 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
                 .hasPackage(activeJourney.isPresent() || activeBooking.isPresent())
                 .currentStage(currentStage)
                 .currentTags(currentTags)
-
+                .pathwayId(currentPathwayId)// 🔥 Bơm ID Gói vào
                 .pathwayName(pathwayName)
                 .targetSessionIndex(targetSessionIndex)
                 .totalSessions(totalSessions)

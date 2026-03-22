@@ -9,12 +9,15 @@ import java.math.BigDecimal;
 public class WithdrawRequest {
     private BigDecimal amount;
 
-    @JsonProperty("bank_name")
+    @JsonProperty("bankName")
     private String bankName; // Ánh xạ vào cột bank_code trong DB
 
-    @JsonProperty("account_number")
+    @JsonProperty("accountNumber")
     private String accountNumber;
 
-    @JsonProperty("account_name")
+    @JsonProperty("accountName")
     private String accountName;
+
+    @JsonProperty("otp") // 🔥 Thêm trường nhận OTP từ Frontend
+    private String otp;
 }
