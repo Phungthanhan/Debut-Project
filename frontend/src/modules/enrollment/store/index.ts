@@ -32,6 +32,9 @@ export const useEnrollmentStore = defineStore('enrollment', {
     isProcessingPayment: false,         // Loading khi bấm nút thanh toán
     myCoachingSessions: [] as CoachingSession[],
     isFetchingCoaching: false,
+    pendingSurvey: null as any,
+    isFetchingSurvey: false,
+    isSubmittingSurvey: false,
   }),
 
   getters: {
@@ -262,6 +265,7 @@ export const useEnrollmentStore = defineStore('enrollment', {
       this.isFetchingClasses = true;
       try {
         const res = await EnrollmentAPI.getMyClasses({ limit: 100 });
+        console.log(res)
         if (res.data?.result) {
           this.myClasses = res.data.result.content || [];
         } else {
@@ -371,6 +375,38 @@ export const useEnrollmentStore = defineStore('enrollment', {
         this.myCoachingSessions = [];
       } finally {
         this.isFetchingCoaching = false;
+      }
+    },
+    // Thêm vào Actions
+    async fetchPendingSurvey() {
+      this.isFetchingSurvey = true;
+      this.pendingSurvey = null;
+      try {
+        const res = await EnrollmentAPI.getPendingSurvey();
+        this.pendingSurvey = res.data?.result || (res as any).result;
+        return this.pendingSurvey;
+      } catch (err: any) {
+        console.error("Lỗi kiểm tra khảo sát nợ:", err);
+      } finally {
+        this.isFetchingSurvey = false;
+      }
+    },
+
+    async submitCoachingSurvey(surveyId: number, answers: { questionId: number, selectedOptionId: string }[]) {
+      this.isSubmittingSurvey = true;
+      try {
+        const payload = { answers };
+        const res = await EnrollmentAPI.submitCoachingSurvey(surveyId, payload);
+        const result = res.data?.result || (res as any).result;
+        if (result) {
+          this.pendingSurvey = null; // Nộp xong thì xóa nợ
+          return result;
+        }
+      } catch (err: any) {
+        console.error("Lỗi nộp bài khảo sát:", err);
+        throw err;
+      } finally {
+        this.isSubmittingSurvey = false;
       }
     },
 

@@ -269,7 +269,7 @@
               v-for="slot in slots"
               :key="slot.id + '-' + slot.subId"
               class="group relative bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-lg hover:border-indigo-300 transition-all duration-300 cursor-pointer overflow-hidden"
-              @click="goToDashboard(slot.dashboard_url)"
+              @click="goToDashboard(slot.dashboard_url, slot.id)"
             >
               <div
                 class="absolute left-0 top-0 bottom-0 w-1.5"
@@ -396,8 +396,8 @@ const dateRange = ref<[Date, Date]>([new Date(), new Date()]);
 // --- STATS COMPUTED ---
 const stats = computed(() => {
   const list = schedule.value;
-  const classCount = list.filter((s) => s.type !== "COACHING").length;
-  const coachingCount = list.filter((s) => s.type === "COACHING").length;
+  const classCount = list.filter((s) => s.type === "CLASS" || s.type === "WORKSHOP").length;
+  const coachingCount = list.filter((s) => s.type === "COACHING" || s.type === "GROUP_COACHING").length;
 
   const totalMinutes = list.reduce((acc, curr) => {
     const start = new Date(curr.start_time).getTime();
@@ -408,7 +408,7 @@ const stats = computed(() => {
   return {
     total: list.length,
     classCount,
-    coachingCount,
+    coachingCount, // Đã gộp cả Coaching 1-1 và Group
     hours: (totalMinutes / (1000 * 60 * 60)).toFixed(1),
   };
 });
@@ -572,7 +572,11 @@ const selectDate = (date: Date) => {
   fetchSchedule();
 };
 
-const goToDashboard = (url: string) => router.push(url);
+const goToDashboard = (url: string, scheduleId: number) => {
+  // Nếu url đã có sẵn dấu ? thì dùng &, chưa có thì dùng ?
+  const separator = url.includes('?') ? '&' : '?';
+  router.push(`${url}${separator}scheduleId=${scheduleId}`);
+};
 
 // --- FORMATTERS ---
 const getDayName = (isoStr: string) => {
@@ -596,22 +600,26 @@ const formatDateTime = (isoStr: string) =>
   dayjs(isoStr).format("HH:mm DD/MM/YYYY");
 const formatTime = (isoStr: string) => dayjs(isoStr).format("HH:mm");
 
+// 3. Cập nhật các hàm Format UI
 const getTypeColor = (type: string) => {
   if (type === "COACHING") return "bg-orange-500";
+  if (type === "GROUP_COACHING") return "bg-teal-500"; // Màu xanh ngọc cho Group
   if (type === "WORKSHOP") return "bg-purple-500";
   return "bg-blue-600";
 };
 
 const getTypeName = (type: string) => {
   if (type === "COACHING") return "Coaching 1-1";
+  if (type === "GROUP_COACHING") return "Coaching group"; // Tên hiển thị
   if (type === "WORKSHOP") return "Workshop";
   return "Class";
 };
 
 const getTypeTag = (type: string) => {
   if (type === "COACHING") return "warning";
+  if (type === "GROUP_COACHING") return "success"; // Tag màu xanh
   if (type === "WORKSHOP") return "danger";
-  return "primary"; // <--- SỬA CHỖ NÀY ĐỂ HẾT LỖI VÀNG
+  return "primary"; 
 };
 
 watch(

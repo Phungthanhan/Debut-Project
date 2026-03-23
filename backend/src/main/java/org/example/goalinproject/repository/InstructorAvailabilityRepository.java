@@ -2,6 +2,7 @@ package org.example.goalinproject.repository;
 
 import org.example.goalinproject.entity.InstructorAvailability;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -51,4 +52,42 @@ public interface InstructorAvailabilityRepository extends JpaRepository<Instruct
             @Param("startTime") LocalDateTime startTime,
             @Param("endTime") LocalDateTime endTime
     );
+
+    @Query("SELECT ia FROM InstructorAvailability ia " +
+            "WHERE ia.instructorId = :instructorId " +
+            "AND ia.endTime > :now " +
+            "ORDER BY ia.startTime ASC")
+    List<InstructorAvailability> findFutureAvailabilities(
+            @Param("instructorId") Long instructorId,
+            @Param("now") LocalDateTime now
+    );
+
+    // ... (Giữ nguyên hàm findFutureAvailabilities cũ)
+
+    // Bổ sung hàm kiểm tra xem có bị trùng lịch không
+    @Query("SELECT COUNT(ia) FROM InstructorAvailability ia " +
+            "WHERE ia.instructorId = :instructorId " +
+            "AND ia.startTime < :endTime AND ia.endTime > :startTime")
+    long countOverlappingSlots(
+            @Param("instructorId") Long instructorId,
+            @Param("startTime") LocalDateTime startTime,
+            @Param("endTime") LocalDateTime endTime
+    );
+
+    @Modifying
+    @Query("DELETE FROM InstructorAvailability i " +
+            "WHERE i.instructorId = :instructorId " +
+            "AND (i.isLocked = false OR i.isLocked IS NULL) " +
+            "AND i.startTime >= :startTime " +
+            "AND i.startTime <= :endTime")
+    void deleteByInstructorIdAndIsLockedFalseAndStartTimeBetween(
+            @Param("instructorId") Long instructorId,
+            @Param("startTime") LocalDateTime startTime,
+            @Param("endTime") LocalDateTime endTime
+    );
+
+    // 🔥 BỔ SUNG: Dọn dẹp toàn bộ lịch rảnh đã trôi qua trong quá khứ
+    @Modifying
+    @Query("DELETE FROM InstructorAvailability i WHERE i.endTime < :now")
+    int deletePastAvailabilities(@Param("now") LocalDateTime now);
 }

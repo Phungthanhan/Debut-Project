@@ -57,6 +57,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private final ClassScheduleRepository classScheduleRepository;
     private final WorkshopProposalRepository workshopProposalRepository;
     private final ClassParticipationRepository classParticipationRepository;
+    private final InstructorProfileRepository instructorProfileRepository;
+    private final ClassTypeRepository classTypeRepository;
 
     // Voucher & Referral Repos
     private final VoucherRepository voucherRepository;
@@ -690,28 +692,60 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             participationPage = participationRepository.findByStudentIdAndStatus(student.getId(), statusEnum, pageable);
         }
 
-        // 3. Map dữ liệu (Giữ nguyên logic cũ)
+        // 3. Map dữ liệu
         return participationPage.map(p -> {
             Long classId = p.getClassId();
-            ClassEntity tc = classRepository.findById(classId).orElse(new ClassEntity());
+
+            // Xử lý null an toàn cho classEntity
+            ClassEntity tc = classRepository.findById(classId).orElse(null);
+
+            String pStatusName = p.getStatus() != null ? p.getStatus().name() : "REGISTERED"; // Mặc định nếu DB bị Null
+            int pProgress = (p.getStatus() != null && p.getStatus() == ParticipationStatus.COMPLETED) ? 100 : 0;
+
+            if (tc == null) {
+                // Nếu không tìm thấy class thực tế, trả về một response rỗng/mặc định
+                return MyClassResponse.builder()
+                        .classId(classId)
+                        .title("Lớp học không tồn tại")
+                        .participationStatus(p.getStatus().name())
+                        .build();
+            }
 
             LocalDateTime start = scheduleRepository.findStartDateByClassId(tc.getId());
             LocalDateTime end = scheduleRepository.findEndDateByClassId(tc.getId());
             LocalDateTime nextSession = scheduleRepository.findNextSession(tc.getId(), LocalDateTime.now()).orElse(null);
 
+            // ==========================================
+            // 🔥 ĐÃ FIX: Bọc Optional và Check Null Cẩn Thận
+            // ==========================================
+
+            // 1. Lấy Class Type Name
+            EClassType classTypeName = null; // Hoặc kiểu Enum mặc định nếu có
+            if (tc.getClassTypeId() != null) {
+                classTypeName = classTypeRepository.findById(tc.getClassTypeId())
+                        .map(ClassType::getCode) // Map lấy code nếu tìm thấy
+                        .orElse(null); // Trả null nếu id có mà bảng ClassType không có data
+            }
+
+            // 2. Lấy Tên Giảng Viên
             String instructorName = "Đang cập nhật";
-            // Logic lấy tên giảng viên...
+            if (tc.getInstructorId() != null) {
+                instructorName = instructorProfileRepository.findById(tc.getInstructorId())
+                        .map(InstructorProfile::getFullName)
+                        .orElse("Đang cập nhật");
+            }
 
             return MyClassResponse.builder()
                     .classId(tc.getId())
                     .title(tc.getTitle())
                     .thumbnail(tc.getThumbnail())
                     .instructorName(instructorName)
+                    .classTypeName(classTypeName) // Frontend sẽ nhận được enum này để filter
                     .startTime(start != null ? start : LocalDateTime.now().plusDays(7))
                     .endTime(end)
                     .nextSession(nextSession)
-                    .participationStatus(p.getStatus().name())
-                    .progressPercent((p.getStatus() == ParticipationStatus.COMPLETED) ? 100 : 0)
+                    .participationStatus(pStatusName)
+                    .progressPercent(pProgress)
                     .isRated(false)
                     .build();
         });

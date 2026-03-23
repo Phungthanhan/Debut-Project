@@ -45,6 +45,9 @@ public class StudentProfiles {
     @Column(name = "school_name")
     private String schoolName;
 
+    @Column(name = "target_type")
+    private String targetType;
+
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
 

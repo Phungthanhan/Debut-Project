@@ -29,6 +29,9 @@ public class ClassEntity {
     @Column(name = "class_type_id")
     private Long classTypeId;
 
+    @Column(name = "blueprint_id")
+    private Long blueprintId;
+
     @Column(name = "instructor_id")
     private Long instructorId;
 

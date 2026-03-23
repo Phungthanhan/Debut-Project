@@ -56,5 +56,11 @@ export const enrollmentRoutes: RouteRecordRaw[] = [
   name: 'PendingOrders',
   component: () => import('./pages/PendingOrdersPage.vue'),
   meta: { title: 'Thanh toán học phí' }
+},
+{
+  path: 'survey-submit', // Path: /enrollment/survey-submit
+  name: 'EnrollmentSurveySubmit',
+  component: () => import('./pages/SurveySubmitPage.vue'), // Trỏ đến file bác đã tạo ở bước trước
+  meta: { title: 'Làm bài Khảo sát' }
 }
 ];

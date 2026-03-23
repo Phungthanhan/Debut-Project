@@ -114,7 +114,7 @@ export interface TeachingSlot {
   id: number;
   subId: number | null;
   title: string;
-  type: 'CLASS' | 'WORKSHOP' | 'COACHING';
+  type: 'CLASS' | 'WORKSHOP' | 'COACHING'| 'GROUP_COACHING';
   status: string;
   start_time: string; // "2026-02-12T09:00:00"
   end_time: string;
@@ -203,6 +203,11 @@ class ClassPreparationService {
   // params: { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }
   getInstructorSchedule(params: { from: string, to?: string }) {
     return request.get<any, ApiResponse<TeachingSlot[]>>('/instructors/me/schedule', { params });
+  }
+
+  // API 5.7: Kết thúc buổi học
+  completeSchedule(scheduleId: number) {
+    return request.put<any, ApiResponse<boolean>>(`/schedules/${scheduleId}/complete`);
   }
 
 }

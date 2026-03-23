@@ -24,6 +24,7 @@ export const useClassPrepStore = defineStore('class-preparation', () => {
   const selectedStudentProfile = ref<StudentProfileResponse | null>(null);
   const profileLoading = ref(false);
   const noteSubmitting = ref(false);
+  const completingSchedule = ref(false);
 
   // ==========================================
   // LOCAL STORAGE UTILS (Updated for Single Result)
@@ -166,6 +167,25 @@ export const useClassPrepStore = defineStore('class-preparation', () => {
     }
     return false;
   };
+
+  // Thêm action này vào khu vực // ACTIONS
+const completeClassSchedule = async (scheduleId: number) => {
+  completingSchedule.value = true;
+  try {
+    const res = await ClassPrepService.completeSchedule(scheduleId);
+    if (res.code === 1000 || res.code === 200) {
+      ElMessage.success('Đã kết thúc buổi học thành công!');
+      return true;
+    }
+    return false;
+  } catch (error: any) {
+    console.error(error);
+    ElMessage.error(error.response?.data?.message || 'Không thể kết thúc buổi học lúc này.');
+    return false;
+  } finally {
+    completingSchedule.value = false;
+  }
+};
   
 
   const resetState = () => {
@@ -183,6 +203,8 @@ export const useClassPrepStore = defineStore('class-preparation', () => {
     selectedStudentProfile,
     profileLoading,
     noteSubmitting,
+    completingSchedule, // <--- THÊM
+  completeClassSchedule, // <--- THÊM
     
     fetchInsights,
     fetchParticipants,

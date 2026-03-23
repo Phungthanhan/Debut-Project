@@ -9,4 +9,5 @@ import java.util.Optional;
 @Repository
 public interface StudentProfileRepository extends JpaRepository<StudentProfiles, Long> {
     Optional<StudentProfiles> findByUserId(Long userId);
+    List<StudentProfiles> findByUserIdIn(List<Long> userIds);
 }

@@ -82,4 +82,10 @@ public interface ClassParticipationRepository extends JpaRepository<ClassPartici
     default List<ClassParticipation> findByClassEntityId(Long classId) {
         return findByClassId(classId);
     }
+
+    // Tính tổng số học sinh trong phân hệ Coaching Group
+    @Query("SELECT COUNT(cp) FROM ClassParticipation cp " +
+            "JOIN ClassEntity c ON cp.classId = c.id " +
+            "WHERE c.classTypeId = :classTypeId")
+    long countTotalStudentsInCoaching(@Param("classTypeId") Long classTypeId);
 }

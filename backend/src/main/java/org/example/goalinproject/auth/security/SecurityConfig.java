@@ -39,6 +39,7 @@ public class SecurityConfig {
             "/admin/**",
             "/api/v1/ws-crm/**",
             "/ws-crm/**"
+            "/jobs/**"
     };
 
     /**
@@ -94,7 +95,7 @@ public class SecurityConfig {
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
 
         // Cho phép các headers
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "x-no-retry"));
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "x-no-retry", "X-Cron-Secret")); // THÊM X-Cron-Secret ĐỂ KHÔNG BỊ CORS CHẶN HEADER NÀY
 
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);

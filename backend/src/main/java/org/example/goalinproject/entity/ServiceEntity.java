@@ -33,14 +33,8 @@ public class ServiceEntity {
     @Column(name = "class_type_id")
     private Long classTypeId;
 
-    @Column(name = "required_deposit")
-    private BigDecimal requiredDeposit; // Thêm em này vào
-
     @Column(name = "default_price")
     private BigDecimal defaultPrice;
-
-    @Column(name = "total_sessions")
-    private Integer totalSessions; // 🔥 Thêm trường này
 
     @Column(name = "target_student_count")
     private Integer targetStudentCount;

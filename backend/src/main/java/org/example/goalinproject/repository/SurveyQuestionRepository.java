@@ -10,4 +10,5 @@ import java.util.List;
 public interface SurveyQuestionRepository extends JpaRepository<SurveyQuestion, Long> {
     // Sẽ dùng cho hàm GET ở bài sau
     List<SurveyQuestion> findBySurveyIdOrderByOrderIndexAsc(Long surveyId);
+
 }
