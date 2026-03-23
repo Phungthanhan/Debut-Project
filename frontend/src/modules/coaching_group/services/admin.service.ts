@@ -136,6 +136,9 @@ class AdminService {
   // 6. Finance
   getWithdrawals(status?: string) { return request.get<any, ApiResponse<AdminWithdrawalResponse[]>>('/admin/wallet/withdrawals', { params: { status } }); }
   approveWithdrawal(id: number, data: { txCode: string, note: string }) { return request.put<any, ApiResponse<boolean>>(`/admin/wallet/withdrawals/${id}/approve`, data); }
+  approveByManager(id: number, data: { txCode: string, note: string }) { 
+    return request.put<any, ApiResponse<boolean>>(`/admin/wallet/withdrawals/${id}/manager-approve`, data); 
+  }
   rejectWithdrawal(id: number, data: { reason: string }) { return request.put<any, ApiResponse<boolean>>(`/admin/wallet/withdrawals/${id}/reject`, data); }
   // 7. Cron Jobs
   private getCronHeaders() { return { headers: { 'X-Cron-Secret': 'MY_SUPER_SECRET_CRON_KEY_2026' } }; }

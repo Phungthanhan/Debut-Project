@@ -52,20 +52,28 @@ public class AdminWalletController {
     }
 
     // API 6.5: Kế toán duyệt yêu cầu rút tiền (Đã CK thành công)
+    // API 1: Dành cho Kế toán viên (Maker) - Đề xuất lên Sếp hoặc Duyệt lệnh < 5M
     @PutMapping("/withdrawals/{withdraw_id}/approve")
     @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_FINANCE_MANAGE + "')")
     public ApiResponse<Boolean> approveWithdrawal(
             @PathVariable("withdraw_id") Long withdrawId,
             @RequestBody ApproveWithdrawalRequest request,
-            @CurrentUser User user) {
+            @CurrentUser User currentAdmin) {
 
-        Boolean result = adminWalletService.approveWithdrawal(withdrawId, request, user);
+        Boolean result = adminWalletService.approveWithdrawal(withdrawId, request, currentAdmin);
+        return ApiResponse.<Boolean>builder().code(1000).result(result).build();
+    }
 
-        return ApiResponse.<Boolean>builder()
-                .code(1000)
-                .message("Đã duyệt và ghi nhận giao dịch thành công")
-                .result(result)
-                .build();
+    // API 2: 🔥 MỚI - Dành cho SẾP (Checker) - Duyệt lệnh >= 5M
+    @PutMapping("/withdrawals/{withdraw_id}/manager-approve")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_FINANCE_APPROVE_HIGH_VALUE + "')")
+    public ApiResponse<Boolean> approveByManager(
+            @PathVariable("withdraw_id") Long withdrawId,
+            @RequestBody ApproveWithdrawalRequest request,
+            @CurrentUser User currentManager) {
+
+        Boolean result = adminWalletService.approveByManager(withdrawId, request, currentManager);
+        return ApiResponse.<Boolean>builder().code(1000).result(result).build();
     }
 
     // API 6.6: Kế toán từ chối yêu cầu rút tiền
@@ -117,7 +125,7 @@ public class AdminWalletController {
     }
 
     @GetMapping("/logs")
-    @PreAuthorize("hasAuthority('COACHING_FINANCE_VIEW')")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_FINANCE_VIEW + "')")
     public ApiResponse<Page<AdminWalletLog>> getWalletLogs(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String action,

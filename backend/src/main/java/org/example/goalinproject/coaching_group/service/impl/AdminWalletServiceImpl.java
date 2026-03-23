@@ -106,27 +106,53 @@ public class AdminWalletServiceImpl implements AdminWalletService {
 
     @Override
     @Transactional
-    public Boolean approveWithdrawal(Long withdrawId, ApproveWithdrawalRequest request, User currentAdmin) {
-        log.info("Admin is approving withdrawal request ID: {}", withdrawId);
+    public Boolean approveWithdrawal(Long withdrawId, ApproveWithdrawalRequest request, User admin) {
+        WithdrawalRequest withdrawReq = withdrawalRequestRepository.findById(withdrawId)
+                .orElseThrow(() -> new RuntimeException("Yêu cầu không tồn tại"));
 
-        WithdrawalRequest withdrawal = withdrawalRequestRepository.findById(withdrawId)
-                .orElseThrow(() -> new RuntimeException("Yêu cầu rút tiền không tồn tại"));
-
-        // FIX: So sánh Enum trực tiếp, không qua toString()
-        if (withdrawal.getStatus() != WithdrawalStatus.PENDING) {
-            throw new RuntimeException("Chỉ có thể duyệt các yêu cầu đang ở trạng thái PENDING.");
+        if (withdrawReq.getStatus() != WithdrawalStatus.PENDING) {
+            throw new RuntimeException("Yêu cầu này không ở trạng thái chờ nhân viên xử lý");
         }
 
-        withdrawal.setStatus(WithdrawalStatus.APPROVED);
-        withdrawal.setTransactionCode(request.getTxCode()); // request.getTxCode() là từ DTO ApproveWithdrawalRequest
-        withdrawal.setTxRef(request.getTxCode());
-        withdrawal.setAdminNote(request.getNote());
+        BigDecimal THRESHOLD_MANAGER = new BigDecimal("5000000"); // 5 Triệu
 
-        withdrawalRequestRepository.save(withdrawal);
+        if (withdrawReq.getAmount().compareTo(THRESHOLD_MANAGER) >= 0) {
+            // 🛑 Lệnh lớn: Đẩy trạng thái sang PENDING_MANAGER
+            withdrawReq.setStatus(WithdrawalStatus.PENDING_MANAGER);
+            withdrawalRequestRepository.save(withdrawReq);
 
-        log.info("Successfully approved withdrawal ID: {}", withdrawId);
-        saveLog(currentAdmin, withdrawal, "APPROVE",
-                "Đã duyệt chuyển khoản. Mã GD ngân hàng: " + request.getTxCode());
+            this.saveLog(admin, withdrawReq, "PROPOSE_APPROVAL",
+                    "Đã kiểm tra đối soát, đề xuất Quản lý duyệt chi. Ghi chú NV: " + request.getTxCode());
+        } else {
+            // ✅ Lệnh nhỏ: Nhân viên tự duyệt
+            withdrawReq.setStatus(WithdrawalStatus.APPROVED);
+            withdrawReq.setTransactionCode(request.getTxCode());
+            withdrawalRequestRepository.save(withdrawReq);
+
+            this.saveLog(admin, withdrawReq, "APPROVE_WITHDRAWAL",
+                    "Duyệt chuyển khoản lệnh nhỏ. Mã GD: " + request.getTxCode());
+        }
+        return true;
+    }
+
+    // 🔥 HÀM MỚI CHO SẾP
+    @Override
+    @Transactional
+    public Boolean approveByManager(Long withdrawId, ApproveWithdrawalRequest request, User manager) {
+        WithdrawalRequest withdrawReq = withdrawalRequestRepository.findById(withdrawId)
+                .orElseThrow(() -> new RuntimeException("Yêu cầu không tồn tại"));
+
+        // Sếp chỉ được duyệt những lệnh mà NV đã check và đẩy lên
+        if (withdrawReq.getStatus() != WithdrawalStatus.PENDING_MANAGER) {
+            throw new RuntimeException("Yêu cầu chưa được nhân viên đề xuất hoặc đã xử lý xong");
+        }
+
+        withdrawReq.setStatus(WithdrawalStatus.APPROVED);
+        withdrawReq.setTransactionCode(request.getTxCode());
+        withdrawalRequestRepository.save(withdrawReq);
+
+        this.saveLog(manager, withdrawReq, "MANAGER_APPROVE",
+                "Quản lý cấp cao đã phê duyệt xuất quỹ. Mã GD: " + request.getTxCode());
 
         return true;
     }
@@ -138,6 +164,10 @@ public class AdminWalletServiceImpl implements AdminWalletService {
 
         WithdrawalRequest withdrawal = withdrawalRequestRepository.findById(withdrawId)
                 .orElseThrow(() -> new RuntimeException("Yêu cầu rút tiền không tồn tại"));
+
+        if (withdrawal.getStatus() != WithdrawalStatus.PENDING && withdrawal.getStatus() != WithdrawalStatus.PENDING_MANAGER) {
+            throw new RuntimeException("Không thể từ chối yêu cầu ở trạng thái này");
+        }
 
         if (withdrawal.getStatus() != WithdrawalStatus.PENDING) {
             throw new RuntimeException("Chỉ có thể từ chối các yêu cầu đang chờ duyệt.");

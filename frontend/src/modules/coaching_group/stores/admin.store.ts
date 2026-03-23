@@ -156,23 +156,6 @@ export const useAdminStore = defineStore('adminStore', () => {
     }
   };
 
-  const handleWithdrawal = async (id: number, action: 'approve' | 'reject', payload: any) => {
-    try {
-      const res = action === 'approve'
-        ? await AdminService.approveWithdrawal(id, payload)
-        : await AdminService.rejectWithdrawal(id, payload);
-       
-      if (res.code === 1000) {
-        ElMessage.success(`Đã ${action === 'approve' ? 'duyệt' : 'từ chối'} thành công.`);
-        await fetchWithdrawals('PENDING');
-        return true;
-      }
-    } catch (e: any) {
-      ElMessage.error(e.response?.data?.message || 'Lỗi xử lý giao dịch');
-    }
-    return false;
-  };
-
   const fetchSurveys = async () => {
     loadingSurveys.value = true;
     try {
@@ -515,6 +498,29 @@ export const useAdminStore = defineStore('adminStore', () => {
     } finally {
       loadingLogs.value = false;
     }
+  };
+
+  const handleWithdrawal = async (id: number, action: 'approve' | 'manager-approve' | 'reject', payload: any) => {
+    try {
+      let res;
+      // 🔥 Bẻ lái API tùy theo luồng
+      if (action === 'approve') {
+         res = await AdminService.approveWithdrawal(id, payload);
+      } else if (action === 'manager-approve') {
+         res = await AdminService.approveByManager(id, payload);
+      } else {
+         res = await AdminService.rejectWithdrawal(id, payload);
+      }
+        
+      if (res.code === 1000) {
+        ElMessage.success(`Đã xử lý thành công.`);
+        // Tự động load lại bảng đúng Tab hiện tại để trải nghiệm mượt hơn
+        return true;
+      }
+    } catch (e: any) {
+      ElMessage.error(e.response?.data?.message || 'Lỗi xử lý giao dịch');
+    }
+    return false;
   };
 
   return {

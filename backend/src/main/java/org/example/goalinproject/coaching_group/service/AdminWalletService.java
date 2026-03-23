@@ -24,5 +24,5 @@ public interface AdminWalletService {
     List<AdminWalletLog> getAllWalletLogs();
     // Thêm tham số phân trang và lọc
     Page<AdminWalletLog> getWalletLogs(String adminName, String action, Pageable pageable);
-
+    Boolean approveByManager(Long withdrawId, ApproveWithdrawalRequest request, User manager);
 }

@@ -96,7 +96,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCoachingGroupStore } from '../stores/coaching_group.store';
 import { Search, Loading, Clock, Lock, CircleCheckFilled } from '@element-plus/icons-vue';
@@ -108,24 +108,43 @@ const store = useCoachingGroupStore();
 const statusData = computed(() => store.journeyStatus);
 
 onMounted(async () => {
-  await store.fetchJourneyStatus();
+  try {
+    await store.fetchJourneyStatus();
 
-  const stage = statusData.value?.currentStage;
+    // 🔥 FIX 1: Nếu API trả về null/lỗi, tức là User KHÔNG CÓ TRONG BỂ CHỜ
+    if (!statusData.value) {
+      ElMessage.warning('Bạn hiện không có Lộ trình Coaching nào đang chờ ghép lớp.');
+      return router.replace('/dashboard'); // Đá về trang chủ
+    }
 
-  // 1. Đã ghép lớp nhưng CHƯA nộp nốt 70% -> Văng sang trang Checkout
-  if (stage === 'MATCHED') {
-    // Lưu ý: Bác check lại xem router của bác có chữ /enrollment không nhé, 
-    // theo file router bác gửi lúc nãy thì chỉ là /coaching-group/matched/
-    router.replace(`/coaching-group/matched/${statusData.value?.matchedClassId}`);
-  } 
-  // 2. 🔥 FIX: Đã có lớp chính thức (Đã đóng full 100%) -> Văng sang Dashboard Học tập
-  else if (stage === 'IN_CLASS') {
-    ElMessage.success('Bạn đã có lớp chính thức!');
-    // Thay đổi đường dẫn này thành trang Dashboard / Danh sách lớp của học sinh
-    router.replace('/dashboard'); 
+    const stage = statusData.value?.currentStage;
+    console.log(stage)
+
+    // 🔥 FIX 2: Bổ sung các trạng thái kết thúc hành trình chờ
+    if (stage === 'CANCELLED' || stage === 'NO_PACKAGE') {
+      ElMessage.info('Lộ trình này đã được hủy/hoàn tiền.');
+      return router.replace('/dashboard');
+    }
+    
+    // 1. Đã ghép lớp nhưng CHƯA nộp nốt 70% -> Văng sang trang Checkout
+    if (stage === 'MATCHED') {
+      return router.replace(`/coaching-group/matched/${statusData.value?.matchedClassId}`);
+    } 
+    
+    // 2. Đã có lớp chính thức (Đã đóng full 100%) -> Văng sang Dashboard Học tập
+    if (stage === 'IN_CLASS') {
+      ElMessage.success('Bạn đã có lớp chính thức!');
+      return router.replace('/dashboard'); 
+    }
+  } catch (error) {
+    // Xử lý lỗi API (ví dụ Backend trả về 404 Not Found khi user không ở trong Pool)
+    console.error("Lỗi khi fetch trạng thái hành trình:", error);
+    ElMessage.warning('Không tìm thấy thông tin tiến trình của bạn.');
+    router.replace('/dashboard');
   }
 });
 
+// Hàm xử lý nút Hủy
 const handleCancelRequest = () => {
   ElMessageBox.confirm(
     'Bạn có chắc chắn muốn rút khỏi lộ trình này? Phí cọc sẽ được hoàn lại vào ví tín dụng theo chính sách của hệ thống.',
@@ -135,7 +154,7 @@ const handleCancelRequest = () => {
     const pathwayId = statusData.value?.pathwayId;
     if (!pathwayId) return ElMessage.error("Lỗi dữ liệu: Không tìm thấy ID Gói Lộ Trình.");
     
-    // 🔥 Đẩy pathwayId sang trang Refund Request
+    // Đẩy pathwayId sang trang Refund Request
     router.push({ name: 'RefundRequest', params: { id: pathwayId } });
   }).catch(() => {});
 };
