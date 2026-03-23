@@ -425,7 +425,9 @@ const handleScheduleSubmit = async () => {
             <div class="flex justify-end gap-3 pt-2">
                 <BaseButton variant="outline" @click="emit('update:modelValue', false)" class="!px-6">Hủy bỏ
                 </BaseButton>
-                <BaseButton variant="default" @click="handleScheduleSubmit"
+                <BaseButton 
+                    v-permission="'COACHING_MANAGE_SCHEDULE'"
+                    variant="default" @click="handleScheduleSubmit"
                     class="!bg-orange-600 hover:!bg-orange-700 !text-white shadow-md shadow-orange-200 !px-6">
                     Lưu Lịch & Cập nhật
                 </BaseButton>

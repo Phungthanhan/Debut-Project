@@ -1,11 +1,11 @@
 <template>
   <div class="holland-question-page p-6">
-    <div class="flex justify-between items-center mb-6">
+   <div class="flex justify-between items-center mb-6">
       <div>
         <h2 class="text-2xl font-bold text-gray-800">Kho câu hỏi Holland</h2>
         <p class="text-gray-500 text-sm mt-1">Quản lý các câu hỏi trắc nghiệm cho 6 nhóm tính cách (RIASEC)</p>
       </div>
-      <el-button type="primary" @click="openModal()">
+      <el-button v-permission="'DISC_QUESTION_CREATE'" type="primary" @click="openModal()">
         <el-icon class="mr-2"><Plus /></el-icon> Thêm câu hỏi
       </el-button>
     </div>
@@ -46,13 +46,14 @@
               @change="toggleStatus(row)"
               active-color="#13ce66"
               inactive-color="#ff4949"
+              :disabled="!authStore.hasPermission('DISC_QUESTION_UPDATE')"
             />
           </template>
         </el-table-column>
 
         <el-table-column label="Thao tác" width="100" align="right" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" link icon="Edit" @click="openModal(row)"></el-button>
+            <el-button v-if="authStore.hasPermission('DISC_QUESTION_UPDATE')" type="primary" link icon="Edit" @click="openModal(row)"></el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -97,8 +98,11 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="dialogVisible = false">Hủy</el-button>
-          <el-button type="primary" :loading="submitting" @click="submitForm">
-            {{ isEditMode ? 'Lưu thay đổi' : 'Tạo mới' }}
+          <el-button v-if="isEditMode" v-permission="'DISC_QUESTION_UPDATE'" type="primary" :loading="submitting" @click="submitForm">
+            Lưu thay đổi
+          </el-button>
+          <el-button v-else v-permission="'DISC_QUESTION_CREATE'" type="primary" :loading="submitting" @click="submitForm">
+            Tạo mới
           </el-button>
         </div>
       </template>
@@ -111,8 +115,9 @@ import { ref, computed, onMounted, reactive } from 'vue';
 import { ElMessage, type FormInstance } from 'element-plus';
 import { Plus, Edit } from '@element-plus/icons-vue';
 import DiscService, { type HollandQuestion } from '../../services/disc.service'; // Import Service bạn vừa sửa
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 
-// --- Constants ---
+const authStore = useAuthStore();
 const RIASEC_MAP: Record<string, string> = {
   R: 'Realistic (Kỹ thuật)',
   I: 'Investigative (Nghiên cứu)',

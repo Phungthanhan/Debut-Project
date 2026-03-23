@@ -165,9 +165,21 @@ const dialogTitle = computed(() => isEdit.value ? 'Cập nhật thông tin' : 'T
     <template #footer>
       <div class="flex justify-end gap-3 pt-2">
         <BaseButton variant="outline" @click="handleClose" :disabled="loading" class="!px-6">Hủy bỏ</BaseButton>
-        <BaseButton variant="default" @click="handleSubmit" :loading="loading"
+        
+        <BaseButton 
+          v-if="!isEdit"
+          v-permission="'COACHING_CREATE'"
+          variant="default" @click="handleSubmit" :loading="loading"
           class="!px-6 !bg-blue-600 hover:!bg-blue-700 !text-white shadow-md shadow-blue-200">
-          {{ isEdit ? 'Lưu thay đổi' : 'Tạo mới' }}
+          Tạo mới
+        </BaseButton>
+
+        <BaseButton 
+          v-if="isEdit"
+          v-permission="'COACHING_UPDATE'"
+          variant="default" @click="handleSubmit" :loading="loading"
+          class="!px-6 !bg-blue-600 hover:!bg-blue-700 !text-white shadow-md shadow-blue-200">
+          Lưu thay đổi
         </BaseButton>
       </div>
     </template>

@@ -1,7 +1,9 @@
 package org.example.goalinproject.class_service_management.service;
 
 import lombok.RequiredArgsConstructor;
-import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.common.notification.enums.NotificationChannel;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
 import org.slf4j.Logger;
@@ -10,20 +12,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
 
-    private final NotificationRepository notificationRepository;
+    // --- ĐÃ XÓA NotificationRepository và EmailService ---
+    // --- ĐÃ THÊM NotificationFacadeService ---
+    private final NotificationFacadeService notificationFacadeService;
+
     private final ClassParticipationRepository participationRepository;
     private final UserRepository userRepository;
-    private final EmailService emailService;
-
-    // 🔥 Inject thêm các Repo này để tìm thông tin từ ID
     private final InstructorProfileRepository instructorRepository;
     private final StudentProfileRepository studentRepository;
 
@@ -48,10 +52,16 @@ public class NotificationService {
         // 1. Gửi cho Owner (Dùng ID để tìm)
         if (clazz.getOwnerId() != null) {
             userRepository.findById(clazz.getOwnerId()).ifPresent(owner -> {
-                saveNotification(owner.getId(), title, content);
-
                 if (!sentEmails.contains(owner.getEmail())) {
-                    emailService.sendClassPendingAlert(owner.getEmail(), "Owner " + owner.getFullName(), clazz.getTitle(), mailReason);
+                    Map<String, Object> params = new HashMap<>();
+                    params.put("operatorName", "Owner " + owner.getFullName());
+                    params.put("classTitle", clazz.getTitle());
+                    params.put("reason", mailReason);
+
+                    notificationFacadeService.sendNotification(
+                            owner.getId(), title, content, "/admin/classes",
+                            NotificationType.CLASS_PENDING_ALERT, NotificationChannel.WEB_AND_EMAIL, params
+                    );
                     sentEmails.add(owner.getEmail());
                 }
             });
@@ -62,8 +72,15 @@ public class NotificationService {
         for (User admin : admins) {
             if (sentEmails.contains(admin.getEmail())) continue;
 
-            saveNotification(admin.getId(), title, content);
-            emailService.sendClassPendingAlert(admin.getEmail(), "Quản trị viên", clazz.getTitle(), mailReason);
+            Map<String, Object> params = new HashMap<>();
+            params.put("operatorName", "Quản trị viên");
+            params.put("classTitle", clazz.getTitle());
+            params.put("reason", mailReason);
+
+            notificationFacadeService.sendNotification(
+                    admin.getId(), title, content, "/admin/classes",
+                    NotificationType.CLASS_PENDING_ALERT, NotificationChannel.WEB_AND_EMAIL, params
+            );
             sentEmails.add(admin.getEmail());
         }
     }
@@ -76,20 +93,17 @@ public class NotificationService {
         String classTitle = clazz.getTitle();
         Set<String> sentEmails = new HashSet<>();
 
-        // 1. Tính toán giá trị ngày tháng trước
         String tempDeadline = "";
         if (clazz.getRegistrationDeadline() != null) {
             java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
             tempDeadline = clazz.getRegistrationDeadline().format(formatter);
         }
-
-// 2. Gán vào một biến FINAL để dùng cho Lambda phía dưới
         final String formattedDeadline = tempDeadline;
 
-        // --- A. GỬI CHO GIẢNG VIÊN (Dùng ID) ---
+        // --- A. GỬI CHO GIẢNG VIÊN ---
         if (clazz.getInstructorId() != null) {
             instructorRepository.findById(clazz.getInstructorId()).ifPresent(profile -> {
-                User instUser = profile.getUser(); // Giả sử Profile vẫn link với User
+                User instUser = profile.getUser();
                 if (instUser != null) {
                     String iTitle = "", iMsg = "";
                     switch (decisionType) {
@@ -106,24 +120,28 @@ public class NotificationService {
                             iMsg = "Lớp bị hủy do: " + extraInfo + ". Lịch dạy của Thầy/Cô đã được giải phóng.";
                         }
                     }
-                    if (!iTitle.isEmpty()) {
-                        saveNotification(instUser.getId(), iTitle, iMsg);
-                        emailService.sendClassStatusUpdate(instUser.getEmail(), profile.getFullName(), classTitle, decisionType, iMsg);
+                    if (!iTitle.isEmpty() && !sentEmails.contains(instUser.getEmail())) {
+                        Map<String, Object> params = new HashMap<>();
+                        params.put("recipientName", profile.getFullName());
+                        params.put("classTitle", classTitle);
+                        params.put("status", decisionType);
+                        params.put("message", iMsg);
+
+                        notificationFacadeService.sendNotification(
+                                instUser.getId(), iTitle, iMsg, "/instructor/classes",
+                                NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
+                        );
                         sentEmails.add(instUser.getEmail());
                     }
                 }
             });
         }
 
-        // --- B. GỬI CHO HỌC VIÊN (Dùng ID) ---
-        // Lưu ý: Repo đã sửa hàm findByClassId
+        // --- B. GỬI CHO HỌC VIÊN ---
         List<ClassParticipation> participations = participationRepository.findByClassId(clazz.getId());
         if (participations.isEmpty()) return;
 
-        // 1. Tính toán nội dung tin nhắn cho học viên (Khai báo biến tạm trước)
-        String tempTitle = "";
-        String tempMsg = "";
-
+        String tempTitle = "", tempMsg = "";
         switch (decisionType) {
             case "FORCE_OPEN" -> {
                 tempTitle = "✅ Lớp học chính thức bắt đầu";
@@ -139,11 +157,9 @@ public class NotificationService {
             }
         }
 
-        // 2. 🔥 QUAN TRỌNG: Gán sang biến FINAL để dùng trong Lambda bên dưới
         final String sTitle = tempTitle;
         final String sMsg = tempMsg;
 
-        // Nếu title rỗng (action không hợp lệ) thì bỏ qua
         if (sTitle.isEmpty()) return;
 
         for (ClassParticipation p : participations) {
@@ -152,20 +168,18 @@ public class NotificationService {
 
             studentRepository.findById(studentProfileId).ifPresent(sp -> {
                 User student = sp.getUser();
-                if (student != null) {
-                    // 👇 Lúc này sTitle và sMsg đã là final -> Hết lỗi đỏ
-                    saveNotification(student.getId(), sTitle, sMsg);
+                if (student != null && !sentEmails.contains(student.getEmail())) {
+                    Map<String, Object> params = new HashMap<>();
+                    params.put("recipientName", sp.getFullName());
+                    params.put("classTitle", classTitle);
+                    params.put("status", decisionType);
+                    params.put("message", sMsg);
 
-                    if (!sentEmails.contains(student.getEmail())) {
-                        emailService.sendClassStatusUpdate(
-                                student.getEmail(),
-                                sp.getFullName(),
-                                classTitle,
-                                decisionType,
-                                sMsg
-                        );
-                        sentEmails.add(student.getEmail());
-                    }
+                    notificationFacadeService.sendNotification(
+                            student.getId(), sTitle, sMsg, "/enrollment/my-learning",
+                            NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
+                    );
+                    sentEmails.add(student.getEmail());
                 }
             });
         }
@@ -180,26 +194,15 @@ public class NotificationService {
         String content = String.format("Lớp %s cần người dạy thay vào lúc %s. Bấm để nhận ngay!",
                 classTitle, startTime.toString().replace("T", " "));
 
-        saveNotification(instructorUser.getId(), title, content);
+        Map<String, Object> params = new HashMap<>();
+        params.put("instructorName", instructorUser.getFullName());
+        params.put("classTitle", classTitle);
+        params.put("startTime", startTime.toString()); // Ép sang chuỗi ISO để Router parse lại
 
-        if (instructorUser.getEmail() != null && !instructorUser.getEmail().isEmpty()) {
-            emailService.sendSubstituteInvite(
-                    instructorUser.getEmail(),
-                    instructorUser.getFullName(),   // Tên người nhận
-                    classTitle,                     // Tên lớp
-                    startTime                       // Thời gian dạy
-            );
-        }
-    }
-
-    public void saveNotification(Long userId, String title, String content) {
-        Notification noti = Notification.builder()
-                .userId(userId)
-                .title(title)
-                .content(content)
-                .isRead(false)
-                .build();
-        notificationRepository.save(noti);
+        notificationFacadeService.sendNotification(
+                instructorUser.getId(), title, content, "/instructor/classes",
+                NotificationType.SUBSTITUTE_INVITE, NotificationChannel.WEB_AND_EMAIL, params
+        );
     }
 
     // ==========================================
@@ -211,19 +214,15 @@ public class NotificationService {
         String content = String.format("Lớp %s đã có chỗ trống! Hạn chót thanh toán là %s. Vui lòng thanh toán để giữ chỗ!",
                 classTitle, expireTime.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")));
 
-        // Lưu thông báo quả chuông trên web
-        saveNotification(studentUser.getId(), title, content);
+        Map<String, Object> params = new HashMap<>();
+        params.put("studentName", studentName);
+        params.put("classTitle", classTitle);
+        params.put("expireTime", expireTime.toString()); // Ép sang chuỗi ISO
+        params.put("classId", classId);
 
-        // Bắn email
-        if (studentUser.getEmail() != null && !studentUser.getEmail().isEmpty()) {
-            emailService.sendWaitlistInvitation(
-                    studentUser.getEmail(),
-                    studentName,
-                    classTitle,
-                    expireTime,
-                    classId
-            );
-        }
+        notificationFacadeService.sendNotification(
+                studentUser.getId(), title, content, "/classes/" + classId,
+                NotificationType.WAITLIST_INVITE, NotificationChannel.WEB_AND_EMAIL, params
+        );
     }
-
 }

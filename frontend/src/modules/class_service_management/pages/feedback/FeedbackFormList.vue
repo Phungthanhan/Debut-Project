@@ -87,7 +87,6 @@ const openDetail = (row: FeedbackForm) => {
     if (row.id) router.push({ name: 'admin-feedback-detail', params: { id: row.id } });
 };
 
-// --- CONFIG TABLE (Giữ nguyên) ---
 const columns = [
     { key: 'code', label: 'Mã Form', width: '150px', render: (val: string) => h('span', { class: 'font-mono text-xs font-bold text-gray-500 bg-gray-100 px-2 py-1 rounded border' }, val) },
     {
@@ -108,10 +107,18 @@ const columns = [
     },
     {
         key: 'actions', label: 'Thao tác', width: '180px', align: 'center', fixed: 'right',
-        render: (_: any, row: any) => h('div', { class: 'flex items-center justify-center gap-4' }, [
-            h(LockSwitch, { modelValue: row.isActive, id: row.id, onChange: (val: boolean) => toggleStatus(row, val) }),
-            h(EditButton, { onClick: () => openDetail(row) })
-        ])
+        render: (_: any, row: any) => {
+            const btns = [];
+            // 🛠️ CHECK QUYỀN PUBLISH CHO NÚT BẬT/TẮT FORM
+            if (authStore.hasPermission('FEEDBACK_FORM_PUBLISH')) {
+                btns.push(h(LockSwitch, { modelValue: row.isActive, id: row.id, onChange: (val: boolean) => toggleStatus(row, val) }));
+            }
+            // 🛠️ CHECK QUYỀN UPDATE CHO NÚT SỬA
+            if (authStore.hasPermission('FEEDBACK_FORM_UPDATE')) {
+                btns.push(h(EditButton, { onClick: () => openDetail(row) }));
+            }
+            return h('div', { class: 'flex items-center justify-center gap-4' }, btns);
+        }
     }
 ];
 
@@ -130,7 +137,9 @@ onMounted(loadData);
                     <p class="text-gray-500 mt-2 text-base font-medium">Thiết lập các mẫu đánh giá chất lượng đào tạo.
                     </p>
                 </div>
-                <ElButton type="primary" size="large" @click="showModal = true"
+                <ElButton 
+                    v-permission="'FEEDBACK_FORM_CREATE'"
+                    type="primary" size="large" @click="showModal = true"
                     class="!rounded-full !font-bold !px-6 !py-5 shadow-lg shadow-blue-500/30 !bg-blue-600 !border-blue-600 hover:scale-105 transition-transform">
                     <Plus class="w-5 h-5 mr-2" /> Tạo Form Mới
                 </ElButton>
@@ -202,7 +211,9 @@ onMounted(loadData);
                 <template #footer>
                     <div class="flex justify-end gap-3 px-4 pb-4 pt-2">
                         <BaseButton variant="outline" @click="showModal = false">Hủy</BaseButton>
-                        <BaseButton variant="default" @click="handleCreate" :loading="submitting"
+                        <BaseButton 
+                            v-permission="'FEEDBACK_FORM_CREATE'"
+                            variant="default" @click="handleCreate" :loading="submitting"
                             class="!bg-blue-600 !text-white shadow-md">Xác nhận tạo</BaseButton>
                     </div>
                 </template>

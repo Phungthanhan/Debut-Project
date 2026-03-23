@@ -1,50 +1,244 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { useRoute } from "vue-router";
+import { computed,onMounted } from "vue";
+import { useRoute, useRouter, type RouteLocationMatched } from "vue-router";
 import { useAppStore } from "@/stores/app.store";
-import { useAuthStore } from "@/modules/auth/stores/auth.store";
-import { 
-  HomeFilled, DataAnalysis, Management, TrendCharts, Share, Monitor, Bell, Expand, Fold 
-} from "@element-plus/icons-vue";
-import ThemePicker from "@/shared/components/ThemePicker.vue";
-import UserDropdown from "@/shared/components/UserDropdown.vue";
+import { useAuthStore } from "@/modules/auth/stores/auth.store"; // [MỚI] Import Auth Store
+import { useNotificationStore } from '@/modules/notification/stores/notification.store'; // Noti Store
+import NotificationPopup from '@/modules/notification/components/NotificationPopup.vue'; // Popup component
+import { storeToRefs } from 'pinia'; // Thêm dòng này
 
+import {
+  Expand,
+  Fold,
+  Moon,
+  Sunny,
+  Bell,
+  UserFilled,
+  Monitor,
+  Setting,
+  Document,
+  Trophy,
+  ChatLineRound,
+  HomeFilled,
+  User,
+  Reading,
+  DataAnalysis,
+  Key,
+  VideoPlay,
+  Notebook,
+  Money,
+  Files,
+  Calendar,
+  Management,
+  TrendCharts,
+} from "@element-plus/icons-vue";
+
+// --- Init ---
 const appStore = useAppStore();
 const authStore = useAuthStore();
 const route = useRoute();
+const router = useRouter();
+const notificationStore = useNotificationStore();
+const { unreadCount } = storeToRefs(notificationStore);
 
-const hasPermission = (code: string) => {
-  if (authStore.user?.roles?.includes("SUPER_ADMIN")) return true;
-  return authStore.permissions?.includes(code);
+// --- Computed & Logic ---
+const breadcrumbs = computed(() => {
+  return route.matched.filter(
+    (item: RouteLocationMatched) => item.meta && item.meta.title,
+  );
+});
+
+const hasPermission = (permissionCode: string) => {
+  const roles = authStore.user?.roles || [];
+  if (roles.includes("SUPER_ADMIN")) return true; // Super Admin luôn full quyền
+  const permissions = authStore.user?.permissions || [];
+  return permissions.includes(permissionCode);
 };
+
+const activeMenu = computed<string>(() => {
+  const { meta, path } = route;
+  if (meta.activeMenu) {
+    return meta.activeMenu as string;
+  }
+  return path;
+});
+
+const currentUser = computed(() => authStore.user);
+
+const userRoles = computed(() => authStore.user?.roles || []);
+
+const handleLogout = async () => {
+  await authStore.logout();
+  router.push("/auth/login");
+};
+
+// [FILE 1] Gọi API lấy số lượng tin chưa đọc ngay khi load trang
+onMounted(() => {
+  notificationStore.fetchNotifications(true);
+});
 </script>
 
 <template>
   <el-container class="layout-container">
-    <el-aside :width="appStore.isCollapse ? '64px' : '240px'" class="aside-menu transition-all duration-300">
+    <el-aside :width="appStore.isCollapse ? '64px' : '240px'" class="aside-menu transition-width duration-300">
       <div class="logo-area">
         <div class="logo-icon">G</div>
         <span v-show="!appStore.isCollapse" class="logo-text">Goalin Admin</span>
       </div>
 
-      <el-menu :default-active="route.path" :collapse="appStore.isCollapse" background-color="#001529" 
-        text-color="#bfcbd9" active-text-color="#409EFF" router class="border-r-0">
-        <el-menu-item index="/"><el-icon><HomeFilled /></el-icon><template #title>Dashboard</template></el-menu-item>
-        
+      <el-menu :default-active="activeMenu" class="el-menu-vertical border-r-0" :collapse="appStore.isCollapse"
+        background-color="#001529" text-color="#bfcbd9" active-text-color="#409EFF" :collapse-transition="false" router
+        unique-opened>
+        <el-menu-item index="/">
+          <el-icon>
+            <HomeFilled />
+          </el-icon>
+          <template #title>Dashboard</template>
+        </el-menu-item>
+
         <el-sub-menu index="/admin/disc">
-          <template #title><el-icon><DataAnalysis /></el-icon><span>Quản lý DISC</span></template>
-          <el-menu-item index="/admin/disc/templates">Đề thi</el-menu-item>
-          <el-menu-item index="/admin/disc/results">Kết quả</el-menu-item>
+          <template #title>
+            <el-icon>
+              <DataAnalysis />
+            </el-icon>
+            <span>Quản lý DISC</span>
+          </template>
+
+          <el-menu-item index="/admin/disc/templates">
+            <el-icon>
+              <Document />
+            </el-icon>
+            <span>Danh sách Đề thi</span>
+          </el-menu-item>
+
+          <el-menu-item index="/admin/disc/results">
+            <el-icon>
+              <Trophy />
+            </el-icon>
+            <span>Kết quả thi</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/disc/queue">
+            <el-icon>
+              <CircleCheck />
+            </el-icon>
+            <span>Kết quả chi tiết</span>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <el-sub-menu index="/class-preparation">
+          <template #title>
+            <el-icon>
+              <Calendar />
+            </el-icon>
+            <span>Quản lý lịch training</span>
+          </template>
+
+          <el-menu-item index="/class-preparation/schedule">
+            <el-icon>
+              <Clock />
+            </el-icon>
+            <span>Lịch training của tôi</span>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <el-sub-menu index="/users">
+          <template #title>
+            <el-icon>
+              <UserFilled />
+            </el-icon>
+            <span>Quản lý người dùng</span>
+          </template>
+          <el-menu-item index="/admin/users">
+            <el-icon>
+              <User />
+            </el-icon>
+            <span>Danh sách người dùng</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/roles">
+            <el-icon>
+              <Key />
+            </el-icon>
+            <span>Phân quyền</span>
+          </el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="/education">
-          <template #title><el-icon><Management /></el-icon><span>Đào tạo</span></template>
-          <el-menu-item index="/classes">Danh sách lớp</el-menu-item>
-          <el-menu-item index="/admin/workshop-proposals">Workshop</el-menu-item>
+          <template #title>
+            <el-icon>
+              <Management />
+            </el-icon>
+            <span>Quản lý lớp học</span>
+          </template>
+          <el-menu-item index="/admin/coaching-sessions">
+            <el-icon>
+              <VideoPlay />
+            </el-icon>
+            <span>Lớp coaching 1:1</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/workshop-proposals">
+            <el-icon>
+              <Reading />
+            </el-icon>
+            <span>Danh sách Workshop</span>
+          </el-menu-item>
+          <el-menu-item index="/classes">
+            <el-icon>
+              <Notebook />
+            </el-icon>
+            <span>Danh sách lớp</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/service-packages">
+            <el-icon>
+              <Money />
+            </el-icon>
+            <span>Gói dịch vụ</span>
+          </el-menu-item>
         </el-sub-menu>
 
-        <el-menu-item index="/admin/referrals"><el-icon><Share /></el-icon><template #title>Referral</template></el-menu-item>
-        <el-menu-item index="/system"><el-icon><Monitor /></el-icon><template #title>Hệ thống</template></el-menu-item>
+        <el-sub-menu index="/feedback">
+          <template #title>
+            <el-icon>
+              <ChatLineRound />
+            </el-icon>
+            <span>Quản lý feedback</span>
+          </template>
+          <el-menu-item index="/admin/feedback-forms">
+            <el-icon>
+              <Files />
+            </el-icon>
+            <span>Danh sách Form</span>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <el-sub-menu index="/finance" v-if="hasPermission('FINANCE_VIEW')">
+          <template #title>
+            <el-icon>
+              <TrendCharts />
+            </el-icon>
+            <span>Quản lý Tài chính</span>
+          </template>
+
+          <el-menu-item index="/finance/dashboard">
+            <el-icon>
+              <DataAnalysis />
+            </el-icon>
+            <span>Báo cáo & Thống kê</span>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <el-menu-item index="/system">
+          <el-icon>
+            <Monitor />
+          </el-icon>
+          <template #title>Hệ thống</template>
+        </el-menu-item>
+
+        <el-menu-item index="/settings">
+          <el-icon>
+            <Setting />
+          </el-icon>
+          <template #title>Cài đặt</template>
+        </el-menu-item>
       </el-menu>
     </el-aside>
 
@@ -58,11 +252,56 @@ const hasPermission = (code: string) => {
           </el-breadcrumb>
         </div>
 
-        <div class="header-right">
-          <ThemePicker />
-          <el-badge :value="12" class="noti-badge"><el-icon :size="20"><Bell /></el-icon></el-badge>
-          <el-divider direction="vertical" />
-          <UserDropdown />
+        <div class="flex items-center gap-5">
+          <el-tooltip content="Giao diện tối/sáng" placement="bottom">
+            <el-button circle text @click="appStore.toggleTheme">
+              <el-icon :size="20">
+                <component :is="appStore.isDark ? Moon : Sunny" />
+              </el-icon>
+            </el-button>
+          </el-tooltip>
+
+         <el-popover
+            placement="bottom-end"
+            :width="350"
+            trigger="click"
+            popper-style="padding: 0;"
+          >
+            <template #reference>
+              <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="mt-1 cursor-pointer">
+                <el-button circle text>
+                  <el-icon :size="20">
+                    <Bell />
+                  </el-icon>
+                </el-button>
+              </el-badge>
+            </template>
+            
+            <NotificationPopup />
+            
+          </el-popover>
+
+          <el-dropdown trigger="click" class="cursor-pointer">
+  <div class="flex items-center gap-2 outline-none">
+    <el-avatar :size="32" :src="currentUser?.profile?.avatar" />
+    <div class="flex flex-col text-right">
+      <span class="text-sm font-medium">{{ currentUser?.fullName }}</span>
+      <span class="text-[10px] text-gray-500">Quản trị viên</span>
+    </div>
+  </div>
+  <template #dropdown>
+    <el-dropdown-menu>
+      <el-dropdown-item>Hồ sơ cá nhân</el-dropdown-item>
+      <el-dropdown-item 
+        v-if="userRoles.includes('INSTRUCTOR') || userRoles.includes('SUPER_ADMIN')" 
+        @click="router.push('/instructor/dashboard')"
+      >
+        <el-icon><Monitor /></el-icon> Chế độ Giảng viên
+      </el-dropdown-item>
+      <el-dropdown-item divided @click="handleLogout">Đăng xuất</el-dropdown-item>
+    </el-dropdown-menu>
+  </template>
+</el-dropdown>
         </div>
       </el-header>
 

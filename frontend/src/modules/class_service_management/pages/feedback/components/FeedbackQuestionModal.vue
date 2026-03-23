@@ -147,9 +147,11 @@ const handleSubmit = () => {
     </div>
     
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <BaseButton variant="outline" @click="emit('update:modelValue', false)">Đóng</BaseButton>
-        <BaseButton variant="default" @click="handleSubmit">Lưu câu hỏi</BaseButton>
+      <div class="flex justify-end gap-3 px-2 pt-2">
+        <BaseButton variant="outline" @click="emit('update:modelValue', false)">Hủy</BaseButton>
+        <BaseButton v-permission="'FEEDBACK_FORM_UPDATE'" variant="default" @click="handleSubmit" class="!bg-blue-600 !text-white shadow-md">
+          {{ isEdit ? 'Lưu thay đổi' : 'Xác nhận tạo' }}
+        </BaseButton>
       </div>
     </template>
   </ElDialog>

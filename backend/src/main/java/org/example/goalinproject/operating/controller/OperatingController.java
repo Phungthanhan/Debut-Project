@@ -248,6 +248,7 @@ public class OperatingController {
 
 
     @GetMapping("/{id}/incidents")
+    @PreAuthorize("hasAuthority('" + OperatingPermissions.OPERATING_ACTION_EXECUTE + "')")
     public ApiResponse<List<IncidentResponse>> getIncidents(
             @PathVariable Long id,
             @RequestParam String type

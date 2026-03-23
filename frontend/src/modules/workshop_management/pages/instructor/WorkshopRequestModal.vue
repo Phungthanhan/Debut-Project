@@ -322,12 +322,11 @@ const handleSubmit = async () => {
 
                 <template v-if="!isReadOnly">
                     <template v-if="!isEditMode">
-                        <el-button type="primary" @click="handleCreate" :loading="loading">＋ Tạo Đề Xuất</el-button>
+                        <el-button v-permission="'WORKSHOP_CREATE'" type="primary" @click="handleCreate" :loading="loading">＋ Tạo Đề Xuất</el-button>
                     </template>
                     <template v-else>
-                        <el-button @click="handleUpdateDraft" :loading="loading" plain type="primary">💾 Lưu Cập
-                            Nhật</el-button>
-                        <el-button type="success" @click="handleSubmit" :loading="loading">🚀 Gửi Duyệt</el-button>
+                        <el-button v-permission="'WORKSHOP_CREATE'" @click="handleUpdateDraft" :loading="loading" plain type="primary">💾 Lưu Cập Nhật</el-button>
+                        <el-button v-permission="'WORKSHOP_CREATE'" type="success" @click="handleSubmit" :loading="loading">🚀 Gửi Duyệt</el-button>
                     </template>
                 </template>
             </div>

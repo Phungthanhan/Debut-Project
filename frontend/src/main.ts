@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import { permissionDirective } from './directives/permission'
 import App from './App.vue'
 import router from './router'
 
@@ -30,5 +31,6 @@ app.use(vue3GoogleLogin, {
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
   app.component(key, component)
 }
+app.directive('permission', permissionDirective)
 
 app.mount('#app')

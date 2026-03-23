@@ -2,7 +2,11 @@ package org.example.goalinproject.user.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.goalinproject.common.notification.email.EmailService;
+// --- ĐÃ BỎ EMAIL SERVICE VÀ THÊM FACADE ---
+import org.example.goalinproject.common.notification.enums.NotificationChannel;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
+// ------------------------------------------
 import org.example.goalinproject.user_management.dto.request.AssignRoleRequest;
 import org.example.goalinproject.user_management.dto.request.CreateOfficeAdminRequest;
 import org.example.goalinproject.user_management.dto.request.UpdateUserStatusRequest;
@@ -10,7 +14,7 @@ import org.example.goalinproject.user_management.dto.response.*;
 import org.example.goalinproject.user_management.service.AuditService;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
-
+import org.springframework.cache.annotation.CacheEvict;
 import org.example.goalinproject.entity.*;
 
 import org.example.goalinproject.repository.*;
@@ -39,8 +43,10 @@ public class UserServiceImpl implements UserService {
     private final InstructorApplicationRepository instructorApplicationRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
-    private final EmailService emailService;
     private final AuditService auditService;
+
+    // --- SỬ DỤNG FACADE THAY CHO EMAIL SERVICE ---
+    private final NotificationFacadeService notificationFacadeService;
 
     // ========================================================================
     // 1. SELF SERVICE (USER TỰ THAO TÁC)
@@ -192,7 +198,25 @@ public class UserServiceImpl implements UserService {
                 user,
                 getClientIpAddress()
         );
-        emailService.sendNewAdminPassword(user.getEmail(), randomPassword);
+
+        // --- ĐÃ SỬA: GỌI QUA FACADE THAY VÌ EMAIL TRỰC TIẾP ---
+        try {
+            Map<String, Object> params = new HashMap<>();
+            params.put("rawPassword", randomPassword); // Pass tham số cho Template Router
+
+            notificationFacadeService.sendNotification(
+                    user.getId(),
+                    "🛡️ Chào mừng Admin mới!",
+                    "Tài khoản Office Admin của bạn đã được khởi tạo thành công.",
+                    "/auth/login", // Link đưa họ về trang đăng nhập
+                    NotificationType.NEW_ADMIN_PASSWORD,
+                    NotificationChannel.WEB_AND_EMAIL,
+                    params
+            );
+        } catch (Exception e) {
+            log.error("Lỗi khi gửi thông báo cấp mật khẩu Admin", e);
+        }
+        // ------------------------------------------------------
 
         return CreateOfficeAdminResponse.builder().userId(user.getId()).email(user.getEmail()).role("OFFICE_ADMIN").status("active").build();
     }
@@ -201,56 +225,6 @@ public class UserServiceImpl implements UserService {
     public User findByEmail(String email) {
         return userRepository.findByEmail(email).orElse(null);
     }
-
-//    @Transactional
-//    @Override
-//    public RevokeAdminRoleResponse revokeOfficeAdmin(Long userId) {
-//        User targetUser = userRepository.findById(userId)
-//                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-//
-//        boolean isSuperAdmin = targetUser.getRoles().stream()
-//                .anyMatch(role -> role.getName().equals("SUPER_ADMIN"));
-//
-//        if (isSuperAdmin) {
-//            throw new AppException(ErrorCode.SUPER_ADMIN_IMMUTABLE);
-//        }
-//        Role officeAdminRole = roleRepository.findByName("OFFICE_ADMIN")
-//                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
-//
-//        if (!targetUser.getRoles().contains(officeAdminRole)) {
-//            throw new AppException(ErrorCode.NOT_AN_ADMIN);
-//        }
-//
-//        Role userRole = roleRepository.findByName("USER")
-//                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
-//        targetUser.getRoles().remove(officeAdminRole);
-//        targetUser.getRoles().add(userRole);
-//
-//        userRepository.save(targetUser);
-//        String adminEmail = SecurityContextHolder.getContext().getAuthentication().getName();
-//        User currentAdmin = userRepository.findByEmail(adminEmail).orElse(null);
-//        if (currentAdmin != null) {
-//            auditService.saveAuditLog(
-//                    currentAdmin.getId(),
-//                    "USER",
-//                    targetUser.getId(),
-//                    "Đã thu hồi quyền Admin của: " + targetUser.getEmail(),
-//                    "OFFICE_ADMIN",
-//                    "USER"
-//            );
-//        }
-//
-//        String currentRoleNames = targetUser.getRoles().stream()
-//                .map(Role::getName)
-//                .collect(Collectors.joining(", "));
-//
-//        return RevokeAdminRoleResponse.builder()
-//                .userId(targetUser.getId())
-//                .previousRole("OFFICE_ADMIN")
-//                .currentRole(currentRoleNames)
-//                .revokedAt(LocalDateTime.now())
-//                .build();
-//    }
 
     @Transactional
     @Override
@@ -308,6 +282,7 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
+    @CacheEvict(value = "user_permissions", key = "#targetUserId")
     public AssignRoleResponse assignUserRole(Long targetUserId, AssignRoleRequest request) {
         String adminEmail = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentAdmin = userRepository.findByEmail(adminEmail)
@@ -461,4 +436,3 @@ public class UserServiceImpl implements UserService {
                 .orElse("Unknown");
     }
 }
-

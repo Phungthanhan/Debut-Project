@@ -35,7 +35,7 @@
           />
         </el-form-item>
 
-        <el-button type="warning" class="w-full font-bold" :loading="store.processing" @click="submitIncident">
+        <el-button v-permission="'OPERATING_ACTION_EXECUTE'" type="warning" class="w-full font-bold" :loading="store.processing" @click="submitIncident">
           GỬI BÁO CÁO
         </el-button>
       </el-form>

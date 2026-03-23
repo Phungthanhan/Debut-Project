@@ -550,6 +550,7 @@ public class AdminClassController {
 
     // Ném vào trong AdminClassController
     @PostMapping("/reschedule")
+    @PreAuthorize("hasAuthority('" + ClassPermissions.CLASS_UPDATE + "')")
     public ResponseEntity<?> adminRescheduleClass(@RequestBody RescheduleRequestDTO request) {
         // ĐẶC QUYỀN ADMIN: Luôn luôn là true để lách mọi luật lệ (quota, 24h)
         request.setSystemAction(true);

@@ -1,29 +1,30 @@
 //frontend/vite.config.ts
-import { fileURLToPath, URL } from 'node:url'
-import { defineConfig } from 'vite'
-import vue from '@vitejs/plugin-vue'
-import vueDevTools from 'vite-plugin-vue-devtools'
+import { fileURLToPath, URL } from "node:url";
+import { defineConfig } from "vite";
+import vue from "@vitejs/plugin-vue";
+import vueDevTools from "vite-plugin-vue-devtools";
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [
-    vue(),
-    vueDevTools(),
-  ],
+  plugins: [vue(), vueDevTools()],
   resolve: {
     alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url))
-    }
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
   },
   server: {
     allowedHosts: [
-      'subpatronal-shelley-undated.ngrok-free.dev', // Domain Ngrok của bạn
-      'localhost',
-      '127.0.0.1'
+      "subpatronal-shelley-undated.ngrok-free.dev", // Domain Ngrok của bạn
+      "localhost",
+      "127.0.0.1",
     ],
-    // Hoặc cách đơn giản hơn nếu Vite bản mới:
-    // allowedHosts: true, 
     host: true, // Lắng nghe trên mọi địa chỉ IP
-    port: 5173
-  }
-})
+    port: 5173,
+    proxy: {
+      "/api": {
+        target: "http://localhost:8080",
+        changeOrigin: true,
+      },
+    },
+  },
+});

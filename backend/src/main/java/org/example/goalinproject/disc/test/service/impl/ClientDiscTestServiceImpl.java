@@ -5,7 +5,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
-import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.common.notification.enums.NotificationChannel;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.disc.admin.dto.response.SubmitTestResponse;
 import org.example.goalinproject.disc.enums.*;
 import org.example.goalinproject.disc.test.dto.ai.UndergraduateReportContent;
@@ -57,7 +59,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
     private final DiscAnswerRepository discAnswerRepository;
     private final DiscDetailedReportRepository reportRepository;
     private final PdfGenerationService pdfGenerationService;
-    private final EmailService emailService;
+    private final NotificationFacadeService notificationFacadeService;
     private final DiscScoringRuleRepository discScoringRuleRepository;
     private final DiscTestMapper discTestMapper;
     private final TemplateEngine templateEngine;
@@ -779,32 +781,34 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
 
     @Override
     public void sendReportToEmail(Long userId, Long resultId) {
-        // 1. Lấy thông tin User để lấy email
+        // 1. Lấy thông tin User
         User user = userService.findById(userId);
-        System.out.println("hello1");
+        if (user == null) {
+            log.error("Không tìm thấy User {} để gửi báo cáo DISC", userId);
+            return;
+        }
 
+        // 2. Chuyển giao nhiệm vụ cho Facade Service
+        // Chỉ truyền resultId vào params, Worker sẽ tự sinh file PDF sau
+        try {
+            Map<String, Object> params = new HashMap<>();
+            params.put("recipientName", userService.getUserDetail(userId).getFullName());
+            params.put("resultId", resultId); // Cực kỳ quan trọng để Worker biết lấy PDF nào
+            params.put("userId", userId);
 
-        // 2. Tái sử dụng hàm getReportPdf để tạo file PDF (Logic Mock/DB đã nằm trong này)
-        byte[] pdfBytes = this.getReportPdf(userId, resultId);
-        System.out.println("hello2");
-
-        // 3. Chuẩn bị nội dung Email
-        String subject = "KẾT QUẢ BÀI TEST DISC CỦA BẠN - GOALIN PROJECT";
-        String body = "<h3>Xin chào " + userService.getUserDetail(userId).getFullName() + ",</h3>"
-                + "<p>Cảm ơn bạn đã hoàn thành bài đánh giá năng lực DISC.</p>"
-                + "<p>Hệ thống gửi bạn báo cáo phân tích chi tiết trong file đính kèm.</p>"
-                + "<p>Trân trọng,<br/>Đội ngũ GoalIn.</p>";
-        System.out.println("hello3");
-
-        // 4. Gọi Email Service (Hàm này đã Async nên nó sẽ chạy ngầm, không block API)
-        emailService.sendEmailWithAttachment(
-                user.getEmail(),
-                subject,
-                body,
-                "DISC_Report_" + resultId + ".pdf",
-                pdfBytes
-        );
-        System.out.println("hello4");
+            notificationFacadeService.sendNotification(
+                    userId,
+                    "📄 Kết quả bài Test DISC của bạn", // Tiêu đề quả chuông
+                    "Báo cáo phân tích tính cách DISC của bạn đã sẵn sàng. Vui lòng kiểm tra email để tải file PDF.", // Nội dung chuông
+                    "/disc/history", // Link khi bấm vào chuông trên Web
+                    NotificationType.DISC_REPORT, // Báo cho Router biết để xử lý file đính kèm
+                    NotificationChannel.WEB_AND_EMAIL,
+                    params
+            );
+            log.info("Đã đưa yêu cầu gửi báo cáo DISC (Result ID: {}) vào hàng đợi", resultId);
+        } catch (Exception e) {
+            log.error("Lỗi khi đưa báo cáo DISC vào Facade: {}", e.getMessage());
+        }
     }
 
     private int getScoreFromJson(Map<String, Object> config, String graphType, String factor, int rawScore, int maxQuestions) {

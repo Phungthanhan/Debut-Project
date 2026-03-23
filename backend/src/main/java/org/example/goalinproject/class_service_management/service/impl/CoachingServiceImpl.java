@@ -11,6 +11,9 @@ import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.class_service_management.service.CoachingService;
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.common.notification.enums.NotificationChannel;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.enrollment.dto.response.MyCoachingResponse;
 import org.example.goalinproject.enrollment.dto.response.MyCoachingSlotResponse;
 import org.example.goalinproject.enrollment.enums.TransactionType;
@@ -25,6 +28,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Value; // Nhớ import cái này nhé
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -33,7 +37,9 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,9 +52,12 @@ public class CoachingServiceImpl implements CoachingService {
     private final StudentProfileRepository studentProfileRepo;
     private final RefundRequestRepository refundRepo;
     private final CoachingSlotRepository coachingSlotRepo;
-    private final EmailService emailService;
+    private final NotificationFacadeService notificationFacadeService;
     private final GoogleMeetService googleMeetService;
     private final InstructorProfileRepository instructorProfileRepo;
+
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
 
     private User getCurrentUser() {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -178,22 +187,96 @@ public class CoachingServiceImpl implements CoachingService {
         CoachingSession savedSession = coachingRepo.save(session);
 
         try {
-            userRepo.findById(req.getStudentId()).ifPresent(student ->
-                    emailService.sendCoachingRoleNotification(student.getEmail(), student.getFullName(), "STUDENT", req.getTitle())
-            );
+            log.info("🌟 BẮT ĐẦU VÀO LUỒNG GỬI THÔNG BÁO CHO LỚP: {}", req.getTitle());
 
-            userRepo.findById(instructorIdToSave).ifPresent(instructor ->
-                    emailService.sendCoachingRoleNotification(instructor.getEmail(), instructor.getFullName(), "INSTRUCTOR", req.getTitle())
-            );
+            // Xử lý chuỗi mô tả để tránh bị null hoặc rỗng
+            String descriptionText = (req.getDescription() != null && !req.getDescription().trim().isEmpty())
+                    ? req.getDescription()
+                    : "Không có ghi chú thêm.";
 
-            // Gửi mail mời Trợ giảng (Nếu có chọn)
-            if (req.getOperatorId() != null) {
-                userRepo.findById(req.getOperatorId()).ifPresent(operator ->
-                        emailService.sendCoachingOperatorInvite(operator.getEmail(), operator.getFullName(), req.getTitle(), savedSession.getId())
+            // 1. THÔNG BÁO CHO HỌC VIÊN
+            User student = userRepo.findById(req.getStudentId()).orElse(null);
+            if (student != null) {
+                log.info("✅ Đã tìm thấy Học viên: {}, tiến hành gửi email...", student.getEmail());
+                Map<String, Object> params = new HashMap<>();
+                params.put("name", student.getFullName());
+                params.put("role", "STUDENT");
+                params.put("classTitle", req.getTitle());
+                params.put("buttonText", "Thanh toán học phí");
+                params.put("targetUrl", frontendUrl + "/enrollment/orders");
+                params.put("isStudent", true);
+                params.put("description", descriptionText); // 🌟 THÊM DÒNG NÀY
+
+                notificationFacadeService.sendNotification(
+                        student.getId(),
+                        "🎉 Thông báo lớp Coaching mới: " + req.getTitle(),
+                        "Bạn vừa được xếp vào lớp Coaching 1:1 với vai trò Học viên.",
+                        "/enrollment/my-learning",
+                        NotificationType.COACHING_ROLE_NOTI,
+                        NotificationChannel.WEB_AND_EMAIL,
+                        params
                 );
+            } else {
+                log.warn("❌ CẢNH BÁO: Không tìm thấy Học viên với ID = {}", req.getStudentId());
             }
+
+            // 2. THÔNG BÁO CHO GIẢNG VIÊN
+            User instructor = userRepo.findById(instructorIdToSave).orElse(null);
+            if (instructor != null) {
+                log.info("✅ Đã tìm thấy Giảng viên: {}, tiến hành gửi email...", instructor.getEmail());
+                Map<String, Object> params = new HashMap<>();
+                params.put("name", instructor.getFullName());
+                params.put("role", "INSTRUCTOR");
+                params.put("classTitle", req.getTitle());
+                params.put("buttonText", "Xem lớp giảng dạy");
+                params.put("targetUrl", frontendUrl + "/instructor/coaching");
+                params.put("isStudent", false);
+                params.put("description", descriptionText); // 🌟 THÊM DÒNG NÀY
+
+                notificationFacadeService.sendNotification(
+                        instructor.getId(),
+                        "🎉 Thông báo lớp Coaching mới: " + req.getTitle(),
+                        "Bạn vừa được xếp vào lớp Coaching 1:1 với vai trò Giảng viên.",
+                        "/instructor/coaching",
+                        NotificationType.COACHING_ROLE_NOTI,
+                        NotificationChannel.WEB_AND_EMAIL,
+                        params
+                );
+            } else {
+                log.warn("❌ CẢNH BÁO: Không tìm thấy Giảng viên với ID = {}", instructorIdToSave);
+            }
+
+            // 3. THÔNG BÁO CHO TRỢ GIẢNG (Nếu có)
+            if (req.getOperatorId() != null) {
+                User operator = userRepo.findById(req.getOperatorId()).orElse(null);
+                if (operator != null) {
+                    log.info("✅ Đã tìm thấy Trợ giảng: {}, tiến hành gửi email...", operator.getEmail());
+                    Map<String, Object> params = new HashMap<>();
+                    params.put("name", operator.getFullName());
+                    params.put("role", "Trợ giảng");
+                    params.put("classTitle", req.getTitle());
+                    params.put("buttonText", "Xác nhận nhận lớp");
+                    params.put("targetUrl", frontendUrl + "/operator/coaching-confirm?sessionId=" + savedSession.getId());
+                    params.put("description", descriptionText); // 🌟 THÊM DÒNG NÀY
+
+                    notificationFacadeService.sendNotification(
+                            operator.getId(),
+                            "🎧 Yêu cầu hỗ trợ lớp Coaching: " + req.getTitle(),
+                            "Bạn vừa được chỉ định làm Trợ giảng. Vui lòng xác nhận.",
+                            "/operator/coaching-confirm?sessionId=" + savedSession.getId(),
+                            NotificationType.COACHING_OPERATOR_INVITE,
+                            NotificationChannel.WEB_AND_EMAIL,
+                            params
+                    );
+                } else {
+                    log.warn("❌ CẢNH BÁO: Không tìm thấy Trợ giảng với ID = {}", req.getOperatorId());
+                }
+            }
+
+            log.info("🌟 ĐÃ HOÀN TẤT LUỒNG GỬI THÔNG BÁO!");
+
         } catch (Exception e) {
-            log.error("Lỗi khi gửi mail thông báo lớp Coaching: {}", req.getTitle(), e);
+            log.error("❌ Lỗi nghiêm trọng khi gửi thông báo lớp Coaching: {}", req.getTitle(), e);
         }
 
         // 4. TRẢ VỀ KẾT QUẢ (Lệnh return luôn phải nằm cuối cùng)
@@ -453,10 +536,13 @@ public class CoachingServiceImpl implements CoachingService {
         } else {
             session.setOperatorStatus(EOperatorStatus.REJECTED);
             if (admin != null) {
-                emailService.sendEmail(
-                        admin.getEmail(),
+                notificationFacadeService.sendNotification(
+                        admin.getId(),
                         "❌ Trợ giảng từ chối lớp: " + session.getTitle(),
-                        "Nhân viên hỗ trợ đã từ chối nhận lớp Coaching này. Vui lòng vào hệ thống để gán một Trợ giảng khác."
+                        "Nhân viên hỗ trợ đã từ chối nhận lớp Coaching này. Vui lòng gán Trợ giảng khác.",
+                        "/admin/coaching-sessions", // Link dẫn Admin về chỗ xử lý
+                        null, // Không cần mẫu HTML đặc biệt, Router sẽ tự dùng mẫu mặc định
+                        NotificationChannel.WEB_AND_EMAIL
                 );
             }
         }

@@ -2,10 +2,13 @@ package org.example.goalinproject.workshop_management.service.impl;
 
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.auth.security.SecurityUtils;
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
-import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.common.notification.enums.NotificationChannel;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
@@ -27,8 +30,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.HashMap;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class WorkshopServiceImpl implements WorkshopService {
     private final WorkshopProposalRepository proposalRepo;
@@ -40,7 +45,7 @@ public class WorkshopServiceImpl implements WorkshopService {
     private final StudentProfileRepository studentProfileRepo;
     private final ClassScheduleRepository classScheduleRepo;
     private final GoogleMeetService googleMeetService;
-    private final EmailService emailService;
+    private final NotificationFacadeService notificationFacadeService; // Thêm dòng này
 
     private User getCurrentUser() {
         String email = SecurityUtils.getCurrentUserLogin();
@@ -225,15 +230,63 @@ public class WorkshopServiceImpl implements WorkshopService {
         classScheduleRepo.save(schedule);
 
         proposal.setApprovedClassId(savedClass.getId());
-        return proposalRepo.save(proposal);
+        WorkshopProposal savedProposal = proposalRepo.save(proposal);
+
+        // --- GỬI THÔNG BÁO CHO GIẢNG VIÊN (ĐÃ DUYỆT) ---
+        try {
+            User instructor = proposal.getInstructorId().getUser();
+            Map<String, Object> params = new HashMap<>();
+            params.put("recipientName", instructor.getFullName());
+            params.put("classTitle", proposal.getTopic());
+            params.put("status", "FORCE_OPEN"); // Mượn màu Xanh Lá của HTML báo thành công
+            params.put("message", "Đề xuất Workshop của bạn đã được Admin phê duyệt thành công! Vui lòng chờ Admin cấu hình thời gian và xác nhận lịch dạy.");
+
+            notificationFacadeService.sendNotification(
+                    instructor.getId(),
+                    "✅ Đề xuất Workshop đã được duyệt",
+                    "Workshop '" + proposal.getTopic() + "' đã được Admin phê duyệt.",
+                    "/instructor/dashboard", // Link về trang của giảng viên
+                    NotificationType.CLASS_STATUS_UPDATE,
+                    NotificationChannel.WEB_AND_EMAIL,
+                    params
+            );
+        } catch (Exception e) {
+            log.error("Lỗi khi gửi thông báo duyệt Workshop cho Giảng viên", e);
+        }
+
+        return savedProposal;
     }
 
     @Override
     public WorkshopProposal rejectProposal(Long id, String reason) {
         WorkshopProposal proposal = getProposalDetail(id);
         proposal.setStatus(WorkshopProposalStatus.REJECTED);
-        proposal.setRejectionReason(reason); // 🛠️ Bổ sung lưu lý do từ chối
-        return proposalRepo.save(proposal);
+        proposal.setRejectionReason(reason);
+        WorkshopProposal savedProposal = proposalRepo.save(proposal);
+
+        // --- GỬI THÔNG BÁO CHO GIẢNG VIÊN (TỪ CHỐI) ---
+        try {
+            User instructor = proposal.getInstructorId().getUser();
+            Map<String, Object> params = new HashMap<>();
+            params.put("recipientName", instructor.getFullName());
+            params.put("classTitle", proposal.getTopic());
+            params.put("status", "CANCEL"); // Mượn màu Đỏ của HTML báo lỗi/hủy
+            params.put("message", "Đề xuất Workshop của bạn chưa đạt yêu cầu. <br><b>Lý do từ Admin:</b> " + reason + "<br>Vui lòng vào hệ thống chỉnh sửa và gửi lại.");
+
+            notificationFacadeService.sendNotification(
+                    instructor.getId(),
+                    "❌ Đề xuất Workshop cần chỉnh sửa",
+                    "Workshop '" + proposal.getTopic() + "' bị từ chối. Lý do: " + reason,
+                    "/instructor/dashboard", // Link về trang của giảng viên
+                    NotificationType.CLASS_STATUS_UPDATE,
+                    NotificationChannel.WEB_AND_EMAIL,
+                    params
+            );
+        } catch (Exception e) {
+            log.error("Lỗi khi gửi thông báo từ chối Workshop cho Giảng viên", e);
+        }
+
+        return savedProposal;
     }
 
     @Override
@@ -283,9 +336,24 @@ public class WorkshopServiceImpl implements WorkshopService {
             clazz.setOperatorId(newOperatorId);
             clazz.setOperatorStatus(EOperatorStatus.PENDING);
 
-            userRepo.findById(newOperatorId).ifPresent(operator ->
-                    emailService.sendWorkshopOperatorInvite(operator.getEmail(), operator.getFullName(), clazz.getTitle(), clazz.getId())
-            );
+            // --- ĐÃ SỬA THÀNH FACADE SERVICE ---
+            userRepo.findById(newOperatorId).ifPresent(operator -> {
+                Map<String, Object> params = new HashMap<>();
+                params.put("operatorName", operator.getFullName());
+                params.put("classTitle", clazz.getTitle());
+                params.put("classId", clazz.getId());
+
+                notificationFacadeService.sendNotification(
+                        operator.getId(),
+                        "🎧 Yêu cầu hỗ trợ Workshop: " + clazz.getTitle(),
+                        "Bạn vừa được chỉ định làm Trợ giảng Workshop. Vui lòng xác nhận.",
+                        "/workshop-operator-confirm?classId=" + clazz.getId(), // URL cho Trợ giảng Workshop
+                        NotificationType.WORKSHOP_OPERATOR_INVITE,
+                        NotificationChannel.WEB_AND_EMAIL,
+                        params
+                );
+            });
+            // ------------------------------------
         } else if (newOperatorId == null) {
             clazz.setOperatorId(null);
             clazz.setOperatorStatus(null);
@@ -305,7 +373,8 @@ public class WorkshopServiceImpl implements WorkshopService {
 
                         googleMeetService.addAttendeeToEvent(googleAdminId, req.getGoogleEventId(), op.getEmail());
                     } catch (Exception e) {
-                        System.out.println("Lỗi khi add Trợ giảng vào Workshop Calendar: " + e.getMessage());
+                        // Sửa luôn cái sout này thành log cho chuyên nghiệp
+                        log.error("Lỗi khi add Trợ giảng vào Workshop Calendar: {}", e.getMessage());
                     }
                 });
             }
@@ -466,7 +535,40 @@ public class WorkshopServiceImpl implements WorkshopService {
             throw new RuntimeException("Chỉ có thể gửi đề xuất đang ở trạng thái Nháp hoặc Bị từ chối.");
         }
         proposal.setStatus(WorkshopProposalStatus.PENDING);
-        return proposalRepo.save(proposal);
+        WorkshopProposal savedProposal = proposalRepo.save(proposal);
+
+        // --- GỬI THÔNG BÁO CHO ADMIN ---
+        try {
+            // Lấy thông tin Giảng viên gửi đề xuất
+            String instructorName = proposal.getInstructorId().getUser().getFullName();
+
+            // TÌM CÁC ADMIN TRONG HỆ THỐNG ĐỂ GỬI (Bạn có thể điều chỉnh hàm find này theo Repo thực tế của bạn)
+            List<User> admins = userRepo.findAll().stream()
+                    .filter(u -> u.getRoles().stream().anyMatch(r -> r.getName().equals("SUPER_ADMIN") || r.getName().equals("OFFICE_ADMIN")))
+                    .collect(Collectors.toList());
+
+            for (User admin : admins) {
+                Map<String, Object> params = new HashMap<>();
+                params.put("recipientName", admin.getFullName());
+                params.put("classTitle", proposal.getTopic());
+                params.put("status", "WARNING"); // Mượn màu Vàng Cam của HTML để báo hiệu cần xử lý
+                params.put("message", "Giảng viên <b>" + instructorName + "</b> vừa gửi một đề xuất Workshop mới. Vui lòng vào hệ thống kiểm tra và phê duyệt.");
+
+                notificationFacadeService.sendNotification(
+                        admin.getId(),
+                        "🔔 Đề xuất Workshop mới: " + proposal.getTopic(),
+                        "Có đề xuất Workshop mới từ giảng viên " + instructorName + " đang chờ duyệt.",
+                        "/admin/workshop-proposals", // Đường dẫn chuẩn bên file MainLayout của bạn
+                        NotificationType.CLASS_STATUS_UPDATE, // Dùng form HTML cập nhật trạng thái
+                        NotificationChannel.WEB_AND_EMAIL,
+                        params
+                );
+            }
+        } catch (Exception e) {
+            log.error("Lỗi khi gửi thông báo đề xuất Workshop cho Admin", e);
+        }
+
+        return savedProposal;
     }
 
     @Override
@@ -537,17 +639,22 @@ public class WorkshopServiceImpl implements WorkshopService {
                         Long googleAdminId = admin != null ? admin.getId() : 1L;
                         googleMeetService.addAttendeeToEvent(googleAdminId, clazz.getGoogleEventId(), op.getEmail());
                     } catch (Exception e) {
-                        e.printStackTrace();
+                        // Đổi thành log.error cho đồng bộ
+                        log.error("Lỗi khi add Trợ giảng vào Workshop Calendar: {}", e.getMessage());
                     }
                 }
             }
         } else {
             clazz.setOperatorStatus(EOperatorStatus.REJECTED);
             if (admin != null) {
-                emailService.sendEmail(
-                        admin.getEmail(),
-                        "❌ Trợ giảng từ chối Workshop",
-                        "Trợ giảng đã từ chối nhận lớp: " + clazz.getTitle()
+                // --- ĐÃ SỬA THÀNH FACADE SERVICE ---
+                notificationFacadeService.sendNotification(
+                        admin.getId(),
+                        "❌ Trợ giảng từ chối Workshop: " + clazz.getTitle(), // Tiêu đề
+                        "Trợ giảng đã từ chối nhận lớp Workshop này. Vui lòng vào hệ thống để phân công người khác.", // Nội dung
+                        "/admin/classes", // URL dẫn Admin về trang quản lý lớp học
+                        null, // Không cần Template HTML riêng, dùng giao diện hệ thống mặc định
+                        NotificationChannel.WEB_AND_EMAIL
                 );
             }
         }

@@ -24,18 +24,6 @@ public interface InstructorAvailabilityRepository extends JpaRepository<Instruct
             @Param("reqEnd") LocalDateTime reqEnd
     );
 
-    @Query(value = """
-        SELECT a.* FROM instructor_availabilities a 
-        WHERE a.instructor_id = :instructorId 
-        AND (a.is_locked = false OR a.is_locked IS NULL)
-        AND NOT EXISTS (
-            SELECT 1 FROM class_schedules s
-            LEFT JOIN classes c ON s.class_id = c.id
-            WHERE (s.instructor_id = a.instructor_id OR c.instructor_id = a.instructor_id)
-            AND (s.is_cancelled = false OR s.is_cancelled IS NULL)
-            AND s.start_time < a.end_time AND s.end_time > a.start_time
-        )
-    """, nativeQuery = true)
     List<InstructorAvailability> findByInstructorId(@Param("instructorId") Long instructorId);
 
     @Query(value = """

@@ -5,6 +5,10 @@ import { ElMessage,ElMessageBox } from 'element-plus';
 import { Back, Plus, Delete, Setting, EditPen } from '@element-plus/icons-vue';
 import DiscService from '../../services/disc.service';
 
+// 🛠️ THÊM IMPORT STORE
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
+const authStore = useAuthStore();
+
 const route = useRoute();
 const router = useRouter();
 const surveyId = Number(route.params.id);
@@ -245,7 +249,7 @@ const handleUpdateQuestion = async () => {
               </el-button>
             </div>
 
-            <el-button type="primary" class="w-full" :loading="saving" @click="handleAddQuestion">
+            <el-button v-permission="'DISC_SURVEY_UPDATE'" type="primary" class="w-full" :loading="saving" @click="handleAddQuestion">
               Lưu câu hỏi
             </el-button>
           </div>
@@ -296,8 +300,8 @@ const handleUpdateQuestion = async () => {
               </div>
 
               <div class="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <el-button type="primary" circle :icon="EditPen" size="small" @click="openEditDialog(q)" />
-                <el-button type="danger" circle :icon="Delete" size="small" @click="handleDeleteExistingQuestion(q.id)" />
+                <el-button v-permission="'DISC_SURVEY_UPDATE'" type="primary" circle :icon="EditPen" size="small" @click="openEditDialog(q)" />
+                <el-button v-permission="'DISC_SURVEY_DELETE'" type="danger" circle :icon="Delete" size="small" @click="handleDeleteExistingQuestion(q.id)" />
               </div>
 
             </div>
@@ -346,7 +350,7 @@ const handleUpdateQuestion = async () => {
       <template #footer>
         <div class="flex justify-end gap-2">
           <el-button @click="editDialogVisible = false">Hủy bỏ</el-button>
-          <el-button type="primary" :loading="updating" @click="handleUpdateQuestion">
+          <el-button v-permission="'DISC_SURVEY_UPDATE'" type="primary" :loading="updating" @click="handleUpdateQuestion">
             Lưu thay đổi
           </el-button>
         </div>

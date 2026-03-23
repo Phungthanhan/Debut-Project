@@ -41,7 +41,7 @@
       <el-skeleton v-else animated :rows="1" class="w-64" />
 
       <div>
-        <el-button type="danger" plain @click="openLinkModal">
+        <el-button v-permission="'OPERATING_ACTION_EXECUTE'" type="danger" plain @click="openLinkModal">
           <el-icon class="mr-1"><Link /></el-icon> Cập nhật Link Meet
         </el-button>
       </div>

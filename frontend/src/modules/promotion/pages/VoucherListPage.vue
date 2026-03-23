@@ -95,6 +95,7 @@ onMounted(fetchVouchers);
         </div>
 
         <button 
+          v-permission="'VOUCHER_CREATE'"
           @click="handleCreate"
           class="bg-blue-600 hover:bg-blue-700 transition-all duration-300 text-white p-6 rounded-2xl shadow-lg shadow-blue-200 flex items-center justify-center gap-3 group"
         >
@@ -229,19 +230,19 @@ onMounted(fetchVouchers);
 
               <td class="p-5 text-right">
                 <div class="flex items-center justify-end gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
-                  <button @click="handleEdit(v)" class="p-2 hover:bg-gray-100 rounded-lg text-gray-500 hover:text-blue-600 transition-colors" title="Chỉnh sửa">
+                  <button v-permission="'VOUCHER_UPDATE'" @click="handleEdit(v)" class="p-2 hover:bg-gray-100 rounded-lg text-gray-500 hover:text-blue-600 transition-colors" title="Chỉnh sửa">
                     <Edit class="w-4 h-4" />
                   </button>
                   
-                  <button v-if="v.status === 'ACTIVE'" @click="handleAction(v.id, 'pause')" class="p-2 hover:bg-yellow-50 rounded-lg text-gray-500 hover:text-yellow-600 transition-colors" title="Tạm dừng">
+                  <button v-permission="'VOUCHER_UPDATE'" v-if="v.status === 'ACTIVE'" @click="handleAction(v.id, 'pause')" class="p-2 hover:bg-yellow-50 rounded-lg text-gray-500 hover:text-yellow-600 transition-colors" title="Tạm dừng">
                     <PauseCircle class="w-4 h-4" />
                   </button>
                   
-                  <button v-if="v.status !== 'ACTIVE'" @click="handleAction(v.id, 'activate')" class="p-2 hover:bg-green-50 rounded-lg text-gray-500 hover:text-green-600 transition-colors" title="Kích hoạt">
+                  <button v-permission="'VOUCHER_UPDATE'" v-if="v.status !== 'ACTIVE'" @click="handleAction(v.id, 'activate')" class="p-2 hover:bg-green-50 rounded-lg text-gray-500 hover:text-green-600 transition-colors" title="Kích hoạt">
                     <Power class="w-4 h-4" />
                   </button>
                   
-                  <button @click="handleAction(v.id, 'disable')" class="p-2 hover:bg-red-50 rounded-lg text-gray-500 hover:text-red-600 transition-colors" title="Xóa/Khóa">
+                  <button v-permission="'VOUCHER_DELETE'" @click="handleAction(v.id, 'disable')" class="p-2 hover:bg-red-50 rounded-lg text-gray-500 hover:text-red-600 transition-colors" title="Xóa/Khóa">
                     <Trash2 class="w-4 h-4" />
                   </button>
                 </div>

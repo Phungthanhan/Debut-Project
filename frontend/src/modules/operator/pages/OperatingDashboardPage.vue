@@ -85,7 +85,7 @@
                 </div>
               </div>
 
-              <el-button type="primary" class="w-full" @click="goToDetail(item)">
+              <el-button v-permission="'OPERATING_ACTION_EXECUTE'" type="primary" class="w-full" @click="goToDetail(item)">
                 Vào ca trực <el-icon class="el-icon-right ml-1"></el-icon>
               </el-button>
             </el-card>
@@ -135,8 +135,8 @@
                 </div>
 
                 <div class="flex gap-2 min-w-[200px] justify-end">
-                  <el-button type="danger" plain @click="handleReject(item)">Từ chối</el-button>
-                  <el-button type="success" @click="handleAccept(item)">Nhận lớp</el-button>
+                  <el-button v-permission="'OPERATING_ACTION_EXECUTE'" type="danger" plain @click="handleReject(item)">Từ chối</el-button>
+                  <el-button v-permission="'OPERATING_ACTION_EXECUTE'" type="success" @click="handleAccept(item)">Nhận lớp</el-button>
                 </div>
               </div>
             </el-card>
@@ -229,7 +229,9 @@ const handleReject = (item: any) => {
     inputErrorMessage: 'Lý do không được để trống'
   }).then(async ({ value }) => {
     await store.confirmSchedule(item, 'REJECTED', value);
-  }).catch(() => {});
+  }).catch(() => 
+
+{});
 };
 
 // Init Data

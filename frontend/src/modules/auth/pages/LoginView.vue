@@ -130,35 +130,49 @@ const rules = reactive<FormRules>({
  */
 const handleAuthSuccess = async () => {
   try {
-    // Lấy User Info
+    
     console.log("👉 Đang gọi API lấy User Profile...");
     await authStore.fetchUserProfile();
     
     ElMessage.success("Đăng nhập thành công!");
 
-    // Check redirect param từ URL trước
+    // Check redirect param từ URL trước (Nếu user đang mở dở 1 link bị bắt login)
     const redirectPath = route.query.redirect as string;
     if (redirectPath) {
       router.push(redirectPath);
       return;
     }
 
-    // Check Role để redirect
+    // Lấy danh sách Role
     const userRoles = authStore.user?.roles || [];
-    const rolesString = JSON.stringify(userRoles).toUpperCase();
-    console.log("👉 Roles User đang có:", rolesString);
+    console.log("👉 Roles User đang có:", userRoles);
 
-    if (rolesString.includes("SUPER_ADMIN")) {
+    // ====================================================
+    // ĐIỀU HƯỚNG THÔNG MINH DỰA TRÊN ROLE
+    // ====================================================
+    if (userRoles.includes("SUPER_ADMIN")) {
       console.log("🚀 Chuyển hướng -> SUPER ADMIN");
-      router.push("/super-admin/referrals");
-    } else {
-      console.log("🚗 Chuyển hướng -> USER THƯỜNG");
-      router.push("/");
+      router.push("/super-admin"); 
+    } 
+    else if (userRoles.includes("INSTRUCTOR")) {
+      console.log("🎓 Chuyển hướng -> GIẢNG VIÊN");
+      // Dùng name đã định nghĩa trong instructorRoutes
+      router.push({ name: "InstructorDashboard" }); 
+    } 
+    else if (userRoles.includes("STUDENT")) {
+      console.log("🎒 Chuyển hướng -> HỌC VIÊN");
+      router.push("/enrollment"); 
+    } 
+    else {
+      console.log("💼 Chuyển hướng -> ADMIN / STAFF");
+      // 🌟 DÙNG NAME THAY VÌ PATH "/" ĐỂ TRÁNH XUNG ĐỘT VỚI LANDING PAGE
+      router.push({ name: "dashboard" }); 
     }
+
   } catch (error) {
     console.error("Lỗi khi fetch profile hoặc redirect:", error);
-    // Vẫn cho vào trang chủ nếu lỗi fetch profile nhưng đã có token
-    router.push("/"); 
+    // Fallback an toàn nếu có lỗi
+    router.push({ name: "dashboard" }); 
   }
 };
 

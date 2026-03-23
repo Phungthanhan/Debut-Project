@@ -9,15 +9,20 @@ import {
   DocumentAdd,
   Download
 } from '@element-plus/icons-vue';
-import * as XLSX from 'xlsx'; // [THÊM MỚI] Import thư viện xử lý Excel
+import * as XLSX from 'xlsx'; 
 import { useDiscStore } from '../../stores/disc.store';
 import DiscService, { type Question, type QuestionOption } from '../../services/disc.service';
 
+// 🛠️ THÊM IMPORT AUTH STORE
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
+
 const discStore = useDiscStore();
+const authStore = useAuthStore(); // Khởi tạo authStore
+
 const questions = ref<Question[]>([]);
 const loading = ref(false);
 const importLoading = ref(false);
-const fileInput = ref<HTMLInputElement | null>(null); // Ref để trigger input file
+const fileInput = ref<HTMLInputElement | null>(null); 
 
 const templateId = computed(() => discStore.currentTemplate?.id);
 
@@ -43,16 +48,10 @@ watch(templateId, (newId) => {
 }, { immediate: true });
 
 // 2. Thêm câu hỏi mới (Local State)
-// Trong file QuestionsTab.vue
-
 const addNewQuestion = () => {
   questions.value.push({
     id: null as any,
-    
-    // [SỬA LỖI QUAN TRỌNG]
-    // Sinh mã ngay tại đây để đảm bảo biến 'code' luôn tồn tại và có giá trị
     code: `Q_${Date.now()}_${questions.value.length + 1}`, 
-    
     content: '',
     orderIndex: questions.value.length + 1,
     isRequired: true,
@@ -64,13 +63,12 @@ const addNewQuestion = () => {
     ]
   });
   
-  // Scroll xuống dưới cùng
   setTimeout(() => {
     window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
   }, 100);
 };
 
-// 3. Xử lý Thêm/Xóa Option (Local State)
+// 3. Xử lý Thêm/Xóa Option
 const addOption = (q: Question) => {
   q.options.push({
     id: null as any,
@@ -84,8 +82,7 @@ const removeOption = (q: Question, optIdx: number) => {
   q.options.splice(optIdx, 1);
 };
 
-// 4. LƯU CÂU HỎI (Create hoặc Update)
-// Trong QuestionsTab.vue
+// 4. LƯU CÂU HỎI
 const handleSaveQuestion = async (q: Question, index: number) => {
   if (!templateId.value) return;
   if (!q.content.trim()) {
@@ -93,33 +90,26 @@ const handleSaveQuestion = async (q: Question, index: number) => {
     return;
   }
 
-  // [FIX LỖI 400] Tự động sinh mã câu hỏi nếu chưa có
-  // Format: Q_TIMESTAMP_INDEX (Ví dụ: Q_17277123_1)
   if (!q.code) {
     q.code = `Q_${Date.now()}_${index + 1}`;
   }
 
   try {
-    // Nếu chưa có ID thật -> Gọi API Tạo mới
     if (!q.id || q.id < 0) {
-      // Backend sẽ nhận được q.code vừa sinh -> Hết lỗi NotBlank
       const res = await DiscService.createQuestion(templateId.value, q);
       if (res.code === 1000) {
         ElMessage.success('Thêm câu hỏi thành công');
-        // Cập nhật lại data từ server trả về (có ID thật)
         questions.value[index] = res.result; 
       }
     } else {
-      // Nếu đã có ID -> Gọi API Cập nhật
       const res = await DiscService.updateQuestion( q.id, q);
       if (res.code === 1000) {
         ElMessage.success('Cập nhật thành công');
       }
     }
   } catch (e: any) {
-    // Log lỗi chi tiết ra để dễ debug
     console.error(e);
-    const msg = e.response?.data?.message || 'Có lỗi xảy ra khi lưu';
+    const msg = e.response?.data?.message || 'Lỗi khi lưu thông tin';
     ElMessage.error(msg);
   }
 };
@@ -131,18 +121,16 @@ const handleDeleteQuestion = (q: Question, index: number) => {
     'Cảnh báo',
     { type: 'warning' }
   ).then(async () => {
-    // Nếu là câu hỏi mới chưa lưu (chưa có ID) -> Xóa local luôn
     if (!q.id) {
       questions.value.splice(index, 1);
       return;
     }
 
-    // Nếu đã có ID -> Gọi API Xóa
     try {
       if (!templateId.value) return;
       await DiscService.deleteQuestion(templateId.value, q.id);
       ElMessage.success('Đã xóa câu hỏi');
-      questions.value.splice(index, 1); // Xóa khỏi list UI
+      questions.value.splice(index, 1); 
     } catch (e) {
       ElMessage.error('Xóa thất bại');
     }
@@ -165,19 +153,18 @@ const handleFileChange = async (event: Event) => {
     const res = await DiscService.importQuestions(templateId.value, file);
     if (res.code === 1000) {
       ElMessage.success('Import dữ liệu thành công!');
-      fetchQuestions(); // Reload lại danh sách
+      fetchQuestions();
     }
   } catch (e) {
     ElMessage.error('Lỗi khi import file Excel');
   } finally {
     importLoading.value = false;
-    if (fileInput.value) fileInput.value.value = ''; // Reset input
+    if (fileInput.value) fileInput.value.value = ''; 
   }
 };
 
-// [THÊM MỚI] 7. TẢI FILE MẪU EXCEL
+// 7. TẢI FILE MẪU EXCEL
 const downloadTemplate = () => {
-  // Định nghĩa header và dữ liệu mẫu dựa trên file bạn upload
   const headers = ['Code', 'Content', 'Opt D', 'Opt I', 'Opt S', 'Opt C'];
   const sampleData = [
     {
@@ -189,25 +176,16 @@ const downloadTemplate = () => {
       'Opt C': 'Phân tích kỹ lưỡng các rủi ro'
     }
   ];
-  // Tạo Sheet từ JSON
   const ws = XLSX.utils.json_to_sheet(sampleData, { header: headers });
 
-  // Thiết lập độ rộng cột cho dễ nhìn
   const wscols = [
-    {wch: 15}, // Code
-    {wch: 50}, // Content
-    {wch: 30}, // Opt D
-    {wch: 30}, // Opt I
-    {wch: 30}, // Opt S
-    {wch: 30}  // Opt C
+    {wch: 15}, {wch: 50}, {wch: 30}, {wch: 30}, {wch: 30}, {wch: 30}
   ];
   ws['!cols'] = wscols;
 
-  // Tạo Workbook và thêm Sheet vào
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Mau_Cau_Hoi");
 
-  // Xuất file
   XLSX.writeFile(wb, "Mau_Import_Cau_Hoi_DISC.xlsx");
 };
 </script>
@@ -229,26 +207,28 @@ const downloadTemplate = () => {
          />
 
          <el-button 
+            v-permission="'DISC_QUESTION_CREATE'"
             type="info" 
             plain 
             :icon="Download" 
             @click="downloadTemplate"
          >
-           Tải file mẫu
+            Tải file mẫu
         </el-button>
          
          <el-button 
+            v-permission="'DISC_QUESTION_CREATE'"
             type="success" 
             plain 
             :icon="Upload" 
             :loading="importLoading"
             @click="triggerImport"
          >
-           Import Excel
+            Import Excel
          </el-button>
          
-         <el-button type="primary" :icon="DocumentAdd" @click="addNewQuestion">
-           Thêm câu hỏi mới
+         <el-button v-permission="'DISC_QUESTION_CREATE'" type="primary" :icon="DocumentAdd" @click="addNewQuestion">
+            Thêm câu hỏi mới
          </el-button>
        </div>
     </div>
@@ -265,6 +245,7 @@ const downloadTemplate = () => {
         
         <div class="flex gap-2">
            <el-button 
+             v-if="(q.id && authStore.hasPermission('DISC_QUESTION_UPDATE')) || (!q.id && authStore.hasPermission('DISC_QUESTION_CREATE'))"
              type="primary" 
              size="small" 
              :icon="Check" 
@@ -274,6 +255,7 @@ const downloadTemplate = () => {
            </el-button>
 
            <el-button 
+             v-if="authStore.hasPermission('DISC_QUESTION_DELETE')"
              type="danger" 
              plain 
              size="small" 
@@ -320,6 +302,7 @@ const downloadTemplate = () => {
            />
 
            <el-button 
+              v-if="authStore.hasPermission('DISC_QUESTION_UPDATE')"
               type="danger" 
               link 
               :icon="Delete" 
@@ -328,6 +311,7 @@ const downloadTemplate = () => {
         </div>
         
         <el-button 
+            v-if="authStore.hasPermission('DISC_QUESTION_UPDATE')"
             link 
             type="primary" 
             size="small" 
@@ -341,8 +325,8 @@ const downloadTemplate = () => {
     </div>
     
     <div v-if="questions.length > 0" class="flex justify-center mt-4 pb-8">
-      <el-button round size="large" @click="addNewQuestion">
-         <el-icon class="mr-1"><Plus /></el-icon> Thêm câu hỏi tiếp theo
+      <el-button v-permission="'DISC_QUESTION_CREATE'" round size="large" @click="addNewQuestion">
+          <el-icon class="mr-1"><Plus /></el-icon> Thêm câu hỏi tiếp theo
       </el-button>
     </div>
 

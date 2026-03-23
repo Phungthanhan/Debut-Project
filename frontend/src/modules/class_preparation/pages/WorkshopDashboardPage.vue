@@ -16,7 +16,6 @@
         <el-button type="primary" plain @click="showAIDrawer = true">
            <el-icon class="mr-2"><Cpu /></el-icon> AI Cố vấn
         </el-button>
-        
         <el-button 
            type="danger" 
            @click="handleCompleteClass" 

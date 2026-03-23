@@ -33,9 +33,6 @@ export const authApi = {
 
   // --- 👇 BỔ SUNG HÀM CÒN THIẾU Ở ĐÂY 👇 ---
   getMyPermissions() {
-    // Cũ (Sai): return request.get('/auth/me/permissions');
-    
-    // Mới (Đúng): Gọi vào API Admin lấy roles
     return request.get('/admin/users/roles', {
         params: { includePermissions: true }
     });

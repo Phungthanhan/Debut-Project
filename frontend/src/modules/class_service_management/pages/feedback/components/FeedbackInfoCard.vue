@@ -22,7 +22,7 @@ watch(form, (val) => emit('update:modelValue', val));
         <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
             <Info class="w-5 h-5 text-indigo-500" /> Thông tin chung
         </h2>
-        <BaseButton size="sm" variant="default" @click="emit('save')" :loading="loading" class="!bg-indigo-600 hover:!bg-indigo-700 shadow-md">
+        <BaseButton v-permission="'FEEDBACK_FORM_UPDATE'" size="sm" variant="default" @click="emit('save')" :loading="loading" class="!bg-indigo-600 hover:!bg-indigo-700 shadow-md">
             <Save class="w-4 h-4 mr-1" /> Lưu
         </BaseButton>
     </div>

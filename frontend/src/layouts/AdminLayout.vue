@@ -59,7 +59,7 @@ const appStore = useAppStore();
         </div>
       </el-header>
 
-      <el-main class="main-body">
+      <el-main class="main-body"> 
         <router-view v-slot="{ Component }">
           <transition name="fade-transform" mode="out-in">
             <component :is="Component" />

@@ -9,11 +9,12 @@ import CoachingFilter from "./CoachingFilter.vue";
 import CoachingDetailModal from "./CoachingDetailModal.vue";
 import { useCoachingColumns } from "../../services/coaching.config";
 import { UserService, type UserShortInfo } from "@/modules/user/services/user.service";
-
 import { useCoachingStore } from "@/modules/class_service_management/stores/coaching.store";
 import { storeToRefs } from "pinia";
 import type { CoachingSession } from "../../services/coaching.service";
+import { useAuthStore } from "@/modules/auth/stores/auth.store"; // 🛠️ 1. THÊM IMPORT NÀY
 
+const authStore = useAuthStore();
 const store = useCoachingStore();
 const { sessions, loading, total, filters } = storeToRefs(store);
 
@@ -126,7 +127,8 @@ const columns = computed(() => useCoachingColumns(
   instructors.value,
   operators.value,
   { onEdit: openEdit, onDelete: handleDelete, onSchedule: openSchedule, onChangeStatus: changeStatus, onViewDetail: openDetail },
-  isAdmin.value
+  isAdmin.value,
+  authStore.hasPermission
 ));
 
 watch(() => filters.value, () => { currentPage.value = 1; loadData(); }, { deep: true });
@@ -154,7 +156,7 @@ onMounted(() => { loadData(); loadUsers(); fetchCurrentUser(); });
           </p>
         </div>
 
-        <el-button type="primary" size="large" @click="openCreate"
+        <el-button v-permission="'COACHING_CREATE'" type="primary" size="large" @click="openCreate"
           class="!rounded-full !font-bold !px-8 !py-5 transition-transform hover:scale-105 shadow-lg shadow-blue-500/30">
           <el-icon class="mr-2">
             <Plus />

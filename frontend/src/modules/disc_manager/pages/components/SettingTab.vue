@@ -119,7 +119,7 @@ const copyToClipboard = () => {
           <el-input-number v-model="configForm.price" :min="0" :step="10000" class="w-full" />
         </el-form-item>
 
-        <el-button type="primary" @click="handleSaveConfig" :loading="loading" class="w-full mt-4">
+        <el-button v-permission="'DISC_TEMPLATE_MANAGE_PRICING'" type="primary" @click="handleSaveConfig" :loading="loading" class="w-full mt-4">
           Lưu cấu hình
         </el-button>
       </el-form>
@@ -161,7 +161,7 @@ const copyToClipboard = () => {
         <el-divider />
 
         <div class="text-center">
-          <el-button type="danger" plain :icon="Refresh" @click="handleRegenerate">
+          <el-button v-permission="'DISC_TEMPLATE_SHARE'" type="danger" plain :icon="Refresh" @click="handleRegenerate">
             Làm mới Link & QR Code
           </el-button>
           <p class="text-[10px] text-gray-400 mt-2">

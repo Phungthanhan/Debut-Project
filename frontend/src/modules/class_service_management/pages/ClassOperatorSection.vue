@@ -1,26 +1,39 @@
 <template>
   <div
-    class="bg-orange-50 p-4 rounded border border-orange-200 mb-4 transition-all"
+    class="bg-gradient-to-br from-amber-50 to-orange-50/40 p-5 rounded-2xl border border-amber-200/60 mb-6 transition-all custom-inherit-font shadow-sm relative overflow-hidden"
   >
     <div
+      class="absolute -top-6 -right-6 w-20 h-20 bg-amber-100 rounded-full opacity-50 blur-xl"
+    ></div>
+
+    <div
       v-if="apiError"
-      class="mb-3 p-3 bg-gray-900 text-red-400 text-xs rounded font-mono"
+      class="mb-4 p-3 bg-slate-900 text-rose-400 text-xs rounded-xl font-mono shadow-inner border border-slate-800"
     >
       <p>⚠️ Lỗi tải thông tin: {{ apiError }}</p>
     </div>
 
-    <h3 class="font-bold text-orange-800 mb-2 flex items-center gap-2">
-      <el-icon><UserFilled /></el-icon> Người phụ trách
+    <h3
+      class="font-extrabold text-amber-800 mb-3 flex items-center gap-2 text-base"
+    >
+      <div class="p-1.5 bg-amber-100 rounded-lg text-amber-600 shadow-inner">
+        <el-icon><UserFilled /></el-icon>
+      </div>
+      Người phụ trách (Operator)
     </h3>
 
-    <el-form-item label="Gán người phụ trách" class="mb-2">
+    <el-form-item
+      label="Gán nhân viên phụ trách"
+      class="mb-3 font-bold text-slate-700"
+    >
       <el-select
         v-model="internalId"
         placeholder="Nhập tên hoặc email để tìm..."
-        class="w-full"
+        class="w-full premium-input"
         filterable
         remote
         clearable
+        size="large"
         :remote-method="searchOperators"
         :loading="loadingSearch"
         :disabled="isReadOnly || isAccepted"
@@ -32,60 +45,73 @@
           :label="op.displayLabel"
           :value="op.id"
         >
-          <div class="flex flex-col py-1 leading-tight">
-            <span class="font-medium text-gray-800">{{
+          <div class="flex flex-col py-1.5 leading-tight">
+            <span class="font-bold text-slate-800">{{
               op.fullName || "Chưa có tên"
             }}</span>
-            <span class="text-xs text-gray-400">{{ op.email }}</span>
+            <span class="text-xs text-slate-500 mt-0.5">{{ op.email }}</span>
           </div>
         </el-option>
       </el-select>
     </el-form-item>
 
-    <div v-if="internalId" class="mt-3 pt-3 border-t border-orange-200">
-      <div class="flex justify-between items-center mb-2">
-        <span class="text-xs font-semibold text-gray-500">TRẠNG THÁI:</span>
-        <el-tag :type="statusBadgeType" effect="dark" size="small">
+    <div
+      v-if="internalId"
+      class="mt-4 pt-4 border-t border-amber-200/60 relative z-10"
+    >
+      <div class="flex justify-between items-center mb-3">
+        <span
+          class="text-xs font-bold text-amber-700/70 tracking-wider uppercase"
+          >TRẠNG THÁI:</span
+        >
+        <el-tag
+          :type="statusBadgeType"
+          effect="dark"
+          class="!rounded-md !px-3 shadow-sm font-semibold"
+        >
           {{ displayStatus }}
         </el-tag>
       </div>
 
       <div
         v-if="isAccepted"
-        class="text-xs text-green-700 font-bold flex items-center mt-1 bg-green-50 p-2 rounded border border-green-100"
+        class="text-sm text-emerald-700 font-extrabold flex items-center mt-2 bg-emerald-50 px-4 py-3 rounded-xl border border-emerald-200 shadow-sm"
       >
-        <el-icon class="mr-1 text-lg"><CircleCheckFilled /></el-icon> Đã sẵn
-        sàng vận hành
+        <el-icon class="mr-2 text-xl text-emerald-500"
+          ><CircleCheckFilled
+        /></el-icon>
+        Đã sẵn sàng vận hành
       </div>
 
-      <div v-else-if="isCurrentUserAssigned" class="flex gap-2 mt-3">
+      <div v-else-if="isCurrentUserAssigned" class="flex gap-3 mt-4">
         <el-button
           type="success"
-          size="small"
-          class="flex-1"
+          size="large"
+          class="flex-1 !rounded-xl !font-bold shadow-emerald-glow border-none"
+          style="background: linear-gradient(135deg, #10b981 0%, #059669 100%)"
           :loading="loadingAction"
           @click="handleRespond('ACCEPTED')"
         >
-          <el-icon class="mr-1"><Check /></el-icon> Nhận lớp
+          <el-icon class="mr-1.5"><Check /></el-icon> Nhận lớp
         </el-button>
         <el-button
           type="danger"
           plain
-          size="small"
-          class="flex-1"
+          size="large"
+          class="flex-1 !rounded-xl !font-bold hover:bg-rose-50 border-rose-200 text-rose-600"
           :loading="loadingAction"
           @click="handleRespond('REJECTED')"
         >
-          <el-icon class="mr-1"><Close /></el-icon> Từ chối
+          <el-icon class="mr-1.5"><Close /></el-icon> Từ chối
         </el-button>
       </div>
 
       <div
         v-else
-        class="text-xs text-orange-600 italic mt-1 bg-white p-2 rounded border border-orange-100"
+        class="text-xs text-amber-600 font-semibold italic mt-2 bg-white/80 backdrop-blur-sm px-4 py-3 rounded-xl border border-amber-100 shadow-sm flex items-center"
       >
-        <el-icon class="mr-1"><Loading /></el-icon> Đang chờ nhân viên xác
-        nhận...
+        <el-icon class="mr-2 text-base animate-spin"><Loading /></el-icon> Đang
+        chờ nhân viên xác nhận...
       </div>
     </div>
   </div>
@@ -102,7 +128,6 @@ import {
 } from "@element-plus/icons-vue";
 import request from "@/shared/services/request";
 import { ElMessage } from "element-plus";
-// 🔥 IMPORT STORE
 import { useClassStore } from "@/modules/class_service_management/stores/class.store";
 
 const props = defineProps({
@@ -111,14 +136,10 @@ const props = defineProps({
   classId: { type: [Number, String], default: null },
   isReadOnly: { type: Boolean, default: false },
 });
-
 const emit = defineEmits(["update:operatorId", "refresh"]);
-const classStore = useClassStore(); // 🔥 Khởi tạo store
+const classStore = useClassStore();
 
-// State
-// 🔥 Lấy User ID từ Store (đã được load ở trang cha)
 const currentUserId = computed(() => classStore.currentUserId);
-
 const apiError = ref("");
 const operatorOptions = ref<any[]>([]);
 const loadingAction = ref(false);
@@ -128,7 +149,6 @@ const internalId = computed({
   get: () => props.operatorId,
   set: (val) => emit("update:operatorId", val),
 });
-
 const displayStatus = computed(() => props.operatorStatus || "PENDING");
 const isAccepted = computed(() => props.operatorStatus === "ACCEPTED");
 
@@ -138,7 +158,6 @@ const statusBadgeType = computed(() => {
   return "warning";
 });
 
-// Logic check xem User đang login có phải là Operator được gán không
 const isCurrentUserAssigned = computed(() => {
   if (!currentUserId.value || !props.operatorId) return false;
   return Number(currentUserId.value) === Number(props.operatorId);
@@ -196,10 +215,8 @@ const handleRespond = async (status: string) => {
 };
 
 onMounted(() => {
-  // Không cần gọi loadCurrentUser() nữa vì Store đã lo
   loadInitialOperator();
 });
-
 watch(
   () => props.operatorId,
   (newVal) => {
@@ -209,3 +226,22 @@ watch(
   },
 );
 </script>
+
+<style scoped>
+.custom-inherit-font {
+  font-family: inherit !important;
+}
+.shadow-emerald-glow {
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+}
+:deep(.premium-input .el-input__wrapper) {
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #e2e8f0 inset;
+  background-color: #fff;
+  transition: all 0.3s;
+}
+:deep(.premium-input .el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 2px #f59e0b inset;
+  background-color: #fff;
+}
+</style>
