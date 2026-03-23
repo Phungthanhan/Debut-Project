@@ -90,7 +90,7 @@ const handleContinue = async () => {
   
   if (success) {
     // Chuyển hướng sang màn hình tiếp theo (2.3. Lấy lớp gợi ý)
-    router.push('/coaching-group/suggested-pathway');
+    router.push('/enrollment/coaching-group/suggested-pathway');
   }
 };
 </script>

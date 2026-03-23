@@ -1,9 +1,10 @@
 import type { RouteRecordRaw } from 'vue-router';
 
-const coachingRoutes: RouteRecordRaw[] = [
-  // ==========================================
-  // 1. PHE HỌC SINH (STUDENT ROUTES)
-  // ==========================================
+// ==========================================
+// 1. PHE HỌC SINH (STUDENT ROUTES)
+// Lát nữa sẽ được gắn vào nhánh /enrollment
+// ==========================================
+export const coachingStudentRoutes: RouteRecordRaw[] = [
   {
     path: 'coaching-group/orientation',
     name: 'CoachingOrientation',
@@ -51,114 +52,85 @@ const coachingRoutes: RouteRecordRaw[] = [
     name: 'RefundRequest',
     component: () => import('./pages/RefundRequestPage.vue'),
     meta: { title: 'Yêu cầu hoàn tiền', requiresAuth: true }
-  },
+  }
+];
 
-  // ==========================================
-  // 2. PHE GIẢNG VIÊN (INSTRUCTOR ROUTES)
-  // ==========================================
+// ==========================================
+// 2. PHE QUẢN TRỊ (ADMIN / MANAGER ROUTES)
+// Lát nữa sẽ được gắn vào nhánh /admin
+// ==========================================
+export const coachingAdminRoutes: RouteRecordRaw[] = [
   {
-    path: 'availability',
-    name: 'CoachAvailability',
-    component: () => import('./pages/AvailabilityManagerPage.vue'),
-    meta: { title: 'Đăng ký Lịch rảnh', requiresAuth: true }
-  },
-
-  // ==========================================
-  // 3. PHE QUẢN TRỊ (ADMIN / MANAGER ROUTES)
-  // ==========================================
-  {
-    path: 'admin/coaching-group/tags',
+    // Đã xóa chữ 'admin/' ở đầu vì nó sẽ tự kế thừa từ thẻ cha
+    path: 'coaching-group/tags',
     name: 'AdminTagManager',
     component: () => import('./pages/TagManagerPage.vue'),
-    meta: { 
-      title: 'Quản lý Thẻ (Tags)', 
-      requiresAuth: true,
-      requiresAdmin: true // Thêm cờ này để file permission/guard chặn user thường
-    }
+    meta: { title: 'Quản lý Thẻ (Tags)', requiresAuth: true, requiresAdmin: true }
   },
   {
-    path: 'admin/coaching-group/blueprints',
+    path: 'coaching-group/blueprints',
     name: 'AdminBlueprintBuilder',
     component: () => import('./pages/BlueprintBuilderPage.vue'),
     meta: { title: 'Tạo Giáo Trình (Blueprint)', requiresAuth: true, requiresAdmin: true }
   },
-  
-  // ==========================================
-  // ROUTE MỚI: QUẢN LÝ GÓI LỘ TRÌNH (SẢN PHẨM BÁN)
-  // ==========================================
   {
-    path: 'admin/coaching-group/pathways',
+    path: 'coaching-group/pathways',
     name: 'AdminPathwayManager',
     component: () => import('./pages/PathwayManagerPage.vue'),
     meta: { title: 'Cấu hình Gói Lộ Trình (Pathway)', requiresAuth: true, requiresAdmin: true }
   },
-  // {
-  //   path: 'admin/coaching-group/surveys/rules',
-  //   name: 'AdminSurveyRuleEngine',
-  //   component: () => import('./pages/SurveyRuleEnginePage.vue'),
-  //   meta: { title: 'Cấu hình luật Khảo sát', requiresAuth: true, requiresAdmin: true }
-  // },
   {
-    path: 'admin/coaching-group/pool-heatmap',
+    path: 'coaching-group/pool-heatmap',
     name: 'AdminPoolHeatmap',
     component: () => import('./pages/PoolHeatmapPage.vue'),
     meta: { title: 'Biểu đồ nhiệt Bể chờ', requiresAuth: true, requiresAdmin: true }
   },
   {
-    path: 'admin/coaching-group/pool-heatmaps',
-    name: 'AdminPoolHeatmap',
+    path: 'coaching-group/pool-heatmaps',
+    name: 'AdminPoolHeatmapPages', // Đổi tên một xíu để tránh trùng lặp name với route trên
     component: () => import('./pages/PoolHeatmapPages.vue'),
     meta: { title: 'Biểu đồ nhiệt Bể chờ', requiresAuth: true, requiresAdmin: true }
   },
   {
-    path: 'admin/coaching-group/withdrawals',
+    path: 'coaching-group/withdrawals',
     name: 'AdminWithdrawalManager',
     component: () => import('./pages/WithdrawalManagerPage.vue'),
     meta: { title: 'Duyệt yêu cầu Rút tiền', requiresAuth: true, requiresAdmin: true }
   },
   {
-    path: 'admin/coaching-group/jobs',
+    path: 'coaching-group/jobs',
     name: 'AdminJobControlPanel',
     component: () => import('./pages/JobControlPanelPage.vue'),
     meta: { title: 'Điều khiển Cronjob', requiresAuth: true, requiresAdmin: true }
   },
   {
-    path: 'admin/coaching-group/draft-classes',
+    path: 'coaching-group/draft-classes',
     name: 'AdminDraftClassManager',
     component: () => import('./pages/DraftClassManagerPage.vue'),
     meta: { title: 'Duyệt Lớp Đề Xuất (AI DRAFT)', requiresAuth: true, requiresAdmin: true }
   },
-  // ... (các route Admin khác)
-  
-  // 1. Trang Quản lý Danh sách Khảo sát
   {
-    path: 'admin/coaching-group/surveys',
+    path: 'coaching-group/surveys',
     name: 'AdminSurveyManager',
     component: () => import('./pages/SurveyManagerPage.vue'),
     meta: { title: 'Quản lý Khảo sát', requiresAuth: true, requiresAdmin: true }
   },
-
-  // 2. Trang Builder (Dùng chung cho cả Tạo mới và Sửa)
   {
-    path: 'admin/coaching-group/surveys/builder/:id?', // Dấu ? nghĩa là param id không bắt buộc
+    path: 'coaching-group/surveys/builder/:id?', 
     name: 'AdminSurveyBuilder',
     component: () => import('./pages/SurveyBuilderPage.vue'),
     meta: { title: 'Tạo/Sửa Khảo sát', requiresAuth: true, requiresAdmin: true }
   },
-
   {
-    path: 'admin/coaching-group/class-manager',
+    path: 'coaching-group/class-manager',
     name: 'AdminCoachingClassManager',
     component: () => import('./pages/AdminClassManagerPage.vue'),
     meta: { title: 'Quản lý Lớp Coaching', requiresAuth: true, requiresAdmin: true }
   },
-
   {
-    path: 'admin/coaching-group/refund-rules',
+    path: 'coaching-group/refund-rules',
     name: 'AdminRefundRuleManager',
     component: () => import('./pages/RefundRuleManagerPage.vue'),
     meta: { title: 'Cấu hình Luật Hoàn Tiền', requiresAuth: true, requiresAdmin: true }
-  },
+  }
 ];
-
-export default coachingRoutes;

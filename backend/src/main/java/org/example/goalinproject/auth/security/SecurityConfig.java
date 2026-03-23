@@ -38,8 +38,8 @@ public class SecurityConfig {
             "/google/callback",
             "/admin/**",
             "/api/v1/ws-crm/**",
-            "/ws-crm/**"
-            "/jobs/**"
+            "/ws-crm/**",
+            "/jobs/**",
     };
 
     /**

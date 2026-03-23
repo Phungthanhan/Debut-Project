@@ -159,7 +159,7 @@ public class CoachingClassServiceImpl implements CoachingClassService {
         txn.setTxnRef(txnRef);
         paymentTransactionRepository.save(txn);
 
-        String paymentUrl = vnPayService.createPaymentUrl(depositAmount.longValue(), txnRef, clientIp, frontendUrl + "/coaching-group/payment-result");
+        String paymentUrl = vnPayService.createPaymentUrl(depositAmount.longValue(), txnRef, clientIp, frontendUrl + "/enrollment/coaching-group/payment-result");
 
         return PaymentRedirectResponse.builder()
                 .status(booking.getStatus().name())

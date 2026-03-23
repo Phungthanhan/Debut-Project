@@ -98,7 +98,7 @@ const formatCurrency = (val: number) => {
 
 const goToBooking = (pathwayId: number) => {
   // Trỏ về trang Đặt cọc (PathwayBookingPage)
-  router.push(`/coaching-group/booking/${pathwayId}`);
+  router.push(`/enrollment/coaching-group/booking/${pathwayId}`);
 };
 </script>
 
