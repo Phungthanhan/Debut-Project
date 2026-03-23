@@ -37,8 +37,19 @@ export interface SocialLoginPayload {
   provider: string;
   token: string;
   role?: string;
-  invitationToken?: string | null; // ✅ Thêm trường này
+  invitationToken?: string | null; 
 }
+
+// 🔥 CẬP NHẬT: Hàm an toàn để lấy Mảng Role từ LocalStorage
+const getSavedRoles = (): string[] => {
+  try {
+    const rolesStr = localStorage.getItem("userRoles");
+    return rolesStr ? JSON.parse(rolesStr) : [];
+  } catch (error) {
+    console.warn("Lỗi parse userRoles từ LocalStorage", error);
+    return [];
+  }
+};
 
 // --- 2. DEFINE STORE ---
 
@@ -47,7 +58,8 @@ export const useAuthStore = defineStore("auth", {
     user: null as UserProfile | null,
     accessToken: localStorage.getItem("accessToken") || "",
     refreshToken: localStorage.getItem("refreshToken") || "",
-    savedRole: localStorage.getItem("userRole") || "",
+    // 🔥 CẬP NHẬT: Đổi savedRole (String) thành savedRoles (Array)
+    savedRoles: getSavedRoles(), 
     permissions: [] as string[],
     isLoading: false,
   }),
@@ -55,22 +67,22 @@ export const useAuthStore = defineStore("auth", {
   getters: {
     isAuthenticated: (state) => !!state.accessToken,
 
+    // 🔥 CẬP NHẬT: Dùng .includes() cho mảng savedRoles thay vì so sánh chuỗi (===)
     isStudent: (state) => {
       if (state.user?.roles) return state.user.roles.includes("STUDENT");
-      return state.savedRole === "STUDENT";
+      return state.savedRoles.includes("STUDENT");
     },
 
     isInstructor: (state) => {
       if (state.user?.roles) return state.user.roles.includes("INSTRUCTOR");
-      return state.savedRole === "INSTRUCTOR";
+      return state.savedRoles.includes("INSTRUCTOR");
     },
 
     isAdmin: (state) => {
-      if (state.user?.roles)
-        return state.user.roles.some((r) =>
-          ["SUPER_ADMIN", "OFFICE_ADMIN"].includes(r),
-        );
-      return ["SUPER_ADMIN", "OFFICE_ADMIN"].includes(state.savedRole);
+      if (state.user?.roles) {
+        return state.user.roles.some((r) => ["SUPER_ADMIN", "OFFICE_ADMIN"].includes(r));
+      }
+      return state.savedRoles.some((r) => ["SUPER_ADMIN", "OFFICE_ADMIN"].includes(r));
     },
 
     hasPermission: (state) => (permissionCode: string) => {
@@ -119,6 +131,7 @@ export const useAuthStore = defineStore("auth", {
       if (!this.accessToken) {
         this.user = null;
         this.permissions = [];
+        this.savedRoles = [];
         return;
       }
 
@@ -131,10 +144,13 @@ export const useAuthStore = defineStore("auth", {
         if (resProfile.code === 1000 && resProfile.result) {
           this.user = resProfile.result;
 
-          if (this.user.roles && this.user.roles.length > 0) {
-            const primaryRole = this.user.roles[0] || "";
-            this.savedRole = primaryRole;
-            localStorage.setItem("userRole", primaryRole);
+          // 🔥 CẬP NHẬT QUAN TRỌNG: Lưu toàn bộ Mảng Roles xuống LocalStorage
+          if (this.user.roles && Array.isArray(this.user.roles)) {
+            this.savedRoles = this.user.roles;
+            localStorage.setItem("userRoles", JSON.stringify(this.user.roles));
+          } else {
+            this.savedRoles = [];
+            localStorage.removeItem("userRoles");
           }
         } else {
           console.warn("Backend trả về thành công nhưng thiếu dữ liệu User!");
@@ -153,6 +169,7 @@ export const useAuthStore = defineStore("auth", {
         }
       }
     },
+    
     async fetchMyPermissions() {
       try {
         const res = await request.get<any, ApiResponse<string[]>>(
@@ -166,6 +183,7 @@ export const useAuthStore = defineStore("auth", {
         console.error("Lỗi lấy permissions:", error);
       }
     },
+
     // =================================================================
     // 3. LOGOUT
     // =================================================================
@@ -183,18 +201,22 @@ export const useAuthStore = defineStore("auth", {
         this.permissions = [];
         this.accessToken = "";
         this.refreshToken = "";
-        this.savedRole = "";
+        
+        // 🔥 CẬP NHẬT: Clear mảng savedRoles
+        this.savedRoles = [];
 
         localStorage.removeItem("accessToken");
         localStorage.removeItem("refreshToken");
-        localStorage.removeItem("userRole");
+        
+        // 🔥 CẬP NHẬT: Xóa đúng Key mới (và xóa luôn key cũ cho sạch rác)
+        localStorage.removeItem("userRoles"); 
+        localStorage.removeItem("userRole"); 
       }
     },
 
     // =================================================================
     // 4. LOGIN VỚI GOOGLE
     // =================================================================
-    // ✅ Cập nhật: Thêm tham số invitationToken (optional)
     async loginWithGoogle(token: string, invitationToken?: string) {
       const appStore = useAppStore();
       appStore.startLoading();
@@ -204,7 +226,7 @@ export const useAuthStore = defineStore("auth", {
           provider: "google",
           token: token,
           role: "STUDENT",
-          invitationToken: invitationToken || null // Gửi token lời mời nếu có
+          invitationToken: invitationToken || null 
         };
 
         const res = await request.post<any, ApiResponse<any>>(

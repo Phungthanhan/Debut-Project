@@ -18,7 +18,7 @@ import java.util.List;
 public interface CoachingSessionRepository extends JpaRepository<CoachingSession, Long> {
     // Hiện tại OperatingServiceImpl chỉ cần dùng hàm findById() có sẵn.
     // Nếu sau này bạn cần tìm Session theo Student hay Instructor thì thêm hàm:
-    // List<CoachingSession> findByStudentId(Long studentId);
+     List<CoachingSession> findByStudentId(Long studentId);
     List<CoachingSession> findByOperatorIdAndOperatorStatus(Long operatorId, EOperatorStatus operatorStatus);
 
     @Query("SELECT c FROM CoachingSession c WHERE " +

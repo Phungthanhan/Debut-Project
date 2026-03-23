@@ -339,7 +339,6 @@ public class EmailServiceImpl implements EmailService {
                     sendWaitlistInvitation(toEmail, (String) params.get("studentName"), (String) params.get("classTitle"), expireTime, classId);
                     break;
 
-
                 // --- BỔ SUNG LOGIC XỬ LÝ ĐÍNH KÈM BÁO CÁO DISC ---
                 case "DISC_REPORT":
                     Long userId = Long.valueOf(params.get("userId").toString());
@@ -364,10 +363,28 @@ public class EmailServiceImpl implements EmailService {
                     sendEmailWithAttachment(toEmail, subject, discHtmlContent, "DISC_Report_" + resultId + ".pdf", pdfBytes);
                     break;
 
-                default:
-                    String title = (String) params.get("TITLE");
+                case "SYSTEM": // Case cho các thông báo hệ thống/CRM
+                    String title = (String) params.getOrDefault("TITLE", "Thông báo từ GoalIn");
                     String message = (String) params.get("MESSAGE");
-                    sendEmail(toEmail, title, message);
+                    String name = (String) params.getOrDefault("recipientName", "Bạn");
+
+                    // Build layout đẹp thay vì gửi text thô
+                    String html = buildEmailLayout(
+                            COLOR_INFO,
+                            "📩",
+                            title,
+                            "<p>Xin chào <b>" + name + "</b>,</p>" + message,
+                            buildButton("Xem chi tiết", frontendUrl + "/dashboard", COLOR_INFO)
+                    );
+
+                    sendEmail(toEmail, title, html);
+                    break;
+
+                default:
+                    // Backup nếu không rơi vào case nào
+                    String defTitle = (String) params.getOrDefault("TITLE", "Thông báo mới");
+                    String defMsg = (String) params.get("MESSAGE");
+                    sendEmail(toEmail, defTitle, defMsg);
                     break;
             }
         } catch (Exception e) {

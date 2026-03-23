@@ -36,7 +36,9 @@ public class SecurityConfig {
             "/api-docs/**",
             "/public/**",
             "/google/callback",
-            "/admin/**"
+            "/admin/**",
+            "/api/v1/ws-crm/**",
+            "/ws-crm/**"
     };
 
     /**
