@@ -28,7 +28,7 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
       meta: { title: 'Kịch Bản Tự Động', requiresAuth: true }
     },
     {
-    path: 'crm/leads', 
+    path: '/crm/leads', 
     name: 'CrmLeadTable',
     component: () => import('@/modules/crm/pages/LeadManagementTable.vue'),
     meta: {
@@ -37,7 +37,7 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-  path: 'crm/reports', 
+  path: '/crm/reports', 
     name: 'ReportDashboard',
     component: () => import('@/modules/crm/pages/ReportDashboard.vue'),
     meta: {
