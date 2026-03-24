@@ -33,9 +33,17 @@ export const useClassStore = defineStore('classStore', {
       if (this.isServicesLoaded && !force) return;
 
       try {
+        // 🔥 BƯỚC 1: Xóa cái params đi, gọi API chay như cũ để chặn đứng lỗi 400
         const res: any = await request.get('/admin/classes/services');
+        
         if (res.code === 1000 || res.code === 200) {
-          this.services = res.result || [];
+          const allServices = res.result || [];
+          
+          // 🔥 BƯỚC 2: Frontend tự lọc! Chỉ giữ lại những gói có classTypeId = 1 hoặc code là 'CLASS'
+          this.services = allServices.filter((s: any) => 
+            s.classTypeId === 1 || (s.classType && s.classType.code === 'CLASS')
+          );
+          
           this.isServicesLoaded = true;
         }
       } catch (e) {

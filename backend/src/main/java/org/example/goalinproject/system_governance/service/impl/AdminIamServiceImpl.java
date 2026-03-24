@@ -38,6 +38,9 @@ public class AdminIamServiceImpl implements AdminIamService {
     public ResponseObject<?> getAllRoles() {
         List<Role> roles = roleRepository.findAll();
         List<RoleResponse> response = roles.stream()
+                .filter(role -> !("SUPER_ADMIN").equals(role.getName()))
+                .filter(role -> !("STUDENT").equals(role.getName()))
+                .filter(role -> !("INSTRUCTOR").equals(role.getName()))
                 .map(role -> RoleResponse.builder()
                         .id(role.getId())
                         .name(role.getName())
@@ -82,7 +85,6 @@ public class AdminIamServiceImpl implements AdminIamService {
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
 
         if (Boolean.TRUE.equals(role.getIsSystemRole()) && "SUPER_ADMIN".equals(role.getName())) {
-            // Tùy nghiệp vụ, thường không cho sửa quyền SuperAdmin
         }
 
         List<Permission> newPerms = permissionRepository.findAllById(request.getPermissionIds());

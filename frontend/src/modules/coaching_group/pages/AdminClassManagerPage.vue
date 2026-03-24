@@ -7,9 +7,9 @@
           <h1 class="text-2xl font-black text-gray-900 tracking-tight">Sở Chỉ Huy: Vận Hành Lớp Học 🚀</h1>
           <p class="text-gray-500 text-sm mt-1">Điều phối Giáo trình, Mentor và giám sát chất lượng các chặng Coaching.</p>
         </div>
-        <el-button type="primary" size="large" class="font-bold shadow-lg shadow-indigo-200 px-6 rounded-xl" @click="openCreateDrawer">
-          <el-icon class="mr-2"><Plus /></el-icon> KHỞI TẠO LỚP MỚI
-        </el-button>
+        <el-button v-permission="'COACHING_CLASS_CREATE'" type="primary" size="large" class="font-bold shadow-lg shadow-indigo-200 px-6 rounded-xl" @click="openCreateDrawer">
+  <el-icon class="mr-2"><Plus /></el-icon> KHỞI TẠO LỚP MỚI
+</el-button>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -128,20 +128,20 @@
               </el-tooltip>
 
               <el-tooltip content="Cài đặt Lớp" placement="top">
-                <el-button type="primary" plain circle size="small" @click="openEditDrawer(row)">
-                  <el-icon><Setting /></el-icon>
-                </el-button>
-              </el-tooltip>
+        <el-button v-permission="'COACHING_CLASS_UPDATE'" type="primary" plain circle size="small" @click="openEditDrawer(row)">
+          <el-icon><Setting /></el-icon>
+        </el-button>
+      </el-tooltip>
 
-              <el-tooltip content="Hủy lớp khẩn cấp" placement="top">
-                <el-popconfirm title="Học viên sẽ được nhả về Bể chờ. Tiếp tục?" confirm-button-text="Xác nhận Hủy" confirm-button-type="danger" @confirm="handleCancelClass(row.id)">
-                  <template #reference>
-                    <el-button type="danger" plain circle size="small" :disabled="['COMPLETED', 'CANCELLED'].includes(row.status)">
-                      <el-icon><Delete /></el-icon>
-                    </el-button>
-                  </template>
-                </el-popconfirm>
-              </el-tooltip>
+      <el-tooltip content="Hủy lớp khẩn cấp" placement="top">
+        <el-popconfirm title="Học viên sẽ được nhả về Bể chờ. Tiếp tục?" confirm-button-text="Xác nhận Hủy" confirm-button-type="danger" @confirm="handleCancelClass(row.id)">
+          <template #reference>
+            <el-button v-permission="'COACHING_CLASS_CANCEL'" type="danger" plain circle size="small" :disabled="['COMPLETED', 'CANCELLED'].includes(row.status)">
+              <el-icon><Delete /></el-icon>
+            </el-button>
+          </template>
+        </el-popconfirm>
+      </el-tooltip>
             </div>
           </template>
         </el-table-column>
@@ -320,6 +320,7 @@
             >
               <span class="flex-1">
                 <el-button 
+                v-permission="'COACHING_CLASS_APPROVE'"
                   type="success" 
                   size="large" 
                   class="font-bold shadow-md w-full" 
@@ -333,9 +334,9 @@
           </template>
           
           <template v-else>
-            <el-button type="primary" size="large" class="flex-1 font-bold shadow-md" :loading="isSubmitting" @click="submitForm('CREATE')">
-              TẠO LỚP & GỬI YÊU CẦU OPERATOR
-            </el-button>
+            <el-button v-permission="'COACHING_CLASS_CREATE'" type="primary" size="large" class="flex-1 font-bold shadow-md" :loading="isSubmitting" @click="submitForm('CREATE')">
+      TẠO LỚP & GỬI YÊU CẦU OPERATOR
+    </el-button>
           </template>
         </div>
       </div>
@@ -348,9 +349,9 @@
           <div>
             <span class="text-sm font-bold text-blue-900 block">Tổng học viên: <span class="text-lg font-black text-blue-700 ml-1">{{ draftStudents.length }}</span></span>
           </div>
-          <el-button type="primary" size="small" class="font-bold shadow-sm" @click="openAddStudentModal">
-            <el-icon class="mr-1"><Plus /></el-icon> Thêm Học Viên
-          </el-button>
+          <el-button v-permission="'COACHING_POOL_MOVE'" type="primary" size="small" class="font-bold shadow-sm" @click="openAddStudentModal">
+    <el-icon class="mr-1"><Plus /></el-icon> Thêm Học Viên
+  </el-button>
         </div>
 
         <div v-if="draftStudents.length === 0" class="flex-1 flex flex-col items-center justify-center text-center p-6 border-2 border-dashed border-gray-200 rounded-xl bg-gray-50">
@@ -402,8 +403,8 @@
             <div class="shrink-0">
               <el-popconfirm title="Đá học viên này về Bể chờ?" confirm-button-text="Xóa" confirm-button-type="danger" @confirm="removeStudent(stu.classId, stu.studentId)">
                 <template #reference>
-                  <el-button type="danger" plain circle size="small" class="opacity-0 group-hover:opacity-100 transition-opacity">
-                    <el-icon><Delete /></el-icon>
+                  <el-button v-permission="'COACHING_CLASS_KICK_STUDENT'" type="danger" plain circle size="small" class="opacity-0 group-hover:opacity-100 transition-opacity">
+                    <el-icon><Delete /></el-icon> 
                   </el-button>
                 </template>
               </el-popconfirm>
