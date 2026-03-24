@@ -26,7 +26,7 @@
         <el-table-column label="Sĩ số" prop="targetStudentCount" width="100" align="center" />
         <el-table-column label="Hành động" width="150" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button type="success" icon="View" size="default" class="font-bold" @click="openApproveDialog(row)">
+            <el-button v-permission="'COACHING_CLASS_APPROVE'" type="success" icon="View" size="default" class="font-bold" @click="openApproveDialog(row)">
               Xem & Chốt
             </el-button>
           </template>
@@ -105,7 +105,8 @@
 
           <div class="mt-8 flex justify-end gap-3">
             <el-button @click="dialogVisible = false">Hủy bỏ</el-button>
-            <el-button type="success" :loading="isApproving" @click="submitApprove" size="large" class="font-bold w-full">
+            
+            <el-button v-permission="'COACHING_CLASS_APPROVE'" type="success" :loading="isApproving" @click="submitApprove" size="large" class="font-bold w-full">
               <el-icon class="mr-2"><Check /></el-icon> CHỐT MỞ LỚP
             </el-button>
           </div>
@@ -118,19 +119,14 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { storeToRefs } from 'pinia'; // Dùng storeToRefs để giữ tính Reactive
+import { storeToRefs } from 'pinia'; 
 import { ElMessage } from 'element-plus';
 import { Check, View, Refresh } from '@element-plus/icons-vue';
 import { useAdminStore } from '../stores/admin.store';
 
-// --- KHỞI TẠO STORE ---
 const adminStore = useAdminStore();
-
-// --- STATE TỪ STORE ---
-// Sử dụng storeToRefs để template tự động cập nhật khi data trong store thay đổi
 const { draftClasses, availableCoaches, draftStudents, loadingStudents } = storeToRefs(adminStore);
 
-// --- STATE CỦA RIÊNG COMPONENT (UI State) ---
 const loadingList = ref(false);
 const dialogVisible = ref(false);
 const isApproving = ref(false);
@@ -141,7 +137,6 @@ const approveForm = ref({
   timeSlot: ''
 });
 
-// --- ACTIONS GỌI XUỐNG STORE ---
 const loadDraftClasses = async () => {
   loadingList.value = true;
   await adminStore.fetchDraftClasses();
@@ -156,8 +151,6 @@ const openApproveDialog = (row: any) => {
   selectedClass.value = row;
   approveForm.value = { coachId: undefined, timeSlot: '' };
   dialogVisible.value = true;
-  
-  // Gọi store để lấy danh sách học sinh của lớp này
   adminStore.fetchStudentsInClass(row.id);
 };
 
@@ -174,14 +167,13 @@ const submitApprove = async () => {
 
     if (success) {
       dialogVisible.value = false;
-      loadDraftClasses(); // Cập nhật lại danh sách lớp nháp
+      loadDraftClasses(); 
     }
   } finally {
     isApproving.value = false;
   }
 };
 
-// --- LIFECYCLE ---
 onMounted(() => {
   loadDraftClasses();
   loadCoaches();

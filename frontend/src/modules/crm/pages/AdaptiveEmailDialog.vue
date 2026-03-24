@@ -14,10 +14,7 @@ const authStore = useAuthStore();
 const selectedTemplate = ref<number | null>(null);
 const loadingPreview = ref(false);
 const sending = ref(false);
-
 const previewData = ref({ subject: "", content: "", appliedTone: "" });
-
-// 🛠️ ĐÃ XÓA MOCK. Lấy dữ liệu thực từ Store
 const templates = computed(() => crmStore.templates);
 
 watch(

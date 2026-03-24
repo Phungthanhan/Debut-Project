@@ -120,20 +120,25 @@
 
         <el-table-column label="Thao tác" width="190" align="right" fixed="right">
           <template #default="{ row }">
+            
             <div v-if="row.status === 'PENDING'" class="flex justify-end gap-2">
-              <el-button v-if="row.amount >= 5000000" type="warning" size="small" class="font-bold" @click="handleAction(row, 'propose')">Trình Sếp</el-button>
-              <el-button v-else type="success" size="small" class="font-bold" @click="handleAction(row, 'approve')">Duyệt thẳng</el-button>
-              <el-button type="danger" size="small" plain @click="handleAction(row, 'reject')" class="font-bold">Hủy</el-button>
+              <el-button v-permission="'COACHING_FINANCE_MANAGE'" v-if="row.amount >= 5000000" type="warning" size="small" class="font-bold" @click="handleAction(row, 'propose')">Trình Sếp</el-button>
+              
+              <el-button v-permission="'COACHING_FINANCE_MANAGE'" v-else type="success" size="small" class="font-bold" @click="handleAction(row, 'approve')">Duyệt thẳng</el-button>
+              
+              <el-button v-permission="'COACHING_FINANCE_MANAGE'" type="danger" size="small" plain @click="handleAction(row, 'reject')" class="font-bold">Hủy</el-button>
             </div>
             
             <div v-else-if="row.status === 'PENDING_MANAGER'" class="flex justify-end gap-2">
-              <el-button type="success" size="small" class="font-bold shadow-lg" @click="handleAction(row, 'manager-approve')">Sếp Duyệt</el-button>
-              <el-button type="danger" size="small" plain @click="handleAction(row, 'reject')" class="font-bold">Hủy</el-button>
+              <el-button v-permission="'COACHING_FINANCE_APPROVE_HIGH_VALUE'" type="success" size="small" class="font-bold shadow-lg" @click="handleAction(row, 'manager-approve')">Sếp Duyệt</el-button>
+              
+              <el-button v-permission="'COACHING_FINANCE_APPROVE_HIGH_VALUE'" type="danger" size="small" plain @click="handleAction(row, 'reject')" class="font-bold">Hủy</el-button>
             </div>
             
             <div v-else class="text-[11px] text-gray-400 italic px-2 font-medium">
               {{ row.admin_note || 'Đã xử lý xong' }}
             </div>
+            
           </template>
         </el-table-column>
       </el-table>

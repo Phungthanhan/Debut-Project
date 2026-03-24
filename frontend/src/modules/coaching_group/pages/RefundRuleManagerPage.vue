@@ -46,6 +46,7 @@
               inline-prompt
               active-text="Bật"
               inactive-text="Tắt"
+              :disabled="!authStore.hasPermission('COACHING_REFUND_RULE_MANAGE')"
               :before-change="() => confirmToggleRule(row)"
             />
           </template>
@@ -53,7 +54,7 @@
 
         <el-table-column label="Thao tác" width="80" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link size="small" @click="openEditDialog(row)">
+            <el-button v-permission="'COACHING_REFUND_RULE_MANAGE'" type="primary" link size="small" @click="openEditDialog(row)">
               <el-icon class="mr-1"><Edit /></el-icon>Sửa
             </el-button>
           </template>
@@ -80,7 +81,7 @@
       <template #footer>
         <span class="dialog-footer">
           <el-button @click="showEditDialog = false">Hủy</el-button>
-          <el-button type="primary" @click="submitUpdate" :loading="isSubmitting" class="font-bold px-6">
+          <el-button v-permission="'COACHING_REFUND_RULE_MANAGE'" type="primary" @click="submitUpdate" :loading="isSubmitting" class="font-bold px-6">
             Lưu Cập Nhật
           </el-button>
         </span>
@@ -94,7 +95,10 @@ import { ref, onMounted } from 'vue';
 import { Refresh, Warning, Edit } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useAdminStore } from '../stores/admin.store';
+// 🛠️ ĐÃ THÊM: Import AuthStore
+import { useAuthStore } from '@/modules/auth/stores/auth.store'; 
 
+const authStore = useAuthStore();
 const store = useAdminStore();
 
 const showEditDialog = ref(false);

@@ -77,11 +77,12 @@
         </div>
 
         <div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-50 flex justify-end gap-4 pr-10">
-          <el-button size="large" @click="$router.back()">Hủy bỏ</el-button>
-          <el-button type="primary" size="large" class="w-48 font-bold" :loading="isSubmitting" @click="saveSurvey">
-            <el-icon class="mr-2"><DocumentChecked /></el-icon> Xuất bản Khảo sát
-          </el-button>
-        </div>
+  <el-button size="large" @click="$router.back()">Hủy bỏ</el-button>
+  
+  <el-button v-permission="'COACHING_SURVEY_MANAGE'" type="primary" size="large" class="w-48 font-bold" :loading="isSubmitting" @click="saveSurvey">
+    <el-icon class="mr-2"><DocumentChecked /></el-icon> Xuất bản Khảo sát
+  </el-button>
+</div>
 
       </el-form>
     </div>
