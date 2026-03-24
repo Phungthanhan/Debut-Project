@@ -14,7 +14,7 @@ const classPrepRoutes: RouteRecordRaw[] = [
     },
     {
         // Trang Dashboard Lớp học / Workshop -> Cần quyền CLASS_PREP_VIEW
-        path: 'classes/:id/dashboard',
+        path: '/classes/:id/dashboard',
         name: 'WorkshopDashboard',
         component: () => import('./pages/WorkshopDashboardPage.vue'),
         meta: {
@@ -25,7 +25,7 @@ const classPrepRoutes: RouteRecordRaw[] = [
     },
     {
         // Trang Dashboard Coaching 1-1 -> Cần quyền COACHING_PREP_VIEW
-        path: 'coaching-sessions/:id/dashboard',
+        path: '/coaching-sessions/:id/dashboard',
         name: 'CoachingDashboard',
         component: () => import('./pages/CoachingDashboardPage.vue'),
         meta: {
