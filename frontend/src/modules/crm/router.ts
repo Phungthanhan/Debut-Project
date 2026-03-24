@@ -67,7 +67,6 @@ export const crmPortalRoutes: RouteRecordRaw[] = [
       title: 'Quản lý Tiến độ (Kanban)',
       requiresAuth: true,
       // Theo BRD: Chỉ Sale (OFFICE_STAFF) và Quản lý mới được thấy bảng Kanban
-      roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF'] 
     }
   },
   {

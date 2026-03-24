@@ -12,6 +12,7 @@ import org.example.goalinproject.system_governance.repository.*;
 import org.example.goalinproject.system_governance.service.AdminIamService;
 import org.example.goalinproject.system_governance.service.AuditLogService;
 import org.example.goalinproject.utils.Helper;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -80,11 +81,13 @@ public class AdminIamServiceImpl implements AdminIamService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "user_permissions", allEntries = true)
     public ResponseObject<?> updateRolePermissions(Long roleId, UpdateRolePermissionRequest request) {
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
 
         if (Boolean.TRUE.equals(role.getIsSystemRole()) && "SUPER_ADMIN".equals(role.getName())) {
+            // Tùy nghiệp vụ, thường không cho sửa quyền SuperAdmin
         }
 
         List<Permission> newPerms = permissionRepository.findAllById(request.getPermissionIds());
@@ -118,7 +121,6 @@ public class AdminIamServiceImpl implements AdminIamService {
                 .lastLogin(u.getLastLoginAt())
                 .roles(u.getRoles().stream().map(Role::getName).collect(Collectors.toList()))
                 .build()).collect(Collectors.toList());
-
         return new ResponseObject<>(new PageImpl<>(dtos, pageable, admins.getTotalElements()), HttpStatus.OK, "Success");
     }
 
