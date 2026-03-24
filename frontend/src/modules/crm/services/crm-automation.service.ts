@@ -1,14 +1,8 @@
 import request from '@/shared/services/request';
 
-// DTO & HÀM CỦA NGÀY 5 (TEMPLATE STUDIO)
-export interface CreateTemplateDto {
-  name: string;
-  type: string;
-  content: string;
-  variables: string[];
-}
-
-// DTO & HÀM CỦA NGÀY 6 (WORKFLOW BUILDER)
+// ==========================================
+// DTO & HÀM CỦA WORKFLOW BUILDER (Giữ nguyên)
+// ==========================================
 export interface TriggerDto {
   type: string;
   condition: string;
@@ -27,20 +21,22 @@ export interface CreateWorkflowDto {
 }
 
 export const crmAutomationService = {
-  // Gọi API Ngày 5
-  createTemplate(data: CreateTemplateDto) {
-    return request.post('/crm/templates', data);
+  // 🌟 [MỚI] Gọi API Đồng bộ danh sách Template từ Brevo
+  syncBrevoTemplates() {
+    return request.post('/crm/templates/sync');
   },
   
-  // Gọi API Ngày 6
-  createWorkflow(data: CreateWorkflowDto) {
-    return request.post('/crm/workflows', data);
-  },
-  // Thêm hàm lấy danh sách Template thật
+  // Lấy danh sách Template (Đã đồng bộ) từ Database Goalin
   getTemplates() {
     return request.get('/crm/templates');
   },
-  // 🌟 THÊM HÀM NÀY ĐỂ LẤY DANH SÁCH TAG
+
+  // Gọi API Kích hoạt kịch bản Workflow
+  createWorkflow(data: CreateWorkflowDto) {
+    return request.post('/crm/workflows', data);
+  },
+
+  // Lấy danh sách Tag
   getTags() {
     return request.get('/crm/tags');
   }

@@ -2,8 +2,8 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
+import org.hibernate.annotations.UpdateTimestamp;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "crm_templates")
@@ -18,17 +18,24 @@ public class CrmTemplate {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "brevo_template_id", unique = true, nullable = false)
+    private Long brevoTemplateId; // CHÌA KHÓA: ID thật từ Brevo trả về
+
     @Column(nullable = false, length = 255)
-    private String name;
+    private String name; // Tên mẫu trên Brevo
+
+    @Column(length = 255)
+    private String subject; // Tiêu đề email trên Brevo
 
     @Column(nullable = false, length = 50)
-    private String type; // EMAIL hoặc SMS
+    @Builder.Default
+    private String type = "EMAIL";
 
-    @Column(nullable = false, columnDefinition = "TEXT")
-    private String content;
+    @Column(name = "is_active")
+    @Builder.Default
+    private Boolean isActive = true;
 
-    // Lưu danh sách biến dưới dạng JSONB (VD: ["student_name", "class_name"])
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "variables_json", columnDefinition = "jsonb")
-    private String variablesJson;
+    @UpdateTimestamp
+    @Column(name = "last_synced_at")
+    private LocalDateTime lastSyncedAt; // Thời gian đồng bộ gần nhất
 }

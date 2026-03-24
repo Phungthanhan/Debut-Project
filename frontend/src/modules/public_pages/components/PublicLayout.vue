@@ -22,9 +22,9 @@ const isMobileMenuOpen = ref(false);
         </router-link>
 
         <nav class="hidden md:flex flex-1 justify-center items-center gap-10 font-bold text-slate-700 text-base">
-          <router-link to="/about" class="nav-link hover:text-[#0047AB] transition-colors">Về chúng tôi</router-link>
+          <router-link to="/about-us" class="nav-link hover:text-[#0047AB] transition-colors">Về chúng tôi</router-link>
           <router-link to="/disc-method" class="nav-link hover:text-[#0047AB] transition-colors">Phương pháp DISC</router-link>
-          <router-link to="/recruitment" class="nav-link hover:text-[#0047AB] transition-colors">Tuyển dụng</router-link>
+          <router-link to="/lecturer-hiring" class="nav-link hover:text-[#0047AB] transition-colors">Tuyển dụng</router-link>
           <router-link to="/contact" class="nav-link text-[#0047AB]">Liên hệ</router-link>
         </nav>
 
@@ -37,7 +37,7 @@ const isMobileMenuOpen = ref(false);
           </router-link>
           
           <router-link 
-            to="/auth/register" 
+            to="/auth/login" 
             class="px-6 py-2.5 text-sm md:text-base font-bold text-white bg-[#0047AB] hover:bg-[#003380] rounded-full shadow-[0_4px_14px_rgba(0,71,171,0.25)] hover:shadow-[0_6px_20px_rgba(0,71,171,0.4)] hover:-translate-y-0.5 transition-all duration-300"
           >
             Đăng ký ngay
@@ -80,9 +80,9 @@ const isMobileMenuOpen = ref(false);
           <div>
             <h4 class="font-black text-slate-900 text-lg mb-6">Về chúng tôi</h4>
             <ul class="space-y-4 font-bold text-slate-500 text-base">
-              <li><router-link to="/about" class="hover:text-[#0047AB] transition-colors">Câu chuyện Goalin</router-link></li>
+              <li><router-link to="/about-us" class="hover:text-[#0047AB] transition-colors">Câu chuyện Goalin</router-link></li>
               <li><router-link to="/disc-method" class="hover:text-[#0047AB] transition-colors">Phương pháp DISC</router-link></li>
-              <li><router-link to="/recruitment" class="hover:text-[#0047AB] transition-colors">Tuyển dụng Giảng viên</router-link></li>
+              <li><router-link to="/lecturer-hiring" class="hover:text-[#0047AB] transition-colors">Tuyển dụng Giảng viên</router-link></li>
               <li><router-link to="/contact" class="hover:text-[#0047AB] transition-colors">Liên hệ</router-link></li>
             </ul>
           </div>
@@ -91,8 +91,8 @@ const isMobileMenuOpen = ref(false);
             <h4 class="font-black text-slate-900 text-lg mb-6">Hỗ trợ khách hàng</h4>
             <ul class="space-y-4 font-bold text-slate-500 text-base">
               <li><router-link to="/faq" class="hover:text-[#0047AB] transition-colors">Câu hỏi thường gặp</router-link></li>
-              <li><router-link to="/terms" class="hover:text-[#0047AB] transition-colors">Điều khoản sử dụng</router-link></li>
-              <li><router-link to="/privacy" class="hover:text-[#0047AB] transition-colors">Chính sách bảo mật</router-link></li>
+              <li><router-link to="/terms-of-service" class="hover:text-[#0047AB] transition-colors">Điều khoản sử dụng</router-link></li>
+              <li><router-link to="/privacy-policy" class="hover:text-[#0047AB] transition-colors">Chính sách bảo mật</router-link></li>
               <li><router-link to="/payment-policy" class="hover:text-[#0047AB] transition-colors">Chính sách thanh toán</router-link></li>
             </ul>
           </div>
@@ -126,9 +126,9 @@ const isMobileMenuOpen = ref(false);
            <el-icon :size="28" @click="isMobileMenuOpen = false" class="text-slate-500"><Close /></el-icon>
         </div>
         <nav class="flex flex-col gap-6 text-xl font-bold text-slate-700">
-           <router-link to="/about" @click="isMobileMenuOpen = false">Về chúng tôi</router-link>
+           <router-link to="/about-us" @click="isMobileMenuOpen = false">Về chúng tôi</router-link>
            <router-link to="/disc-method" @click="isMobileMenuOpen = false">Phương pháp DISC</router-link>
-           <router-link to="/recruitment" @click="isMobileMenuOpen = false">Tuyển dụng</router-link>
+           <router-link to="/lecturer-hiring" @click="isMobileMenuOpen = false">Tuyển dụng</router-link>
            <router-link to="/contact" @click="isMobileMenuOpen = false" class="text-[#0047AB]">Liên hệ</router-link>
         </nav>
         
@@ -136,7 +136,7 @@ const isMobileMenuOpen = ref(false);
            <router-link to="/auth/login" @click="isMobileMenuOpen = false">
              <button class="w-full py-3.5 text-center text-base font-bold text-[#0047AB] bg-blue-50 hover:bg-blue-100 rounded-full transition-colors duration-300">Đăng nhập</button>
            </router-link>
-           <router-link to="/auth/register" @click="isMobileMenuOpen = false">
+           <router-link to="/auth/login" @click="isMobileMenuOpen = false">
              <button class="w-full py-3.5 text-center text-base font-bold text-white bg-[#0047AB] hover:bg-[#003380] rounded-full shadow-md transition-colors duration-300">Đăng ký ngay</button>
            </router-link>
         </div>
