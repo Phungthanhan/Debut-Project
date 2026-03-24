@@ -16,7 +16,7 @@
           <p class="text-xs text-gray-500 mb-6 px-4">
             Quét Bể chờ và Lịch rảnh Giảng viên. Tự động gom học sinh thành lớp mới nếu đủ điều kiện (Match Score).
           </p>
-          <el-button type="primary" class="w-full font-bold shadow-md shadow-indigo-200" :loading="loadingMatch" @click="runJob('match')">
+          <el-button v-permission="'COACHING_POOL_MOVE'" type="primary" class="w-full font-bold shadow-md shadow-indigo-200" :loading="loadingMatch" @click="runJob('match')">
             Chạy Ngay Lập Tức
           </el-button>
         </div>
@@ -31,7 +31,7 @@
           <p class="text-xs text-gray-500 mb-6 px-4">
             Rà soát các học sinh sắp hết 14 ngày chờ đợi. Tự động kích hoạt luật nới lỏng hoặc hoàn tiền tự động.
           </p>
-          <el-button type="danger" class="w-full font-bold shadow-md shadow-red-200" plain disabled>
+          <el-button v-permission="'COACHING_POOL_MOVE'" type="danger" class="w-full font-bold shadow-md shadow-red-200" plain disabled>
             (Sắp ra mắt)
           </el-button>
         </div>
@@ -46,7 +46,7 @@
           <p class="text-xs text-gray-500 mb-6 px-4">
             Gọi sang VNPay để kiểm tra chéo các giao dịch đang treo (PENDING) xem đã thực sự thanh toán hay chưa.
           </p>
-          <el-button type="success" class="w-full font-bold shadow-md shadow-green-200" plain disabled>
+          <el-button v-permission="'COACHING_POOL_MOVE'" type="success" class="w-full font-bold shadow-md shadow-green-200" plain disabled>
             (Sắp ra mắt)
           </el-button>
         </div>

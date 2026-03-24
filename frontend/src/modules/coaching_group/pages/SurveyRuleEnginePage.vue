@@ -21,7 +21,7 @@
         <div class="space-y-4">
           <div class="flex justify-between items-center border-b border-gray-100 pb-2">
             <h3 class="font-bold text-gray-700 text-lg">Cây quyết định (Decision Tree)</h3>
-            <el-button type="primary" plain @click="addRule">
+            <el-button v-permission="'COACHING_MAPPING_MANAGE'" type="primary" plain @click="addRule">
               <el-icon class="mr-1"><Plus /></el-icon> Thêm nhánh mới
             </el-button>
           </div>
@@ -54,7 +54,7 @@
             </div>
 
             <div class="mt-4 md:mt-0">
-              <el-button type="danger" circle plain @click="removeRule(index)" class="mt-4 md:mt-0">
+              <el-button v-permission="'COACHING_MAPPING_MANAGE'" type="danger" circle plain @click="removeRule(index)" class="mt-4 md:mt-0">
                 <el-icon><Delete /></el-icon>
               </el-button>
             </div>
@@ -64,7 +64,7 @@
         </div>
 
         <div class="mt-8 pt-6 border-t border-gray-100 text-right">
-          <el-button type="primary" size="large" class="w-48 font-bold shadow-md shadow-indigo-200" :loading="isSubmitting" @click="submitRules">
+          <el-button v-permission="'COACHING_MAPPING_MANAGE'" type="primary" size="large" class="w-48 font-bold shadow-md shadow-indigo-200" :loading="isSubmitting" @click="submitRules">
             Lưu Cấu Hình
           </el-button>
         </div>
@@ -85,7 +85,6 @@ const loadingTags = ref(false);
 
 const availableTags = ref<TagResponse[]>([]);
 
-// Cập nhật kiểu dữ liệu của optionId thành string
 const rules = ref<{ questionId: number, optionId: string, assignTagId: number | undefined }[]>([
   { questionId: 1, optionId: '1', assignTagId: undefined }
 ]);
@@ -120,11 +119,10 @@ const submitRules = async () => {
   try {
     const payload = rules.value.map(r => ({
       questionId: r.questionId,
-      optionId: r.optionId, // Gửi String xuống BE
+      optionId: r.optionId, 
       assignTagId: r.assignTagId as number
     }));
 
-    // Hàm gọi xuống service
     const res = await AdminService.configureSurveyRules(surveyId.value, { rules: payload });    
     if (res.code === 1000) {
       ElMessage.success('Lưu cấu hình cây rẽ nhánh thành công!');

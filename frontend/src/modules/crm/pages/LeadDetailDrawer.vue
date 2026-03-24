@@ -145,9 +145,7 @@ const chartOptions = {
               v-for="act in activities"
               :key="act.id"
               :timestamp="new Date(act.createdAt).toLocaleString('vi-VN')"
-              :type="
-                act.activityType === 'SYSTEM_EMAIL' ? 'success' : 'primary'
-              "
+              :type="act.activityType === 'SYSTEM_EMAIL' ? 'success' : 'primary'"
             >
               {{ act.content }}
             </el-timeline-item>
@@ -161,11 +159,9 @@ const chartOptions = {
       </div>
 
       <div
-        class="flex flex-col gap-6 h-full overflow-y-auto pr-2 custom-scrollbar"
-      >
+        class="flex flex-col gap-6 h-full overflow-y-auto pr-2 custom-scrollbar">
         <div
-          class="bg-slate-50 p-4 rounded-xl border flex flex-col items-center shrink-0"
-        >
+          class="bg-slate-50 p-4 rounded-xl border flex flex-col items-center shrink-0">
           <div class="flex items-center justify-between w-full mb-2">
             <h3 class="font-bold text-sm uppercase flex items-center gap-2">
               <el-icon><DataAnalysis /></el-icon> Biểu đồ Tính cách
@@ -191,20 +187,18 @@ const chartOptions = {
 
         <div
           v-if="discData?.suggestion"
-          class="bg-white border rounded-xl shadow-sm overflow-hidden shrink-0"
-        >
+          class="bg-white border rounded-xl shadow-sm overflow-hidden shrink-0">
           <div
-            class="bg-indigo-50 p-3 border-b flex items-center gap-2 text-indigo-800"
-          >
-            <span class="font-bold text-sm uppercase"
-              >💡 Kịch bản Tư vấn Tối ưu</span
-            >
+            class="bg-indigo-50 p-3 border-b flex items-center gap-2 text-indigo-800">
+            <span class="font-bold text-sm uppercase">
+              💡 Kịch bản Tư vấn Tối ưu
+            </span>
           </div>
           <div class="p-4 space-y-4 text-sm">
             <div>
               <span class="font-bold text-slate-500 uppercase text-xs"
-                >Văn phong (Tone):</span
-              >
+                >Văn phong (Tone):
+              </span>
               <p class="font-bold text-indigo-600 mt-1">
                 {{ discData.suggestion.tone }}
               </p>
