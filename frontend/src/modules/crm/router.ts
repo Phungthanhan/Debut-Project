@@ -13,7 +13,7 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-      path: '/crm/automation/templates',
+      path: 'crm/automation/templates',
       name: 'CrmTemplateStudio',
       component: () => import('@/modules/crm/pages/TemplateStudio.vue'),
       meta: {

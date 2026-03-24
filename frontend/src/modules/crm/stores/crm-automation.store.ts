@@ -1,29 +1,29 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { crmAutomationService } from '../services/crm-automation.service';
-import type { CreateTemplateDto, CreateWorkflowDto } from '../services/crm-automation.service';
+import type { CreateWorkflowDto } from '../services/crm-automation.service';
 import { ElMessage } from 'element-plus';
 
 export const useCrmAutomationStore = defineStore('crmAutomation', () => {
-  const isSubmitting = ref(false);
+  const isSubmitting = ref(false); // Dành cho Workflow
+  const isSyncing = ref(false);    // Dành riêng cho hiệu ứng nút Đồng bộ Brevo
 
-  // HÀM NGÀY 5
-  const createTemplate = async (data: CreateTemplateDto) => {
-    isSubmitting.value = true;
+  // 🌟 [MỚI] Hàm xử lý Đồng bộ Brevo
+  const syncTemplates = async () => {
+    isSyncing.value = true;
     try {
-      const response = await crmAutomationService.createTemplate(data);
-      ElMessage.success('🎉 Lưu Template thành công tuyệt đối!');
-      return response.data;
+      await crmAutomationService.syncBrevoTemplates();
+      ElMessage.success('🎉 Đồng bộ dữ liệu từ Brevo thành công!');
     } catch (error: any) {
-      const msg = error.response?.data?.message || 'Có lỗi xảy ra khi lưu Template!';
+      const msg = error.response?.data?.message || 'Có lỗi xảy ra khi đồng bộ từ Brevo!';
       ElMessage.error(msg);
       throw error;
     } finally {
-      isSubmitting.value = false;
+      isSyncing.value = false;
     }
   };
   
-  // HÀM NGÀY 6
+  // HÀM TẠO KỊCH BẢN WORKFLOW (Giữ nguyên)
   const createWorkflow = async (data: CreateWorkflowDto) => {
     isSubmitting.value = true;
     try {
@@ -41,7 +41,8 @@ export const useCrmAutomationStore = defineStore('crmAutomation', () => {
 
   return { 
     isSubmitting, 
-    createTemplate, // Đã mở khóa export hàm này
+    isSyncing, 
+    syncTemplates, 
     createWorkflow 
   };
 });
