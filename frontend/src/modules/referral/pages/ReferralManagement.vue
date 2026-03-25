@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { useReferralStore, type ReferralCodeMgmt } from '../stores/referral.store'; // Import type từ store
+import { useReferralStore} from '../stores/referral.store';
+import type { ReferralCodeMgmt } from '@/modules/referral/models/referral.model';
 import { storeToRefs } from 'pinia';
 import { Search, AlertTriangle, CheckCircle, Loader2 } from 'lucide-vue-next';
 

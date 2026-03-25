@@ -50,6 +50,11 @@ public class ReferralSettlementJob {
 
     @Transactional
     public void settleSingleReward(ReferralReward reward) {
+        if ("CASH".equals(reward.getRewardType())) {
+            log.info("Bỏ qua Reward ID {} vì đây là CASH, cần Kế toán duyệt tay.", reward.getId());
+            return;
+        }
+
         // 1. Truy ngược về Transaction gốc để check trạng thái
         ReferralEvent event = eventRepo.findById(reward.getReferralEventId())
                 .orElseThrow(() -> new RuntimeException("Event not found"));

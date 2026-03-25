@@ -60,7 +60,7 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
 // 2. Tuyến đường cho Sale/Staff (Gắn vào InternalLayout - /portal)
 export const crmPortalRoutes: RouteRecordRaw[] = [
   {
-    path: '/kanban', // Khi gắn vào InternalLayout ("/portal"), URL sẽ là /portal/kanban
+    path: 'kanban', // Khi gắn vào InternalLayout ("/portal"), URL sẽ là /portal/kanban
     name: 'CrmKanbanBoard',
     component: () => import('@/modules/crm/pages/KanbanBoard.vue'),
     meta: { 
@@ -71,7 +71,7 @@ export const crmPortalRoutes: RouteRecordRaw[] = [
     }
   },
   {
-    path: '/team-daily-report',
+    path: 'team-daily-report',
     name: 'TeamDailyDashboard',
     component: () => import('@/modules/crm/pages/TeamDailyDashboard.vue'),
     meta: { 

@@ -22,5 +22,6 @@ public interface ReferralService {
     String getReferralBenefits();
     List<ReferralManagementResponse> getAllReferralCodes();
     void toggleReferralCode(Long id);
+    void triggerReferralForSuccessfulLead(Long studentId);
 
 }

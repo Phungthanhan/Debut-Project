@@ -1,11 +1,16 @@
 package org.example.goalinproject.referral.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
+import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.promotion.enums.TransactionStatus;
 import org.example.goalinproject.referral.dto.response.*;
+import org.example.goalinproject.referral.enums.BeneficiaryType;
+import org.example.goalinproject.referral.enums.ReferralEventType;
+import org.example.goalinproject.referral.enums.RewardType;
 import org.example.goalinproject.referral.service.ReferralService;
 import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
@@ -19,17 +24,20 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ReferralServiceImpl implements ReferralService {
 
     private final ReferralCodeRepository referralCodeRepo;
     private final ReferralEventRepository eventRepo;
     private final PaymentTransactionRepository transactionRepo;
     private final ReferralRewardRepository rewardRepo;
+    private final ReferralRewardRuleRepository rewardRuleRepo;
     private final UserRepository userRepo;
     private final StudentProfileRepository studentProfileRepo;
     private final ReferralCampaignRepository campaignRepo;
     private final InstructorProfileRepository instructorProfileRepo;
     private final SystemRuleRepository systemRuleRepo;
+    private final EmailService emailService;
 
     // Config Keys
     private static final String KEY_ENABLE_STUDENT = "REFERRAL_ENABLE_STUDENT";
@@ -53,13 +61,12 @@ public class ReferralServiceImpl implements ReferralService {
         BigDecimal pendingAmount;
 
         if ("INSTRUCTOR".equals(role)) {
-            totalEarned = rewardRepo.sumTotalReputationReward(currentUser.getId());
+            totalEarned = rewardRepo.sumTotalReputationReward(currentUser.getId(), RewardType.REPUTATION_SCORE);
             pendingAmount = BigDecimal.ZERO;
         } else {
-            totalEarned = rewardRepo.sumTotalMonetaryReward(currentUser.getId());
+            totalEarned = rewardRepo.sumTotalMonetaryReward(currentUser.getId(), List.of(RewardType.CASH, RewardType.VOUCHER));
             pendingAmount = rewardRepo.sumPendingAmount(currentUser.getId());
         }
-
         Long totalInvited = (long) code.getUsageCount();
 
         // Check quyền xem Leads (Sale/Admin/Office Staff)
@@ -175,22 +182,75 @@ public class ReferralServiceImpl implements ReferralService {
         ReferralEvent event = ReferralEvent.builder()
                 .referralCodeId(referral.getId())
                 .referrerId(referral.getOwnerId())
-                .refereeId(txn.getUserId()) // UserId của người mua
+                .refereeId(txn.getUserId())
                 .paymentTransactionId(txn.getId())
-                .eventType("PURCHASE")
+                .eventType(ReferralEventType.PURCHASE)
                 .createdAt(LocalDateTime.now())
                 .build();
-        eventRepo.save(event);
+        event = eventRepo.save(event); // Cần gán lại để lấy ID
 
-        // 2. Update Usage
-        referral.setUsageCount(referral.getUsageCount() == null ? 1 : referral.getUsageCount() + 1);
+        // 2. Update Usage Count
+        referral.setUsageCount((referral.getUsageCount() == null ? 0 : referral.getUsageCount()) + 1);
         referralCodeRepo.save(referral);
 
-        // 3. Phân loại thưởng
-        if ("INSTRUCTOR".equals(referral.getOwnerRole())) {
-            processInstructorReward(referral.getOwnerId(), event);
+        // =========================================================
+        // 3. 🔥 ĐÃ FIX: TRẢ THƯỞNG LINH HOẠT THEO RULE CỦA CAMPAIGN
+        // =========================================================
+
+        // Tìm Campaign đang Active
+        ReferralCampaign activeCampaign = campaignRepo.findActiveCampaign(LocalDateTime.now()).orElse(null);
+
+        if (activeCampaign != null) {
+            // Lấy tất cả các Rule của Campaign này
+            List<ReferralRewardRule> rules = rewardRuleRepo.findByCampaignId(activeCampaign.getId());
+
+            for (ReferralRewardRule rule : rules) {
+                // Chỉ duyệt các Rule đang Active
+                if (Boolean.TRUE.equals(rule.getIsActive())) {
+                    applyRewardRule(event, rule, referral);
+                }
+            }
         } else {
-            createReward(event);
+            // DỰ PHÒNG: Nếu không có Campaign nào chạy, nhưng code vẫn được xài
+            // Có thể bỏ qua không thưởng, hoặc gọi hàm trả thưởng Instructor như code cũ
+            if ("INSTRUCTOR".equals(referral.getOwnerRole())) {
+                processInstructorReward(referral.getOwnerId(), event);
+            }
+        }
+    }
+    // Hàm áp dụng từng Rule một
+    private void applyRewardRule(ReferralEvent event, ReferralRewardRule rule, ReferralCode referral) {
+        // A. Nếu Rule bảo thưởng cho Người Giới Thiệu (Referrer)
+        if (rule.getBeneficiaryType() == BeneficiaryType.REFERRER) {
+            ReferralReward reward = ReferralReward.builder()
+                    .referralEventId(event.getId())
+                    .rewardType(rule.getRewardType()) // Động theo Rule (CASH, POINT...)
+                    .rewardValue(rule.getRewardValue()) // Động theo Rule (VD: 1.000.000)
+                    .beneficiaryId(event.getReferrerId())
+                    .beneficiaryRole(referral.getOwnerRole())
+                    // Tiền mặt thì is_settled = false để Kế toán duyệt. Còn lại thì true luôn.
+                    .isSettled(rule.getRewardType() != RewardType.CASH)
+                    .grantedAt(LocalDateTime.now())
+                    .settledAt(rule.getRewardType() != RewardType.CASH ? LocalDateTime.now() : null)
+                    .build();
+            rewardRepo.save(reward);
+        }
+
+        // B. Nếu Rule bảo thưởng cho Người Mới (Referee)
+        // Lưu ý: Người mới thường đã được giảm giá trực tiếp vào lúc Booking (Voucher).
+        // Nếu bạn muốn lưu vết một record vào bảng ReferralReward để làm Báo cáo Kế toán thì xử lý ở đây.
+        else if (rule.getBeneficiaryType() == BeneficiaryType.REFEREE) {
+            ReferralReward reward = ReferralReward.builder()
+                    .referralEventId(event.getId())
+                    .rewardType(rule.getRewardType())
+                    .rewardValue(rule.getRewardValue())
+                    .beneficiaryId(event.getRefereeId())
+                    .beneficiaryRole("STUDENT")
+                    .isSettled(true) // Vì người mới hưởng luôn lúc mua hàng
+                    .grantedAt(LocalDateTime.now())
+                    .settledAt(LocalDateTime.now())
+                    .build();
+            rewardRepo.save(reward);
         }
     }
 
@@ -367,10 +427,10 @@ public class ReferralServiceImpl implements ReferralService {
 
         ReferralReward reward = ReferralReward.builder()
                 .referralEventId(event.getId())
-                .rewardType("REPUTATION_SCORE")
+                .rewardType(RewardType.REPUTATION_SCORE) // 🔥 ĐỔI SANG ENUM
                 .rewardValue(points)
                 .beneficiaryId(instructorId)
-                .beneficiaryRole("INSTRUCTOR")
+                .beneficiaryRole("INSTRUCTOR") // Cái này giữ nguyên String cũng được
                 .isSettled(true)
                 .grantedAt(LocalDateTime.now())
                 .settledAt(LocalDateTime.now())
@@ -381,7 +441,7 @@ public class ReferralServiceImpl implements ReferralService {
     private void createReward(ReferralEvent event) {
         ReferralReward reward = ReferralReward.builder()
                 .referralEventId(event.getId())
-                .rewardType("CASH")
+                .rewardType(RewardType.CASH) // 🔥 ĐỔI SANG ENUM
                 .beneficiaryId(event.getReferrerId())
                 .beneficiaryRole("STUDENT")
                 .rewardValue(new BigDecimal("50000"))
@@ -389,5 +449,54 @@ public class ReferralServiceImpl implements ReferralService {
                 .grantedAt(LocalDateTime.now())
                 .build();
         rewardRepo.save(reward);
+    }
+
+    // ========================================================================
+    // TỰ ĐỘNG SINH MÃ KHI HỌC VIÊN ĐẠT "SUCCESS / WON" TỪ KANBAN
+    // ========================================================================
+    @Override
+    @Transactional
+    public void triggerReferralForSuccessfulLead(Long studentId) {
+        if (studentId == null) {
+            log.warn("triggerReferralForSuccessfulLead: Bỏ qua vì studentId bị null");
+            return;
+        }
+
+        // 1. Tìm user dựa vào studentId (Referee)
+        User student = userRepo.findById(studentId).orElse(null);
+        if (student == null) {
+            log.warn("triggerReferralForSuccessfulLead: Không tìm thấy User với ID: {}", studentId);
+            return;
+        }
+
+        // 2. Kiểm tra xem bạn này đã có mã giới thiệu chưa (tránh tạo trùng)
+        boolean hasCode = referralCodeRepo.findByOwnerId(studentId).isPresent();
+
+        // 3. Nếu chưa có, kích hoạt tạo mã mới
+        if (!hasCode) {
+            ReferralCode newCode = generateAndSaveCode(student, "STUDENT");
+
+            log.info("🎉 Đã tự động tạo mã Referral [{}] cho Student ID: {}", newCode.getCode(), studentId);
+
+            // =================================================================
+            // 4. BẮN EMAIL CHÚC MỪNG VÀ TẶNG MÃ CHO HỌC VIÊN
+            // =================================================================
+            try {
+                // Tách tên hiển thị tạm thời từ Email (VD: nguyenvan_a@gmail.com -> nguyenvan_a)
+                // (Nếu entity User của bạn có getFullName() thì bạn thay vào đây cho đẹp nhé)
+                String studentName = student.getEmail().split("@")[0];
+
+                // Gọi EmailService (Hàm này đã có @Async nên sẽ chạy ngầm, không làm chậm thao tác kéo thẻ)
+                emailService.sendReferralCodeEmail(student.getEmail(), studentName, newCode.getCode());
+
+                log.info("📧 Đã gửi email chứa mã giới thiệu thành công tới: {}", student.getEmail());
+            } catch (Exception e) {
+                // Bắt Exception ở đây là CỰC KỲ QUAN TRỌNG.
+                // Nếu lỗi mạng gửi mail thất bại, nó chỉ in ra lỗi chứ không rollback mất cái mã vừa tạo.
+                log.error("❌ Lỗi mạng khi gửi email mã Referral cho user {}: {}", student.getEmail(), e.getMessage());
+            }
+        } else {
+            log.info("Student ID: {} đã có mã Referral từ trước. Bỏ qua việc tạo mã và gửi mail.", studentId);
+        }
     }
 }

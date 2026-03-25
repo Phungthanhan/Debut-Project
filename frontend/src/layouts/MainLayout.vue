@@ -224,6 +224,13 @@ onMounted(() => {
             </el-icon>
             <span>Báo cáo & Thống kê</span>
           </el-menu-item>
+
+          <el-menu-item index="/finance/settlement">
+            <el-icon>
+              <Money />
+            </el-icon>
+            <span>Đối soát Hoa hồng</span>
+          </el-menu-item>
         </el-sub-menu>
 
         <el-menu-item index="/system">
@@ -232,7 +239,21 @@ onMounted(() => {
           </el-icon>
           <template #title>Hệ thống</template>
         </el-menu-item>
-
+        <el-sub-menu index="/referral">
+          <template #title>
+            <el-icon>
+              <Gift />
+            </el-icon>
+            <span>Chiến dịch Referral</span>
+          </template>
+          
+          <el-menu-item index="/referral/campaigns">
+            <el-icon>
+              <Setting />
+            </el-icon>
+            <span>Cấu hình chiến dịch</span>
+          </el-menu-item>
+        </el-sub-menu>
         <el-menu-item index="/settings">
           <el-icon>
             <Setting />

@@ -12,6 +12,7 @@ import org.example.goalinproject.crm.enums.LeadStage;
 import org.example.goalinproject.crm.enums.LeadType;
 import org.example.goalinproject.crm.enums.SlaStatus;
 import org.example.goalinproject.crm.service.CrmKanbanService;
+import org.example.goalinproject.referral.service.ReferralService;
 import org.example.goalinproject.repository.CrmActivityRepository;
 import org.example.goalinproject.repository.CrmLeadRepository;
 import org.springframework.data.domain.Page;
@@ -32,6 +33,7 @@ public class CrmKanbanServiceImpl implements CrmKanbanService {
     private final CrmActivityRepository activityRepository;
     private final CrmSseService sseService;
     private final CrmActivityAsyncService activityAsyncService;
+    private final ReferralService referralService;
 
     // 🔥 FIX LỖI 1: Thay `record` bằng Class tĩnh dùng Lombok cho chắc cú 100%
     @Data
@@ -113,9 +115,6 @@ public class CrmKanbanServiceImpl implements CrmKanbanService {
         String oldStage = lead.getCurrentStage().name();
         lead.setCurrentStage(LeadStage.valueOf(targetStageCode));
 
-        // 🔥 FIX NGHIỆP VỤ:
-        // 1. Nếu kéo sang WON (Chốt đơn) -> Ép luôn người kéo thành chủ sở hữu để tính KPI
-        // 2. Nếu thẻ chưa có chủ -> Người kéo tự động nhận
         if (targetStageCode.equals("WON") || lead.getAssignedTo() == null) {
             lead.setAssignedTo(userId);
         }
@@ -123,20 +122,34 @@ public class CrmKanbanServiceImpl implements CrmKanbanService {
         lead.setUpdatedAt(java.time.LocalDateTime.now());
         lead.setUpdatedBy(userId);
 
+        // 1. CHỐT LƯU THẺ LEAD VÀO DATABASE TRƯỚC CHO AN TOÀN
         CrmLead savedLead = leadRepository.save(lead);
         KanbanResponseDto.KanbanCardDto resultDto = mapToCardDto(savedLead);
 
-        // Bước 2: Bắn pháo sáng Real-time (Rất nhanh vì lưu trên RAM)
+        // 2. BẮN SSE REAL-TIME CHO CÁC SALE KHÁC THẤY
         sseService.broadcastEvent("CARD_MOVED", Map.of(
                 "card", resultDto,
                 "oldStage", oldStage,
                 "newStage", targetStageCode
         ), userId);
 
-        // Bước 3: Gọi thằng đệ chạy ngầm đi ghi Log (Không block luồng chính)
+        // 3. GHI LOG LỊCH SỬ KÉO THẺ
         if (!oldStage.equals(targetStageCode)) {
             activityAsyncService.logStageChangeAsync(savedLead.getId(), oldStage, targetStageCode, userId);
+
+            // 🔥 CHÈN CÒ REFERRAL VÀO ĐÂY: CHỈ BẮN KHI THỰC SỰ CHUYỂN TỪ CỘT KHÁC SANG WON
+            if (targetStageCode.equals("WON")) {
+                try {
+                    // Check Null bảo vệ: Chắc chắn khách này đã được map với 1 tài khoản User
+                    if (savedLead.getStudentId() != null) {
+                        referralService.triggerReferralForSuccessfulLead(savedLead.getStudentId());
+                    }
+                } catch (Exception e) {
+                    System.err.println("Tiến trình kéo thẻ OK, nhưng lỗi ngầm khi tạo Referral: " + e.getMessage());
+                }
+            }
         }
+
         return resultDto;
     }
 }

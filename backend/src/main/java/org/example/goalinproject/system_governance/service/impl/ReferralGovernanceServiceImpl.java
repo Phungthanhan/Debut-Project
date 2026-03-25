@@ -106,11 +106,61 @@ public class ReferralGovernanceServiceImpl implements ReferralGovernanceService 
         return new ResponseObject<>(ruleRepository.findByCampaignId(campaignId), HttpStatus.OK, "Success");
     }
 
+    // 1. TẠO MỚI RULE CHO CHIẾN DỊCH
+    @Override
+    @Transactional
+    public ResponseObject<?> createRewardRule(RewardRuleRequest request) {
+        // Kiểm tra Campaign có tồn tại không
+        campaignRepository.findById(request.getCampaignId())
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        ReferralRewardRule newRule = ReferralRewardRule.builder()
+                .campaignId(request.getCampaignId())
+                .beneficiaryType(request.getBeneficiaryType())
+                .rewardType(request.getRewardType())
+                .rewardValue(request.getRewardValue())
+                .conditionJson(request.getConditionJson())
+                .isActive(request.getIsActive() != null ? request.getIsActive() : true)
+                .build();
+
+        ruleRepository.save(newRule);
+
+        auditLogService.logAction("CREATE_RULE", "ReferralRewardRule", newRule.getId(), null, "Tạo Rule mới cho Campaign: " + request.getCampaignId());
+        return new ResponseObject<>(newRule, HttpStatus.CREATED, "Tạo Rule thành công");
+    }
+
+    // 2. CẬP NHẬT RULE
     @Override
     @Transactional
     public ResponseObject<?> updateRewardRule(Long id, RewardRuleRequest request) {
-        // Implement update rule logic
-        return new ResponseObject<>(null, HttpStatus.OK, "Coming soon");
+        ReferralRewardRule rule = ruleRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        // Cập nhật các trường
+        if (request.getBeneficiaryType() != null) rule.setBeneficiaryType(request.getBeneficiaryType());
+        if (request.getRewardType() != null) rule.setRewardType(request.getRewardType());
+        if (request.getRewardValue() != null) rule.setRewardValue(request.getRewardValue());
+        if (request.getConditionJson() != null) rule.setConditionJson(request.getConditionJson());
+        if (request.getIsActive() != null) rule.setIsActive(request.getIsActive());
+
+        ruleRepository.save(rule);
+
+        auditLogService.logAction("UPDATE_RULE", "ReferralRewardRule", id, null, "Cập nhật Rule");
+        return new ResponseObject<>(rule, HttpStatus.OK, "Cập nhật Rule thành công");
+    }
+
+    // 3. XÓA RULE (Thường là Soft Delete - Tắt cờ active)
+    @Override
+    @Transactional
+    public ResponseObject<?>deleteRewardRule(Long id) {
+        ReferralRewardRule rule = ruleRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        rule.setIsActive(false); // Soft delete
+        ruleRepository.save(rule);
+
+        auditLogService.logAction("DELETE_RULE", "ReferralRewardRule", id, "ACTIVE", "INACTIVE");
+        return new ResponseObject<>(null, HttpStatus.OK, "Đã vô hiệu hóa Rule");
     }
 
     // --- REPORTS ---

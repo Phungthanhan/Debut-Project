@@ -131,14 +131,11 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         ClassEntity clazz = classRepository.findById(request.getClassId())
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
 
-        // Logic check Service (nếu cần lấy giá gốc từ service cha)
-        // Nếu Workshop không có serviceId (tạo trực tiếp từ Proposal), ta lấy giá từ chính ClassEntity
         BigDecimal originalPrice = clazz.getPrice();
         ServiceEntity parentPackage = null;
 
         if (clazz.getServiceId() != null) {
             parentPackage = serviceRepository.findById(clazz.getServiceId()).orElse(null);
-            // Nếu muốn ưu tiên giá ở Class (vì Class có thể override giá của Service)
             if (originalPrice == null && parentPackage != null) {
                 originalPrice = parentPackage.getDefaultPrice();
             }
@@ -147,36 +144,28 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         if (originalPrice == null) originalPrice = BigDecimal.ZERO;
 
         // [C] Check Slots
-        // Lưu ý: Cần kiểm tra lại hàm countConfirmedParticipants trong repo của bạn
-        long confirmed = classParticipationRepository.countByClassIdAndStatus(clazz.getId(), ParticipationStatus.REGISTERED); // Hoặc trạng thái CONFIRMED tùy logic
-        // Nếu có cơ chế giữ chỗ (SlotLock) thì cộng thêm
+        long confirmed = classParticipationRepository.countByClassIdAndStatus(clazz.getId(), ParticipationStatus.REGISTERED);
         long locked = slotLockRepository.countByTeachingClassIdAndExpiredAtAfter(clazz.getId(), LocalDateTime.now());
-
         int targetCount = clazz.getTargetStudentCount() != null ? clazz.getTargetStudentCount() : 50;
 
         if (confirmed + locked >= targetCount) throw new AppException(ErrorCode.CLASS_IS_FULL);
-
         if (classParticipationRepository.existsByStudentIdAndClassId(student.getId(), clazz.getId()))
             throw new AppException(ErrorCode.ALREADY_ENROLLED);
 
         // [D] Calculate Price
         BigDecimal finalAmount = originalPrice;
-
         Long voucherIssuanceId = null;
         Long referralCodeId = null;
 
         // 1. Voucher Logic
         if (request.getVoucherCode() != null && !request.getVoucherCode().isEmpty()) {
-            // Lưu ý: PromotionService cần xử lý trường hợp parentPackageId có thể null nếu là Workshop độc lập
             Long serviceId = parentPackage != null ? parentPackage.getId() : null;
-
             VoucherValidateResult vRes = promotionService.validateVoucher(
                     request.getVoucherCode(), originalPrice, serviceId, currentUser
             );
 
             if (vRes.isValid()) {
                 finalAmount = finalAmount.subtract(vRes.getDiscountAmount());
-
                 Voucher voucherEntity = voucherRepository.findByCode(request.getVoucherCode())
                         .orElseThrow(() -> new AppException(ErrorCode.INVALID_VOUCHER));
 
@@ -184,11 +173,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 issuance.setVoucherId(voucherEntity.getId());
                 issuance.setStudentId(student.getId());
                 issuance.setIssuedReason("Booking Class: " + clazz.getTitle());
-                issuance.setUsedAt(null); // Sẽ cập nhật khi thanh toán thành công (hoặc cập nhật ngay nếu miễn phí)
-
+                issuance.setUsedAt(null);
                 issuance = issuanceRepository.save(issuance);
                 voucherIssuanceId = issuance.getId();
-
             } else {
                 throw new AppException(ErrorCode.INVALID_VOUCHER);
             }
@@ -197,10 +184,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         // 2. Referral Logic
         if (request.getReferralCode() != null && !request.getReferralCode().isEmpty()) {
             ReferralValidateResult rRes = promotionService.validateReferral(request.getReferralCode(), userId);
-
             if (rRes.isValid()) {
                 finalAmount = finalAmount.subtract(rRes.getDiscountAmount());
-
                 if ("REFERRAL".equals(rRes.getType())) {
                     ReferralCode ref = referralCodeRepository.findByCode(request.getReferralCode()).orElse(null);
                     if (ref != null) referralCodeId = ref.getId();
@@ -210,34 +195,75 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
         if (finalAmount.compareTo(BigDecimal.ZERO) < 0) finalAmount = BigDecimal.ZERO;
 
-        // [E] 🔥 XỬ LÝ MIỄN PHÍ (HOẶC GIẢM GIÁ VỀ 0)
+        // ====================================================================
+        // [E] 🔥 XỬ LÝ MIỄN PHÍ HOẶC GIẢM GIÁ VỀ 0 ĐỒNG (ĐÃ FIX LỖI)
+        // ====================================================================
         if (finalAmount.compareTo(BigDecimal.ZERO) <= 0) {
-            // 1. Tạo bản ghi tham gia ngay lập tức
+
+            // 1. Vào lớp học luôn (Tạo ClassParticipation)
             ClassParticipation participation = new ClassParticipation();
             participation.setStudentId(student.getId());
             participation.setClassId(clazz.getId());
-            participation.setStatus(ParticipationStatus.REGISTERED); // Đã thành công
+            participation.setStatus(ParticipationStatus.REGISTERED);
             participation.setCreatedAt(LocalDateTime.now());
             classParticipationRepository.save(participation);
 
-            // 2. Nếu có Voucher, đánh dấu đã dùng
+            // 2. ✅ FIX: Đồng bộ trừ số lượng Voucher tổng (Y hệt luồng VNPay)
             if (voucherIssuanceId != null) {
-                issuanceRepository.findById(voucherIssuanceId).ifPresent(v -> {
-                    v.setUsedAt(LocalDateTime.now());
-                    issuanceRepository.save(v);
+                issuanceRepository.findById(voucherIssuanceId).ifPresent(issuance -> {
+                    issuance.setUsedAt(LocalDateTime.now());
+                    issuanceRepository.save(issuance);
+
+                    // Tăng UsedCount của kho tổng
+                    voucherRepository.findById(issuance.getVoucherId()).ifPresent(voucher -> {
+                        voucher.setUsedCount((voucher.getUsedCount() == null ? 0 : voucher.getUsedCount()) + 1);
+                        if (voucher.getUsageLimit() != null && voucher.getUsedCount() >= voucher.getUsageLimit()) {
+                            voucher.setStatus(VoucherStatus.DISABLED);
+                        }
+                        voucherRepository.save(voucher);
+                    });
                 });
             }
 
-            // 3. Trả về kết quả không có Payment URL
+            // 3. ✅ FIX: Tạo Transaction 0đ để lưu vết kế toán
+            String txnRef0 = "ORD-" + System.currentTimeMillis() + "-" + userId;
+            PaymentTransaction txn0 = PaymentTransaction.builder()
+                    .userId(userId)
+                    .studentId(student.getId())
+                    .classId(clazz.getId())
+                    .txnRef(txnRef0)
+                    .amount(BigDecimal.ZERO)
+                    .originalAmount(originalPrice)
+                    .transactionType(TransactionType.CLASS)
+                    .status(TransactionStatus.PAID) // Trạng thái là PAID vì 0đ
+                    .provider("SYSTEM_FREE")
+                    .currency("VND")
+                    .voucherIssuanceId(voucherIssuanceId)
+                    .referralCodeId(referralCodeId)
+                    .paymentTime(LocalDateTime.now())
+                    .build();
+
+            // Bắt buộc phải lưu và gán lại biến để lấy ID
+            txn0 = transactionRepository.save(txn0);
+
+            // 4. ✅ FIX: Kích hoạt Referral Reward cho đơn 0đ
+            try {
+                referralService.processReferralSuccess(txn0.getId());
+            } catch (Exception e) {
+                log.error("Lỗi chia thưởng Referral cho đơn 0đ: {}", e.getMessage());
+            }
+
+            // 5. Trả về thành công
             return BookingResponse.builder()
-                    .transactionId(null)
+                    .transactionId(txn0.getId())
                     .finalAmount(BigDecimal.ZERO)
-                    .paymentUrl(null) // Frontend dựa vào đây để biết là thành công luôn
+                    .paymentUrl(null)
                     .build();
         }
 
-        // [F] XỬ LÝ CÓ PHÍ (GIỮ NGUYÊN LOGIC CŨ) -> Lock Slot & Tạo Transaction Pending
-
+        // ====================================================================
+        // [F] XỬ LÝ CÓ PHÍ (TẠO LINK VNPAY)
+        // ====================================================================
         SlotLock lock = SlotLock.builder()
                 .teachingClass(clazz)
                 .student(student)
@@ -255,8 +281,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .txnRef(txnRef)
                 .amount(finalAmount)
                 .originalAmount(originalPrice)
-                .transactionType(TransactionType.CLASS) // Enum
-                .status(TransactionStatus.PENDING) // Enum
+                .transactionType(TransactionType.CLASS)
+                .status(TransactionStatus.PENDING)
                 .provider("VNPAY")
                 .currency("VND")
                 .voucherIssuanceId(voucherIssuanceId)
@@ -265,9 +291,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
         transactionRepository.save(txn);
 
-        // VNPAY URL
         String paymentUrl = vnPayService.createPaymentUrl(finalAmount.longValue(), txnRef, clientIp, null);
-
 
         return BookingResponse.builder()
                 .transactionId(txn.getId())

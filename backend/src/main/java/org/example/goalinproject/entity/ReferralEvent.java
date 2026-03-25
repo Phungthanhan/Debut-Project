@@ -2,6 +2,7 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.referral.enums.ReferralEventType; // Import Enum
 import java.time.LocalDateTime;
 
 @Entity
@@ -19,19 +20,19 @@ public class ReferralEvent {
     @Column(name = "referral_code_id")
     private Long referralCodeId;
 
-    // 🔥 QUAN TRỌNG: Tên biến là referrerId (khớp với Repo bên dưới)
     @Column(name = "referrer_user_id")
     private Long referrerId;
 
-    // 🔥 QUAN TRỌNG: Tên biến là refereeId
     @Column(name = "referee_user_id")
     private Long refereeId;
 
     @Column(name = "payment_transaction_id")
     private Long paymentTransactionId;
 
+    // 🔥 REFACTOR: Chuyển sang Enum
+    @Enumerated(EnumType.STRING)
     @Column(name = "event_type")
-    private String eventType;
+    private ReferralEventType eventType;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
