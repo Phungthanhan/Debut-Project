@@ -14,7 +14,9 @@ import EditButton from "@/shared/components/EditButton.vue";
 import { useFeedbackFormStore } from "@/modules/class_service_management/stores/feedbackForm.store";
 import { storeToRefs } from "pinia";
 import type { FeedbackForm } from "../../services/feedback.service";
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 
+const authStore = useAuthStore();
 const router = useRouter();
 const store = useFeedbackFormStore();
 const { forms, loading, total } = storeToRefs(store);

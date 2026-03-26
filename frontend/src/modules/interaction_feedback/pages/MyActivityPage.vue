@@ -98,15 +98,15 @@
                                         {{ formatDate(item.enrolledAt) }}
                                     </td>
 
-                                    <td class="p-4 align-middle text-center">
+                                   <td class="p-4 align-middle text-center">
                                         <div class="flex flex-col items-center gap-2">
                                             <span
                                                 class="px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide inline-block shadow-sm border"
-                                                :class="getStatusColor(item.status)">
-                                                {{ translateStatus(item.status) }}
+                                                :class="getStatusColor(getRealStatus(item))">
+                                                {{ translateStatus(getRealStatus(item)) }}
                                             </span>
 
-                                            <div v-if="['RATED', 'COMPLETED'].includes(item.status?.toUpperCase()) && item.rating"
+                                            <div v-if="['RATED', 'COMPLETED'].includes(getRealStatus(item)) && item.rating"
                                                 class="flex items-center justify-center bg-yellow-50 px-2 py-1 rounded border border-yellow-100"
                                                 title="Điểm đánh giá của bạn">
                                                 <StarRating :model-value="item.rating" :readonly="true" :size="14" />
@@ -118,35 +118,32 @@
                                     <td class="p-4 align-middle text-right">
                                         <div class="flex justify-end gap-2 flex-wrap">
                                             
-                                            <template v-if="item.status?.toUpperCase() === 'COMPLETED'">
-                                                <button v-if="item.feedbackFormId"
-                                                    @click="handleOpenRating({ 
-    id: item.classId, 
-    title: item.classTitle, 
-    formId: item.feedbackFormId,
-    typeName: item.classTypeId === 1 ? 'Lớp Đại Trà' : 'Workshop' 
-})"
-                                                    class="flex items-center gap-1 bg-yellow-400 text-yellow-900 px-3 py-1.5 rounded-lg hover:bg-yellow-500 text-xs font-bold shadow-sm transition transform hover:scale-105">
-                                                    <span>⭐</span> Làm Feedback
-                                                </button>
-                                                <span v-else class="text-[11px] text-gray-500 bg-gray-100 px-2 py-1.5 rounded-md border border-gray-200 italic">
-                                                    ⏳ Chưa có Form Feedback
-                                                </span>
-                                            </template>
+                                            <template v-if="getRealStatus(item) === 'COMPLETED'">
+    <button 
+        @click="handleOpenRating({ 
+            id: item.classId, 
+            title: item.classTitle, 
+            formId: item.feedbackFormId || 1,
+            typeName: item.classTypeId === 1 ? 'Lớp Đại Trà' : 'Workshop' 
+        })"
+        class="flex items-center gap-1 bg-yellow-400 text-yellow-900 px-4 py-2 rounded-lg hover:bg-yellow-500 text-xs font-bold shadow-md transition transform hover:scale-105 border border-yellow-500">
+        <span>⭐</span> Làm Đánh Giá
+    </button>
+</template>
 
-                                            <button v-else-if="item.status?.toUpperCase() === 'RATED'"
-                                                @click="handleOpenRating({ 
-    id: item.classId, 
-    title: item.classTitle, 
-    formId: item.feedbackFormId,
-    typeName: item.classTypeId === 1 ? 'Lớp Đại Trà' : 'Workshop' 
-}, true)"
-                                                class="flex items-center gap-1 bg-blue-50 text-blue-600 border border-blue-100 px-3 py-1.5 rounded-lg hover:bg-blue-100 text-xs font-bold transition">
-                                                <span>👁️</span> Xem Review
-                                            </button>
+<button v-else-if="getRealStatus(item) === 'RATED'"212   
+    @click="handleOpenRating({ 
+        id: item.classId, 
+        title: item.classTitle, 
+        formId: item.feedbackFormId || 1,
+        typeName: item.classTypeId === 1 ? 'Lớp Đại Trà' : 'Workshop' 
+    }, true)"
+    class="flex items-center gap-1 bg-purple-50 text-purple-700 border border-purple-200 px-4 py-2 rounded-lg hover:bg-purple-100 text-xs font-bold transition shadow-sm">
+    <span>👁️</span> Xem Đánh Giá
+</button>
 
                                             <button
-                                                v-if="['REGISTERED', 'REGISTERED_PENDING'].includes(item.status?.toUpperCase())"
+                                                v-if="canCancel(item)"
                                                 @click="cancelEnroll(item.id)"
                                                 class="text-red-500 hover:bg-red-50 px-3 py-1.5 rounded-lg text-xs font-bold transition border border-transparent hover:border-red-100">
                                                 Hủy Đăng Ký
@@ -324,6 +321,41 @@ const currentDisplayList = computed(() => {
 });
 
 // -- UTILS --
+const getRealStatus = (item: any) => {
+    const dbStatus = item.status?.toUpperCase() || '';
+    
+    if (['CANCELLED', 'RATED', 'REGISTERED_PENDING'].includes(dbStatus)) return dbStatus;
+    if (item.startDate) {
+        const now = new Date().getTime();
+        const start = new Date(item.startDate).getTime();
+                const end = item.endDate ? new Date(item.endDate).getTime() : start + (12 * 60 * 60 * 1000); 
+
+        if (now < start) {
+            return 'REGISTERED'; 
+        } else if (now >= start && now <= end) {
+            return 'IN_PROGRESS'; 
+        } else if (now > end) {
+            return 'COMPLETED'; 
+        }
+    }
+    return dbStatus; 
+};
+
+// Hàm kiểm tra xem có được phép hủy không
+const canCancel = (item: any) => {
+    const currentStatus = getRealStatus(item);
+    
+    if (['REGISTERED', 'REGISTERED_PENDING'].includes(currentStatus)) {
+        if (item.startDate) {
+            const now = new Date().getTime();
+            const start = new Date(item.startDate).getTime();
+            return now < start; 
+        }
+        return true;
+    }
+    return false;
+};
+
 const formatDate = (d?: string | null) => {
     if (!d) return '-';
     return new Date(d).toLocaleDateString('vi-VN', {
@@ -338,7 +370,8 @@ const translateStatus = (s: string) => {
     const map: Record<string, string> = {
         'REGISTERED': 'Đã Đăng Ký',
         'REGISTERED_PENDING': 'Chờ Duyệt',
-        'COMPLETED': 'Hoàn Thành',
+        'IN_PROGRESS': 'Đang Diễn Ra',
+        'COMPLETED': 'Đã Kết Thúc',    
         'CANCELLED': 'Đã Hủy',
         'RATED': 'Đã Đánh Giá'
     };
@@ -347,6 +380,7 @@ const translateStatus = (s: string) => {
 
 const getStatusColor = (s: string) => {
     const status = s?.toUpperCase();
+    if (status === 'IN_PROGRESS') return 'bg-orange-100 text-orange-700 border border-orange-200 animate-pulse'; // Hiệu ứng nhấp nháy cho lớp đang diễn ra
     if (status === 'COMPLETED') return 'bg-green-100 text-green-700 border border-green-200';
     if (status === 'RATED') return 'bg-purple-100 text-purple-700 border border-purple-200';
     if (status === 'REGISTERED') return 'bg-blue-100 text-blue-700 border border-blue-200';
@@ -409,6 +443,10 @@ const sendRefund = async () => {
 
 const sendFeedback = async () => {
     if (!fbForm.value.title.trim()) return alert("Vui lòng nhập tiêu đề!");
+
+    if (!fbForm.value.description.trim()) {
+        return alert("Vui lòng nhập nội dung chi tiết!");
+    }
 
     const success = await store.createComplaint(fbForm.value);
 

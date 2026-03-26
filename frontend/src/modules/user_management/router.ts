@@ -22,11 +22,6 @@ const adminRoutes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, permissions: ["USER_VIEW"] },
   },
   {
-    path: "/admin/roles",
-    component: () => import("@/modules/user_management/pages/RoleManagement.vue"),
-    meta: { requiresAuth: true, permissions: ["ROLE_VIEW"] },
-  },
-  {
     path: '/admin/manage-admins', 
     component: () => import('@/modules/user_management/pages/CreateAdmin.vue'),
     meta: { requiresAuth: true, permissions: ['ADMIN_MANAGE'] } 

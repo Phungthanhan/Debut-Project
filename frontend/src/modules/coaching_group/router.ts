@@ -100,7 +100,7 @@ export const coachingAdminRoutes: RouteRecordRaw[] = [
       title: 'Biểu đồ nhiệt Bể chờ', 
       requiresAuth: true, 
       requiresAdmin: true,
-      permissions: ['COACHING_POOL_VIEW'] // 👈 Yêu cầu quyền xem Bể chờ
+      permissions: ['COACHING_POOL_VIEW'] 
     }
   },
   {
@@ -111,7 +111,7 @@ export const coachingAdminRoutes: RouteRecordRaw[] = [
       title: 'Duyệt yêu cầu Rút tiền', 
       requiresAuth: true, 
       requiresAdmin: true,
-      permissions: ['COACHING_FINANCE_VIEW'] // 👈 Yêu cầu quyền xem Tài chính
+      permissions: ['COACHING_FINANCE_VIEW'] 
     }
   },
   {

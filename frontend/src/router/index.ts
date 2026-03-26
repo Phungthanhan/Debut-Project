@@ -1,15 +1,11 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
-
 import MainLayout from "@/layouts/MainLayout.vue";
 import UserLayout from "@/layouts/UserLayout.vue";
 import InternalLayout from "@/layouts/InternalLayout.vue";
 import AdminLayout from "@/layouts/AdminLayout.vue";
 import PublicLayout from "@/modules/public_pages/components/PublicLayout.vue";
-const NotFoundView = () => import("@/modules/NotFoundView.vue");
-
 import GoalinDarkHome from "@/modules/public_pages/pages/GoalinDarkHome.vue"; 
-
 import authRoutes from "@/modules/auth/router";
 import userRoutes from "@/modules/user/router";
 import lecturerRoutes from "@/modules/lecturer_profiles/router";
@@ -21,10 +17,7 @@ import discManagerRoutes from "@/modules/disc_manager/router";
 import discTestRoutes from "@/modules/disc_test/router"; 
 import operatingRoutes from "@/modules/operator/router";
 import classPrepRoutes from "@/modules/class_preparation/router";
-
-// 🔥 Import 2 mảng route đã được chia tách của Coaching
 import { coachingAdminRoutes, coachingStudentRoutes } from "@/modules/coaching_group/router";
-
 import { enrollmentRoutes } from "@/modules/enrollment/router";
 import adminPromotionRoutes from "@/modules/promotion/router";
 import teachingRoutes from "@/modules/teaching_management/router";
@@ -35,11 +28,12 @@ import adminFinanceRoutes, {
   studentFinanceRoutes,
 } from "@/modules/finance/router";
 import { crmAdminRoutes, crmPortalRoutes } from "@/modules/crm/router";
-// Import Referral Routes
 import {
   userReferralRoutes,
   internalReferralRoutes,
 } from "@/modules/referral/router";
+
+const NotFoundView = () => import("@/modules/NotFoundView.vue");
 
 const instructorRoutes: RouteRecordRaw = {
   path: "/instructor",
@@ -110,9 +104,6 @@ const routes: RouteRecordRaw[] = [
   {
     path: "/admin",
     component: MainLayout,
-    // 🔥 FIX: Thay vì check cứng roles: ["ADMIN"], giờ ta dùng cờ requiresStaff
-    // Điều này cho phép mọi vai trò nhân viên (NHAN_VIEN_1, KETOAN...) vào được Layout này.
-    // Quyền truy cập từng menu con sẽ do Permissions quyết định.
     meta: { requiresAuth: true, requiresStaff: true }, 
     children: [
       {

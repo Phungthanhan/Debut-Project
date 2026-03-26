@@ -8,8 +8,6 @@ import { DateFormatter, getLocalTimeZone, parseDate, today, CalendarDate } from 
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 import CoachingDatePickerDialog from './CoachingDatePickerDialog.vue';
 import request from "@/shared/services/request";
-
-// 👇 1. CHỈ IMPORT TỪ STORE (Bao gồm cả Type)
 import { useCoachingStore, type CoachingSession } from "@/modules/class_service_management/stores/coaching.store";
 
 const store = useCoachingStore();

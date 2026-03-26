@@ -76,10 +76,10 @@ const validateForm = () => {
   }
 
   // 4. Kiểm tra Giá tiền
-  if (form.defaultPrice === '' || form.defaultPrice === null || Number(form.defaultPrice) < 0) { 
+  if (form.defaultPrice == null || String(form.defaultPrice).trim() === '' || form.defaultPrice <= 0) { 
     errors.defaultPrice = "Học phí phải là số dương"; 
     isValid = false; 
-  }
+}
 
   // 5. Kiểm tra logic Sĩ số (Min - Max)
   const minCount = Number(form.minStudentCount) || 0;
@@ -255,6 +255,7 @@ const submitForm = async () => {
           </div>
         </div>
       </div>
+    </div>
 
       <template #footer>
         <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
