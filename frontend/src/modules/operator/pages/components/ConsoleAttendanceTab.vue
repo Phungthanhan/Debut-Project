@@ -104,7 +104,7 @@
             label="Có mặt" 
             size="large" 
             border 
-            :disabled="!canEditAttendance" 
+            :disabled="!isInputEnabled" 
           />
         </template>
       </el-table-column>
@@ -116,7 +116,7 @@
             placeholder="Vd: Vào muộn 15p, Mạng lag..." 
             size="default" 
             clearable
-            :disabled="!canEditAttendance"
+            :disabled="!isInputEnabled"
           />
         </template>
       </el-table-column>
@@ -127,9 +127,10 @@
 <script setup lang="ts">
 import { onMounted, computed } from 'vue';
 import { useOperatingStore } from '../../stores/operating.store';
+import { useAuthStore } from '@/modules/auth/stores/auth.store'; // 🛠️ Import AuthStore
 import { ElMessage } from 'element-plus';
 import type { ScheduleType } from '../../services/operating.service';
-import { CopyDocument, Check, VideoCamera, User } from '@element-plus/icons-vue';
+import { CopyDocument, Check, VideoCamera, User, Phone } from '@element-plus/icons-vue'; // 🛠️ Bổ sung Phone icon
 import dayjs from 'dayjs';
 
 const props = defineProps<{
@@ -138,6 +139,7 @@ const props = defineProps<{
 }>();
 
 const store = useOperatingStore();
+const authStore = useAuthStore(); // 🛠️ Khởi tạo AuthStore
 
 // --- COMPUTED ---
 const meetingLink = computed(() => store.currentSchedule?.meeting_link || '');
@@ -145,43 +147,36 @@ const meetingLink = computed(() => store.currentSchedule?.meeting_link || '');
 // Tính toán trạng thái để hiện Badge
 const scheduleStatus = computed(() => {
   if (!store.currentSchedule) return 'UPCOMING';
-  // Logic tạm thời ở FE, tốt nhất là lấy từ field status của BE nếu có
   const now = dayjs();
-  const start = dayjs(store.currentSchedule.start_time); // Cần đảm bảo BE trả về field này trong DetailResponse
-  const end = dayjs(store.currentSchedule.end_time);     // Cần đảm bảo BE trả về field này trong DetailResponse
+  const start = dayjs(store.currentSchedule.start_time); 
+  const end = dayjs(store.currentSchedule.end_time);     
   
   if (now.isBefore(start)) return 'UPCOMING';
   if (now.isAfter(end)) return 'COMPLETED';
   return 'LIVE';
 });
 
-// [LOGIC TIME WINDOW]
 const canEditAttendance = computed(() => {
-  // Nếu chưa load xong data thì khóa tạm
   if (!store.currentSchedule) return false;
   
-  // Lưu ý: Cần bổ sung start_time, end_time vào ScheduleDetailResponse trong store/service nếu chưa có
-  // Giả sử API getDetail đã trả về start_time và end_time (nếu chưa, bạn cần map thêm ở BE)
-  // Nếu API Detail chưa có start/end, bạn có thể lấy tạm từ store.acceptedSchedules (nhưng không chuẩn lắm)
-  // Tốt nhất là API Detail trả về đủ.
-  
-  // Fallback tạm nếu API chưa có (để không lỗi code)
   const startTimeStr = (store.currentSchedule as any).start_time; 
   const endTimeStr = (store.currentSchedule as any).end_time;
   
-  if (!startTimeStr || !endTimeStr) return true; // Nếu thiếu data thì cứ mở (hoặc khóa tùy bạn)
+  if (!startTimeStr || !endTimeStr) return true; 
 
   const now = dayjs();
   const start = dayjs(startTimeStr);
   const end = dayjs(endTimeStr);
 
-  // 1. Chặn Tương lai: Chưa đến giờ (trừ 30p buffer)
   if (now.isBefore(start.subtract(30, 'minute'))) return false;
-
-  // 2. Chặn Quá khứ: Đã qua 24h sau khi kết thúc
   if (now.isAfter(end.add(24, 'hour'))) return false;
 
   return true;
+});
+
+// 🛠️ BỔ SUNG: Computed kết hợp quyền + thời gian để mở khóa Input
+const isInputEnabled = computed(() => {
+  return authStore.hasPermission('OPERATING_ACTION_EXECUTE') && canEditAttendance.value;
 });
 
 // --- ACTIONS ---
