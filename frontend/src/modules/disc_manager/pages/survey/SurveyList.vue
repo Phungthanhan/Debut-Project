@@ -94,7 +94,7 @@ const handleToggleStatus = async (row: any) => {
             <p class="text-sm text-slate-500">Tạo các biểu mẫu để thu thập thêm thông tin người dùng.</p>
           </div>
         </div>
-        <el-button v-permission="'DISC_SURVEY_CREATE'" type="primary" :icon="Plus" @click="dialogVisible = true">Tạo Form mới</el-button>
+        <el-button v-permission="'SURVEY_MANAGE'" type="primary" :icon="Plus" @click="dialogVisible = true">Tạo Form mới</el-button>
       </div>
 
       <el-table :data="surveys" v-loading="loading" style="width: 100%" class="border rounded-lg">
@@ -116,7 +116,7 @@ const handleToggleStatus = async (row: any) => {
 
         <el-table-column label="Cấu trúc" width="180" align="right">
           <template #default="{ row }">
-            <el-button v-if="authStore.hasPermission('DISC_SURVEY_UPDATE')" type="primary" plain :icon="EditPen" @click="goToBuilder(row.id)">
+            <el-button v-permission="'SURVEY_MANAGE'" type="primary" plain :icon="EditPen" @click="goToBuilder(row.id)">
               Biên tập câu hỏi
             </el-button>
           </template>
@@ -129,7 +129,7 @@ const handleToggleStatus = async (row: any) => {
               inline-prompt 
               active-text="Bật" 
               inactive-text="Tắt" 
-              :disabled="!authStore.hasPermission('DISC_SURVEY_UPDATE')"
+              :disabled="!authStore.hasPermission('SURVEY_MANAGE')"
               @change="handleToggleStatus(row)"
             />
           </template>
@@ -148,7 +148,7 @@ const handleToggleStatus = async (row: any) => {
         <template #footer>
           <div class="flex justify-end gap-2">
             <el-button @click="dialogVisible = false">Hủy</el-button>
-            <el-button v-permission="'DISC_SURVEY_CREATE'" type="primary" :loading="creating" @click="handleCreate">Tạo mới</el-button>
+            <el-button v-permission="'SURVEY_MANAGE'" type="primary" :loading="creating" @click="handleCreate">Tạo mới</el-button>
           </div>
         </template>
       </el-dialog>

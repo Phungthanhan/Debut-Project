@@ -147,7 +147,7 @@ onMounted(() => {
         <p class="text-slate-500 text-sm mt-1">Theo dõi toàn bộ lịch sử làm bài kiểm tra DISC của học viên</p>
       </div>
       
-      <el-button plain :icon="Download">Xuất Excel</el-button>
+      <el-button v-permission="'DISC_ATTEMPT_VIEW_LIST'" plain :icon="Download">Xuất Excel</el-button>
     </div>
 
     <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 mb-6">
@@ -277,6 +277,7 @@ onMounted(() => {
         <el-table-column width="100" fixed="right" align="center">
           <template #default="{ row }">
             <el-button 
+                v-permission="'DISC_ATTEMPT_VIEW_DETAIL'"
                 link 
                 type="primary" 
                 :icon="View" 

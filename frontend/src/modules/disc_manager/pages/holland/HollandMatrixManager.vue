@@ -133,7 +133,7 @@ const formatCareers = (careersData: any) => {
               <p class="text-sm text-slate-500">Cấu hình luật mapping gợi ý nghề nghiệp dựa trên tính cách & đam mê.</p>
             </div>
           </div>
-          <el-button v-permission="'DISC_TEMPLATE_UPDATE'" type="primary" :icon="Plus" @click="openCreateDialog">Thêm quy tắc mới</el-button>
+          <el-button v-permission="'HOLLAND_MATRIX_MANAGE'" type="primary" :icon="Plus" @click="openCreateDialog">Thêm quy tắc mới</el-button>
         </div>
 
       <el-table :data="matrices" v-loading="loading" style="width: 100%" class="border rounded-lg">
@@ -166,11 +166,11 @@ const formatCareers = (careersData: any) => {
         </el-table-column>
 
         <el-table-column label="Thao tác" width="150" align="right">
-          <template #default="{ row }">
-            <el-button v-if="authStore.hasPermission('DISC_TEMPLATE_UPDATE')" type="primary" link :icon="Edit" @click="openEditDialog(row)">Sửa</el-button>
-            <el-button v-if="authStore.hasPermission('DISC_TEMPLATE_DELETE')" type="danger" link :icon="Delete" @click="handleDelete(row.id)">Xóa</el-button>
-          </template>
-        </el-table-column>
+  <template #default="{ row }">
+    <el-button v-permission="'HOLLAND_MATRIX_MANAGE'" type="primary" link :icon="Edit" @click="openEditDialog(row)">Sửa</el-button>
+    <el-button v-permission="'HOLLAND_MATRIX_MANAGE'" type="danger" link :icon="Delete" @click="handleDelete(row.id)">Xóa</el-button>
+  </template>
+</el-table-column>
       </el-table>
 
       <el-dialog 
@@ -219,7 +219,7 @@ const formatCareers = (careersData: any) => {
         <template #footer>
           <div class="flex justify-end gap-2">
             <el-button @click="dialogVisible = false">Hủy</el-button>
-            <el-button v-permission="'DISC_TEMPLATE_UPDATE'" type="primary" :loading="loading" @click="handleSubmit">
+            <el-button v-permission="'HOLLAND_MATRIX_MANAGE'" type="primary" :loading="loading" @click="handleSubmit">
               Lưu cấu hình
             </el-button>
           </div>

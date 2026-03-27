@@ -176,7 +176,6 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, roles: ["STUDENT"] },
     children: [
       ...enrollmentRoutes,
-      // Gắn Route Học viên Coaching vào đây
       ...coachingStudentRoutes
     ],
   },

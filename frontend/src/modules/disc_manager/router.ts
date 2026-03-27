@@ -19,7 +19,7 @@ const discRoutes: RouteRecordRaw[] = [
         component: () => import('./pages/template/DiscTemplateList.vue'),
         meta: {
           title: 'Danh sách đề thi',
-          permissions: ['DISC_TEMPLATE_VIEW'] // 🛠️ Quyền xem danh sách đề
+          permissions: ['DISC_TEMPLATE_VIEW'] // Chuẩn BE
         }
       },
       {
@@ -29,7 +29,7 @@ const discRoutes: RouteRecordRaw[] = [
         meta: {
           title: 'Cấu hình đề thi',
           activeMenu: 'DiscTemplateList',
-          permissions: ['DISC_TEMPLATE_UPDATE'] // 🛠️ Quyền chỉnh sửa đề
+          permissions: ['DISC_TEMPLATE_UPDATE'] // Chuẩn BE
         }
       },
       {
@@ -38,7 +38,7 @@ const discRoutes: RouteRecordRaw[] = [
         component: () => import('./pages/components/DiscTestRunner.vue'),
         props: { mode: 'preview' },
         meta: {
-          permissions: ['DISC_TEMPLATE_VIEW']
+          permissions: ['DISC_TEMPLATE_VIEW'] // Chuẩn BE
         }
       },
 
@@ -49,7 +49,8 @@ const discRoutes: RouteRecordRaw[] = [
         component: () => import('./pages/template/DiscResultList.vue'),
         meta: {
           title: 'Quản lý kết quả thi',
-          permissions: ['DISC_ATTEMPT_VIEW'] // 🛠️ Quyền xem danh sách kết quả
+          // 🛠️ ĐÃ SỬA: Từ DISC_ATTEMPT_VIEW -> DISC_ATTEMPT_VIEW_LIST
+          permissions: ['DISC_ATTEMPT_VIEW_LIST'] 
         }
       },
       {
@@ -59,7 +60,8 @@ const discRoutes: RouteRecordRaw[] = [
         meta: {
           title: 'Chi tiết bài làm',
           activeMenu: 'DiscResultList',
-          permissions: ['DISC_ATTEMPT_VIEW']
+          // 🛠️ ĐÃ SỬA: Từ DISC_ATTEMPT_VIEW -> DISC_ATTEMPT_VIEW_DETAIL
+          permissions: ['DISC_ATTEMPT_VIEW_DETAIL'] 
         }
       },
 
@@ -70,7 +72,7 @@ const discRoutes: RouteRecordRaw[] = [
         component: () => import('./pages/template/DiscReviewQueuePage.vue'),
         meta: {
           title: 'Duyệt báo cáo AI',
-          permissions: ['DISC_REPORT_VIEW_QUEUE'] // 🛠️ Quyền vào hàng chờ duyệt
+          permissions: ['DISC_REPORT_VIEW_QUEUE'] // Chuẩn BE
         }
       },
       {
@@ -80,7 +82,7 @@ const discRoutes: RouteRecordRaw[] = [
         meta: {
           title: 'Chỉnh sửa báo cáo',
           activeMenu: 'DiscReviewQueue',
-          permissions: ['DISC_REPORT_EDIT_DRAFT'] // 🛠️ Quyền biên tập báo cáo
+          permissions: ['DISC_REPORT_EDIT_DRAFT'] // Chuẩn BE
         }
       },
 
@@ -91,7 +93,8 @@ const discRoutes: RouteRecordRaw[] = [
         component: () => import('./pages/holland/HollandMatrixManager.vue'),
         meta: {
           title: 'Ma trận DISC x Holland',
-          permissions: ['DISC_TEMPLATE_UPDATE'] // Sử dụng quyền update template chung
+          // 🛠️ ĐÃ SỬA: Dùng đúng file HollandPermissions.java
+          permissions: ['HOLLAND_MATRIX_VIEW'] 
         }
       },
 
@@ -102,7 +105,8 @@ const discRoutes: RouteRecordRaw[] = [
         component: () => import('./pages/survey/SurveyList.vue'),
         meta: {
           title: 'Quản lý Form khảo sát',
-          permissions: ['DISC_SURVEY_VIEW']
+          // 🛠️ ĐÃ SỬA: Từ DISC_SURVEY_VIEW -> SURVEY_VIEW
+          permissions: ['SURVEY_VIEW'] 
         }
       },
       {
@@ -112,7 +116,8 @@ const discRoutes: RouteRecordRaw[] = [
         meta: {
           title: 'Biên tập Form',
           activeMenu: 'SurveyList',
-          permissions: ['DISC_SURVEY_UPDATE']
+          // 🛠️ ĐÃ SỬA: Từ DISC_SURVEY_UPDATE -> SURVEY_MANAGE
+          permissions: ['SURVEY_MANAGE'] 
         }
       },
 
@@ -123,7 +128,8 @@ const discRoutes: RouteRecordRaw[] = [
         component: () => import('./pages/holland/HollandQuestionList.vue'),
         meta: {
           title: 'Kho câu hỏi Holland',
-          permissions: ['DISC_QUESTION_UPDATE'] // 🛠️ Quyền quản lý câu hỏi
+          // 🛠️ ĐÃ SỬA: Từ DISC_QUESTION_UPDATE -> HOLLAND_QUESTION_VIEW (hoặc MANAGE)
+          permissions: ['HOLLAND_QUESTION_VIEW'] 
         }
       },
     ]

@@ -198,7 +198,7 @@ const getStatusTag = (status: string) => {
                 placement="top"
             >
                 <el-button 
-                  v-if="authStore.hasPermission('DISC_REPORT_EDIT_DRAFT')"
+                  v-permission="'DISC_REPORT_EDIT_DRAFT'"
                   :type="(row.lockedBy || row.locked_by) && (row.lockedBy || row.locked_by) !== currentAdminId ? 'info' : 'primary'" 
                   size="small" 
                   :icon="(row.lockedBy || row.locked_by) && (row.lockedBy || row.locked_by) !== currentAdminId ? Lock : Edit" 

@@ -5,10 +5,6 @@ import { ElMessage,ElMessageBox } from 'element-plus';
 import { Back, Plus, Delete, Setting, EditPen } from '@element-plus/icons-vue';
 import DiscService from '../../services/disc.service';
 
-// 🛠️ THÊM IMPORT STORE
-import { useAuthStore } from '@/modules/auth/stores/auth.store';
-const authStore = useAuthStore();
-
 const route = useRoute();
 const router = useRouter();
 const surveyId = Number(route.params.id);
@@ -62,7 +58,7 @@ const handleAddQuestion = async () => {
   }
 
   // Lọc bỏ các option rỗng nếu là câu hỏi trắc nghiệm
-  let finalOptions: string[] = []; // Thêm : string[] vào
+  let finalOptions: string[] = []; 
   if (hasOptions.value) {
     finalOptions = newQuestion.optionsJson.filter(opt => opt.trim() !== '');
     if (finalOptions.length < 2) {
@@ -145,7 +141,7 @@ const removeEditOptionInput = (idx: number) => editingQuestion.optionsJson.splic
 // Hàm mở Popup và đổ dữ liệu cũ vào
 const openEditDialog = (q: any) => {
   editingQuestion.id = q.id;
-  editingQuestion.questionText = q.questionText || q.text; // Fallback tùy chuẩn trả về của BE
+  editingQuestion.questionText = q.questionText || q.text; 
   editingQuestion.questionType = q.questionType || q.type;
   
   // Clone mảng đáp án để nếu bấm Hủy thì không bị lưu đè ra ngoài preview
@@ -249,7 +245,7 @@ const handleUpdateQuestion = async () => {
               </el-button>
             </div>
 
-            <el-button v-permission="'DISC_SURVEY_UPDATE'" type="primary" class="w-full" :loading="saving" @click="handleAddQuestion">
+            <el-button v-permission="'SURVEY_MANAGE'" type="primary" class="w-full" :loading="saving" @click="handleAddQuestion">
               Lưu câu hỏi
             </el-button>
           </div>
@@ -300,8 +296,8 @@ const handleUpdateQuestion = async () => {
               </div>
 
               <div class="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <el-button v-permission="'DISC_SURVEY_UPDATE'" type="primary" circle :icon="EditPen" size="small" @click="openEditDialog(q)" />
-                <el-button v-permission="'DISC_SURVEY_DELETE'" type="danger" circle :icon="Delete" size="small" @click="handleDeleteExistingQuestion(q.id)" />
+                <el-button v-permission="'SURVEY_MANAGE'" type="primary" circle :icon="EditPen" size="small" @click="openEditDialog(q)" />
+                <el-button v-permission="'SURVEY_MANAGE'" type="danger" circle :icon="Delete" size="small" @click="handleDeleteExistingQuestion(q.id)" />
               </div>
 
             </div>
@@ -350,7 +346,7 @@ const handleUpdateQuestion = async () => {
       <template #footer>
         <div class="flex justify-end gap-2">
           <el-button @click="editDialogVisible = false">Hủy bỏ</el-button>
-          <el-button v-permission="'DISC_SURVEY_UPDATE'" type="primary" :loading="updating" @click="handleUpdateQuestion">
+          <el-button v-permission="'SURVEY_MANAGE'" type="primary" :loading="updating" @click="handleUpdateQuestion">
             Lưu thay đổi
           </el-button>
         </div>
