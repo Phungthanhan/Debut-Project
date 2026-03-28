@@ -329,14 +329,27 @@ public class WorkshopServiceImpl implements WorkshopService {
 
         if (req.getPrice() != null) clazz.setPrice(req.getPrice());
 
+        // 🛠️ LẤY SCHEDULE RA TRƯỚC ĐỂ ĐỒNG BỘ
+        ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(id)
+                .orElseGet(() -> {
+                    ClassSchedule newSch = new ClassSchedule();
+                    newSch.setClassId(clazz.getId());
+                    return newSch;
+                });
+
         Long oldOperatorId = clazz.getOperatorId();
         Long newOperatorId = req.getOperatorId();
 
+        // 🛠️ LOGIC ĐỒNG BỘ OPERATOR XUỐNG SCHEDULE
         if (newOperatorId != null && !newOperatorId.equals(oldOperatorId)) {
             clazz.setOperatorId(newOperatorId);
             clazz.setOperatorStatus(EOperatorStatus.PENDING);
 
-            // --- ĐÃ SỬA THÀNH FACADE SERVICE ---
+            // Đồng bộ xuống Schedule để màn hình Lịch Trực đọc được
+            schedule.setOperatorId(newOperatorId);
+            schedule.setOperatorStatus("PENDING");
+
+            // --- GỬI MAIL (Giữ nguyên code của bạn) ---
             userRepo.findById(newOperatorId).ifPresent(operator -> {
                 Map<String, Object> params = new HashMap<>();
                 params.put("operatorName", operator.getFullName());
@@ -347,18 +360,23 @@ public class WorkshopServiceImpl implements WorkshopService {
                         operator.getId(),
                         "🎧 Yêu cầu hỗ trợ Workshop: " + clazz.getTitle(),
                         "Bạn vừa được chỉ định làm Trợ giảng Workshop. Vui lòng xác nhận.",
-                        "/workshop-operator-confirm?classId=" + clazz.getId(), // URL cho Trợ giảng Workshop
+                        "/workshop-operator-confirm?classId=" + clazz.getId(),
                         NotificationType.WORKSHOP_OPERATOR_INVITE,
                         NotificationChannel.WEB_AND_EMAIL,
                         params
                 );
             });
             // ------------------------------------
-        } else if (newOperatorId == null) {
+        } else if (newOperatorId == null && oldOperatorId != null) {
             clazz.setOperatorId(null);
             clazz.setOperatorStatus(null);
+
+            // Xóa Operator ở Schedule
+            schedule.setOperatorId(null);
+            schedule.setOperatorStatus(null);
         }
 
+        // --- GOOGLE MEET LOGIC (Giữ nguyên của bạn) ---
         if (req.getGoogleEventId() != null) {
             clazz.setGoogleEventId(req.getGoogleEventId());
 
@@ -373,40 +391,28 @@ public class WorkshopServiceImpl implements WorkshopService {
 
                         googleMeetService.addAttendeeToEvent(googleAdminId, req.getGoogleEventId(), op.getEmail());
                     } catch (Exception e) {
-                        // Sửa luôn cái sout này thành log cho chuyên nghiệp
                         log.error("Lỗi khi add Trợ giảng vào Workshop Calendar: {}", e.getMessage());
                     }
                 });
             }
         }
 
-        ClassEntity savedClass = classRepo.save(clazz);
-
-        if (req.getStartDate() != null || req.getMeetingUrl() != null) {
-            ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(id)
-                    .orElseGet(() -> {
-                        ClassSchedule newSch = new ClassSchedule();
-                        newSch.setClassId(clazz.getId());
-                        return newSch;
-                    });
-
-            if (req.getStartDate() != null) {
-                schedule.setStartTime(req.getStartDate());
-                if (req.getEndDate() != null) {
-                    schedule.setEndTime(req.getEndDate());
-                }
+        // --- CẬP NHẬT THỜI GIAN SCHEDULE (Giữ nguyên của bạn) ---
+        if (req.getStartDate() != null) {
+            schedule.setStartTime(req.getStartDate());
+            if (req.getEndDate() != null) {
+                schedule.setEndTime(req.getEndDate());
             }
-
-            if (req.getMeetingUrl() != null) {
-                schedule.setMeetingUrl(req.getMeetingUrl());
-            }
-            if (req.getIsCustomMeetingLink() != null) {
-                schedule.setIsCustomMeetingLink(req.getIsCustomMeetingLink());
-            }
-
-            classScheduleRepo.save(schedule);
         }
-        return savedClass;
+        if (req.getMeetingUrl() != null) {
+            schedule.setMeetingUrl(req.getMeetingUrl());
+        }
+        if (req.getIsCustomMeetingLink() != null) {
+            schedule.setIsCustomMeetingLink(req.getIsCustomMeetingLink());
+        }
+
+        classScheduleRepo.save(schedule);
+        return classRepo.save(clazz);
     }
 
     @Override
@@ -622,7 +628,9 @@ public class WorkshopServiceImpl implements WorkshopService {
     public void handleOperatorDecision(Long classId, boolean isAccepted) {
         ClassEntity clazz = getWorkshopDetail(classId);
 
-        // 1. Tìm Admin (Vẫn giữ nguyên như cũ)
+        ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(classId)
+                .orElseThrow(() -> new RuntimeException("Lỗi dữ liệu: Không tìm thấy lịch học"));
+
         User admin = null;
         if (clazz.getCreateBy() != null) {
             admin = userRepo.findById(clazz.getCreateBy()).orElse(null);
@@ -630,34 +638,37 @@ public class WorkshopServiceImpl implements WorkshopService {
 
         if (isAccepted) {
             clazz.setOperatorStatus(EOperatorStatus.ACCEPTED);
+            schedule.setOperatorStatus("ACCEPTED");
 
             if (clazz.getGoogleEventId() != null && clazz.getOperatorId() != null) {
                 User op = userRepo.findById(clazz.getOperatorId()).orElse(null);
-
                 if (op != null) {
                     try {
                         Long googleAdminId = admin != null ? admin.getId() : 1L;
                         googleMeetService.addAttendeeToEvent(googleAdminId, clazz.getGoogleEventId(), op.getEmail());
                     } catch (Exception e) {
-                        // Đổi thành log.error cho đồng bộ
                         log.error("Lỗi khi add Trợ giảng vào Workshop Calendar: {}", e.getMessage());
                     }
                 }
             }
         } else {
             clazz.setOperatorStatus(EOperatorStatus.REJECTED);
+            // Đồng bộ trạng thái REJECTED xuống Schedule
+            schedule.setOperatorStatus("REJECTED");
+
             if (admin != null) {
-                // --- ĐÃ SỬA THÀNH FACADE SERVICE ---
                 notificationFacadeService.sendNotification(
                         admin.getId(),
-                        "❌ Trợ giảng từ chối Workshop: " + clazz.getTitle(), // Tiêu đề
-                        "Trợ giảng đã từ chối nhận lớp Workshop này. Vui lòng vào hệ thống để phân công người khác.", // Nội dung
-                        "/admin/classes", // URL dẫn Admin về trang quản lý lớp học
-                        null, // Không cần Template HTML riêng, dùng giao diện hệ thống mặc định
+                        "❌ Trợ giảng từ chối Workshop: " + clazz.getTitle(),
+                        "Trợ giảng đã từ chối nhận lớp Workshop này. Vui lòng vào hệ thống để phân công người khác.",
+                        "/admin/classes",
+                        null,
                         NotificationChannel.WEB_AND_EMAIL
                 );
             }
         }
+
+        classScheduleRepo.save(schedule);
         classRepo.save(clazz);
     }
 }
