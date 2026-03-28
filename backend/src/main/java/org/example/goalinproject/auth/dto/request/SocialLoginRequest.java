@@ -18,4 +18,5 @@ public class SocialLoginRequest {
     private String invitationToken;
 
     private String provider;
+    private String referralCode;
 }

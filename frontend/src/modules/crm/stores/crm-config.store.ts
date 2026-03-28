@@ -2,7 +2,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { crmConfigService } from '../services/crm-config.service';
-import type { ScoringRuleConfig } from '../models/crm-config.model';
+import type { ScoringRuleConfig } from '../services/crm-config.service'; // 🌟 Lấy từ Service
 import { useAppStore } from '@/stores/app.store';
 
 export const useCrmConfigStore = defineStore('crmConfig', () => {

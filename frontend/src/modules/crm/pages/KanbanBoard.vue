@@ -65,7 +65,7 @@ import SockJS from 'sockjs-client';
 import { Client } from '@stomp/stompjs';
 import { ElMessage } from 'element-plus';
 import { crmKanbanService } from '../services/crm-kanban.service';
-import type { KanbanBoardData, KanbanCard } from '../models/crm-kanban.model';
+import type { KanbanBoardData, KanbanCard } from '../services/crm-kanban.service';
 import KanbanCardComponent from '../components/KanbanCard.vue';
 import LeadDetailDrawer from '@/modules/crm/pages/LeadDetailDrawer.vue';
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
@@ -190,8 +190,8 @@ const onCardMoved = (evt: any, targetStageCode?: string) => {
     
     // Gửi cả 2 định dạng để đảm bảo Spring Boot (Jackson) đọc được
     const payload = {
-      target_stage_code: targetStageCode, 
-      targetStageCode: targetStageCode,   
+      target_stage_id: targetStageCode, // Snake case cho chắc ăn
+      targetStageId: targetStageCode,   // Camel case cho chắc ăn
       version: card.version    
     };
 

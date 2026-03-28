@@ -4,7 +4,7 @@ import { Promotion, Check, Close, DataAnalysis, Phone, DocumentAdd } from "@elem
 import { useCrmStore } from "@/modules/crm/stores/crm-adaptive.store";
 import AdaptiveEmailDialog from "./AdaptiveEmailDialog.vue";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
-import type { KanbanCard } from "@/modules/crm/models/crm-kanban.model";
+import type { KanbanCard } from "@/modules/crm/services/crm-kanban.service";
 
 import { Radar } from "vue-chartjs";
 import {

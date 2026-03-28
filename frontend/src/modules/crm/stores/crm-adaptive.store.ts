@@ -1,3 +1,4 @@
+// frontend/src/modules/crm/stores/crm-adaptive.store.ts
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { ElMessage } from "element-plus";
@@ -8,7 +9,7 @@ import type {
   SendEmailPayload,
   CrmTemplate,
   CrmActivity,
-} from "../models/crm-adaptive.model";
+} from "../services/crm-adaptive.service"; // 🌟 Lấy từ Service
 
 export const useCrmStore = defineStore("crm", () => {
   const loading = ref(false);

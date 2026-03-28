@@ -1,10 +1,48 @@
-// frontend/src/modules/crm/services/crm-config.service.ts
 import request from '@/shared/services/request';
-import type { ScoringRuleConfig, CrmTag } from '../models/crm-config.model';
 
-// Đã bỏ '/api/v1' vì request.ts đã tự động handle
+// ==========================================
+// MODELS
+// ==========================================
+export interface RatingWeight {
+  '5_star': number;
+  '4_star': number;
+  '3_star': number;
+}
+
+export interface DiscWeight {
+  per_test: number;
+  max_score: number;
+}
+
+export interface AttendanceWeight {
+  above_70_percent: number;
+  below_70_percent: number;
+}
+
+export interface Threshold {
+  hot_min: number;
+  warm_min: number;
+}
+
+export interface ScoringRuleConfig {
+  ratingWeight: RatingWeight;
+  discWeight: DiscWeight;
+  attendanceWeight: AttendanceWeight;
+  threshold: Threshold;
+}
+
+export interface CrmTag {
+  id: number;
+  code: string;
+  name: string;
+  color: string;
+  isActive: boolean;
+}
+
+// ==========================================
+// SERVICE
+// ==========================================
 const BASE_URL = '/crm'; 
-
 
 export const crmConfigService = {
   async getTags(): Promise<CrmTag[]> {

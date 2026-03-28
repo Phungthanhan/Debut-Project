@@ -1,0 +1,59 @@
+import request from '@/shared/services/request';
+
+// --- INTERFACES ---
+export interface PipelineDto {
+  id?: number;
+  name: string;
+  isActive?: boolean;
+}
+
+export interface StageDto {
+  id?: number;
+  pipelineId: number;
+  name: string;
+  color: string;
+  orderIndex: number;
+  probability: number;
+}
+
+export interface LeadSourceDto {
+  id: number;
+  name: string;
+  code: string;
+}
+
+export interface LostReasonDto {
+  id?: number;
+  name: string;
+  isActive?: boolean;
+}
+
+const BASE_URL = '/crm/settings';
+
+export const crmSettingService = {
+  // --- PIPELINES ---
+  getPipelines() { return request.get<any, PipelineDto[]>(`${BASE_URL}/pipelines`); },
+  createPipeline(data: PipelineDto) { return request.post<any, number>(`${BASE_URL}/pipelines`, data); },
+  updatePipeline(id: number, data: PipelineDto) { return request.put<any, any>(`${BASE_URL}/pipelines/${id}`, data); },
+  deletePipeline(id: number, fallbackPipelineId: number) { 
+    return request.delete<any, any>(`${BASE_URL}/pipelines/${id}`, { 
+      params: { fallbackPipelineId } 
+    }); 
+  },
+
+  // --- STAGES ---
+  getStages(pipelineId: number) { return request.get<any, StageDto[]>(`${BASE_URL}/pipelines/${pipelineId}/stages`); },
+  createStage(data: StageDto) { return request.post<any, number>(`${BASE_URL}/stages`, data); },
+  updateStage(id: number, data: StageDto) { return request.put<any, any>(`${BASE_URL}/stages/${id}`, data); },
+  deleteStage(id: number) { return request.delete<any, any>(`${BASE_URL}/stages/${id}`); },
+
+  // --- LOST REASONS ---
+  getLostReasons() { return request.get<any, LostReasonDto[]>(`${BASE_URL}/lost-reasons`); },
+  createLostReason(data: LostReasonDto) { return request.post<any, number>(`${BASE_URL}/lost-reasons`, data); },
+  updateLostReason(id: number, data: LostReasonDto) { return request.put<any, any>(`${BASE_URL}/lost-reasons/${id}`, data); },
+  deleteLostReason(id: number) { return request.delete<any, any>(`${BASE_URL}/lost-reasons/${id}`); },
+  getActiveLeadSources() { 
+    return request.get<any, LeadSourceDto[]>(`${BASE_URL}/lead-sources`); 
+  }
+  
+};

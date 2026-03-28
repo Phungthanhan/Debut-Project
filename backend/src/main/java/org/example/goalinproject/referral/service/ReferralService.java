@@ -1,5 +1,6 @@
 package org.example.goalinproject.referral.service;
 
+import org.example.goalinproject.entity.ReferralCode;
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.referral.dto.response.*;
 
@@ -22,5 +23,6 @@ public interface ReferralService {
     String getReferralBenefits();
     List<ReferralManagementResponse> getAllReferralCodes();
     void toggleReferralCode(Long id);
+    ReferralCode generateAndSaveCode(User user, String role);
 
 }

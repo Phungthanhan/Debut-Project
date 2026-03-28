@@ -2,7 +2,7 @@
 import { ref, watch, computed } from "vue";
 import { Promotion, MagicStick } from "@element-plus/icons-vue";
 import { useCrmStore } from "@/modules/crm/stores/crm-adaptive.store";
-import type { SendEmailPayload } from "@/modules/crm/models/crm-adaptive.model";
+import type { SendEmailPayload } from "@/modules/crm/services/crm-adaptive.service";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 
 const props = defineProps<{ modelValue: boolean; leadId: number }>();

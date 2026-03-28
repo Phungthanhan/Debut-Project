@@ -1,8 +1,9 @@
+// frontend/src/modules/crm/stores/crm-report.store.ts
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { crmReportService } from '../services/crm-report.service';
 import { useAppStore } from '@/stores/app.store';
-import type { TeamDailySummaryResponse, DailyPerformanceResponse } from '../models/crm-report.model';
+import type { TeamDailySummaryResponse, DailyPerformanceResponse } from '../services/crm-report.service'; // 🌟 Lấy từ Service
 
 export const useCrmReportStore = defineStore('crmReport', () => {
   const appStore = useAppStore();
@@ -12,7 +13,6 @@ export const useCrmReportStore = defineStore('crmReport', () => {
   const saleStats = ref<any[]>([]);
   const tagStats = ref<any[]>([]);
 
-  // 🔥 THÊM MỚI: State cho Báo cáo Ngày
   const teamSummary = ref<TeamDailySummaryResponse[]>([]);
   const staffDetail = ref<DailyPerformanceResponse | null>(null);
   const loadingTeam = ref(false);
@@ -38,7 +38,6 @@ export const useCrmReportStore = defineStore('crmReport', () => {
     }
   };
 
-  // 🔥 THÊM MỚI: Action tải báo cáo Đội
   const fetchTeamSummary = async (date: string) => {
     loadingTeam.value = true;
     try {
@@ -52,7 +51,6 @@ export const useCrmReportStore = defineStore('crmReport', () => {
     }
   };
 
-  // 🔥 THÊM MỚI: Action tải chi tiết Nhân viên
   const fetchStaffDetail = async (userId: number, date: string) => {
     loadingDetail.value = true;
     try {
@@ -71,12 +69,10 @@ export const useCrmReportStore = defineStore('crmReport', () => {
     instructorStats,
     saleStats,
     tagStats,
-    // Trả ra các state mới
     teamSummary,
     staffDetail,
     loadingTeam,
     loadingDetail,
-    // Trả ra các action
     fetchAllReports,
     fetchTeamSummary,
     fetchStaffDetail

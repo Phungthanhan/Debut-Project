@@ -1,5 +1,5 @@
 package org.example.goalinproject.repository;
-import org.example.goalinproject.crm.enums.TemplateType;
+import org.example.goalinproject.customer_relationship_management.enums.TemplateType;
 import org.example.goalinproject.entity.CrmTemplate;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;

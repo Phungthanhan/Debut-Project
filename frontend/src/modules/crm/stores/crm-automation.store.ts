@@ -1,14 +1,14 @@
+// frontend/src/modules/crm/stores/crm-automation.store.ts
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { crmAutomationService } from '../services/crm-automation.service';
-import type { CreateWorkflowDto } from '../services/crm-automation.service';
+import type { CreateWorkflowDto } from '../services/crm-automation.service'; // 🌟 Lấy từ Service
 import { ElMessage } from 'element-plus';
 
 export const useCrmAutomationStore = defineStore('crmAutomation', () => {
-  const isSubmitting = ref(false); // Dành cho Workflow
-  const isSyncing = ref(false);    // Dành riêng cho hiệu ứng nút Đồng bộ Brevo
+  const isSubmitting = ref(false); 
+  const isSyncing = ref(false);    
 
-  // 🌟 [MỚI] Hàm xử lý Đồng bộ Brevo
   const syncTemplates = async () => {
     isSyncing.value = true;
     try {
@@ -23,11 +23,10 @@ export const useCrmAutomationStore = defineStore('crmAutomation', () => {
     }
   };
   
-  // HÀM TẠO KỊCH BẢN WORKFLOW (Giữ nguyên)
   const createWorkflow = async (data: CreateWorkflowDto) => {
     isSubmitting.value = true;
     try {
-      const response = await crmAutomationService.createWorkflow(data);
+      const response: any = await crmAutomationService.createWorkflow(data);
       ElMessage.success('🚀 Kích hoạt Kịch bản tự động thành công!');
       return response.data;
     } catch (error: any) {

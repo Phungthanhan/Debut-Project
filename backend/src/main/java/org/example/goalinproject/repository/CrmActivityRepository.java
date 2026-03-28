@@ -21,4 +21,5 @@ public interface CrmActivityRepository extends JpaRepository<CrmActivity, Long> 
 
     @Query("SELECT a FROM CrmActivity a WHERE a.createdBy = :userId AND a.createdAt >= :startOfDay AND a.createdAt < :endOfDay ORDER BY a.createdAt DESC")
     List<CrmActivity> findActivitiesToday(Long userId, LocalDateTime startOfDay, LocalDateTime endOfDay);
+
 }

@@ -7,6 +7,7 @@ import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.disc.enums.VerificationChannel;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.common.response.ResponseObject;
+import org.example.goalinproject.repository.VerificationCodeRepository;
 import org.example.goalinproject.system_governance.dto.request.UpdateSystemRuleRequest;
 import org.example.goalinproject.system_governance.repository.*;
 import org.example.goalinproject.system_governance.service.AuditLogService;

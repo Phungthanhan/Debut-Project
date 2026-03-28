@@ -20,6 +20,8 @@ public interface ReferralCodeRepository extends JpaRepository<ReferralCode, Long
     Optional<ReferralCode> findByCode(String code);
     boolean existsByCode(String code);
 
+
+
     // --- SUPER ADMIN ---
 
     // 1. Search (Native Query - Giữ nguyên nếu DB cột là is_active)

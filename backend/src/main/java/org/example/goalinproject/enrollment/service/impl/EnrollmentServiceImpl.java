@@ -3,6 +3,7 @@ package org.example.goalinproject.enrollment.service.impl;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.commission.service.CommissionEngineService;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.common.payment.vnpay.service.VnPayService;
@@ -53,6 +54,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private final InstructorProfileRepository instructorRepository; // Thêm repo giảng viên
     // Thêm vào đầu class EnrollmentServiceImpl
     private final CoachingSessionRepository coachingRepository; // 🔥 Thêm cái này
+
+    private final CommissionEngineService commissionEngineService;
 
     private final ClassScheduleRepository classScheduleRepository;
     private final WorkshopProposalRepository workshopProposalRepository;
@@ -276,84 +279,6 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .build();
     }
 
-    // =================================================================
-    // 3. CALLBACK VNPAY
-    // =================================================================
-//    @Override
-//    @Transactional
-//    public void handlePaymentCallback(HttpServletRequest request) {
-//        // 1. KIỂM TRA CHỮ KÝ BẢO MẬT (BẮT BUỘC PHẢI CÓ)
-//        if (!vnPayService.validateSignature(request)) {
-//            throw new AppException(ErrorCode.INVALID_REQUEST); // Sai chữ ký -> Báo lỗi ngay
-//        }
-//
-//        String vnp_ResponseCode = request.getParameter("vnp_ResponseCode");
-//        String vnp_TxnRef = request.getParameter("vnp_TxnRef");
-//
-//        // Lấy giao dịch từ DB
-//        PaymentTransaction txn = transactionRepository.findByTxnRef(vnp_TxnRef)
-//                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
-//
-//        if (txn.getStatus() == TransactionStatus.PAID || txn.getStatus() == TransactionStatus.FAILED) return;
-//
-//        StudentProfiles student = null;
-//        if (txn.getStudentId() != null) {
-//            student = studentRepository.findById(txn.getStudentId()).orElse(null);
-//        } else {
-//            student = studentRepository.findByUserId(txn.getUserId()).orElse(null);
-//        }
-//
-//        ClassEntity clazz = classRepository.findById(txn.getClassId()).orElseThrow();
-//
-//        // 2. KIỂM TRA MÃ PHẢN HỒI (00 LÀ THÀNH CÔNG)
-//        if ("00".equals(vnp_ResponseCode)) {
-//            // === SUCCESS ===
-//            txn.setStatus(TransactionStatus.PAID);
-//            txn.setPaymentTime(LocalDateTime.now());
-//            transactionRepository.save(txn);
-//
-//            if (student != null && !participationRepository.existsByStudentIdAndClassId(student.getId(), clazz.getId())) {
-//                ClassParticipation p = new ClassParticipation();
-//                p.setStudentId(student.getId());
-//                p.setClassId(clazz.getId());
-//                p.setStatus(ParticipationStatus.REGISTERED);
-//                participationRepository.save(p);
-//            }
-//            if (student != null) slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
-//
-//            // A. CONFIRM VOUCHER
-//            if (txn.getVoucherIssuanceId() != null) {
-//                VoucherIssuance issuance = issuanceRepository.findById(txn.getVoucherIssuanceId()).orElse(null);
-//                if (issuance != null && issuance.getUsedAt() == null) {
-//                    Voucher voucher = voucherRepository.findById(issuance.getVoucherId()).orElse(null);
-//                    issuance.setUsedAt(LocalDateTime.now());
-//                    issuanceRepository.save(issuance);
-//
-//                    if (voucher != null) {
-//                        voucher.setUsedCount(voucher.getUsedCount() + 1);
-//                        if (voucher.getUsageLimit() != null && voucher.getUsedCount() >= voucher.getUsageLimit()) {
-//                            voucher.setStatus(VoucherStatus.DISABLED);
-//                        }
-//                        voucherRepository.save(voucher);
-//                    }
-//                }
-//            }
-//
-//            // B. CONFIRM REFERRAL
-//            referralService.processReferralSuccess(txn.getId());
-//
-//        } else {
-//            // === FAILED ===
-//            txn.setStatus(TransactionStatus.FAILED);
-//            // Hủy Voucher
-//            if (txn.getVoucherIssuanceId() != null) {
-//                issuanceRepository.deleteById(txn.getVoucherIssuanceId());
-//                txn.setVoucherIssuanceId(null);
-//            }
-//            transactionRepository.save(txn);
-//            if (student != null) slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
-//        }
-//    }
     @Override
     @Transactional
     public void handlePaymentCallback(HttpServletRequest request) {
@@ -658,8 +583,15 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), classId);
             transactionRepository.save(txn);
         } else if (txn.getStatus() == TransactionStatus.PAID) {
-            RefundRequest req = RefundRequest.builder().paymentTransactionId(txn.getId()).amount(txn.getAmount()).reason(reason).build();
+            // 1. Lưu request xin hoàn tiền của khách (Code cũ của bạn)
+            RefundRequest req = RefundRequest.builder()
+                    .paymentTransactionId(txn.getId())
+                    .amount(txn.getAmount())
+                    .reason(reason).build();
             refundRepository.save(req);
+
+            // 2. 🔥 GỌI HÀM THU HỒI HOA HỒNG CTV (Chống gian lận)
+            commissionEngineService.revokeCommissionOnRefund(txn.getId());
         } else {
             throw new AppException(ErrorCode.CANNOT_CANCEL);
         }
