@@ -18,16 +18,12 @@ public class PermissionServiceImpl implements PermissionService {
 
     private final RoleRepository roleRepository;
 
-    // Cache permission theo tên Role để đỡ query DB nhiều lần
-    // Yêu cầu: Cần cấu hình Redis hoặc Caffeine Cache (Nếu chưa có thì tạm thời bỏ @Cacheable đi cũng được)
-    // @Cacheable(value = "role_permissions", key = "#roleName")
     public List<String> getPermissionsByRole(String roleName) {
-        // Tìm Role trong DB dựa vào tên (lưu ý: roleName lúc này là "ADMIN", không có "ROLE_")
         Role role = roleRepository.findByName(roleName).orElse(null);
 
         if (role != null && role.getPermissions() != null) {
             return role.getPermissions().stream()
-                    .map(Permission::getCode) // Lấy code: DISC_CREATE
+                    .map(Permission::getCode)
                     .collect(Collectors.toList());
         }
         return Collections.emptyList();
@@ -35,7 +31,6 @@ public class PermissionServiceImpl implements PermissionService {
     @Override
     @Cacheable(value = "user_permissions", key = "#userId")
     public List<String> getUserPermissions(Long userId) {
-        // Query DB: Từ User -> Role -> Permissions
         return roleRepository.findPermissionsStringByUserId(userId);
     }
 

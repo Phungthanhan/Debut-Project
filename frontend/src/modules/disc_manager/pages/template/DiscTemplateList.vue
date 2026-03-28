@@ -244,7 +244,7 @@ onMounted(async () => {
               <div class="flex justify-end items-center gap-2">
                 
                 <el-tooltip v-if="!isOfficeAdmin && row.status === DiscStatus.DRAFT" content="Gửi duyệt">
-                    <el-button type="success" plain size="small" @click="handleSubmitReview(row)">
+                    <el-button v-permission="'DISC_TEMPLATE_UPDATE'" type="success" plain size="small" @click="handleSubmitReview(row)">
                         <el-icon class="mr-1"><Promotion /></el-icon> Gửi
                     </el-button>
                 </el-tooltip>
@@ -265,7 +265,8 @@ onMounted(async () => {
                 <template v-else>
                     <el-tooltip content="Chỉnh sửa">
                       <el-button 
-                        v-if="authStore.hasPermission('DISC_TEMPLATE_UPDATE') && ((row.createdBy === currentUserId && row.status !== DiscStatus.PUBLISHED) || !isOfficeAdmin)"
+                        v-if="((row.createdBy === currentUserId && row.status !== DiscStatus.PUBLISHED) || !isOfficeAdmin)"
+                        v-permission="'DISC_TEMPLATE_UPDATE'"
                         type="primary" link 
                         @click="goToEdit(row.id)"
                       >
@@ -273,7 +274,7 @@ onMounted(async () => {
                       </el-button>
                     </el-tooltip>
 
-                    <el-button v-if="authStore.hasPermission('DISC_TEMPLATE_CLONE')" type="warning" link @click="handleClone(row)">
+                    <el-button v-permission="'DISC_TEMPLATE_CLONE'" type="warning" link @click="handleClone(row)">
                         <el-icon size="18"><CopyDocument /></el-icon>
                     </el-button>
 
@@ -281,8 +282,9 @@ onMounted(async () => {
                         <el-button link><el-icon size="18" class="rotate-90"><MoreFilled /></el-icon></el-button>
                         <template #dropdown>
                             <el-dropdown-menu>
-                                <el-dropdown-item :icon="View">Xem trước</el-dropdown-item>
-                                <el-dropdown-item v-if="authStore.hasPermission('DISC_TEMPLATE_DELETE')" :icon="Delete" class="!text-red-500" @click="handleDelete(row)">Xóa</el-dropdown-item>
+                                <el-dropdown-item v-permission="'DISC_TEMPLATE_VIEW'" :icon="View">Xem trước</el-dropdown-item>
+                                
+                                <el-dropdown-item v-permission="'DISC_TEMPLATE_DELETE'" :icon="Delete" class="!text-red-500" @click="handleDelete(row)">Xóa</el-dropdown-item>
                             </el-dropdown-menu>
                         </template>
                     </el-dropdown>

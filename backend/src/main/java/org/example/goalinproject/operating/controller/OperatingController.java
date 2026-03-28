@@ -18,7 +18,7 @@ import java.util.List;
 @RestController
 @RequestMapping("admin/schedules")
 @RequiredArgsConstructor
-public class OperatingController {
+public class    OperatingController {
 
     private final OperatingService operatingService;
 

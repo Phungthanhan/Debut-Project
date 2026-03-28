@@ -65,14 +65,14 @@ const questionColumns = [
   {
     key: 'questionType',
     label: 'Loại',
-    width: '120px',
+    width: '50px',
     align: 'center',
     render: (val: string) => {
       const map: any = { 'rating': 'Đánh giá', 'text': 'Văn bản', 'multiple_choice': 'Trắc nghiệm', 'checkbox': 'Hộp kiểm' };
       return h(ElTag, { type: 'info', effect: 'plain' }, () => map[val] || val);
     }
   },
-  { key: 'orderIndex', label: 'Thứ tự', width: '80px', align: 'center' },
+  { key: 'orderIndex', label: 'Thứ\u00A0tự', width: '100px', align: 'center' },
   {
     key: 'isRequired',
     label: 'Bắt buộc',
@@ -117,7 +117,6 @@ const questionColumns = [
   }
 ];
 </script>
-
 <template>
   <div class="page bg-gray-50 min-h-screen pb-10">
     <div class="container mx-auto py-6 px-4">
@@ -140,17 +139,16 @@ const questionColumns = [
             <FeedbackInfoCard v-model="formDetail" @save="() => handleSaveInfo(formDetail!)" />
 
             <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 space-y-4">
-              <h3 class="font-bold text-gray-800 text-sm uppercase tracking-wider border-b pb-2 mb-2">Cấu hình hệ thống
+              <h3 class="font-bold text-gray-800 text-sm uppercase tracking-wider border-b pb-2 mb-2">
+                Cấu hình hệ thống
               </h3>
 
-              <div
-                class="p-3 bg-gray-50 rounded-lg border border-gray-200 flex justify-between items-center opacity-75">
+              <div class="p-3 bg-gray-50 rounded-lg border border-gray-200 flex justify-between items-center opacity-75">
                 <span class="text-sm font-medium text-gray-700">1. Đánh giá chung lớp học</span>
                 <ElTag type="info" size="small">Mặc định</ElTag>
               </div>
 
-              <div
-                class="p-3 bg-indigo-50 rounded-lg border border-indigo-100 flex justify-between items-center transition-colors"
+              <div class="p-3 bg-indigo-50 rounded-lg border border-indigo-100 flex justify-between items-center transition-colors"
                 :class="instructorQuestion ? 'bg-indigo-50 border-indigo-200' : 'bg-white border-gray-200'">
                 <span class="text-sm font-medium" :class="instructorQuestion ? 'text-indigo-900' : 'text-gray-500'">
                   2. Đánh giá giảng viên
@@ -164,14 +162,14 @@ const questionColumns = [
                   </div>
                 </div>
               </div>
+            </div>
           </div>
-
           <div class="lg:col-span-8 space-y-4">
+            
             <div class="flex justify-between items-center bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
               <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
                 Danh sách câu hỏi
-                <span class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full">{{ customQuestions.length
-                }}</span>
+                <span class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full">{{ customQuestions.length }}</span>
               </h2>
               <BaseButton 
                 v-permission="'FEEDBACK_FORM_UPDATE'"
@@ -184,10 +182,11 @@ const questionColumns = [
               <DataTable v-if="customQuestions.length > 0" :data="customQuestions" :columns="questionColumns" />
               <ElEmpty v-else description="Chưa có câu hỏi tùy chỉnh nào" />
             </div>
-          </div>
-        </div>
 
-        <ElEmpty v-else-if="!loading" description="Không tìm thấy thông tin Form" />
+          </div>
+          </div>
+
+        <ElEmpty v-if="!loading && !formDetail" description="Không tìm thấy thông tin Form" />
       </div>
     </div>
 

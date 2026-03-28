@@ -14,7 +14,7 @@ const emit = defineEmits<{ (e: 'update:modelValue', val: boolean): void; (e: 'su
 
 const students = ref<UserShortInfo[]>([]);
 const instructors = ref<UserShortInfo[]>([]);
-const operators = ref<UserShortInfo[]>([]); // 🛠️ THÊM BIẾN LƯU DANH SÁCH TRỢ GIẢNG
+const operators = ref<UserShortInfo[]>([]); 
 const isEdit = ref(false);
 const loading = ref(false);
 

@@ -84,13 +84,29 @@ public class InvitationServiceImpl implements InvitationService {
     }
 
     // --- 3. XÓA LỜI MỜI ---
+    // --- 3. XÓA LỜI MỜI (ĐÃ CẬP NHẬT) ---
     @Override
+    @Transactional // 👈 Rất quan trọng: Đảm bảo nếu xóa User lỗi thì Lời mời cũng không bị xóa
     public void deleteInvitation(Long id) {
+        // 1. Tìm lời mời
         UserInvitation invitation = invitationRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy lời mời"));
-        invitationRepository.delete(invitation);
-    }
 
+        String email = invitation.getEmail();
+        invitationRepository.delete(invitation);
+        userRepository.findByEmail(email).ifPresent(user -> {
+            // Kiểm tra: Nếu là Giảng viên thì xóa cả Profile trước khi xóa User
+            instructorProfileRepository.deleteByUserId(user.getId());
+
+            // Xóa các tài khoản mạng xã hội liên quan (nếu có)
+            socialAccountRepository.deleteByUserId(user.getId());
+
+            // Cuối cùng là xóa User
+            userRepository.delete(user);
+
+            System.out.println("🔥 Đã xóa tài khoản chờ của email: " + email);
+        });
+    }
     // --- 4. VALIDATE TOKEN ---
     @Override
     public UserInvitation validateToken(String token) {

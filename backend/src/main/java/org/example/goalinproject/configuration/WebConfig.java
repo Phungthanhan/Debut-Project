@@ -29,7 +29,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         // 1. Lấy đường dẫn chuẩn
-        String resourcePath = Paths.get(uploadPath).toUri().toString();
+        String resourcePath = Paths.get(uploadPath).toAbsolutePath().toUri().toString();
 
         if (!resourcePath.endsWith("/")) {
             resourcePath += "/";

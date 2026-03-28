@@ -20,9 +20,10 @@ export interface Program {
 
 export interface Enrollment {
   id: number;
+  feedbackFormId: number;
+  classTypeId:number;
   status: "REGISTERED" | "REGISTERED_PENDING" | "COMPLETED" | "CANCELLED" | "RATED";
   enrolledAt: string;
-  
   classId: number;
   classTitle: string;
   classThumbnail: string;
@@ -30,6 +31,10 @@ export interface Enrollment {
   endDate: string;
   classPrice: number;
   rating?: number;
+  zaloGroupLink: string;
+  instructorName: string;
+  instructorEmail: string;
+  meetingUrl: string;
 }
 
 // --- B. INTERACTION (SURVEY / RATING MỚI) ---

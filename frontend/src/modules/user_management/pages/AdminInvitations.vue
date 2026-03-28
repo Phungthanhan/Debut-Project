@@ -130,15 +130,20 @@ const handleResend = async (id: number) => {
 
 const handleDelete = async (id: number) => {
     try {
-        await ElMessageBox.confirm('Bạn có chắc muốn hủy lời mời này?', 'Xác nhận', {
-            confirmButtonText: 'Hủy lời mời',
-            cancelButtonText: 'Đóng',
-            type: 'warning'
-        });
+        await ElMessageBox.confirm(
+            'Hủy lời mời sẽ xóa toàn bộ thông tin và tài khoản chờ của nhân viên này khỏi hệ thống. Bạn có chắc chắn?', 
+            'Cảnh báo quan trọng', 
+            {
+                confirmButtonText: 'Xác nhận xóa sạch',
+                cancelButtonText: 'Đóng',
+                type: 'error', // Chuyển sang màu đỏ để cảnh báo mạnh
+            }
+        );
 
         await store.deleteInvitation(id);
+        ElMessage.success("Đã hủy lời mời và xóa tài khoản thành công");
     } catch {
-        // User bấm Cancel dialog
+        // User bấm Cancel
     }
 };
 

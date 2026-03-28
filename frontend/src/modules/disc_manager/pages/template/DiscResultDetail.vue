@@ -127,7 +127,14 @@ onMounted(() => {
                 </div>
             </div>
             <div class="flex items-center gap-3" v-if="detail">
-                 <el-button v-if="!isFullReport" type="warning" :icon="Unlock" @click="handleUnlock">Mở khóa Full Report</el-button>
+                 <el-button 
+                    v-if="!isFullReport" 
+                    v-permission="'DISC_ATTEMPT_UNLOCK'"
+                    type="warning" 
+                    :icon="Unlock" 
+                    @click="handleUnlock">
+                    Mở khóa Full Report
+                 </el-button>
                  <el-tag v-else type="success" size="large"><el-icon><Unlock /></el-icon> Đã mở khóa</el-tag>
             </div>
         </div>

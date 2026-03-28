@@ -9,8 +9,6 @@ import UserLayout from "@/layouts/UserLayout.vue";
 import InternalLayout from "@/layouts/InternalLayout.vue";
 import AdminLayout from "@/layouts/AdminLayout.vue";
 import PublicLayout from "@/modules/public_pages/components/PublicLayout.vue";
-const NotFoundView = () => import("@/modules/NotFoundView.vue");
-
 import GoalinDarkHome from "@/modules/public_pages/pages/GoalinDarkHome.vue"; 
 
 // =================================================================

@@ -5,7 +5,7 @@
         <h2 class="text-2xl font-bold text-gray-800">Kho câu hỏi Holland</h2>
         <p class="text-gray-500 text-sm mt-1">Quản lý các câu hỏi trắc nghiệm cho 6 nhóm tính cách (RIASEC)</p>
       </div>
-      <el-button v-permission="'DISC_QUESTION_CREATE'" type="primary" @click="openModal()">
+      <el-button v-permission="'HOLLAND_QUESTION_MANAGE'" type="primary" @click="openModal()">
         <el-icon class="mr-2"><Plus /></el-icon> Thêm câu hỏi
       </el-button>
     </div>
@@ -46,16 +46,19 @@
               @change="toggleStatus(row)"
               active-color="#13ce66"
               inactive-color="#ff4949"
-              :disabled="!authStore.hasPermission('DISC_QUESTION_UPDATE')"
+              :disabled="!authStore.hasPermission('HOLLAND_QUESTION_MANAGE')" 
             />
-          </template>
+            </template>
         </el-table-column>
 
         <el-table-column label="Thao tác" width="100" align="right" fixed="right">
-          <template #default="{ row }">
-            <el-button v-if="authStore.hasPermission('DISC_QUESTION_UPDATE')" type="primary" link icon="Edit" @click="openModal(row)"></el-button>
-          </template>
-        </el-table-column>
+  <template #default="{ row }">
+    <el-button 
+      v-permission="'HOLLAND_QUESTION_MANAGE'" 
+      type="primary" link icon="Edit" @click="openModal(row)">
+    </el-button>
+  </template>
+</el-table-column>
       </el-table>
       
       <div class="mt-4 text-right text-gray-500 text-sm">
@@ -98,10 +101,10 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="dialogVisible = false">Hủy</el-button>
-          <el-button v-if="isEditMode" v-permission="'DISC_QUESTION_UPDATE'" type="primary" :loading="submitting" @click="submitForm">
+          <el-button v-if="isEditMode" v-permission="'HOLLAND_QUESTION_MANAGE'" type="primary" :loading="submitting" @click="submitForm">
             Lưu thay đổi
           </el-button>
-          <el-button v-else v-permission="'DISC_QUESTION_CREATE'" type="primary" :loading="submitting" @click="submitForm">
+          <el-button v-else v-permission="'HOLLAND_QUESTION_MANAGE'" type="primary" :loading="submitting" @click="submitForm">
             Tạo mới
           </el-button>
         </div>
@@ -114,7 +117,7 @@
 import { ref, computed, onMounted, reactive } from 'vue';
 import { ElMessage, type FormInstance } from 'element-plus';
 import { Plus, Edit } from '@element-plus/icons-vue';
-import DiscService, { type HollandQuestion } from '../../services/disc.service'; // Import Service bạn vừa sửa
+import DiscService, { type HollandQuestion } from '../../services/disc.service'; 
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
 
 const authStore = useAuthStore();
@@ -132,7 +135,7 @@ const questions = ref<HollandQuestion[]>([]);
 const loading = ref(false);
 const submitting = ref(false);
 const dialogVisible = ref(false);
-const filterCategory = ref(''); // Filter local
+const filterCategory = ref(''); 
 const formRef = ref<FormInstance>();
 
 // Form Model
