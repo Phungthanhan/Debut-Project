@@ -132,4 +132,39 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
             log.error("Failed to save web notification", e);
         }
     }
+
+    // Hàm mới DÀNH RIÊNG cho module CRM gửi mail tự động
+    @Override
+    public void sendCrmEmailNotification(Long userId, Long brevoTemplateId, Map<String, Object> dynamicVariables) {
+        User user = userRepository.findById(userId).orElse(null);
+        if (user == null) return;
+
+        try {
+            Map<String, Object> payload = new HashMap<>();
+
+            // Đưa các biến động (Tên, Lớp học,...) vào params để Worker gửi sang Brevo
+            payload.put("params", dynamicVariables != null ? dynamicVariables : new HashMap<>());
+
+            payload.put("type", "CRM_AUTOMATION");
+
+            // TRUYỀN THẲNG ID TỪ DATABASE VÀO ĐÂY, KHÔNG DÙNG ENUM NỮA
+            payload.put("templateId", brevoTemplateId);
+
+            NotificationQueue queueItem = NotificationQueue.builder()
+                    .userId(user.getId())
+                    .channel("EMAIL")
+                    .status("PENDING")
+                    .payload(objectMapper.writeValueAsString(payload))
+                    .retryCount(0)
+                    .createdAt(LocalDateTime.now())
+                    .updatedAt(LocalDateTime.now())
+                    .build();
+
+            queueRepository.save(queueItem);
+            log.info("Đã đẩy CRM Email vào Queue cho User {} với Brevo Template ID {}", user.getId(), brevoTemplateId);
+
+        } catch (Exception e) {
+            log.error("Lỗi đẩy CRM email vào queue", e);
+        }
+    }
 }

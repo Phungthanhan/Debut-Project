@@ -1,6 +1,8 @@
 package org.example.goalinproject.referral.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.commission.service.CommissionEngineService;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.entity.*;
@@ -17,6 +19,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReferralServiceImpl implements ReferralService {
@@ -30,6 +33,7 @@ public class ReferralServiceImpl implements ReferralService {
     private final ReferralCampaignRepository campaignRepo;
     private final InstructorProfileRepository instructorProfileRepo;
     private final SystemRuleRepository systemRuleRepo;
+    private final CommissionEngineService commissionEngineService;
 
     // Config Keys
     private static final String KEY_ENABLE_STUDENT = "REFERRAL_ENABLE_STUDENT";
@@ -171,25 +175,32 @@ public class ReferralServiceImpl implements ReferralService {
         ReferralCode referral = referralCodeRepo.findById(txn.getReferralCodeId()).orElse(null);
         if (referral == null) return;
 
-        // 1. Tạo Event
+        // 1. Tạo Event gốc
         ReferralEvent event = ReferralEvent.builder()
                 .referralCodeId(referral.getId())
                 .referrerId(referral.getOwnerId())
-                .refereeId(txn.getUserId()) // UserId của người mua
+                .refereeId(txn.getUserId())
                 .paymentTransactionId(txn.getId())
                 .eventType("PURCHASE")
                 .createdAt(LocalDateTime.now())
                 .build();
         eventRepo.save(event);
 
-        // 2. Update Usage
+        // 2. Tăng biến đếm
         referral.setUsageCount(referral.getUsageCount() == null ? 1 : referral.getUsageCount() + 1);
         referralCodeRepo.save(referral);
 
-        // 3. Phân loại thưởng
+        // 3. 🚀 PHÂN LOẠI TRẢ THƯỞNG (ĐIỂM NỐI VỚI AFFILIATE CRM MỚI)
         if ("INSTRUCTOR".equals(referral.getOwnerRole())) {
             processInstructorReward(referral.getOwnerId(), event);
-        } else {
+        }
+        else if ("AFFILIATE".equals(referral.getOwnerRole())) {
+            // 🔥 Đẩy sang Module Hoa hồng đa tầng để tính tiền
+            commissionEngineService.calculateAndDistributeCommission(txn.getId(), referral.getOwnerId(), txn.getAmount());
+            log.info("Chuyển giao dịch {} sang Hệ thống Hoa hồng Đa tầng cho CTV {}", txn.getId(), referral.getOwnerId());
+        }
+        else {
+            // Mặc định là STUDENT (Thưởng 50k)
             createReward(event);
         }
     }
@@ -328,7 +339,8 @@ public class ReferralServiceImpl implements ReferralService {
                 .orElse(defaultVal);
     }
 
-    private ReferralCode generateAndSaveCode(User user, String role) {
+    @Override
+    public ReferralCode generateAndSaveCode(User user, String role) {
         String baseName = user.getFullName() != null
                 ? user.getFullName().replaceAll("\\s+", "").toUpperCase()
                 : role;

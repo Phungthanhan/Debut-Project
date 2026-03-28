@@ -59,6 +59,16 @@ class AuthService {
   loginSocial(payload: SocialLoginPayload) {
     return request.post<any, ApiResponse<any>>('/auth/social-login', payload);
   }
+
+  // Lấy thông tin người giới thiệu từ Mã (Để hiển thị tên cho oai)
+  resolveReferralCode(refCode: string) {
+    return request.get(`/tracking/resolve`, { params: { ref: refCode } });
+  }
+
+  // Đăng ký Cộng tác viên
+  registerAffiliate(payload: any) {
+    return request.post('/auth/register/affiliate', payload);
+  }
 }
 
 export default new AuthService();

@@ -254,6 +254,39 @@ export const useAuthStore = defineStore("auth", {
         appStore.stopLoading();
       }
     },
+    // =================================================================
+    // 5. ĐĂNG KÝ CỘNG TÁC VIÊN (AFFILIATE)
+    // =================================================================
+    async resolveReferralCode(refCode: string) {
+      try {
+        const res = await request.get<any, ApiResponse<any>>("/tracking/resolve", { 
+          params: { ref: refCode } 
+        });
+        if (res.code === 1000) {
+          return res.result;
+        }
+        return null;
+      } catch (error) {
+        console.error("Lỗi khi kiểm tra mã giới thiệu:", error);
+        return null;
+      }
+    },
+
+    async registerAffiliate(payload: any) {
+      const appStore = useAppStore();
+      try {
+        const res = await request.post<any, ApiResponse<any>>("/auth/register/affiliate", payload);
+        if (res.code === 1000) {
+          appStore.notifySuccess("🎉 Đăng ký thành công! Chào mừng bạn gia nhập mạng lưới đối tác.");
+          return true;
+        }
+        return false;
+      } catch (error: any) {
+        const msg = error.response?.data?.message || "Có lỗi xảy ra khi đăng ký!";
+        appStore.notifyError(msg);
+        throw error;
+      }
+    }
   },
 });
 

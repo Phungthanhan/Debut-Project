@@ -1,0 +1,99 @@
+package org.example.goalinproject.lms.controller;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.constant.LmsPermissions;
+import org.example.goalinproject.common.response.ApiResponse;
+import org.example.goalinproject.lms.dto.request.CreateCourseRequest;
+import org.example.goalinproject.lms.dto.request.CreateLessonRequest;
+import org.example.goalinproject.lms.dto.request.SaveQuizRequest;
+import org.example.goalinproject.lms.dto.response.*;
+import org.example.goalinproject.lms.service.AffiliateLmsService;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/admin/lms/courses")
+@RequiredArgsConstructor
+public class AffiliateLmsAdminController {
+
+    private final AffiliateLmsService lmsService;
+
+    // API 3.1: Danh sách Khóa học
+    @GetMapping
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_VIEW + "')")
+    public ApiResponse<List<CourseResponse>> getAllCourses() {
+        return ApiResponse.<List<CourseResponse>>builder()
+                .code(1000)
+                .message("Success")
+                .result(lmsService.getAllCourses())
+                .build();
+    }
+
+    // API 3.2: Tạo Khóa học
+    @PostMapping
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<CreateCourseResponse> createCourse(@Valid @RequestBody CreateCourseRequest request) {
+        return ApiResponse.<CreateCourseResponse>builder()
+                .code(1000)
+                .message("Success")
+                .result(lmsService.createCourse(request))
+                .build();
+    }
+
+    // =========================================================
+    // API 3.3: Danh sách Bài giảng
+    // =========================================================
+    @GetMapping("/{id}/lessons")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_VIEW + "')")
+    public ApiResponse<java.util.List<LessonResponse>> getLessonsByCourse(@PathVariable("id") Long courseId) {
+        return ApiResponse.<java.util.List<LessonResponse>>builder()
+                .code(1000)
+                .message("Success")
+                .result(lmsService.getLessonsByCourse(courseId))
+                .build();
+    }
+
+    // =========================================================
+    // API 3.4: Thêm Bài giảng
+    // LƯU Ý: Đường dẫn ở đây là /lessons (như bạn yêu cầu)
+    // =========================================================
+    @PostMapping("/lessons")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<CreateLessonResponse> createLesson(@Valid @RequestBody CreateLessonRequest request) {
+        return ApiResponse.<CreateLessonResponse>builder()
+                .code(1000)
+                .message("Success")
+                .result(lmsService.createLesson(request))
+                .build();
+    }
+
+    // =========================================================
+    // API 3.5: Lấy cấu trúc Quiz của Khóa học (Admin)
+    // =========================================================
+    @GetMapping("/{id}/quiz")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_VIEW + "')")
+    public ApiResponse<QuizDetailResponse> getQuizByCourse(@PathVariable("id") Long courseId) {
+        return ApiResponse.<QuizDetailResponse>builder()
+                .code(1000)
+                .message("Success")
+                .result(lmsService.getQuizByCourse(courseId))
+                .build();
+    }
+
+    @PostMapping("/{id}/quiz")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> saveQuiz(
+            @PathVariable("id") Long courseId,
+            @RequestBody SaveQuizRequest request) {
+
+        lmsService.saveQuiz(courseId, request);
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Lưu cấu hình bài thi thành công")
+                .build();
+    }
+}

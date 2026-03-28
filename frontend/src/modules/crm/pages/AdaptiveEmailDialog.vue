@@ -2,7 +2,7 @@
 import { ref, watch, computed } from "vue";
 import { Promotion, MagicStick } from "@element-plus/icons-vue";
 import { useCrmStore } from "@/modules/crm/stores/crm-adaptive.store";
-import type { SendEmailPayload } from "@/modules/crm/models/crm-adaptive.model";
+import type { SendEmailPayload } from "@/modules/crm/services/crm-adaptive.service";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 
 const props = defineProps<{ modelValue: boolean; leadId: number }>();
@@ -14,7 +14,10 @@ const authStore = useAuthStore();
 const selectedTemplate = ref<number | null>(null);
 const loadingPreview = ref(false);
 const sending = ref(false);
-const previewData = ref({ subject: "", content: "", appliedTone: "" });
+
+// Đổi tên content thành aiMessage cho dễ hiểu luồng dữ liệu mới
+const previewData = ref({ subject: "", aiMessage: "", appliedTone: "" });
+
 const templates = computed(() => crmStore.templates);
 
 watch(
@@ -22,7 +25,7 @@ watch(
   async (isOpen) => {
     if (isOpen) {
       selectedTemplate.value = null;
-      previewData.value = { subject: "", content: "", appliedTone: "" };     
+      previewData.value = { subject: "", aiMessage: "", appliedTone: "" };     
       const currentDiscType = crmStore.discData?.discType; 
       await crmStore.fetchTemplates(currentDiscType); 
     }
@@ -33,13 +36,11 @@ const handlePreview = async () => {
   if (!selectedTemplate.value) return;
   loadingPreview.value = true;
   try {
-    const result = await crmStore.previewEmail(
-      props.leadId,
-      selectedTemplate.value,
-    );
+    const result = await crmStore.previewEmail(props.leadId, selectedTemplate.value);
     if (result) {
       previewData.value.subject = result.previewSubject;
-      previewData.value.content = result.previewContent;
+      // Kết quả trả về từ Backend giờ là một đoạn thông điệp ngắn 3 câu
+      previewData.value.aiMessage = result.previewContent; 
       previewData.value.appliedTone = result.appliedDiscType;
     }
   } finally {
@@ -54,7 +55,7 @@ const handleSend = async () => {
     const payload: SendEmailPayload = {
       templateId: selectedTemplate.value,
       customSubject: previewData.value.subject,
-      customContent: previewData.value.content,
+      customContent: previewData.value.aiMessage, // Gửi đoạn AI message này qua biến customContent
     };
     const isSuccess = await crmStore.sendEmail(props.leadId, payload);
     if (isSuccess) {
@@ -76,24 +77,13 @@ const handleSend = async () => {
     destroy-on-close
   >
     <div class="mb-4">
-      <label class="font-bold text-sm mb-2 block"
-        >Chọn Mẫu Email (Template)</label
-      >
+      <label class="font-bold text-sm mb-2 block">Chọn Mẫu Email từ Brevo</label>
       <div class="flex gap-2">
-        <el-select
-          v-model="selectedTemplate"
-          placeholder="-- Chọn mẫu --"
-          class="flex-1"
-        >
-          <el-option
-            v-for="t in templates"
-            :key="t.id"
-            :label="t.name"
-            :value="t.id"
-          />
+        <el-select v-model="selectedTemplate" placeholder="-- Chọn mẫu --" class="flex-1">
+          <el-option v-for="t in templates" :key="t.id" :label="t.name" :value="t.id" />
         </el-select>
+        
         <el-button
-          v-if="authStore.hasPermission('CRM_LEAD_UPDATE')"
           type="primary"
           plain
           :icon="MagicStick"
@@ -101,47 +91,45 @@ const handleSend = async () => {
           :disabled="!selectedTemplate"
           :loading="loadingPreview"
         >
-          AI Soạn thảo
+          Sinh thông điệp AI
         </el-button>
       </div>
     </div>
 
-    <div
-      v-if="previewData.content"
-      class="bg-slate-50 border p-4 rounded-lg animate-fade-in"
-    >
-      <div class="flex justify-between items-center mb-3 border-b pb-2">
-        <span class="text-xs font-bold text-slate-500 uppercase"
-          >Bản xem trước (Preview)</span
-        >
-        <el-tag size="small" type="success"
-          >Áp dụng Tone Nhóm {{ previewData.appliedTone }}</el-tag
-        >
+    <div v-if="previewData.aiMessage" class="bg-indigo-50/50 border border-indigo-100 p-5 rounded-xl animate-fade-in">
+      <div class="flex justify-between items-center mb-3">
+        <span class="text-sm font-bold text-indigo-900 flex items-center gap-2">
+          ✨ Đoạn thông điệp AI tạo ra
+        </span>
+        <el-tag size="small" type="success" effect="dark" class="!rounded-md">
+          Tone: Nhóm {{ previewData.appliedTone }}
+        </el-tag>
       </div>
+      
+      <p class="text-[13px] text-indigo-600/80 mb-3 leading-relaxed">
+        Đoạn văn dưới đây sẽ được <strong>tự động chèn vào giữa</strong> bức thư được thiết kế sẵn trên Brevo. Bạn có thể chỉnh sửa lại câu từ trước khi gửi.
+      </p>
+
       <el-input
-        v-model="previewData.subject"
-        placeholder="Tiêu đề"
-        class="mb-3 font-bold"
-      />
-      <el-input
-        v-model="previewData.content"
+        v-model="previewData.aiMessage"
         type="textarea"
-        :rows="8"
-        placeholder="Nội dung thư..."
+        :rows="5"
+        placeholder="Nội dung thư AI sinh ra..."
+        class="custom-textarea"
       />
     </div>
 
     <template #footer>
       <el-button @click="$emit('update:modelValue', false)">Hủy</el-button>
+      
       <el-button
-        v-if="authStore.hasPermission('CRM_LEAD_UPDATE')"
         type="primary"
         :icon="Promotion"
-        :disabled="!previewData.content"
+        :disabled="!previewData.aiMessage"
         :loading="sending"
         @click="handleSend"
       >
-        Gửi Email
+        Bắn Email qua Brevo
       </el-button>
     </template>
   </el-dialog>
@@ -152,13 +140,19 @@ const handleSend = async () => {
   animation: fadeIn 0.3s ease-in-out;
 }
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+:deep(.custom-textarea .el-textarea__inner) {
+  border-radius: 8px;
+  border-color: #c7d2fe;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #1e293b;
+  box-shadow: inset 0 2px 4px 0 rgb(0 0 0 / 0.02);
+}
+:deep(.custom-textarea .el-textarea__inner:focus) {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 1px #6366f1;
 }
 </style>

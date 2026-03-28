@@ -1,0 +1,23 @@
+package org.example.goalinproject.repository;
+
+import org.example.goalinproject.entity.AffiliateProfile;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public interface AffiliateProfileRepository extends JpaRepository<AffiliateProfile, Long> {
+    // 🔥 Tìm TẤT CẢ tuyến dưới dựa vào chuỗi phả hệ (Bắt đầu bằng Lineage Path của tuyến trên)
+    List<AffiliateProfile> findByLineagePathStartingWith(String prefix);
+
+    // 🔥 Lấy danh sách cho Admin có lọc theo kycStatus (Nếu truyền null thì lấy hết)
+    @Query("SELECT a FROM AffiliateProfile a WHERE (:status IS NULL OR a.kycStatus = :status)")
+    Page<AffiliateProfile> findAllWithFilter(@Param("status") String status, Pageable pageable);
+
+    AffiliateProfile findByUserId(Long userId);
+}

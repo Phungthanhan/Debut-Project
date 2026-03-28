@@ -1,10 +1,12 @@
 // frontend/src/modules/crm/router.ts
 import type { RouteRecordRaw } from 'vue-router';
 
-// 1. Tuyến đường cho Admin (Gắn vào MainLayout)
+// =====================================================================
+// 1. NHÓM ROUTE DÀNH CHO ADMIN / QUẢN LÝ (Gắn vào Admin Layout)
+// =====================================================================
 export const crmAdminRoutes: RouteRecordRaw[] = [
   {
-    path: '/crm/settings', // Khi gắn vào MainLayout ("/"), URL sẽ là /crm/settings
+    path: 'crm/settings',
     name: 'CrmScoringSettings',
     component: () => import('@/modules/crm/pages/ScoringRuleSettings.vue'),
     meta: {
@@ -13,22 +15,25 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-      path: '/crm/automation/templates',
-      name: 'CrmTemplateStudio',
-      component: () => import('@/modules/crm/pages/TemplateStudio.vue'),
-      meta: {
-        title: 'Thiết Kế Mẫu',
-        requiresAuth: true
-      }
-    },
-    {
-      path: '/crm/automation/workflows',
-      name: 'CrmWorkflowBuilder',
-      component: () => import('@/modules/crm/pages/WorkflowBuilder.vue'),
-      meta: { title: 'Kịch Bản Tự Động', requiresAuth: true }
-    },
-    {
-    path: 'crm/leads', 
+    path: 'crm/automation/templates',
+    name: 'CrmTemplateStudio',
+    component: () => import('@/modules/crm/pages/TemplateStudio.vue'),
+    meta: {
+      title: 'Thiết Kế Mẫu',
+      requiresAuth: true
+    }
+  },
+  {
+    path: 'crm/automation/workflows',
+    name: 'CrmWorkflowBuilder',
+    component: () => import('@/modules/crm/pages/WorkflowBuilder.vue'),
+    meta: { 
+      title: 'Kịch Bản Tự Động', 
+      requiresAuth: true 
+    }
+  },
+  {
+    path: 'crm/leads', //ko co du lieu
     name: 'CrmLeadTable',
     component: () => import('@/modules/crm/pages/LeadManagementTable.vue'),
     meta: {
@@ -37,7 +42,7 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-  path: 'crm/reports', 
+    path: 'crm/reports', 
     name: 'ReportDashboard',
     component: () => import('@/modules/crm/pages/ReportDashboard.vue'),
     meta: {
@@ -45,9 +50,8 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
       requiresAuth: true
     }
   },
-  // 🌟 THÊM ROUTE MỚI VÀO ĐÂY
   {
-    path: '/crm/sales-management',
+    path: 'crm/sales-management',
     name: 'CrmSaleManagement',
     component: () => import('@/modules/crm/pages/SaleManagement.vue'),
     meta: {
@@ -57,28 +61,49 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
   }
 ];
 
-// 2. Tuyến đường cho Sale/Staff (Gắn vào InternalLayout - /portal)
+// =====================================================================
+// 2. NHÓM ROUTE DÀNH CHO SALE / STAFF THA0 TÁC (Gắn vào /portal)
+// =====================================================================
 export const crmPortalRoutes: RouteRecordRaw[] = [
   {
-    path: '/kanban', // Khi gắn vào InternalLayout ("/portal"), URL sẽ là /portal/kanban
-    name: 'CrmKanbanBoard',
-    component: () => import('@/modules/crm/pages/KanbanBoard.vue'),
+    path: 'kanban', // trang nay khong co phan hoi gi
+    name: 'SmartKanbanBoard',
+    component: () => import('@/modules/crm/pages/SmartKanbanPage.vue'),
     meta: { 
-      title: 'Quản lý Tiến độ (Kanban)',
+      title: 'Smart Kanban 🎯', 
       requiresAuth: true,
-      // Theo BRD: Chỉ Sale (OFFICE_STAFF) và Quản lý mới được thấy bảng Kanban
-      roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF'] 
+      requiresStaff: true, // Chỉ nhân viên mới được vào
+      permissions: ['CRM_LEAD_UPDATE'] // Yêu cầu quyền thao tác
     }
   },
   {
-    path: '/team-daily-report',
+    path: 'leads/:id', // Đường dẫn thực tế: /portal/leads/123
+    name: 'LeadDetailWorkspace',
+    component: () => import('@/modules/crm/pages/LeadDetailWorkspacePage.vue'),
+    meta: { 
+      title: 'Chi tiết & Chăm sóc Khách hàng', 
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  },
+  {
+    path: 'performance', // Đường dẫn thực tế: /portal/performance
+    name: 'MyPerformanceDashboard',
+    component: () => import('@/modules/crm/pages/MyPerformancePage.vue'),
+    meta: { 
+      title: 'Báo cáo Cá nhân', 
+      requiresAuth: true,
+      requiresStaff: true 
+    }
+  },
+  {
+    path: 'team-daily-report', // Đường dẫn thực tế: /portal/team-daily-report
     name: 'TeamDailyDashboard',
     component: () => import('@/modules/crm/pages/TeamDailyDashboard.vue'),
     meta: { 
       title: 'Báo cáo Ngày của Đội',
       requiresAuth: true,
-      roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF'] // Chỉ sếp mới được xem
+      requiresStaff: true,
     }
-  },
-  
+  }
 ];

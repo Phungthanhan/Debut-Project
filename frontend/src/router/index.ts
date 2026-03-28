@@ -1,11 +1,20 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
+
+// =================================================================
+// 1. IMPORT LAYOUTS & VIEWS CHUNG
+// =================================================================
 import MainLayout from "@/layouts/MainLayout.vue";
 import UserLayout from "@/layouts/UserLayout.vue";
 import InternalLayout from "@/layouts/InternalLayout.vue";
 import AdminLayout from "@/layouts/AdminLayout.vue";
 import PublicLayout from "@/modules/public_pages/components/PublicLayout.vue";
 import GoalinDarkHome from "@/modules/public_pages/pages/GoalinDarkHome.vue"; 
+
+// =================================================================
+// 2. IMPORT CÁC MẢNG ROUTE TỪ CÁC MODULE
+// =================================================================
+import { affiliateRoutes } from "@/modules/affiliate/router";
 import authRoutes from "@/modules/auth/router";
 import userRoutes from "@/modules/user/router";
 import lecturerRoutes from "@/modules/lecturer_profiles/router";
@@ -17,6 +26,10 @@ import discManagerRoutes from "@/modules/disc_manager/router";
 import discTestRoutes from "@/modules/disc_test/router"; 
 import operatingRoutes from "@/modules/operator/router";
 import classPrepRoutes from "@/modules/class_preparation/router";
+import {lmsAdminRoutes} from "@/modules/lms_admin/router";
+// Trong file router tổng của bạn
+import { crmAdminRoutes, crmPortalRoutes } from "@/modules/customer_relationship_management/router";
+
 import { coachingAdminRoutes, coachingStudentRoutes } from "@/modules/coaching_group/router";
 import { enrollmentRoutes } from "@/modules/enrollment/router";
 import adminPromotionRoutes from "@/modules/promotion/router";
@@ -24,17 +37,18 @@ import teachingRoutes from "@/modules/teaching_management/router";
 import interactionRoutes from "@/modules/interaction_feedback/router";
 import workshopRoutes from "@/modules/workshop_management/router";
 import classServiceRoutes from "@/modules/class_service_management/router";
-import adminFinanceRoutes, {
-  studentFinanceRoutes,
-} from "@/modules/finance/router";
-import { crmAdminRoutes, crmPortalRoutes } from "@/modules/crm/router";
-import {
-  userReferralRoutes,
-  internalReferralRoutes,
-} from "@/modules/referral/router";
+import adminFinanceRoutes, { studentFinanceRoutes } from "@/modules/finance/router";
 
-const NotFoundView = () => import("@/modules/NotFoundView.vue");
+// Import các Module CRM & Referral
+// import { crmAdminRoutes, crmPortalRoutes } from "@/modules/crm/router";
+import { userReferralRoutes, internalReferralRoutes } from "@/modules/referral/router";
 
+// 🔥 IMPORT MẢNG ADMIN DASHBOARD MỚI
+import { adminDashboardRoutes } from "@/modules/admin_dashboard/router"; 
+
+// =================================================================
+// 3. ĐỊNH NGHĨA CÁC KHU VỰC ROUTE RIÊNG BIỆT
+// =================================================================
 const instructorRoutes: RouteRecordRaw = {
   path: "/instructor",
   component: () => import("@/layouts/InstructorLayout.vue"),
@@ -49,33 +63,32 @@ const instructorRoutes: RouteRecordRaw = {
     {
       path: "schedule",
       name: "InstructorSchedule",
-      component: () =>
-        import("@/modules/class_preparation/pages/TeachingSchedulePage.vue"),
+      component: () => import("@/modules/class_preparation/pages/TeachingSchedulePage.vue"),
       meta: { title: "Lịch giảng dạy" },
     },
     {
       path: "classes",
-      component: () =>
-        import("@/modules/class_service_management/pages/ClassList.vue"),
+      component: () => import("@/modules/class_service_management/pages/ClassList.vue"),
       meta: { title: "Lớp học phụ trách" },
     },
     {
       path: "coaching",
-      component: () =>
-        import("@/modules/class_service_management/pages/coaching_1_1/CoachingList.vue"),
+      component: () => import("@/modules/class_service_management/pages/coaching_1_1/CoachingList.vue"),
       meta: { title: "Phiên Coaching 1:1" },
     },
     {
       path: "feedbacks",
-      component: () =>
-        import("@/modules/class_service_management/pages/feedback/check_feedback/ClassFeedbackList.vue"),
+      component: () => import("@/modules/class_service_management/pages/feedback/check_feedback/ClassFeedbackList.vue"),
       meta: { title: "Đánh giá từ học viên" },
     },
   ],
 };
 
+// =================================================================
+// 4. RÁP TẤT CẢ VÀO MẢNG ROUTES CHÍNH
+// =================================================================
 const routes: RouteRecordRaw[] = [
-  // 1. Nhóm Public & Trang chủ
+  // Nhóm Public & Trang chủ
   {
     path: "/",
     component: PublicLayout,
@@ -100,7 +113,7 @@ const routes: RouteRecordRaw[] = [
     meta: { title: "Kích hoạt tài khoản", requiresAuth: false },
   },
 
-  // 🌟 VÙNG CỦA QUẢN TRỊ VIÊN / NHÂN VIÊN (Vận hành)
+  // 🌟 VÙNG CỦA QUẢN TRỊ VIÊN / KẾ TOÁN / TRƯỞNG PHÒNG (Main Admin Layout)
   {
     path: "/admin",
     component: MainLayout,
@@ -119,7 +132,6 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Thông báo của tôi' }
       },
       ...classServiceRoutes,
-      // Đã gắn Route Quản trị Coaching vào đây
       ...coachingAdminRoutes,
       ...userRoutes,
       ...discManagerRoutes,
@@ -132,7 +144,11 @@ const routes: RouteRecordRaw[] = [
       ...workshopRoutes,
       ...interactionRoutes,
       ...adminFinanceRoutes,
+      
+      // Nhúng các module mới
       ...crmAdminRoutes,
+      ...adminDashboardRoutes, 
+      ...lmsAdminRoutes,
     ],
   },
 
@@ -149,14 +165,12 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   
-  // Các route Super Admin đặc biệt không cần layout hoặc path tuyệt đối
   ...superAdminRoutes.filter(route => route.path.startsWith('/')),
 
-  // 🌟 INTERNAL PORTAL (CRM & Referral)
+  // 🌟 INTERNAL PORTAL (Dành cho Sale & Affiliate thao tác chốt khách)
   {
     path: "/portal",
     component: InternalLayout,
-    // 🔥 FIX: Thay roles cứng bằng cờ requiresStaff
     meta: { requiresAuth: true, requiresStaff: true },
     children: [
       {
@@ -166,20 +180,23 @@ const routes: RouteRecordRaw[] = [
       },
       ...internalReferralRoutes,
       ...crmPortalRoutes,
+      ...affiliateRoutes,
     ],
   },
 
-  // 🌟 VÙNG CỦA HỌC VIÊN
+  // 🌟 VÙNG CỦA HỌC VIÊN (Student Portal)
   {
     path: "/enrollment",
     component: UserLayout,
     meta: { requiresAuth: true, roles: ["STUDENT"] },
     children: [
       ...enrollmentRoutes,
-      ...coachingStudentRoutes
+      ...coachingStudentRoutes,
+      ...studentFinanceRoutes
     ],
   },
 
+  // Fallback 404
   {
     path: "/:pathMatch(.*)*",
     name: "not-found-fallback", 
@@ -188,6 +205,9 @@ const routes: RouteRecordRaw[] = [
   },
 ];
 
+// =================================================================
+// 5. KHỞI TẠO ROUTER
+// =================================================================
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
@@ -195,7 +215,7 @@ const router = createRouter({
 });
 
 // =================================================================
-// 🌟 CONSOLIDATED NAVIGATION GUARD (ĐÃ NÂNG CẤP CHUẨN RBAC)
+// 6. NAVIGATION GUARD (RBAC CONTROL)
 // =================================================================
 router.beforeEach(async (to, from, next) => {
   document.title = (to.meta.title as string) ? `${to.meta.title} - GoalIn` : "GoalIn Education";
@@ -221,14 +241,14 @@ router.beforeEach(async (to, from, next) => {
     return next({ name: "login" });
   }
 
-  // 3. Đã login mà vào trang Auth/Home -> Điều hướng mặc định theo nhóm người dùng
+  // 3. Đã login mà vào trang Auth/Home -> Điều hướng mặc định
   if (isAuthenticated && (to.path === "/" || to.path.startsWith("/auth"))) {
     if (userRoles.includes("SUPER_ADMIN")) return next("/super-admin/dashboard");
     if (userRoles.includes("INSTRUCTOR")) return next("/instructor/dashboard");
     // Nếu chỉ có đúng 1 role là STUDENT thì đẩy về trang học viên
     if (userRoles.includes("STUDENT") && userRoles.length === 1) return next("/enrollment/my-learning");
-    // Còn lại (các loại nhân viên) đẩy về dashboard nội bộ
-    return next({ name: "dashboard" }); 
+    // Còn lại (nhân viên, CTV) đẩy về dashboard nội bộ
+    return next({ name: "PortalDashboard" }); // Trỏ về dashboard của portal
   }
 
   // 4. Bypass cho Super Admin (God Mode)
@@ -236,16 +256,15 @@ router.beforeEach(async (to, from, next) => {
     return next();
   }
 
-  // 5. 🔥 KIỂM TRA KHU VỰC NỘI BỘ (STAFF AREA - /admin, /portal)
+  // 5. KIỂM TRA KHU VỰC NỘI BỘ (STAFF AREA - /admin, /portal)
   if (to.meta.requiresStaff) {
-    // Chỉ cần KHÔNG PHẢI là học viên thuần túy (chỉ có mỗi role STUDENT) thì được load giao diện Admin.
     if (userRoles.includes("STUDENT") && userRoles.length === 1) {
       alert("Học viên không có quyền truy cập khu vực quản trị!");
       return next(isAuthenticated ? { name: "dashboard" } : { name: "login" });
     }
   }
 
-  // 6. Kiểm tra Role cứng (Dành cho các khu vực đặc thù như Instructor, Student)
+  // 6. Kiểm tra Role cứng (VD: Học viên, Giảng viên)
   if (to.meta.roles) {
     const requiredRoles = to.meta.roles as string[];
     const hasRole = requiredRoles.some(role => userRoles.includes(role));
@@ -255,7 +274,7 @@ router.beforeEach(async (to, from, next) => {
     }
   }
 
-  // 7. 🔥 KIỂM TRA QUYỀN HẠN CHI TIẾT (PERMISSIONS) - Cốt lõi của RBAC
+  // 7. KIỂM TRA QUYỀN HẠN CHI TIẾT (PERMISSIONS)
   if (to.meta.permissions) {
     const requiredPermissions = to.meta.permissions as string[];
     // User phải có ÍT NHẤT 1 quyền trong mảng yêu cầu của Route
@@ -264,11 +283,10 @@ router.beforeEach(async (to, from, next) => {
     if (!hasPerm) {
       alert("Hành động bị từ chối: Bạn không được cấp quyền hạn (Permissions) cho chức năng này.");
       
-      // 🔥 FIX LỖI TYPESCRIPT OVERLOAD Ở ĐÂY
       if (from.path !== '/') {
         return next(false); // Trả về trang trước đó
       } else {
-        return next({ name: "dashboard" }); // Nếu không có trang trước thì về dashboard
+        return next({ name: "dashboard" }); // Về dashboard nếu không có trang trước
       }
     }
   }

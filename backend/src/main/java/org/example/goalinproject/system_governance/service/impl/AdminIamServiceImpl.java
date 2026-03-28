@@ -39,6 +39,9 @@ public class AdminIamServiceImpl implements AdminIamService {
     public ResponseObject<?> getAllRoles() {
         List<Role> roles = roleRepository.findAll();
         List<RoleResponse> response = roles.stream()
+                .filter(role -> !("SUPER_ADMIN").equals(role.getName()))
+                .filter(role -> !("STUDENT").equals(role.getName()))
+                .filter(role -> !("INSTRUCTOR").equals(role.getName()))
                 .map(role -> RoleResponse.builder()
                         .id(role.getId())
                         .name(role.getName())
@@ -118,7 +121,6 @@ public class AdminIamServiceImpl implements AdminIamService {
                 .lastLogin(u.getLastLoginAt())
                 .roles(u.getRoles().stream().map(Role::getName).collect(Collectors.toList()))
                 .build()).collect(Collectors.toList());
-
         return new ResponseObject<>(new PageImpl<>(dtos, pageable, admins.getTotalElements()), HttpStatus.OK, "Success");
     }
 

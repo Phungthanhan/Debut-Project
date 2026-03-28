@@ -26,4 +26,7 @@ public interface NotificationFacadeService {
     // --- Hàm 2: Rút gọn (Tương thích ngược với code cũ - không cần params) ---
     void sendNotification(Long userId, String title, String content, String targetUrl,
                           NotificationType type, NotificationChannel channel);
+
+    // Hàm mới DÀNH RIÊNG cho module CRM gửi mail tự động
+    void sendCrmEmailNotification(Long userId, Long brevoTemplateId, Map<String, Object> dynamicVariables);
 }

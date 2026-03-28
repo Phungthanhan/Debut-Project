@@ -1,14 +1,61 @@
 import request from '@/shared/services/request';
-import type { KanbanBoardData, KanbanCard } from '../models/crm-kanban.model';
 
+// ==========================================
+// MODELS
+// ==========================================
+export enum LeadType {
+  HOT = 'HOT',
+  WARM = 'WARM',
+  COLD = 'COLD'
+}
+
+export enum SlaStatus {
+  NORMAL = 'NORMAL',
+  WARNING = 'WARNING',
+  VIOLATED = 'VIOLATED'
+}
+
+export interface KanbanTag {
+  id: number;
+  name: string;
+  color: string;
+}
+
+export interface KanbanCard {
+  id: number;
+  studentName: string;
+  avatar?: string;
+  phone?: string;
+  email?: string;
+  totalScore: number;
+  leadType: LeadType; // HOT, WARM, COLD
+  slaStatus: SlaStatus; // NORMAL, WARNING, VIOLATED
+  slaDeadline?: string; // ISO string, ví dụ: "2026-03-18T15:30:00Z"
+  version?: number;
+  tags: { id: number; name: string; color: string }[];
+  isFlashing?: boolean; 
+}
+
+export interface KanbanStage {
+  code: string; // Sử dụng stageId (dạng String: "1", "2")
+  name: string;
+  totalCards: number;
+  nextCursor: string | null;
+  cards: KanbanCard[];
+  isLoadingMore?: boolean;
+}
+
+export interface KanbanBoardData {
+  stages: KanbanStage[];
+}
+
+// ==========================================
+// SERVICE
+// ==========================================
 const BASE_URL = '/crm/kanban';
 
 export const crmKanbanService = {
   
-  /**
-   * API-CRM-201: Lấy dữ liệu bảng Kanban (Khởi tạo)
-   * @param assigneeId (Optional) ID của Sale đang đăng nhập để lọc thẻ của riêng họ
-   */
   async getBoard(assigneeId?: number): Promise<KanbanBoardData> {
     const res: any = await request.get(`${BASE_URL}/board`, { 
       params: { assigneeId } 
@@ -16,12 +63,6 @@ export const crmKanbanService = {
     return res.result || res.data;
   },
 
-  /**
-   * API-CRM-202: Di chuyển thẻ (Kéo thả Drag & Drop)
-   * @param cardId ID của Lead cần di chuyển
-   * @param targetStage Mã cột đích (VD: 'CONTACTING')
-   * @param version Phiên bản hiện tại của thẻ (Optimistic Locking)
-   */
  async moveCard(cardId: number, targetStageCode: string, version: number): Promise<KanbanCard> {
     const res: any = await request.put(`${BASE_URL}/cards/${cardId}/move`, {
       "target_stage_code": targetStageCode, 
@@ -30,7 +71,7 @@ export const crmKanbanService = {
     
     return res.result || res.data;
   },
-  // Gọi API tải thêm thẻ cho 1 cột cụ thể
+
   async loadMoreCards(stageCode: string, page: number): Promise<KanbanCard[]> {
     const res: any = await request.get(`${BASE_URL}/cards/load-more`, {
       params: { stageCode, page, limit: 20 }

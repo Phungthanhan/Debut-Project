@@ -1,3 +1,4 @@
+// frontend/src/modules/crm/stores/crm-adaptive.store.ts
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { ElMessage } from "element-plus";
@@ -8,7 +9,7 @@ import type {
   SendEmailPayload,
   CrmTemplate,
   CrmActivity,
-} from "../models/crm-adaptive.model";
+} from "../services/crm-adaptive.service"; // 🌟 Lấy từ Service
 
 export const useCrmStore = defineStore("crm", () => {
   const loading = ref(false);
@@ -20,7 +21,6 @@ export const useCrmStore = defineStore("crm", () => {
     loading.value = true;
     try {
       const res: any = await CrmService.getDiscSuggestion(leadId);
-      // 🛠️ ĐÃ SỬA: Bỏ .data
       if (res.code === 1000) {
         discData.value = res.result;
       }
@@ -31,15 +31,9 @@ export const useCrmStore = defineStore("crm", () => {
     }
   };
 
-  // 🛠️ TRẢ VỀ MODEL KHI PREVIEW
-  const previewEmail = async (
-    leadId: number,
-    templateId: number,
-  ): Promise<AdaptiveEmailPreview | null> => {
+  const previewEmail = async (leadId: number, templateId: number): Promise<AdaptiveEmailPreview | null> => {
     try {
-      const res: any = await CrmService.previewAdaptiveEmail(leadId, {
-        templateId,
-      });
+      const res: any = await CrmService.previewAdaptiveEmail(leadId, { templateId });
       if (res.code === 1000) {
         return res.result;
       }
@@ -50,18 +44,16 @@ export const useCrmStore = defineStore("crm", () => {
     }
   };
 
-  // 🛠️ SỬ DỤNG MODEL Ở PAYLOAD
   const sendEmail = async (leadId: number, payload: SendEmailPayload) => {
     try {
       const res: any = await CrmService.sendAdaptiveEmail(leadId, payload);
-      // 🛠️ ĐÃ SỬA: Bỏ .data
       if (res.code === 1000) {
-        ElMessage.success("Gửi Email thành công!");
+        ElMessage.success("Đã đẩy vào hàng đợi gửi qua Brevo thành công!");
         return true;
       }
       return false;
     } catch (error: any) {
-      ElMessage.error("Lỗi gửi mail");
+      ElMessage.error("Lỗi kết nối máy chủ gửi mail.");
       return false;
     }
   };
@@ -75,11 +67,9 @@ export const useCrmStore = defineStore("crm", () => {
     }
   };
 
-  // 🛠️ THÊM ACTION: Lấy Lịch sử tương tác
   const fetchActivities = async (leadId: number) => {
     try {
       const res: any = await CrmService.getActivities(leadId);
-      // 🛠️ ĐÃ SỬA: Bỏ .data
       if (res.code === 1000) activities.value = res.result;
     } catch (error) {
       console.error("Lỗi tải activities", error);

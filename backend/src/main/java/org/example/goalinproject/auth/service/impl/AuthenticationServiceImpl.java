@@ -11,6 +11,7 @@ import org.example.goalinproject.auth.dto.request.*;
 import org.example.goalinproject.auth.dto.response.LoginResponse;
 import org.example.goalinproject.common.AuditlogService;
 import org.example.goalinproject.entity.InstructorProfile;
+import org.example.goalinproject.referral.service.ReferralService;
 import org.example.goalinproject.repository.InvalidatedTokenRepository;
 import org.example.goalinproject.repository.PasswordResetTokenRepository;
 import org.example.goalinproject.repository.SocialAccountRepository;
@@ -58,6 +59,10 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     // 1. Inject Service ghi log
     private final AuditlogService auditlogService;
+    private final SystemConfigRepository systemConfigRepository;
+    private final AffiliateProfileRepository affiliateProfileRepository;
+    private final ReferralCodeRepository referralCodeRepository;
+    private final ReferralService referralService;
 
     // --- Hàm phụ trợ: Tạo bản sao User an toàn (Không chứa password) ---
     private Map<String, Object> sanitizeUserForLog(User user) {
@@ -123,9 +128,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     @Transactional
     public LoginResponse loginWithSocial(SocialLoginRequest request) {
 
-        // 1. Gọi sang Google để lấy thông tin user
         Map<String, Object> googleUserInfo = getGoogleUserInfo(request.getToken());
-
         String email = (String) googleUserInfo.get("email");
         String providerId = (String) googleUserInfo.get("sub");
         String name = (String) googleUserInfo.get("name");
@@ -134,79 +137,106 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             throw new RuntimeException("Token không hợp lệ hoặc không có quyền truy cập email");
         }
 
-        // --- 🔵 XỬ LÝ LOGIC LỜI MỜI (NẾU CÓ) ---
-        // Nếu request có kèm invitationToken, ta cần verify xem email Google có khớp với lời mời không
         if (request.getInvitationToken() != null && !request.getInvitationToken().isEmpty()) {
             try {
-                // Giải mã token lời mời (Giả sử token mời cũng là JWT dùng chung key)
-                // Nếu bạn dùng cơ chế khác (VD UUID lưu DB), hãy thay đổi logic verify này
                 Claims claims = verifyToken(request.getInvitationToken());
                 String invitedEmail = claims.getSubject();
-
                 if (!email.equalsIgnoreCase(invitedEmail)) {
-                    throw new RuntimeException("Email Google (" + email + ") không khớp với email trong lời mời (" + invitedEmail + ")");
+                    throw new RuntimeException("Email Google không khớp với email trong lời mời");
                 }
             } catch (Exception e) {
-                // Nếu token sai hoặc email không khớp -> Báo lỗi chặn đăng nhập
-                throw new RuntimeException("Token lời mời không hợp lệ hoặc không khớp: " + e.getMessage());
+                throw new RuntimeException("Token lời mời không hợp lệ: " + e.getMessage());
             }
         }
-        // ---------------------------------------
 
-        // 2. Kiểm tra xem đã liên kết Social Account chưa
         Optional<SocialAccount> socialAccountOpt = socialAccountRepository.findByProviderAndProviderId("google", providerId);
 
         User user;
         if (socialAccountOpt.isPresent()) {
-            // CASE 1: Đã từng đăng nhập Google -> Lấy user ra
             user = socialAccountOpt.get().getUser();
         } else {
-            // CASE 2: Chưa có Social Account -> Kiểm tra xem email có trong bảng User chưa
             Optional<User> userOpt = userRepository.findByEmail(email);
 
             if (userOpt.isPresent()) {
-                // Email đã tồn tại (Ví dụ: Admin đã tạo User Office Admin trước đó, hoặc user tự đăng ký)
-                // -> Link tài khoản này với Google
                 user = userOpt.get();
-
-                // Nếu user đang PENDING hoặc chưa ACTIVE (do được mời), ta kích hoạt luôn
-
                 if (user.getStatus() != UserStatus.ACTIVE) {
                     user.setStatus(UserStatus.ACTIVE);
                     userRepository.save(user);
                 }
-
             } else {
-                // CASE 3: User mới hoàn toàn -> Tạo User + Role + Profile
-
-                // A. Xác định Role (Mặc định là STUDENT nếu không gửi lên)
+                // =================================================================
+                // 🚀 CASE 3: USER MỚI HOÀN TOÀN -> RẼ NHÁNH TẠO THEO ROLE YÊU CẦU
+                // =================================================================
                 String roleName = request.getRole() != null ? request.getRole().toUpperCase() : "STUDENT";
 
-                Role userRole = roleRepository.findByName(roleName)
-                        .orElseThrow(() -> new RuntimeException("Role " + roleName + " không tồn tại"));
+                if ("AFFILIATE".equals(roleName)) {
+                    // 1. Kiểm tra Strict Mode cho CTV
+                    if (request.getReferralCode() == null || request.getReferralCode().isBlank()) {
+                        throw new RuntimeException("Đăng ký CTV qua Google thất bại: Yêu cầu phải có mã giới thiệu hợp lệ.");
+                    }
+                    ReferralCode refCode = referralCodeRepository.findByCode(request.getReferralCode())
+                            .orElseThrow(() -> new RuntimeException("Mã giới thiệu không tồn tại."));
 
-                // B. Tạo User
-                user = User.builder()
-                        .email(email)
-                        .status(UserStatus.ACTIVE)
-                        .password("") // Password rỗng vì login google
-                        .mustChangePassword(false)
-                        .roles(new HashSet<>(Collections.singletonList(userRole)))
-                        .build();
-                user = userRepository.save(user);
+                    AffiliateProfile sponsorProfile = affiliateProfileRepository.findById(refCode.getOwnerId())
+                            .orElseThrow(() -> new RuntimeException("Tuyến trên không hợp lệ."));
 
-                // C. Tạo Profile dựa trên Role
-                if ("STUDENT".equals(roleName)) {
-                    StudentProfiles profile = StudentProfiles.builder()
-                            .user(user)
-                            .fullName(name)
-                            .status(StudentStatus.ACTIVE)
+                    // 2. Lấy Role linh hoạt từ cấu hình
+                    SystemConfig config = systemConfigRepository.findByKey("DEFAULT_AFFILIATE_ROLE_ID")
+                            .orElseThrow(() -> new RuntimeException("Hệ thống chưa cấu hình Role cho CTV"));
+                    Role userRole = roleRepository.findById(Long.valueOf(config.getValue()))
+                            .orElseThrow(() -> new RuntimeException("Role cấu hình không tồn tại"));
+
+                    // 3. Tạo User
+                    user = User.builder()
+                            .email(email)
+                            .status(UserStatus.ACTIVE)
+                            .password("")
+                            .mustChangePassword(false)
+                            .roles(new HashSet<>(Collections.singletonList(userRole)))
                             .build();
-                    studentProfileRepository.save(profile);
+                    user = userRepository.save(user);
+
+                    // 4. Móc nối Phả hệ & Lưu Profile
+                    String parentPath = sponsorProfile.getLineagePath() != null ? sponsorProfile.getLineagePath() : "/";
+                    String newPath = parentPath + user.getId() + "/";
+
+                    AffiliateProfile profile = AffiliateProfile.builder()
+                            .userId(user.getId())
+                            .parentId(refCode.getOwnerId())
+                            .lineagePath(newPath)
+                            .fullName(name)
+                            .kycStatus("PENDING")
+                            .build();
+                    affiliateProfileRepository.save(profile);
+
+                    // 5. Sinh mã Referral ngay lập tức cho CTV mới này
+                    referralService.generateAndSaveCode(user, "AFFILIATE");
+
+                } else {
+                    // XỬ LÝ CHO STUDENT (Mặc định)
+                    Role userRole = roleRepository.findByName(roleName)
+                            .orElseThrow(() -> new RuntimeException("Role " + roleName + " không tồn tại"));
+
+                    user = User.builder()
+                            .email(email)
+                            .status(UserStatus.ACTIVE)
+                            .password("")
+                            .mustChangePassword(false)
+                            .roles(new HashSet<>(Collections.singletonList(userRole)))
+                            .build();
+                    user = userRepository.save(user);
+
+                    if ("STUDENT".equals(roleName)) {
+                        StudentProfiles profile = StudentProfiles.builder()
+                                .user(user)
+                                .fullName(name)
+                                .status(StudentStatus.ACTIVE)
+                                .build();
+                        studentProfileRepository.save(profile);
+                    }
                 }
             }
 
-            // Lưu thông tin vào bảng SocialAccount
             SocialAccount newSocialAccount = SocialAccount.builder()
                     .provider("google")
                     .providerId(providerId)
@@ -216,18 +246,13 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             socialAccountRepository.save(newSocialAccount);
         }
 
-        // 3. Kiểm tra user có bị khóa không
         if (UserStatus.SUSPENDED.equals(user.getStatus()) || UserStatus.DELETED.equals(user.getStatus())) {
             throw new RuntimeException("Tài khoản đã bị khóa");
         }
 
-        // 4. Tạo JWT
-        var accessToken = generateToken(user, ACCESS_TOKEN_VALIDITY);
-        var refreshToken = generateToken(user, REFRESH_TOKEN_VALIDITY);
-
         return LoginResponse.builder()
-                .accessToken(accessToken)
-                .refreshToken(refreshToken)
+                .accessToken(generateToken(user, ACCESS_TOKEN_VALIDITY))
+                .refreshToken(generateToken(user, REFRESH_TOKEN_VALIDITY))
                 .authenticated(true)
                 .build();
     }

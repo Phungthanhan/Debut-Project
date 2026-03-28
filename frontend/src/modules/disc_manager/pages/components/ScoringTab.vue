@@ -128,7 +128,11 @@ const handleFileUpload = (file: File) => {
             const workbook = XLSX.read(data, { type: 'array' });
             const sheetName = workbook.SheetNames[0];
             if (!sheetName) return ElMessage.error("File lỗi: Không tìm thấy Sheet nào.");
+            
             const sheet = workbook.Sheets[sheetName];
+            // 🌟 ĐÃ FIX LỖI TYPESCRIPT: Thêm dòng check null cho sheet
+            if (!sheet) return ElMessage.error("File lỗi: Không thể đọc dữ liệu Sheet.");
+            
             const jsonData: any[] = XLSX.utils.sheet_to_json(sheet);
 
             if (jsonData.length < sizeNormal.value) {
@@ -287,7 +291,7 @@ const getRuleLabel = (type: string) => {
                             @click="handleActivate(row)">
                             Áp dụng
                         </el-button>
-                        <span v-else-if=\"row.isActive\" class="text-xs text-green-600 font-bold flex items-center pt-1">
+                        <span v-else-if="row.isActive" class="text-xs text-green-600 font-bold flex items-center pt-1">
                             <el-icon><Check /></el-icon> Active
                         </span>
                     </div>

@@ -1,5 +1,47 @@
 import request from '@/shared/services/request';
 
+// ==========================================
+// MODELS
+// ==========================================
+export interface OverviewMetrics {
+  newLeadsAssigned: number;
+  leadsWon: number;
+  leadsLost: number;
+  totalActivities: number;
+  slaViolated: number;
+}
+
+export interface ActivityLogDto {
+  id: number;
+  activityType: string;
+  outcome: string | null;
+  content: string;
+  createdAt: string;
+}
+
+export interface WonLeadDto {
+  leadId: number;
+  studentId: number;
+  totalScore: number;
+  leadType: string;
+  closedAt: string;
+}
+
+export interface DailyPerformanceResponse {
+  overview: OverviewMetrics;
+  timeline: ActivityLogDto[];
+  wonLeads: WonLeadDto[];
+}
+
+export interface TeamDailySummaryResponse {
+  staffId: number;
+  staffName: string;
+  overview: OverviewMetrics;
+}
+
+// ==========================================
+// SERVICE
+// ==========================================
 const BASE_URL = '/crm/reports';
 
 export const crmReportService = {
@@ -18,13 +60,11 @@ export const crmReportService = {
     return res.result || res.data;
   },
 
-  // 🔥 THÊM MỚI: API Lấy báo cáo tổng quan của Đội
   async getTeamDailySummary(date: string) {
     const res: any = await request.get(`${BASE_URL}/team-daily-summary`, { params: { date } });
     return res.result || res.data;
   },
 
-  // 🔥 THÊM MỚI: API Lấy báo cáo chi tiết 1 nhân viên
   async getStaffDailyPerformance(userId: number, date: string) {
     const res: any = await request.get(`${BASE_URL}/daily-performance`, { params: { user_id: userId, date } });
     return res.result || res.data;

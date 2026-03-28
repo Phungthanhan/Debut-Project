@@ -1,11 +1,57 @@
-// 1. CHỈNH SỬA IMPORT: Gọi cái "request" từ file request.ts thay vì gọi axios gốc
 import request from "@/shared/services/request";
-import type { SendEmailPayload } from "../models/crm-adaptive.model";
 
+// ==========================================
+// MODELS
+// ==========================================
+export interface RadarScores {
+  D: number;
+  I: number;
+  S: number;
+  C: number;
+}
+
+export interface DiscSuggestion {
+  tone: string;
+  dos: string[];
+  donts: string[];
+}
+
+export interface DiscSuggestionResponse {
+  hasDiscResult: boolean;
+  discType: string;
+  radarScores: RadarScores;
+  suggestion: DiscSuggestion;
+}
+
+export interface AdaptiveEmailPreview {
+  appliedDiscType: string;
+  previewSubject: string;
+  previewContent: string;
+}
+
+export interface SendEmailPayload {
+  templateId: number;
+  customSubject?: string;
+  customContent?: string;
+}
+
+export interface CrmTemplate {
+    id: number;
+    name: string;
+}
+
+export interface CrmActivity {
+    id: number;
+    activityType: string;
+    content: string;
+    createdAt: string;
+}
+
+// ==========================================
+// SERVICE
+// ==========================================
 export const CrmService = {
   getDiscSuggestion(leadId: number) {
-    // 2. Trả lại đường dẫn gọn gàng ban đầu (Không cần /api/v1 nữa)
-    // Và thay chữ axios.get bằng request.get
     return request.get(`/crm/leads/${leadId}/disc-suggestion`);
   },
 

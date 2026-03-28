@@ -5,6 +5,7 @@ import App from './App.vue'
 import router from './router'
 
 // 1. Import Element Plus và CSS của nó
+import VueApexCharts from "vue3-apexcharts";
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 import './assets/styles/variables.css'
@@ -22,6 +23,7 @@ app.use(router)
 
 // 3. Kích hoạt Element Plus
 app.use(ElementPlus)
+app.use(VueApexCharts);
 
 app.use(vue3GoogleLogin, {
   clientId: import.meta.env.VITE_GOOGLE_CLIENT_ID

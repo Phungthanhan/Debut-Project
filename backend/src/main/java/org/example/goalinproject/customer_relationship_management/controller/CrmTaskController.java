@@ -1,0 +1,55 @@
+package org.example.goalinproject.customer_relationship_management.controller;
+
+import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.response.ApiResponse;
+import org.example.goalinproject.customer_relationship_management.dto.request.*;
+import org.example.goalinproject.customer_relationship_management.dto.response.TaskListResponse;
+import org.example.goalinproject.customer_relationship_management.service.CrmTaskService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/crm/tasks")
+@RequiredArgsConstructor
+public class CrmTaskController {
+
+    private final CrmTaskService taskService;
+
+    // 1. Lấy danh sách việc cần làm
+    @GetMapping
+    public ApiResponse<Page<TaskListResponse>> getMyTasks(
+            @ModelAttribute TaskSearchRequest request,
+            Pageable pageable) {
+        Long currentSaleId = 1L; // Thay bằng SecurityUtils.getCurrentUserId()
+        return ApiResponse.success(taskService.searchMyTasks(currentSaleId, request, pageable));
+    }
+
+    // 2. Đếm số việc trễ hạn
+    @GetMapping("/count-overdue")
+    public ApiResponse<Long> countOverdueTasks() {
+        Long currentSaleId = 1L; // Thay bằng SecurityUtils.getCurrentUserId()
+        return ApiResponse.success(taskService.countOverdueTasks(currentSaleId));
+    }
+
+    // 3. Tạo nhắc hẹn mới cho Lead
+    @PostMapping
+    public ApiResponse<Long> createTask(@RequestBody TaskCreateRequest request) {
+        Long currentSaleId = 1L; // Thay bằng SecurityUtils.getCurrentUserId()
+        return ApiResponse.created(taskService.createTask(request, currentSaleId));
+    }
+
+    // 4. Sửa nội dung nhắc hẹn
+    @PutMapping("/{id}")
+    public ApiResponse<Void> updateTask(@PathVariable Long id, @RequestBody TaskUpdateRequest request) {
+        taskService.updateTask(id, request);
+        return ApiResponse.success("Cập nhật task thành công");
+    }
+
+    // 5. Đánh dấu đã xong việc (Tick xanh)
+    @PatchMapping("/{id}/complete")
+    public ApiResponse<Void> markTaskAsCompleted(@PathVariable Long id) {
+        taskService.markTaskAsCompleted(id);
+        return ApiResponse.success("Đã hoàn thành task");
+    }
+}

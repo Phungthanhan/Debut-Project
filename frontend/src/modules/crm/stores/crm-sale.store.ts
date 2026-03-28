@@ -1,3 +1,4 @@
+// frontend/src/modules/crm/stores/crm-sale.store.ts
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { crmSaleService } from '../services/crm-sale.service';
@@ -27,7 +28,6 @@ export const useCrmSaleStore = defineStore('crm-sale', () => {
       await crmSaleService.toggleAutoAssign(sale.id, newStatus);
       ElMessage.success(`Đã ${newStatus ? 'BẬT' : 'KHÓA'} tính năng chia Lead cho ${sale.fullName}`);
     } catch (error) {
-      // Revert lại state UI nếu API lỗi
       sale.isAutoReceive = !newStatus;
       ElMessage.error('Lỗi khi cập nhật trạng thái');
       console.error(error);

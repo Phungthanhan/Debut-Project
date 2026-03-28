@@ -86,4 +86,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
   @Query("SELECT DISTINCT u FROM User u JOIN u.roles r JOIN r.permissions p WHERE p.code = :permissionCode")
     List<User> findUsersByPermissionCode(@Param("permissionCode") String permissionCode);
 
+    // 4. Tìm User dựa trên Email (bảng users) hoặc Số điện thoại (bảng student_profiles)
+    @Query("SELECT u FROM User u " +
+            "LEFT JOIN StudentProfiles sp ON sp.user.id = u.id " +
+            "WHERE u.email = :identifier OR sp.phone = :identifier")
+    Optional<User> findUserByEmailOrPhone(@Param("identifier") String identifier);
+
 }
