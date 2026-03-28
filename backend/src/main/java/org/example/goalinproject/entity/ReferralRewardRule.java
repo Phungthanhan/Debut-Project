@@ -2,6 +2,8 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.referral.enums.BeneficiaryType; // Import Enum
+import org.example.goalinproject.referral.enums.RewardType;      // Import Enum
 import java.math.BigDecimal;
 
 @Entity
@@ -16,15 +18,18 @@ public class ReferralRewardRule {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 🔥 REFACTOR
     @Column(name = "campaign_id")
     private Long campaignId;
 
+    // 🔥 REFACTOR: Chuyển sang Enum
+    @Enumerated(EnumType.STRING)
     @Column(name = "beneficiary_type")
-    private String beneficiaryType;
+    private BeneficiaryType beneficiaryType;
 
+    // 🔥 REFACTOR: Chuyển sang Enum
+    @Enumerated(EnumType.STRING)
     @Column(name = "reward_type")
-    private String rewardType;
+    private RewardType rewardType;
 
     @Column(name = "reward_value")
     private BigDecimal rewardValue;

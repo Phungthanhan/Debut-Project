@@ -1,3 +1,4 @@
+// frontend/src/modules/class_preparation/stores/class_preparation.store.ts
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { ElMessage } from 'element-plus';

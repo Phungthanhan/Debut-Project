@@ -1,17 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { ReferralAPI, type ReferralDashboardData } from '../services/referral.api';
-
-// Định nghĩa interface cho dữ liệu quản lý mã (nếu chưa có trong api file)
-export interface ReferralCodeMgmt {
-  id: number;
-  code: string;
-  ownerName: string;
-  ownerRole: string;
-  ownerStatus: string;
-  isActive: boolean;
-  usageCount: number;
-}
+import { referralService } from '../services/referral.api';
+import type { ReferralDashboardData, ReferralCodeMgmt } from '../models/referral.model';
 
 export const useReferralStore = defineStore('referral', () => {
   // --- State ---
@@ -27,8 +17,8 @@ export const useReferralStore = defineStore('referral', () => {
     isLoading.value = true;
     error.value = null;
     try {
-      const res: any = await ReferralAPI.getDashboard();
-      dashboardData.value = res.result;
+      const res: any = await referralService.getDashboard();
+      dashboardData.value = res.result || res.data?.result || res;
     } catch (err: any) {
       console.error("Error fetching dashboard:", err);
       error.value = err.message || "Lỗi tải dữ liệu dashboard";
@@ -42,8 +32,8 @@ export const useReferralStore = defineStore('referral', () => {
     isLoading.value = true;
     error.value = null;
     try {
-      const res: any = await ReferralAPI.getAllReferrals();
-      referralCodes.value = res.result;
+      const res: any = await referralService.getAllReferrals();
+      referralCodes.value = res.result || res.data?.result || res;
     } catch (err: any) {
       console.error("Error fetching referrals list:", err);
       error.value = err.message || "Lỗi tải danh sách mã giới thiệu";
@@ -55,14 +45,14 @@ export const useReferralStore = defineStore('referral', () => {
   // 3. Bật/Tắt mã giới thiệu (Admin)
   const toggleReferralStatus = async (id: number) => {
     try {
-      await ReferralAPI.toggleReferral(id);
-     const item = referralCodes.value.find(item => item.id === id);
+      await referralService.toggleReferral(id);
+      const item = referralCodes.value.find(item => item.id === id);
       if (item) {
         item.isActive = !item.isActive;
       }
     } catch (err: any) {
       console.error("Error toggling referral status:", err);
-      throw err; // Ném lỗi để component xử lý (ví dụ: hiện thông báo lỗi)
+      throw err; 
     }
   };
 

@@ -15,7 +15,7 @@ export const useFinanceStore = defineStore('finance', {
       try {
         this.dashboardData = await financeService.getDashboard(startDate, endDate, groupBy);
       } catch (error: any) {
-        ElMessage.error(error.response?.data?.message || 'Lỗi tải dữ liệu tài chính');
+        ElMessage.error(error.response?.data?.message || error.message || 'Lỗi tải dữ liệu tài chính');
         this.dashboardData = null;
       } finally {
         this.isLoading = false;

@@ -5,7 +5,8 @@ import { useAppStore } from '@/stores/app.store';
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
 import {
   Calendar, Notebook, VideoPlay, ChatLineRound, HomeFilled, 
-  Expand, Fold, Moon, Sunny, Bell, ArrowRight, Setting, SwitchButton
+  Expand, Fold, Moon, Sunny, Bell, ArrowRight, Setting, SwitchButton,
+  User
 } from '@element-plus/icons-vue';
 
 const appStore = useAppStore();

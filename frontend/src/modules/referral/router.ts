@@ -38,5 +38,15 @@ export const internalReferralRoutes: RouteRecordRaw[] = [
       requiresAuth: true,
       permissions: ['REFERRAL_VIEW_ALL'], 
     }
+  },
+  {
+    path: "/referral/campaigns",
+    name: "ReferralCampaignConfig",
+    component: () => import("@/modules/referral/pages/ReferralCampaignManager.vue"),
+    meta: {
+      title: "Cấu hình Chiến dịch Referral",
+      requiresAuth: true,
+      permissions: ["CRM_CONFIG_UPDATE"] // Gắn quyền quản lý hệ thống
+    },
   }
 ];

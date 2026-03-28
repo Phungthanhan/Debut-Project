@@ -20,4 +20,7 @@ public interface ReferralGovernanceService {
     ResponseObject<?> getRevenueSummary(String from, String to, String groupBy);
     ResponseObject<?> getTopReferrers(int limit, String period);
     ResponseObject<?> getConversionRate(String from, String to);
+    ResponseObject<?> deleteRewardRule(Long id);
+    ResponseObject<?> createRewardRule(RewardRuleRequest request);
+
 }

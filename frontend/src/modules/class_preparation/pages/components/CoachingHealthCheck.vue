@@ -1,3 +1,4 @@
+<!-- frontend/src/modules/class_preparation/pages/components/CoachingHealthCheck.vue -->
 <template>
   <div class="grid grid-cols-1 md:grid-cols-2 gap-4" v-if="health && classInfo">
     

@@ -1,3 +1,4 @@
+<!-- frontend/src/modules/class_preparation/pages/TeachingSchedulePage.vue -->
 <template>
   <div class="p-6 bg-gray-50 min-h-screen font-sans">
     <div class="mb-8">

@@ -1,3 +1,4 @@
+<!-- frontend/src/modules/class_preparation/pages/components/AIPsychologistCard.vue -->
 <template>
   <el-card class="h-full flex flex-col shadow-md border-l-4 border-l-purple-500">
     <template #header>

@@ -1,3 +1,4 @@
+<!-- frontend/src/modules/class_preparation/pages/components/StudentProfileDrawer.vue -->
 <template>
   <el-drawer
     :model-value="modelValue"

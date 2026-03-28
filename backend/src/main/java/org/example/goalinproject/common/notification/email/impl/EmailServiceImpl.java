@@ -185,6 +185,28 @@ public class EmailServiceImpl implements EmailService {
         String html = buildEmailLayout(COLOR_SUCCESS, "👋", "Lời mời tham gia hệ thống", content, buildButton("Chấp nhận lời mời", link, COLOR_SUCCESS));
         sendEmail(toEmail, "Lời mời tham gia hệ thống GoalIn", html);
     }
+    @Override
+    @Async
+    public void sendReferralCodeEmail(String toEmail, String studentName, String referralCode) {
+        String content = String.format("""
+            <p>Xin chào <b>%s</b>,</p>
+            <p>Cảm ơn bạn vì đã đồng hành  GoalIn!</p>
+            <p>Để tri ân sự đồng hành của bạn, hệ thống đã kích hoạt chương trình <b>Giới thiệu Bạn bè - Nhận quà liền tay</b>.</p>
+            
+            <div style="background-color: #fff3cd; color: #856404; padding: 20px; border-radius: 8px; border: 2px dashed #ffeeba; margin: 20px 0; text-align: center;">
+                <p style="margin: 0; font-size: 14px; text-transform: uppercase; font-weight: bold; color: #666;">Mã giới thiệu độc quyền của bạn</p>
+                <h2 style="margin: 10px 0 0 0; font-size: 32px; letter-spacing: 2px; color: #d9534f; font-family: monospace;">%s</h2>
+            </div>
+            
+            <p>🎁 <b>Đặc quyền:</b> Khi bạn bè nhập mã này lúc đăng ký, bạn sẽ nhận ngay phần thưởng vô cùng hấp dẫn (có thể lên tới <b>1.000.000 VNĐ</b>) và bạn bè của bạn cũng nhận được Voucher giảm giá.</p>
+            <p>Đăng nhập ngay vào hệ thống để xem chi tiết phần thưởng và sao chép mã chia sẻ cho bạn bè nhé!</p>
+            """, studentName != null ? studentName : "Học viên", referralCode);
+
+        // Sử dụng COLOR_WARNING (Cam Vàng) cho cảm giác tri ân, quà tặng
+        String html = buildEmailLayout(COLOR_WARNING, "🎁", "Tặng bạn Mã Giới Thiệu độc quyền", content, buildButton("Đăng nhập GoalIn ngay", frontendUrl + "/referral", COLOR_WARNING));
+
+        sendEmail(toEmail, "🎁 Quà tặng tri ân: Mã giới thiệu độc quyền dành riêng cho bạn!", html);
+    }
 
     @Override
     public void sendNewAdminPassword(String toEmail, String rawPassword) {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted } from 'vue';
-import { useReferralStore } from '../stores/referral.store';
+import { useReferralStore } from '../stores/referral.service';
 import { storeToRefs } from 'pinia';
 import { TrendingUp, Users, Calendar, CheckCircle2, Loader2, Copy, Check, DollarSign, Award } from 'lucide-vue-next';
 import { ref } from 'vue'; // Cần ref cho isCopied

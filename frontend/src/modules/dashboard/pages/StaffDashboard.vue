@@ -28,7 +28,7 @@ const authStore = useAuthStore();
           <div class="p-3 bg-purple-50 text-purple-600 rounded-lg"><Users class="w-6 h-6" /></div>
           <div>
             <p class="text-gray-500 text-sm">Học viên mới</p>
-            <p class="text-2xl font-bold text-gray-800">24</p>
+            <p class="text-2xl font-bold text-gray-800">24 (mock)</p>
           </div>
         </div>
       </div>
@@ -38,7 +38,7 @@ const authStore = useAuthStore();
           <div class="p-3 bg-blue-50 text-blue-600 rounded-lg"><Ticket class="w-6 h-6" /></div>
           <div>
             <p class="text-gray-500 text-sm">Yêu cầu hỗ trợ</p>
-            <p class="text-2xl font-bold text-gray-800">5</p>
+            <p class="text-2xl font-bold text-gray-800">5 (mock)</p>
           </div>
         </div>
       </div>
@@ -48,7 +48,7 @@ const authStore = useAuthStore();
           <div class="p-3 bg-orange-50 text-orange-600 rounded-lg"><Bell class="w-6 h-6" /></div>
           <div>
             <p class="text-gray-500 text-sm">Thông báo</p>
-            <p class="text-2xl font-bold text-gray-800">12</p>
+            <p class="text-2xl font-bold text-gray-800">12 (mock)</p>
           </div>
         </div>
       </div>

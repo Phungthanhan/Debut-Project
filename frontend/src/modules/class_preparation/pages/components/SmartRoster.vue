@@ -1,3 +1,4 @@
+<!-- frontend/src/modules/class_preparation/pages/components/SmartRoster.vue -->
 <template>
   <el-card shadow="never" class="relative">
     <template #header>

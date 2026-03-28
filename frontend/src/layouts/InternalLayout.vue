@@ -61,6 +61,7 @@ import { useRoute } from 'vue-router';
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 import { LayoutDashboard, Users, Ticket, Gift, Menu, Kanban, Search } from 'lucide-vue-next';
 import UserDropdown from '@/shared/components/UserDropdown.vue';
+import { Setting } from '@element-plus/icons-vue';
 
 const authStore = useAuthStore();
 const route = useRoute();
@@ -70,6 +71,7 @@ const menuItems = [
   { title: 'Dashboard', path: '/portal/dashboard', icon: LayoutDashboard, roles: ['ALL'] },
   { title: 'Leads', path: '/portal/kanban', icon: Kanban, roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF'] },
   { title: 'My Referral', path: '/portal/my-referral', icon: Gift, roles: ['ALL'] },
+  { title: 'Cấu hình Referral', path: '/referral/campaigns', icon: Setting, roles: ['ADMIN', 'SUPER_ADMIN'] },
   { title: 'Staff Profile', path: '/portal/staff-profile', icon: Users, roles: ['ALL'] }
 ];
 

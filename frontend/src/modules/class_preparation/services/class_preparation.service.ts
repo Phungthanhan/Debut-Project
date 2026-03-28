@@ -1,9 +1,5 @@
+// frontend/src/modules/class_preparation/services/class_preparation.service.ts
 import request from '@/shared/services/request';
-
-// ==========================================
-// INTERFACES (DTOs)
-// ==========================================
-
 export interface ApiResponse<T> {
   code: number;
   message: string;
