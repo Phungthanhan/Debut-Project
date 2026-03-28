@@ -27,6 +27,7 @@ import discTestRoutes from "@/modules/disc_test/router";
 import operatingRoutes from "@/modules/operator/router";
 import classPrepRoutes from "@/modules/class_preparation/router";
 import {lmsAdminRoutes} from "@/modules/lms_admin/router";
+
 // Trong file router tổng của bạn
 import { crmAdminRoutes, crmPortalRoutes } from "@/modules/customer_relationship_management/router";
 
@@ -45,6 +46,7 @@ import { userReferralRoutes, internalReferralRoutes } from "@/modules/referral/r
 
 // 🔥 IMPORT MẢNG ADMIN DASHBOARD MỚI
 import { adminDashboardRoutes } from "@/modules/admin_dashboard/router"; 
+import NotFoundView from "@/modules/NotFoundView.vue";
 
 // =================================================================
 // 3. ĐỊNH NGHĨA CÁC KHU VỰC ROUTE RIÊNG BIỆT
