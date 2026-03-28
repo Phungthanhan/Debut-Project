@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { referralService } from '../services/referral.service';
+import { referralService } from '../services/referral.api';
 import type { ReferralDashboardData, ReferralCodeMgmt } from '../models/referral.model';
 
 export const useReferralStore = defineStore('referral', () => {

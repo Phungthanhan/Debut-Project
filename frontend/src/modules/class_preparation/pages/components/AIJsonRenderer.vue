@@ -1,3 +1,4 @@
+<!-- frontend/src/modules/class_preparation/pages/components/AIJsonRenderer.vue -->
 <template>
   <div class="p-1">
     <div v-if="parsedData" class="space-y-3">

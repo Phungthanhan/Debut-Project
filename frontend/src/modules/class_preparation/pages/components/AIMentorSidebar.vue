@@ -1,3 +1,4 @@
+<!-- frontend/src/modules/class_preparation/pages/components/AIMentorSidebar.vue -->
 <template>
   <div class="h-full flex flex-col bg-white">
     <div

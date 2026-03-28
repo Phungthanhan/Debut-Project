@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { useReferralStore } from '../stores/referral.store';
+import { useReferralStore } from '../stores/referral.service';
 import { storeToRefs } from 'pinia';
 import { Copy, Check, Gift, Users, Loader2 } from 'lucide-vue-next';
 
