@@ -14,6 +14,10 @@ public class SaveQuizRequest {
 
     private List<QuestionDto> questions;
 
+    private Integer totalQuestions;
+    private List<Long> targetCategoryIds; // Đón mảng từ Vue
+    private List<String> targetLevels;    // Đón mảng từ Vue
+
     @Data
     public static class QuestionDto {
         private String content;

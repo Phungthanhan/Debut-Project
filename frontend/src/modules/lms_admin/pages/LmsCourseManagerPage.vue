@@ -90,22 +90,61 @@
       </div>
     </el-drawer>
 
-    <el-drawer v-model="showQuizDrawer" :title="`🎯 Bài Thi: ${selectedCourse?.title}`" size="700px">
+    <el-drawer v-model="showQuizDrawer" :title="`🎯 Bài Thi: ${selectedCourse?.title}`" size="750px">
       <div class="h-full flex flex-col" v-loading="store.isLoading">
         
-        <div class="grid grid-cols-2 gap-4 mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200 shrink-0">
-          <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1">Thời gian làm bài (Phút)</label>
-            <el-input-number v-model="quizForm.time_limit_minutes" :min="0" class="w-full" />
-          </div>
-          <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1">Điểm đậu (%)</label>
-            <el-input-number v-model="quizForm.pass_score" :min="1" :max="100" class="w-full" />
-          </div>
-        </div>
-
         <div class="flex-1 overflow-y-auto pr-2 space-y-6 pb-20">
-          <div v-for="(q, qIndex) in quizForm.questions" :key="qIndex" class="p-4 bg-white border-2 border-indigo-100 rounded-xl relative shadow-sm">
+          <div class="bg-indigo-50/50 p-5 rounded-2xl border border-indigo-100 shrink-0">
+            <h3 class="font-bold text-indigo-800 mb-4 flex items-center gap-2">
+              <span class="text-xl">⚙️</span> Cấu hình & Luật bốc đề ngẫu nhiên
+            </h3>
+            
+            <div class="grid grid-cols-3 gap-4 mb-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1 uppercase">Thời gian (Phút)</label>
+                <el-input-number v-model="quizForm.time_limit_minutes" :min="1" class="w-full" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1 uppercase">Điểm đậu (%)</label>
+                <el-input-number v-model="quizForm.pass_score" :min="1" :max="100" class="w-full" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1 uppercase text-indigo-600">Tổng số câu hỏi</label>
+                <el-input-number v-model="quizForm.total_questions" :min="1" class="w-full" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1 uppercase">Chủ đề bốc ngẫu nhiên</label>
+                <el-select v-model="quizForm.target_category_ids" multiple placeholder="Tất cả chủ đề..." class="w-full" collapse-tags>
+                  <el-option v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
+                </el-select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1 uppercase">Độ khó bốc ngẫu nhiên</label>
+                <el-select v-model="quizForm.target_levels" multiple placeholder="Mọi độ khó..." class="w-full" collapse-tags>
+                  <el-option label="🟢 Dễ (EASY)" value="EASY" />
+                  <el-option label="🟡 Trung bình (MEDIUM)" value="MEDIUM" />
+                  <el-option label="🔴 Khó (HARD)" value="HARD" />
+                </el-select>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-between items-end px-1 mt-6">
+            <div>
+              <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                <span class="text-xl">📌</span> Câu hỏi Cố định (Bắt buộc có)
+              </h3>
+              <p class="text-sm text-slate-500 mt-1">
+                Đã ghim: <strong class="text-indigo-600">{{ quizForm.questions.length }}</strong> câu / 
+                Còn thiếu: <strong class="text-orange-500">{{ Math.max(0, quizForm.total_questions - quizForm.questions.length) }}</strong> câu (Sẽ bốc ngẫu nhiên từ kho)
+              </p>
+            </div>
+          </div>
+
+          <div v-for="(q, qIndex) in quizForm.questions" :key="qIndex" class="p-4 bg-white border border-slate-200 rounded-xl relative shadow-sm hover:border-indigo-300 transition-colors">
             
             <div class="absolute -top-3 -left-3 w-8 h-8 bg-indigo-600 text-white font-black rounded-full flex items-center justify-center border-4 border-white shadow-sm">
               {{ qIndex + 1 }}
@@ -115,7 +154,7 @@
               <el-button type="danger" text circle @click="removeQuestion(qIndex)">🗑️</el-button>
             </div>
 
-            <el-input v-model="q.content" type="textarea" :rows="2" placeholder="Nhập nội dung câu hỏi..." class="mt-2 mb-4 !text-lg font-medium" />
+            <el-input v-model="q.content" type="textarea" :rows="2" placeholder="Nhập nội dung câu hỏi cố định..." class="mt-2 mb-4 !text-lg font-medium" />
 
             <div class="space-y-2 ml-4 border-l-2 border-slate-100 pl-4">
               <div v-for="(opt, oIndex) in q.options" :key="oIndex" class="flex items-center gap-2 group">
@@ -141,14 +180,14 @@
           </div>
 
           <el-button class="w-full !border-dashed !border-2 !border-indigo-300 !text-indigo-600 !bg-indigo-50 hover:!bg-indigo-100 !rounded-xl !py-6" @click="addQuestion">
-            <span class="text-xl mr-2">➕</span> Thêm Câu Hỏi Mới
+            <span class="text-xl mr-2">➕</span> Ghim thêm Câu Hỏi cố định
           </el-button>
         </div>
 
         <div class="absolute bottom-0 left-0 w-full bg-white border-t border-slate-200 p-4 flex justify-end gap-3 z-10">
           <el-button @click="showQuizDrawer = false" class="!rounded-lg">Hủy</el-button>
           <el-button type="primary" @click="handleSaveQuiz" :loading="store.isSubmitting" class="!rounded-lg !bg-indigo-600 !border-none px-8 font-bold">
-            💾 Lưu Bài Thi
+            💾 Lưu Cấu Hình Bài Thi
           </el-button>
         </div>
       </div>
@@ -161,10 +200,12 @@
 import { ref, reactive, onMounted } from 'vue';
 import { useLmsAdminStore } from '../stores/lms-admin.store';
 import { ElMessage } from 'element-plus';
+import request from '@/shared/services/request'; // 🌟 Đã import request
 
 const store = useLmsAdminStore();
 
 // UI States
+const categories = ref<any[]>([]);
 const showCourseModal = ref(false);
 const showLessonDrawer = ref(false);
 const showQuizDrawer = ref(false);
@@ -178,11 +219,23 @@ const lessonForm = reactive({ title: '', video_url: '' });
 const quizForm = reactive({
   time_limit_minutes: 15,
   pass_score: 80,
+  total_questions: 10, // 🌟 Mới: Tổng số câu
+  target_category_ids: [] as number[], // 🌟 Mới: Mảng ID chủ đề
+  target_levels: [] as string[], // 🌟 Mới: Mảng độ khó
   questions: [] as any[]
 });
 
+// Hàm lấy danh mục từ API Master Data
+const fetchCategories = async () => {
+    try {
+        const res: any = await request.get('/admin/lms/categories'); 
+        if (res.code === 1000) categories.value = res.result;
+    } catch (e) { console.error('Lỗi tải danh mục'); }
+};
+
 onMounted(() => {
   store.fetchCourses();
+  fetchCategories();
 });
 
 // --- HÀM KHÓA HỌC ---
@@ -223,7 +276,6 @@ const handleAddLesson = async () => {
 };
 
 // --- HÀM BÀI THI (QUIZ) ---
-// (Chỉ giữ lại hàm này, đã xóa cái hàm ngắn bị trùng ở trên)
 const openQuizManager = async (course: any) => {
   selectedCourse.value = course;
   showQuizDrawer.value = true;
@@ -232,15 +284,39 @@ const openQuizManager = async (course: any) => {
   if (store.currentQuiz) {
     quizForm.time_limit_minutes = store.currentQuiz.time_limit_minutes || 15;
     quizForm.pass_score = store.currentQuiz.pass_score || 80;
+    quizForm.total_questions = store.currentQuiz.total_questions || 10;
     
-    // Map lại để UI hiểu được correctIndex (Radio button)
-    quizForm.questions = store.currentQuiz.questions.map((q: any) => {
-      const correctIndex = q.options.findIndex((o: any) => o.is_correct);
-      return { ...q, correctIndex: correctIndex !== -1 ? correctIndex : 0 };
-    });
+    // Nạp luật Chủ đề
+    if (store.currentQuiz.target_category_ids) {
+        quizForm.target_category_ids = store.currentQuiz.target_category_ids.split(',').map(Number);
+    } else {
+        quizForm.target_category_ids = [];
+    }
+
+    // Nạp luật Độ khó
+    if (store.currentQuiz.target_levels) {
+        quizForm.target_levels = store.currentQuiz.target_levels.split(',');
+    } else {
+        quizForm.target_levels = [];
+    }
+    
+    // Nạp câu hỏi ghim
+    if(store.currentQuiz.questions && store.currentQuiz.questions.length > 0) {
+        quizForm.questions = store.currentQuiz.questions.map((q: any) => {
+          const correctIndex = q.options.findIndex((o: any) => o.is_correct);
+          return { ...q, correctIndex: correctIndex !== -1 ? correctIndex : 0 };
+        });
+    } else {
+        quizForm.questions = [];
+    }
   } else {
     // Reset form nếu chưa có Quiz
-    quizForm.questions = [{ content: '', question_type: 'SINGLE_CHOICE', options: [{ content: '', is_correct: true }, { content: '', is_correct: false }], correctIndex: 0 }];
+    quizForm.time_limit_minutes = 15;
+    quizForm.pass_score = 80;
+    quizForm.total_questions = 10;
+    quizForm.target_category_ids = [];
+    quizForm.target_levels = [];
+    quizForm.questions = [];
   }
 };
 
@@ -255,18 +331,24 @@ const removeQuestion = (qIndex: number) => { quizForm.questions.splice(qIndex, 1
 const addOption = (qIndex: number) => { quizForm.questions[qIndex].options.push({ content: '', is_correct: false }); };
 const removeOption = (qIndex: number, oIndex: number) => { quizForm.questions[qIndex].options.splice(oIndex, 1); };
 
-// Chỉ cho phép 1 đáp án đúng trong 1 câu hỏi
 const markCorrectOption = (qIndex: number, oIndex: number) => {
   quizForm.questions[qIndex].options.forEach((opt: any, idx: number) => { opt.is_correct = (idx === oIndex); });
 };
 
 const handleSaveQuiz = async () => {
-  // Validate sơ bộ
+  // Validate số lượng
+  if (quizForm.questions.length > quizForm.total_questions) {
+      ElMessage.warning(`Lỗi: Bạn đã ghim ${quizForm.questions.length} câu, nhưng Tổng số câu chỉ là ${quizForm.total_questions}!`);
+      return;
+  }
+
+  // Validate nội dung câu ghim
   if (quizForm.questions.some(q => !q.content || q.options.some((o:any) => !o.content))) {
-    ElMessage.warning('Vui lòng điền đầy đủ nội dung câu hỏi và đáp án!');
+    ElMessage.warning('Vui lòng điền đầy đủ nội dung câu hỏi ghim và đáp án!');
     return;
   }
   
+  // Gửi Payload bao gồm cả cấu hình luật và mảng câu hỏi ghim
   const success = await store.saveQuizConfig(selectedCourse.value.id, quizForm);
   if (success) { showQuizDrawer.value = false; }
 };

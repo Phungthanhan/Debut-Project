@@ -11,4 +11,15 @@ export const lmsAdminRoutes: RouteRecordRaw[] = [
       requiresStaff: true
     }
   },
+
+  {
+    path: 'lms-questions', 
+    name: 'AdminLmsQuestionBank',
+    component: () => import('./pages/QuestionBankPage.vue'),
+    meta: { 
+      title: 'Ngân hàng câu hỏi', 
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  },
 ];
