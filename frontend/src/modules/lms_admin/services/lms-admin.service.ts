@@ -83,4 +83,41 @@ export const lmsAdminService = {
   deleteLesson(lessonId: number) {
     return request.delete<any, any>(`${BASE_URL}/lessons/${lessonId}`);
   },
+  // ==========================================
+  // API QUẢN LÝ LỘ TRÌNH (LEARNING PATH)
+  // ==========================================
+  getAllPaths() {
+    return request.get<any, any>(`/admin/lms/paths`);
+  },
+  createPath(payload: { title: string; description?: string }) {
+    return request.post<any, any>(`/admin/lms/paths`, payload);
+  },
+  getCoursesByPath(pathId: number) {
+    return request.get<any, any>(`/admin/lms/paths/${pathId}/courses`);
+  },
+  addCourseToPath(pathId: number, payload: { courseId: number; isMandatory: boolean }) {
+    return request.post<any, any>(`/admin/lms/paths/${pathId}/courses`, payload);
+  },
+  // 🔥 2 HÀM MỚI: Xóa và Đảo vị trí
+  removeCourseFromPath(pathId: number, courseId: number) {
+    return request.delete<any, any>(`/admin/lms/paths/${pathId}/courses/${courseId}`);
+  },
+
+  swapCourseOrderInPath(pathId: number, courseId: number, direction: 'UP' | 'DOWN') {
+    return request.put<any, any>(`/admin/lms/paths/${pathId}/courses/${courseId}/swap?direction=${direction}`);
+  },
+  // ==========================================
+  // API GÁN LỘ TRÌNH CHO CỘNG TÁC VIÊN
+  // ==========================================
+  getAffiliatesWithPaths() {
+    return request.get<any, any>(`/admin/lms/paths/affiliates`);
+  },
+  
+  assignPathToAffiliate(payload: { userId: number; pathId: number | null }) {
+    return request.put<any, any>(`/admin/lms/paths/assign`, payload);
+  },
+
+  bulkAssignPathToAffiliates(payload: { userIds: number[]; pathId: number | null }) {
+    return request.put<any, any>(`/admin/lms/paths/assign/bulk`, payload);
+  }
 };

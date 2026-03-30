@@ -126,4 +126,17 @@ public class AffiliateLmsController {
                 .result(lmsService.getPersonalDashboard(user.getId()))
                 .build();
     }
+
+    @GetMapping("/my-path")
+    @PreAuthorize("isAuthenticated()") // Nhớ thêm dòng này để bảo mật nhé
+    public ApiResponse<MyLearningPathResponse> getMyLearningPath(@CurrentUser User user) {
+
+        MyLearningPathResponse response = lmsService.getMyLearningPath(user.getId());
+
+        return ApiResponse.<MyLearningPathResponse>builder()
+                .code(1000)
+                .message("Lấy lộ trình thành công")
+                .result(response)
+                .build();
+    }
 }

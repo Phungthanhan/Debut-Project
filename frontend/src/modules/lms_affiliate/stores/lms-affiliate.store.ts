@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { lmsAffiliateService, type AffiliateDashboardResponse, type AffiliateCourseListResponse, type LessonProgressResponse } from '../services/lms-affiliate.service';
+import { lmsAffiliateService, type AffiliateDashboardResponse, type AffiliateCourseListResponse, type LessonProgressResponse, type MyLearningPathResponse } from '../services/lms-affiliate.service';
 import { ElMessage } from 'element-plus';
 import { useAppStore } from '@/stores/app.store'; // File store dùng để hiển thị thông báo lỗi
 
@@ -27,6 +27,9 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliate', () => {
 
   // Thêm state
   const currentQuiz = ref<any>(null);
+
+  const myLearningPath = ref<MyLearningPathResponse | null>(null);
+  const isLoadingPath = ref(false);
 
   // ==========================================
   // ACTIONS (Các hàm gọi API của Tường)
@@ -113,6 +116,19 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliate', () => {
     }
   };
 
+  const fetchMyLearningPath = async () => {
+    isLoadingPath.value = true;
+    try {
+      const res: any = await lmsAffiliateService.getMyLearningPath();
+      // Gán dữ liệu (Tùy cấu trúc ApiResponse của dự án, có thể là res.result hoặc res.data)
+      myLearningPath.value = res.result || res.data || null; 
+    } catch (error) {
+      console.error("Lỗi khi lấy lộ trình:", error);
+    } finally {
+      isLoadingPath.value = false;
+    }
+  };
+
   return {
     // State
     isLoading,
@@ -121,6 +137,8 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliate', () => {
     currentLessons,
     lessonProgresses,
     currentQuiz,
+    myLearningPath,
+    isLoadingPath,
     
     // Actions
     fetchDashboard,
@@ -129,6 +147,7 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliate', () => {
     pingProgress,
     completeLesson,
     startQuiz,  
-    submitQuiz
+    submitQuiz,
+    fetchMyLearningPath
   };
 });

@@ -25,4 +25,20 @@ public interface AffiliateLmsService {
     void publishCourse(Long courseId);
     void updateCourse(Long courseId, org.example.goalinproject.lms.dto.request.CreateCourseRequest request);
     void deleteLesson(Long lessonId);
+    LearningPathResponse createLearningPath(org.example.goalinproject.lms.dto.request.CreatePathRequest request);
+    void addCourseToPath(Long pathId, org.example.goalinproject.lms.dto.request.AddCourseToPathRequest request);
+    MyLearningPathResponse getMyLearningPath(Long currentUserId);
+    List<LearningPathResponse> getAllPaths();
+    List<CourseResponse> getCoursesByPath(Long pathId);
+
+
+    void assignPathToAffiliate(org.example.goalinproject.lms.dto.request.AssignPathRequest request);
+    // Thêm hàm lấy danh sách CTV để Admin chọn
+    List<AffiliateProfileResponse> getAllAffiliatesWithPaths();
+
+    void bulkAssignPathToAffiliates(org.example.goalinproject.lms.dto.request.BulkAssignPathRequest request);
+
+
+    void swapCourseOrderInPath(Long pathId, Long courseId, String direction);
+    void removeCourseFromPath(Long pathId, Long courseId);
 }

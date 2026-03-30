@@ -3,7 +3,7 @@
     <div class="mb-6 flex items-center gap-4">
       <el-button
         circle
-        @click="router.push('/portal/lms-courses')"
+        @click="handleBack"
         class="!bg-white hover:!bg-slate-100 border-slate-200 shadow-sm hover-lift"
       >
         <span class="text-xl">←</span>
@@ -133,6 +133,15 @@ onMounted(async () => {
     ElMessage.warning("Khóa học này chưa có bài giảng nào!");
   }
 });
+
+const handleBack = () => {
+  /**
+   * Giải pháp thông minh:
+   * Nếu User đến từ trang "Lộ trình" (Timeline dọc), nó sẽ back về Lộ trình.
+   * Nếu User đến từ trang "Danh sách khóa học" (Ô vuông), nó sẽ back về đó.
+   */
+  router.back(); 
+};
 </script>
 
 <style scoped>

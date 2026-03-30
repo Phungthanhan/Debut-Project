@@ -14,4 +14,5 @@ public interface AffiliateQuizAttemptRepository extends JpaRepository<AffiliateQ
     Optional<AffiliateQuizAttempt> findTopByUserIdOrderByScoreDesc(Long userId);
     // Đếm tổng số bài test mà User đã thi đỗ
     long countByUserIdAndIsPassedTrue(Long userId);
+    // Kiểm tra xem User đã đậu bài test của Khóa học này chưa
 }

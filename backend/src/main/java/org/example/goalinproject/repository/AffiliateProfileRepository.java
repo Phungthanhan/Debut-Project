@@ -20,4 +20,6 @@ public interface AffiliateProfileRepository extends JpaRepository<AffiliateProfi
     Page<AffiliateProfile> findAllWithFilter(@Param("status") String status, Pageable pageable);
 
     AffiliateProfile findByUserId(Long userId);
+
+    List<AffiliateProfile> findAllByUserIdIn(List<Long> userIds);
 }

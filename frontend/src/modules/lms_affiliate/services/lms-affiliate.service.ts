@@ -5,6 +5,26 @@ import request from '@/shared/services/request';
 // INTERFACES (Map chuẩn 100% với Backend DTO)
 // ==========================================
 
+// Thêm các Interface này vào phần đầu file
+export interface PathCourseDto {
+  courseId: number;
+  title: string;
+  thumbnailUrl: string;
+  orderIndex: number;
+  isMandatory: boolean;
+  isUnlocked: boolean; // Ổ khóa
+  status: string;      // COMPLETED, IN_PROGRESS, NOT_STARTED
+}
+
+export interface MyLearningPathResponse {
+  pathId: number;
+  title: string;
+  description: string;
+  progressPercent: number;
+  courses: PathCourseDto[];
+}
+
+
 // 1. DTO cho Dashboard (Module 5)
 export interface AffiliateDashboardResponse {
   totalMandatoryCourses: number;
@@ -103,6 +123,11 @@ export const lmsAffiliateService = {
   // API Nộp bài - Đã thêm chữ 'zes' cho khớp Backend
   submitQuiz(quizId: number, payload: SubmitQuizPayload) {
     return request.post<any, any>(`/lms/quizzes/${quizId}/submit`, payload); 
+  },
+  // Thêm hàm gọi API vào object service của bạn
+  getMyLearningPath() {
+    return request.get<any, MyLearningPathResponse>(`/lms/my-path`);
   }
+
   
 };
