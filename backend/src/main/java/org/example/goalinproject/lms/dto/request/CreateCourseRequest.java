@@ -13,4 +13,8 @@ public class CreateCourseRequest {
 
     @JsonProperty("is_mandatory")
     private Boolean isMandatory;
+
+    // 🔥 Bổ sung trường nhận link ảnh
+    @JsonProperty("thumbnail_url")
+    private String thumbnailUrl;
 }

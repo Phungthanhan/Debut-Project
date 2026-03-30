@@ -34,4 +34,8 @@ public class AffiliateLesson {
 
     @Column(name = "created_at", updatable = false, insertable = false)
     private LocalDateTime createdAt;
+
+    // Thêm đoạn này vào dưới cột contentType
+    @Column(name = "content", columnDefinition = "TEXT")
+    private String content;
 }

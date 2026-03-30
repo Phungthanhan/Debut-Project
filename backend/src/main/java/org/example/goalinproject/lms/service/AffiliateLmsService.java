@@ -1,9 +1,6 @@
 package org.example.goalinproject.lms.service;
 
-import org.example.goalinproject.lms.dto.request.CreateCourseRequest;
-import org.example.goalinproject.lms.dto.request.CreateLessonRequest;
-import org.example.goalinproject.lms.dto.request.SaveQuizRequest;
-import org.example.goalinproject.lms.dto.request.SubmitQuizRequest;
+import org.example.goalinproject.lms.dto.request.*;
 import org.example.goalinproject.lms.dto.response.*;
 
 import java.util.List;
@@ -21,4 +18,27 @@ public interface AffiliateLmsService {
     QuizStartResponse startQuiz(Long courseId);
     SubmitQuizResponse submitQuiz(Long quizId, SubmitQuizRequest request, Long userId);
     void saveQuiz(Long courseId, SaveQuizRequest request);
+    // 🔥 CÁC HÀM MỚI BỔ SUNG:
+    void pingLessonProgress(Long lessonId, PingProgressRequest request, Long userId);
+    AffiliateDashboardResponse getPersonalDashboard(Long userId);
+    void updateLesson(Long lessonId, org.example.goalinproject.lms.dto.request.UpdateLessonRequest request);
+    void publishCourse(Long courseId);
+    void updateCourse(Long courseId, org.example.goalinproject.lms.dto.request.CreateCourseRequest request);
+    void deleteLesson(Long lessonId);
+    LearningPathResponse createLearningPath(org.example.goalinproject.lms.dto.request.CreatePathRequest request);
+    void addCourseToPath(Long pathId, org.example.goalinproject.lms.dto.request.AddCourseToPathRequest request);
+    MyLearningPathResponse getMyLearningPath(Long currentUserId);
+    List<LearningPathResponse> getAllPaths();
+    List<CourseResponse> getCoursesByPath(Long pathId);
+
+
+    void assignPathToAffiliate(org.example.goalinproject.lms.dto.request.AssignPathRequest request);
+    // Thêm hàm lấy danh sách CTV để Admin chọn
+    List<AffiliateProfileResponse> getAllAffiliatesWithPaths();
+
+    void bulkAssignPathToAffiliates(org.example.goalinproject.lms.dto.request.BulkAssignPathRequest request);
+
+
+    void swapCourseOrderInPath(Long pathId, Long courseId, String direction);
+    void removeCourseFromPath(Long pathId, Long courseId);
 }

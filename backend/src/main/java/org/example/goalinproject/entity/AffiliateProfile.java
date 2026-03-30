@@ -72,4 +72,8 @@ public class AffiliateProfile {
     @UpdateTimestamp
     @Column(name = "updated_at", insertable = false)
     private LocalDateTime updatedAt;
+
+    // Nối với bảng lộ trình học tập
+    @Column(name = "learning_path_id")
+    private Long learningPathId;
 }
