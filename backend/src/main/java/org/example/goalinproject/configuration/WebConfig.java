@@ -25,20 +25,5 @@ public class WebConfig implements WebMvcConfigurer {
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
         resolvers.add(currentUserArgumentResolver);
     }
-
-    @Override
-    public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        // 1. Lấy đường dẫn chuẩn
-        String resourcePath = Paths.get(uploadPath).toAbsolutePath().toUri().toString();
-
-        if (!resourcePath.endsWith("/")) {
-            resourcePath += "/";
-        }
-
-        System.out.println("🔥 WebConfig FINAL PATH: " + resourcePath);
-
-        registry.addResourceHandler("/uploads/**")
-                .addResourceLocations(resourcePath);
-    }
 }
 

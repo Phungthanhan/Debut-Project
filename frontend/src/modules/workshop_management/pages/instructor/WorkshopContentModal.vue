@@ -3,7 +3,7 @@ import { ref, reactive, watch, onMounted, computed } from 'vue';
 import { ElMessage } from 'element-plus';
 import { useWorkshopStore, type WorkshopProposal } from '@/modules/workshop_management/stores/workshop.store';
 import { storeToRefs } from 'pinia';
-import { Clock, Video, Link as LinkIcon, FileText, BookOpen, Image as ImageIcon } from 'lucide-vue-next';
+import { AlertTriangle, Info, Clock, Video, Link as LinkIcon, FileText, BookOpen, Image as ImageIcon } from 'lucide-vue-next';
 const store = useWorkshopStore();
 const { feedbackForms } = storeToRefs(store);
 
@@ -103,6 +103,12 @@ const handleConfirmSchedule = async () => {
 const handleImageError = (e: Event) => {
     (e.target as HTMLImageElement).src = 'https://placehold.co/600x400?text=No+Image';
 };
+
+const isReadOnly = computed(() => {
+    if (!props.proposal) return false;
+    const status = props.proposal.status ? props.proposal.status.toLowerCase() : '';
+    return status !== 'draft' && status !== 'rejected';
+});
 </script>
 
 <template>
@@ -157,31 +163,51 @@ const handleImageError = (e: Event) => {
             <div class="grid grid-cols-2 gap-6">
                 <div class="space-y-4">
                     <div>
-                        <label class="block text-sm font-bold text-gray-700 mb-1 flex items-center gap-1">
+                        <label class="block text-sm font-bold mb-1 text-gray-700 flex items-center gap-1">
                             <ImageIcon class="w-4 h-4" /> Link Ảnh bìa
                         </label>
-                        <el-input v-model="form.thumbnailUrl" placeholder="Dán link ảnh (VD: https://imgur.com/...)"
-                            clearable class="mb-3" />
+
+                        <el-input v-model="form.thumbnailUrl" placeholder="Dán link ảnh trực tiếp (đuôi .jpg, .png...)"
+                            :disabled="isReadOnly" class="mb-3" clearable />
 
                         <div v-if="form.thumbnailUrl"
                             class="relative w-full h-32 rounded-lg overflow-hidden border shadow-sm group bg-gray-100">
-                            <img :src="form.thumbnailUrl" class="w-full h-full object-cover"
-                                @error="handleImageError" />
-                            <div
+                            
+                            <el-image 
+    :src="form.thumbnailUrl" 
+    class="w-full h-full object-contain p-1"
+    fit="contain"
+>
+                                <template #error>
+                                    <div class="flex flex-col items-center justify-center h-full w-full bg-red-50 text-red-500 p-2 text-center">
+                                        <AlertTriangle class="w-6 h-6 mb-1" />
+                                        <span class="text-xs font-bold">Lỗi hiển thị ảnh!</span>
+                                        <span class="text-[10px]">Link này là một trang web, không phải file ảnh trực tiếp.</span>
+                                    </div>
+                                </template>
+                            </el-image>
+
+                            <div v-if="!isReadOnly"
                                 class="absolute inset-0 bg-black/40 flex items-start justify-end p-2 opacity-0 group-hover:opacity-100 transition">
-                                <el-button type="danger" size="small" circle plain
-                                    @click="form.thumbnailUrl = ''">✕</el-button>
+                                <el-button type="danger" size="small" circle plain @click="form.thumbnailUrl = ''">
+                                    ✕
+                                </el-button>
                             </div>
                         </div>
+
                         <div v-else
                             class="w-full h-32 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center text-gray-400 bg-gray-50 transition">
                             <ImageIcon class="w-6 h-6 mb-1 opacity-50" />
                             <span class="text-xs">Chưa có ảnh minh họa</span>
                         </div>
 
-                        <p class="text-xs text-gray-500 mt-2 flex items-center gap-1">
-                            Lưu ý: Nên up link ảnh Canva để có chất lượng tốt nhất.
-                        </p>
+                        <div class="bg-blue-50 p-2 rounded mt-2 border border-blue-100">
+                            <p class="text-[11px] text-gray-600 leading-relaxed">
+                                <Info class="w-3 h-3 inline-block text-blue-500 mb-0.5" /> 
+                                <b>Mẹo dán link ảnh:</b> Hệ thống không thể đọc link chia sẻ của Canva hay Google Drive. <br>
+                                👉 Hãy nhấp chuột phải vào bức ảnh trên web, chọn <b>"Sao chép địa chỉ hình ảnh"</b> (Copy image address) và dán vào đây.
+                            </p>
+                        </div>
                     </div>
                 </div>
                 <div class="space-y-4">

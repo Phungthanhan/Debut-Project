@@ -1,9 +1,8 @@
 <script setup>
-import { ref, onMounted, reactive } from 'vue';
+import { ref, onMounted, reactive, computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useLecturerStore } from '@/modules/lecturer_profiles/store/Lecturer.store';
-
-// Import components
+import { optimizeCloudinaryAvatar } from '@/shared/utils/cloudinaryHelper';
 import Avatar from '@/shared/components/base/BaseAvatar.vue';
 import Badge from '@/shared/components/base/BaseBadge.vue';
 import Button from '@/shared/components/base/BaseButton.vue';
@@ -11,7 +10,6 @@ import Skeleton from '@/shared/components/base/BaseSkeleton.vue';
 
 // --- KẾT NỐI STORE ---
 const store = useLecturerStore();
-// Dùng storeToRefs để giữ tính reactive cho state và getters
 const { profile, loading, error, badgeVariant, statusText } = storeToRefs(store);
 
 // --- 1. FETCH DATA ---
@@ -40,10 +38,7 @@ const openEditModal = () => {
         editForm.address = profile.value.address || '';
         editForm.cvUrl = profile.value.cvUrl || '';
         editForm.avatar = profile.value.avatar || '';
-        // Deep clone certificates để không sửa trực tiếp vào store khi chưa lưu
         editForm.certificates = JSON.parse(JSON.stringify(profile.value.certificates || []));
-
-        // Reset lỗi
         Object.keys(errors).forEach(key => errors[key] = '');
         showEditModal.value = true;
     }
@@ -157,6 +152,13 @@ const handleUpdate = async () => {
         submitting.value = false;
     }
 };
+const displayAvatarUrl = computed(() => {
+    // Nếu có ảnh thật -> Gọi hàm Cloudinary nén & cắt tròn
+    if (profile.value?.avatar) {
+        return optimizeCloudinaryAvatar(profile.value.avatar, 150);
+    }
+    return `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.value?.fullName || 'U')}&background=random&color=fff`;
+});
 </script>
 
 <template>
@@ -185,9 +187,11 @@ const handleUpdate = async () => {
                 </div>
 
                 <Avatar
-                    :src="profile.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.fullName)}&background=random&color=fff`"
-                    :alt="profile.fullName" size="xl"
-                    class="border-4 border-[var(--bg-surface)] shadow-sm mb-4 bg-white object-cover" />
+    :src="displayAvatarUrl"
+    :alt="profile.fullName" 
+    size="xl"
+    class="border-4 border-[var(--bg-surface)] shadow-sm mb-4 bg-white object-cover" 
+/>
 
                 <h1 class="text-2xl font-bold text-[var(--color-royal)] mb-2">{{ profile.fullName }}</h1>
 
@@ -283,7 +287,7 @@ const handleUpdate = async () => {
                     <div class="space-y-4">
 
                         <div class="flex flex-col items-center gap-3 mb-4">
-                            <img :src="editForm.avatar || 'https://placehold.co/150x150?text=No+Image'"
+                            <img :src="editForm.avatar ? optimizeCloudinaryAvatar(editForm.avatar, 150) : 'https://placehold.co/150x150?text=No+Image'"
      class="w-24 h-24 rounded-full object-cover border border-gray-300 shadow-sm" />
                             <div class="relative overflow-hidden">
                                 <button

@@ -9,6 +9,7 @@ import ServicePackageFilter from "./ServicePackageFilter.vue";
 import { useServicePackageStore, type ServicePackageExtended } from "@/modules/class_service_management/stores/servicePackage.store";
 import { storeToRefs } from "pinia";
 import { useAuthStore } from '@/modules/auth/stores/auth.store'; 
+import { optimizeCloudinaryAvatar } from "@/shared/utils/cloudinaryHelper";
 
 const authStore = useAuthStore();
 const store = useServicePackageStore();
@@ -83,9 +84,14 @@ const columns = [
   {
     key: 'images', label: 'Hình ảnh', width: '100px', align: 'center',
     render: (val: any) => {
-      const src = (Array.isArray(val) && val.length > 0) ? val[0] : 'https://placehold.co/150x150?text=No+Image';
+      const originalSrc = (Array.isArray(val) && val.length > 0) ? val[0] : null;
+      
+      const src = originalSrc 
+        ? optimizeCloudinaryAvatar(originalSrc, 100) 
+        : 'https://placehold.co/100x100?text=No+Image';
+
       return h('div', { class: 'w-12 h-12 rounded-lg border border-gray-200 overflow-hidden shadow-sm mx-auto' },
-        h('img', { src, class: 'w-full h-full object-cover' })
+        h('img', { src, class: 'w-full h-full object-cover', loading: 'lazy' }) // 💡 Mẹo: thêm loading="lazy" để lướt tới đâu load tới đó
       );
     }
   },

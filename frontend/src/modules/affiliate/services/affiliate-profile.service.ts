@@ -1,5 +1,5 @@
 import request from '@/shared/services/request';
-import type { ApiResponse } from './affiliate.service'; // Giả định bạn có interface chung này
+import type { ApiResponse } from './affiliate.service';
 
 export interface KycUpdateRequest {
   fullName: string;
@@ -12,11 +12,10 @@ export interface KycUpdateRequest {
   bankBranch: string;
   idCardFrontUrl: string;
   idCardBackUrl: string;
-  kycStatus?: string; // Dùng để đọc trạng thái trả về
+  kycStatus?: string; 
 }
 
 class AffiliateProfileService {
-  // Bỏ hẳn /api/v1
   getMyProfile() {
     return request.get<any, ApiResponse<KycUpdateRequest>>('/affiliates/me/profile');
   }
@@ -25,17 +24,49 @@ class AffiliateProfileService {
     return request.put<any, ApiResponse<any>>('/affiliates/me/kyc', data);
   }
 
-  // Upload File dùng chung
-  uploadFile(file: File, folder: string = 'goalin_kyc') {
+  // 🛠️ ĐÃ SỬA: Bổ sung logic xử lý URL trả về từ Cloudinary
+  async uploadFile(file: File, folder: string = 'goalin/affiliate_kyc'): Promise<string> {
     const formData = new FormData();
     formData.append('file', file);
-    
-    return request.post<any, ApiResponse<string>>(`/files/upload`, formData, {
-      params: { folder }, // Dùng params để URL tự nối dạng ?folder=goalin_kyc
-      headers: {
-        'Content-Type': 'multipart/form-data'
+    formData.append('folder', folder); 
+
+    try {
+      const res: any = await request.post('/files/upload', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+
+      let cloudUrl = "";
+      
+      if (typeof res === 'string') {
+        cloudUrl = res;
+      } else if (res?.result) {
+        cloudUrl = res.result;
+      } else if (res?.data?.result) {
+        cloudUrl = res.data.result;
+      } else if (res?.url) {
+        cloudUrl = res.url;
+      } else if (res?.data?.url) {
+        cloudUrl = res.data.url;
+      } else if (typeof res?.data === 'string') {
+        cloudUrl = res.data;
+      } else if (res?.message && res.message.startsWith("http")) {
+        cloudUrl = res.message;
+      } else if (res?.data?.message && res.data.message.startsWith("http")) {
+        cloudUrl = res.data.message;
       }
-    });
+
+      if (!cloudUrl || !cloudUrl.startsWith("http")) {
+          console.error("Lỗi trích xuất URL Affiliate KYC:", res);
+          throw new Error("Không nhận được đường dẫn ảnh từ máy chủ");
+      }
+
+      return cloudUrl;
+    } catch (error) {
+      console.error("Lỗi upload ảnh KYC:", error);
+      throw error;
+    }
   }
 }
 
