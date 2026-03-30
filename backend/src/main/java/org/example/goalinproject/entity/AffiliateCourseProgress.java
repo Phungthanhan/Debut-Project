@@ -31,4 +31,9 @@ public class AffiliateCourseProgress {
 
     @Column(name = "created_at", updatable = false, insertable = false)
     private LocalDateTime createdAt;
+
+    // Thêm trường này để cộng dồn số giây đã xem thực tế (chống tua video)
+    @Column(name = "accumulated_seconds")
+    @Builder.Default
+    private Integer accumulatedSeconds = 0;
 }

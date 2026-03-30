@@ -8,9 +8,14 @@ import lombok.Data;
 @Builder
 public class CourseResponse {
     private Long id;
-
     private String title;
+    private String description; // 🔥 THÊM DÒNG NÀY
 
     @JsonProperty("is_mandatory")
     private Boolean isMandatory;
+
+    @JsonProperty("thumbnail_url")
+    private String thumbnailUrl; // 🔥 THÊM DÒNG NÀY
+
+    private String status; // 🔥 THÊM DÒNG NÀY
 }

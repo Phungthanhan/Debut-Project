@@ -27,6 +27,18 @@ public class AffiliateCourse {
     @Builder.Default
     private Boolean isMandatory = false;
 
+    @Column(name = "order_index")
+    @Builder.Default
+    private Integer orderIndex = 0;
+
+    // Sẵn tiện thêm luôn 2 cột này phục vụ giao diện (như đã phân tích ở Module 1)
+    @Column(name = "thumbnail_url", length = 500)
+    private String thumbnailUrl;
+
+    @Column(name = "status", length = 50)
+    @Builder.Default
+    private String status = "DRAFT";
+
     @Column(name = "created_at", updatable = false, insertable = false)
     private LocalDateTime createdAt;
 

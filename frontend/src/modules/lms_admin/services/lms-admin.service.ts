@@ -27,8 +27,9 @@ export interface LessonResponse {
 export interface CreateLessonRequest {
   course_id: number;
   title: string;
-  video_url: string;
-  content_type?: string; 
+  video_url?: string; // Dùng dấu ? vì bài chữ sẽ ko cần gửi cái này
+  content_type: string; 
+  content?: string; // 🔥 Đã thêm: Gửi HTML/Text bài giảng chữ xuống Backend
 }
 
 export interface QuizDetailResponse {
@@ -66,5 +67,20 @@ export const lmsAdminService = {
   // 🔥 ĐÃ FIX: Chuyển từ .get sang .post
   saveQuiz(courseId: number, payload: any) {
     return request.post<any, any>(`${BASE_URL}/${courseId}/quiz`, payload);
-  }
+  },
+  // Thêm vào trong hằng số lmsAdminService
+  updateLesson(lessonId: number, payload: Omit<CreateLessonRequest, 'course_id'>) {
+    return request.put<any, any>(`${BASE_URL}/lessons/${lessonId}`, payload);
+  },
+  publishCourse(courseId: number) {
+    return request.put<any, any>(`${BASE_URL}/${courseId}/publish`);
+  },
+  // Cập nhật khóa học
+  updateCourse(courseId: number, payload: any) {
+    return request.put<any, any>(`${BASE_URL}/${courseId}`, payload);
+  },
+  // Cập nhật vào danh sách lmsAdminService
+  deleteLesson(lessonId: number) {
+    return request.delete<any, any>(`${BASE_URL}/lessons/${lessonId}`);
+  },
 };

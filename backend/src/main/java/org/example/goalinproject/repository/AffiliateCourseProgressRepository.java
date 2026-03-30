@@ -1,5 +1,6 @@
 package org.example.goalinproject.repository;
 
+import org.example.goalinproject.entity.AffiliateCourse;
 import org.example.goalinproject.entity.AffiliateCourseProgress;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -16,4 +17,18 @@ public interface AffiliateCourseProgressRepository extends JpaRepository<Affilia
 
     // Lấy tiến độ của 1 bài giảng cụ thể (Dùng cho API 3.8)
     Optional<AffiliateCourseProgress> findByUserIdAndLessonId(Long userId, Long lessonId);
+
+    // Đếm số bài học đã hoàn thành trong 1 danh sách bài học cụ thể
+    long countByUserIdAndLessonIdInAndStatus(Long userId, List<Long> lessonIds, String status);
+
+    // Lấy tổng số bài giảng và số bài giảng đã hoàn thành của 1 user (Cho Dashboard)
+    @org.springframework.data.jpa.repository.Query(value =
+            "SELECT " +
+                    "  (SELECT COUNT(l.id) FROM affiliate_lessons l) AS total_lessons, " +
+                    "  (SELECT COUNT(p.id) FROM affiliate_course_progress p WHERE p.user_id = :userId AND p.status = 'COMPLETED') AS completed_lessons",
+            nativeQuery = true)
+    java.util.Map<String, Long> getLearningProgressStats(@org.springframework.data.repository.query.Param("userId") Long userId);
+
+    // Xóa tất cả tiến độ liên quan đến 1 bài giảng
+    void deleteAllByLessonId(Long lessonId);
 }

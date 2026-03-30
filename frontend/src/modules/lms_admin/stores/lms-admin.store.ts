@@ -66,6 +66,20 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
     }
   };
 
+  const updateLesson = async (lessonId: number, payload: any) => {
+    isSubmitting.value = true;
+    try {
+      await lmsAdminService.updateLesson(lessonId, payload);
+      appStore.notifySuccess('Đã cập nhật bài giảng thành công!');
+      return true;
+    } catch (error: any) {
+      appStore.notifyError(error.response?.data?.message || 'Lỗi cập nhật bài giảng');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+
   // 3. Quản lý Bài thi (Quiz)
   const fetchQuiz = async (courseId: number) => {
     isLoading.value = true;
@@ -98,6 +112,49 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
     }
   };
 
+  const publishCourse = async (courseId: number) => {
+    isLoading.value = true;
+    try {
+      await lmsAdminService.publishCourse(courseId);
+      appStore.notifySuccess('Đã chuyển khóa học sang trạng thái Đang chạy!');
+      await fetchCourses(); // Load lại danh sách
+      return true;
+    } catch (error: any) {
+      appStore.notifyError('Lỗi xác nhận khóa học');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+  const updateCourse = async (courseId: number, payload: any) => {
+    isSubmitting.value = true;
+    try {
+      await lmsAdminService.updateCourse(courseId, payload);
+      appStore.notifySuccess('Đã cập nhật khóa học thành công!');
+      await fetchCourses(); // Load lại danh sách mới
+      return true;
+    } catch (error: any) {
+      appStore.notifyError(error.response?.data?.message || 'Lỗi cập nhật khóa học');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+  
+  const deleteLesson = async (lessonId: number, courseId: number) => {
+    try {
+      await lmsAdminService.deleteLesson(lessonId);
+      appStore.notifySuccess('Đã xóa bài giảng thành công!');
+      await fetchLessons(courseId); // Tải lại danh sách ngay lập tức
+      return true;
+    } catch (error: any) {
+      appStore.notifyError(error.response?.data?.message || 'Lỗi khi xóa bài giảng');
+      return false;
+    }
+  };
+
+
   return {
     courses,
     currentLessons,
@@ -109,6 +166,10 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
     fetchLessons,
     createLesson,
     fetchQuiz,
-    saveQuizConfig
+    saveQuizConfig,
+    publishCourse,
+    updateCourse,
+    updateLesson,
+    deleteLesson
   };
 });

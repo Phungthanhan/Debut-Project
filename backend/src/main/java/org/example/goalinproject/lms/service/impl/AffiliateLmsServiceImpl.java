@@ -28,6 +28,10 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     private final AffiliateQuizOptionRepository optionRepository;
     private final AffiliateCourseProgressRepository progressRepository;
     private final AffiliateQuizAttemptRepository attemptRepository;
+    // 🔥 THÊM 3 REPOSITORY NÀY VÀO ĐỂ LẤY REAL DATA
+    private final AffiliateProfileRepository profileRepository;
+    private final AffiliateKpiRecordRepository kpiRecordRepository;
+    private final AffiliateRankRepository rankRepository;
 
     // =========================================================
     // API 3.1: Lấy danh sách Khóa học (Admin)
@@ -38,14 +42,15 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                 .map(course -> CourseResponse.builder()
                         .id(course.getId())
                         .title(course.getTitle())
+                        .description(course.getDescription()) // 🔥 THÊM
                         .isMandatory(course.getIsMandatory())
+                        .thumbnailUrl(course.getThumbnailUrl()) // 🔥 THÊM
+                        .status(course.getStatus()) // 🔥 THÊM
                         .build())
                 .toList();
     }
 
-    // =========================================================
-    // API 3.2: Tạo Khóa học mới (Admin)
-    // =========================================================
+    // Sửa hàm tạo khóa học
     @Override
     @Transactional
     public CreateCourseResponse createCourse(CreateCourseRequest request) {
@@ -53,18 +58,54 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
             throw new RuntimeException("Tên khóa học đã tồn tại");
         }
 
+        // Tự động sắp xếp index
+        Integer maxOrder = courseRepository.findMaxOrderIndex(); // Yêu cầu viết hàm này trong Repository
+        int nextOrder = (maxOrder != null) ? maxOrder + 1 : 1;
+
         AffiliateCourse course = AffiliateCourse.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
-                // Nếu Frontend không gửi lên, mặc định là false
                 .isMandatory(request.getIsMandatory() != null ? request.getIsMandatory() : false)
+                .thumbnailUrl(request.getThumbnailUrl()) // 🔥 Lưu URL ảnh
+                .orderIndex(nextOrder)
+                .status("DRAFT") // 🔥 Mặc định khóa học tạo ra là Bản Nháp
                 .build();
 
         course = courseRepository.save(course);
+        return CreateCourseResponse.builder().id(course.getId()).build();
+    }
 
-        return CreateCourseResponse.builder()
-                .id(course.getId())
-                .build();
+    // =========================================================
+    // API: Cập nhật Khóa học
+    // =========================================================
+    @Override
+    @Transactional
+    public void updateCourse(Long courseId, CreateCourseRequest request) {
+        org.example.goalinproject.entity.AffiliateCourse course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
+
+        // Kiểm tra xem tên mới có bị trùng với khóa học KHÁC không
+        if (!course.getTitle().equalsIgnoreCase(request.getTitle()) &&
+                courseRepository.existsByTitleIgnoreCase(request.getTitle())) {
+            throw new RuntimeException("Tên khóa học đã tồn tại");
+        }
+
+        course.setTitle(request.getTitle());
+        course.setDescription(request.getDescription());
+        course.setIsMandatory(request.getIsMandatory() != null ? request.getIsMandatory() : false);
+        course.setThumbnailUrl(request.getThumbnailUrl());
+
+        courseRepository.save(course);
+    }
+
+    // Viết thêm hàm này (Nhớ khai báo trong interface AffiliateLmsService)
+    @Override
+    @Transactional
+    public void publishCourse(Long courseId) {
+        AffiliateCourse course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
+        course.setStatus("PUBLISHED"); // Đổi trạng thái để public cho học sinh
+        courseRepository.save(course);
     }
 
     // =========================================================
@@ -82,6 +123,8 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                         .id(lesson.getId())
                         .title(lesson.getTitle())
                         .videoUrl(lesson.getVideoUrl())
+                        .contentType(lesson.getContentType())
+                        .content(lesson.getContent()) // 🔥 THÊM DÒNG NÀY ĐỂ VUE LẤY ĐƯỢC CHỮ
                         .orderIndex(lesson.getOrderIndex())
                         .build())
                 .toList();
@@ -105,8 +148,10 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                 .courseId(request.getCourseId())
                 .title(request.getTitle())
                 .videoUrl(request.getVideoUrl())
+                // Đồng đội bạn đang để mặc định là "VIDEO", ta giữ nguyên logic của bạn ấy
                 .contentType(request.getContentType() != null ? request.getContentType() : "VIDEO")
-                .orderIndex(maxOrder + 1)
+                .content(request.getContent()) // 🔥 THÊM DÒNG NÀY ĐỂ LƯU CHỮ
+                .orderIndex(maxOrder != null ? maxOrder + 1 : 1) // Cẩn thận vụ maxOrder bị null nhé!
                 .build();
 
         lesson = lessonRepository.save(lesson);
@@ -114,6 +159,40 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         return org.example.goalinproject.lms.dto.response.CreateLessonResponse.builder()
                 .id(lesson.getId())
                 .build();
+    }
+
+    // =========================================================
+    // API 3.4.1: Cập nhật Bài giảng (Admin)
+    // =========================================================
+    @Override
+    @Transactional
+    public void updateLesson(Long lessonId, org.example.goalinproject.lms.dto.request.UpdateLessonRequest request) {
+        AffiliateLesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new RuntimeException("Bài giảng không tồn tại"));
+
+        lesson.setTitle(request.getTitle());
+        lesson.setContentType(request.getContentType() != null ? request.getContentType() : "VIDEO");
+        lesson.setVideoUrl(request.getVideoUrl());
+        lesson.setContent(request.getContent());
+
+        lessonRepository.save(lesson);
+    }
+
+
+    // =========================================================
+    // API: Xóa Bài giảng
+    // =========================================================
+    @Override
+    @Transactional
+    public void deleteLesson(Long lessonId) {
+        if (!lessonRepository.existsById(lessonId)) {
+            throw new RuntimeException("Bài giảng không tồn tại");
+        }
+        // 1. DỌN DẸP DỮ LIỆU CON: Xóa toàn bộ tiến độ học của học sinh với bài này trước
+        progressRepository.deleteAllByLessonId(lessonId);
+
+        // 2. XÓA DỮ LIỆU CHA: Bây giờ mới an toàn để xóa bài giảng
+        lessonRepository.deleteById(lessonId);
     }
 
     // =========================================================
@@ -170,61 +249,11 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     }
 
     // =========================================================
-    // API 3.6: Danh sách Khóa học & Tiến độ (Dành cho CTV)
-    // =========================================================
-    @Override
-    public List<AffiliateCourseListResponse> getCoursesForAffiliate(Long userId) {
-        // 1. Lấy tất cả khóa học
-        java.util.List<org.example.goalinproject.entity.AffiliateCourse> courses = courseRepository.findAll();
-
-        // 2. Lấy tất cả bài giảng (Lessons) để biết mỗi khóa có bao nhiêu bài
-        java.util.List<org.example.goalinproject.entity.AffiliateLesson> allLessons = lessonRepository.findAll();
-
-        // Gom bài giảng theo courseId
-        java.util.Map<Long, java.util.List<Long>> lessonsByCourse = allLessons.stream()
-                .collect(java.util.stream.Collectors.groupingBy(
-                        org.example.goalinproject.entity.AffiliateLesson::getCourseId,
-                        java.util.stream.Collectors.mapping(org.example.goalinproject.entity.AffiliateLesson::getId, java.util.stream.Collectors.toList())
-                ));
-
-        // 3. Lấy tiến độ đã hoàn thành của User
-        java.util.List<org.example.goalinproject.entity.AffiliateCourseProgress> userProgress =
-                progressRepository.findByUserIdAndStatus(userId, "COMPLETED");
-
-        java.util.Set<Long> completedLessonIds = userProgress.stream()
-                .map(p -> p.getLessonId())
-                .collect(java.util.stream.Collectors.toSet());
-
-        // 4. Tính toán phần trăm (%)
-        return courses.stream().map(c -> {
-            java.util.List<Long> courseLessons = lessonsByCourse.getOrDefault(c.getId(), java.util.Collections.emptyList());
-            int totalLessons = courseLessons.size();
-
-            // Đếm xem trong khóa này, CTV đã hoàn thành bao nhiêu bài
-            long completedCount = courseLessons.stream().filter(id -> completedLessonIds.contains(id)).count();
-
-            String progressStr = "0%";
-            if (totalLessons > 0) {
-                int percentage = (int) ((completedCount * 100.0) / totalLessons);
-                progressStr = percentage + "%";
-            }
-
-            return org.example.goalinproject.lms.dto.response.AffiliateCourseListResponse.builder()
-                    .id(c.getId())
-                    .title(c.getTitle())
-                    .progress(progressStr)
-                    .build();
-        }).toList();
-    }
-
-    // =========================================================
     // API 3.7: Xem chi tiết & tiến độ bài giảng (Affiliate)
     // =========================================================
     @Override
     public List<LessonProgressResponse> getLessonProgressByCourse(Long courseId, Long userId) {
-        // 1. Lấy danh sách tất cả các bài giảng thuộc khóa học này
-        List<AffiliateLesson> lessons =
-                lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
+        List<AffiliateLesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
 
         if (lessons.isEmpty()) {
             return Collections.emptyList();
@@ -232,21 +261,22 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
         List<Long> lessonIds = lessons.stream().map(l -> l.getId()).toList();
 
-        // 2. Query bảng Progress để lấy trạng thái học tập của User hiện tại
-        List<AffiliateCourseProgress> progressList =
-                progressRepository.findByUserIdAndLessonIdIn(userId, lessonIds);
+        List<AffiliateCourseProgress> progressList = progressRepository.findByUserIdAndLessonIdIn(userId, lessonIds);
 
-        // 3. Map dữ liệu để tra cứu cho nhanh
         Map<Long, String> progressMap = progressList.stream()
                 .collect(java.util.stream.Collectors.toMap(
                         p -> p.getLessonId(),
                         p -> p.getStatus()
                 ));
 
-        // 4. Lắp ráp dữ liệu trả về (Nếu chưa có trong DB tức là chưa học)
+        // 🔥 ĐÃ FIX: Truyền đầy đủ title, videoUrl, contentType, content
         return lessons.stream().map(lesson -> LessonProgressResponse.builder()
                 .lessonId(lesson.getId())
-                .status(progressMap.getOrDefault(lesson.getId(), "NOT_STARTED")) // Mặc định là chưa bắt đầu
+                .title(lesson.getTitle())
+                .videoUrl(lesson.getVideoUrl())
+                .contentType(lesson.getContentType()) // 🔥 THÊM DÒNG NÀY
+                .content(lesson.getContent())         // 🔥 THÊM DÒNG NÀY
+                .status(progressMap.getOrDefault(lesson.getId(), "NOT_STARTED"))
                 .build()
         ).toList();
     }
@@ -446,5 +476,193 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                 }
             }
         }
+    }
+
+    // =========================================================
+    // API CỦA TƯỜNG: Ping 10s lưu tiến độ học (Chống tua video)
+    // =========================================================
+    @Override
+    @Transactional
+    public void pingLessonProgress(Long lessonId, org.example.goalinproject.lms.dto.request.PingProgressRequest request, Long userId) {
+
+        // 1. Tìm tiến độ cũ hoặc tạo mới
+        org.example.goalinproject.entity.AffiliateCourseProgress progress =
+                progressRepository.findByUserIdAndLessonId(userId, lessonId)
+                        .orElseGet(() -> org.example.goalinproject.entity.AffiliateCourseProgress.builder()
+                                .userId(userId)
+                                .lessonId(lessonId)
+                                .status("IN_PROGRESS")
+                                .accumulatedSeconds(0) // Giá trị mặc định
+                                .build());
+
+        // 2. Nếu đã hoàn thành rồi thì bỏ qua để nhẹ Server
+        if ("COMPLETED".equals(progress.getStatus())) {
+            return;
+        }
+
+        // 3. Cộng dồn 10 giây mỗi lần Frontend gọi API
+        int currentSeconds = progress.getAccumulatedSeconds() != null ? progress.getAccumulatedSeconds() : 0;
+        progress.setAccumulatedSeconds(currentSeconds + 10);
+
+        // 4. Kiểm tra xem đã xem đủ 90% thời lượng video chưa
+        if (request.getTotalDurationInSeconds() != null && request.getTotalDurationInSeconds() > 0) {
+            int requiredSeconds = (int) (request.getTotalDurationInSeconds() * 0.9);
+
+            if (progress.getAccumulatedSeconds() >= requiredSeconds) {
+                progress.setStatus("COMPLETED");
+                progress.setCompletedAt(java.time.LocalDateTime.now());
+            }
+        }
+
+        progressRepository.save(progress);
+    }
+
+    // =========================================================
+    // API 3.6 (NÂNG CẤP BỞI TƯỜNG): Lộ trình học tập chốt chặn
+    // =========================================================
+    @Override
+    public List<AffiliateCourseListResponse> getCoursesForAffiliate(Long userId) {
+        // 🔥 Lọc BỎ các khóa DRAFT, chỉ lấy khóa PUBLISHED
+        List<org.example.goalinproject.entity.AffiliateCourse> courses = courseRepository.findAllByOrderByOrderIndexAsc()
+                .stream()
+                .filter(c -> "PUBLISHED".equals(c.getStatus())) // <--- QUAN TRỌNG: CHẶN BẢN NHÁP Ở ĐÂY
+                .toList();
+
+        List<AffiliateCourseListResponse> responseList = new java.util.ArrayList<>();
+        boolean isPreviousCourseCompleted = true;
+
+        for (org.example.goalinproject.entity.AffiliateCourse course : courses) {
+            boolean isCurrentCompleted = isCourseFullyCompleted(course.getId(), userId);
+            String progressStr = calculateCourseProgress(course.getId(), userId);
+
+            responseList.add(AffiliateCourseListResponse.builder()
+                    .id(course.getId())
+                    .title(course.getTitle())
+                    .progress(progressStr)
+                    .thumbnailUrl(course.getThumbnailUrl()) // 🔥 Truyền URL ảnh xuống
+                    .isUnlocked(isPreviousCourseCompleted)
+                    .build());
+
+            if (course.getIsMandatory() != null && course.getIsMandatory()) {
+                isPreviousCourseCompleted = isCurrentCompleted;
+            }
+        }
+        return responseList;
+    }
+
+    // =========================================================
+    // HÀM HELPER HỖ TRỢ: Kiểm tra hoàn thành 100% (Xem hết + Pass Test)
+    // =========================================================
+    private boolean isCourseFullyCompleted(Long courseId, Long userId) {
+        // 1. Check Bài giảng (Lessons)
+        List<org.example.goalinproject.entity.AffiliateLesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
+        boolean allLessonsDone = true;
+
+        if (!lessons.isEmpty()) {
+            List<Long> lessonIds = lessons.stream().map(l -> l.getId()).toList();
+            long completedCount = progressRepository.countByUserIdAndLessonIdInAndStatus(userId, lessonIds, "COMPLETED");
+            allLessonsDone = (completedCount == lessons.size());
+        }
+
+        // 2. Check Bài Test (Quiz)
+        boolean quizPassed = true;
+        java.util.Optional<org.example.goalinproject.entity.AffiliateQuiz> quizOpt = quizRepository.findByCourseId(courseId);
+        if (quizOpt.isPresent()) {
+            quizPassed = attemptRepository.existsByUserIdAndQuizIdAndIsPassedTrue(userId, quizOpt.get().getId());
+        }
+
+        // Phải hoàn thành CẢ HAI mới tính là xong khóa học
+        return allLessonsDone && quizPassed;
+    }
+
+    // =========================================================
+    // HÀM HELPER HỖ TRỢ: Tính % UX
+    // =========================================================
+    private String calculateCourseProgress(Long courseId, Long userId) {
+        List<org.example.goalinproject.entity.AffiliateLesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
+        if (lessons.isEmpty()) return "0%";
+
+        List<Long> lessonIds = lessons.stream().map(l -> l.getId()).toList();
+        long completedCount = progressRepository.countByUserIdAndLessonIdInAndStatus(userId, lessonIds, "COMPLETED");
+
+        int percentage = (int) ((completedCount * 100.0) / lessons.size());
+        return percentage + "%";
+    }
+
+    // =========================================================
+    // API CỦA TƯỜNG (MODULE 5): Dashboard Cá nhân (All-in-One) - REAL DATA 100%
+    // =========================================================
+    @Override
+    public AffiliateDashboardResponse getPersonalDashboard(Long userId) {
+
+        // 1. Tính toán Tiến độ học tập tổng thể
+        Map<String, Long> learningStats = progressRepository.getLearningProgressStats(userId);
+        long totalLessons = learningStats.getOrDefault("total_lessons", 0L);
+        long completedLessons = learningStats.getOrDefault("completed_lessons", 0L);
+
+        String overallProgress = "0%";
+        if (totalLessons > 0) {
+            int percentage = (int) ((completedLessons * 100.0) / totalLessons);
+            overallProgress = percentage + "%";
+        }
+
+        // 2. Lấy điểm thi cao nhất
+        java.math.BigDecimal highestScore = java.math.BigDecimal.ZERO;
+        java.util.Optional<org.example.goalinproject.entity.AffiliateQuizAttempt> bestAttempt =
+                attemptRepository.findTopByUserIdOrderByScoreDesc(userId);
+        if (bestAttempt.isPresent()) {
+            highestScore = bestAttempt.get().getScore();
+        }
+
+        // 3. Lấy số liệu KPI & Rank thật
+        java.math.BigDecimal currentKpi = java.math.BigDecimal.ZERO;
+        String currentRank = "Chưa có hạng";
+
+        java.util.Optional<org.example.goalinproject.entity.AffiliateKpiRecord> kpiOpt =
+                kpiRecordRepository.findTopByUserIdOrderByIdDesc(userId);
+        if (kpiOpt.isPresent() && kpiOpt.get().getCurrentValue() != null) {
+            currentKpi = kpiOpt.get().getCurrentValue();
+        }
+
+        java.util.Optional<org.example.goalinproject.entity.AffiliateProfile> profileOpt =
+                profileRepository.findById(userId);
+
+        if (profileOpt.isPresent() && profileOpt.get().getRankId() != null) {
+            java.util.Optional<org.example.goalinproject.entity.AffiliateRank> rankOpt =
+                    rankRepository.findById(profileOpt.get().getRankId());
+            if (rankOpt.isPresent()) {
+                currentRank = rankOpt.get().getName();
+            }
+        }
+
+        // ==========================================
+        // 4. LẤY SỐ LIỆU KHÓA BẮT BUỘC & SỐ BÀI TEST ĐÃ ĐỖ
+        // ==========================================
+        int passedQuizzes = (int) attemptRepository.countByUserIdAndIsPassedTrue(userId);
+
+        List<org.example.goalinproject.entity.AffiliateCourse> mandatoryCourses = courseRepository.findAllByOrderByOrderIndexAsc().stream()
+                .filter(c -> c.getIsMandatory() != null && c.getIsMandatory())
+                .toList();
+
+        int totalMandatory = mandatoryCourses.size();
+        int completedMandatory = 0;
+
+        for (org.example.goalinproject.entity.AffiliateCourse course : mandatoryCourses) {
+            // Tận dụng lại hàm Helper kiểm tra hoàn thành 100% đã viết ở Module 4
+            if (isCourseFullyCompleted(course.getId(), userId)) {
+                completedMandatory++;
+            }
+        }
+
+        // 5. Lắp ráp và trả về
+        return AffiliateDashboardResponse.builder()
+                .totalMandatoryCourses(totalMandatory)
+                .completedMandatoryCourses(completedMandatory)
+                .overallLearningProgress(overallProgress)
+                .highestQuizScore(highestScore)
+                .passedQuizzesCount(passedQuizzes)
+                .currentKpiValue(currentKpi)
+                .currentRank(currentRank)
+                .build();
     }
 }
