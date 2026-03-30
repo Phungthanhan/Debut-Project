@@ -47,6 +47,12 @@ export const affiliateRoutes: RouteRecordRaw[] = [
     name: 'AffiliateWithdraw',
     component: () => import('./pages/AffiliateWithdrawPage.vue'),
     meta: { title: 'Yêu cầu Rút tiền', requiresAuth: true }
-  }
+  },
   // Các router khác như /affiliate/courses, /affiliate/leads sẽ được thêm vào đây sau
+  {
+    path: 'affiliate/courses/:id/quiz', // Đường dẫn riêng cho việc làm bài
+    name: 'AffiliateQuizAttempt',
+    component: () => import('./pages/QuizAttemptPage.vue'),
+    meta: { title: 'Làm bài kiểm tra', requiresAuth: true }
+  },
 ];

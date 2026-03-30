@@ -22,5 +22,16 @@ export const lmsAdminRoutes: RouteRecordRaw[] = [
     name: 'AdminLmsAssignments',
     component: () => import('./pages/LmsAffiliateAssignmentPage.vue'),
     meta: { title: 'Điều phối Lộ trình', requiresAuth: true, requiresStaff: true }
+
+  },
+  {
+    path: 'lms-questions', 
+    name: 'AdminLmsQuestionBank',
+    component: () => import('./pages/QuestionBankPage.vue'),
+    meta: { 
+      title: 'Ngân hàng câu hỏi', 
+      requiresAuth: true,
+      requiresStaff: true
+    }
   },
 ];

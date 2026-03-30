@@ -19,4 +19,7 @@ public interface AffiliateQuizOptionRepository extends JpaRepository<AffiliateQu
     @Transactional
     @Query("DELETE FROM AffiliateQuizOption o WHERE o.questionId IN :questionIds")
     void deleteAllByQuestionIdIn(List<Long> questionIds);
+
+    // Thêm hàm này để xóa toàn bộ đáp án của 1 câu hỏi
+    void deleteByQuestionId(Long questionId);
 }
