@@ -47,6 +47,7 @@ import { userReferralRoutes, internalReferralRoutes } from "@/modules/referral/r
 // 🔥 IMPORT MẢNG ADMIN DASHBOARD MỚI
 import { adminDashboardRoutes } from "@/modules/admin_dashboard/router"; 
 import NotFoundView from "@/modules/NotFoundView.vue";
+import { mktAdminRoutes, mktAffiliateRoutes } from "@/modules/mkt_materials/router";
 
 // =================================================================
 // 3. ĐỊNH NGHĨA CÁC KHU VỰC ROUTE RIÊNG BIỆT
@@ -133,6 +134,18 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/modules/notification/pages/NotificationPage.vue'),
         meta: { title: 'Thông báo của tôi' }
       },
+      {
+        path: "e-contracts/manage", 
+        name: "AdminContractManager",
+        component: () => import("@/modules/e_contract/pages/AdminContractManager.vue"),
+        meta: { title: "Quản lý Hợp Đồng", requiresAuth: true }
+      },
+      {
+        path: "e-contracts/list", 
+        name: "AdminContractList",
+        component: () => import("@/modules/e_contract/pages/AdminContractList.vue"),
+        meta: { title: "Quản lý Hồ sơ", requiresAuth: true }
+      },
       ...classServiceRoutes,
       ...coachingAdminRoutes,
       ...userRoutes,
@@ -151,6 +164,7 @@ const routes: RouteRecordRaw[] = [
       ...crmAdminRoutes,
       ...adminDashboardRoutes, 
       ...lmsAdminRoutes,
+      ...mktAdminRoutes,
     ],
   },
 
@@ -183,6 +197,7 @@ const routes: RouteRecordRaw[] = [
       ...internalReferralRoutes,
       ...crmPortalRoutes,
       ...affiliateRoutes,
+      ...mktAffiliateRoutes
     ],
   },
 
@@ -197,6 +212,15 @@ const routes: RouteRecordRaw[] = [
       ...studentFinanceRoutes
     ],
   },
+  {
+  path: '/sign-contract',
+  name: 'AffiliateSignContract',
+  component: () => import('@/modules/e_contract/pages/SignDocumentPage.vue'),
+  meta: { 
+    title: 'Ký Hợp Đồng',
+    requiresAuth: true
+  }
+},
 
   // Fallback 404
   {

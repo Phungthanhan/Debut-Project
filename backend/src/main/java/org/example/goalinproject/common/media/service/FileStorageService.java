@@ -4,4 +4,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 public interface FileStorageService {
     String uploadFile(MultipartFile file, String folderName);
+
+    String uploadFile(byte[] fileBytes, String folderName, String fileName);
 }

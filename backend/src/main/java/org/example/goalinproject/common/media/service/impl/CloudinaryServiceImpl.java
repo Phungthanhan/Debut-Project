@@ -51,4 +51,21 @@ public class CloudinaryServiceImpl implements FileStorageService {
             throw new RuntimeException("Lỗi không xác định khi tải file lên Cloudinary: " + e.getMessage(), e);
         }
     }
+    @Override
+    public String uploadFile(byte[] fileBytes, String folderName, String fileName) {
+        try {
+            Map<String, Object> uploadParams = ObjectUtils.asMap(
+                    "folder", folderName,
+                    "resource_type", "auto",
+                    "public_id", fileName // Đặt tên file cụ thể
+            );
+
+            // Cloudinary hỗ trợ upload thẳng mảng byte cực kỳ mượt!
+            Map uploadResult = cloudinary.uploader().upload(fileBytes, uploadParams);
+            return uploadResult.get("secure_url").toString();
+
+        } catch (Exception e) {
+            throw new RuntimeException("Lỗi khi tải mảng byte lên Cloudinary: " + e.getMessage(), e);
+        }
+    }
 }
