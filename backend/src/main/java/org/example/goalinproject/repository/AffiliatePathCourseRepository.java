@@ -19,5 +19,5 @@ public interface AffiliatePathCourseRepository extends JpaRepository<AffiliatePa
     void deleteByPathId(Long pathId);
 
     // 🔥 THÊM ĐÚNG 1 DÒNG NÀY ĐỂ XÓA
-    void deleteByPathIdAndCourseId(Long pathId, Long courseId); 
+    void deleteByPathIdAndCourseId(Long pathId, Long courseId);
 }

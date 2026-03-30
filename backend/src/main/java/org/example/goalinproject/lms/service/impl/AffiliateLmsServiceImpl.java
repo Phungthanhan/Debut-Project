@@ -516,72 +516,90 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         progressRepository.save(progress);
     }
 
+    // =========================================================
+    // API: LẤY DANH SÁCH KHÓA HỌC (Đã đồng bộ logic Khóa/Mở)
+    // =========================================================
     @Override
     public List<AffiliateCourseListResponse> getCoursesForAffiliate(Long currentUserId) {
-        // 1. Lấy Lộ trình của User để biết danh sách các khóa bị chốt chặn
         AffiliateProfile profile = profileRepository.findByUserId(currentUserId);
+
+        // 1. Lấy danh sách lộ trình (nếu có)
         List<AffiliatePathCourse> pathCourses = (profile != null && profile.getLearningPathId() != null)
                 ? pathCourseRepository.findByPathIdOrderByOrderIndexAsc(profile.getLearningPathId())
                 : Collections.emptyList();
 
-        // 2. Xác định điểm đang bị "kẹt" ở lộ trình (khóa bắt buộc đầu tiên chưa xong)
+        // 2. Tính toán "Tâm điểm khóa" (Locked Point)
+        // Tìm ID của khóa học BẮT BUỘC đầu tiên trong lộ trình mà CTV CHƯA HOÀN THÀNH
         Long currentLockedFromCourseId = null;
         boolean hasFoundLock = false;
+
         for (AffiliatePathCourse pc : pathCourses) {
             if (pc.getIsMandatory() && !"COMPLETED".equals(checkCourseStatus(currentUserId, pc.getCourseId()))) {
                 currentLockedFromCourseId = pc.getCourseId();
                 hasFoundLock = true;
-                break;
+                break; // Chỉ quan tâm thằng đầu tiên bị kẹt
             }
         }
 
-        // 3. Lấy tất cả khóa học PUBLISHED và tính toán isUnlocked cho từng cái
+        // 3. Xử lý danh sách khóa học
         List<AffiliateCourse> allPublished = courseRepository.findAll().stream()
                 .filter(c -> "PUBLISHED".equals(c.getStatus())).toList();
 
         List<AffiliateCourseListResponse> response = new ArrayList<>();
-        boolean stillUnlocked = true;
 
         for (AffiliateCourse course : allPublished) {
-            boolean isUnlocked = true; // Mặc định là mở (cho các khóa ngoài lộ trình)
+            boolean isUnlocked = true; // Mặc định mở (cho khóa ngoài lộ trình)
 
-            // Nếu khóa học này có trong lộ trình, kiểm tra xem nó đã bị khóa chưa
+            // Nếu khóa này CÓ TRONG LỘ TRÌNH
             Optional<AffiliatePathCourse> inPath = pathCourses.stream()
                     .filter(pc -> pc.getCourseId().equals(course.getId())).findFirst();
 
             if (inPath.isPresent()) {
-                isUnlocked = stillUnlocked;
-                // Nếu khóa này bắt buộc mà chưa xong, thì các khóa TRONG LỘ TRÌNH phía sau sẽ bị khóa
-                if (inPath.get().getIsMandatory() && !"COMPLETED".equals(checkCourseStatus(currentUserId, course.getId()))) {
-                    stillUnlocked = false;
+                // Nếu đã tìm thấy điểm kẹt, và khóa này nằm SAU khóa bị kẹt -> KHÓA
+                if (hasFoundLock && inPath.get().getOrderIndex() > getOrderIndexOfCourse(pathCourses, currentLockedFromCourseId)) {
+                    isUnlocked = false;
                 }
             }
+
+            // Tính % an toàn (0-100)
+            int progressInt = calculateCourseProgressInternal(currentUserId, course.getId());
+            int safeProgress = Math.max(0, Math.min(100, progressInt));
 
             response.add(AffiliateCourseListResponse.builder()
                     .id(course.getId())
                     .title(course.getTitle())
                     .thumbnailUrl(course.getThumbnailUrl())
-                    .progress(calculateCourseProgressInternal(currentUserId, course.getId()) + "%")
-                    .isUnlocked(isUnlocked) // Trả về để trang Danh sách cũng hiện ổ khóa
+                    .progress(safeProgress + "%")
+                    .isUnlocked(isUnlocked)
                     .build());
         }
         return response;
     }
 
     // =========================================================
-// HÀM PHỤ TRỢ: TÍNH % TIẾN ĐỘ KHÓA HỌC (Dùng nội bộ)
-// =========================================================
+    // HÀM 2: THAY THẾ TÍNH % TIẾN ĐỘ KHÓA HỌC (ÉP VỀ 99%)
+    // =========================================================
     private int calculateCourseProgressInternal(Long userId, Long courseId) {
-        // 1. Lấy tổng số bài giảng của khóa học này
+        // Nếu đã qua bài Test và xem hết Video -> Trả thẳng 100%
+        if (isCourseFullyCompleted(courseId, userId)) {
+            return 100;
+        }
+
+        // Nếu chưa xong hẳn, tính phần trăm Video đã xem
         long totalLessons = lessonRepository.countByCourseId(courseId);
         if (totalLessons == 0) return 0;
 
-        // 2. Lấy số bài giảng mà User này đã COMPLETED
-        // Lưu ý: Dùng Query join với bảng Lesson để lọc đúng CourseId
         long completedLessons = progressRepository.countCompletedLessonsByCourse(userId, courseId);
+        int progress = (int) ((completedLessons * 100) / totalLessons);
 
-        // 3. Tính phần trăm
-        return (int) ((completedLessons * 100) / totalLessons);
+        // 🔥 CHỐT CHẶN UX CỰC QUAN TRỌNG:
+        // Nếu đạt 100% bài giảng nhưng CHƯA LÀM QUIZ -> Ép phần trăm về 99%.
+        // Giúp CTV hiểu là chưa xong khóa học và hệ thống sẽ không hiển thị nút "Hoàn thành".
+        if (progress >= 100) {
+            return 99;
+        }
+
+        return progress;
     }
 
     // =========================================================
@@ -759,46 +777,49 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     @Override
     public MyLearningPathResponse getMyLearningPath(Long currentUserId) {
 
-        // 2. Lấy Profile để check xem CTV này đang được gán Lộ trình nào
         AffiliateProfile profile = profileRepository.findByUserId(currentUserId);
 
-        // 🔥 ĐÃ SỬA: Thay vì ném Exception, ta trả về null để Frontend hiện giao diện rỗng
-        if (profile == null) {
-            return null;
-        }
-
-        if (profile.getLearningPathId() == null) {
+        if (profile == null || profile.getLearningPathId() == null) {
             return null;
         }
 
         AffiliateLearningPath path = pathRepository.findById(profile.getLearningPathId())
                 .orElseThrow(() -> new RuntimeException("Lộ trình học tập không tồn tại"));
 
-        // 3. Lấy danh sách khóa học của lộ trình này, SẮP XẾP CHUẨN THEO THỨ TỰ (order_index)
         List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(path.getId());
-
         List<PathCourseDto> courseDtos = new ArrayList<>();
 
-        // 🔥 THUẬT TOÁN KHÓA/MỞ THÔNG MINH
-        boolean isPreviousMandatoryCompleted = true; // Khóa đầu tiên (index 0) auto mở khóa
         int completedMandatoryCount = 0;
         int totalMandatory = 0;
 
+        // 1. Xác định "Tâm điểm khóa" (Locked Point) tương tự như trên
+        Long currentLockedFromCourseId = null;
+        boolean hasFoundLock = false;
+
+        for (AffiliatePathCourse pc : pathCourses) {
+            if (pc.getIsMandatory()) totalMandatory++;
+
+            String status = checkCourseStatus(currentUserId, pc.getCourseId());
+            if ("COMPLETED".equals(status) && pc.getIsMandatory()) {
+                completedMandatoryCount++;
+            } else if (pc.getIsMandatory() && !hasFoundLock) {
+                currentLockedFromCourseId = pc.getCourseId();
+                hasFoundLock = true;
+            }
+        }
+
+        // 2. Duyệt để build DTO
         for (AffiliatePathCourse pc : pathCourses) {
             AffiliateCourse course = courseRepository.findById(pc.getCourseId()).orElse(null);
             if (course == null) continue;
 
-            if (pc.getIsMandatory()) totalMandatory++;
-
-            // Check trạng thái thực tế của khóa học này đối với User
             String courseStatus = checkCourseStatus(currentUserId, course.getId());
 
-            if ("COMPLETED".equals(courseStatus) && pc.getIsMandatory()) {
-                completedMandatoryCount++;
+            // Logic khóa đồng bộ: Nếu nằm sau điểm kẹt -> Khóa
+            boolean isUnlocked = true;
+            if (hasFoundLock && pc.getOrderIndex() > getOrderIndexOfCourse(pathCourses, currentLockedFromCourseId)) {
+                isUnlocked = false;
             }
-
-            // Gắn cờ Unlocked: Chỉ mở nếu khóa học bắt buộc trước đó đã hoàn thành
-            boolean isUnlocked = isPreviousMandatoryCompleted;
 
             courseDtos.add(PathCourseDto.builder()
                     .courseId(course.getId())
@@ -806,19 +827,13 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                     .thumbnailUrl(course.getThumbnailUrl())
                     .orderIndex(pc.getOrderIndex())
                     .isMandatory(pc.getIsMandatory())
-                    .isUnlocked(isUnlocked) // Trả về FE để vẽ ổ khóa
+                    .isUnlocked(isUnlocked)
                     .status(courseStatus)
                     .build());
-
-            // 🔥 Cập nhật cờ cho VÒNG LẶP TIẾP THEO:
-            // Nếu khóa HIỆN TẠI là Bắt buộc mà CHƯA COMPLETED => Chặn khóa ngay sau nó
-            if (pc.getIsMandatory() && !"COMPLETED".equals(courseStatus)) {
-                isPreviousMandatoryCompleted = false;
-            }
         }
 
-        // Tính % tiến độ của cả lộ trình (VD: 3/5 khóa = 60%)
         int progressPercent = (totalMandatory == 0) ? 0 : (completedMandatoryCount * 100) / totalMandatory;
+        progressPercent = Math.max(0, Math.min(100, progressPercent)); // An toàn %
 
         return MyLearningPathResponse.builder()
                 .pathId(path.getId())
@@ -829,32 +844,36 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                 .build();
     }
 
-    // =========================================================
-    // HÀM PHỤ TRỢ: LOGIC CHECK TRẠNG THÁI KHÓA HỌC THỰC TẾ
-    // =========================================================
-    private String checkCourseStatus(Long userId, Long courseId) {
 
-        // 1. KIỂM TRA ĐÃ HOÀN THÀNH CHƯA (COMPLETED)
-        // Đầu tiên phải tìm xem Khóa học này có bài Quiz nào không
-        java.util.Optional<org.example.goalinproject.entity.AffiliateQuiz> quizOpt = quizRepository.findByCourseId(courseId);
-
-        // Nếu có bài Quiz, kiểm tra xem User đã thi ĐẬU (isPassed = true) bài Quiz đó chưa
-        if (quizOpt.isPresent()) {
-            boolean hasPassedQuiz = quizAttemptRepository.existsByUserIdAndQuizIdAndIsPassedTrue(userId, quizOpt.get().getId());
-            if (hasPassedQuiz) {
-                return "COMPLETED";
+    // =========================================================
+    // HÀM PHỤ TRỢ: Lấy thứ tự của 1 khóa học trong lộ trình
+    // (BẠN ĐẶT HÀM NÀY XUỐNG DƯỚI CÙNG HOẶC GẦN CÁC HÀM TRÊN NHÉ)
+    // =========================================================
+    private int getOrderIndexOfCourse(List<AffiliatePathCourse> pathCourses, Long courseId) {
+        if (courseId == null) return 999;
+        for (AffiliatePathCourse pc : pathCourses) {
+            if (pc.getCourseId().equals(courseId)) {
+                return pc.getOrderIndex();
             }
         }
+        return 999;
+    }
 
-        // 2. KIỂM TRA ĐANG HỌC DỞ (IN_PROGRESS)
-        // Điều kiện: Chưa đậu Quiz, nhưng ĐÃ bấm vào xem ít nhất 1 bài giảng (Lesson) của khóa này
+    // =========================================================
+    // HÀM 1: THAY THẾ LOGIC CHECK TRẠNG THÁI KHÓA HỌC
+    // =========================================================
+    private String checkCourseStatus(Long userId, Long courseId) {
+        // Tận dụng luôn hàm kiểm tra 100% (Đã check CẢ Video và CẢ Quiz)
+        if (isCourseFullyCompleted(courseId, userId)) {
+            return "COMPLETED";
+        }
+
+        // Nếu chưa xong hẳn, kiểm tra xem đã bắt đầu học (bấm vào xem video) chưa
         boolean hasStartedLearning = progressRepository.hasStartedCourse(userId, courseId);
         if (hasStartedLearning) {
             return "IN_PROGRESS";
         }
 
-        // 3. CHƯA ĐỤNG VÀO (NOT_STARTED)
-        // Điều kiện: Chưa xem bài giảng nào, chưa thi đậu quiz.
         return "NOT_STARTED";
     }
 
