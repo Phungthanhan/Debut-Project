@@ -133,6 +133,8 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
         }
     }
 
+
+    
     // Hàm mới DÀNH RIÊNG cho module CRM gửi mail tự động
     @Override
     public void sendCrmEmailNotification(Long userId, Long brevoTemplateId, Map<String, Object> dynamicVariables) {
