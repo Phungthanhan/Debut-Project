@@ -206,6 +206,6 @@ onMounted(() => {
 
 const goToCourse = (courseId: number) => {
   // Chuyển hướng sang trang chi tiết khóa học hiện tại của dự án
-  router.push(`/portal/lms-courses/${courseId}/lessons`);
+  router.push(`/portal/affiliate/courses/${courseId}`);
 };
 </script>

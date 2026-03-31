@@ -93,7 +93,7 @@ const discRoutes: RouteRecordRaw[] = [
         component: () => import('./pages/holland/HollandMatrixManager.vue'),
         meta: {
           title: 'Ma trận DISC x Holland',
-          // 🛠️ ĐÃ SỬA: Dùng đúng file HollandPermissions.java
+          // 🛠️ ĐÃ SỬA: Dùng đúng file   .java
           permissions: ['HOLLAND_MATRIX_VIEW'] 
         }
       },
