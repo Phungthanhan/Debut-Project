@@ -194,9 +194,10 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { useAffiliateStore } from "../stores/affiliate.store";
+// 🌟 ĐÃ SỬA: Dùng Alias @ để import chính xác từ thư mục lms_affiliate
+import { useLmsAffiliateStore } from "@/modules/lms_affiliate/stores/lms_affiliate.store";
 
-const store = useAffiliateStore();
+const store = useLmsAffiliateStore();
 const router = useRouter();
 
 onMounted(() => {

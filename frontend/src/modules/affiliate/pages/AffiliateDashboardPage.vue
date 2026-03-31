@@ -36,7 +36,7 @@
 
     <div>
       <h2 class="text-xl font-black text-slate-800 mb-4 flex items-center gap-2"><span>💰</span> Hiệu suất Kinh doanh</h2>
-      <el-skeleton :loading="store.loadingStats" animated>
+      <el-skeleton :loading="affiliateStore.loadingStats" animated>
         <template #template>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             <el-skeleton-item variant="rect" style="height: 140px; border-radius: 16px;" v-for="i in 3" :key="i" />
@@ -50,7 +50,7 @@
                 <p class="text-green-100 text-sm font-bold uppercase tracking-wider">Hoa hồng chờ duyệt</p>
                 <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm"><el-icon class="text-xl"><Money /></el-icon></div>
               </div>
-              <h3 class="text-3xl font-black">{{ formatCurrency(store.stats.pending_commission) }}</h3>
+              <h3 class="text-3xl font-black">{{ formatCurrency(affiliateStore.stats.pending_commission) }}</h3>
             </div>
 
             <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
@@ -58,7 +58,7 @@
                 <p class="text-slate-500 text-sm font-bold uppercase tracking-wider">Tỷ lệ chuyển đổi</p>
                 <div class="w-10 h-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center"><el-icon class="text-xl"><DataLine /></el-icon></div>
               </div>
-              <h3 class="text-3xl font-black text-slate-800">{{ store.stats.conversion_rate }}%</h3>
+              <h3 class="text-3xl font-black text-slate-800">{{ affiliateStore.stats.conversion_rate }}%</h3>
             </div>
 
             <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
@@ -66,7 +66,7 @@
                 <p class="text-slate-500 text-sm font-bold uppercase tracking-wider">Tổng khách hàng</p>
                 <div class="w-10 h-10 bg-purple-50 text-purple-600 rounded-xl flex items-center justify-center"><el-icon class="text-xl"><User /></el-icon></div>
               </div>
-              <h3 class="text-3xl font-black text-slate-800">{{ store.stats.total_leads }} <span class="text-base text-slate-400 font-medium">leads</span></h3>
+              <h3 class="text-3xl font-black text-slate-800">{{ affiliateStore.stats.total_leads }} <span class="text-base text-slate-400 font-medium">leads</span></h3>
             </div>
           </div>
         </template>
@@ -75,44 +75,44 @@
 
     <div class="pt-4">
       <h2 class="text-xl font-black text-slate-800 mb-4 flex items-center gap-2"><span>🎓</span> Tiến độ Đào tạo</h2>
-      <div v-loading="store.isLoading" class="min-h-[150px]">
-        <div v-if="store.dashboardData" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div v-loading="lmsStore.isLoading" class="min-h-[150px]">
+        <div v-if="lmsStore.dashboardData" class="grid grid-cols-1 md:grid-cols-3 gap-6">
           
           <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col group hover:border-blue-300 transition-colors">
             <h3 class="text-slate-500 font-bold mb-1 text-sm uppercase tracking-wider">Tiến độ lộ trình</h3>
-            <div class="text-4xl font-black text-blue-600 mb-4">{{ store.dashboardData.overallLearningProgress }}</div>
+            <div class="text-4xl font-black text-blue-600 mb-4">{{ lmsStore.dashboardData.overallLearningProgress }}</div>
             <div class="mt-auto pt-4 border-t border-slate-50">
               <div class="flex justify-between items-center text-xs font-bold text-slate-500 mb-2">
                 <span>Khóa bắt buộc</span>
-                <span>{{ store.dashboardData.completedMandatoryCourses }} / {{ store.dashboardData.totalMandatoryCourses }}</span>
+                <span>{{ lmsStore.dashboardData.completedMandatoryCourses }} / {{ lmsStore.dashboardData.totalMandatoryCourses }}</span>
               </div>
               <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
-                <div class="bg-blue-600 h-2.5 rounded-full transition-all duration-1000 ease-out" :style="{ width: store.dashboardData.overallLearningProgress }"></div>
+                <div class="bg-blue-600 h-2.5 rounded-full transition-all duration-1000 ease-out" :style="{ width: lmsStore.dashboardData.overallLearningProgress }"></div>
               </div>
             </div>
           </div>
 
           <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col group hover:border-emerald-300 transition-colors">
             <h3 class="text-slate-500 font-bold mb-1 text-sm uppercase tracking-wider">Điểm thi cao nhất</h3>
-            <div class="text-4xl font-black text-emerald-600 mb-4">{{ store.dashboardData.highestQuizScore }} <span class="text-lg text-slate-400">điểm</span></div>
+            <div class="text-4xl font-black text-emerald-600 mb-4">{{ lmsStore.dashboardData.highestQuizScore }} <span class="text-lg text-slate-400">điểm</span></div>
             <div class="mt-auto pt-4 border-t border-slate-50">
               <p class="text-sm font-bold text-slate-600 flex items-center gap-2">
                 <span class="flex items-center justify-center w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 text-xs">✓</span>
-                Đã vượt qua <b class="text-emerald-600">{{ store.dashboardData.passedQuizzesCount }}</b> bài test
+                Đã vượt qua <b class="text-emerald-600">{{ lmsStore.dashboardData.passedQuizzesCount }}</b> bài test
               </p>
             </div>
           </div>
 
           <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col group hover:border-purple-300 transition-colors">
             <h3 class="text-slate-500 font-bold mb-1 text-sm uppercase tracking-wider">KPI Tháng này</h3>
-            <div class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-500 mb-4 truncate" :title="formatCurrency(store.dashboardData.currentKpiValue)">
-              {{ formatCurrency(store.dashboardData.currentKpiValue) }}
+            <div class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-500 mb-4 truncate" :title="formatCurrency(lmsStore.dashboardData.currentKpiValue)">
+              {{ formatCurrency(lmsStore.dashboardData.currentKpiValue) }}
             </div>
             <div class="mt-auto pt-4 border-t border-slate-50">
               <div class="flex items-center justify-between">
                 <span class="text-sm font-bold text-slate-500">Hạng hiện tại:</span>
                 <span class="px-3 py-1 bg-amber-100 text-amber-700 text-xs font-black rounded-lg border border-amber-200 tracking-wide uppercase">
-                  ⭐ {{ store.dashboardData.currentRank }}
+                  ⭐ {{ lmsStore.dashboardData.currentRank }}
                 </span>
               </div>
             </div>
@@ -120,7 +120,7 @@
 
         </div>
 
-        <div v-else-if="!store.isLoading && !store.dashboardData" class="bg-white rounded-2xl flex flex-col items-center justify-center py-12 text-center border-dashed border-2 border-slate-200">
+        <div v-else-if="!lmsStore.isLoading && !lmsStore.dashboardData" class="bg-white rounded-2xl flex flex-col items-center justify-center py-12 text-center border-dashed border-2 border-slate-200">
           <div class="text-5xl mb-3 opacity-50">📂</div>
           <h3 class="text-lg font-bold text-slate-700 mb-1">Chưa có dữ liệu học tập</h3>
           <p class="text-slate-500 mb-4 text-sm">Hãy bắt đầu khóa học đầu tiên để kích hoạt lộ trình của bạn nhé!</p>
@@ -138,21 +138,25 @@
 import { onMounted, computed } from "vue";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 import { useAffiliateStore } from "../stores/affiliate.store";
+// 🌟 ĐÃ SỬA: Import thêm Store của nhà bên kia (LMS)
+import { useLmsAffiliateStore } from "@/modules/lms_affiliate/stores/lms_affiliate.store";
 import { Money, DataLine, User, DocumentCopy } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 
 const authStore = useAuthStore();
-// 🌟 Dùng Store tổng mà ta vừa gộp
-const store = useAffiliateStore();
+
+// 🌟 ĐÃ SỬA: Khai báo 2 biến rõ ràng cho 2 Store khác nhau
+const affiliateStore = useAffiliateStore();
+const lmsStore = useLmsAffiliateStore();
 
 // Lấy mã giới thiệu
 const myRefCode = computed(() => authStore.user?.id || 'NEW_CTV'); 
 const referralLink = computed(() => `https://goalin.vn/register?ref=${myRefCode.value}`);
 
 onMounted(() => {
-  // 🌟 Gọi cả 2 API (Sales và LMS)
-  store.fetchDashboardStats();
-  store.fetchDashboard();
+  // 🌟 ĐÃ SỬA: Thằng nào việc nấy, gọi hàm chuẩn xác
+  affiliateStore.fetchDashboardStats();
+  lmsStore.fetchDashboard();
 });
 
 // Hàm format tiền tệ

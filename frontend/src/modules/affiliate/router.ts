@@ -7,35 +7,8 @@ export const affiliateRoutes: RouteRecordRaw[] = [
     component: () => import('./pages/AffiliateDashboardPage.vue'),
     meta: { 
       title: 'Tổng quan Thu nhập', 
-      requiresAuth: true,
-      // roles: ['AFFILIATE']
+      requiresAuth: true
     }
-  },
-  {
-    path: 'affiliate/my-path', // 🌟 THÊM MỚI: Lộ trình học tập
-    name: 'AffiliateMyPath',
-    component: () => import('./pages/MyLearningPathView.vue'),
-    meta: { title: 'Lộ trình của tôi', requiresAuth: true }
-  },
-  {
-    path: 'affiliate/courses',
-    name: 'AffiliateCourses',
-    component: () => import('./pages/AffiliateCourseListPage.vue'),
-    meta: { title: 'Thư viện Đào tạo', requiresAuth: true }
-  },
-  {
-    path: 'affiliate/courses/:id',
-    name: 'AffiliateCourseDetail',
-    // 🌟 ĐÃ SỬA: Trỏ về AffiliateLessonPage (Giao diện chia 2 cột có video và danh sách bài)
-    component: () => import('./pages/AffiliateLessonPage.vue'), 
-    meta: { title: 'Học tập', requiresAuth: true }
-  },
-  {
-    path: 'affiliate/courses/:id/quiz',
-    name: 'AffiliateQuizAttempt',
-    // 🌟 ĐÃ SỬA: Trỏ về AffiliateQuizPage (Giao diện phòng thi chuẩn)
-    component: () => import('./pages/AffiliateQuizPage.vue'), 
-    meta: { title: 'Làm bài kiểm tra', requiresAuth: true }
   },
   {
     path: 'affiliate/my-leads',

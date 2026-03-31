@@ -53,14 +53,15 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useAffiliateStore } from "../stores/affiliate.store";
+// Sửa 'stores' thành 'store' và đổi tên hàm cho đúng với lms_affiliate
+import { useLmsAffiliateStore } from "@/modules/lms_affiliate/stores/lms_affiliate.store";
 import { ElMessage, ElMessageBox } from "element-plus";
 import LessonPlayer from "../components/LessonPlayer.vue";
 import LessonSidebar from "../components/LessonSidebar.vue";
 
 const route = useRoute();
 const router = useRouter();
-const store = useAffiliateStore();
+const store = useLmsAffiliateStore();
 const courseId = Number(route.params.id);
 const currentLesson = ref<any>(null);
 
@@ -73,7 +74,10 @@ const selectLesson = (lesson: any) => { currentLesson.value = lesson; };
 
 const handleAutoCompleteSilently = async (lesson: any) => {
   const lessonId = lesson.id || lesson.lesson_id;
+  
+  // 🌟 Chờ Backend lưu thành công rồi mới update UI
   const success = await store.completeLesson(lessonId);
+  
   if (success) {
     const index = store.lessonProgresses.findIndex((l: any) => (l.id || l.lesson_id) === lessonId);
     if (index !== -1) store.lessonProgresses[index].status = "COMPLETED";

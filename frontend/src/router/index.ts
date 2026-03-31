@@ -15,6 +15,7 @@ import GoalinDarkHome from "@/modules/public_pages/pages/GoalinDarkHome.vue";
 // 2. IMPORT CÁC MẢNG ROUTE TỪ CÁC MODULE
 // =================================================================
 import { affiliateRoutes } from "@/modules/affiliate/router";
+import { lmsAffiliateRoutes } from '@/modules/lms_affiliate/router'; // 🌟 THÊM DÒNG NÀY
 import authRoutes from "@/modules/auth/router";
 import userRoutes from "@/modules/user/router";
 import lecturerRoutes from "@/modules/lecturer_profiles/router";
@@ -197,6 +198,7 @@ const routes: RouteRecordRaw[] = [
       ...internalReferralRoutes,
       ...crmPortalRoutes,
       ...affiliateRoutes,
+      ...lmsAffiliateRoutes, // 🌟 VÀ THÊM DÒNG NÀY ĐỂ KÍCH HOẠT
       ...mktAffiliateRoutes,
     ],
   },

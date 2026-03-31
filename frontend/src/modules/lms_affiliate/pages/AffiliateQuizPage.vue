@@ -157,12 +157,14 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useAffiliateStore } from "../stores/affiliate.store";
+// Sửa 'stores' thành 'store' và đổi tên hàm cho đúng với lms_affiliate
+import { useLmsAffiliateStore } from "@/modules/lms_affiliate/stores/lms_affiliate.store";
+
 import { ElMessage, ElMessageBox } from "element-plus";
 
 const route = useRoute();
 const router = useRouter();
-const store = useAffiliateStore();
+const store = useLmsAffiliateStore();
 const courseId = Number(route.params.id);
 
 // --- STATES ---
@@ -244,7 +246,7 @@ const executeSubmit = async () => {
     const qId = Number(qIdStr);
     const ans = userAnswers.value[qId];
     
-    // 🌟 QUAN TRỌNG: Luôn biến đáp án thành mảng trước khi gửi về Backend
+    // 🌟 QUAN TRỌNG: Luôn biến đáp án thành mảy trước khi gửi về Backend
     const selectedIds = Array.isArray(ans) ? ans : [ans].filter(Boolean);
     
     return {
@@ -290,8 +292,8 @@ const handleFinishQuiz = () => {
 };
 
 onMounted(async () => {
-  const success = await store.startQuiz(courseId);
-  if (success && store.currentQuiz) {
+  await store.startQuiz(courseId);
+  if (store.currentQuiz) {
     // Khởi tạo mảng cho các câu hỏi nhiều đáp án
     store.currentQuiz.questions.forEach((q: any) => {
       if (getType(q) === 'MULTIPLE_CHOICE') {
