@@ -38,11 +38,13 @@ public class AffiliateLmsController {
     // =========================================================
     @GetMapping("/courses/{id}/lessons")
     @PreAuthorize("isAuthenticated()")
-    public ApiResponse<List<LessonProgressResponse>> getLessonProgress(
+    // 🌟 ĐÃ SỬA: Đổi List<LessonProgressResponse> thành CourseProgressDetailResponse
+    public ApiResponse<CourseProgressDetailResponse> getLessonProgress(
             @PathVariable("id") Long courseId,
             @CurrentUser User user) {
 
-        return ApiResponse.<List<LessonProgressResponse>>builder()
+        // 🌟 ĐÃ SỬA: Đổi kiểu Generic của ApiResponse cho khớp
+        return ApiResponse.<CourseProgressDetailResponse>builder()
                 .code(1000)
                 .message("Success")
                 .result(lmsService.getLessonProgressByCourse(courseId, user.getId()))

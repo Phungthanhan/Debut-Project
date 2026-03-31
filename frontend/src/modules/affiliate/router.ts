@@ -8,8 +8,14 @@ export const affiliateRoutes: RouteRecordRaw[] = [
     meta: { 
       title: 'Tổng quan Thu nhập', 
       requiresAuth: true,
-      // roles: ['AFFILIATE'] // Bật lên nếu hệ thống của bạn có role riêng cho CTV
+      // roles: ['AFFILIATE']
     }
+  },
+  {
+    path: 'affiliate/my-path', // 🌟 THÊM MỚI: Lộ trình học tập
+    name: 'AffiliateMyPath',
+    component: () => import('./pages/MyLearningPathView.vue'),
+    meta: { title: 'Lộ trình của tôi', requiresAuth: true }
   },
   {
     path: 'affiliate/courses',
@@ -20,8 +26,16 @@ export const affiliateRoutes: RouteRecordRaw[] = [
   {
     path: 'affiliate/courses/:id',
     name: 'AffiliateCourseDetail',
-    component: () => import('./pages/AffiliateCourseDetailPage.vue'),
+    // 🌟 ĐÃ SỬA: Trỏ về AffiliateLessonPage (Giao diện chia 2 cột có video và danh sách bài)
+    component: () => import('./pages/AffiliateLessonPage.vue'), 
     meta: { title: 'Học tập', requiresAuth: true }
+  },
+  {
+    path: 'affiliate/courses/:id/quiz',
+    name: 'AffiliateQuizAttempt',
+    // 🌟 ĐÃ SỬA: Trỏ về AffiliateQuizPage (Giao diện phòng thi chuẩn)
+    component: () => import('./pages/AffiliateQuizPage.vue'), 
+    meta: { title: 'Làm bài kiểm tra', requiresAuth: true }
   },
   {
     path: 'affiliate/my-leads',
@@ -35,7 +49,6 @@ export const affiliateRoutes: RouteRecordRaw[] = [
     component: () => import('./pages/AffiliateCommissionPage.vue'),
     meta: { title: 'Ví & Thu Nhập', requiresAuth: true }
   },
-  // 🔥 THÊM 2 ROUTE MỚI DƯỚI ĐÂY:
   {
     path: 'affiliate/profile',
     name: 'AffiliateProfile',
@@ -47,12 +60,5 @@ export const affiliateRoutes: RouteRecordRaw[] = [
     name: 'AffiliateWithdraw',
     component: () => import('./pages/AffiliateWithdrawPage.vue'),
     meta: { title: 'Yêu cầu Rút tiền', requiresAuth: true }
-  },
-  // Các router khác như /affiliate/courses, /affiliate/leads sẽ được thêm vào đây sau
-  {
-    path: 'affiliate/courses/:id/quiz', // Đường dẫn riêng cho việc làm bài
-    name: 'AffiliateQuizAttempt',
-    component: () => import('./pages/QuizAttemptPage.vue'),
-    meta: { title: 'Làm bài kiểm tra', requiresAuth: true }
-  },
+  }
 ];

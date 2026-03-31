@@ -26,12 +26,13 @@ export interface CreateQuestionPayload {
 
 }
 
-// Service API
+
 // Service API
 export const QuestionBankService = {
-    // Lấy danh sách câu hỏi (có filter theo level)
-    getQuestions(level?: string) {
-        return request.get('/admin/lms/questions', { params: { level: level || undefined } });
+    // 🌟 ĐÃ SỬA: Nhận cả chuỗi query chứa nhiều điều kiện lọc
+    getQuestions(queryString: string = '') {
+        const url = queryString ? `/admin/lms/questions?${queryString}` : '/admin/lms/questions';
+        return request.get(url);
     },
 
     // Thêm câu hỏi mới vào kho
@@ -43,7 +44,6 @@ export const QuestionBankService = {
         return request.put(`/admin/lms/questions/${id}`, payload);
     },
 
-    // 🌟 THÊM HÀM XÓA NÀY VÀO ĐÂY:
     deleteQuestion(id: number) {
         return request.delete(`/admin/lms/questions/${id}`);
     }

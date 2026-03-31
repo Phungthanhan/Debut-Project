@@ -8,7 +8,8 @@ import org.example.goalinproject.lms.dto.response.QuizStartOverallResponse;
 import java.util.List;
 
 public interface AffiliateQuestionService {
-    List<QuestionBankResponse> getQuestionBank(String level);
+    List<QuestionBankResponse> getQuestionBank(String level, Long categoryId);
+
     void createQuestionInBank(CreateQuestionBankRequest request);
     void updateQuestionInBank(Long id, CreateQuestionBankRequest request);
     void deleteQuestion(Long id);

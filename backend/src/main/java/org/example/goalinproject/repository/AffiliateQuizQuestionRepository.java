@@ -10,24 +10,35 @@ import java.util.List;
 @Repository
 public interface AffiliateQuizQuestionRepository extends JpaRepository<AffiliateQuizQuestion, Long> {
 
-    // Hàm cũ của team (giữ nguyên)
+    // Lấy câu hỏi cố định của một bài test
     List<AffiliateQuizQuestion> findByQuizId(Long quizId);
 
-    // 🌟 SỬA Ở ĐÂY: Xóa @Query cũ đi và thay bằng 2 hàm tự động này
-    // Hàm 1: Lấy tất cả câu hỏi trong kho (khi không filter)
+    // Lấy tất cả câu hỏi trong kho (khi không filter)
     List<AffiliateQuizQuestion> findByQuizIdIsNull();
 
-    // Hàm 2: Lấy câu hỏi trong kho + có lọc theo độ khó
+    // Lấy câu hỏi trong kho + có lọc theo độ khó
     List<AffiliateQuizQuestion> findByQuizIdIsNullAndLevel(String level);
 
-    // Bốc ngẫu nhiên N câu hỏi bất kỳ từ kho
-    @Query(value = "SELECT * FROM affiliate_quiz_questions ORDER BY RANDOM() LIMIT :limit", nativeQuery = true)
+    // Bốc ngẫu nhiên N câu hỏi bất kỳ TỪ KHO (quiz_id IS NULL)
+    @Query(value = "SELECT * FROM affiliate_quiz_questions WHERE quiz_id IS NULL ORDER BY RANDOM() LIMIT :limit", nativeQuery = true)
     List<AffiliateQuizQuestion> findRandomQuestions(@Param("limit") int limit);
 
-    // Bốc ngẫu nhiên N câu hỏi theo CHỦ ĐỀ (Category)
-    @Query(value = "SELECT * FROM affiliate_quiz_questions WHERE category = :category ORDER BY RANDOM() LIMIT :limit", nativeQuery = true)
-    List<AffiliateQuizQuestion> findRandomQuestionsByCategory(@Param("category") String category, @Param("limit") int limit);
+    // 🌟 ĐÃ SỬA: Đổi category thành category_id và ép kiểu Long
+    // Bốc ngẫu nhiên N câu hỏi theo CHỦ ĐỀ TỪ KHO
+    @Query(value = "SELECT * FROM affiliate_quiz_questions WHERE category_id = :categoryId AND quiz_id IS NULL ORDER BY RANDOM() LIMIT :limit", nativeQuery = true)
+    List<AffiliateQuizQuestion> findRandomQuestionsByCategory(@Param("categoryId") Long categoryId, @Param("limit") int limit);
 
-    
+    // Dùng cho bộ lọc tìm kiếm ở giao diện Ngân hàng câu hỏi
+    // 🌟 ĐÃ SỬA: Không dùng IS NULL nữa để chiều lòng PostgreSQL
+    @Query("SELECT q FROM AffiliateQuizQuestion q WHERE q.quizId IS NULL " +
+            "AND (:level = '' OR q.level = :level) " +
+            "AND (:categoryId = 0 OR q.categoryId = :categoryId)")
+    List<AffiliateQuizQuestion> findBankQuestions(
+            @Param("level") String level,
+            @Param("categoryId") Long categoryId
+    );
+
+
+
 
 }

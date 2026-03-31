@@ -30,6 +30,11 @@ public class AffiliateQuizAttempt {
     @Builder.Default
     private Boolean isPassed = false;
 
-    @Column(name = "attempted_at", updatable = false, insertable = false)
+    @Column(name = "attempted_at", updatable = false)
     private LocalDateTime attemptedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        attemptedAt = LocalDateTime.now();
+    }
 }

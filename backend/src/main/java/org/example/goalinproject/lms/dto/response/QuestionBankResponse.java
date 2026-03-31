@@ -12,6 +12,7 @@ public class QuestionBankResponse {
     private String questionType;
     private String level;
     // Tái sử dụng lại DTO Option cũ của bạn
+    private Long categoryId;
     private List<QuizOptionResponse> options;
-    private String category;
+
 }

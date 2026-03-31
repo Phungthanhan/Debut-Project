@@ -47,14 +47,16 @@
         <el-table-column label="Chủ đề" width="150" align="center">
           <template #default="scope">
             <el-tag type="primary" effect="plain" round>
-              {{ getCategoryName(scope.row.categoryId) }}
+              {{ getCategoryName(scope.row) }}
             </el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column prop="questionType" label="Loại" width="130" align="center">
+        <el-table-column prop="questionType" label="Loại" width="160" align="center">
           <template #default="scope">
-            <el-tag effect="plain" type="info">{{ scope.row.questionType === 'SINGLE_CHOICE' ? 'Một đáp án' : 'Nhiều đáp án' }}</el-tag>
+            <el-tag :effect="scope.row.questionType === 'MULTIPLE_CHOICE' ? 'dark' : 'plain'" :type="scope.row.questionType === 'MULTIPLE_CHOICE' ? 'warning' : 'info'">
+              {{ scope.row.questionType === 'SINGLE_CHOICE' ? '1 Đáp án đúng' : 'Nhiều đáp án đúng' }}
+            </el-tag>
           </template>
         </el-table-column>
 
@@ -87,22 +89,31 @@
 
     <el-drawer v-model="showDrawer" :title="editingId ? '✏️ Chỉnh Sửa Câu Hỏi' : '✨ Thêm Câu Hỏi Mới'" size="600px" destroy-on-close>
       <div class="flex flex-col h-full">
-        <div class="flex-1 overflow-y-auto pr-2 space-y-5">
-          <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1">Chủ đề (Category) <span class="text-red-500">*</span></label>
-            <el-select v-model="form.categoryId" placeholder="Chọn danh mục chuẩn..." class="w-full">
-              <el-option v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
-            </el-select>
-            <p class="text-[11px] text-slate-400 mt-1 italic">* Nếu không thấy chủ đề cần tìm, hãy vào nút Quản lý Danh mục ngoài màn hình chính.</p>
+        <div class="flex-1 overflow-y-auto pr-2 space-y-5 pb-6">
+          
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1">Chủ đề <span class="text-red-500">*</span></label>
+              <el-select v-model="form.categoryId" placeholder="Chọn danh mục..." class="w-full">
+                <el-option v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
+              </el-select>
+            </div>
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1">Độ khó <span class="text-red-500">*</span></label>
+              <el-select v-model="form.level" class="w-full">
+                <el-option label="🟢 Dễ (EASY)" value="EASY" />
+                <el-option label="🟡 Trung bình (MEDIUM)" value="MEDIUM" />
+                <el-option label="🔴 Khó (HARD)" value="HARD" />
+              </el-select>
+            </div>
           </div>
 
           <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1">Độ khó <span class="text-red-500">*</span></label>
-            <el-select v-model="form.level" class="w-full">
-              <el-option label="🟢 Dễ (EASY)" value="EASY" />
-              <el-option label="🟡 Trung bình (MEDIUM)" value="MEDIUM" />
-              <el-option label="🔴 Khó (HARD)" value="HARD" />
-            </el-select>
+            <label class="block text-sm font-bold text-slate-700 mb-2">Loại câu hỏi <span class="text-red-500">*</span></label>
+            <el-radio-group v-model="form.questionType" class="w-full flex" @change="handleTypeChange">
+              <el-radio-button label="SINGLE_CHOICE" class="flex-1 text-center">◉ 1 Đáp án đúng</el-radio-button>
+              <el-radio-button label="MULTIPLE_CHOICE" class="flex-1 text-center">☑ Nhiều đáp án đúng</el-radio-button>
+            </el-radio-group>
           </div>
 
           <div>
@@ -118,17 +129,25 @@
 
             <div class="space-y-3">
               <div v-for="(opt, index) in form.options" :key="index" class="flex items-center gap-3">
-                <el-radio v-model="correctIndex" :label="index" size="large" @change="markCorrectOption(index)">
+                
+                <el-radio v-if="form.questionType === 'SINGLE_CHOICE'" v-model="correctIndex" :label="index" size="large" @change="markCorrectOption(index)">
                   <span class="sr-only">Đúng</span>
                 </el-radio>
-                <el-input v-model="opt.content" placeholder="Nhập nội dung đáp án..." class="flex-1" :class="{ '!border-green-500': opt.isCorrect }" />
+
+                <el-checkbox v-else v-model="opt.isCorrect" size="large"></el-checkbox>
+
+                <el-input v-model="opt.content" placeholder="Nhập nội dung đáp án..." class="flex-1" :class="{ '!border-green-500 bg-green-50/30': form.questionType === 'SINGLE_CHOICE' ? index === correctIndex : opt.isCorrect }" />
+                
                 <el-button type="danger" text circle @click="removeOption(index)">✖</el-button>
               </div>
             </div>
+            <p class="text-xs text-slate-500 mt-3 italic" v-if="form.questionType === 'MULTIPLE_CHOICE'">
+              * Tích vào các ô vuông bên trái để chỉ định những đáp án đúng (có thể tích 2, 3 hoặc cả 4).
+            </p>
           </div>
         </div>
 
-        <div class="pt-4 mt-auto border-t border-slate-200 flex justify-end gap-3">
+        <div class="pt-4 mt-auto border-t border-slate-200 flex justify-end gap-3 bg-white">
           <el-button @click="showDrawer = false">Hủy bỏ</el-button>
           <el-button type="primary" class="!bg-indigo-600 !border-none" @click="handleSave" :loading="isSubmitting">
             💾 Lưu vào kho
@@ -152,7 +171,7 @@ const isLoading = ref(false);
 const filterLevel = ref('');
 const filterCategoryId = ref<number | null>(null);
 
-// State quản lý danh mục (Category Manager)
+// State quản lý danh mục
 const showCategoryManager = ref(false);
 const newCatName = ref('');
 
@@ -160,12 +179,12 @@ const newCatName = ref('');
 const showDrawer = ref(false);
 const editingId = ref<number | null>(null);
 const isSubmitting = ref(false);
-const correctIndex = ref(0);
+const correctIndex = ref(0); // Dùng cho Single Choice
 
 const form = reactive({
     content: '',
     categoryId: null as number | null, 
-    questionType: 'SINGLE_CHOICE',
+    questionType: 'SINGLE_CHOICE', // Mặc định là 1 đáp án
     level: 'EASY',
     options: [
         { content: '', isCorrect: true },
@@ -177,18 +196,14 @@ const form = reactive({
 const fetchCategories = async () => {
     try {
         const res: any = await request.get('/admin/lms/categories'); 
-        if (res.code === 1000) {
-           categories.value = res.result;
-        }
-    } catch (error) {
-        console.error('Lỗi khi tải danh mục', error);
-    }
+        if (res.code === 1000) categories.value = res.result;
+    } catch (error) {}
 };
 
-// 🌟 HÀM MỚI: Dò ID để lấy Tên danh mục hiển thị ra Bảng
-const getCategoryName = (id: number | null) => {
+const getCategoryName = (row: any) => {
+    const id = row.categoryId || row.category_id;
     if (!id) return 'Chưa phân loại';
-    const cat = categories.value.find((c: any) => c.id === id);
+    const cat = categories.value.find((c: any) => c.id == id);
     return cat ? cat.name : 'Chưa phân loại';
 };
 
@@ -239,6 +254,7 @@ const openDrawer = () => {
   form.content = '';
   form.categoryId = null;
   form.level = 'EASY';
+  form.questionType = 'SINGLE_CHOICE';
   form.options = [
     { content: '', isCorrect: true },
     { content: '', isCorrect: false }
@@ -247,37 +263,69 @@ const openDrawer = () => {
   showDrawer.value = true;
 };
 
-const openEditDrawer = (row: QuestionBank) => {
+const openEditDrawer = (row: any) => {
   editingId.value = row.id;
   form.content = row.content;
   form.level = row.level || 'EASY';
-  form.categoryId = row.categoryId || null;
+  form.categoryId = row.categoryId || row.category_id || null;
+  form.questionType = row.questionType || row.question_type || 'SINGLE_CHOICE';
 
   if (row.options && row.options.length > 0) {
-    form.options = row.options.map(opt => ({
+    form.options = row.options.map((opt: any) => ({
       content: opt.content,
-      isCorrect: opt.is_correct
+      isCorrect: opt.isCorrect !== undefined ? opt.isCorrect : opt.is_correct
     }));
-    const idx = form.options.findIndex(o => o.isCorrect);
-    correctIndex.value = idx !== -1 ? idx : 0;
+    
+    // Nếu là Single Choice, tìm index để set cho Radio button
+    if (form.questionType === 'SINGLE_CHOICE') {
+      const idx = form.options.findIndex((o: any) => o.isCorrect);
+      correctIndex.value = idx !== -1 ? idx : 0;
+      markCorrectOption(correctIndex.value);
+    }
   }
   showDrawer.value = true;
+};
+
+// 🌟 Logic an toàn: Chuyển từ "Nhiều đáp án" về "1 đáp án" sẽ tự động reset về 1 cái tick
+const handleTypeChange = (val: string) => {
+  if (val === 'SINGLE_CHOICE') {
+    const firstCorrect = form.options.findIndex(o => o.isCorrect);
+    correctIndex.value = firstCorrect !== -1 ? firstCorrect : 0;
+    markCorrectOption(correctIndex.value);
+  }
 };
 
 const addOption = () => { form.options.push({ content: '', isCorrect: false }); };
 const removeOption = (index: number) => {
   if (form.options.length <= 2) { ElMessage.warning('Phải có ít nhất 2 đáp án!'); return; }
   form.options.splice(index, 1);
+  if (form.questionType === 'SINGLE_CHOICE' && correctIndex.value === index) {
+      correctIndex.value = 0;
+      markCorrectOption(0);
+  } else if (form.questionType === 'SINGLE_CHOICE' && correctIndex.value > index) {
+      correctIndex.value -= 1;
+  }
 };
 
 const markCorrectOption = (selectedIndex: number) => {
-  form.options.forEach((opt, idx) => { opt.isCorrect = (idx === selectedIndex); });
+  if (form.questionType === 'SINGLE_CHOICE') {
+    form.options.forEach((opt, idx) => { opt.isCorrect = (idx === selectedIndex); });
+  }
 };
 
 const handleSave = async () => {
   if (!form.content.trim() || form.categoryId === null || form.options.some(o => !o.content.trim())) {
     ElMessage.warning('Vui lòng nhập đầy đủ Chủ đề, Câu hỏi và các Đáp án!');
     return;
+  }
+
+  // 🌟 Validate: Đã là Nhiều đáp án thì phải chọn ít nhất 1 cái đúng
+  if (form.questionType === 'MULTIPLE_CHOICE') {
+      const correctCount = form.options.filter(o => o.isCorrect).length;
+      if (correctCount === 0) {
+          ElMessage.warning('Bạn chưa chọn đáp án đúng nào cả! Hãy tích vào các ô vuông bên trái.');
+          return;
+      }
   }
 
   isSubmitting.value = true;
@@ -298,24 +346,15 @@ const handleSave = async () => {
 
 const handleDeleteQuestion = (id: number) => {
   ElMessageBox.confirm(
-    'Bạn có chắc chắn muốn xóa câu hỏi này không? Hành động này sẽ xóa luôn cả các đáp án đi kèm và không thể hoàn tác.',
+    'Bạn chắc chắn muốn xóa câu hỏi này không? (Không thể hoàn tác)',
     'Cảnh báo xóa',
-    {
-      confirmButtonText: 'Xóa ngay',
-      cancelButtonText: 'Hủy bỏ',
-      type: 'warning',
-      center: true
-    }
+    { confirmButtonText: 'Xóa ngay', cancelButtonText: 'Hủy bỏ', type: 'warning', center: true }
   ).then(async () => {
     try {
       await QuestionBankService.deleteQuestion(id);
-      ElMessage.success('Đã xóa câu hỏi thành công!');
+      ElMessage.success('Đã xóa câu hỏi!');
       await fetchQuestions();
-    } catch (error: any) {
-      ElMessage.error(error.response?.data?.message || 'Có lỗi xảy ra khi xóa!');
-    }
-  }).catch(() => {
-    // User cancelled
-  });
+    } catch (error: any) {}
+  }).catch(() => {});
 };
 </script>

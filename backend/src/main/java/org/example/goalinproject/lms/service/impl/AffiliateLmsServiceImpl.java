@@ -1,7 +1,6 @@
 package org.example.goalinproject.lms.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.example.goalinproject.auth.security.SecurityUtils;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.lms.dto.request.*;
 import org.example.goalinproject.lms.dto.response.*;
@@ -210,6 +209,9 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
             return org.example.goalinproject.lms.dto.response.QuizDetailResponse.builder()
                     .passScore(quiz.getPassScore())
                     .timeLimitMinutes(quiz.getTimeLimitMinutes())
+                    .totalQuestions(quiz.getTotalQuestions())
+                    .targetCategoryIds(quiz.getTargetCategoryIds())
+                    .targetLevels(quiz.getTargetLevels())
                     .questions(java.util.Collections.emptyList())
                     .build();
         }
@@ -243,6 +245,9 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         return org.example.goalinproject.lms.dto.response.QuizDetailResponse.builder()
                 .passScore(quiz.getPassScore())
                 .timeLimitMinutes(quiz.getTimeLimitMinutes())
+                .totalQuestions(quiz.getTotalQuestions())
+                .targetCategoryIds(quiz.getTargetCategoryIds())
+                .targetLevels(quiz.getTargetLevels())
                 .questions(questionResponses)
                 .build();
     }
@@ -251,33 +256,60 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     // API 3.7: Xem chi tiết & tiến độ bài giảng (Affiliate)
     // =========================================================
     @Override
-    public List<LessonProgressResponse> getLessonProgressByCourse(Long courseId, Long userId) {
-        List<AffiliateLesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
+// 🌟 ĐÃ SỬA: Đổi kiểu trả về từ List<...> sang CourseProgressDetailResponse
+    public org.example.goalinproject.lms.dto.response.CourseProgressDetailResponse getLessonProgressByCourse(Long courseId, Long userId) {
+
+        // 1. Lấy bài giảng gốc
+        List<org.example.goalinproject.entity.AffiliateLesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
 
         if (lessons.isEmpty()) {
-            return Collections.emptyList();
+            return org.example.goalinproject.lms.dto.response.CourseProgressDetailResponse.builder()
+                    .lessons(java.util.Collections.emptyList())
+                    .isPassed(false)
+                    .build();
         }
 
+        // 2. Lấy tiến độ
         List<Long> lessonIds = lessons.stream().map(l -> l.getId()).toList();
-
-        List<AffiliateCourseProgress> progressList = progressRepository.findByUserIdAndLessonIdIn(userId, lessonIds);
+        List<org.example.goalinproject.entity.AffiliateCourseProgress> progressList = progressRepository.findByUserIdAndLessonIdIn(userId, lessonIds);
 
         Map<Long, String> progressMap = progressList.stream()
                 .collect(java.util.stream.Collectors.toMap(
                         p -> p.getLessonId(),
-                        p -> p.getStatus()
+                        p -> p.getStatus(),
+                        (existing, replacement) -> existing
                 ));
 
-        // 🔥 ĐÃ FIX: Truyền đầy đủ title, videoUrl, contentType, content
-        return lessons.stream().map(lesson -> LessonProgressResponse.builder()
-                .lessonId(lesson.getId())
-                .title(lesson.getTitle())
-                .videoUrl(lesson.getVideoUrl())
-                .contentType(lesson.getContentType()) // 🔥 THÊM DÒNG NÀY
-                .content(lesson.getContent())         // 🔥 THÊM DÒNG NÀY
-                .status(progressMap.getOrDefault(lesson.getId(), "NOT_STARTED"))
-                .build()
+        // 3. Map sang List Response
+        List<org.example.goalinproject.lms.dto.response.LessonProgressResponse> lessonResponses = lessons.stream().map(lesson ->
+                org.example.goalinproject.lms.dto.response.LessonProgressResponse.builder()
+                        .lessonId(lesson.getId())
+                        // 🌟 ĐÃ XÓA: Bỏ dòng .id() bị lỗi, chỉ dùng lessonId
+                        .title(lesson.getTitle())
+                        .videoUrl(lesson.getVideoUrl())
+                        .contentType(lesson.getContentType())
+                        .content(lesson.getContent())
+                        .status(progressMap.getOrDefault(lesson.getId(), "NOT_STARTED"))
+                        .build()
         ).toList();
+
+        // 4. Kiểm tra trạng thái đỗ (Giả sử bạn có bảng attempt hoặc check logic tương ứng)
+        // Nếu chưa có bảng này, tạm thời để false
+        // 🌟 ĐÃ FIX: Logic kiểm tra User đã ĐẬU khóa này chưa
+        boolean isPassed = false;
+        java.util.Optional<org.example.goalinproject.entity.AffiliateQuiz> optionalQuiz = quizRepository.findByCourseId(courseId);
+
+        if (optionalQuiz.isPresent()) {
+            Long quizId = optionalQuiz.get().getId();
+            // Kiểm tra xem User này đã có dòng nào is_passed = true trong bảng Attempt chưa
+            isPassed = attemptRepository.existsByUserIdAndQuizIdAndIsPassedTrue(userId, quizId);
+        }
+
+        // 5. TRẢ VỀ ĐÚNG KIỂU CourseProgressDetailResponse
+        return org.example.goalinproject.lms.dto.response.CourseProgressDetailResponse.builder()
+                .lessons(lessonResponses)
+                .isPassed(isPassed) // Bây giờ dữ liệu này đã là thật 100%
+                .build();
     }
 
     // =========================================================
@@ -315,40 +347,83 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     // =========================================================
     @Override
     public org.example.goalinproject.lms.dto.response.QuizStartResponse startQuiz(Long courseId) {
+        // 1. Tìm cấu hình Quiz
         org.example.goalinproject.entity.AffiliateQuiz quiz = quizRepository.findByCourseId(courseId)
                 .orElseThrow(() -> new RuntimeException("Khóa học chưa có bài kiểm tra"));
 
-        // 1. Lấy tất cả câu hỏi
-        java.util.List<org.example.goalinproject.entity.AffiliateQuizQuestion> questions =
-                questionRepository.findByQuizId(quiz.getId());
+        // 2. Lấy các câu hỏi CỐ ĐỊNH (Đã ghim)
+        List<org.example.goalinproject.entity.AffiliateQuizQuestion> fixedQuestions = questionRepository.findByQuizId(quiz.getId());
 
-        java.util.List<Long> questionIds = questions.stream().map(q -> q.getId()).toList();
+        // Danh sách cuối cùng sẽ trả về cho User
+        List<org.example.goalinproject.entity.AffiliateQuizQuestion> finalQuestionList = new ArrayList<>(fixedQuestions);
 
-        // 2. Lấy đáp án
-        java.util.List<org.example.goalinproject.entity.AffiliateQuizOption> allOptions =
-                optionRepository.findByQuestionIdIn(questionIds);
+        // 3. THUẬT TOÁN HYBRID: Tính toán số câu cần bốc ngẫu nhiên
+        int totalRequired = quiz.getTotalQuestions() != null ? quiz.getTotalQuestions() : 10;
+        int missingCount = totalRequired - fixedQuestions.size();
 
-        // Gom nhóm đáp án (CHỈ LẤY ID VÀ CONTENT)
-        java.util.Map<Long, java.util.List<org.example.goalinproject.lms.dto.response.QuizStartOptionResponse>> optionsMap =
-                allOptions.stream()
-                        .map(o -> org.example.goalinproject.lms.dto.response.QuizStartOptionResponse.builder()
-                                .id(o.getId())
-                                .content(o.getContent())
-                                // BẢO MẬT: Giấu isCorrect
-                                .build())
-                        .collect(java.util.stream.Collectors.groupingBy(o -> {
-                            // Cần mẹo nhỏ: Tìm lại question_id từ danh sách gốc vì DTO mới không lưu question_id
-                            return allOptions.stream().filter(opt -> opt.getId().equals(o.getId())).findFirst().get().getQuestionId();
-                        }));
+        if (missingCount > 0) {
+            // Lấy toàn bộ Ngân hàng câu hỏi
+            List<org.example.goalinproject.entity.AffiliateQuizQuestion> bankQuestions = questionRepository.findByQuizIdIsNull();
 
-        // 3. Lắp ráp dữ liệu
-        java.util.List<org.example.goalinproject.lms.dto.response.QuizStartQuestionResponse> questionResponses = questions.stream()
-                .map(q -> org.example.goalinproject.lms.dto.response.QuizStartQuestionResponse.builder()
-                        .id(q.getId())
-                        .content(q.getContent())
-                        .options(optionsMap.getOrDefault(q.getId(), java.util.Collections.emptyList()))
-                        .build())
-                .toList();
+            // --- BỘ LỌC 1: Lọc theo Chủ đề ---
+            if (quiz.getTargetCategoryIds() != null && !quiz.getTargetCategoryIds().trim().isEmpty()) {
+                List<Long> targetCats = java.util.Arrays.stream(quiz.getTargetCategoryIds().split(","))
+                        .map(Long::valueOf).toList();
+                bankQuestions = bankQuestions.stream()
+                        .filter(q -> q.getCategoryId() != null && targetCats.contains(q.getCategoryId()))
+                        .collect(java.util.stream.Collectors.toList());
+            }
+
+            // --- BỘ LỌC 2: Lọc theo Độ khó ---
+            if (quiz.getTargetLevels() != null && !quiz.getTargetLevels().trim().isEmpty()) {
+                List<String> targetLvls = java.util.Arrays.asList(quiz.getTargetLevels().split(","));
+                bankQuestions = bankQuestions.stream()
+                        .filter(q -> q.getLevel() != null && targetLvls.contains(q.getLevel()))
+                        .collect(java.util.stream.Collectors.toList());
+            }
+
+            // --- TRỘN & BỐC ĐỀ ---
+            // Xáo trộn ngẫu nhiên ngân hàng câu hỏi vừa lọc
+            java.util.Collections.shuffle(bankQuestions);
+
+            // Bốc đúng số lượng còn thiếu
+            List<org.example.goalinproject.entity.AffiliateQuizQuestion> randomPicks = bankQuestions.stream()
+                    .limit(missingCount)
+                    .toList();
+
+            // Gộp vào danh sách cuối cùng
+            finalQuestionList.addAll(randomPicks);
+        }
+
+        // 4. Xáo trộn lại toàn bộ đề thi (Để câu cố định và câu random hòa lẫn vào nhau)
+        java.util.Collections.shuffle(finalQuestionList);
+
+        // 🌟 5. ĐÃ SỬA: Map sang QuizStartQuestionResponse cho đúng kiểu dữ liệu yêu cầu
+        List<org.example.goalinproject.lms.dto.response.QuizStartQuestionResponse> questionResponses = finalQuestionList.stream().map(q -> {
+
+            // Lấy các options của câu hỏi này
+            List<org.example.goalinproject.entity.AffiliateQuizOption> options = optionRepository.findByQuestionId(q.getId());
+
+            // Xáo trộn ngẫu nhiên vị trí các đáp án (A B C D đảo lộn)
+            java.util.Collections.shuffle(options);
+
+            // Tùy thuộc vào việc trong DTO QuizStartQuestionResponse bạn đang dùng class Option tên là gì
+            // (Thường là QuizStartOptionResponse hoặc QuizOptionResponse), hãy sửa lại chữ Builder cho khớp nhé:
+            List<org.example.goalinproject.lms.dto.response.QuizStartOptionResponse> optionResponses = options.stream().map(o ->
+                    org.example.goalinproject.lms.dto.response.QuizStartOptionResponse.builder()
+                            .id(o.getId())
+                            .content(o.getContent())
+                            // Đã giấu đi biến isCorrect cực kỳ an toàn
+                            .build()
+            ).toList();
+
+            return org.example.goalinproject.lms.dto.response.QuizStartQuestionResponse.builder()
+                    .id(q.getId())
+                    .content(q.getContent())
+                    .questionType(q.getQuestionType())
+                    .options(optionResponses)
+                    .build();
+        }).toList();
 
         return org.example.goalinproject.lms.dto.response.QuizStartResponse.builder()
                 .quizId(quiz.getId())
@@ -370,61 +445,72 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         org.example.goalinproject.entity.AffiliateQuiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new RuntimeException("Bài kiểm tra không tồn tại"));
 
-        // 1. Lấy danh sách ID câu hỏi trong bài thi
-        java.util.List<Long> questionIds = questionRepository.findByQuizId(quizId).stream()
-                .map(q -> q.getId()).toList();
+        // 1. LẤY MẪU SỐ THỰC TẾ: Dựa trên số câu hỏi User thực sự nhận được (Request gửi lên)
+        // Thay vì lấy questionRepository.findByQuizId (chỉ lấy câu cố định),
+        // ta tin tưởng vào danh sách câu hỏi trong request nộp bài.
+        java.util.List<org.example.goalinproject.lms.dto.request.SubmitQuizRequest.AnswerDto> userAnswers = request.getAnswers();
+        int totalActualQuestions = userAnswers.size();
 
-        long totalQuestions = questionIds.size();
-        if (totalQuestions == 0) {
-            throw new RuntimeException("Bài kiểm tra chưa có câu hỏi nào");
+        if (totalActualQuestions == 0) {
+            throw new RuntimeException("Dữ liệu bài thi không hợp lệ (0 câu hỏi)");
         }
 
-        // 2. Lấy TẤT CẢ các đáp án đúng của bài thi này từ Database
-        java.util.List<org.example.goalinproject.entity.AffiliateQuizOption> correctOptions =
+        // 2. Lấy danh sách ID câu hỏi để truy vấn DB 1 lần duy nhất (Tối ưu performance)
+        java.util.List<Long> questionIds = userAnswers.stream()
+                .map(org.example.goalinproject.lms.dto.request.SubmitQuizRequest.AnswerDto::getQuestionId)
+                .toList();
+
+        // Lấy TẤT CẢ đáp án đúng của các câu hỏi này
+        java.util.List<org.example.goalinproject.entity.AffiliateQuizOption> allCorrectOptions =
                 optionRepository.findByQuestionIdInAndIsCorrectTrue(questionIds);
 
-        // Tạo Map [QuestionID -> CorrectOptionID] để dò điểm cho nhanh (O(1))
-        java.util.Map<Long, Long> correctAnswersMap = correctOptions.stream()
-                .collect(java.util.stream.Collectors.toMap(
+        // Group Map: [QuestionID -> Set<CorrectOptionID>] để xử lý cả Single và Multiple Choice
+        java.util.Map<Long, java.util.Set<Long>> correctMap = allCorrectOptions.stream()
+                .collect(java.util.stream.Collectors.groupingBy(
                         org.example.goalinproject.entity.AffiliateQuizOption::getQuestionId,
-                        org.example.goalinproject.entity.AffiliateQuizOption::getId
+                        java.util.stream.Collectors.mapping(org.example.goalinproject.entity.AffiliateQuizOption::getId, java.util.stream.Collectors.toSet())
                 ));
 
-        // 3. Chấm điểm bài thi của User
+        // 3. CHẤM ĐIỂM
         int correctCount = 0;
-        for (org.example.goalinproject.lms.dto.request.SubmitQuizRequest.AnswerDto answer : request.getAnswers()) {
-            Long userSelectedId = answer.getSelectedOptionId();
-            Long actualCorrectId = correctAnswersMap.get(answer.getQuestionId());
+        for (var answer : userAnswers) {
+            java.util.Set<Long> correctOptionIds = correctMap.get(answer.getQuestionId());
 
-            // Nếu User chọn trùng với Đáp án đúng trong DB
-            if (actualCorrectId != null && actualCorrectId.equals(userSelectedId)) {
-                correctCount++;
+            // Lấy danh sách ID mà User đã chọn (Frontend gửi về mảng selected_option_ids)
+            java.util.List<Long> userSelectedIds = answer.getSelectedOptionIds();
+
+            if (correctOptionIds != null && userSelectedIds != null) {
+                // Chuyển List user chọn sang Set để so sánh tập hợp
+                java.util.Set<Long> userSelectionSet = new java.util.HashSet<>(userSelectedIds);
+
+                // ĐIỀU KIỆN ĐÚNG: Hai tập hợp ID phải hoàn toàn trùng khớp nhau
+                if (userSelectionSet.equals(correctOptionIds)) {
+                    correctCount++;
+                }
             }
         }
 
-        // 4. Tính toán phần trăm điểm
-        java.math.BigDecimal score = java.math.BigDecimal.valueOf(correctCount)
-                .divide(java.math.BigDecimal.valueOf(totalQuestions), 4, java.math.RoundingMode.HALF_UP)
-                .multiply(java.math.BigDecimal.valueOf(100));
+        // 4. TÍNH TOÁN % THEO CON SỐ THỰC TẾ (Ví dụ: 7/8 * 100 = 87.5%)
+        double rawScore = ((double) correctCount / totalActualQuestions) * 100;
+        java.math.BigDecimal finalScore = java.math.BigDecimal.valueOf(rawScore)
+                .setScale(2, java.math.RoundingMode.HALF_UP);
 
-        boolean isPassed = score.compareTo(java.math.BigDecimal.valueOf(quiz.getPassScore())) >= 0;
+        // So sánh với điểm đậu trong cấu hình (VD: 80%)
+        boolean isPassed = finalScore.doubleValue() >= quiz.getPassScore();
 
-        // 5. Lưu kết quả thi vào Database
+        /// 5. LƯU KẾT QUẢ
         org.example.goalinproject.entity.AffiliateQuizAttempt attempt = org.example.goalinproject.entity.AffiliateQuizAttempt.builder()
                 .userId(userId)
                 .quizId(quizId)
-                .score(score)
+                .score(finalScore)
                 .isPassed(isPassed)
+                // .attemptedAt(java.time.LocalDateTime.now()) // Bỏ qua nếu dùng database trigger
                 .build();
         attemptRepository.save(attempt);
 
-        // (Tùy chọn) Nếu ĐẬU, có thể kích hoạt cấp Mã giới thiệu hoặc Mở khóa tài khoản CRM ngay tại đây!
-        if (isPassed) {
-            // affiliateProfileService.unlockCrmAccess(userId);
-        }
-
+        // Trả về kết quả cho Frontend
         return org.example.goalinproject.lms.dto.response.SubmitQuizResponse.builder()
-                .score(score.setScale(2, java.math.RoundingMode.HALF_UP))
+                .score(finalScore)
                 .isPassed(isPassed)
                 .build();
     }
@@ -443,6 +529,37 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         quiz.setTitle("Bài kiểm tra: " + course.getTitle());
         quiz.setPassScore(request.getPassScore());
         quiz.setTimeLimitMinutes(request.getTimeLimitMinutes());
+
+        // ==========================================
+        // 🌟 BỔ SUNG LOGIC LƯU CẤU HÌNH BỐC ĐỀ Ở ĐÂY
+        // ==========================================
+
+        // Lưu tổng số câu hỏi
+        if (request.getTotalQuestions() != null) {
+            quiz.setTotalQuestions(request.getTotalQuestions());
+        }
+
+        // Chuyển đổi và lưu Tag Chủ đề (Ví dụ: [1, 2, 3] -> "1,2,3")
+        if (request.getTargetCategoryIds() != null && !request.getTargetCategoryIds().isEmpty()) {
+            String categoryIdsStr = request.getTargetCategoryIds().stream()
+                    .map(String::valueOf)
+                    .collect(java.util.stream.Collectors.joining(","));
+            quiz.setTargetCategoryIds(categoryIdsStr);
+        } else {
+            quiz.setTargetCategoryIds(null); // Nếu Frontend xóa sạch tag thì báo cho DB biết
+        }
+
+        // Chuyển đổi và lưu Tag Độ khó (Ví dụ: ["EASY", "HARD"] -> "EASY,HARD")
+        if (request.getTargetLevels() != null && !request.getTargetLevels().isEmpty()) {
+            String levelsStr = String.join(",", request.getTargetLevels());
+            quiz.setTargetLevels(levelsStr);
+        } else {
+            quiz.setTargetLevels(null);
+        }
+
+        // ==========================================
+
+        // Lưu Quiz vào DB
         quiz = quizRepository.save(quiz);
 
         // 2. Xóa sạch Câu hỏi và Đáp án cũ (Tránh rác DB)
@@ -453,7 +570,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
             questionRepository.deleteAll(oldQuestions);
         }
 
-        // 3. Insert Câu hỏi và Đáp án mới
+        // 3. Insert Câu hỏi và Đáp án mới (Câu hỏi cố định)
         if (request.getQuestions() != null) {
             for (SaveQuizRequest.QuestionDto qDto : request.getQuestions()) {
                 org.example.goalinproject.entity.AffiliateQuizQuestion question = org.example.goalinproject.entity.AffiliateQuizQuestion.builder()

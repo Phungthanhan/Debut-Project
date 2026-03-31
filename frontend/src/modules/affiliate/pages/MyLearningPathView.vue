@@ -86,7 +86,7 @@
             >
               <span v-if="course.status === 'COMPLETED'">✓</span>
               <span v-else-if="!course.isUnlocked">🔒</span>
-              <span v-else>{{ index + 1 }}</span>
+              <span v-else>{{ Number(index) + 1 }}</span>
             </div>
 
             <div
@@ -194,9 +194,9 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { useLmsAffiliateStore } from "../stores/lms-affiliate.store"; // Điều chỉnh path cho đúng
+import { useAffiliateStore } from "../stores/affiliate.store";
 
-const store = useLmsAffiliateStore();
+const store = useAffiliateStore();
 const router = useRouter();
 
 onMounted(() => {

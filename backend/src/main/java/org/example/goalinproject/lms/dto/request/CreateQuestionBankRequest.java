@@ -18,7 +18,7 @@ public class CreateQuestionBankRequest {
     @NotEmpty(message = "Phải có ít nhất 2 đáp án")
     private List<OptionDto> options;
 
-    private String category;
+    private Long categoryId;
 
     @Data
     public static class OptionDto {

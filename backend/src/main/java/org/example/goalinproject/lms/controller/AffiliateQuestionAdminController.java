@@ -25,12 +25,13 @@ public class AffiliateQuestionAdminController {
     @GetMapping
     @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_QUESTION_VIEW + "')")
     public ApiResponse<List<QuestionBankResponse>> getQuestionBank(
-            @RequestParam(required = false) String level) {
+            @RequestParam(required = false) String level,
+            @RequestParam(required = false) Long categoryId) { // 🌟 Bắt buộc phải có required = false
 
         return ApiResponse.<List<QuestionBankResponse>>builder()
                 .code(1000)
-                .message("Lấy kho câu hỏi thành công")
-                .result(questionService.getQuestionBank(level))
+                .message("Thành công")
+                .result(questionService.getQuestionBank(level, categoryId))
                 .build();
     }
 

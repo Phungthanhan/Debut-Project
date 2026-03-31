@@ -8,16 +8,21 @@ import java.util.List;
 public interface AffiliateLmsService {
     List<CourseResponse> getAllCourses();
     CreateCourseResponse createCourse(CreateCourseRequest request);
+
     // Bổ sung vào interface
     List<LessonResponse> getLessonsByCourse(Long courseId);
     CreateLessonResponse createLesson(CreateLessonRequest request);
     QuizDetailResponse getQuizByCourse(Long courseId);
     List<AffiliateCourseListResponse> getCoursesForAffiliate(Long userId);
-    List<LessonProgressResponse> getLessonProgressByCourse(Long courseId, Long userId);
+
+    // 🌟 ĐÃ FIX: Đổi kiểu trả về thành CourseProgressDetailResponse để khớp với file Impl
+    CourseProgressDetailResponse getLessonProgressByCourse(Long courseId, Long userId);
+
     void markLessonCompleted(Long lessonId, Long userId);
     QuizStartResponse startQuiz(Long courseId);
     SubmitQuizResponse submitQuiz(Long quizId, SubmitQuizRequest request, Long userId);
     void saveQuiz(Long courseId, SaveQuizRequest request);
+
     // 🔥 CÁC HÀM MỚI BỔ SUNG:
     void pingLessonProgress(Long lessonId, PingProgressRequest request, Long userId);
     AffiliateDashboardResponse getPersonalDashboard(Long userId);
@@ -31,13 +36,12 @@ public interface AffiliateLmsService {
     List<LearningPathResponse> getAllPaths();
     List<CourseResponse> getCoursesByPath(Long pathId);
 
-
     void assignPathToAffiliate(org.example.goalinproject.lms.dto.request.AssignPathRequest request);
+
     // Thêm hàm lấy danh sách CTV để Admin chọn
     List<AffiliateProfileResponse> getAllAffiliatesWithPaths();
 
     void bulkAssignPathToAffiliates(org.example.goalinproject.lms.dto.request.BulkAssignPathRequest request);
-
 
     void swapCourseOrderInPath(Long pathId, Long courseId, String direction);
     void removeCourseFromPath(Long pathId, Long courseId);
