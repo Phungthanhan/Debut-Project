@@ -44,6 +44,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                         .isMandatory(course.getIsMandatory())
                         .thumbnailUrl(course.getThumbnailUrl()) // 🔥 THÊM
                         .status(course.getStatus()) // 🔥 THÊM
+                        .categoryId(course.getCategoryId())
                         .build())
                 .toList();
     }
@@ -56,17 +57,17 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
             throw new RuntimeException("Tên khóa học đã tồn tại");
         }
 
-        // Tự động sắp xếp index
-        Integer maxOrder = courseRepository.findMaxOrderIndex(); // Yêu cầu viết hàm này trong Repository
+        Integer maxOrder = courseRepository.findMaxOrderIndex();
         int nextOrder = (maxOrder != null) ? maxOrder + 1 : 1;
 
         AffiliateCourse course = AffiliateCourse.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .isMandatory(request.getIsMandatory() != null ? request.getIsMandatory() : false)
-                .thumbnailUrl(request.getThumbnailUrl()) // 🔥 Lưu URL ảnh
+                .thumbnailUrl(request.getThumbnailUrl())
                 .orderIndex(nextOrder)
-                .status("DRAFT") // 🔥 Mặc định khóa học tạo ra là Bản Nháp
+                .status("DRAFT")
+                .categoryId(request.getCategoryId()) // 🔥 ĐÃ THÊM: Lưu ID Danh mục vào DB
                 .build();
 
         course = courseRepository.save(course);
@@ -92,6 +93,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         course.setDescription(request.getDescription());
         course.setIsMandatory(request.getIsMandatory() != null ? request.getIsMandatory() : false);
         course.setThumbnailUrl(request.getThumbnailUrl());
+        course.setCategoryId(request.getCategoryId());
 
         courseRepository.save(course);
     }

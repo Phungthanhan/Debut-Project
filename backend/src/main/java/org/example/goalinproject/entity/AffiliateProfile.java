@@ -76,4 +76,9 @@ public class AffiliateProfile {
     // Nối với bảng lộ trình học tập
     @Column(name = "learning_path_id")
     private Long learningPathId;
+
+    // 🔥 THÊM MỚI: Cờ kiểm tra đã hoàn thành lộ trình mở đầu chưa
+    @Column(name = "is_completed_intro")
+    @Builder.Default
+    private Boolean isCompletedIntro = false;
 }

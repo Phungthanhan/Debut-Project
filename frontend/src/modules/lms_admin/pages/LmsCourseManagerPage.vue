@@ -815,13 +815,14 @@ const handleDocxUpload = (uploadFile: any) => {
   reader.readAsArrayBuffer(file);
 };
 
+// =====================================
+// 🔥 HÀM UPLOAD PDF LÊN CLOUDINARY
+// =====================================
 const handlePdfUpload = async (uploadFile: any) => {
-  const file = uploadFile.raw; // Bắt buộc phải móc .raw ra
+  const file = uploadFile.raw; 
   if (!file) return;
 
-  const loading = ElLoading.service({
-    text: "Đang tải PDF lên máy chủ đám mây...",
-  });
+  const loading = ElLoading.service({ text: "Đang tải PDF lên máy chủ đám mây..." });
   try {
     const formData = new FormData();
     formData.append("file", file);
@@ -831,17 +832,17 @@ const handlePdfUpload = async (uploadFile: any) => {
       headers: { "Content-Type": "multipart/form-data" },
     });
 
-    const uploadedUrl = res.result || res.data || res.url;
+    // 🌟 ĐÃ SỬA LẠI CHỖ NÀY: Lấy link từ res.message
+    const uploadedUrl = res.message || res.result || res.data?.message;
 
-    if (uploadedUrl && typeof uploadedUrl === "string") {
+    if (uploadedUrl && typeof uploadedUrl === "string" && uploadedUrl.startsWith('http')) {
       lessonForm.video_url = uploadedUrl;
       ElMessage.success("Tải lên PDF thành công!");
     } else {
       ElMessage.error("Không nhận được Link URL từ Server!");
     }
   } catch (error: any) {
-    const errorMsg =
-      error.response?.data?.message || "Đã xảy ra lỗi khi tải lên PDF!";
+    const errorMsg = error.response?.data?.message || "Đã xảy ra lỗi khi tải lên PDF!";
     ElMessage.error(errorMsg);
   } finally {
     loading.close();

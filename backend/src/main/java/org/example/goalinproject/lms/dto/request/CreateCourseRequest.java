@@ -6,6 +6,9 @@ import lombok.Data;
 
 @Data
 public class CreateCourseRequest {
+
+    @JsonProperty("category_id") // 🔥 Bổ sung dòng này
+    private Long categoryId;
     @NotBlank(message = "Tên khóa học không được để trống")
     private String title;
 
