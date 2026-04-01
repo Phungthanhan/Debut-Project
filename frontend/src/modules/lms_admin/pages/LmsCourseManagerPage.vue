@@ -20,13 +20,48 @@
         <span class="mr-3">➕</span> Thêm Khóa học
       </el-button>
     </div>
+<div class="flex flex-col md:flex-row gap-4 mb-8 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+      <el-input
+        v-model="searchQuery"
+        placeholder="🔍 Tìm kiếm theo tên khóa học..."
+        class="md:flex-1 !rounded-xl"
+        size="large"
+        clearable
+      />
+      
+      <el-select
+        v-model="filterCategory"
+        placeholder="📂 Tất cả danh mục"
+        class="md:w-64 !rounded-xl"
+        size="large"
+        clearable
+      >
+        <el-option label="Tất cả danh mục" value="" />
+        <el-option
+          v-for="cat in categories"
+          :key="cat.id"
+          :label="cat.name"
+          :value="cat.id"
+        />
+      </el-select>
 
+      <el-select
+        v-model="filterStatus"
+        placeholder="🏷️ Tất cả trạng thái"
+        class="md:w-56 !rounded-xl"
+        size="large"
+        clearable
+      >
+        <el-option label="Tất cả trạng thái" value="" />
+        <el-option label="Bản Nháp (DRAFT)" value="DRAFT" />
+        <el-option label="Đang chạy" value="PUBLISHED" /> </el-select>
+    </div>
     <div
       class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
       v-loading="store.isLoading"
     >
       <CourseCard
-        v-for="course in store.courses"
+        v-for="course in filteredCourses" 
         :key="course.id"
         :course="course"
         @edit="openEditCourseModal"
@@ -37,8 +72,8 @@
     </div>
 
     <el-empty
-      v-if="!store.isLoading && store.courses.length === 0"
-      description="Chưa có khóa học nào. Hãy khởi tạo ngay!"
+      v-if="!store.isLoading && filteredCourses.length === 0"
+      description="Không tìm thấy khóa học nào phù hợp với bộ lọc!"
     />
 
     <CourseFormModal
@@ -46,6 +81,7 @@
       :is-edit-mode="isEditMode"
       :form="courseForm"
       :submitting="store.isSubmitting"
+      :categories="categories"
       @save="handleSaveCourse"
       @close="closeCourseModal"
     />
@@ -527,10 +563,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, onMounted, computed } from "vue";
 import { useLmsAdminStore } from "../stores/lms-admin.store";
-
-// 🔥 ĐÃ IMPORT CHUẨN XÁC 100%
 import { ElMessage, ElMessageBox, ElLoading } from "element-plus";
 import * as mammoth from "mammoth";
 import request from "@/shared/services/request";
@@ -541,6 +575,9 @@ import CourseFormModal from "../components/CourseFormModal.vue";
 const store = useLmsAdminStore();
 
 // UI States
+const searchQuery = ref("");
+const filterCategory = ref<number | "">("");
+const filterStatus = ref("");
 const categories = ref<any[]>([]);
 const showCourseModal = ref(false);
 const isEditMode = ref(false);
@@ -550,6 +587,31 @@ const selectedCourse = ref<any>(null);
 
 const isEditLessonMode = ref(false);
 const editingLessonId = ref<number | null>(null);
+  // Logic lọc và ghép tên danh mục
+const filteredCourses = computed(() => {
+  if (!store.courses) return [];
+  
+  return store.courses
+    .filter((course: any) => {
+      const catId = course.categoryId || course.category_id;
+      // 1. Lọc theo tên
+      const matchSearch = course.title.toLowerCase().includes(searchQuery.value.toLowerCase());
+      // 2. Lọc theo danh mục
+      const matchCategory = filterCategory.value === "" || course.category_id === filterCategory.value;
+      // 3. Lọc theo trạng thái
+      const matchStatus = filterStatus.value === "" || course.status === filterStatus.value;
+
+      return matchSearch && matchCategory && matchStatus;
+    })
+    .map((course: any) => {
+      const catId = course.categoryId || course.category_id;
+      const matchedCategory = categories.value.find((c) => c.id === course.category_id);
+      return {
+        ...course,
+        category_name: matchedCategory ? matchedCategory.name : 'Chưa phân loại'
+      };
+    });
+});
 
 // Forms
 const courseForm = reactive({
@@ -559,6 +621,7 @@ const courseForm = reactive({
   is_mandatory: false,
   thumbnail_url: "",
   status: "DRAFT",
+  category_id: null,
 });
 const lessonForm = reactive({
   title: "",
@@ -606,6 +669,7 @@ const openCreateCourseModal = () => {
     is_mandatory: false,
     thumbnail_url: "",
     status: "DRAFT",
+    category_id: null,
   });
   showCourseModal.value = true;
 };
@@ -618,6 +682,13 @@ const closeCourseModal = () => {
   showCourseModal.value = false;
 };
 const handleSaveCourse = async () => {
+  // 1. Tạo payload riêng cho việc lưu Khóa học
+  // Lấy toàn bộ dữ liệu từ courseForm, đồng thời nhân bản category_id thành categoryId
+  const coursePayload = {
+    ...courseForm,
+    categoryId: courseForm.category_id 
+  };
+
   if (isEditMode.value) {
     try {
       await ElMessageBox.confirm("Xác nhận cập nhật?", "Cảnh báo", {
@@ -625,13 +696,13 @@ const handleSaveCourse = async () => {
         cancelButtonText: "Hủy",
         type: "warning",
       });
-      const success = await store.updateCourse(courseForm.id, {
-        ...courseForm,
-      });
+      // 2. Dùng coursePayload ở đây
+      const success = await store.updateCourse(courseForm.id, coursePayload);
       if (success) closeCourseModal();
     } catch (e) {}
   } else {
-    const success = await store.createCourse({ ...courseForm });
+    // 3. Và dùng coursePayload ở đây
+    const success = await store.createCourse(coursePayload);
     if (success) closeCourseModal();
   }
 };
@@ -730,7 +801,7 @@ const handleDocxUpload = (uploadFile: any) => {
   reader.onload = async (e: any) => {
     try {
       const arrayBuffer = e.target.result;
-      const result = await mammoth.convertToHtml({ arrayBuffer });
+      const result = await mammoth.extractRawText({ arrayBuffer });
       lessonForm.content = result.value;
       ElMessage.success("Đã trích xuất giáo trình thành công!");
     } catch (error) {

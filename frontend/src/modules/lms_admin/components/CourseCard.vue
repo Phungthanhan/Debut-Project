@@ -15,20 +15,42 @@
     </div>
 
     <div class="h-44 bg-gradient-to-br from-indigo-50 to-indigo-100 relative flex items-center justify-center border-b border-slate-50 overflow-hidden">
-      <img v-if="course.thumbnail_url" :src="course.thumbnail_url" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-      <span v-else class="text-5xl group-hover:scale-125 transition-transform duration-500">🎓</span>
+      <el-image 
+        v-if="course.thumbnail_url" 
+        :src="course.thumbnail_url" 
+        class="absolute inset-0 w-full h-full group-hover:scale-110 transition-transform duration-500"
+        fit="cover"
+      >
+        <template #error>
+          <div class="flex items-center justify-center w-full h-full bg-slate-100">
+             <span class="text-5xl opacity-50">🎓</span>
+          </div>
+        </template>
+      </el-image>
+      <span v-else class="text-5xl group-hover:scale-125 transition-transform duration-500 z-10">🎓</span>
     </div>
 
-    <div class="p-6 flex-1 flex flex-col">
+   <div class="p-6 flex-1 flex flex-col">
+      <div class="mb-2">
+         <span class="text-[10px] bg-purple-100 text-purple-600 font-bold px-2 py-1 rounded uppercase tracking-wider">
+            📂 {{ course.category_name }}
+         </span>
+      </div>
+      
       <h3 class="text-xl font-extrabold text-slate-800 mb-3 line-clamp-2 leading-tight" :title="course.title">{{ course.title }}</h3>
       <div class="flex-1 space-y-2 mb-5">
         <p class="text-sm text-slate-500 line-clamp-2">{{ course.description || "Chưa có mô tả khóa học" }}</p>
       </div>
 
       <div class="flex flex-col gap-2 mt-auto pt-5 border-t border-slate-100">
-        <div class="flex gap-2">
-          <el-button class="flex-1 !rounded-xl !h-12 !font-bold" size="large" @click="$emit('manage-lessons', course)">📝 Bài giảng</el-button>
-          <el-button type="primary" plain class="!rounded-xl !h-12 !font-bold" size="large" @click="$emit('manage-quiz', course)">🎯 Quiz</el-button>
+        
+        <div class="flex gap-2 w-full">
+          <el-button class="flex-1 w-1/2 !rounded-xl !h-12 !font-bold" size="large" @click="$emit('manage-lessons', course)">
+            📝 Bài giảng
+          </el-button>
+          <el-button type="primary" plain class="flex-1 w-1/2 !rounded-xl !h-12 !font-bold" size="large" @click="$emit('manage-quiz', course)">
+            🎯 Quiz
+          </el-button>
         </div>
         
         <el-button v-if="course.status === 'DRAFT'" type="success" class="w-full !rounded-xl !h-10 !font-bold !bg-emerald-500 hover:!bg-emerald-600 !border-none mt-2" @click="$emit('publish', course.id)">
