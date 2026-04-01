@@ -28,6 +28,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dayjs": "^1.11.19",
+    "echarts": "^6.0.0",
     "element-plus": "^2.13.1",
     "embla-carousel-vue": "^8.6.0",
     "lodash": "^4.17.23",

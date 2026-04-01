@@ -46,5 +46,8 @@ export const MktMaterialService = {
   // 4. Admin Bật/Tắt trạng thái
   toggleStatus(id: number) {
     return request.patch<any, { code: number; message: string }>(`/admin/mkt-materials/${id}/toggle-status`);
-  }
+  },
+  getMaterialDetails(id: number) {
+    return request.get<any, { code: number; result: MktMaterial }>(`/affiliates/mkt-materials/${id}/details`);
+  },
 };

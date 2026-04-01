@@ -22,4 +22,8 @@ public class MktMaterialAffiliateController {
     public ApiResponse<Page<MktMaterialResponse>> getMaterials(Pageable pageable) {
         return ApiResponse.success(mktMaterialService.getMaterialsForAffiliate(pageable));
     }
+    @GetMapping("/{id}/details")
+    public ApiResponse<MktMaterialResponse> getDetails(@PathVariable Long id) {
+        return ApiResponse.success(mktMaterialService.getById(id));
+    }
 }

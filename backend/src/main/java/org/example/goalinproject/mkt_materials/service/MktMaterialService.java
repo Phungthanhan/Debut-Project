@@ -11,4 +11,5 @@ public interface MktMaterialService {
     Page<MktMaterialResponse> getMaterialsForAffiliate(Pageable pageable);
     Page<MktMaterialResponse> getMaterialsForAdmin(String search, Pageable pageable);
     void toggleStatus(Long id); // Bật/tắt tài liệu
+    MktMaterialResponse getById(Long id);
 }

@@ -84,4 +84,10 @@ public class MktMaterialServiceImpl implements MktMaterialService {
                 .createdAt(entity.getCreatedAt())
                 .build();
     }
+    @Override
+    public MktMaterialResponse getById(Long id) {
+        MarketingMaterial material = repository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tài liệu MKT"));
+        return mapToResponse(material);
+    }
 }

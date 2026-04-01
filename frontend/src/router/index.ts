@@ -49,6 +49,7 @@ import { userReferralRoutes, internalReferralRoutes } from "@/modules/referral/r
 import { adminDashboardRoutes } from "@/modules/admin_dashboard/router"; 
 import NotFoundView from "@/modules/NotFoundView.vue";
 import { mktAdminRoutes, mktAffiliateRoutes } from "@/modules/mkt_materials/router";
+import { analyticsRoutes } from "@/modules/analytics/router";
 
 // =================================================================
 // 3. ĐỊNH NGHĨA CÁC KHU VỰC ROUTE RIÊNG BIỆT
@@ -166,6 +167,7 @@ const routes: RouteRecordRaw[] = [
       ...adminDashboardRoutes, 
       ...lmsAdminRoutes,
       ...mktAdminRoutes,
+      ...analyticsRoutes
     ],
   },
 
