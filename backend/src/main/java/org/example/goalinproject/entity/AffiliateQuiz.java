@@ -30,4 +30,13 @@ public class AffiliateQuiz {
 
     @Column(name = "created_at", updatable = false, insertable = false)
     private LocalDateTime createdAt;
+
+    @Column(name = "total_questions")
+    private Integer totalQuestions;
+
+    @Column(name = "target_category_ids")
+    private String targetCategoryIds; // Lưu dưới dạng chuỗi "1,2,3"
+
+    @Column(name = "target_levels")
+    private String targetLevels; // Lưu dưới dạng chuỗi "EASY,MEDIUM"
 }

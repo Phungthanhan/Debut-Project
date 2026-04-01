@@ -10,5 +10,16 @@ public class LessonProgressResponse {
     @JsonProperty("lesson_id")
     private Long lessonId;
 
-    private String status;
+    private String status; // "NOT_STARTED", "IN_PROGRESS", "COMPLETED"
+
+    // 🔥 THÊM CÁC TRƯỜNG NÀY VÀO
+    private String title;
+
+    @JsonProperty("video_url")
+    private String videoUrl;
+
+    @JsonProperty("content_type")
+    private String contentType;
+
+    private String content;
 }

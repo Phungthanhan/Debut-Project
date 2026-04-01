@@ -2,7 +2,6 @@ package org.example.goalinproject.common.media.service.impl;
 
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
-import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.media.service.FileStorageService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -12,7 +11,6 @@ import java.io.IOException;
 import java.util.Map;
 
 @Service
-@Slf4j
 public class CloudinaryServiceImpl implements FileStorageService {
 
     private final Cloudinary cloudinary;
@@ -54,47 +52,20 @@ public class CloudinaryServiceImpl implements FileStorageService {
         }
     }
     @Override
-    public void deleteFile(String fileUrl) {
-        if (fileUrl == null || fileUrl.trim().isEmpty()) {
-            return; // URL rỗng thì bỏ qua
-        }
-
+    public String uploadFile(byte[] fileBytes, String folderName, String fileName) {
         try {
-            // VD URL: https://res.cloudinary.com/drwxp3nsa/image/upload/v1234/goalin_general/avt.jpg
-            String publicId = extractPublicId(fileUrl);
+            Map<String, Object> uploadParams = ObjectUtils.asMap(
+                    "folder", folderName,
+                    "resource_type", "auto",
+                    "public_id", fileName // Đặt tên file cụ thể
+            );
 
-            if (publicId != null) {
-                cloudinary.uploader().destroy(publicId, ObjectUtils.emptyMap());
-                log.info("🗑️ Đã xóa file trên Cloudinary: {}", publicId);
-            }
+            // Cloudinary hỗ trợ upload thẳng mảng byte cực kỳ mượt!
+            Map uploadResult = cloudinary.uploader().upload(fileBytes, uploadParams);
+            return uploadResult.get("secure_url").toString();
+
         } catch (Exception e) {
-            log.error("❌ Lỗi khi xóa file trên Cloudinary (URL: {}): {}", fileUrl, e.getMessage());
-            // Hàm xóa thường không throw Exception để tránh làm gián đoạn luồng chính (như lúc xóa user)
-        }
-    }
-
-    // Hàm phụ trợ: Tách public_id từ URL của Cloudinary
-    private String extractPublicId(String fileUrl) {
-        try {
-            // Cắt chuỗi từ "/upload/" trở đi
-            int uploadIndex = fileUrl.indexOf("/upload/");
-            if (uploadIndex == -1) return null;
-
-            String pathAfterUpload = fileUrl.substring(uploadIndex + 8);
-
-            // Cắt bỏ phần version (vd: v1712345678/) nếu có
-            if (pathAfterUpload.matches("v\\d+/.*")) {
-                pathAfterUpload = pathAfterUpload.substring(pathAfterUpload.indexOf("/") + 1);
-            }
-
-            // Cắt bỏ phần đuôi mở rộng (vd: .jpg, .png)
-            int lastDotIndex = pathAfterUpload.lastIndexOf(".");
-            if (lastDotIndex != -1) {
-                return pathAfterUpload.substring(0, lastDotIndex);
-            }
-            return pathAfterUpload;
-        } catch (Exception e) {
-            return null;
+            throw new RuntimeException("Lỗi khi tải mảng byte lên Cloudinary: " + e.getMessage(), e);
         }
     }
 }

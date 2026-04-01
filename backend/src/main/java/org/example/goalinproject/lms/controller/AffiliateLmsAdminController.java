@@ -43,6 +43,32 @@ public class AffiliateLmsAdminController {
                 .build();
     }
 
+    // API 3.2.1: Cập nhật Khóa học
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> updateCourse(
+            @PathVariable("id") Long courseId,
+            @Valid @RequestBody CreateCourseRequest request) {
+
+        lmsService.updateCourse(courseId, request);
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Cập nhật khóa học thành công")
+                .build();
+    }
+
+    @DeleteMapping("/lessons/{lessonId}")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> deleteLesson(@PathVariable("lessonId") Long lessonId) {
+        lmsService.deleteLesson(lessonId);
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã xóa bài giảng thành công")
+                .build();
+    }
+
     // =========================================================
     // API 3.3: Danh sách Bài giảng
     // =========================================================
@@ -94,6 +120,34 @@ public class AffiliateLmsAdminController {
         return ApiResponse.<Void>builder()
                 .code(1000)
                 .message("Lưu cấu hình bài thi thành công")
+                .build();
+    }
+
+
+    @PutMapping("/lessons/{lessonId}")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> updateLesson(
+            @PathVariable("lessonId") Long lessonId,
+            @Valid @RequestBody org.example.goalinproject.lms.dto.request.UpdateLessonRequest request) {
+
+        lmsService.updateLesson(lessonId, request);
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Cập nhật bài giảng thành công")
+                .build();
+    }
+
+    // =========================================================
+    // API 3.X: Xác nhận chạy khóa học (Chuyển DRAFT -> PUBLISHED)
+    // =========================================================
+    @PutMapping("/{id}/publish")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> publishCourse(@PathVariable("id") Long courseId) {
+        lmsService.publishCourse(courseId);
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã công khai khóa học thành công")
                 .build();
     }
 }

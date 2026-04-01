@@ -15,7 +15,10 @@ public class SubmitQuizRequest {
         @JsonProperty("question_id")
         private Long questionId;
 
-        @JsonProperty("selected_option_id")
-        private Long selectedOptionId;
+
+
+        // 🌟 SỬA TÊN BIẾN TẠI ĐÂY: Đổi từ selectedOptionId thành List
+        @JsonProperty("selected_option_ids")
+        private List<Long> selectedOptionIds;
     }
 }

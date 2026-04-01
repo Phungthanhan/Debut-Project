@@ -19,4 +19,8 @@ public class CreateLessonRequest {
 
     @JsonProperty("content_type")
     private String contentType; // Ví dụ: "VIDEO", "PDF", "TEXT"
+
+    // Thêm đoạn này vào dưới cùng
+    @JsonProperty("content")
+    private String content; // Chứa mã HTML của bài viết
 }

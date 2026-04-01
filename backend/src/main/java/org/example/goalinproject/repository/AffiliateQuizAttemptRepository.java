@@ -4,6 +4,15 @@ import org.example.goalinproject.entity.AffiliateQuizAttempt;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.Optional;
+
 @Repository
 public interface AffiliateQuizAttemptRepository extends JpaRepository<AffiliateQuizAttempt, Long> {
+    // Kiểm tra user đã đỗ bài test của quiz này chưa
+    boolean existsByUserIdAndQuizIdAndIsPassedTrue(Long userId, Long quizId);
+    // Lấy bài thi có điểm cao nhất của User
+    Optional<AffiliateQuizAttempt> findTopByUserIdOrderByScoreDesc(Long userId);
+    // Đếm tổng số bài test mà User đã thi đỗ
+    long countByUserIdAndIsPassedTrue(Long userId);
+    // Kiểm tra xem User đã đậu bài test của Khóa học này chưa
 }

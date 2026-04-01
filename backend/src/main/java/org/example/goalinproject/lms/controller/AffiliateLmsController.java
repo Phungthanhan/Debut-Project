@@ -6,10 +6,7 @@ import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.lms.dto.request.SubmitQuizRequest;
-import org.example.goalinproject.lms.dto.response.AffiliateCourseListResponse;
-import org.example.goalinproject.lms.dto.response.LessonProgressResponse;
-import org.example.goalinproject.lms.dto.response.QuizStartResponse;
-import org.example.goalinproject.lms.dto.response.SubmitQuizResponse;
+import org.example.goalinproject.lms.dto.response.*;
 import org.example.goalinproject.lms.service.AffiliateLmsService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -41,11 +38,13 @@ public class AffiliateLmsController {
     // =========================================================
     @GetMapping("/courses/{id}/lessons")
     @PreAuthorize("isAuthenticated()")
-    public ApiResponse<List<LessonProgressResponse>> getLessonProgress(
+    // 🌟 ĐÃ SỬA: Đổi List<LessonProgressResponse> thành CourseProgressDetailResponse
+    public ApiResponse<CourseProgressDetailResponse> getLessonProgress(
             @PathVariable("id") Long courseId,
             @CurrentUser User user) {
 
-        return ApiResponse.<List<LessonProgressResponse>>builder()
+        // 🌟 ĐÃ SỬA: Đổi kiểu Generic của ApiResponse cho khớp
+        return ApiResponse.<CourseProgressDetailResponse>builder()
                 .code(1000)
                 .message("Success")
                 .result(lmsService.getLessonProgressByCourse(courseId, user.getId()))
@@ -96,6 +95,50 @@ public class AffiliateLmsController {
                 .code(1000)
                 .message("Đã nộp bài thành công")
                 .result(lmsService.submitQuiz(quizId, request, user.getId()))
+                .build();
+    }
+
+    // =========================================================
+    // API 3.8.1: Ping tiến độ bài giảng (Mỗi 10s)
+    // =========================================================
+    @PostMapping("/lessons/{id}/ping")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<Void> pingLessonProgress(
+            @PathVariable("id") Long lessonId,
+            @RequestBody org.example.goalinproject.lms.dto.request.PingProgressRequest request,
+            @CurrentUser User user) {
+
+        lmsService.pingLessonProgress(lessonId, request, user.getId());
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã cập nhật thời gian xem")
+                .build();
+    }
+
+    // =========================================================
+    // API 3.11: Dashboard Cá nhân (Gom số liệu)
+    // =========================================================
+    @GetMapping("/dashboard")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<AffiliateDashboardResponse> getDashboard(@CurrentUser User user) {
+        return ApiResponse.<AffiliateDashboardResponse>builder()
+                .code(1000)
+                .message("Success")
+                .result(lmsService.getPersonalDashboard(user.getId()))
+                .build();
+    }
+
+    @GetMapping("/my-path")
+    @PreAuthorize("isAuthenticated()") // Nhớ thêm dòng này để bảo mật nhé
+    public ApiResponse<MyLearningPathResponse> getMyLearningPath(@CurrentUser User user) {
+
+        MyLearningPathResponse response = lmsService.getMyLearningPath(user.getId());
+
+        return ApiResponse.<MyLearningPathResponse>builder()
+                .code(1000)
+                .message("Lấy lộ trình thành công")
+                .result(response)
                 .build();
     }
 }

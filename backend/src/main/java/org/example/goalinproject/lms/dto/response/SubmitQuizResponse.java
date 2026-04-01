@@ -10,6 +10,10 @@ import java.math.BigDecimal;
 public class SubmitQuizResponse {
     private BigDecimal score;
 
+    // 🌟 THÊM 2 DÒNG NÀY ĐỂ FRONTEND HIỂN THỊ MINH BẠCH
+    @JsonProperty("total_correct")
+    private Integer totalCorrect;
+
     @JsonProperty("is_passed")
     private Boolean isPassed;
 }
