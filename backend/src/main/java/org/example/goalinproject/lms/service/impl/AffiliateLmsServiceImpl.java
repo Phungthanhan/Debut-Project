@@ -40,10 +40,12 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                 .map(course -> CourseResponse.builder()
                         .id(course.getId())
                         .title(course.getTitle())
-                        .description(course.getDescription()) // 🔥 THÊM
+                        .description(course.getDescription())
                         .isMandatory(course.getIsMandatory())
-                        .thumbnailUrl(course.getThumbnailUrl()) // 🔥 THÊM
-                        .status(course.getStatus()) // 🔥 THÊM
+                        .thumbnailUrl(course.getThumbnailUrl())
+                        .status(course.getStatus())
+                        .categoryId(course.getCategoryId())
+                        .completionCondition(course.getCompletionCondition()) // 🔥 THÊM DÒNG NÀY
                         .build())
                 .toList();
     }
@@ -56,17 +58,18 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
             throw new RuntimeException("Tên khóa học đã tồn tại");
         }
 
-        // Tự động sắp xếp index
-        Integer maxOrder = courseRepository.findMaxOrderIndex(); // Yêu cầu viết hàm này trong Repository
+        Integer maxOrder = courseRepository.findMaxOrderIndex();
         int nextOrder = (maxOrder != null) ? maxOrder + 1 : 1;
 
         AffiliateCourse course = AffiliateCourse.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .isMandatory(request.getIsMandatory() != null ? request.getIsMandatory() : false)
-                .thumbnailUrl(request.getThumbnailUrl()) // 🔥 Lưu URL ảnh
+                .thumbnailUrl(request.getThumbnailUrl())
                 .orderIndex(nextOrder)
-                .status("DRAFT") // 🔥 Mặc định khóa học tạo ra là Bản Nháp
+                .status("DRAFT")
+                .categoryId(request.getCategoryId()) // 🔥 ĐÃ THÊM: Lưu ID Danh mục vào DB
+                .completionCondition(request.getCompletionCondition() != null ? request.getCompletionCondition() : 90)
                 .build();
 
         course = courseRepository.save(course);
@@ -92,6 +95,8 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         course.setDescription(request.getDescription());
         course.setIsMandatory(request.getIsMandatory() != null ? request.getIsMandatory() : false);
         course.setThumbnailUrl(request.getThumbnailUrl());
+        course.setCategoryId(request.getCategoryId());
+        course.setCompletionCondition(request.getCompletionCondition() != null ? request.getCompletionCondition() : 90);
 
         courseRepository.save(course);
     }
@@ -622,7 +627,20 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
         // 4. Kiểm tra xem đã xem đủ 90% thời lượng video chưa
         if (request.getTotalDurationInSeconds() != null && request.getTotalDurationInSeconds() > 0) {
-            int requiredSeconds = (int) (request.getTotalDurationInSeconds() * 0.9);
+
+            // Tìm bài giảng để suy ra khóa học
+            org.example.goalinproject.entity.AffiliateLesson lesson = lessonRepository.findById(lessonId)
+                    .orElseThrow(() -> new RuntimeException("Bài giảng không tồn tại"));
+
+            // Tìm khóa học để lấy % completion_condition
+            org.example.goalinproject.entity.AffiliateCourse course = courseRepository.findById(lesson.getCourseId())
+                    .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
+
+            // Lấy phần trăm (nếu null thì fallback về 90)
+            int conditionPercent = course.getCompletionCondition() != null ? course.getCompletionCondition() : 90;
+
+            // Tính số giây yêu cầu dựa trên % động
+            int requiredSeconds = (int) (request.getTotalDurationInSeconds() * (conditionPercent / 100.0));
 
             if (progress.getAccumulatedSeconds() >= requiredSeconds) {
                 progress.setStatus("COMPLETED");
@@ -688,6 +706,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                     .thumbnailUrl(course.getThumbnailUrl())
                     .progress(safeProgress + "%")
                     .isUnlocked(isUnlocked)
+                    .completionCondition(course.getCompletionCondition() != null ? course.getCompletionCondition() : 90)
                     .build());
         }
         return response;
@@ -1169,5 +1188,30 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
             // Lưu lại vào DB
             pathCourseRepository.saveAll(Arrays.asList(currentItem, targetItem));
         }
+    }
+
+    @Override
+    @Transactional
+    public void hideCourse(Long courseId) {
+        AffiliateCourse course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
+
+        // 🌟 BỔ SUNG LOGIC VALIDATE: Kiểm tra xem có người đang học không
+        // Bước 1: Lấy tất cả ID bài giảng thuộc khóa học này
+        List<AffiliateLesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
+
+        if (!lessons.isEmpty()) {
+            List<Long> lessonIds = lessons.stream().map(AffiliateLesson::getId).toList();
+
+            // Bước 2: Đếm số lượng học viên đã có tiến độ (bấm vào xem video) trong các bài này
+            long learnersCount = progressRepository.countByLessonIdIn(lessonIds);
+
+            // Nếu có người học -> Báo lỗi chặn ngay lập tức
+            if (learnersCount > 0) {
+                throw new RuntimeException("Không thể ẩn! Đang có nhân viên nội bộ tham gia học khóa này.");
+            }
+        }
+        course.setStatus("HIDDEN");
+        courseRepository.save(course);
     }
 }

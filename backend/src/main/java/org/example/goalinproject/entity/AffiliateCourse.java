@@ -50,4 +50,10 @@ public class AffiliateCourse {
     @UpdateTimestamp
     @Column(name = "updated_at", insertable = false)
     private LocalDateTime updatedAt;
+
+    @Column(name = "category_id")
+    private Long categoryId; // Hoặc dùng @ManyToOne nếu bạn mapping thực thể
+
+    @Column(name = "completion_condition")
+    private Integer completionCondition;
 }

@@ -18,4 +18,10 @@ public class CourseResponse {
     private String thumbnailUrl; // 🔥 THÊM DÒNG NÀY
 
     private String status; // 🔥 THÊM DÒNG NÀY
+
+    @JsonProperty("category_id") // 🔥 Bổ sung dòng này
+    private Long categoryId;
+
+    @JsonProperty("completion_condition")
+    private Integer completionCondition;
 }

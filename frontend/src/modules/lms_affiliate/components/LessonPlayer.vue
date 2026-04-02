@@ -91,16 +91,20 @@
         </h2>
 
         <p
-          v-if="!isCompleted && targetSeconds === 9999"
+          v-if="targetSeconds === 9999"
           class="text-slate-400 text-sm font-bold flex items-center gap-2"
         >
           <span class="animate-spin">⏳</span> Đang tính toán tổng thời lượng...
         </p>
 
-        <div v-else-if="!isCompleted" class="space-y-2 max-w-md w-full">
+        <div v-else class="space-y-2 max-w-md w-full">
           <div
             class="flex items-center justify-between text-sm font-bold"
-            :class="isUnlockable ? 'text-emerald-600' : 'text-slate-600'"
+            :class="
+              isUnlockable || isCompleted
+                ? 'text-emerald-600'
+                : 'text-slate-600'
+            "
           >
             <span
               >⏱ Đã học: {{ formatTime(watchedSeconds) }} /
@@ -114,28 +118,29 @@
           >
             <div
               class="h-full transition-all duration-1000 ease-out"
-              :class="isUnlockable ? 'bg-emerald-500' : 'bg-blue-500'"
+              :class="
+                isUnlockable || isCompleted ? 'bg-emerald-500' : 'bg-blue-500'
+              "
               :style="{ width: percentWatched + '%' }"
             ></div>
           </div>
 
           <p
-            v-if="!isUnlockable"
+            v-if="percentWatched < requiredPercent"
             class="text-orange-500 text-xs font-bold mt-1"
           >
-            🔒 Yêu cầu đạt tối thiểu 80% thời lượng để hoàn thành.
+            🔒 Yêu cầu đạt tối thiểu {{ requiredPercent }}% thời lượng để hoàn thành.
           </p>
-          <p v-else class="text-indigo-600 text-xs font-bold mt-1">
-            ✨ Bạn đã có thể chuyển bài, hoặc tiếp tục học tùy ý!
+          <p
+            v-else-if="percentWatched >= requiredPercent && percentWatched < 100"
+            class="text-indigo-600 text-xs font-bold mt-1"
+          >
+            ✨ Bạn đã có thể chuyển bài, hoặc xem nốt tùy ý!
+          </p>
+          <p v-else class="text-emerald-500 text-xs font-bold mt-1">
+            🎉 Bạn đã xem trọn vẹn 100% nội dung bài học!
           </p>
         </div>
-
-        <p
-          v-else
-          class="text-emerald-500 text-sm font-bold flex items-center gap-2"
-        >
-          <span>🎉</span> Đã lưu tiến độ bài học này!
-        </p>
       </div>
 
       <div class="shrink-0">
@@ -162,7 +167,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onBeforeUnmount } from "vue";
+import { ref, computed, watch, onBeforeUnmount, nextTick } from "vue";
+import { ElMessage } from "element-plus";
 
 declare global {
   interface Window {
@@ -171,8 +177,15 @@ declare global {
   }
 }
 
-const props = defineProps<{ lesson: any }>();
+// 🌟 ĐÃ SỬA: Nhận thêm prop completionCondition từ component cha (Khóa học)
+const props = defineProps<{ 
+  lesson: any;
+  completionCondition?: number; 
+}>();
 const emit = defineEmits(["complete", "auto-complete", "auto-next"]);
+
+// Biến lưu % yêu cầu. Nếu cha không truyền xuống thì lấy mặc định là 90%
+const requiredPercent = computed(() => props.completionCondition ?? 90);
 
 const isCompleted = computed(() => props.lesson?.status === "COMPLETED");
 const lessonType = computed(
@@ -202,8 +215,22 @@ const formatTime = (totalSeconds: number) => {
 const targetSeconds = ref(9999);
 const watchedSeconds = ref(0);
 
+const currentLessonId = computed(
+  () => props.lesson?.id || props.lesson?.lesson_id,
+);
+const storageKey = computed(() => `goalin_progress_${currentLessonId.value}`);
+
+watch(watchedSeconds, (newVal) => {
+  if (newVal > 0 && currentLessonId.value) {
+    if (newVal >= targetSeconds.value) {
+      localStorage.removeItem(storageKey.value);
+    } else {
+      localStorage.setItem(storageKey.value, newVal.toString());
+    }
+  }
+});
+
 const percentWatched = computed(() => {
-  if (isCompleted.value) return 100;
   if (targetSeconds.value === 9999 || targetSeconds.value === 0) return 0;
   return Math.min(
     100,
@@ -211,7 +238,8 @@ const percentWatched = computed(() => {
   );
 });
 
-const isUnlockable = computed(() => percentWatched.value >= 80);
+// 🌟 ĐÃ SỬA: Đổi 80 thành requiredPercent
+const isUnlockable = computed(() => percentWatched.value >= requiredPercent.value);
 
 watch(isUnlockable, (newVal) => {
   if (newVal && !isCompleted.value) {
@@ -263,7 +291,12 @@ const initYoutubePlayer = () => {
 
   ytPlayer = new window.YT.Player("youtube-player-container", {
     videoId: videoId,
-    playerVars: { autoplay: 0, rel: 0, modestbranding: 1 },
+    playerVars: {
+      autoplay: 0,
+      rel: 0,
+      modestbranding: 1,
+      start: watchedSeconds.value,
+    },
     events: { onStateChange: onYoutubeStateChange },
   });
 };
@@ -278,7 +311,14 @@ const onYoutubeStateChange = (event: any) => {
       else clearInterval(ytInterval);
     }, 1000);
   } else if (event.data === window.YT.PlayerState.ENDED) {
-    emit("auto-next");
+    if (isUnlockable.value || isCompleted.value) {
+      emit("auto-next");
+    } else {
+      // 🌟 ĐÃ SỬA: Hiển thị đúng số % bị thiếu
+      ElMessage.warning(
+        `Bạn không thể tua! Vui lòng xem tối thiểu ${requiredPercent.value}% thời lượng để qua bài.`
+      );
+    }
   } else {
     if (ytInterval) clearInterval(ytInterval);
   }
@@ -296,9 +336,17 @@ const onMp4Play = (e: any) => {
 const onMp4Pause = () => {
   if (mp4Interval) clearInterval(mp4Interval);
 };
+
 const onMp4Ended = () => {
   if (mp4Interval) clearInterval(mp4Interval);
-  emit("auto-next");
+  if (isUnlockable.value || isCompleted.value) {
+    emit("auto-next");
+  } else {
+    // 🌟 ĐÃ SỬA: Hiển thị đúng số % bị thiếu
+    ElMessage.warning(
+      `Bạn không thể tua! Vui lòng xem tối thiểu ${requiredPercent.value}% thời lượng để qua bài.`
+    );
+  }
 };
 
 watch(
@@ -308,22 +356,28 @@ watch(
     if (!newLesson) return;
 
     targetSeconds.value = 9999;
-    watchedSeconds.value = 0;
 
-    if (!isCompleted.value) {
-      if (lessonType.value === "ARTICLE") {
-        targetSeconds.value = Math.max(
-          20,
-          Math.ceil((newLesson.content?.length || 0) / 10),
-        );
-        startTextTimer();
-      } else if (lessonType.value === "PDF") {
-        targetSeconds.value = 60;
-        startTextTimer();
-      }
-    } else {
-      targetSeconds.value = 100;
-      watchedSeconds.value = 100;
+    const lessonId = newLesson.id || newLesson.lesson_id;
+    const savedTime = localStorage.getItem(`goalin_progress_${lessonId}`);
+    watchedSeconds.value = savedTime ? parseInt(savedTime, 10) : 0;
+
+    if (lessonType.value === "VIDEO" && !isYouTube.value) {
+      nextTick(() => {
+        if (videoRef.value) {
+          videoRef.value.currentTime = watchedSeconds.value;
+        }
+      });
+    }
+
+    if (lessonType.value === "ARTICLE") {
+      targetSeconds.value = Math.max(
+        20,
+        Math.ceil((newLesson.content?.length || 0) / 10),
+      );
+      startTextTimer();
+    } else if (lessonType.value === "PDF") {
+      targetSeconds.value = 60;
+      startTextTimer();
     }
 
     if (isYouTube.value) setTimeout(() => initYoutubePlayer(), 500);
@@ -345,16 +399,3 @@ loadYoutubeApi();
 
 onBeforeUnmount(cleanupPlayer);
 </script>
-
-<style scoped>
-.prose :deep(img) {
-  border-radius: 12px;
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
-  max-width: 100%;
-  height: auto;
-}
-.prose :deep(*) {
-  max-width: 100%;
-  word-break: break-word;
-}
-</style>

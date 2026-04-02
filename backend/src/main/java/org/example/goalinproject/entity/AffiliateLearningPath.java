@@ -35,4 +35,9 @@ public class AffiliateLearningPath {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    // 🔥 THÊM MỚI: Đánh dấu đây là lộ trình Tự động gán cho Affiliate mới
+    @Column(name = "is_default_for_affiliate")
+    @Builder.Default
+    private Boolean isDefaultForAffiliate = false;
 }

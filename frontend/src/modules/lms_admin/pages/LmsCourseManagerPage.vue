@@ -20,25 +20,62 @@
         <span class="mr-3">➕</span> Thêm Khóa học
       </el-button>
     </div>
+<div class="flex flex-col md:flex-row gap-4 mb-8 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+      <el-input
+        v-model="searchQuery"
+        placeholder="🔍 Tìm kiếm theo tên khóa học..."
+        class="md:flex-1 !rounded-xl"
+        size="large"
+        clearable
+      />
+      
+      <el-select
+        v-model="filterCategory"
+        placeholder="📂 Tất cả danh mục"
+        class="md:w-64 !rounded-xl"
+        size="large"
+        clearable
+      >
+        <el-option label="Tất cả danh mục" value="" />
+        <el-option
+          v-for="cat in categories"
+          :key="cat.id"
+          :label="cat.name"
+          :value="cat.id"
+        />
+      </el-select>
 
+      <el-select
+        v-model="filterStatus"
+        placeholder="🏷️ Tất cả trạng thái"
+        class="md:w-56 !rounded-xl"
+        size="large"
+        clearable
+      >
+        <el-option label="Tất cả trạng thái" value="" />
+        <el-option label="Bản Nháp (DRAFT)" value="DRAFT" />
+        <el-option label="Đang chạy" value="PUBLISHED" /> 
+        <el-option label="Đã Ẩn (HIDDEN)" value="HIDDEN" /> </el-select>
+    </div>
     <div
       class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
       v-loading="store.isLoading"
     >
       <CourseCard
-        v-for="course in store.courses"
+        v-for="course in filteredCourses" 
         :key="course.id"
         :course="course"
         @edit="openEditCourseModal"
         @manage-lessons="openLessonManager"
         @manage-quiz="openQuizManager"
         @publish="handlePublishCourse"
+        @hide="handleHideCourse"
       />
     </div>
 
     <el-empty
-      v-if="!store.isLoading && store.courses.length === 0"
-      description="Chưa có khóa học nào. Hãy khởi tạo ngay!"
+      v-if="!store.isLoading && filteredCourses.length === 0"
+      description="Không tìm thấy khóa học nào phù hợp với bộ lọc!"
     />
 
     <CourseFormModal
@@ -46,6 +83,7 @@
       :is-edit-mode="isEditMode"
       :form="courseForm"
       :submitting="store.isSubmitting"
+      :categories="categories"
       @save="handleSaveCourse"
       @close="closeCourseModal"
     />
@@ -527,10 +565,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, onMounted, computed } from "vue";
 import { useLmsAdminStore } from "../stores/lms-admin.store";
-
-// 🔥 ĐÃ IMPORT CHUẨN XÁC 100%
 import { ElMessage, ElMessageBox, ElLoading } from "element-plus";
 import * as mammoth from "mammoth";
 import request from "@/shared/services/request";
@@ -541,6 +577,9 @@ import CourseFormModal from "../components/CourseFormModal.vue";
 const store = useLmsAdminStore();
 
 // UI States
+const searchQuery = ref("");
+const filterCategory = ref<number | "">("");
+const filterStatus = ref("");
 const categories = ref<any[]>([]);
 const showCourseModal = ref(false);
 const isEditMode = ref(false);
@@ -550,6 +589,34 @@ const selectedCourse = ref<any>(null);
 
 const isEditLessonMode = ref(false);
 const editingLessonId = ref<number | null>(null);
+  // Logic lọc và ghép tên danh mục
+const filteredCourses = computed(() => {
+  if (!store.courses) return [];
+  
+  return store.courses
+    .filter((course: any) => {
+      const catId = course.categoryId || course.category_id;
+      const matchSearch = course.title.toLowerCase().includes(searchQuery.value.toLowerCase());
+      
+      // 🔥 ĐÃ SỬA: Đổi === thành == để bất chấp chuỗi hay số đều tìm được
+      const matchCategory = filterCategory.value === "" || catId == filterCategory.value;
+      
+      const matchStatus = filterStatus.value === "" || course.status === filterStatus.value;
+
+      return matchSearch && matchCategory && matchStatus;
+    })
+    .map((course: any) => {
+      const catId = course.categoryId || course.category_id;
+      
+      // 🔥 ĐÃ SỬA: Đổi === thành ==
+      const matchedCategory = categories.value.find((c) => c.id == catId);
+      
+      return {
+        ...course,
+        category_name: matchedCategory ? matchedCategory.name : 'Chưa phân loại'
+      };
+    });
+});
 
 // Forms
 const courseForm = reactive({
@@ -559,6 +626,8 @@ const courseForm = reactive({
   is_mandatory: false,
   thumbnail_url: "",
   status: "DRAFT",
+  category_id: null,
+  completion_condition: 90,
 });
 const lessonForm = reactive({
   title: "",
@@ -606,18 +675,31 @@ const openCreateCourseModal = () => {
     is_mandatory: false,
     thumbnail_url: "",
     status: "DRAFT",
+    category_id: null,
+    completion_condition: 90,
   });
   showCourseModal.value = true;
 };
 const openEditCourseModal = (course: any) => {
   isEditMode.value = true;
-  Object.assign(courseForm, { ...course });
+  Object.assign(courseForm, { 
+    ...course,
+    category_id: course.categoryId || course.category_id || null,
+    completion_condition: course.completionCondition || course.completion_condition || 90
+  });
   showCourseModal.value = true;
 };
 const closeCourseModal = () => {
   showCourseModal.value = false;
 };
 const handleSaveCourse = async () => {
+  // 1. Tạo payload riêng cho việc lưu Khóa học
+  const coursePayload = {
+    ...courseForm,
+    categoryId: courseForm.category_id,
+    completionCondition: courseForm.completion_condition,
+  };
+
   if (isEditMode.value) {
     try {
       await ElMessageBox.confirm("Xác nhận cập nhật?", "Cảnh báo", {
@@ -625,13 +707,13 @@ const handleSaveCourse = async () => {
         cancelButtonText: "Hủy",
         type: "warning",
       });
-      const success = await store.updateCourse(courseForm.id, {
-        ...courseForm,
-      });
+      // 2. Dùng coursePayload ở đây
+      const success = await store.updateCourse(courseForm.id, coursePayload);
       if (success) closeCourseModal();
     } catch (e) {}
   } else {
-    const success = await store.createCourse({ ...courseForm });
+    // 3. Và dùng coursePayload ở đây
+    const success = await store.createCourse(coursePayload);
     if (success) closeCourseModal();
   }
 };
@@ -643,6 +725,22 @@ const handlePublishCourse = async (courseId: number) => {
     await store.publishCourse(courseId);
   } catch (e) {}
 };
+
+const handleHideCourse = async (courseId: number) => {
+  try {
+    await ElMessageBox.confirm(
+      "Bạn có chắc muốn ẩn khóa học này? Học viên sẽ không nhìn thấy khóa học này nữa.", 
+      "Cảnh báo", 
+      {
+        confirmButtonText: "Ẩn ngay",
+        cancelButtonText: "Hủy",
+        type: "error",
+      }
+    );
+    await store.hideCourse(courseId);
+  } catch (e) {}
+};
+
 const openLessonManager = async (course: any) => {
   selectedCourse.value = course;
   showLessonDrawer.value = true;
@@ -730,7 +828,7 @@ const handleDocxUpload = (uploadFile: any) => {
   reader.onload = async (e: any) => {
     try {
       const arrayBuffer = e.target.result;
-      const result = await mammoth.convertToHtml({ arrayBuffer });
+      const result = await mammoth.extractRawText({ arrayBuffer });
       lessonForm.content = result.value;
       ElMessage.success("Đã trích xuất giáo trình thành công!");
     } catch (error) {
@@ -744,13 +842,14 @@ const handleDocxUpload = (uploadFile: any) => {
   reader.readAsArrayBuffer(file);
 };
 
+// =====================================
+// 🔥 HÀM UPLOAD PDF LÊN CLOUDINARY
+// =====================================
 const handlePdfUpload = async (uploadFile: any) => {
-  const file = uploadFile.raw; // Bắt buộc phải móc .raw ra
+  const file = uploadFile.raw; 
   if (!file) return;
 
-  const loading = ElLoading.service({
-    text: "Đang tải PDF lên máy chủ đám mây...",
-  });
+  const loading = ElLoading.service({ text: "Đang tải PDF lên máy chủ đám mây..." });
   try {
     const formData = new FormData();
     formData.append("file", file);
@@ -760,17 +859,17 @@ const handlePdfUpload = async (uploadFile: any) => {
       headers: { "Content-Type": "multipart/form-data" },
     });
 
-    const uploadedUrl = res.result || res.data || res.url;
+    // 🌟 ĐÃ SỬA LẠI CHỖ NÀY: Lấy link từ res.message
+    const uploadedUrl = res.message || res.result || res.data?.message;
 
-    if (uploadedUrl && typeof uploadedUrl === "string") {
+    if (uploadedUrl && typeof uploadedUrl === "string" && uploadedUrl.startsWith('http')) {
       lessonForm.video_url = uploadedUrl;
       ElMessage.success("Tải lên PDF thành công!");
     } else {
       ElMessage.error("Không nhận được Link URL từ Server!");
     }
   } catch (error: any) {
-    const errorMsg =
-      error.response?.data?.message || "Đã xảy ra lỗi khi tải lên PDF!";
+    const errorMsg = error.response?.data?.message || "Đã xảy ra lỗi khi tải lên PDF!";
     ElMessage.error(errorMsg);
   } finally {
     loading.close();

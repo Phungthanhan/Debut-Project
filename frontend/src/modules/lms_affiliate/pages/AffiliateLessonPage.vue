@@ -33,6 +33,7 @@
         >
           <LessonPlayer
             :lesson="currentLesson"
+            :completion-condition="courseCompletionCondition"
             @complete="handleManualNext"
             @auto-complete="handleAutoCompleteSilently"
             @auto-next="handleAutoNextStep"
@@ -89,10 +90,19 @@ const store = useLmsAffiliateStore();
 const courseId = Number(route.params.id);
 const currentLesson = ref<any>(null);
 
-// 🔥 MỚI: Hàm lấy Tên khóa học từ Store
+// Lấy thông tin chi tiết Khóa học từ Store
+const currentCourse = computed(() => {
+  return store.myCourses.find((c: any) => c.id === courseId);
+});
+
 const courseTitle = computed(() => {
-  const course = store.myCourses.find((c: any) => c.id === courseId);
-  return course ? course.title : `Khóa học #${courseId}`;
+  return currentCourse.value ? currentCourse.value.title : `Khóa học #${courseId}`;
+});
+
+// 🌟 ĐÃ THÊM: Computed để lấy điều kiện hoàn thành (Mặc định 90% nếu không tìm thấy)
+const courseCompletionCondition = computed(() => {
+  if (!currentCourse.value) return 90;
+  return currentCourse.value.completionCondition || currentCourse.value.completion_condition || 90;
 });
 
 const isAllCompleted = computed(() => {
@@ -108,7 +118,7 @@ const selectLesson = (lesson: any) => {
 const handleAutoCompleteSilently = async (lesson: any) => {
   const lessonId = lesson.id || lesson.lesson_id;
   
-  // 🌟 Chờ Backend lưu thành công rồi mới update UI
+  // Chờ Backend lưu thành công rồi mới update UI
   const success = await store.completeLesson(lessonId);
   
   if (success) {
@@ -116,7 +126,7 @@ const handleAutoCompleteSilently = async (lesson: any) => {
     const index = store.lessonProgresses.findIndex((l: any) => (l.id || l.lesson_id) === lessonId);
     if (index !== -1) store.lessonProgresses[index].status = "COMPLETED";
     
-    // 2. 🔥 CẬP NHẬT BIẾN HIỂN THỊ (Nút bấm đổi màu ngay lập tức)
+    // 2. CẬP NHẬT BIẾN HIỂN THỊ (Nút bấm đổi màu ngay lập tức)
     if (currentLesson.value && (currentLesson.value.id === lessonId || currentLesson.value.lesson_id === lessonId)) {
       currentLesson.value.status = "COMPLETED";
     }
@@ -156,7 +166,7 @@ const handleStartQuiz = () => {
 };
 
 onMounted(async () => {
-  // 🔥 MỚI: Nếu load trực tiếp từ URL chưa có data khóa học, thì gọi API lấy về để hiển thị tên
+  // Nếu load trực tiếp từ URL chưa có data khóa học, thì gọi API lấy về để hiển thị tên & %
   if (store.myCourses.length === 0) {
     await store.fetchCourses();
   }

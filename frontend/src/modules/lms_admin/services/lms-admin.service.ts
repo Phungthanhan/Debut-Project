@@ -75,6 +75,10 @@ export const lmsAdminService = {
   publishCourse(courseId: number) {
     return request.put<any, any>(`${BASE_URL}/${courseId}/publish`);
   },
+  //  API ẩn khóa học vừa viết ở Backend
+  hideCourse: async (courseId: number) => {
+    return request.put(`/admin/lms/courses/${courseId}/hide`);
+  },
   // Cập nhật khóa học
   updateCourse(courseId: number, payload: any) {
     return request.put<any, any>(`${BASE_URL}/${courseId}`, payload);
