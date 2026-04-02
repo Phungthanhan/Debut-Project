@@ -54,7 +54,8 @@
       >
         <el-option label="Tất cả trạng thái" value="" />
         <el-option label="Bản Nháp (DRAFT)" value="DRAFT" />
-        <el-option label="Đang chạy" value="PUBLISHED" /> </el-select>
+        <el-option label="Đang chạy" value="PUBLISHED" /> 
+        <el-option label="Đã Ẩn (HIDDEN)" value="HIDDEN" /> </el-select>
     </div>
     <div
       class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
@@ -68,6 +69,7 @@
         @manage-lessons="openLessonManager"
         @manage-quiz="openQuizManager"
         @publish="handlePublishCourse"
+        @hide="handleHideCourse"
       />
     </div>
 
@@ -594,18 +596,21 @@ const filteredCourses = computed(() => {
   return store.courses
     .filter((course: any) => {
       const catId = course.categoryId || course.category_id;
-      // 1. Lọc theo tên
       const matchSearch = course.title.toLowerCase().includes(searchQuery.value.toLowerCase());
-      // 2. Lọc theo danh mục
-      const matchCategory = filterCategory.value === "" || course.category_id === filterCategory.value;
-      // 3. Lọc theo trạng thái
+      
+      // 🔥 ĐÃ SỬA: Đổi === thành == để bất chấp chuỗi hay số đều tìm được
+      const matchCategory = filterCategory.value === "" || catId == filterCategory.value;
+      
       const matchStatus = filterStatus.value === "" || course.status === filterStatus.value;
 
       return matchSearch && matchCategory && matchStatus;
     })
     .map((course: any) => {
       const catId = course.categoryId || course.category_id;
-      const matchedCategory = categories.value.find((c) => c.id === course.category_id);
+      
+      // 🔥 ĐÃ SỬA: Đổi === thành ==
+      const matchedCategory = categories.value.find((c) => c.id == catId);
+      
       return {
         ...course,
         category_name: matchedCategory ? matchedCategory.name : 'Chưa phân loại'
@@ -622,6 +627,7 @@ const courseForm = reactive({
   thumbnail_url: "",
   status: "DRAFT",
   category_id: null,
+  completion_condition: 90,
 });
 const lessonForm = reactive({
   title: "",
@@ -670,12 +676,17 @@ const openCreateCourseModal = () => {
     thumbnail_url: "",
     status: "DRAFT",
     category_id: null,
+    completion_condition: 90,
   });
   showCourseModal.value = true;
 };
 const openEditCourseModal = (course: any) => {
   isEditMode.value = true;
-  Object.assign(courseForm, { ...course });
+  Object.assign(courseForm, { 
+    ...course,
+    category_id: course.categoryId || course.category_id || null,
+    completion_condition: course.completionCondition || course.completion_condition || 90
+  });
   showCourseModal.value = true;
 };
 const closeCourseModal = () => {
@@ -683,10 +694,10 @@ const closeCourseModal = () => {
 };
 const handleSaveCourse = async () => {
   // 1. Tạo payload riêng cho việc lưu Khóa học
-  // Lấy toàn bộ dữ liệu từ courseForm, đồng thời nhân bản category_id thành categoryId
   const coursePayload = {
     ...courseForm,
-    categoryId: courseForm.category_id 
+    categoryId: courseForm.category_id,
+    completionCondition: courseForm.completion_condition,
   };
 
   if (isEditMode.value) {
@@ -714,6 +725,22 @@ const handlePublishCourse = async (courseId: number) => {
     await store.publishCourse(courseId);
   } catch (e) {}
 };
+
+const handleHideCourse = async (courseId: number) => {
+  try {
+    await ElMessageBox.confirm(
+      "Bạn có chắc muốn ẩn khóa học này? Học viên sẽ không nhìn thấy khóa học này nữa.", 
+      "Cảnh báo", 
+      {
+        confirmButtonText: "Ẩn ngay",
+        cancelButtonText: "Hủy",
+        type: "error",
+      }
+    );
+    await store.hideCourse(courseId);
+  } catch (e) {}
+};
+
 const openLessonManager = async (course: any) => {
   selectedCourse.value = course;
   showLessonDrawer.value = true;

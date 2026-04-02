@@ -126,13 +126,13 @@
           </div>
 
           <p
-            v-if="percentWatched < 80"
+            v-if="percentWatched < requiredPercent"
             class="text-orange-500 text-xs font-bold mt-1"
           >
-            🔒 Yêu cầu đạt tối thiểu 80% thời lượng để hoàn thành.
+            🔒 Yêu cầu đạt tối thiểu {{ requiredPercent }}% thời lượng để hoàn thành.
           </p>
           <p
-            v-else-if="percentWatched >= 80 && percentWatched < 100"
+            v-else-if="percentWatched >= requiredPercent && percentWatched < 100"
             class="text-indigo-600 text-xs font-bold mt-1"
           >
             ✨ Bạn đã có thể chuyển bài, hoặc xem nốt tùy ý!
@@ -177,8 +177,15 @@ declare global {
   }
 }
 
-const props = defineProps<{ lesson: any }>();
+// 🌟 ĐÃ SỬA: Nhận thêm prop completionCondition từ component cha (Khóa học)
+const props = defineProps<{ 
+  lesson: any;
+  completionCondition?: number; 
+}>();
 const emit = defineEmits(["complete", "auto-complete", "auto-next"]);
+
+// Biến lưu % yêu cầu. Nếu cha không truyền xuống thì lấy mặc định là 90%
+const requiredPercent = computed(() => props.completionCondition ?? 90);
 
 const isCompleted = computed(() => props.lesson?.status === "COMPLETED");
 const lessonType = computed(
@@ -208,13 +215,11 @@ const formatTime = (totalSeconds: number) => {
 const targetSeconds = ref(9999);
 const watchedSeconds = ref(0);
 
-// 🔥 LOGIC LƯU LOCAL STORAGE
 const currentLessonId = computed(
   () => props.lesson?.id || props.lesson?.lesson_id,
 );
 const storageKey = computed(() => `goalin_progress_${currentLessonId.value}`);
 
-// 🌟 ĐÃ SỬA: Lưu tiến độ bất kể bài học đã completed chưa
 watch(watchedSeconds, (newVal) => {
   if (newVal > 0 && currentLessonId.value) {
     if (newVal >= targetSeconds.value) {
@@ -226,7 +231,6 @@ watch(watchedSeconds, (newVal) => {
 });
 
 const percentWatched = computed(() => {
-  // 🌟 ĐÃ SỬA: Không bao giờ gán cứng 100% nữa. Tính theo số giây thực tế.
   if (targetSeconds.value === 9999 || targetSeconds.value === 0) return 0;
   return Math.min(
     100,
@@ -234,7 +238,8 @@ const percentWatched = computed(() => {
   );
 });
 
-const isUnlockable = computed(() => percentWatched.value >= 80);
+// 🌟 ĐÃ SỬA: Đổi 80 thành requiredPercent
+const isUnlockable = computed(() => percentWatched.value >= requiredPercent.value);
 
 watch(isUnlockable, (newVal) => {
   if (newVal && !isCompleted.value) {
@@ -309,8 +314,9 @@ const onYoutubeStateChange = (event: any) => {
     if (isUnlockable.value || isCompleted.value) {
       emit("auto-next");
     } else {
+      // 🌟 ĐÃ SỬA: Hiển thị đúng số % bị thiếu
       ElMessage.warning(
-        "Bạn không thể tua! Vui lòng xem tối thiểu 80% thời lượng để qua bài.",
+        `Bạn không thể tua! Vui lòng xem tối thiểu ${requiredPercent.value}% thời lượng để qua bài.`
       );
     }
   } else {
@@ -336,13 +342,13 @@ const onMp4Ended = () => {
   if (isUnlockable.value || isCompleted.value) {
     emit("auto-next");
   } else {
+    // 🌟 ĐÃ SỬA: Hiển thị đúng số % bị thiếu
     ElMessage.warning(
-      "Bạn không thể tua! Vui lòng xem tối thiểu 80% thời lượng để qua bài.",
+      `Bạn không thể tua! Vui lòng xem tối thiểu ${requiredPercent.value}% thời lượng để qua bài.`
     );
   }
 };
 
-// THEO DÕI SỰ KIỆN ĐỔI BÀI HỌC HOẶC TẢI LẠI TRANG
 watch(
   () => props.lesson,
   (newLesson) => {
@@ -351,12 +357,10 @@ watch(
 
     targetSeconds.value = 9999;
 
-    // LẤY LẠI TIẾN ĐỘ TỪ LOCAL STORAGE
     const lessonId = newLesson.id || newLesson.lesson_id;
     const savedTime = localStorage.getItem(`goalin_progress_${lessonId}`);
     watchedSeconds.value = savedTime ? parseInt(savedTime, 10) : 0;
 
-    // ÉP VIDEO MP4 TUA ĐẾN ĐOẠN ĐANG XEM DỞ
     if (lessonType.value === "VIDEO" && !isYouTube.value) {
       nextTick(() => {
         if (videoRef.value) {
@@ -365,7 +369,6 @@ watch(
       });
     }
 
-    // 🌟 ĐÃ SỬA: Luôn luôn đếm và tính targetSeconds (Kể cả khi isCompleted = true)
     if (lessonType.value === "ARTICLE") {
       targetSeconds.value = Math.max(
         20,

@@ -1,4 +1,3 @@
-// src/modules/lms_admin/components/CourseFormModal.vue
 <template>
   <el-dialog
     :model-value="visible"
@@ -105,23 +104,34 @@
         />
       </el-form-item>
 
-      <el-form-item label="Thuộc tính khóa học">
-        <div
-          class="p-5 border-2 border-slate-100 rounded-xl bg-slate-50 w-full hover:border-indigo-200 transition-colors cursor-pointer"
-          @click="form.is_mandatory = !form.is_mandatory"
-        >
-          <el-checkbox
-            v-model="form.is_mandatory"
-            label="Đánh dấu là khóa học BẮT BUỘC"
-            class="w-full text-lg !font-bold text-slate-700 pointer-events-none"
-            size="large"
-          />
-          <p class="text-xs text-slate-400 mt-2 ml-7 leading-relaxed">
-            Khóa bắt buộc sẽ hiện lên đầu tiên và CTV phải hoàn thành để được
-            tính KPI.
-          </p>
+      <el-form-item label="Cài đặt khóa học">
+        <div class="p-6 border-2 border-slate-100 rounded-2xl bg-slate-50 w-full space-y-6">
+
+          <div class="h-px bg-slate-200 w-full"></div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-sm font-bold text-slate-700">Điều kiện hoàn thành Video</label>
+              <span class="text-indigo-600 font-black text-lg">{{ form.completion_condition }}%</span>
+            </div>
+            <p class="text-xs text-slate-500 mb-3 leading-relaxed">
+              Tỷ lệ thời lượng video mà CTV bắt buộc phải xem để được hệ thống tính là qua bài.
+            </p>
+            
+            <div class="px-2">
+              <el-slider 
+                v-model="form.completion_condition" 
+                :min="10" 
+                :max="100" 
+                :step="5" 
+                show-stops
+              />
+            </div>
+          </div>
+
         </div>
       </el-form-item>
+      
     </el-form>
 
     <template #footer>
@@ -170,12 +180,8 @@ const rules: FormRules = {
   ],
 };
 
-// =====================================
-// 🔥 LOGIC GỌI API UPLOAD MỚI (CLOUDINARY)
-// =====================================
 const customUpload = async (options: any) => {
   isUploading.value = true;
-
   const formData = new FormData();
   formData.append("file", options.file);
   formData.append("folder", "lms_course_thumbnails");
@@ -185,7 +191,6 @@ const customUpload = async (options: any) => {
       headers: { "Content-Type": "multipart/form-data" },
     });
 
-    // Bắt link Cloudinary an toàn
     let cloudUrl = "";
     if (typeof res === "string") cloudUrl = res;
     else if (res?.result) cloudUrl = res.result;
@@ -227,25 +232,32 @@ const handleSave = async () => {
 };
 </script>
 <style scoped>
-/* 🛠️ CSS Căn lề cho Modal Khóa Học */
 :deep(.custom-course-modal .el-dialog__header) {
-  padding: 32px 32px 0 32px !important; /* Tạo khoảng cách rộng rãi 2 bên và phía trên */
+  padding: 32px 32px 0 32px !important;
   margin-right: 0 !important;
 }
 
 :deep(.custom-course-modal .el-dialog__title) {
-  font-size: 1.25rem !important; /* Chữ to hơn */
-  font-weight: 800 !important; /* Chữ in đậm hẳn lên */
-  color: #1e293b !important; /* Màu chữ đen xám sang trọng */
+  font-size: 1.25rem !important;
+  font-weight: 800 !important;
+  color: #1e293b !important;
 }
 
 :deep(.custom-course-modal .el-dialog__body) {
-  padding: 0 !important; /* Xóa khoảng trắng thừa giữa Header và Form */
+  padding: 0 !important;
 }
 
 :deep(.custom-course-modal .el-dialog__headerbtn) {
-  top: 28px !important; /* Chỉnh lại vị trí nút X cho cân với tiêu đề */
+  top: 28px !important;
   right: 28px !important;
   font-size: 20px !important;
+}
+
+/* Tùy chỉnh màu thanh trượt Element Plus cho hợp tone Indigo */
+:deep(.el-slider__bar) {
+  background-color: #4f46e5 !important;
+}
+:deep(.el-slider__button) {
+  border-color: #4f46e5 !important;
 }
 </style>

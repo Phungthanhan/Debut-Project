@@ -48,4 +48,7 @@ public class AffiliateCourse {
 
     @Column(name = "category_id")
     private Long categoryId; // Hoặc dùng @ManyToOne nếu bạn mapping thực thể
+
+    @Column(name = "completion_condition")
+    private Integer completionCondition;
 }

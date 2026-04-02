@@ -14,4 +14,7 @@ public class AffiliateCourseListResponse {
     private Boolean isUnlocked;
     @JsonProperty("thumbnail_url")
     private String thumbnailUrl; // 🔥 THÊM DÒNG NÀY ĐỂ VUE LẤY ĐƯỢC ẢNH
+
+    @JsonProperty("completion_condition") // Để Frontend map cho chuẩn
+    private Integer completionCondition;
 }

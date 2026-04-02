@@ -21,4 +21,7 @@ public class CourseResponse {
 
     @JsonProperty("category_id") // 🔥 Bổ sung dòng này
     private Long categoryId;
+
+    @JsonProperty("completion_condition")
+    private Integer completionCondition;
 }

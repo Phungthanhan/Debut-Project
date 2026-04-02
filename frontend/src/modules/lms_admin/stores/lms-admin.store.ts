@@ -133,6 +133,22 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
     }
   };
 
+const hideCourse = async (courseId: number) => {
+    isLoading.value = true;
+    try {
+      // 🛠️ Bây giờ lmsAdminService.hideCourse() đã tồn tại và hết lỗi đỏ
+      await lmsAdminService.hideCourse(courseId); 
+      appStore.notifySuccess('Đã ẩn khóa học khỏi danh sách hiển thị!');
+      await fetchCourses(); 
+      return true;
+    } catch (error: any) {
+      appStore.notifyError('Lỗi khi ẩn khóa học');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
   const updateCourse = async (courseId: number, payload: any) => {
     isSubmitting.value = true;
     try {
@@ -307,6 +323,7 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
     fetchQuiz,
     saveQuizConfig,
     publishCourse,
+    hideCourse,
     updateCourse,
     updateLesson,
     deleteLesson,

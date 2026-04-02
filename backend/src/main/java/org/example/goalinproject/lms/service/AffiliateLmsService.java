@@ -6,6 +6,7 @@ import org.example.goalinproject.lms.dto.response.*;
 import java.util.List;
 
 public interface AffiliateLmsService {
+    void hideCourse(Long courseId);
     List<CourseResponse> getAllCourses();
     CreateCourseResponse createCourse(CreateCourseRequest request);
 
