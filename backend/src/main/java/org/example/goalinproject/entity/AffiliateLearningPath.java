@@ -40,4 +40,10 @@ public class AffiliateLearningPath {
     @Column(name = "is_default_for_affiliate")
     @Builder.Default
     private Boolean isDefaultForAffiliate = false;
+
+
+    // 🔥 THÊM MỚI: Thời gian tối đa để hoàn thành lộ trình (tính bằng ngày)
+    @Column(name = "duration_days")
+    @Builder.Default
+    private Integer durationDays = 0; // 0 nghĩa là không giới hạn thời gian
 }

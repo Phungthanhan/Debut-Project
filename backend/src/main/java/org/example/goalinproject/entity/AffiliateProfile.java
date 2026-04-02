@@ -81,4 +81,17 @@ public class AffiliateProfile {
     @Column(name = "is_completed_intro")
     @Builder.Default
     private Boolean isCompletedIntro = false;
+
+
+    // 🔥 THÊM MỚI: Theo dõi Deadline học tập
+    @Column(name = "path_assigned_at")
+    private LocalDateTime pathAssignedAt;
+
+    @Column(name = "path_deadline_at")
+    private LocalDateTime pathDeadlineAt;
+
+    // 🔥 THÊM MỚI: GAMIFICATION - Tổng điểm kinh nghiệm tích lũy
+    @Column(name = "total_exp")
+    @Builder.Default
+    private Integer totalExp = 0;
 }

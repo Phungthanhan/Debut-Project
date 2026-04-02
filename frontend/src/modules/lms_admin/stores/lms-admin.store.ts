@@ -13,13 +13,16 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
   const isLoading = ref(false);
   const isSubmitting = ref(false);
 
-  // 1. Thêm State
+  // Thêm State quản lý lộ trình
   const paths = ref<any[]>([]);
   const currentPathCourses = ref<any[]>([]);
 
-  const affiliates = ref<any[]>([]);
+  // State quản lý danh sách Nhân sự
+  const employees = ref<any[]>([]);
 
+  // ==========================================
   // 1. Quản lý Khóa Học
+  // ==========================================
   const fetchCourses = async () => {
     isLoading.value = true;
     try {
@@ -47,7 +50,39 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
     }
   };
 
+  const publishCourse = async (courseId: number) => {
+    isLoading.value = true;
+    try {
+      await lmsAdminService.publishCourse(courseId);
+      appStore.notifySuccess('Đã chuyển khóa học sang trạng thái Đang chạy!');
+      await fetchCourses(); 
+      return true;
+    } catch (error: any) {
+      appStore.notifyError('Lỗi xác nhận khóa học');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+  const updateCourse = async (courseId: number, payload: any) => {
+    isSubmitting.value = true;
+    try {
+      await lmsAdminService.updateCourse(courseId, payload);
+      appStore.notifySuccess('Đã cập nhật khóa học thành công!');
+      await fetchCourses(); 
+      return true;
+    } catch (error: any) {
+      appStore.notifyError(error.response?.data?.message || 'Lỗi cập nhật khóa học');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+
+  // ==========================================
   // 2. Quản lý Bài Giảng
+  // ==========================================
   const fetchLessons = async (courseId: number) => {
     try {
       const res: any = await lmsAdminService.getLessonsByCourse(courseId);
@@ -86,7 +121,9 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
     }
   };
 
+  // ==========================================
   // 3. Quản lý Bài thi (Quiz)
+  // ==========================================
   const fetchQuiz = async (courseId: number) => {
     isLoading.value = true;
     try {
@@ -94,7 +131,6 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
       currentQuiz.value = res.result || res.data;
     } catch (error: any) {
       currentQuiz.value = null;
-      // Chỉ log cảnh báo nếu không tìm thấy (404 là bình thường khi chưa tạo Quiz)
       if (error.response?.status !== 404) {
         console.warn('Khóa học này chưa có cấu hình Quiz');
       }
@@ -108,7 +144,7 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
     try {
       await lmsAdminService.saveQuiz(courseId, payload);
       appStore.notifySuccess('Lưu cấu hình bài thi thành công!');
-      await fetchQuiz(courseId); // Cập nhật lại dữ liệu mới nhất
+      await fetchQuiz(courseId); 
       return true;
     } catch (error: any) {
       appStore.notifyError(error.response?.data?.message || 'Lỗi khi lưu cấu hình bài thi');
@@ -118,20 +154,6 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
     }
   };
 
-  const publishCourse = async (courseId: number) => {
-    isLoading.value = true;
-    try {
-      await lmsAdminService.publishCourse(courseId);
-      appStore.notifySuccess('Đã chuyển khóa học sang trạng thái Đang chạy!');
-      await fetchCourses(); // Load lại danh sách
-      return true;
-    } catch (error: any) {
-      appStore.notifyError('Lỗi xác nhận khóa học');
-      return false;
-    } finally {
-      isLoading.value = false;
-    }
-  };
 
 const hideCourse = async (courseId: number) => {
     isLoading.value = true;
@@ -146,21 +168,6 @@ const hideCourse = async (courseId: number) => {
       return false;
     } finally {
       isLoading.value = false;
-    }
-  };
-
-  const updateCourse = async (courseId: number, payload: any) => {
-    isSubmitting.value = true;
-    try {
-      await lmsAdminService.updateCourse(courseId, payload);
-      appStore.notifySuccess('Đã cập nhật khóa học thành công!');
-      await fetchCourses(); // Load lại danh sách mới
-      return true;
-    } catch (error: any) {
-      appStore.notifyError(error.response?.data?.message || 'Lỗi cập nhật khóa học');
-      return false;
-    } finally {
-      isSubmitting.value = false;
     }
   };
   
@@ -194,7 +201,7 @@ const hideCourse = async (courseId: number) => {
     try {
       await lmsAdminService.createPath(payload);
       appStore.notifySuccess('Tạo lộ trình thành công!');
-      await fetchPaths(); // Load lại danh sách
+      await fetchPaths(); 
       return true;
     } catch (error: any) {
       appStore.notifyError(error.response?.data?.message || 'Lỗi tạo lộ trình');
@@ -218,7 +225,7 @@ const hideCourse = async (courseId: number) => {
     try {
       await lmsAdminService.addCourseToPath(pathId, payload);
       appStore.notifySuccess('Đã thêm khóa học vào lộ trình!');
-      await fetchCoursesByPath(pathId); // Load lại danh sách khóa học trong lộ trình này
+      await fetchCoursesByPath(pathId); 
       return true;
     } catch (error: any) {
       appStore.notifyError(error.response?.data?.message || 'Lỗi thêm khóa học');
@@ -228,57 +235,9 @@ const hideCourse = async (courseId: number) => {
     }
   };
 
-
-  // 2. Thêm Actions
-  const fetchAffiliatesWithPaths = async () => {
-    isLoading.value = true;
-    try {
-      const res: any = await lmsAdminService.getAffiliatesWithPaths();
-      affiliates.value = res.result || res.data || [];
-    } catch (error) {
-      console.error('Lỗi lấy danh sách CTV:', error);
-    } finally {
-      isLoading.value = false;
-    }
-  };
-
-  const assignPathToAffiliate = async (userId: number, pathId: number | null) => {
-    isSubmitting.value = true;
-    try {
-      await lmsAdminService.assignPathToAffiliate({ userId, pathId });
-      appStore.notifySuccess(pathId ? 'Đã gán lộ trình mới thành công!' : 'Đã gỡ lộ trình!');
-      await fetchAffiliatesWithPaths(); // Load lại danh sách để cập nhật Badge
-      return true;
-    } catch (error: any) {
-      appStore.notifyError(error.response?.data?.message || 'Lỗi khi cập nhật lộ trình');
-      return false;
-    } finally {
-      isSubmitting.value = false;
-    }
-  };
-
-
-  // 🔥 THÊM HÀM GÁN HÀNG LOẠT NÀY
-  const bulkAssignPathToAffiliates = async (userIds: number[], pathId: number | null) => {
-    isSubmitting.value = true;
-    try {
-      await lmsAdminService.bulkAssignPathToAffiliates({ userIds, pathId });
-      appStore.notifySuccess('Đã cập nhật lộ trình hàng loạt thành công!');
-      return true;
-    } catch (error: any) {
-      appStore.notifyError(error.response?.data?.message || 'Lỗi khi gán lộ trình hàng loạt');
-      return false;
-    } finally {
-      isSubmitting.value = false;
-    }
-  };
-
-
-  // 🔥 ACTION MỚI: Đảo vị trí
   const swapCourseOrderInPath = async (pathId: number, courseId: number, direction: 'UP' | 'DOWN') => {
     try {
       await lmsAdminService.swapCourseOrderInPath(pathId, courseId, direction);
-      // Đổi xong gọi lại hàm fetch để cập nhật danh sách ngay lập tức
       await fetchCoursesByPath(pathId);
       return true;
     } catch (error: any) {
@@ -287,12 +246,10 @@ const hideCourse = async (courseId: number) => {
     }
   };
 
-  // 🔥 ACTION MỚI: Xóa khóa học khỏi lộ trình
   const removeCourseFromPath = async (pathId: number, courseId: number) => {
     isSubmitting.value = true;
     try {
       await lmsAdminService.removeCourseFromPath(pathId, courseId);
-      // Xóa xong gọi lại hàm fetch để làm mới danh sách
       await fetchCoursesByPath(pathId);
       return true;
     } catch (error: any) {
@@ -303,6 +260,65 @@ const hideCourse = async (courseId: number) => {
     }
   };
 
+  // ==========================================
+  // 5. QUẢN LÝ GÁN LỘ TRÌNH CHO NHÂN SỰ IN-HOUSE
+  // ==========================================
+  const fetchEmployeesWithPaths = async () => {
+    isLoading.value = true;
+    try {
+      const res: any = await lmsAdminService.getEmployeesWithPaths();
+      employees.value = res.result || res.data || [];
+    } catch (error) {
+      console.error('Lỗi lấy danh sách Nhân sự:', error);
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+  const assignPathToEmployee = async (userId: number, pathId: number | null) => {
+    isSubmitting.value = true;
+    try {
+      await lmsAdminService.assignPathToEmployee({ userId, pathId });
+      appStore.notifySuccess(pathId ? 'Đã gán lộ trình mới thành công!' : 'Đã gỡ lộ trình!');
+      await fetchEmployeesWithPaths(); 
+      return true;
+    } catch (error: any) {
+      appStore.notifyError(error.response?.data?.message || 'Lỗi khi cập nhật lộ trình');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+
+  const bulkAssignPathToEmployees = async (userIds: number[], pathId: number | null) => {
+    isSubmitting.value = true;
+    try {
+      await lmsAdminService.bulkAssignPathToEmployees({ userIds, pathId });
+      appStore.notifySuccess('Đã cập nhật lộ trình hàng loạt thành công!');
+      return true;
+    } catch (error: any) {
+      appStore.notifyError(error.response?.data?.message || 'Lỗi khi gán lộ trình hàng loạt');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+
+  // 🔥 THÊM MỚI: Hàm Gia hạn Deadline
+  const extendDeadline = async (userId: number, newDeadline: string) => {
+    isSubmitting.value = true;
+    try {
+      await lmsAdminService.extendDeadline(userId, { newDeadline });
+      appStore.notifySuccess('Đã gia hạn thành công!');
+      await fetchEmployeesWithPaths(); // Refresh lại danh sách
+      return true;
+    } catch (error: any) {
+      appStore.notifyError(error.response?.data?.message || 'Lỗi khi gia hạn');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
 
   return {
     courses,
@@ -312,9 +328,9 @@ const hideCourse = async (courseId: number) => {
     isSubmitting,
     paths,
     currentPathCourses,
-    affiliates,
-
-
+    
+    // Xuất biến danh sách Nhân sự ra để Vue Components có thể gọi tới
+    employees,
 
     fetchCourses,
     createCourse,
@@ -331,10 +347,12 @@ const hideCourse = async (courseId: number) => {
     fetchPaths,
     fetchCoursesByPath,
     addCourseToPath,
-    fetchAffiliatesWithPaths,
-    assignPathToAffiliate,
-    bulkAssignPathToAffiliates,
     swapCourseOrderInPath,
-    removeCourseFromPath
+    removeCourseFromPath,
+    fetchEmployeesWithPaths,
+    assignPathToEmployee,
+    bulkAssignPathToEmployees,
+    extendDeadline
+
   };
 });

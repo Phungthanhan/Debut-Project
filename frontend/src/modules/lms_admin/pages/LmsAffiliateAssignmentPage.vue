@@ -8,7 +8,7 @@
           👥 Điều phối Lộ trình
         </h1>
         <p class="text-slate-500 text-base mt-1.5 max-w-2xl">
-          Theo dõi và gán lộ trình học tập bắt buộc cho từng Cộng tác viên.
+          Theo dõi và gán lộ trình học tập bắt buộc cho Nhân sự nội bộ.
         </p>
       </div>
       <el-button
@@ -52,11 +52,10 @@
           <span class="text-indigo-600 text-lg">{{
             selectedUsers.length
           }}</span>
-          CTV</span
+          Nhân sự</span
         >
         <el-button
           type="primary"
-          size="default"
           class="!rounded-lg !bg-indigo-600 !border-none font-bold shadow-md hover-lift ml-2"
           @click="showBulkModal = true"
         >
@@ -78,7 +77,7 @@
       >
         <el-table-column type="selection" width="55" align="center" />
 
-        <el-table-column label="Cộng tác viên" min-width="250">
+        <el-table-column label="Nhân sự nội bộ" min-width="220">
           <template #default="{ row }">
             <div class="flex items-center gap-4 py-2">
               <el-avatar
@@ -101,54 +100,156 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="Lộ trình đang học" min-width="200">
+        <el-table-column label="Lộ trình đang học" min-width="180">
           <template #default="{ row }">
             <div class="flex items-center gap-2">
               <span
                 v-if="row.currentPathId"
-                class="px-3 py-1.5 bg-emerald-50 text-emerald-600 text-xs font-black rounded-lg uppercase tracking-wider border border-emerald-200 flex items-center gap-1.5"
+                class="px-3 py-1.5 bg-indigo-50 text-indigo-700 text-xs font-black rounded-lg uppercase tracking-wider border border-indigo-200"
               >
-                <span
-                  class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"
-                ></span>
                 {{ row.currentPathName }}
               </span>
               <span
                 v-else
                 class="px-3 py-1.5 bg-slate-100 text-slate-500 text-xs font-black rounded-lg uppercase tracking-wider border border-slate-200"
+                >Chưa gán</span
               >
-                Chưa gán lộ trình
-              </span>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="Hành động (Gán lẻ)" width="250" align="right">
+        <el-table-column label="Tiến độ & Hạn chót" min-width="180">
           <template #default="{ row }">
-            <el-select
-              v-model="row.selectedPathId"
-              placeholder="-- Chọn --"
-              size="large"
-              class="w-full !rounded-xl font-bold"
-              @change="(val) => handleSingleAssign(row.userId, val)"
-              :disabled="store.isSubmitting"
-            >
-              <el-option
-                label="❌ Gỡ lộ trình hiện tại"
-                :value="null"
-                class="!text-red-500 font-bold border-b border-slate-100"
-              />
-              <el-option
-                v-for="p in store.paths"
-                :key="p.id"
-                :label="p.title"
-                :value="p.id"
-              />
-            </el-select>
+            <template v-if="row.currentPathId">
+              <div
+                v-if="row.isCompletedIntro"
+                class="flex items-center gap-1.5 text-emerald-600 font-bold text-sm"
+              >
+                <span>✅</span> Đã Tốt nghiệp
+              </div>
+              <div v-else-if="row.pathDeadlineAt">
+                <div
+                  v-if="getDaysLeft(row.pathDeadlineAt) < 0"
+                  class="flex flex-col text-red-500 font-bold text-sm"
+                >
+                  <span>🚨 Đã Quá Hạn</span>
+                  <span class="text-xs font-medium opacity-80"
+                    >Hạn cũ: {{ formatDate(row.pathDeadlineAt) }}</span
+                  >
+                </div>
+                <div
+                  v-else-if="getDaysLeft(row.pathDeadlineAt) <= 2"
+                  class="flex flex-col text-orange-500 font-bold text-sm"
+                >
+                  <span>⚠️ Còn {{ getDaysLeft(row.pathDeadlineAt) }} ngày</span>
+                  <span class="text-xs font-medium opacity-80"
+                    >Hạn: {{ formatDate(row.pathDeadlineAt) }}</span
+                  >
+                </div>
+                <div
+                  v-else
+                  class="flex flex-col text-slate-600 font-bold text-sm"
+                >
+                  <span>⏳ Đang học</span>
+                  <span class="text-xs font-medium opacity-80"
+                    >Hạn: {{ formatDate(row.pathDeadlineAt) }}</span
+                  >
+                </div>
+              </div>
+              <div v-else class="text-slate-500 font-bold text-sm">
+                ⏳ Đang học (Không giới hạn)
+              </div>
+            </template>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="Hành động" width="280" align="right">
+          <template #default="{ row }">
+            <div class="flex items-center justify-end gap-2">
+              <el-select
+                v-model="row.selectedPathId"
+                placeholder="Chọn Lộ trình"
+                size="default"
+                class="w-40 font-bold"
+                @change="(val) => handleSingleAssign(row.userId, val)"
+                :disabled="store.isSubmitting"
+              >
+                <el-option
+                  label="❌ Gỡ lộ trình"
+                  :value="null"
+                  class="!text-red-500 font-bold border-b border-slate-100"
+                />
+                <el-option
+                  v-for="p in store.paths"
+                  :key="p.id"
+                  :label="p.title"
+                  :value="p.id"
+                />
+              </el-select>
+
+              <el-button
+                v-if="row.currentPathId && !row.isCompletedIntro"
+                circle
+                type="primary"
+                plain
+                title="Gia hạn thời gian"
+                @click="openExtendModal(row)"
+              >
+                🕒
+              </el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
     </div>
+
+    <el-dialog
+      v-model="showExtendModal"
+      title="🕒 Gia hạn Lộ trình"
+      width="450px"
+      class="!rounded-3xl custom-dialog"
+    >
+      <div class="space-y-4">
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <p class="text-sm text-slate-500 font-medium">Nhân sự:</p>
+          <p class="text-lg font-black text-slate-800">
+            {{ selectedUserToExtend?.fullName }}
+          </p>
+        </div>
+        <div>
+          <label class="block text-sm font-black text-slate-700 mb-2"
+            >Chọn Hạn chót mới (Deadline)</label
+          >
+          <el-date-picker
+            v-model="newDeadline"
+            type="datetime"
+            placeholder="Chọn ngày và giờ..."
+            format="DD/MM/YYYY HH:mm"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+            size="large"
+            class="!w-full !rounded-xl"
+            :disabled-date="disabledPastDates"
+          />
+        </div>
+      </div>
+      <template #footer>
+        <span class="dialog-footer flex justify-end gap-3 mt-4">
+          <el-button
+            @click="showExtendModal = false"
+            class="!rounded-xl !h-12 px-6"
+            >Hủy</el-button
+          >
+          <el-button
+            type="primary"
+            @click="executeExtendDeadline"
+            :loading="store.isSubmitting"
+            class="!rounded-xl !h-12 px-8 !bg-indigo-600 !border-none font-bold hover-lift"
+          >
+            Lưu hạn mới
+          </el-button>
+        </span>
+      </template>
+    </el-dialog>
 
     <el-dialog
       v-model="showBulkModal"
@@ -161,10 +262,9 @@
           class="bg-indigo-50 p-4 rounded-xl border border-indigo-100 text-indigo-800"
         >
           Bạn đang thao tác thay đổi lộ trình cho
-          <b class="text-indigo-600 text-lg">{{ selectedUsers.length }}</b> cộng
-          tác viên đã chọn.
+          <b class="text-indigo-600 text-lg">{{ selectedUsers.length }}</b> nhân
+          sự đã chọn.
         </div>
-
         <div>
           <label class="block text-sm font-black text-slate-700 mb-2"
             >Chọn lộ trình mới</label
@@ -189,7 +289,6 @@
           </el-select>
         </div>
       </div>
-
       <template #footer>
         <span class="dialog-footer flex justify-end gap-3 mt-4">
           <el-button
@@ -213,76 +312,106 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
 import { useLmsAdminStore } from "../stores/lms-admin.store";
+import { ElMessage } from "element-plus";
+import dayjs from "dayjs"; // Nhớ import dayjs
 
 const store = useLmsAdminStore();
 
-// --- Trạng thái ---
 const searchQuery = ref("");
 const filterStatus = ref("");
-
 const selectedUsers = ref<number[]>([]);
 const showBulkModal = ref(false);
 const bulkPathId = ref<number | null>(null);
 
-// Clone data để bind v-model vào ô select lẻ mà không làm hư data store gốc
-const localAffiliates = ref<any[]>([]);
+// States cho chức năng Gia hạn
+const showExtendModal = ref(false);
+const selectedUserToExtend = ref<any>(null);
+const newDeadline = ref<string>("");
+
+const localEmployees = ref<any[]>([]);
 
 const fetchData = async () => {
   await store.fetchPaths();
-  await store.fetchAffiliatesWithPaths();
+  await store.fetchEmployeesWithPaths();
 
-  // Ánh xạ data từ store sang biến local để xử lý chọn lẻ
-  localAffiliates.value = store.affiliates.map((a) => ({
-    ...a,
-    selectedPathId: a.currentPathId,
+  localEmployees.value = store.employees.map((e) => ({
+    ...e,
+    selectedPathId: e.currentPathId,
   }));
 };
 
-// --- Logic Tìm kiếm & Lọc ở Frontend ---
 const filteredTableData = computed(() => {
-  return localAffiliates.value.filter((a) => {
-    // Lọc theo text
+  return localEmployees.value.filter((e) => {
     const searchLower = searchQuery.value.toLowerCase();
     const matchSearch =
-      (a.fullName || "").toLowerCase().includes(searchLower) ||
-      (a.phone || "").includes(searchLower);
+      (e.fullName || "").toLowerCase().includes(searchLower) ||
+      (e.phone || "").includes(searchLower);
 
-    // Lọc theo status
     let matchFilter = true;
-    if (filterStatus.value === "assigned") matchFilter = !!a.currentPathId;
-    if (filterStatus.value === "unassigned") matchFilter = !a.currentPathId;
+    if (filterStatus.value === "assigned") matchFilter = !!e.currentPathId;
+    if (filterStatus.value === "unassigned") matchFilter = !e.currentPathId;
 
     return matchSearch && matchFilter;
   });
 });
 
-// --- Xử lý sự kiện bảng ---
 const handleSelectionChange = (rows: any[]) => {
   selectedUsers.value = rows.map((r) => r.userId);
 };
 
-// --- Gọi API Gán Lẻ ---
 const handleSingleAssign = async (userId: number, newPathId: number | null) => {
-  const success = await store.assignPathToAffiliate(userId, newPathId);
-  if (success) {
-    fetchData(); // Cập nhật lại badge trạng thái
-  } else {
-    fetchData(); // Reset lại ô select nếu lỗi
-  }
+  const success = await store.assignPathToEmployee(userId, newPathId);
+  if (success) fetchData();
+  else fetchData();
 };
 
-// --- Gọi API Gán Hàng Loạt ---
 const executeBulkAssign = async () => {
   if (selectedUsers.value.length === 0) return;
-
-  const success = await store.bulkAssignPathToAffiliates(
+  const success = await store.bulkAssignPathToEmployees(
     selectedUsers.value,
     bulkPathId.value,
   );
   if (success) {
     showBulkModal.value = false;
-    bulkPathId.value = null; // Reset ô chọn trong modal
-    fetchData(); // Refresh lại bảng
+    bulkPathId.value = null;
+    fetchData();
+  }
+};
+
+// 🔥 CÁC HÀM XỬ LÝ NGÀY THÁNG & GIA HẠN
+const formatDate = (dateString: string) => {
+  if (!dateString) return "";
+  return dayjs(dateString).format("DD/MM/YYYY HH:mm");
+};
+
+const getDaysLeft = (dateString: string) => {
+  if (!dateString) return 999;
+  return dayjs(dateString).diff(dayjs(), "day");
+};
+
+const disabledPastDates = (time: Date) => {
+  return time.getTime() < Date.now() - 8.64e7; // Chặn chọn ngày trong quá khứ
+};
+
+const openExtendModal = (user: any) => {
+  selectedUserToExtend.value = user;
+  newDeadline.value =
+    user.pathDeadlineAt || dayjs().add(7, "day").format("YYYY-MM-DDTHH:mm:ss");
+  showExtendModal.value = true;
+};
+
+const executeExtendDeadline = async () => {
+  if (!newDeadline.value) {
+    ElMessage.warning("Vui lòng chọn ngày hạn chót mới!");
+    return;
+  }
+  const success = await store.extendDeadline(
+    selectedUserToExtend.value.userId,
+    newDeadline.value,
+  );
+  if (success) {
+    showExtendModal.value = false;
+    fetchData();
   }
 };
 

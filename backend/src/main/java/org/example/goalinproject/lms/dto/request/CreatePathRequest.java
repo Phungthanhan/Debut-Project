@@ -9,4 +9,6 @@ public class CreatePathRequest {
     private String title;
 
     private String description;
+
+    private Integer durationDays;
 }
