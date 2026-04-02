@@ -46,14 +46,14 @@
           </div>
 
           <div class="absolute top-4 right-4 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded bg-slate-100 text-slate-500">
-            {{ getType(question) === 'MULTIPLE_CHOICE' ? '☑ Chọn nhiều đáp án' : '◉ Chọn 1 đáp án' }}
+            {{ getType(question) === 'MULTIPLE_CHOICE' ? '☑ Chọn nhiều đáp án' : (getType(question) === 'ESSAY' ? '📝 Tự luận' : '◉ Chọn 1 đáp án') }}
           </div>
 
-          <h3 class="text-lg font-bold text-slate-800 mb-6 mt-2 leading-relaxed ml-4 pr-32">
+          <h3 class="text-lg font-bold text-slate-800 mb-6 mt-2 leading-relaxed ml-4 pr-32 whitespace-pre-line">
             {{ question.content }}
           </h3>
 
-          <div class="space-y-3 ml-4">
+          <div v-if="getType(question) !== 'ESSAY'" class="space-y-3 ml-4">
             <label
               v-for="option in question.options"
               :key="getOptId(option)"
@@ -61,7 +61,7 @@
               :class="isOptionSelected(question, option) ? 'border-indigo-600 bg-indigo-50/50 shadow-inner' : 'border-slate-100'"
             >
               <input
-                v-if="getType(question) !== 'MULTIPLE_CHOICE'"
+                v-if="getType(question) === 'SINGLE_CHOICE'"
                 type="radio"
                 :name="`question_${getQId(question)}`"
                 :value="getOptId(option)"
@@ -81,6 +81,20 @@
                 {{ option.content }}
               </span>
             </label>
+          </div>
+
+          <div v-else class="ml-4">
+            <el-input
+              v-model="userAnswers[getQId(question)]"
+              type="textarea"
+              :rows="5"
+              placeholder="Nhập câu trả lời của bạn vào đây..."
+              class="custom-essay-input"
+              spellcheck="true"
+            />
+            <p class="text-xs text-slate-400 mt-2 italic flex justify-end">
+              Hệ thống tự động lưu nháp
+            </p>
           </div>
 
           <p v-if="showErrors && !isAnswered(question)" class="text-red-500 text-sm font-bold mt-4 ml-4 flex items-center gap-1">
@@ -112,10 +126,14 @@
       :close-on-click-modal="false"
       :close-on-press-escape="false"
       width="450px"
-      class="!rounded-3xl !p-0 overflow-hidden text-center"
+      class="!rounded-3xl !p-0 overflow-hidden text-center custom-result-modal"
     >
       <div class="p-10 flex flex-col items-center">
-        <div v-if="quizResult?.isPassed || quizResult?.is_passed" class="w-28 h-28 bg-emerald-100 rounded-full flex items-center justify-center mb-6 shadow-inner animate-bounce">
+        
+        <div v-if="quizResult?.status === 'PENDING'" class="w-28 h-28 bg-amber-100 rounded-full flex items-center justify-center mb-6 shadow-inner animate-pulse">
+          <span class="text-6xl">⏳</span>
+        </div>
+        <div v-else-if="quizResult?.isPassed || quizResult?.is_passed" class="w-28 h-28 bg-emerald-100 rounded-full flex items-center justify-center mb-6 shadow-inner animate-bounce">
           <span class="text-6xl">🏆</span>
         </div>
         <div v-else class="w-28 h-28 bg-red-100 rounded-full flex items-center justify-center mb-6 shadow-inner">
@@ -123,13 +141,19 @@
         </div>
 
         <h2 class="text-3xl font-black text-slate-800 mb-2">
-          {{ (quizResult?.isPassed || quizResult?.is_passed) ? "Chúc mừng bạn!" : "Rất tiếc..." }}
+          {{ quizResult?.status === 'PENDING' ? "Đã gửi bài thi!" : ((quizResult?.isPassed || quizResult?.is_passed) ? "Chúc mừng bạn!" : "Rất tiếc...") }}
         </h2>
+        
         <p class="text-slate-500 text-base mb-6">
-          {{ (quizResult?.isPassed || quizResult?.is_passed) ? "Bạn đã xuất sắc vượt qua bài kiểm tra năng lực." : "Bạn chưa đạt đủ điểm yêu cầu. Hãy ôn tập lại nhé!" }}
+          <span v-if="quizResult?.status === 'PENDING'">
+            Bài thi của bạn có câu hỏi tự luận nên đã được chuyển cho chuyên gia chấm điểm. Kết quả sẽ được cập nhật sớm nhất!
+          </span>
+          <span v-else>
+            {{ (quizResult?.isPassed || quizResult?.is_passed) ? "Bạn đã xuất sắc vượt qua bài kiểm tra năng lực." : "Bạn chưa đạt đủ điểm yêu cầu. Hãy ôn tập lại nhé!" }}
+          </span>
         </p>
 
-        <div class="bg-slate-50 border-2 border-slate-100 rounded-2xl w-full py-6 mb-8 relative overflow-hidden">
+        <div v-if="quizResult?.status !== 'PENDING'" class="bg-slate-50 border-2 border-slate-100 rounded-2xl w-full py-6 mb-8 relative overflow-hidden">
           <p class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Điểm số của bạn</p>
           <p class="text-5xl font-black" :class="(quizResult?.isPassed || quizResult?.is_passed) ? 'text-emerald-500' : 'text-red-500'">
             {{ quizResult?.score }}<span class="text-2xl text-slate-300">%</span>
@@ -143,11 +167,11 @@
 
         <el-button
           type="primary"
-          @click="router.push({ name: 'AffiliateCourseDetail', params: { id: courseId } })"
+          @click="handleFinishQuiz"
           class="w-full !rounded-2xl !h-14 !text-lg !font-bold"
-          :class="(quizResult?.isPassed || quizResult?.is_passed) ? '!bg-emerald-600 hover:!bg-emerald-700 !border-none shadow-lg shadow-emerald-500/30' : '!bg-slate-800 hover:!bg-slate-900 !border-none'"
+          :class="((quizResult?.isPassed || quizResult?.is_passed) || quizResult?.status === 'PENDING') ? '!bg-emerald-600 hover:!bg-emerald-700 !border-none shadow-lg shadow-emerald-500/30' : '!bg-slate-800 hover:!bg-slate-900 !border-none'"
         >
-          {{ (quizResult?.isPassed || quizResult?.is_passed) ? "Tiếp tục lộ trình" : "Quay lại học bài" }}
+          {{ ((quizResult?.isPassed || quizResult?.is_passed) || quizResult?.status === 'PENDING') ? "Tiếp tục lộ trình" : "Quay lại học bài" }}
         </el-button>
       </div>
     </el-dialog>
@@ -157,9 +181,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
-// Sửa 'stores' thành 'store' và đổi tên hàm cho đúng với lms_affiliate
 import { useLmsAffiliateStore } from "@/modules/lms_affiliate/stores/lms_affiliate.store";
-
 import { ElMessage, ElMessageBox } from "element-plus";
 
 const route = useRoute();
@@ -182,8 +204,14 @@ const getQId = (q: any) => q?.id || q?.question_id || q?.questionId;
 const getOptId = (opt: any) => opt?.id || opt?.option_id || opt?.optionId;
 const getType = (q: any) => q?.questionType || q?.question_type || 'SINGLE_CHOICE';
 
+// 🌟 SỬA ĐỔI: Kiểm tra xem đã trả lời chưa bao gồm Tự luận
 const isAnswered = (question: any) => {
   const ans = userAnswers.value[getQId(question)];
+  const type = getType(question);
+  
+  if (type === 'ESSAY') {
+    return ans && typeof ans === 'string' && ans.trim().length > 0;
+  }
   if (Array.isArray(ans)) return ans.length > 0;
   return ans !== undefined && ans !== null;
 };
@@ -241,20 +269,31 @@ const confirmSubmit = () => {
 const executeSubmit = async () => {
   if (timerInterval) clearInterval(timerInterval);
 
+  // 🌟 SỬA ĐỔI: Phân loại dữ liệu trước khi nộp
   const payload = {
-  answers: Object.keys(userAnswers.value).map((qIdStr) => {
-    const qId = Number(qIdStr);
-    const ans = userAnswers.value[qId];
-    
-    // 🌟 QUAN TRỌNG: Luôn biến đáp án thành mảy trước khi gửi về Backend
-    const selectedIds = Array.isArray(ans) ? ans : [ans].filter(Boolean);
-    
-    return {
-      question_id: qId,
-      selected_option_ids: selectedIds, // Khớp với @JsonProperty trên Java
-    };
-  })
-};
+    answers: Object.keys(userAnswers.value).map((qIdStr) => {
+      const qId = Number(qIdStr);
+      const ans = userAnswers.value[qId];
+      
+      // Tìm câu hỏi tương ứng để biết nó thuộc loại nào
+      const question = store.currentQuiz.questions.find((q: any) => getQId(q) === qId);
+      const type = getType(question);
+      
+      if (type === 'ESSAY') {
+        return {
+          question_id: qId,
+          text_answer: ans || "",
+          selected_option_ids: [] // Gửi mảng rỗng cho hợp lệ cấu trúc DTO backend
+        };
+      } else {
+        const selectedIds = Array.isArray(ans) ? ans : [ans].filter(Boolean);
+        return {
+          question_id: qId,
+          selected_option_ids: selectedIds
+        };
+      }
+    })
+  };
 
   const realQuizId = getQuizId(store.currentQuiz);
   if (!realQuizId) return ElMessage.error("Lỗi: Không tìm thấy ID bài thi!");
@@ -270,23 +309,16 @@ const handleGoBack = () => {
   ElMessageBox.confirm(
     "Hành động này sẽ hủy bỏ bài thi hiện tại và tính là một lần làm bài không đạt. Bạn có chắc chắn muốn thoát?", 
     "Cảnh báo nghiêm trọng",
-    { 
-      confirmButtonText: "Xác nhận thoát", 
-      cancelButtonText: "Tiếp tục làm bài", 
-      type: "error" // Đổi sang màu đỏ để cảnh báo
-    } 
+    { confirmButtonText: "Xác nhận thoát", cancelButtonText: "Tiếp tục làm bài", type: "error" } 
   ).then(() => { 
     router.push({ name: 'AffiliateCourseDetail', params: { id: courseId } });
   }).catch(() => {});
 };
 
-// Trong AffiliateQuizPage.vue
 const handleFinishQuiz = () => {
-  if (quizResult.value?.isPassed) {
-    // Nếu đậu, về danh sách khóa học để xem badge 100%
+  if (quizResult.value?.isPassed || quizResult.value?.is_passed || quizResult.value?.status === 'PENDING') {
     router.push({ name: 'AffiliateCourses' });
   } else {
-    // Nếu trượt, về trang bài học để ôn tập lại
     router.push({ name: 'AffiliateCourseDetail', params: { id: courseId } });
   }
 };
@@ -294,10 +326,15 @@ const handleFinishQuiz = () => {
 onMounted(async () => {
   await store.startQuiz(courseId);
   if (store.currentQuiz) {
-    // Khởi tạo mảng cho các câu hỏi nhiều đáp án
+    // 🌟 SỬA ĐỔI: Khởi tạo dữ liệu đúng định dạng (Mảng/Chuỗi/Null)
     store.currentQuiz.questions.forEach((q: any) => {
-      if (getType(q) === 'MULTIPLE_CHOICE') {
+      const type = getType(q);
+      if (type === 'MULTIPLE_CHOICE') {
         userAnswers.value[getQId(q)] = [];
+      } else if (type === 'ESSAY') {
+        userAnswers.value[getQId(q)] = "";
+      } else {
+        userAnswers.value[getQId(q)] = null;
       }
     });
 
@@ -310,3 +347,15 @@ onMounted(async () => {
 
 onBeforeUnmount(() => { if (timerInterval) clearInterval(timerInterval); });
 </script>
+
+<style scoped>
+/* CSS Tùy chỉnh làm đẹp ô text tự luận */
+.custom-essay-input :deep(.el-textarea__inner) {
+  @apply text-base font-medium text-slate-700 bg-white border-2 border-slate-200 rounded-xl p-4 shadow-sm transition-all duration-300;
+}
+.custom-essay-input :deep(.el-textarea__inner:focus) {
+  @apply border-indigo-500 ring-4 ring-indigo-500/10;
+}
+
+.custom-result-modal :deep(.el-dialog__header) { display: none; }
+</style>

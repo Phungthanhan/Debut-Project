@@ -9,8 +9,13 @@ import org.example.goalinproject.lms.dto.request.CreateQuestionBankRequest;
 import org.example.goalinproject.lms.dto.response.QuestionBankResponse;
 import org.example.goalinproject.lms.dto.response.QuizStartOverallResponse;
 import org.example.goalinproject.lms.service.AffiliateQuestionService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -21,21 +26,27 @@ public class AffiliateQuestionAdminController {
 
     private final AffiliateQuestionService questionService;
 
-    // API 6.1: Xem kho câu hỏi (Có thể truyền thêm tham số ?level=EASY)
+    // ==========================================
+    // API 6.1: Xem kho câu hỏi (Đã thêm keyword và questionType)
+    // ==========================================
     @GetMapping
     @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_QUESTION_VIEW + "')")
     public ApiResponse<List<QuestionBankResponse>> getQuestionBank(
+            @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String level,
-            @RequestParam(required = false) Long categoryId) { // 🌟 Bắt buộc phải có required = false
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String questionType) { // 🌟 ĐÃ THÊM THAM SỐ NÀY
 
         return ApiResponse.<List<QuestionBankResponse>>builder()
                 .code(1000)
                 .message("Thành công")
-                .result(questionService.getQuestionBank(level, categoryId))
+                .result(questionService.getQuestionBank(keyword, level, categoryId, questionType)) // 🌟 TRUYỀN XUỐNG SERVICE
                 .build();
     }
 
+    // ==========================================
     // API 6.2: Thêm câu hỏi mới vào kho
+    // ==========================================
     @PostMapping
     @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_QUESTION_CREATE + "')")
     public ApiResponse<Void> createQuestion(@Valid @RequestBody CreateQuestionBankRequest request) {
@@ -48,7 +59,9 @@ public class AffiliateQuestionAdminController {
                 .build();
     }
 
+    // ==========================================
     // API 6.3: Cập nhật câu hỏi
+    // ==========================================
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_QUESTION_CREATE + "')")
     public ApiResponse<Void> updateQuestion(
@@ -63,29 +76,11 @@ public class AffiliateQuestionAdminController {
                 .build();
     }
 
-    // API 6.4: Bắt đầu lấy đề thi (cơ chế mapping)
-    @GetMapping("/start")
-    @PreAuthorize("isAuthenticated()")
-    public ApiResponse<QuizStartOverallResponse> startQuiz(@RequestParam Long courseId) {
-
-        return ApiResponse.<QuizStartOverallResponse>builder()
-                .code(1000)
-                .message("Lấy đề thi thành công")
-                .result(questionService.startQuizMapping(courseId))
-                .build();
-    }
-
-    @GetMapping("/categories")
-    public ApiResponse<List<AffiliateQuizCategory>> getAllCategories() { // 🌟 Kiểu trả về là List Entity
-        return ApiResponse.<List<AffiliateQuizCategory>>builder()
-                .code(1000)
-                .message("Thành công")
-                .result(questionService.getAllCategories())
-                .build();
-    }
-
+    // ==========================================
+    // API 6.4: Xóa 1 câu hỏi
+    // ==========================================
     @DeleteMapping("/{id}")
-    @PreAuthorize("isAuthenticated()") // Bạn tự điều chỉnh quyền nếu cần
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_QUESTION_CREATE + "')") // Tự điều chỉnh quyền phù hợp
     public ApiResponse<String> deleteQuestion(@PathVariable Long id) {
         questionService.deleteQuestion(id);
         return ApiResponse.<String>builder()
@@ -94,4 +89,73 @@ public class AffiliateQuestionAdminController {
                 .result("OK")
                 .build();
     }
+
+    // ==========================================
+    // API 6.5: Xóa HÀNG LOẠT câu hỏi
+    // ==========================================
+    @DeleteMapping("/bulk")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_QUESTION_CREATE + "')")
+    public ApiResponse<String> deleteQuestionsBulk(@RequestBody List<Long> ids) {
+        questionService.deleteQuestionsBulk(ids);
+        return ApiResponse.<String>builder()
+                .code(1000)
+                .message("Đã xóa hàng loạt câu hỏi thành công")
+                .result("OK")
+                .build();
+    }
+
+    // ==========================================
+    // API 6.6: Xuất Excel (Export)
+    // Trả về file nhị phân (byte[]) thay vì JSON
+    // ==========================================
+    @GetMapping("/export")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_QUESTION_VIEW + "')")
+    public ResponseEntity<byte[]> exportExcel() {
+        byte[] excelData = questionService.exportExcel();
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+        headers.setContentDispositionFormData("attachment", "Ngan_hang_cau_hoi.xlsx");
+        headers.setCacheControl("must-revalidate, post-check=0, pre-check=0");
+
+        return new ResponseEntity<>(excelData, headers, HttpStatus.OK);
+    }
+
+    // ==========================================
+    // API 6.7: Nhập Excel (Import)
+    // Nhận file multipart từ giao diện
+    // ==========================================
+    @PostMapping("/import")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_QUESTION_CREATE + "')")
+    public ApiResponse<Void> importExcel(@RequestParam("file") MultipartFile file) {
+        questionService.importExcel(file);
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Nhập dữ liệu từ file Excel thành công")
+                .build();
+    }
+
+    // ==========================================
+    // Các API khác
+    // ==========================================
+    @GetMapping("/start")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<QuizStartOverallResponse> startQuiz(@RequestParam Long courseId) {
+        return ApiResponse.<QuizStartOverallResponse>builder()
+                .code(1000)
+                .message("Lấy đề thi thành công")
+                .result(questionService.startQuizMapping(courseId))
+                .build();
+    }
+
+    @GetMapping("/categories")
+    public ApiResponse<List<AffiliateQuizCategory>> getAllCategories() {
+        return ApiResponse.<List<AffiliateQuizCategory>>builder()
+                .code(1000)
+                .message("Thành công")
+                .result(questionService.getAllCategories())
+                .build();
+    }
+
+
 }

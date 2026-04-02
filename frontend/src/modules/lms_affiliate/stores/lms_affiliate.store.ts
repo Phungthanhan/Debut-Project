@@ -15,19 +15,24 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
   const lessonProgresses = ref<any[]>([]);
   const currentQuiz = ref<any>(null);
   
-  // Cờ kiểm tra trạng thái khóa học
+  // 🌟 CỜ KIỂM TRA TRẠNG THÁI KHÓA HỌC
   const isCoursePassed = ref(false);
+  const isCoursePending = ref(false); // 🔥 ĐÃ THÊM: Cờ báo hiệu đang chờ chấm
 
   // Lấy danh sách bài học và tiến độ
   const fetchLessonProgress = async (courseId: number) => {
     lessonProgresses.value = [];
     isCoursePassed.value = false;
+    isCoursePending.value = false; // Reset cờ
     try {
       const res: any = await lmsAffiliateService.getLessonProgress(courseId);
       const data = res.result || res.data;
       if (data) {
         lessonProgresses.value = data.lessons || [];
         isCoursePassed.value = data.is_passed || data.isPassed || false;
+        
+        // 🔥 LẤY TRẠNG THÁI PENDING TỪ BACKEND
+        isCoursePending.value = data.is_pending || data.isPending || false; 
       }
     } catch (error) {
       ElMessage.error('Không thể lấy danh sách bài học');
@@ -78,7 +83,7 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
       isSubmitting.value = false;
     }
   };
-  // 🌟 THÊM HÀM NÀY VÀO ĐỂ LẤY DANH SÁCH KHÓA HỌC
+
   const fetchCourses = async () => {
     isLoading.value = true;
     try {
@@ -132,8 +137,6 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
     }
   };
 
-  // 🌟 ĐÂY LÀ PHẦN QUAN TRỌNG NHẤT ĐỂ SỬA LỖI TYPESCRIPT
-  // Phải return tất cả mọi thứ ra ngoài thì Component mới dùng được!
   return {
     isLoading,
     isSubmitting,
@@ -141,9 +144,10 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
     lessonProgresses,
     currentQuiz,
     isCoursePassed,
+    isCoursePending, // 🔥 EXPORT RA CHO VIEW SỬ DỤNG
     isLoadingPath,      
     myLearningPath,     
-    dashboardData,      // 🌟 THÊM DÒNG NÀY VÀO
+    dashboardData,      
 
     fetchLessonProgress,
     completeLesson,
@@ -151,6 +155,6 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
     submitQuiz,
     fetchCourses,
     fetchMyLearningPath,
-    fetchDashboard      // 🌟 VÀ THÊM DÒNG NÀY NỮA
+    fetchDashboard      
   };
 });

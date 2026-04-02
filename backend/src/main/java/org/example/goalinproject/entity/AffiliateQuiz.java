@@ -35,8 +35,15 @@ public class AffiliateQuiz {
     private Integer totalQuestions;
 
     @Column(name = "target_category_ids")
-    private String targetCategoryIds; // Lưu dưới dạng chuỗi "1,2,3"
+    private String targetCategoryIds;
 
     @Column(name = "target_levels")
-    private String targetLevels; // Lưu dưới dạng chuỗi "EASY,MEDIUM"
+    private String targetLevels;
+
+    @Column(name = "target_question_types")
+    private String targetQuestionTypes;
+
+    // 🌟 ĐÃ THÊM: Lưu số lượng câu tự luận cần bốc (Hướng B)
+    @Column(name = "target_essay_count")
+    private Integer targetEssayCount;
 }

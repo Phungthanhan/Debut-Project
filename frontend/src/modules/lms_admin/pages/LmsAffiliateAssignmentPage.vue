@@ -130,7 +130,7 @@
               placeholder="-- Chọn --"
               size="large"
               class="w-full !rounded-xl font-bold"
-              @change="(val) => handleSingleAssign(row.userId, val)"
+              @change="(val: number | null) => handleSingleAssign(row.userId, val)"
               :disabled="store.isSubmitting"
             >
               <el-option

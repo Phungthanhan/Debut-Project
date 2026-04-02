@@ -30,6 +30,23 @@ public class AffiliateQuizAttempt {
     @Builder.Default
     private Boolean isPassed = false;
 
+    // 🌟 ĐÃ THÊM: Trạng thái (COMPLETED hoặc PENDING)
+    @Column(name = "status", length = 50)
+    @Builder.Default
+    private String status = "COMPLETED";
+
+    // 🌟 ĐÃ THÊM: Điểm trắc nghiệm tự động chấm
+    @Column(name = "objective_score", precision = 5, scale = 2)
+    private BigDecimal objectiveScore;
+
+    // 🌟 ĐÃ THÊM: Điểm tự luận do chuyên gia chấm
+    @Column(name = "essay_score", precision = 5, scale = 2)
+    private BigDecimal essayScore;
+
+    // 🌟 ĐÃ THÊM: Lời nhận xét của chuyên gia
+    @Column(name = "feedback", columnDefinition = "text")
+    private String feedback;
+
     @Column(name = "attempted_at", updatable = false)
     private LocalDateTime attemptedAt;
 

@@ -1,6 +1,8 @@
 package org.example.goalinproject.lms.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.example.goalinproject.entity.AffiliateQuizCategory;
 import org.example.goalinproject.entity.AffiliateQuizOption;
 import org.example.goalinproject.entity.AffiliateQuizQuestion;
@@ -18,7 +20,9 @@ import org.example.goalinproject.lms.dto.response.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.example.goalinproject.lms.dto.response.QuizStartOverallResponse;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -41,19 +45,17 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
     // 🌟 ĐÃ SỬA LỖI: Cập nhật chữ ký hàm khớp với Interface
     // ==========================================
     @Override
-    public List<QuestionBankResponse> getQuestionBank(String level, Long categoryId) {
+    public List<QuestionBankResponse> getQuestionBank(String keyword, String level, Long categoryId, String questionType) {
 
-        // 🌟 THÊM 2 DÒNG NÀY ĐỂ TRÁNH LỖI NULL CỦA POSTGRESQL
+        String safeKeyword = (keyword == null) ? "" : keyword.trim();
         String safeLevel = (level == null) ? "" : level;
+        String safeType = (questionType == null) ? "" : questionType; // 🌟 ĐÃ THÊM
         Long safeCategoryId = (categoryId == null) ? 0L : categoryId;
 
-        // Gọi hàm Dynamic Query từ Repository để lọc cực mượt
-        // Truyền biến safe vào Repository
-        List<AffiliateQuizQuestion> questions = questionRepository.findBankQuestions(safeLevel, safeCategoryId);
+        // 🌟 Truyền thêm safeType vào hàm
+        List<AffiliateQuizQuestion> questions = questionRepository.findBankQuestions(safeLevel, safeType, safeCategoryId, safeKeyword);
 
         if (questions.isEmpty()) return Collections.emptyList();
-
-
 
         List<Long> questionIds = questions.stream().map(AffiliateQuizQuestion::getId).toList();
         List<AffiliateQuizOption> allOptions = optionRepository.findByQuestionIdIn(questionIds);
@@ -73,7 +75,9 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
                         .content(q.getContent())
                         .questionType(q.getQuestionType())
                         .level(q.getLevel())
-                        .categoryId(q.getCategoryId()) // 🌟 Bắt buộc có để trả ra Frontend
+                        .categoryId(q.getCategoryId())
+                        .explanation(q.getExplanation()) // Hết báo lỗi đỏ
+                        .gradingMode(q.getGradingMode()) // 🌟 Bỏ dấu // ở đầu đi nhé
                         .options(optionsMap.getOrDefault(q.getId(), Collections.emptyList()))
                         .build())
                 .toList();
@@ -83,11 +87,17 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
     @Transactional
     public void createQuestionInBank(CreateQuestionBankRequest request) {
         // Lưu câu hỏi mới (kèm Chủ đề và Độ khó)
+        if (!"ESSAY".equals(request.getQuestionType())) {
+            if (request.getOptions() == null || request.getOptions().size() < 2) {
+                throw new RuntimeException("Câu hỏi trắc nghiệm phải có ít nhất 2 đáp án");
+            }
+        }
         AffiliateQuizQuestion question = AffiliateQuizQuestion.builder()
                 .content(request.getContent())
                 .questionType(request.getQuestionType())
                 .level(request.getLevel())
                 .categoryId(request.getCategoryId()) // 🌟 Bổ sung
+                .gradingMode(request.getGradingMode())
                 .build();
 
         question = questionRepository.save(question);
@@ -109,6 +119,11 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
     @Override
     @Transactional
     public void updateQuestionInBank(Long id, CreateQuestionBankRequest request) {
+        if (!"ESSAY".equals(request.getQuestionType())) {
+            if (request.getOptions() == null || request.getOptions().size() < 2) {
+                throw new RuntimeException("Câu hỏi trắc nghiệm phải có ít nhất 2 đáp án");
+            }
+        }
         AffiliateQuizQuestion question = questionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy câu hỏi"));
 
@@ -117,6 +132,7 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
         question.setLevel(request.getLevel());
         question.setQuestionType(request.getQuestionType());
         question.setCategoryId(request.getCategoryId()); // 🌟 Bổ sung
+        question.setGradingMode(request.getGradingMode());
         questionRepository.save(question);
 
         // Xóa đáp án cũ
@@ -208,5 +224,134 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy câu hỏi này"));
         optionRepository.deleteByQuestionId(id);
         questionRepository.delete(question);
+    }
+
+// ==========================================
+    // 🌟 P3: TÍNH NĂNG XÓA HÀNG LOẠT VÀ EXCEL
+    // ==========================================
+
+    @Override
+    @Transactional
+    public void deleteQuestionsBulk(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return;
+        // Phải xóa các đáp án trước (Foreign Key)
+        for (Long id : ids) {
+            optionRepository.deleteByQuestionId(id);
+        }
+        // Xóa câu hỏi
+        questionRepository.deleteAllById(ids);
+    }
+
+    @Override
+    public byte[] exportExcel() {
+        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("Question Bank");
+            Row headerRow = sheet.createRow(0);
+            // Cập nhật thêm cột Chế độ chấm (Grading Mode) cho chuẩn bài
+            String[] columns = {"ID", "Chủ đề (ID)", "Độ khó", "Loại", "Chế độ chấm", "Nội dung", "Giải thích/Đáp án mẫu",
+                    "Đáp án 1", "Đúng/Sai (1/0)", "Đáp án 2", "Đ/S", "Đáp án 3", "Đ/S", "Đáp án 4", "Đ/S"};
+
+            for (int i = 0; i < columns.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(columns[i]);
+            }
+
+            List<AffiliateQuizQuestion> questions = questionRepository.findByQuizIdIsNull();
+            List<Long> qIds = questions.stream().map(AffiliateQuizQuestion::getId).toList();
+            List<AffiliateQuizOption> allOptions = optionRepository.findByQuestionIdIn(qIds);
+
+            Map<Long, List<AffiliateQuizOption>> optionsMap = allOptions.stream()
+                    .collect(Collectors.groupingBy(AffiliateQuizOption::getQuestionId));
+
+            int rowIdx = 1;
+            for (AffiliateQuizQuestion q : questions) {
+                Row row = sheet.createRow(rowIdx++);
+                row.createCell(0).setCellValue(q.getId());
+                row.createCell(1).setCellValue(q.getCategoryId() != null ? q.getCategoryId() : 0);
+                row.createCell(2).setCellValue(q.getLevel() != null ? q.getLevel() : "EASY");
+                row.createCell(3).setCellValue(q.getQuestionType());
+                row.createCell(4).setCellValue(q.getGradingMode() != null ? q.getGradingMode() : "AUTO"); // 🌟 Cột mới
+                row.createCell(5).setCellValue(q.getContent());
+                row.createCell(6).setCellValue(q.getExplanation() != null ? q.getExplanation() : "");
+
+                List<AffiliateQuizOption> opts = optionsMap.getOrDefault(q.getId(), Collections.emptyList());
+                int colIdx = 7;
+                // Xuất tối đa 4 đáp án (nếu là câu tự luận thì đoạn này sẽ bị bỏ trống)
+                for (int i = 0; i < 4; i++) {
+                    if (i < opts.size()) {
+                        row.createCell(colIdx++).setCellValue(opts.get(i).getContent());
+                        row.createCell(colIdx++).setCellValue(opts.get(i).getIsCorrect() ? "1" : "0");
+                    } else {
+                        row.createCell(colIdx++).setCellValue("");
+                        row.createCell(colIdx++).setCellValue("");
+                    }
+                }
+            }
+            workbook.write(out);
+            return out.toByteArray();
+        } catch (Exception e) {
+            throw new RuntimeException("Lỗi khi xuất file Excel: " + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional
+    public void importExcel(MultipartFile file) {
+        try (Workbook workbook = new XSSFWorkbook(file.getInputStream())) {
+            Sheet sheet = workbook.getSheetAt(0);
+
+            for (Row row : sheet) {
+                if (row.getRowNum() == 0) continue; // Bỏ qua Header
+
+                Cell contentCell = row.getCell(5); // Cột Nội dung đã dịch sang số 5
+                if (contentCell == null || contentCell.getStringCellValue().trim().isEmpty()) continue;
+
+                AffiliateQuizQuestion q = new AffiliateQuizQuestion();
+                q.setCategoryId(row.getCell(1) != null ? (long) row.getCell(1).getNumericCellValue() : null);
+                q.setLevel(row.getCell(2) != null ? row.getCell(2).getStringCellValue() : "EASY");
+                q.setQuestionType(row.getCell(3) != null ? row.getCell(3).getStringCellValue() : "SINGLE_CHOICE");
+
+                // 🌟 Lấy cột Chế độ chấm (Nếu Excel bỏ trống thì mặc định là AUTO)
+                Cell gradingCell = row.getCell(4);
+                q.setGradingMode(gradingCell != null && !gradingCell.getStringCellValue().trim().isEmpty()
+                        ? gradingCell.getStringCellValue() : "AUTO");
+
+                q.setContent(contentCell.getStringCellValue());
+                q.setExplanation(row.getCell(6) != null ? row.getCell(6).getStringCellValue() : "");
+
+                q = questionRepository.save(q);
+
+                // Nếu là câu hỏi tự luận (ESSAY) thì không cần import đáp án
+                if ("ESSAY".equalsIgnoreCase(q.getQuestionType())) {
+                    continue;
+                }
+
+                List<AffiliateQuizOption> optionsToSave = new ArrayList<>();
+                int colIdx = 7;
+                for (int i = 0; i < 4; i++) {
+                    Cell optCell = row.getCell(colIdx++);
+                    Cell correctCell = row.getCell(colIdx++);
+
+                    if (optCell != null && !optCell.getStringCellValue().trim().isEmpty()) {
+                        boolean isCorrect = false;
+                        if (correctCell != null) {
+                            if (correctCell.getCellType() == CellType.STRING) {
+                                isCorrect = "1".equals(correctCell.getStringCellValue());
+                            } else if (correctCell.getCellType() == CellType.NUMERIC) {
+                                isCorrect = correctCell.getNumericCellValue() == 1.0;
+                            }
+                        }
+                        optionsToSave.add(AffiliateQuizOption.builder()
+                                .questionId(q.getId())
+                                .content(optCell.getStringCellValue())
+                                .isCorrect(isCorrect)
+                                .build());
+                    }
+                }
+                optionRepository.saveAll(optionsToSave);
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Đọc file Excel thất bại, sai định dạng. Chi tiết: " + e.getMessage());
+        }
     }
 }

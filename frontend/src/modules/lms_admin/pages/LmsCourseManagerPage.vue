@@ -78,100 +78,211 @@
       </div>
     </el-drawer>
 
-    <el-drawer v-model="showQuizDrawer" :title="`🎯 Bài Thi: ${selectedCourse?.title}`" size="750px" class="!p-0 rounded-l-[calc(var(--radius)+10px)]">
-      <div class="h-full flex flex-col" v-loading="store.isLoading">
-        <div class="flex-1 overflow-y-auto pr-2 space-y-6 pb-24 custom-scrollbar">
-          <div class="bg-indigo-50/50 p-6 border-b border-indigo-100 shrink-0">
-            <h3 class="font-bold text-indigo-800 mb-4 flex items-center gap-2"><span class="text-xl">⚙️</span> Cấu hình & Luật bốc đề ngẫu nhiên</h3>
-
-            <div class="grid grid-cols-3 gap-4 mb-4">
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1 uppercase">Thời gian (Phút)</label>
-                <el-input-number v-model="quizForm.time_limit_minutes" :min="1" class="w-full !rounded-xl" size="large" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1 uppercase">Điểm đậu (%)</label>
-                <el-input-number v-model="quizForm.pass_score" :min="1" :max="100" class="w-full !rounded-xl" size="large" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1 uppercase text-indigo-600">Tổng số câu hỏi</label>
-                <el-input-number v-model="quizForm.total_questions" :min="1" class="w-full !rounded-xl" size="large" />
-              </div>
+    <el-dialog 
+      v-model="showQuizDrawer" 
+      :title="`🎯 Cấu hình Bài Thi: ${selectedCourse?.title}`" 
+      width="1200px" 
+      top="4vh" 
+      destroy-on-close 
+      append-to-body 
+      class="rounded-2xl shadow-2xl custom-quiz-dialog"
+    >
+      <div class="flex flex-col" style="height: 78vh;" v-loading="store.isLoading">
+        
+        <div class="bg-indigo-50/50 p-5 border border-indigo-100 rounded-xl shrink-0 mb-4 mx-6 mt-6">
+          <h3 class="font-bold text-indigo-800 mb-3 flex items-center gap-2">
+            <span class="text-xl">⚙️</span> Cấu hình & Luật bốc đề ngẫu nhiên
+          </h3>
+          <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1 uppercase">Thời gian (Phút)</label>
+              <el-input-number v-model="quizForm.time_limit_minutes" :min="1" class="w-full !rounded-xl" size="large" />
             </div>
-
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1 uppercase">Chủ đề bốc ngẫu nhiên</label>
-                <el-select v-model="quizForm.target_category_ids" multiple placeholder="Tất cả chủ đề..." class="w-full !rounded-xl" size="large" collapse-tags>
-                  <el-option v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
-                </el-select>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1 uppercase">Độ khó bốc ngẫu nhiên</label>
-                <el-select v-model="quizForm.target_levels" multiple placeholder="Mọi độ khó..." class="w-full !rounded-xl" size="large" collapse-tags>
-                  <el-option label="🟢 Dễ (EASY)" value="EASY" />
-                  <el-option label="🟡 Trung bình (MEDIUM)" value="MEDIUM" />
-                  <el-option label="🔴 Khó (HARD)" value="HARD" />
-                </el-select>
-              </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1 uppercase">Điểm đậu (%)</label>
+              <el-input-number v-model="quizForm.pass_score" :min="1" :max="100" class="w-full !rounded-xl" size="large" />
             </div>
-          </div>
-
-          <div class="px-6">
-            <div class="flex justify-between items-end mb-6">
-              <div>
-                <h3 class="font-bold text-slate-800 flex items-center gap-2"><span class="text-xl">📌</span> Câu hỏi Cố định (Bắt buộc có)</h3>
-                <p class="text-sm text-slate-500 mt-1">Đã ghim: <strong class="text-indigo-600">{{ quizForm.questions.length }}</strong> câu / Còn thiếu: <strong class="text-orange-500">{{ Math.max(0, quizForm.total_questions - quizForm.questions.length) }}</strong> câu (Sẽ bốc ngẫu nhiên từ kho)</p>
-              </div>
+            <div>
+              <label class="block text-[11px] font-bold text-indigo-600 mb-1 uppercase">Tổng số câu hỏi</label>
+              <el-input-number v-model="quizForm.total_questions" :min="1" class="w-full !rounded-xl" size="large" />
             </div>
-
-            <div class="space-y-7">
-              <div v-for="(q, qIndex) in quizForm.questions" :key="qIndex" class="p-6 bg-white border border-slate-200 rounded-2xl relative shadow-sm hover:border-indigo-300 transition-colors">
-                <div class="absolute -top-3 -left-3 w-10 h-10 bg-indigo-600 text-white font-black rounded-full flex items-center justify-center border-4 border-white shadow-md text-lg">{{ qIndex + 1 }}</div>
-                <div class="absolute top-4 right-4 z-10">
-                  <el-button type="danger" text circle @click="removeQuestion(qIndex)">🗑️</el-button>
-                </div>
-
-                <div class="mb-4 pr-8">
-                  <el-radio-group v-model="q.question_type" class="w-full flex" @change="handleTypeChange(qIndex)">
-                    <el-radio-button label="SINGLE_CHOICE" class="flex-1 text-center">◉ 1 Đáp án đúng</el-radio-button>
-                    <el-radio-button label="MULTIPLE_CHOICE" class="flex-1 text-center">☑ Nhiều đáp án đúng</el-radio-button>
-                  </el-radio-group>
-                </div>
-
-                <el-input v-model="q.content" type="textarea" :rows="3" placeholder="Nhập nội dung câu hỏi cố định..." class="mb-6 !text-lg font-bold" />
-
-                <div class="space-y-3 ml-6 border-l-2 border-slate-100 pl-6">
-                  <div v-for="(opt, oIndex) in q.options" :key="oIndex" class="flex items-center gap-3 group relative">
-                    
-                    <el-radio v-if="q.question_type === 'SINGLE_CHOICE'" v-model="q.correctIndex" :label="oIndex" size="large" class="!mr-0 z-10" @change="markCorrectOption(qIndex, Number(oIndex))">
-                      <span class="sr-only">Đáp án đúng</span>
-                    </el-radio>
-                    <el-checkbox v-else v-model="opt.is_correct" size="large" class="z-10"></el-checkbox>
-
-                    <el-input v-model="opt.content" placeholder="Nội dung đáp án..." class="flex-1" :class="{ 'correct-option-input': q.question_type === 'SINGLE_CHOICE' ? oIndex === q.correctIndex : opt.is_correct }" />
-                    <el-button type="danger" text circle size="small" class="opacity-0 group-hover:opacity-100 transition-opacity" @click="removeOption(qIndex, Number(oIndex))">✖</el-button>
-                    <span v-if="opt.is_correct" class="absolute -left-1 text-[9px] bg-green-500 text-white px-1.5 py-0.5 rounded font-bold uppercase z-20">Đúng</span>
-                  </div>
-                  <el-button type="primary" plain size="small" class="mt-3 !rounded-lg" @click="addOption(qIndex)">➕ Thêm đáp án</el-button>
-                </div>
-              </div>
-
-              <el-button class="w-full !border-dashed !border-2 !border-indigo-300 !text-indigo-600 !bg-indigo-50 hover:!bg-indigo-100 !rounded-2xl !py-7 hover:!border-indigo-400" @click="addQuestion">
-                <span class="text-2xl mr-3">➕</span> Ghim thêm Câu Hỏi cố định
-              </el-button>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1 uppercase">Chủ đề bốc</label>
+              <el-select v-model="quizForm.target_category_ids" multiple placeholder="Tất cả..." class="w-full !rounded-xl" size="large" collapse-tags max-collapse-tags="1">
+                <el-option v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
+              </el-select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1 uppercase">Độ khó bốc</label>
+              <el-select v-model="quizForm.target_levels" multiple placeholder="Tất cả..." class="w-full !rounded-xl" size="large" collapse-tags max-collapse-tags="1">
+                <el-option label="🟢 Dễ" value="EASY" />
+                <el-option label="🟡 Trung bình" value="MEDIUM" />
+                <el-option label="🔴 Khó" value="HARD" />
+              </el-select>
+            </div>
+            <div class="lg:col-span-1 md:col-span-2">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1 uppercase">Loại câu hỏi bốc</label>
+              <el-select v-model="quizForm.target_question_types" multiple placeholder="Tất cả..." class="w-full !rounded-xl" size="large" collapse-tags max-collapse-tags="1">
+                <el-option label="◉ 1 Đáp án đúng" value="SINGLE_CHOICE" />
+                <el-option label="☑ Nhiều đáp án" value="MULTIPLE_CHOICE" />
+                <el-option label="📝 Tự luận" value="ESSAY" />
+              </el-select>
+            </div>
+            <div class="lg:col-span-1 md:col-span-2">
+              <label class="block text-[11px] font-bold text-purple-600 mb-1 uppercase" title="Số lượng câu Tự luận sẽ được bốc ra từ ngân hàng">Tự luận Random</label>
+              <el-input-number v-model="quizForm.target_essay_count" :min="0" :max="quizForm.total_questions" class="w-full !rounded-xl" size="large" />
             </div>
           </div>
         </div>
 
-        <div class="absolute bottom-0 left-0 w-full bg-white border-t border-slate-100 p-5 flex justify-end gap-3 z-10 shadow-[0_-5px_15px_rgba(0,0,0,0.02)]">
-          <el-button @click="showQuizDrawer = false" class="!rounded-xl h-12">Hủy</el-button>
-          <el-button type="primary" @click="handleSaveQuiz" :loading="store.isSubmitting" class="!rounded-xl !h-12 !font-black !bg-indigo-600 !border-none hover-lift px-8 text-base">
+        <div class="bg-slate-800 text-white rounded-xl px-5 py-3 flex items-center justify-between shadow-md shrink-0 mb-4 mx-6">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">📊</span>
+            <span class="font-bold">Trạng thái Bài thi:</span>
+          </div>
+          <div class="flex items-center gap-6 font-medium text-sm">
+            <div class="bg-slate-700 px-3 py-1 rounded-lg">Tổng: <span class="font-black text-white text-base ml-1">{{ quizForm.total_questions }}</span></div>
+            <div class="bg-indigo-600/30 text-indigo-200 px-3 py-1 rounded-lg border border-indigo-500/30">Đã ghim: <span class="font-black text-indigo-400 text-base ml-1">{{ quizForm.questions.length }}</span></div>
+            <div class="bg-amber-500/20 text-amber-200 px-3 py-1 rounded-lg border border-amber-500/30">Sẽ bốc random thêm: <span class="font-black text-amber-400 text-base ml-1">{{ Math.max(0, quizForm.total_questions - quizForm.questions.length) }}</span></div>
+          </div>
+        </div>
+
+        <div class="flex-1 min-h-0 bg-white border-t border-slate-200 overflow-hidden flex flex-col">
+          <el-tabs v-model="activeQuizTab" class="custom-quiz-tabs h-full flex flex-col px-6">
+            
+            <el-tab-pane name="bank">
+              <template #label><span class="font-bold text-base px-2 py-1 flex items-center gap-2">🗄️ Chọn từ Ngân hàng</span></template>
+              
+              <div class="h-full flex flex-col bg-slate-50 border border-slate-200 rounded-b-xl overflow-hidden rounded-tr-xl">
+                <div class="p-3 border-b border-slate-200 bg-white flex flex-wrap gap-3 shrink-0 items-center">
+                  <el-input v-model="bankSearch.keyword" placeholder="Tìm nội dung câu hỏi..." class="flex-1 min-w-[200px] !rounded-lg" clearable @keyup.enter="handleSearchBank" @clear="handleSearchBank" />
+                  
+                  <el-select v-model="bankSearch.categoryId" placeholder="Chủ đề" class="w-32" clearable @change="handleSearchBank">
+                    <el-option label="📁 Chưa phân loại" :value="-1" />
+                    <el-option v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
+                  </el-select>
+                  
+                  <el-select v-model="bankSearch.level" placeholder="Độ khó" class="w-28" clearable @change="handleSearchBank">
+                    <el-option label="Dễ" value="EASY" />
+                    <el-option label="Trung bình" value="MEDIUM" />
+                    <el-option label="Khó" value="HARD" />
+                  </el-select>
+
+                  <el-select v-model="bankSearch.questionType" placeholder="Loại câu hỏi" class="w-36" clearable @change="handleSearchBank">
+                    <el-option label="◉ 1 Đáp án" value="SINGLE_CHOICE" />
+                    <el-option label="☑ Nhiều đáp án" value="MULTIPLE_CHOICE" />
+                    <el-option label="📝 Tự luận" value="ESSAY" />
+                  </el-select>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 custom-scrollbar" v-loading="store.isBankLoading">
+                  <div v-if="store.bankQuestions.length === 0" class="h-full flex flex-col items-center justify-center opacity-60">
+                    <span class="text-4xl mb-3">🔍</span>
+                    <p class="font-medium text-slate-500">Không tìm thấy câu hỏi nào phù hợp trong kho.</p>
+                  </div>
+
+                  <div v-else class="space-y-3">
+                    <div v-for="q in store.bankQuestions" :key="q.id" class="bg-white p-4 rounded-xl border border-slate-200 hover:border-indigo-300 shadow-sm flex items-start gap-4 transition-all">
+                      <div class="flex-1">
+                        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                           <el-tag size="small" :type="q.level === 'EASY' ? 'success' : q.level === 'MEDIUM' ? 'warning' : 'danger'" effect="plain" round class="font-bold">
+                            {{ q.level === 'EASY' ? 'Dễ' : q.level === 'MEDIUM' ? 'TB' : 'Khó' }}
+                          </el-tag>
+                          <span class="text-xs font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">{{ getCategoryNameById(q.categoryId) }}</span>
+                          
+                          <span v-if="q.questionType === 'MULTIPLE_CHOICE'" class="text-xs font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">☑ Nhiều đáp án</span>
+                          <span v-if="q.questionType === 'ESSAY'" class="text-xs font-bold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full flex items-center gap-1">📝 Tự luận ({{ q.gradingMode === 'AUTO_PASS' ? 'Tự động pass' : 'Chuyên gia chấm' }})</span>
+                        </div>
+                        <p class="font-bold text-slate-800 line-clamp-2 text-sm" :title="q.content">{{ q.content }}</p>
+                      </div>
+                      
+                      <div class="shrink-0 flex items-center">
+                        <el-button v-if="isQuestionAlreadyPinned(q.content)" disabled size="small" class="!rounded-lg !bg-slate-100 !text-slate-400 !font-bold !border-slate-200">✓ Đã ghim</el-button>
+                        <el-button v-else type="primary" plain size="small" class="!rounded-lg !font-bold" @click="pickQuestionFromBank(q)">➕ Chọn</el-button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </el-tab-pane>
+
+            <el-tab-pane name="fixed">
+              <template #label>
+                <span class="font-bold text-base px-2 py-1 flex items-center gap-2">
+                  📌 Đã ghim cố định 
+                  <span class="bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full ml-1">{{ quizForm.questions.length }}</span>
+                </span>
+              </template>
+              
+              <div class="h-full overflow-y-auto p-4 space-y-6 custom-scrollbar bg-slate-50 border border-slate-200 rounded-b-xl rounded-tr-xl">
+                
+                <div v-for="(q, qIndex) in quizForm.questions" :key="qIndex" class="p-6 bg-white border border-slate-200 rounded-2xl relative shadow-sm hover:border-indigo-300 transition-colors" :class="{ 'opacity-80 bg-slate-100': q.fromBank }">
+                  <div class="absolute -top-3 -left-3 w-10 h-10 bg-indigo-600 text-white font-black rounded-full flex items-center justify-center border-4 border-white shadow-md text-lg">{{ qIndex + 1 }}</div>
+                  
+                  <div class="absolute top-4 right-4 z-10 flex gap-2">
+                    <span v-if="q.fromBank" class="text-[10px] font-bold bg-emerald-100 text-emerald-600 px-2 py-1 rounded-full uppercase tracking-wider flex items-center">📦 Câu hỏi từ Kho (Chỉ xem)</span>
+                    <el-button type="danger" text circle @click="removeQuestion(qIndex)">🗑️</el-button>
+                  </div>
+
+                  <div class="mb-4 pr-32">
+                    <el-radio-group v-model="q.question_type" class="w-full flex" @change="handleTypeChange(qIndex)" :disabled="q.fromBank">
+                      <el-radio-button value="SINGLE_CHOICE" class="flex-1 text-center">◉ 1 Đáp án đúng</el-radio-button>
+                      <el-radio-button value="MULTIPLE_CHOICE" class="flex-1 text-center">☑ Nhiều đáp án</el-radio-button>
+                      <el-radio-button value="ESSAY" class="flex-1 text-center">📝 Tự luận</el-radio-button>
+                    </el-radio-group>
+                  </div>
+
+                  <el-input v-model="q.content" type="textarea" :rows="3" placeholder="Nhập nội dung câu hỏi cố định..." class="mb-4 !text-lg font-bold" :disabled="q.fromBank" />
+
+                  <div v-if="q.question_type !== 'ESSAY'" class="space-y-3 ml-6 border-l-2 border-slate-100 pl-6">
+                    <div v-for="(opt, oIndex) in q.options" :key="oIndex" class="flex items-center gap-3 group relative">
+                      <el-radio v-if="q.question_type === 'SINGLE_CHOICE'" v-model="q.correctIndex" :label="oIndex" size="large" class="!mr-0 z-10" @change="markCorrectOption(qIndex, Number(oIndex))" :disabled="q.fromBank">
+                        <span class="sr-only">Đáp án đúng</span>
+                      </el-radio>
+                      <el-checkbox v-else v-model="opt.is_correct" size="large" class="z-10" :disabled="q.fromBank"></el-checkbox>
+
+                      <el-input v-model="opt.content" placeholder="Nội dung đáp án..." class="flex-1" :class="{ 'correct-option-input': q.question_type === 'SINGLE_CHOICE' ? oIndex === q.correctIndex : opt.is_correct }" :disabled="q.fromBank" />
+                      
+                      <el-button v-if="!q.fromBank" type="danger" text circle size="small" class="opacity-0 group-hover:opacity-100 transition-opacity" @click="removeOption(qIndex, Number(oIndex))">✖</el-button>
+                      <span v-if="opt.is_correct" class="absolute -left-1 text-[9px] bg-green-500 text-white px-1.5 py-0.5 rounded font-bold uppercase z-20">Đúng</span>
+                    </div>
+                    <el-button v-if="!q.fromBank" type="primary" plain size="small" class="mt-3 !rounded-lg" @click="addOption(qIndex)">➕ Thêm đáp án</el-button>
+                  </div>
+
+                  <div v-if="q.question_type === 'ESSAY'" class="mt-2 p-4 rounded-xl border animate-fade-in" :class="q.fromBank ? 'bg-slate-200 border-slate-300' : 'bg-indigo-50/50 border-indigo-100'">
+                    <label class="block text-xs font-bold text-indigo-700 mb-1.5 uppercase tracking-wider">Chế độ chấm điểm <span class="text-red-500">*</span></label>
+                    <el-select v-model="q.gradingMode" class="w-full !rounded-xl mb-4" :disabled="q.fromBank">
+                      <el-option label="⚡ Tự động (Học viên nhập ký tự là qua)" value="AUTO_PASS" />
+                      <el-option label="👨‍🏫 Chuyên gia chấm (Thủ công)" value="MANUAL" />
+                    </el-select>
+
+                    <label class="block text-xs font-bold text-indigo-700 mb-1.5 uppercase tracking-wider">Đáp án mẫu / Tiêu chí chấm điểm</label>
+                    <el-input v-model="q.explanation" type="textarea" :rows="2" placeholder="Nhập đáp án mẫu để chuyên gia dựa vào đó cho điểm..." :disabled="q.fromBank" />
+                  </div>
+
+                </div>
+
+                <el-button class="w-full !border-dashed !border-2 !border-indigo-300 !text-indigo-600 !bg-white hover:!bg-indigo-50 !rounded-2xl !py-8 hover:!border-indigo-400 font-bold text-lg transition-all" @click="addQuestion">
+                  <span class="text-2xl mr-3">✍️</span> Tạo câu hỏi thủ công (Tự gõ tay)
+                </el-button>
+                
+              </div>
+            </el-tab-pane>
+
+          </el-tabs>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="flex justify-end gap-3 pt-3 px-6 pb-2">
+          <el-button @click="showQuizDrawer = false" class="!rounded-xl h-11 px-6 font-bold text-slate-500">Hủy bỏ</el-button>
+          <el-button type="primary" @click="handleSaveQuiz" :loading="store.isSubmitting" class="!rounded-xl !h-11 !font-black !bg-indigo-600 hover:!bg-indigo-700 !border-none shadow-lg shadow-indigo-500/30 px-8 text-base transition-all hover:-translate-y-0.5">
             💾 Lưu Cấu Hình Bài Thi
           </el-button>
         </div>
-      </div>
-    </el-drawer>
+      </template>
+    </el-dialog>
+
   </div>
 </template>
 
@@ -180,7 +291,6 @@ import { ref, reactive, onMounted } from "vue";
 import { useLmsAdminStore } from "../stores/lms-admin.store";
 import { ElMessage, ElMessageBox } from "element-plus";
 import request from "@/shared/services/request";
-
 
 import CourseCard from "../components/CourseCard.vue";
 import CourseFormModal from "../components/CourseFormModal.vue";
@@ -198,12 +308,20 @@ const selectedCourse = ref<any>(null);
 const isEditLessonMode = ref(false);
 const editingLessonId = ref<number | null>(null);
 
+// Tab & Search
+const activeQuizTab = ref('fixed');
+const bankSearch = reactive({ keyword: '', categoryId: null as number | null, level: '', questionType: '' });
+
 // Forms
 const courseForm = reactive({ id: 0, title: "", description: "", is_mandatory: false, thumbnail_url: "", status: "DRAFT" });
 const lessonForm = reactive({ title: "", content_type: "VIDEO", video_url: "", content: "" });
 const quizForm = reactive({
-  time_limit_minutes: 15, pass_score: 80, total_questions: 10,
-  target_category_ids: [] as number[], target_levels: [] as string[], questions: [] as any[],
+  time_limit_minutes: 15, pass_score: 80, total_questions: 10, 
+  target_essay_count: 0, 
+  target_category_ids: [] as number[], 
+  target_levels: [] as string[], 
+  target_question_types: [] as string[], 
+  questions: [] as any[],
 });
 
 interface Lesson {
@@ -214,7 +332,6 @@ interface Lesson {
   content_type: string;
   content?: string;
 }
-
 
 const fetchCategories = async () => {
   try {
@@ -228,85 +345,112 @@ onMounted(() => {
   fetchCategories();
 });
 
-// --- Logic Course & Lesson (Giữ nguyên) ---
 const openCreateCourseModal = () => { isEditMode.value = false; Object.assign(courseForm, { id: 0, title: "", description: "", is_mandatory: false, thumbnail_url: "", status: "DRAFT" }); showCourseModal.value = true; };
 const openEditCourseModal = (course: any) => { isEditMode.value = true; Object.assign(courseForm, { ...course }); showCourseModal.value = true; };
 const closeCourseModal = () => { showCourseModal.value = false; };
-const handleSaveCourse = async () => {
-  if (isEditMode.value) {
-    try { await ElMessageBox.confirm("Xác nhận cập nhật?", "Cảnh báo", { confirmButtonText: "Lưu", cancelButtonText: "Hủy", type: "warning" });
-      const success = await store.updateCourse(courseForm.id, { ...courseForm }); if (success) closeCourseModal();
-    } catch (e) {}
-  } else { const success = await store.createCourse({ ...courseForm }); if (success) closeCourseModal(); }
-};
+const handleSaveCourse = async () => { if (isEditMode.value) { try { await ElMessageBox.confirm("Xác nhận cập nhật?", "Cảnh báo", { confirmButtonText: "Lưu", cancelButtonText: "Hủy", type: "warning" }); const success = await store.updateCourse(courseForm.id, { ...courseForm }); if (success) closeCourseModal(); } catch (e) {} } else { const success = await store.createCourse({ ...courseForm }); if (success) closeCourseModal(); } };
 const handlePublishCourse = async (courseId: number) => { try { await ElMessageBox.confirm("Chạy khóa học?", "Cảnh báo", { type: "warning" }); await store.publishCourse(courseId); } catch (e) {} };
 const openLessonManager = async (course: any) => { selectedCourse.value = course; showLessonDrawer.value = true; cancelEditLesson(); await store.fetchLessons(course.id); };
 const cancelEditLesson = () => { isEditLessonMode.value = false; editingLessonId.value = null; Object.assign(lessonForm, { title: "", content_type: "VIDEO", video_url: "", content: "" }); };
 const openEditLesson = (lesson: any) => { isEditLessonMode.value = true; editingLessonId.value = lesson.id; Object.assign(lessonForm, { title: lesson.title, content_type: lesson.content_type || "VIDEO", video_url: lesson.video_url || "", content: lesson.content || "" }); };
 const handleDeleteLesson = async (lesson: any) => { try { await ElMessageBox.confirm("Xóa bài giảng?", "Cảnh báo", { type: "error" }); await store.deleteLesson(lesson.id, selectedCourse.value.id); if (editingLessonId.value === lesson.id) cancelEditLesson(); } catch (e) {} };
-const handleSaveLesson = async () => {
-  if (!lessonForm.title) return ElMessage.warning("Nhập tiêu đề!");
-  if ((lessonForm.content_type === "VIDEO" || lessonForm.content_type === "PDF") && !lessonForm.video_url) return ElMessage.warning("Nhập Link!");
-  if (lessonForm.content_type === "ARTICLE" && !lessonForm.content) return ElMessage.warning("Nhập nội dung!");
-  if (isEditLessonMode.value && editingLessonId.value) {
-    try { await ElMessageBox.confirm("Xác nhận sửa?", "Cảnh báo", { type: "warning" }); const success = await store.updateLesson(editingLessonId.value, { ...lessonForm }); if (success) { ElMessage.success("Cập nhật thành công!"); await store.fetchLessons(selectedCourse.value.id); cancelEditLesson(); } } catch (e) {}
-  } else { const success = await store.createLesson({ course_id: selectedCourse.value.id, ...lessonForm }); if (success) { ElMessage.success("Thêm thành công!"); await store.fetchLessons(selectedCourse.value.id); cancelEditLesson(); } }
-};
+const handleSaveLesson = async () => { if (!lessonForm.title) return ElMessage.warning("Nhập tiêu đề!"); if ((lessonForm.content_type === "VIDEO" || lessonForm.content_type === "PDF") && !lessonForm.video_url) return ElMessage.warning("Nhập Link!"); if (lessonForm.content_type === "ARTICLE" && !lessonForm.content) return ElMessage.warning("Nhập nội dung!"); if (isEditLessonMode.value && editingLessonId.value) { try { await ElMessageBox.confirm("Xác nhận sửa?", "Cảnh báo", { type: "warning" }); const success = await store.updateLesson(editingLessonId.value, { ...lessonForm }); if (success) { ElMessage.success("Cập nhật thành công!"); await store.fetchLessons(selectedCourse.value.id); cancelEditLesson(); } } catch (e) {} } else { const success = await store.createLesson({ course_id: selectedCourse.value.id, ...lessonForm }); if (success) { ElMessage.success("Thêm thành công!"); await store.fetchLessons(selectedCourse.value.id); cancelEditLesson(); } } };
 
-// ==========================================
-// --- XỬ LÝ BÀI THI (ĐÃ FIX DÒ TÌM DATA) ---
-// ==========================================
 const openQuizManager = async (course: any) => {
   selectedCourse.value = course;
   showQuizDrawer.value = true;
+  activeQuizTab.value = 'fixed'; 
+  
   await store.fetchQuiz(course.id);
+  handleSearchBank(); 
 
   if (store.currentQuiz) {
-    // 🌟 SỬA TẠI ĐÂY: Dò tìm cả camelCase (từ Backend JSON) và snake_case để chắc chắn lấy được dữ liệu
     quizForm.time_limit_minutes = store.currentQuiz.timeLimitMinutes || store.currentQuiz.time_limit_minutes || 15;
     quizForm.pass_score = store.currentQuiz.passScore || store.currentQuiz.pass_score || 80;
     quizForm.total_questions = store.currentQuiz.totalQuestions || store.currentQuiz.total_questions || 10;
+    
+    quizForm.target_essay_count = store.currentQuiz.targetEssayCount || store.currentQuiz.target_essay_count || 0;
 
-    // Nạp Chủ đề
     const targetCategories = store.currentQuiz.targetCategoryIds || store.currentQuiz.target_category_ids;
-    if (targetCategories) {
-      quizForm.target_category_ids = typeof targetCategories === 'string' ? targetCategories.split(",").map(Number) : targetCategories;
-    } else {
-      quizForm.target_category_ids = [];
-    }
+    quizForm.target_category_ids = targetCategories ? (typeof targetCategories === 'string' ? targetCategories.split(",").map(Number) : targetCategories) : [];
 
-    // Nạp Độ khó
     const targetLevels = store.currentQuiz.targetLevels || store.currentQuiz.target_levels;
-    if (targetLevels) {
-      quizForm.target_levels = typeof targetLevels === 'string' ? targetLevels.split(",") : targetLevels;
-    } else {
-      quizForm.target_levels = [];
-    }
+    quizForm.target_levels = targetLevels ? (typeof targetLevels === 'string' ? targetLevels.split(",") : targetLevels) : [];
 
-    // Nạp Câu hỏi ghim
+    const targetQTypes = store.currentQuiz.targetQuestionTypes || store.currentQuiz.target_question_types;
+    quizForm.target_question_types = targetQTypes ? (typeof targetQTypes === 'string' ? targetQTypes.split(",") : targetQTypes) : [];
+
     if (store.currentQuiz.questions && store.currentQuiz.questions.length > 0) {
       quizForm.questions = store.currentQuiz.questions.map((q: any) => {
         const type = q.questionType || q.question_type || "SINGLE_CHOICE";
-        const correctIndex = q.options.findIndex((o: any) => o.isCorrect || o.is_correct);
+        const correctIndex = q.options ? q.options.findIndex((o: any) => o.isCorrect || o.is_correct) : 0;
+        
+        // 🌟 LƯU Ý: Những câu đã lưu trong DB thì mặc định là KHÔNG được sửa, trừ khi nó là câu tạo thủ công
+        // Tạm thời để an toàn, coi như những câu đã lưu đều là cố định
+        // Bạn có thể tùy chỉnh logic chỗ này sau nếu muốn phân biệt câu ghim từ kho và câu tự gõ tay
+        
         return { 
           ...q, 
           question_type: type,
+          gradingMode: q.gradingMode || q.grading_mode || 'AUTO_PASS', 
+          explanation: q.explanation || '', 
           correctIndex: correctIndex !== -1 ? correctIndex : 0,
-          options: q.options.map((o: any) => ({ ...o, is_correct: o.isCorrect || o.is_correct }))
+          fromBank: q.isFromBank || q.is_from_bank || false, // 🌟 Thay vì để false, giờ đọc từ Backend
+          options: q.options ? q.options.map((o: any) => ({ ...o, is_correct: o.isCorrect || o.is_correct })) : []
         };
       });
     } else {
-      quizForm.questions = [];
+      Object.assign(quizForm, { time_limit_minutes: 15, pass_score: 80, total_questions: 10, target_essay_count: 0, target_category_ids: [], target_levels: [], target_question_types: [], questions: [] });
     }
   } else {
-    // Reset
-    Object.assign(quizForm, { time_limit_minutes: 15, pass_score: 80, total_questions: 10, target_category_ids: [], target_levels: [], questions: [] });
+    Object.assign(quizForm, { time_limit_minutes: 15, pass_score: 80, total_questions: 10, target_essay_count: 0, target_category_ids: [], target_levels: [], target_question_types: [], questions: [] });
   }
+};
+
+const handleSearchBank = () => {
+  store.fetchBankQuestions(bankSearch.keyword, bankSearch.level, bankSearch.categoryId, bankSearch.questionType);
+};
+
+const getCategoryNameById = (id: number | null) => {
+  if (id === null || id === undefined) return 'Chưa phân loại';
+  const cat = categories.value.find(c => c.id === id);
+  return cat ? cat.name : 'Chưa phân loại';
+};
+
+const isQuestionAlreadyPinned = (content: string) => {
+  return quizForm.questions.some(q => q.content === content);
+};
+
+const pickQuestionFromBank = (bankQuestion: any) => {
+  if (quizForm.questions.length >= quizForm.total_questions) {
+    ElMessage.warning('Số lượng câu hỏi ghim đã đạt giới hạn Tổng số câu hỏi!');
+    return;
+  }
+
+  const type = bankQuestion.questionType || bankQuestion.question_type || "SINGLE_CHOICE";
+  const correctIndex = bankQuestion.options ? bankQuestion.options.findIndex((o: any) => o.isCorrect || o.is_correct) : 0;
+
+  const mappedQuestion = {
+    content: bankQuestion.content,
+    question_type: type,
+    gradingMode: bankQuestion.gradingMode || bankQuestion.grading_mode || 'AUTO_PASS',
+    explanation: bankQuestion.explanation || '',
+    correctIndex: correctIndex !== -1 ? correctIndex : 0,
+    fromBank: true, // 🌟 Gắn cờ khóa từ kho
+    options: bankQuestion.options ? bankQuestion.options.map((o: any) => ({ 
+      content: o.content, 
+      is_correct: o.isCorrect || o.is_correct 
+    })) : []
+  };
+
+  quizForm.questions.push(mappedQuestion);
+  ElMessage.success('Đã ghim câu hỏi vào bài thi!');
 };
 
 const addQuestion = () => {
   quizForm.questions.push({
-    content: "", question_type: "SINGLE_CHOICE", correctIndex: 0,
+    content: "", question_type: "SINGLE_CHOICE", correctIndex: 0, fromBank: false, // 🌟 Cờ mở khóa cho câu gõ tay
+    gradingMode: "AUTO_PASS", explanation: "",
     options: [{ content: "", is_correct: true }, { content: "", is_correct: false }]
   });
 };
@@ -315,7 +459,6 @@ const removeQuestion = (qIndex: number) => { quizForm.questions.splice(qIndex, 1
 const addOption = (qIndex: number) => { quizForm.questions[qIndex].options.push({ content: "", is_correct: false }); };
 const removeOption = (qIndex: number, oIndex: number) => { quizForm.questions[qIndex].options.splice(oIndex, 1); };
 
-// Tự động reset lại correctIndex khi đổi từ Nhiều đáp án -> 1 đáp án
 const handleTypeChange = (qIndex: number) => {
   const q = quizForm.questions[qIndex];
   if (q.question_type === 'SINGLE_CHOICE') {
@@ -335,43 +478,50 @@ const handleSaveQuiz = async () => {
   if (quizForm.questions.length > quizForm.total_questions) {
     ElMessage.warning(`Lỗi: Bạn đã ghim ${quizForm.questions.length} câu, nhưng Tổng số chỉ là ${quizForm.total_questions}!`); return;
   }
-  if (quizForm.questions.some((q) => !q.content || q.options.some((o: any) => !o.content))) {
-    ElMessage.warning("Vui lòng điền đầy đủ nội dung câu hỏi ghim và đáp án!"); return;
-  }
   
-  // Validate Câu hỏi Nhiều đáp án
   for (const q of quizForm.questions) {
-      if (q.question_type === 'MULTIPLE_CHOICE') {
-          const correctCount = q.options.filter((o:any) => o.is_correct).length;
-          if (correctCount === 0) {
-              ElMessage.warning('Các câu hỏi "Nhiều đáp án" ghim cố định phải có ít nhất 1 đáp án đúng!');
-              return;
+      if (!q.content) {
+          ElMessage.warning("Vui lòng điền đầy đủ nội dung các câu hỏi ghim!"); return;
+      }
+      if (q.question_type !== 'ESSAY') {
+          if (q.options.some((o: any) => !o.content)) {
+             ElMessage.warning("Vui lòng điền đầy đủ nội dung các đáp án trắc nghiệm!"); return;
+          }
+          if (q.question_type === 'MULTIPLE_CHOICE') {
+              const correctCount = q.options.filter((o:any) => o.is_correct).length;
+              if (correctCount === 0) {
+                  ElMessage.warning('Các câu hỏi "Nhiều đáp án" ghim cố định phải có ít nhất 1 đáp án đúng!');
+                  return;
+              }
           }
       }
   }
 
-  // 🌟 CHIẾN THUẬT "BAO LÔ": Gửi cả 2 chuẩn tên biến để Backend chắc chắn không thể trượt
   const payload = {
       time_limit_minutes: quizForm.time_limit_minutes,
       timeLimitMinutes: quizForm.time_limit_minutes,
-      
       pass_score: quizForm.pass_score,
       passScore: quizForm.pass_score,
-      
       total_questions: quizForm.total_questions,
       totalQuestions: quizForm.total_questions,
-      
+      target_essay_count: quizForm.target_essay_count,
+      targetEssayCount: quizForm.target_essay_count,
       target_category_ids: quizForm.target_category_ids,
       targetCategoryIds: quizForm.target_category_ids,
-      
       target_levels: quizForm.target_levels,
       targetLevels: quizForm.target_levels,
-
+      target_question_types: quizForm.target_question_types, 
+      targetQuestionTypes: quizForm.target_question_types,
       questions: quizForm.questions.map((q: any) => ({
           content: q.content,
           question_type: q.question_type,
           questionType: q.question_type,
-          options: q.options.map((o: any) => ({
+          gradingMode: q.gradingMode,
+          grading_mode: q.gradingMode, // 🌟 CHỈ CẦN THÊM ĐÚNG 1 DÒNG NÀY ĐỂ BACKEND HIỂU
+         explanation: q.explanation,
+          is_from_bank: q.fromBank, // 🌟 Gửi cờ khóa xuống Backend
+          isFromBank: q.fromBank,
+          options: q.question_type === 'ESSAY' ? [] : q.options.map((o: any) => ({
               content: o.content,
               is_correct: o.is_correct,
               isCorrect: o.is_correct
@@ -388,9 +538,19 @@ const handleSaveQuiz = async () => {
 .custom-scrollbar::-webkit-scrollbar { width: 6px; }
 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
+
 :deep(.custom-radio-group .el-radio-button__inner) { width: 100%; height: 48px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; }
 :deep(.custom-radio-group .el-radio-button__original-radio:checked + .el-radio-button__inner) { background-color: #4f46e5; border-color: #4f46e5; box-shadow: none; color: #ffffff; }
+
 :deep(.correct-option-input .el-input__wrapper) { box-shadow: 0 0 0 1px #10b981 !important; background-color: #ecfdf5; }
-:deep(.el-form-item__label) { font-weight: bold; padding-bottom: 8px; color: #1e293b; }
 .correct-option-input :deep(.el-input__inner) { font-weight: bold; color: #065f46; }
+
+.custom-quiz-dialog :deep(.el-dialog__body) { padding: 0 !important; display: flex; flex-direction: column; }
+.custom-quiz-tabs :deep(.el-tabs__content) { flex: 1; display: flex; flex-direction: column; padding: 0 !important; }
+.custom-quiz-tabs :deep(.el-tab-pane) { flex: 1; display: flex; flex-direction: column; height: 100%; }
+.custom-quiz-tabs :deep(.el-tabs__header) { margin: 0; padding: 0 24px; background-color: #fff; }
+.custom-quiz-tabs :deep(.el-tabs__nav-wrap::after) { height: 1px; background-color: #e2e8f0; }
+
+.animate-fade-in { animation: fadeIn 0.3s ease-in-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
 </style>

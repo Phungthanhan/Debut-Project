@@ -13,4 +13,8 @@ public class CourseProgressDetailResponse {
 
     @JsonProperty("is_passed")
     private Boolean isPassed;
+
+    // 🌟 ĐÃ THÊM: Báo cho FE biết bài có đang chờ chấm không
+    @JsonProperty("is_pending")
+    private Boolean isPending;
 }

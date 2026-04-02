@@ -11,8 +11,13 @@ public class QuestionBankResponse {
     private String content;
     private String questionType;
     private String level;
-    // Tái sử dụng lại DTO Option cũ của bạn
     private Long categoryId;
-    private List<QuizOptionResponse> options;
 
+    // 🌟 ĐÃ THÊM: Dành cho phần Giải thích / Đáp án mẫu tự luận
+    private String explanation;
+
+    // 🌟 ĐÃ THÊM: Dành cho chế độ chấm (AUTO / MANUAL) của câu Tự luận
+    private String gradingMode;
+
+    private List<QuizOptionResponse> options;
 }

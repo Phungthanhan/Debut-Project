@@ -1,37 +1,101 @@
 <template>
-  <div class="p-6 max-w-7xl mx-auto">
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
-      <div>
-        <h1 class="text-2xl font-bold text-slate-800">🗄️ Ngân hàng Câu hỏi</h1>
-        <p class="text-slate-500 text-sm mt-1">Quản lý kho câu hỏi tập trung cho mọi bài kiểm tra</p>
+  <div class="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
+    
+    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+      <div class="flex items-center gap-5">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30 shrink-0 transform transition-transform hover:scale-105">
+          <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-800 to-indigo-900 tracking-tight mb-1">
+            Ngân hàng Câu hỏi
+          </h1>
+          <p class="text-slate-500 font-medium text-sm">Quản lý kho câu hỏi tập trung cho mọi bài kiểm tra</p>
+        </div>
       </div>
-      <div class="flex flex-wrap gap-3">
-        <el-select v-model="filterLevel" placeholder="Lọc độ khó" clearable class="w-40" @change="fetchQuestions">
+
+      <div class="w-full lg:w-auto flex flex-wrap gap-3 justify-end">
+        <div class="relative overflow-hidden group">
+          <el-button class="!rounded-xl !h-12 !px-6 !font-bold border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors">
+            📥 Nhập Excel
+          </el-button>
+          <input type="file" accept=".xlsx, .xls" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" @change="handleImportExcel" />
+        </div>
+
+        <el-button class="!rounded-xl !h-12 !px-6 !font-bold border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors" @click="handleExportExcel">
+          📤 Xuất Excel
+        </el-button>
+
+        <el-button type="primary" class="!h-12 !px-8 !rounded-xl !text-base !font-bold !border-none !bg-gradient-to-r !from-indigo-600 !to-blue-600 shadow-lg shadow-indigo-500/40 hover:shadow-indigo-500/60 transition-all hover:-translate-y-1" @click="openDrawer">
+          Thêm Câu Hỏi Mới
+        </el-button>
+      </div>
+    </div>
+
+    <div class="bg-white p-3 md:p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center gap-3 relative transition-all duration-300" :class="{'ring-2 ring-red-100 bg-red-50/20': selectedIds.length > 0}">
+      
+      <template v-if="selectedIds.length === 0">
+        <el-input 
+          v-model="filterKeyword" 
+          placeholder="Tìm kiếm nội dung..." 
+          clearable 
+          class="w-full md:w-64 !rounded-lg" 
+          :prefix-icon="Search"
+          @keyup.enter="fetchQuestions"
+          @clear="fetchQuestions"
+        />
+
+        <el-select v-model="filterLevel" placeholder="Lọc độ khó" clearable class="w-full md:w-40" @change="fetchQuestions">
           <el-option label="🟢 Dễ (EASY)" value="EASY" />
           <el-option label="🟡 Trung bình (MEDIUM)" value="MEDIUM" />
           <el-option label="🔴 Khó (HARD)" value="HARD" />
         </el-select>
 
-        <el-select v-model="filterCategoryId" placeholder="Lọc theo Chủ đề" clearable class="w-48" @change="fetchQuestions">
+        <el-select v-model="filterCategoryId" placeholder="Lọc theo Chủ đề" clearable class="w-full md:w-48" @change="fetchQuestions">
+          <el-option label="📁 Chưa phân loại" :value="-1" />
           <el-option v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
         </el-select>
 
-        <el-button @click="showCategoryManager = true">⚙️ Quản lý Danh mục</el-button>
+        <div class="ml-auto w-full md:w-auto">
+          <el-button class="w-full md:w-auto !rounded-lg !h-8" @click="showCategoryManager = true">
+            Quản lý Danh mục
+          </el-button>
+        </div>
+      </template>
 
-        <el-button type="primary" class="!bg-indigo-600 !border-none" @click="openDrawer">
-          ➕ Thêm Câu Hỏi
+      <template v-else>
+        <div class="flex items-center gap-2 px-3 py-1 bg-red-100 text-red-600 rounded-lg font-bold text-sm">
+          <span>Đã chọn {{ selectedIds.length }} câu hỏi</span>
+        </div>
+        <el-button type="danger" class="!rounded-lg !font-bold !h-9 shadow-md shadow-red-500/20" @click="handleBulkDelete">
+          🗑️ Xóa tất cả các câu đã chọn
         </el-button>
-      </div>
+        <el-button link type="info" @click="clearSelection" class="font-medium ml-2">Hủy chọn</el-button>
+      </template>
+
     </div>
 
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-1" v-loading="isLoading">
-      <el-table :data="questions" style="width: 100%" stripe>
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-1 overflow-hidden" v-loading="isLoading || isImporting">
+      <el-table 
+        ref="questionTableRef"
+        :data="questions" 
+        style="width: 100%" 
+        stripe
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="55" align="center" />
+
         <el-table-column type="index" label="STT" width="60" align="center" />
 
         <el-table-column prop="content" label="Nội dung câu hỏi" min-width="300">
           <template #default="scope">
-            <span class="font-medium text-slate-700">{{ scope.row.content }}</span>
-            <div class="text-xs text-slate-400 mt-1">Có {{ scope.row.options?.length || 0 }} đáp án</div>
+            <span class="font-bold text-slate-700 line-clamp-2" :title="scope.row.content">{{ scope.row.content }}</span>
+            <div class="text-xs text-slate-400 mt-1 font-medium flex gap-3">
+              <span>Có {{ scope.row.options?.length || 0 }} đáp án</span>
+              <span v-if="scope.row.explanation" class="text-indigo-400">💡 Có giải thích</span>
+            </div>
           </template>
         </el-table-column>
 
@@ -46,39 +110,59 @@
 
         <el-table-column label="Chủ đề" width="150" align="center">
           <template #default="scope">
-            <el-tag type="primary" effect="plain" round>
+            <el-tag type="primary" effect="plain" round class="!border-indigo-200 !text-indigo-600 !bg-indigo-50">
               {{ getCategoryName(scope.row) }}
-            </el-tag>
-          </template>
-        </el-table-column>
-
-        <el-table-column prop="questionType" label="Loại" width="160" align="center">
-          <template #default="scope">
-            <el-tag :effect="scope.row.questionType === 'MULTIPLE_CHOICE' ? 'dark' : 'plain'" :type="scope.row.questionType === 'MULTIPLE_CHOICE' ? 'warning' : 'info'">
-              {{ scope.row.questionType === 'SINGLE_CHOICE' ? '1 Đáp án đúng' : 'Nhiều đáp án đúng' }}
             </el-tag>
           </template>
         </el-table-column>
 
         <el-table-column label="Thao tác" width="120" align="center">
           <template #default="scope">
-            <el-button type="primary" link @click="openEditDrawer(scope.row)">Sửa</el-button>
-            <el-button type="danger" link @click="handleDeleteQuestion(scope.row.id)">Xóa</el-button>
+            <el-button type="primary" link @click="openEditDrawer(scope.row)" class="!font-bold">Sửa</el-button>
+            <el-button type="danger" link @click="handleDeleteQuestion(scope.row.id)" class="!font-bold">Xóa</el-button>
           </template>
         </el-table-column>
       </el-table>
       <el-empty v-if="!isLoading && questions.length === 0" description="Kho câu hỏi đang trống" />
     </div>
 
-    <el-dialog v-model="showCategoryManager" title="⚙️ Quản lý Danh mục Master" width="500px" destroy-on-close>
+    <el-dialog v-model="showCategoryManager" title="⚙️ Quản lý Danh mục Master" width="800px" destroy-on-close>
       <div class="space-y-4">
-        <div class="flex gap-2">
-          <el-input v-model="newCatName" placeholder="Tên danh mục mới (ví dụ: Marketing)..." @keyup.enter="handleAddCategory" />
-          <el-button type="success" @click="handleAddCategory">Thêm</el-button>
+        <div class="bg-slate-50 p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex gap-3">
+            <div class="flex-1">
+              <label class="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wider">Tên danh mục</label>
+              <el-input v-model="newCatName" placeholder="Ví dụ: Marketing Online..." clearable />
+            </div>
+            <div class="flex items-end">
+              <el-button type="success" class="!px-6 !rounded-lg" @click="handleAddCategory">Thêm mới</el-button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wider">Mô tả chi tiết</label>
+            <el-input 
+              v-model="newCatDescription" 
+              type="textarea" 
+              :rows="3" 
+              placeholder="Nhập mô tả ngắn gọn (tối đa 200 ký tự, không ký tự đặc biệt)..."
+              maxlength="200"
+              show-word-limit
+            />
+          </div>
         </div>
-        <el-table :data="categories" size="small" border max-height="300">
-          <el-table-column prop="name" label="Tên danh mục" />
-          <el-table-column label="Thao tác" width="80" align="center">
+
+        <el-table :data="categories" size="default" border max-height="450" class="rounded-lg overflow-hidden">
+          <el-table-column prop="name" label="Tên danh mục" width="200" font-class="font-bold" />
+          
+          <el-table-column label="Mô tả" min-width="300">
+            <template #default="scope">
+              <div class="max-h-20 overflow-y-auto pr-2 text-slate-600 leading-relaxed custom-scrollbar">
+                {{ scope.row.description || '---' }}
+              </div>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="Thao tác" width="100" align="center">
             <template #default="scope">
                 <el-button type="danger" link @click="handleDeleteCategory(scope.row.id)">Xóa</el-button>
             </template>
@@ -87,110 +171,47 @@
       </div>
     </el-dialog>
 
-    <el-drawer v-model="showDrawer" :title="editingId ? '✏️ Chỉnh Sửa Câu Hỏi' : '✨ Thêm Câu Hỏi Mới'" size="600px" destroy-on-close>
-      <div class="flex flex-col h-full">
-        <div class="flex-1 overflow-y-auto pr-2 space-y-5 pb-6">
-          
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-bold text-slate-700 mb-1">Chủ đề <span class="text-red-500">*</span></label>
-              <el-select v-model="form.categoryId" placeholder="Chọn danh mục..." class="w-full">
-                <el-option v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
-              </el-select>
-            </div>
-            <div>
-              <label class="block text-sm font-bold text-slate-700 mb-1">Độ khó <span class="text-red-500">*</span></label>
-              <el-select v-model="form.level" class="w-full">
-                <el-option label="🟢 Dễ (EASY)" value="EASY" />
-                <el-option label="🟡 Trung bình (MEDIUM)" value="MEDIUM" />
-                <el-option label="🔴 Khó (HARD)" value="HARD" />
-              </el-select>
-            </div>
-          </div>
+    <QuestionDrawer 
+      v-model:visible="showDrawer"
+      :editing-id="editingId"
+      :initial-data="editingData"
+      :categories="categories"
+      @refresh="fetchQuestions"
+    />
 
-          <div>
-            <label class="block text-sm font-bold text-slate-700 mb-2">Loại câu hỏi <span class="text-red-500">*</span></label>
-            <el-radio-group v-model="form.questionType" class="w-full flex" @change="handleTypeChange">
-              <el-radio-button label="SINGLE_CHOICE" class="flex-1 text-center">◉ 1 Đáp án đúng</el-radio-button>
-              <el-radio-button label="MULTIPLE_CHOICE" class="flex-1 text-center">☑ Nhiều đáp án đúng</el-radio-button>
-            </el-radio-group>
-          </div>
-
-          <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1">Nội dung câu hỏi <span class="text-red-500">*</span></label>
-            <el-input v-model="form.content" type="textarea" :rows="3" placeholder="Nhập nội dung câu hỏi..." />
-          </div>
-
-          <div class="border-t border-slate-200 pt-4">
-            <div class="flex justify-between items-center mb-3">
-              <label class="block text-sm font-bold text-slate-700">Các đáp án <span class="text-red-500">*</span></label>
-              <el-button size="small" plain type="primary" @click="addOption">+ Thêm đáp án</el-button>
-            </div>
-
-            <div class="space-y-3">
-              <div v-for="(opt, index) in form.options" :key="index" class="flex items-center gap-3">
-                
-                <el-radio v-if="form.questionType === 'SINGLE_CHOICE'" v-model="correctIndex" :label="index" size="large" @change="markCorrectOption(index)">
-                  <span class="sr-only">Đúng</span>
-                </el-radio>
-
-                <el-checkbox v-else v-model="opt.isCorrect" size="large"></el-checkbox>
-
-                <el-input v-model="opt.content" placeholder="Nhập nội dung đáp án..." class="flex-1" :class="{ '!border-green-500 bg-green-50/30': form.questionType === 'SINGLE_CHOICE' ? index === correctIndex : opt.isCorrect }" />
-                
-                <el-button type="danger" text circle @click="removeOption(index)">✖</el-button>
-              </div>
-            </div>
-            <p class="text-xs text-slate-500 mt-3 italic" v-if="form.questionType === 'MULTIPLE_CHOICE'">
-              * Tích vào các ô vuông bên trái để chỉ định những đáp án đúng (có thể tích 2, 3 hoặc cả 4).
-            </p>
-          </div>
-        </div>
-
-        <div class="pt-4 mt-auto border-t border-slate-200 flex justify-end gap-3 bg-white">
-          <el-button @click="showDrawer = false">Hủy bỏ</el-button>
-          <el-button type="primary" class="!bg-indigo-600 !border-none" @click="handleSave" :loading="isSubmitting">
-            💾 Lưu vào kho
-          </el-button>
-        </div>
-      </div>
-    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
+import { ref, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import { Search } from '@element-plus/icons-vue'; 
 import { QuestionBankService, type QuestionBank } from '../services/question-bank.service';
 import request from '@/shared/services/request';
+import QuestionDrawer from '../components/QuestionDrawer.vue';
 
 // State quản lý danh sách & lọc
 const questions = ref<QuestionBank[]>([]);
 const categories = ref<any[]>([]); 
 const isLoading = ref(false);
+const isImporting = ref(false);
+const filterKeyword = ref('');
 const filterLevel = ref('');
 const filterCategoryId = ref<number | null>(null);
 
-// State quản lý danh mục
+// State Quản lý Danh mục
 const showCategoryManager = ref(false);
 const newCatName = ref('');
+const newCatDescription = ref(''); // 🌟 ĐÃ KHÔI PHỤC: Biến mô tả
 
-// Drawer Form State
+// Drawer State
 const showDrawer = ref(false);
 const editingId = ref<number | null>(null);
-const isSubmitting = ref(false);
-const correctIndex = ref(0); // Dùng cho Single Choice
+const editingData = ref<any>(null);
 
-const form = reactive({
-    content: '',
-    categoryId: null as number | null, 
-    questionType: 'SINGLE_CHOICE', // Mặc định là 1 đáp án
-    level: 'EASY',
-    options: [
-        { content: '', isCorrect: true },
-        { content: '', isCorrect: false }
-    ]
-});
+// State cho Bulk Actions (Xóa hàng loạt)
+const selectedIds = ref<number[]>([]);
+const questionTableRef = ref<any>(null);
 
 // --- API CATEGORY ---
 const fetchCategories = async () => {
@@ -208,25 +229,33 @@ const getCategoryName = (row: any) => {
 };
 
 const handleAddCategory = async () => {
-  if (!newCatName.value.trim()) return;
+  const name = newCatName.value.trim();
+  const desc = newCatDescription.value.trim(); // 🌟 Lấy giá trị mô tả
+
+  if (!name || name.length < 2) { ElMessage.warning('Tên danh mục hợp lệ phải có ít nhất 2 ký tự!'); return; }
+  
+  if (desc.length > 200) { ElMessage.warning('Mô tả không được vượt quá 200 ký tự'); return; }
+  const specialCharsRegex = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]+/;
+  if (desc && specialCharsRegex.test(desc)) { ElMessage.warning('Mô tả không được chứa ký tự đặc biệt!'); return; }
+
   try {
-    const res: any = await request.post('/admin/lms/categories', { name: newCatName.value });
+    const res: any = await request.post('/admin/lms/categories', { name: name, description: desc }); // 🌟 Truyền mô tả lên API
     if (res.code === 1000) {
-      ElMessage.success('Đã thêm danh mục mới');
+      ElMessage.success('Đã thêm danh mục thành công');
       newCatName.value = '';
+      newCatDescription.value = ''; // Reset lại ô mô tả
       await fetchCategories();
     }
-  } catch (e) { ElMessage.error('Không thể thêm danh mục'); }
+  } catch (e) { ElMessage.error('Lỗi khi thêm danh mục'); }
 };
 
 const handleDeleteCategory = (id: number) => {
-  ElMessageBox.confirm('Xóa danh mục này có thể ảnh hưởng đến các câu hỏi liên quan. Bạn chắc chứ?', 'Cảnh báo', {
-    type: 'warning', confirmButtonText: 'Xóa ngay', cancelButtonText: 'Hủy'
-  }).then(async () => {
-    await request.delete(`/admin/lms/categories/${id}`);
-    await fetchCategories();
-    ElMessage.success('Đã xóa danh mục');
-  }).catch(() => {});
+  ElMessageBox.confirm('Xóa danh mục này có thể ảnh hưởng đến các câu hỏi liên quan. Bạn chắc chứ?', 'Cảnh báo', { type: 'warning' })
+    .then(async () => {
+      await request.delete(`/admin/lms/categories/${id}`);
+      await fetchCategories();
+      ElMessage.success('Đã xóa danh mục');
+    }).catch(() => {});
 };
 
 // --- API QUESTIONS ---
@@ -234,6 +263,7 @@ const fetchQuestions = async () => {
   isLoading.value = true;
   try {
     const params = new URLSearchParams();
+    if (filterKeyword.value) params.append('keyword', filterKeyword.value); 
     if (filterLevel.value) params.append('level', filterLevel.value);
     if (filterCategoryId.value) params.append('categoryId', String(filterCategoryId.value));
     const res: any = await QuestionBankService.getQuestions(params.toString() || '');
@@ -248,113 +278,103 @@ onMounted(() => {
   fetchQuestions();
 });
 
-// --- Logic Form ---
-const openDrawer = () => {
-  editingId.value = null;
-  form.content = '';
-  form.categoryId = null;
-  form.level = 'EASY';
-  form.questionType = 'SINGLE_CHOICE';
-  form.options = [
-    { content: '', isCorrect: true },
-    { content: '', isCorrect: false }
-  ];
-  correctIndex.value = 0;
-  showDrawer.value = true;
-};
-
-const openEditDrawer = (row: any) => {
-  editingId.value = row.id;
-  form.content = row.content;
-  form.level = row.level || 'EASY';
-  form.categoryId = row.categoryId || row.category_id || null;
-  form.questionType = row.questionType || row.question_type || 'SINGLE_CHOICE';
-
-  if (row.options && row.options.length > 0) {
-    form.options = row.options.map((opt: any) => ({
-      content: opt.content,
-      isCorrect: opt.isCorrect !== undefined ? opt.isCorrect : opt.is_correct
-    }));
-    
-    // Nếu là Single Choice, tìm index để set cho Radio button
-    if (form.questionType === 'SINGLE_CHOICE') {
-      const idx = form.options.findIndex((o: any) => o.isCorrect);
-      correctIndex.value = idx !== -1 ? idx : 0;
-      markCorrectOption(correctIndex.value);
-    }
-  }
-  showDrawer.value = true;
-};
-
-// 🌟 Logic an toàn: Chuyển từ "Nhiều đáp án" về "1 đáp án" sẽ tự động reset về 1 cái tick
-const handleTypeChange = (val: string) => {
-  if (val === 'SINGLE_CHOICE') {
-    const firstCorrect = form.options.findIndex(o => o.isCorrect);
-    correctIndex.value = firstCorrect !== -1 ? firstCorrect : 0;
-    markCorrectOption(correctIndex.value);
-  }
-};
-
-const addOption = () => { form.options.push({ content: '', isCorrect: false }); };
-const removeOption = (index: number) => {
-  if (form.options.length <= 2) { ElMessage.warning('Phải có ít nhất 2 đáp án!'); return; }
-  form.options.splice(index, 1);
-  if (form.questionType === 'SINGLE_CHOICE' && correctIndex.value === index) {
-      correctIndex.value = 0;
-      markCorrectOption(0);
-  } else if (form.questionType === 'SINGLE_CHOICE' && correctIndex.value > index) {
-      correctIndex.value -= 1;
-  }
-};
-
-const markCorrectOption = (selectedIndex: number) => {
-  if (form.questionType === 'SINGLE_CHOICE') {
-    form.options.forEach((opt, idx) => { opt.isCorrect = (idx === selectedIndex); });
-  }
-};
-
-const handleSave = async () => {
-  if (!form.content.trim() || form.categoryId === null || form.options.some(o => !o.content.trim())) {
-    ElMessage.warning('Vui lòng nhập đầy đủ Chủ đề, Câu hỏi và các Đáp án!');
-    return;
-  }
-
-  // 🌟 Validate: Đã là Nhiều đáp án thì phải chọn ít nhất 1 cái đúng
-  if (form.questionType === 'MULTIPLE_CHOICE') {
-      const correctCount = form.options.filter(o => o.isCorrect).length;
-      if (correctCount === 0) {
-          ElMessage.warning('Bạn chưa chọn đáp án đúng nào cả! Hãy tích vào các ô vuông bên trái.');
-          return;
-      }
-  }
-
-  isSubmitting.value = true;
-  try {
-    if (editingId.value) {
-      await QuestionBankService.updateQuestion(editingId.value, form as any);
-      ElMessage.success('Cập nhật câu hỏi thành công!');
-    } else {
-      await QuestionBankService.createQuestion(form as any);
-      ElMessage.success('Đã thêm câu hỏi thành công!');
-    }
-    showDrawer.value = false;
-    await fetchQuestions();
-  } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || 'Lỗi khi lưu câu hỏi!');
-  } finally { isSubmitting.value = false; }
-};
+// --- Logic Mở Drawer ---
+const openDrawer = () => { editingId.value = null; editingData.value = null; showDrawer.value = true; };
+const openEditDrawer = (row: any) => { editingId.value = row.id; editingData.value = row; showDrawer.value = true; };
 
 const handleDeleteQuestion = (id: number) => {
-  ElMessageBox.confirm(
-    'Bạn chắc chắn muốn xóa câu hỏi này không? (Không thể hoàn tác)',
-    'Cảnh báo xóa',
-    { confirmButtonText: 'Xóa ngay', cancelButtonText: 'Hủy bỏ', type: 'warning', center: true }
-  ).then(async () => {
-    try {
+  ElMessageBox.confirm('Bạn chắc chắn muốn xóa câu hỏi này không?', 'Cảnh báo xóa', { type: 'warning', center: true })
+    .then(async () => {
       await QuestionBankService.deleteQuestion(id);
       ElMessage.success('Đã xóa câu hỏi!');
       await fetchQuestions();
-    } catch (error: any) {}
+    }).catch(() => {});
+};
+
+// ==========================================
+// 🌟 XỬ LÝ CHỌN HÀNG LOẠT VÀ EXCEL
+// ==========================================
+const handleSelectionChange = (selection: any[]) => {
+  selectedIds.value = selection.map(item => item.id);
+};
+
+const clearSelection = () => {
+  if (questionTableRef.value) { questionTableRef.value.clearSelection(); }
+};
+
+const handleBulkDelete = () => {
+  if (selectedIds.value.length === 0) return;
+  ElMessageBox.confirm(`Bạn đang chuẩn bị XÓA VĨNH VIỄN ${selectedIds.value.length} câu hỏi. Thao tác này KHÔNG THỂ hoàn tác!`, 'Xóa dữ liệu hàng loạt', {
+    confirmButtonText: 'Xóa tất cả', cancelButtonText: 'Hủy bỏ', type: 'error', center: true
+  }).then(async () => {
+    try {
+      isLoading.value = true;
+      await QuestionBankService.deleteQuestionsBulk(selectedIds.value);
+      ElMessage.success(`Đã xóa thành công ${selectedIds.value.length} câu hỏi!`);
+      clearSelection();
+      await fetchQuestions();
+    } catch (error) {
+      ElMessage.error('Có lỗi xảy ra khi xóa dữ liệu!');
+    } finally { isLoading.value = false; }
   }).catch(() => {});
 };
+
+// 🌟 Hàm Xuất Excel
+const handleExportExcel = async () => {
+  try {
+    ElMessage.info('Đang chuẩn bị file Excel, vui lòng đợi...');
+    
+    const response: any = await QuestionBankService.exportExcel();
+    
+    const blob = new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = window.URL.createObjectURL(blob);
+    
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'Ngan_hang_Cau_hoi_GoalIn.xlsx');
+    document.body.appendChild(link);
+    link.click();
+    
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+    
+    ElMessage.success('Đã tải xuống file Excel thành công!');
+  } catch (error) {
+    console.error('Lỗi Export:', error);
+    ElMessage.error('Có lỗi xảy ra khi xuất file Excel! Hãy kiểm tra lại phân quyền.');
+  }
+};
+
+// 🌟 Hàm Nhập Excel
+const handleImportExcel = async (event: any) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  
+  if (!file.name.endsWith('.xlsx') && !file.name.endsWith('.xls')) {
+    ElMessage.warning('Vui lòng chọn file định dạng Excel (.xlsx hoặc .xls)');
+    event.target.value = '';
+    return;
+  }
+
+  isImporting.value = true;
+  try {
+    ElMessage.info('Đang xử lý file Excel, vui lòng đợi...');
+    await QuestionBankService.importExcel(file);
+    ElMessage.success('Nhập dữ liệu từ Excel thành công!');
+    await fetchQuestions();
+  } catch (error: any) {
+    console.error('Lỗi Import:', error);
+    ElMessage.error(error.response?.data?.message || 'File Excel sai định dạng hoặc có lỗi xảy ra!');
+  } finally {
+    isImporting.value = false;
+    event.target.value = ''; 
+  }
+};
 </script>
+
+<style scoped>
+.custom-scrollbar::-webkit-scrollbar { width: 4px; }
+.custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+</style>

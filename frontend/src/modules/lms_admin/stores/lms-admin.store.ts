@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { lmsAdminService, type CourseResponse, type LessonResponse, type CreateCourseRequest, type CreateLessonRequest } from '../services/lms-admin.service';
 import { useAppStore } from '@/stores/app.store';
+import { QuestionBankService, type QuestionBank } from '../services/question-bank.service';
 
 export const useLmsAdminStore = defineStore('lmsAdmin', () => {
   const appStore = useAppStore();
@@ -9,6 +10,10 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
   const courses = ref<CourseResponse[]>([]);
   const currentLessons = ref<LessonResponse[]>([]);
   const currentQuiz = ref<any>(null);
+
+  // 🌟 THÊM STATE ĐỂ LƯU CÂU HỎI TỪ NGÂN HÀNG
+  const bankQuestions = ref<QuestionBank[]>([]); 
+  const isBankLoading = ref(false);
   
   const isLoading = ref(false);
   const isSubmitting = ref(false);
@@ -287,6 +292,29 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
     }
   };
 
+  // ==========================================
+  // 🌟 PHASE 2: THÊM ACTION LẤY CÂU HỎI TỪ NGÂN HÀNG
+  // ==========================================
+ // 🌟 Cập nhật hàm: Thêm tham số questionType
+  const fetchBankQuestions = async (keyword: string = '', level: string = '', categoryId: number | null = null, questionType: string = '') => {
+    isBankLoading.value = true;
+    try {
+      const params = new URLSearchParams();
+      if (keyword) params.append('keyword', keyword);
+      if (level) params.append('level', level);
+      if (categoryId !== null && categoryId !== -1) params.append('categoryId', String(categoryId));
+      if (questionType) params.append('questionType', questionType); // 🌟 Truyền Loại câu hỏi xuống Backend
+      
+      const res: any = await QuestionBankService.getQuestions(params.toString());
+      bankQuestions.value = res.result || [];
+    } catch (error) {
+      console.error('Lỗi khi tải kho câu hỏi', error);
+      appStore.notifyError('Lỗi khi tải kho câu hỏi');
+    } finally {
+      isBankLoading.value = false;
+    }
+  };
+
 
   return {
     courses,
@@ -294,6 +322,8 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
     currentQuiz,
     isLoading,
     isSubmitting,
+    bankQuestions,
+    isBankLoading,
     paths,
     currentPathCourses,
     affiliates,
@@ -318,6 +348,7 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
     assignPathToAffiliate,
     bulkAssignPathToAffiliates,
     swapCourseOrderInPath,
-    removeCourseFromPath
+    removeCourseFromPath,
+    fetchBankQuestions
   };
 });

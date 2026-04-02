@@ -6,10 +6,10 @@
       </el-button>
       <div>
         <h1 class="text-2xl font-black text-slate-800">
-          {{ store.isCoursePassed ? '🎉 Đã hoàn thành khóa học' : 'Đang học: Khóa học ID #' + courseId }}
+          {{ store.isCoursePassed ? '🎉 Đã hoàn thành khóa học' : (store.isCoursePending ? '⏳ Đang chờ chấm điểm' : 'Đang học: Khóa học ID #' + courseId) }}
         </h1>
         <p class="text-slate-500 text-sm">
-          {{ store.isCoursePassed ? 'Bạn đã vượt qua bài kiểm tra năng lực xuất sắc!' : 'Hoàn thành 100% tiến độ để mở khóa bài thi.' }}
+          {{ store.isCoursePassed ? 'Bạn đã vượt qua bài kiểm tra năng lực xuất sắc!' : (store.isCoursePending ? 'Vui lòng chờ chuyên gia trả kết quả.' : 'Hoàn thành 100% tiến độ để mở khóa bài thi.') }}
         </p>
       </div>
     </div>
@@ -27,6 +27,7 @@
       </div>
 
       <div class="flex flex-col gap-6 w-full min-w-0">
+        
         <div v-if="store.isCoursePassed" class="bg-white p-8 rounded-3xl shadow-sm border-2 border-emerald-400 order-first text-center relative overflow-hidden">
            <div class="absolute -top-4 -right-4 text-7xl opacity-20">🏆</div>
            <div class="text-5xl mb-4 relative z-10">🎉</div>
@@ -37,11 +38,22 @@
            </el-button>
         </div>
 
+        <div v-else-if="store.isCoursePending" class="bg-white p-8 rounded-3xl shadow-sm border-2 border-amber-400 order-first text-center relative overflow-hidden">
+           <div class="absolute -top-4 -right-4 text-7xl opacity-20">⏳</div>
+           <div class="text-5xl mb-4 relative z-10">👨‍🏫</div>
+           <h3 class="font-black text-amber-600 text-xl mb-2 relative z-10">ĐANG CHỜ CHẤM ĐIỂM</h3>
+           <p class="text-slate-600 text-sm mb-6 relative z-10 font-medium">Bài kiểm tra của bạn có chứa câu hỏi tự luận. Chuyên gia đang tiến hành chấm điểm, vui lòng chờ nhé!</p>
+           <el-button type="warning" plain class="w-full !h-12 !rounded-xl !font-bold" @click="router.push({ name: 'AffiliateCourses' })">
+             Quay về danh sách khóa học
+           </el-button>
+        </div>
+
         <LessonSidebar
           :lessons="store.lessonProgresses"
           :current-lesson="currentLesson"
           :is-all-completed="isAllCompleted"
           :is-course-passed="store.isCoursePassed"
+          :is-course-pending="store.isCoursePending" 
           @select-lesson="selectLesson"
           @start-quiz="handleStartQuiz"
         />
@@ -53,7 +65,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-// Sửa 'stores' thành 'store' và đổi tên hàm cho đúng với lms_affiliate
 import { useLmsAffiliateStore } from "@/modules/lms_affiliate/stores/lms_affiliate.store";
 import { ElMessage, ElMessageBox } from "element-plus";
 import LessonPlayer from "../components/LessonPlayer.vue";
@@ -74,8 +85,6 @@ const selectLesson = (lesson: any) => { currentLesson.value = lesson; };
 
 const handleAutoCompleteSilently = async (lesson: any) => {
   const lessonId = lesson.id || lesson.lesson_id;
-  
-  // 🌟 Chờ Backend lưu thành công rồi mới update UI
   const success = await store.completeLesson(lessonId);
   
   if (success) {
@@ -100,6 +109,12 @@ const handleManualNext = async (lesson: any) => {
 };
 
 const handleStartQuiz = () => {
+  // 🔥 CHẶN ĐỨNG HÀNH VI LÀM LẠI BÀI NẾU ĐANG CHỜ CHẤM
+  if (store.isCoursePending) {
+    ElMessageBox.alert("Bài kiểm tra của bạn đang được chuyên gia chấm điểm. Vui lòng chờ kết quả nhé!", "Đang chờ duyệt", { type: "info" });
+    return;
+  }
+
   if (!isAllCompleted.value) {
     ElMessageBox.alert("Bạn cần học xong 100% video trước.", "Chưa đủ điều kiện", { type: "warning" });
     return;

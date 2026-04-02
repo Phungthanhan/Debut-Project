@@ -12,17 +12,21 @@ public class SaveQuizRequest {
     @JsonProperty("time_limit_minutes")
     private Integer timeLimitMinutes;
 
-    // 🌟 THÊM DÒNG NÀY:
     @JsonProperty("total_questions")
     private Integer totalQuestions;
 
-    // 🌟 THÊM DÒNG NÀY:
     @JsonProperty("target_category_ids")
     private List<Long> targetCategoryIds;
 
-    // 🌟 THÊM DÒNG NÀY:
     @JsonProperty("target_levels")
     private List<String> targetLevels;
+
+    // 🌟 CHÚ Ý: Giữ nguyên kiểu List<String>, chúng ta sẽ xử lý ép chuỗi (String.join) ở Service
+    @JsonProperty("target_question_types")
+    private List<String> targetQuestionTypes;
+
+    @JsonProperty("target_essay_count")
+    private Integer targetEssayCount;
 
     private List<QuestionDto> questions;
 
@@ -33,7 +37,16 @@ public class SaveQuizRequest {
         @JsonProperty("question_type")
         private String questionType;
 
+        // 🌟 THÊM 2 TRƯỜNG NÀY VÀO
+        @JsonProperty("grading_mode")
+        private String gradingMode;
+
+        private String explanation;
+
         private List<OptionDto> options;
+
+        @JsonProperty("is_from_bank")
+        private Boolean isFromBank;
     }
 
     @Data

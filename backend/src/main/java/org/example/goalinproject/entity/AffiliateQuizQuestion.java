@@ -16,7 +16,6 @@ public class AffiliateQuizQuestion {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 🌟 ĐÃ BỎ `nullable = false` ĐỂ CÂU HỎI CÓ THỂ NẰM TRONG KHO CHUNG
     @Column(name = "quiz_id")
     private Long quizId;
 
@@ -26,13 +25,22 @@ public class AffiliateQuizQuestion {
     @Column(name = "question_type", nullable = false, length = 50)
     private String questionType;
 
-    // 🌟 MỚI THÊM: Lưu độ khó của câu hỏi (EASY, MEDIUM, HARD)
     @Column(name = "level", length = 50)
     private String level;
+
+    @Column(name = "explanation", columnDefinition = "text")
+    private String explanation;
+
+    // 🌟 ĐÃ THÊM: Chế độ chấm (AUTO_PASS hoặc MANUAL)
+    @Column(name = "grading_mode", length = 50)
+    private String gradingMode;
 
     @Column(name = "created_at", updatable = false, insertable = false)
     private LocalDateTime createdAt;
 
     @Column(name = "category_id")
     private Long categoryId;
+
+    @Column(name = "is_from_bank")
+    private Boolean isFromBank;
 }

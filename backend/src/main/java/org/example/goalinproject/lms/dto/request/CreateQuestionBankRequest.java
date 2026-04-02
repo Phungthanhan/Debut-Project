@@ -15,10 +15,11 @@ public class CreateQuestionBankRequest {
 
     private String level; // Ví dụ: "EASY", "MEDIUM", "HARD"
 
-    @NotEmpty(message = "Phải có ít nhất 2 đáp án")
+    
     private List<OptionDto> options;
 
     private Long categoryId;
+    private String gradingMode;
 
     @Data
     public static class OptionDto {

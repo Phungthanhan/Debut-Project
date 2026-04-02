@@ -34,4 +34,14 @@ export const lmsAdminRoutes: RouteRecordRaw[] = [
       requiresStaff: true
     }
   },
+  {
+    path: 'lms-grading', 
+    name: 'AdminLmsGrading',
+    component: () => import('./pages/GradingManagerPage.vue'),
+    meta: { 
+      title: 'Quản lý Chấm thi', 
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  },
 ];

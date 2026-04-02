@@ -13,8 +13,9 @@ export interface QuestionBank {
     questionType: string;
     level: string;
     options: QuizOption[];
-    categoryId: number; // 🌟 THÊM DÒNG NÀY VÀO ĐÂY
-
+    categoryId: number | null; // 🌟 ĐÃ SỬA: Cho phép null khi không chọn danh mục
+    explanation?: string;
+    gradingMode?: string; // 🌟 ĐÃ THÊM: Chế độ chấm điểm cho câu Tự luận
 }
 
 export interface CreateQuestionPayload {
@@ -22,20 +23,18 @@ export interface CreateQuestionPayload {
     questionType: string;
     level: string;
     options: { content: string; isCorrect: boolean }[];
-    categoryId: number; // 🌟 THÊM DÒNG NÀY VÀO ĐÂY
-
+    categoryId: number | null; // 🌟 ĐÃ SỬA: Cho phép null
+    explanation?: string; 
+    gradingMode?: string; // 🌟 ĐÃ THÊM: Chế độ chấm điểm
 }
-
 
 // Service API
 export const QuestionBankService = {
-    // 🌟 ĐÃ SỬA: Nhận cả chuỗi query chứa nhiều điều kiện lọc
     getQuestions(queryString: string = '') {
         const url = queryString ? `/admin/lms/questions?${queryString}` : '/admin/lms/questions';
         return request.get(url);
     },
 
-    // Thêm câu hỏi mới vào kho
     createQuestion(payload: CreateQuestionPayload) {
         return request.post('/admin/lms/questions', payload);
     },
@@ -46,6 +45,26 @@ export const QuestionBankService = {
 
     deleteQuestion(id: number) {
         return request.delete(`/admin/lms/questions/${id}`);
+    },
+
+    // ==========================================
+    // 🌟 P3: API MỚI CHO TÍNH NĂNG ENTERPRISE
+    // ==========================================
+    deleteQuestionsBulk(ids: number[]) {
+        return request.delete('/admin/lms/questions/bulk', { data: ids });
+    },
+
+    importExcel(file: File) {
+        const formData = new FormData();
+        formData.append('file', file);
+        return request.post('/admin/lms/questions/import', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        });
+    },
+
+    exportExcel() {
+        return request.get('/admin/lms/questions/export', {
+            responseType: 'blob' 
+        });
     }
 };
-

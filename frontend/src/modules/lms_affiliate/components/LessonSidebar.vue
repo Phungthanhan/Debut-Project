@@ -58,12 +58,13 @@
     <div v-if="!isCoursePassed" class="p-5 border-t border-slate-100 bg-slate-50">
       <el-button
         type="primary"
-        :disabled="!isAllCompleted"
+        :disabled="!isAllCompleted || isCoursePending" 
         class="w-full !rounded-2xl !h-14 !font-black !text-base !border-none transition-all duration-300"
-        :class="isAllCompleted ? '!bg-indigo-600 hover-lift shadow-lg shadow-indigo-500/30 text-white' : '!bg-slate-200 !text-slate-400 cursor-not-allowed shadow-none'"
+        :class="(isAllCompleted && !isCoursePending) ? '!bg-indigo-600 hover-lift shadow-lg shadow-indigo-500/30 text-white' : '!bg-slate-200 !text-slate-400 cursor-not-allowed shadow-none'"
         @click="$emit('start-quiz')"
       >
-        <span v-if="!isAllCompleted" class="flex items-center gap-2 text-sm"><span class="text-lg">🔒</span> Chưa đủ điều kiện</span>
+        <span v-if="isCoursePending" class="flex items-center gap-2 text-sm"><span class="text-lg animate-spin">⏳</span> Đang chấm điểm...</span>
+        <span v-else-if="!isAllCompleted" class="flex items-center gap-2 text-sm"><span class="text-lg">🔒</span> Chưa đủ điều kiện</span>
         <span v-else>🎯 LÀM BÀI KIỂM TRA</span>
       </el-button>
     </div>
@@ -73,13 +74,15 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-// 🌟 ĐÃ SỬA: Nhận thêm 2 prop kiểm tra trạng thái
+// 🌟 ĐÃ THÊM: isCoursePending vào props
 const props = defineProps<{ 
   lessons: any[]; 
   currentLesson: any;
   isAllCompleted: boolean;
   isCoursePassed: boolean;
+  isCoursePending: boolean; 
 }>();
+
 const emit = defineEmits(["select-lesson", "start-quiz"]);
 
 const getLId = (l: any) => l?.id || l?.lesson_id || l?.lessonId;
@@ -109,4 +112,6 @@ const courseProgress = computed(() => {
 <style scoped>
 .custom-scrollbar::-webkit-scrollbar { width: 6px; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
+.hover-lift { transition: transform 0.2s ease; }
+.hover-lift:hover { transform: translateY(-2px); }
 </style>

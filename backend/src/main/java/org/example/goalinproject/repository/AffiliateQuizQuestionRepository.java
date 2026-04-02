@@ -30,12 +30,17 @@ public interface AffiliateQuizQuestionRepository extends JpaRepository<Affiliate
 
     // Dùng cho bộ lọc tìm kiếm ở giao diện Ngân hàng câu hỏi
     // 🌟 ĐÃ SỬA: Không dùng IS NULL nữa để chiều lòng PostgreSQL
+    // Dùng cho bộ lọc tìm kiếm ở giao diện Ngân hàng câu hỏi
     @Query("SELECT q FROM AffiliateQuizQuestion q WHERE q.quizId IS NULL " +
             "AND (:level = '' OR q.level = :level) " +
-            "AND (:categoryId = 0 OR q.categoryId = :categoryId)")
+            "AND (:questionType = '' OR q.questionType = :questionType) " + // 🌟 ĐÃ THÊM: Lọc theo Loại câu hỏi
+            "AND (:categoryId = 0 OR (:categoryId = -1 AND q.categoryId IS NULL) OR q.categoryId = :categoryId) " +
+            "AND (:keyword = '' OR LOWER(q.content) LIKE LOWER(CONCAT('%', :keyword, '%')))")
     List<AffiliateQuizQuestion> findBankQuestions(
             @Param("level") String level,
-            @Param("categoryId") Long categoryId
+            @Param("questionType") String questionType, // 🌟 ĐÃ THÊM
+            @Param("categoryId") Long categoryId,
+            @Param("keyword") String keyword
     );
 
 
