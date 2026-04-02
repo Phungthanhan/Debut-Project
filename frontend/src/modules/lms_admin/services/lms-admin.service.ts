@@ -29,7 +29,7 @@ export interface CreateLessonRequest {
   title: string;
   video_url?: string; // Dùng dấu ? vì bài chữ sẽ ko cần gửi cái này
   content_type: string; 
-  content?: string; // 🔥 Đã thêm: Gửi HTML/Text bài giảng chữ xuống Backend
+  content?: string; // Gửi HTML/Text bài giảng chữ xuống Backend
 }
 
 export interface QuizDetailResponse {
@@ -44,52 +44,47 @@ export interface QuizDetailResponse {
 const BASE_URL = '/admin/lms/courses';
 
 export const lmsAdminService = {
+  // --- QUẢN LÝ KHÓA HỌC & BÀI GIẢNG ---
   getAllCourses() {
     return request.get<any, any>(BASE_URL);
   },
-
   createCourse(payload: CreateCourseRequest) {
     return request.post<any, any>(BASE_URL, payload);
+  },
+  updateCourse(courseId: number, payload: any) {
+    return request.put<any, any>(`${BASE_URL}/${courseId}`, payload);
+  },
+  publishCourse(courseId: number) {
+    return request.put<any, any>(`${BASE_URL}/${courseId}/publish`);
   },
 
   getLessonsByCourse(courseId: number) {
     return request.get<any, any>(`${BASE_URL}/${courseId}/lessons`);
   },
-
   createLesson(payload: CreateLessonRequest) {
     return request.post<any, any>(`${BASE_URL}/lessons`, payload);
+  },
+  updateLesson(lessonId: number, payload: Omit<CreateLessonRequest, 'course_id'>) {
+    return request.put<any, any>(`${BASE_URL}/lessons/${lessonId}`, payload);
+  },
+  deleteLesson(lessonId: number) {
+    return request.delete<any, any>(`${BASE_URL}/lessons/${lessonId}`);
   },
 
   getQuizByCourse(courseId: number) {
     return request.get<any, any>(`${BASE_URL}/${courseId}/quiz`);
   },
-
-  // 🔥 ĐÃ FIX: Chuyển từ .get sang .post
   saveQuiz(courseId: number, payload: any) {
     return request.post<any, any>(`${BASE_URL}/${courseId}/quiz`, payload);
   },
-  // Thêm vào trong hằng số lmsAdminService
-  updateLesson(lessonId: number, payload: Omit<CreateLessonRequest, 'course_id'>) {
-    return request.put<any, any>(`${BASE_URL}/lessons/${lessonId}`, payload);
-  },
-  publishCourse(courseId: number) {
-    return request.put<any, any>(`${BASE_URL}/${courseId}/publish`);
-  },
-  // Cập nhật khóa học
-  updateCourse(courseId: number, payload: any) {
-    return request.put<any, any>(`${BASE_URL}/${courseId}`, payload);
-  },
-  // Cập nhật vào danh sách lmsAdminService
-  deleteLesson(lessonId: number) {
-    return request.delete<any, any>(`${BASE_URL}/lessons/${lessonId}`);
-  },
+
   // ==========================================
   // API QUẢN LÝ LỘ TRÌNH (LEARNING PATH)
   // ==========================================
   getAllPaths() {
     return request.get<any, any>(`/admin/lms/paths`);
   },
-  createPath(payload: { title: string; description?: string }) {
+  createPath(payload: { title: string; description?: string; durationDays?: number }) {
     return request.post<any, any>(`/admin/lms/paths`, payload);
   },
   getCoursesByPath(pathId: number) {
@@ -98,26 +93,27 @@ export const lmsAdminService = {
   addCourseToPath(pathId: number, payload: { courseId: number; isMandatory: boolean }) {
     return request.post<any, any>(`/admin/lms/paths/${pathId}/courses`, payload);
   },
-  // 🔥 2 HÀM MỚI: Xóa và Đảo vị trí
   removeCourseFromPath(pathId: number, courseId: number) {
     return request.delete<any, any>(`/admin/lms/paths/${pathId}/courses/${courseId}`);
   },
-
   swapCourseOrderInPath(pathId: number, courseId: number, direction: 'UP' | 'DOWN') {
     return request.put<any, any>(`/admin/lms/paths/${pathId}/courses/${courseId}/swap?direction=${direction}`);
   },
+
   // ==========================================
-  // API GÁN LỘ TRÌNH CHO CỘNG TÁC VIÊN
+  // API GÁN LỘ TRÌNH CHO NHÂN SỰ NỘI BỘ (IN-HOUSE)
   // ==========================================
-  getAffiliatesWithPaths() {
-    return request.get<any, any>(`/admin/lms/paths/affiliates`);
+  getEmployeesWithPaths() {
+    return request.get<any, any>(`/admin/lms/paths/employees`);
   },
-  
-  assignPathToAffiliate(payload: { userId: number; pathId: number | null }) {
+  assignPathToEmployee(payload: { userId: number; pathId: number | null }) {
     return request.put<any, any>(`/admin/lms/paths/assign`, payload);
   },
-
-  bulkAssignPathToAffiliates(payload: { userIds: number[]; pathId: number | null }) {
+  bulkAssignPathToEmployees(payload: { userIds: number[]; pathId: number | null }) {
     return request.put<any, any>(`/admin/lms/paths/assign/bulk`, payload);
+  },
+  // 🔥 THÊM MỚI: Gọi API Gia hạn DL
+  extendDeadline(userId: number, payload: { newDeadline: string }) {
+    return request.put<any, any>(`/admin/lms/paths/employees/${userId}/extend-deadline`, payload);
   }
 };

@@ -19,7 +19,10 @@ public class AffiliateCourseProgress {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    @Column(name = "lesson_id", nullable = false)
+    @Column(name = "course_id")
+    private Long courseId; // Thêm trường này
+
+    @Column(name = "lesson_id") // Bỏ nullable = false
     private Long lessonId;
 
     @Column(name = "status", length = 50)
