@@ -50,6 +50,7 @@ import { adminDashboardRoutes } from "@/modules/admin_dashboard/router";
 import NotFoundView from "@/modules/NotFoundView.vue";
 import { mktAdminRoutes, mktAffiliateRoutes } from "@/modules/mkt_materials/router";
 import { analyticsRoutes } from "@/modules/analytics/router";
+import { adminCertificationRoutes, publicCertificationRoutes, studentCertificationRoutes } from "@/modules/certification/router";
 
 // =================================================================
 // 3. ĐỊNH NGHĨA CÁC KHU VỰC ROUTE RIÊNG BIỆT
@@ -110,6 +111,7 @@ const routes: RouteRecordRaw[] = [
   ...discTestRoutes,  
   ...publicRoutes,
   ...systemRoutes,
+  ...publicCertificationRoutes,
 
   {
     path: "/invite/accept",
@@ -167,7 +169,8 @@ const routes: RouteRecordRaw[] = [
       ...adminDashboardRoutes, 
       ...lmsAdminRoutes,
       ...mktAdminRoutes,
-      ...analyticsRoutes
+      ...analyticsRoutes,
+      ...adminCertificationRoutes
     ],
   },
 
@@ -213,7 +216,8 @@ const routes: RouteRecordRaw[] = [
     children: [
       ...enrollmentRoutes,
       ...coachingStudentRoutes,
-      ...studentFinanceRoutes
+      ...studentFinanceRoutes,
+      ...studentCertificationRoutes
     ],
   },
   {
