@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.lms.dto.request.*;
 import org.example.goalinproject.lms.dto.response.*;
+import org.example.goalinproject.lms.service.AffiliateGamificationService;
 import org.example.goalinproject.lms.service.AffiliateLmsService;
 import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     private final AffiliateLearningPathRepository pathRepository;
     private final AffiliatePathCourseRepository pathCourseRepository;
     private final UserRepository userRepository;
+    private final AffiliateGamificationService gamificationService;
 
     // =========================================================
     // API 3.1: Lấy danh sách Khóa học (Admin)
@@ -311,6 +313,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
         // 🌟 ĐÃ FIX: Quét nghiệm thu lộ trình đề phòng đây là bài học cuối cùng (Hỗ trợ khóa học ko có Quiz)
         evaluatePathCompletion(userId);
+        gamificationService.addExp(userId, 10, "Hoàn thành bài giảng");
     }
 
     // =========================================================
@@ -379,7 +382,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     }
 
     // =========================================================
-    // API 3.10: Nộp bài và chấm điểm tự động
+    // API 3.10: Nộp bài và chấm điểm tự động (ĐÃ VÁ LỖ HỔNG)
     // =========================================================
     @Override
     @Transactional
@@ -388,13 +391,51 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         AffiliateQuiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new RuntimeException("Bài kiểm tra không tồn tại"));
 
-        List<SubmitQuizRequest.AnswerDto> userAnswers = request.getAnswers();
-        int totalActualQuestions = userAnswers.size();
+        // 🔥 FIX BẢO MẬT 1: Chặn Hack nhân bản Payload bằng cách lọc QuestionId trùng lặp
+        Map<Long, SubmitQuizRequest.AnswerDto> uniqueAnswers = new HashMap<>();
+        if (request.getAnswers() != null) {
+            for (var ans : request.getAnswers()) {
+                uniqueAnswers.put(ans.getQuestionId(), ans); // Nếu cố tình gửi trùng, câu sau sẽ đè câu trước
+            }
+        }
+        List<SubmitQuizRequest.AnswerDto> userAnswers = new ArrayList<>(uniqueAnswers.values());
 
-        if (totalActualQuestions == 0) {
-            throw new RuntimeException("Dữ liệu bài thi không hợp lệ (0 câu hỏi)");
+        // 🔥 FIX BẢO MẬT 2 & 3: Mô phỏng lại logic của startQuiz để biết chính xác hệ thống đã nhả bao nhiêu câu
+        List<AffiliateQuizQuestion> fixedQuestions = questionRepository.findByQuizId(quizId);
+        int totalRequired = quiz.getTotalQuestions() != null ? quiz.getTotalQuestions() : 10;
+
+        int totalActualQuestions = fixedQuestions.size();
+        int missingCount = totalRequired - fixedQuestions.size();
+
+        if (missingCount > 0) {
+            List<AffiliateQuizQuestion> bankQuestions = questionRepository.findByQuizIdIsNull();
+
+            // Lọc theo Category
+            if (quiz.getTargetCategoryIds() != null && !quiz.getTargetCategoryIds().trim().isEmpty()) {
+                List<Long> targetCats = java.util.Arrays.stream(quiz.getTargetCategoryIds().split(","))
+                        .map(Long::valueOf).toList();
+                bankQuestions = bankQuestions.stream()
+                        .filter(q -> q.getCategoryId() != null && targetCats.contains(q.getCategoryId()))
+                        .toList();
+            }
+
+            // Lọc theo Level
+            if (quiz.getTargetLevels() != null && !quiz.getTargetLevels().trim().isEmpty()) {
+                List<String> targetLvls = Arrays.asList(quiz.getTargetLevels().split(","));
+                bankQuestions = bankQuestions.stream()
+                        .filter(q -> q.getLevel() != null && targetLvls.contains(q.getLevel()))
+                        .toList();
+            }
+
+            // Cộng thêm số lượng câu bốc được thực tế (không vượt quá số lượng còn lại trong ngân hàng)
+            totalActualQuestions += Math.min(missingCount, bankQuestions.size());
         }
 
+        if (totalActualQuestions <= 0) {
+            throw new RuntimeException("Hệ thống không đủ câu hỏi để tạo bài thi.");
+        }
+
+        // --- Bắt đầu chấm điểm ---
         List<Long> questionIds = userAnswers.stream()
                 .map(SubmitQuizRequest.AnswerDto::getQuestionId)
                 .toList();
@@ -420,12 +461,20 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
             }
         }
 
+        // 🔥 CÔNG THỨC TÍNH ĐIỂM (Đã hoàn hảo)
         double rawScore = ((double) correctCount / totalActualQuestions) * 100;
+
+        // Chốt chặn vật lý bảo hiểm kép
+        if (rawScore > 100.0) {
+            rawScore = 100.0;
+        }
+
         java.math.BigDecimal finalScore = java.math.BigDecimal.valueOf(rawScore)
                 .setScale(2, java.math.RoundingMode.HALF_UP);
 
         boolean isPassed = finalScore.doubleValue() >= quiz.getPassScore();
 
+        // --- Lưu lịch sử Attempt ---
         AffiliateQuizAttempt attempt = AffiliateQuizAttempt.builder()
                 .userId(userId)
                 .quizId(quizId)
@@ -434,9 +483,10 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                 .build();
         attemptRepository.save(attempt);
 
+        // --- Xử lý Pass & Gamification ---
         if (isPassed) {
-            // 🌟 ĐÃ FIX: Dùng findFirstBy để tránh lỗi Duplicate Data sập Server
             AffiliateCourseProgress progress = progressRepository.findFirstByUserIdAndCourseIdAndLessonIdIsNull(userId, quiz.getCourseId());
+            boolean isFirstTimePass = false;
 
             if (progress == null) {
                 progress = AffiliateCourseProgress.builder()
@@ -446,13 +496,25 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                         .status("COMPLETED")
                         .completedAt(LocalDateTime.now())
                         .build();
+                isFirstTimePass = true; // Lần đầu tiên thi đậu
             } else {
+                if (!"COMPLETED".equals(progress.getStatus())) {
+                    isFirstTimePass = true; // Đã từng rớt, nay thi đậu
+                }
                 progress.setStatus("COMPLETED");
                 progress.setCompletedAt(LocalDateTime.now());
             }
 
             progressRepository.save(progress);
             evaluatePathCompletion(userId);
+
+            if (isFirstTimePass) {
+                gamificationService.addExp(userId, 50, "Vượt qua bài kiểm tra");
+
+                if (finalScore.doubleValue() == 100.0) {
+                    gamificationService.awardBadge(userId, 2);
+                }
+            }
         }
 
         return SubmitQuizResponse.builder()
@@ -565,6 +627,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         // 🌟 ĐÃ FIX: Gọi nghiệm thu lộ trình nếu bài video này vừa xem xong
         if (justCompleted) {
             evaluatePathCompletion(userId);
+            gamificationService.addExp(userId, 10, "Hoàn thành bài giảng (Video)");
         }
     }
 
@@ -670,16 +733,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     @Override
     public AffiliateDashboardResponse getPersonalDashboard(Long userId) {
 
-        Map<String, Long> learningStats = progressRepository.getLearningProgressStats(userId);
-        long totalLessons = learningStats.getOrDefault("total_lessons", 0L);
-        long completedLessons = learningStats.getOrDefault("completed_lessons", 0L);
-
-        String overallProgress = "0%";
-        if (totalLessons > 0) {
-            int percentage = (int) ((completedLessons * 100.0) / totalLessons);
-            overallProgress = percentage + "%";
-        }
-
+        // 1. Lấy các thông số cơ bản (Giữ nguyên)
         java.math.BigDecimal highestScore = java.math.BigDecimal.ZERO;
         Optional<AffiliateQuizAttempt> bestAttempt = attemptRepository.findTopByUserIdOrderByScoreDesc(userId);
         if (bestAttempt.isPresent()) {
@@ -695,7 +749,6 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         }
 
         Optional<AffiliateProfile> profileOpt = profileRepository.findById(userId);
-
         if (profileOpt.isPresent() && profileOpt.get().getRankId() != null) {
             Optional<AffiliateRank> rankOpt = rankRepository.findById(profileOpt.get().getRankId());
             if (rankOpt.isPresent()) {
@@ -705,17 +758,32 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
         int passedQuizzes = (int) attemptRepository.countByUserIdAndIsPassedTrue(userId);
 
-        List<AffiliateCourse> mandatoryCourses = courseRepository.findAllByOrderByOrderIndexAsc().stream()
-                .filter(c -> c.getIsMandatory() != null && c.getIsMandatory())
-                .toList();
-
-        int totalMandatory = mandatoryCourses.size();
+        // 2. Lọc đếm khóa học bắt buộc theo ĐÚNG LỘ TRÌNH (Learning Path)
+        int totalMandatory = 0;
         int completedMandatory = 0;
 
-        for (AffiliateCourse course : mandatoryCourses) {
-            if (isCourseFullyCompleted(course.getId(), userId)) {
-                completedMandatory++;
+        if (profileOpt.isPresent() && profileOpt.get().getLearningPathId() != null) {
+            List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(profileOpt.get().getLearningPathId());
+            for (AffiliatePathCourse pc : pathCourses) {
+                if (Boolean.TRUE.equals(pc.getIsMandatory())) {
+                    totalMandatory++; // Tổng số khóa bắt buộc
+                    if (isCourseFullyCompleted(pc.getCourseId(), userId)) {
+                        completedMandatory++; // Đã hoàn thành
+                    }
+                }
             }
+        }
+
+        // 🔥 3. FIX 104%: Tính % Tiến độ chuẩn xác dựa trên số khóa bắt buộc đã hoàn thành
+        String overallProgress = "0%";
+        if (totalMandatory > 0) {
+            // Ví dụ: 4/4 * 100 = 100
+            int percentage = (completedMandatory * 100) / totalMandatory;
+
+            // Ép chặt không bao giờ vượt 100% (Cho dù hệ thống có lỗi lặp log)
+            percentage = Math.min(100, Math.max(0, percentage));
+
+            overallProgress = percentage + "%";
         }
 
         return AffiliateDashboardResponse.builder()

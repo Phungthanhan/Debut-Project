@@ -89,4 +89,9 @@ public class AffiliateProfile {
 
     @Column(name = "path_deadline_at")
     private LocalDateTime pathDeadlineAt;
+
+    // 🔥 THÊM MỚI: GAMIFICATION - Tổng điểm kinh nghiệm tích lũy
+    @Column(name = "total_exp")
+    @Builder.Default
+    private Integer totalExp = 0;
 }

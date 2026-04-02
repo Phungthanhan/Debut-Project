@@ -34,4 +34,15 @@ export const lmsAdminRoutes: RouteRecordRaw[] = [
       requiresStaff: true
     }
   },
+  // 🔥 ROUTE MỚI DÀNH CHO MODULE GAMIFICATION (HUY HIỆU)
+  {
+    path: 'gamification-badges', 
+    name: 'AdminBadgeManagement',
+    component: () => import('./pages/AdminBadgeManagement.vue'),
+    meta: { 
+      title: 'Quản lý Huy hiệu', 
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  }
 ];

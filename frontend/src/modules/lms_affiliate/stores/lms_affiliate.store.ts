@@ -18,6 +18,18 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
   // Cờ kiểm tra trạng thái khóa học
   const isCoursePassed = ref(false);
 
+  // ==========================================
+  // 🏆 MODULE GAMIFICATION (LEADERBOARD)
+  // ==========================================
+  const isLoadingLeaderboard = ref(false);
+  const leaderboardData = ref<any[]>([]);
+
+  // ==========================================
+  // 🏅 MODULE HUY HIỆU (BADGES)
+  // ==========================================
+  const isLoadingBadges = ref(false);
+  const myBadges = ref<any[]>([]);
+
   // Lấy danh sách bài học và tiến độ
   const fetchLessonProgress = async (courseId: number) => {
     lessonProgresses.value = [];
@@ -132,6 +144,42 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
     }
   };
 
+
+  const fetchLeaderboard = async (period: string = 'MONTH') => {
+    isLoadingLeaderboard.value = true;
+    try {
+      const res: any = await lmsAffiliateService.getLeaderboard(period);
+      const data = res.result || res.data;
+      if (data) {
+        leaderboardData.value = data;
+      }
+    } catch (error) {
+      ElMessage.error('Không thể tải dữ liệu Bảng xếp hạng!');
+    } finally {
+      isLoadingLeaderboard.value = false;
+    }
+  };
+
+
+  // ==========================================
+  // 🏅 MODULE HUY HIỆU (BADGES)
+  // ==========================================
+
+  const fetchMyBadges = async () => {
+    isLoadingBadges.value = true;
+    try {
+      const res: any = await lmsAffiliateService.getMyBadges();
+      const data = res.result || res.data;
+      if (data) {
+        myBadges.value = data;
+      }
+    } catch (error) {
+      console.error('Lỗi khi tải danh sách huy hiệu:', error);
+    } finally {
+      isLoadingBadges.value = false;
+    }
+  };
+
   // 🌟 ĐÂY LÀ PHẦN QUAN TRỌNG NHẤT ĐỂ SỬA LỖI TYPESCRIPT
   // Phải return tất cả mọi thứ ra ngoài thì Component mới dùng được!
   return {
@@ -144,13 +192,19 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
     isLoadingPath,      
     myLearningPath,     
     dashboardData,      // 🌟 THÊM DÒNG NÀY VÀO
+    isLoadingLeaderboard,
+    leaderboardData,
+    isLoadingBadges,
+    myBadges,
 
     fetchLessonProgress,
     completeLesson,
-    startQuiz,
+    startQuiz,  
     submitQuiz,
     fetchCourses,
     fetchMyLearningPath,
-    fetchDashboard      // 🌟 VÀ THÊM DÒNG NÀY NỮA
+    fetchDashboard,     // 🌟 VÀ THÊM DÒNG NÀY NỮA
+    fetchLeaderboard,   // 🌟 THÊM DÒNG NÀY VÀO
+    fetchMyBadges       // 🌟 THÊM DÒNG NÀY VÀO
   };
 });
