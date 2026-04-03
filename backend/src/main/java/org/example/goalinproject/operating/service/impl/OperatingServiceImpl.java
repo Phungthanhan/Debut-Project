@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.enrollment.enums.CheckInMethod;
+import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.operating.dto.ConflictWarning;
@@ -307,10 +308,16 @@ public class OperatingServiceImpl implements OperatingService {
             ClassSchedule schedule = classScheduleRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy lịch học với ID: " + id));
 
+            ClassEntity classEntity = classRepository.findById(schedule.getClassId()).get();
+
             // CHỐT CHẶN: Chỉ người được assign mới được Accept/Reject
             checkPermission(schedule.getOperatorId(), currentUserId, "HANDSHAKE_CLASS");
 
             schedule.setOperatorStatus(normalizedStatus);
+            EOperatorStatus operatorStatus = EOperatorStatus.valueOf(normalizedStatus);
+            classEntity.setOperatorStatus(operatorStatus);
+
+            classRepository.save(classEntity);
             classScheduleRepository.save(schedule);
 
         } else if ("COACHING".equalsIgnoreCase(type)) {
