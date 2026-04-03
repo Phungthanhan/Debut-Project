@@ -6,6 +6,7 @@ import org.example.goalinproject.lms.dto.response.*;
 import java.util.List;
 
 public interface AffiliateLmsService {
+    void hideCourse(Long courseId);
     List<CourseResponse> getAllCourses();
     CreateCourseResponse createCourse(CreateCourseRequest request);
 
@@ -45,4 +46,11 @@ public interface AffiliateLmsService {
 
     void swapCourseOrderInPath(Long pathId, Long courseId, String direction);
     void removeCourseFromPath(Long pathId, Long courseId);
+
+    // Thêm hàm này vào AffiliateLmsService.java
+    void handleNewAffiliateRegistration(Long userId);
+
+    void evaluatePathCompletion(Long userId);
+
+    void extendAffiliateDeadline(Long userId, ExtendDeadlineRequest request);
 }

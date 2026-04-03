@@ -24,5 +24,18 @@ export const lmsAffiliateRoutes: RouteRecordRaw[] = [
     name: 'AffiliateQuizAttempt',
     component: () => import('./pages/AffiliateQuizPage.vue'), 
     meta: { title: 'Làm bài kiểm tra', requiresAuth: true }
+  },
+  {
+    path: 'affiliate/affiliatedashboard',
+    name: 'AffiliateDashboard',
+    component: () => import('./pages/AffiliateDashboardPage.vue'), 
+    meta: { title: 'Bảng điều khiển', requiresAuth: true }
+  },
+  // 🔥 THÊM ROUTE BẢNG XẾP HẠNG VÀO ĐÂY:
+  {
+    path: 'affiliate/leaderboard',
+    name: 'AffiliateLeaderboard',
+    component: () => import('./pages/AffiliateLeaderboardPage.vue'), 
+    meta: { title: 'Bảng Vàng Vinh Danh', requiresAuth: true }
   }
 ];

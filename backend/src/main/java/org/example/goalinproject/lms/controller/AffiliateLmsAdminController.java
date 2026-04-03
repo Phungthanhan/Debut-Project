@@ -216,4 +216,18 @@ public class AffiliateLmsAdminController {
     }
 
 
+
+    // =========================================================
+    // API 3.X: Ẩn khóa học (Chuyển bất kỳ trạng thái nào -> HIDDEN)
+    // =========================================================
+    @PutMapping("/{id}/hide")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> hideCourse(@PathVariable("id") Long courseId) {
+        lmsService.hideCourse(courseId);
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã ẩn khóa học thành công")
+                .build();
+    }
 }

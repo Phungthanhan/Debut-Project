@@ -10,7 +10,6 @@ export const useLecturerStore = defineStore("lecturer", {
   }),
 
   getters: {
-    // Logic màu Badge chuyển từ computed của Vue sang getter của Store
     badgeVariant: (state) => {
       if (!state.profile?.status) return "default";
       const map: Record<string, string> = {
@@ -21,7 +20,6 @@ export const useLecturerStore = defineStore("lecturer", {
       return map[state.profile.status.toUpperCase()] || "default";
     },
 
-    // Logic text hiển thị trạng thái
     statusText: (state) => {
       if (!state.profile?.status) return "Chưa xác định";
       const map: Record<string, string> = {
@@ -40,11 +38,9 @@ export const useLecturerStore = defineStore("lecturer", {
       try {
         const res = await lecturerService.getProfile();
 
-        // Xử lý chuẩn hóa dữ liệu
         let rawData = res.data || res;
         if (rawData.data) rawData = rawData.data;
 
-        // Đảm bảo certificates luôn là mảng
         if (!Array.isArray(rawData.certificates)) {
           rawData.certificates = [];
         }
@@ -60,17 +56,50 @@ export const useLecturerStore = defineStore("lecturer", {
 
     async updateProfile(payload: any) {
       await lecturerService.updateProfile(payload);
-      // Sau khi update xong thì fetch lại data mới nhất
       await this.fetchProfile();
     },
 
     async uploadFile(file: File) {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("folder", "lecturer_profiles"); 
 
-      const res: any = await lecturerService.uploadFile(formData);
-      // Xử lý logic lấy URL an toàn
-      return res?.url || res?.data?.url;
-    },
+      try {
+        const res: any = await lecturerService.uploadFile(formData);
+        
+        console.log("Dữ liệu BE trả về sau khi up ảnh:", res);
+
+        let cloudUrl = "";
+
+        if (typeof res === 'string') {
+          cloudUrl = res;
+        } else if (res?.result) {
+          cloudUrl = res.result;
+        } else if (res?.data?.result) {
+          cloudUrl = res.data.result;
+        } else if (res?.url) {
+          cloudUrl = res.url;
+        } else if (res?.data?.url) {
+          cloudUrl = res.data.url;
+        } else if (typeof res?.data === 'string') {
+          cloudUrl = res.data;
+        } 
+        else if (res?.message && res.message.startsWith("http")) {
+          cloudUrl = res.message;
+        } else if (res?.data?.message && res.data.message.startsWith("http")) {
+          cloudUrl = res.data.message;
+        }
+
+        if (!cloudUrl || !cloudUrl.startsWith("http")) {
+            console.error("Cấu trúc res không hợp lệ:", res);
+            throw new Error("Không nhận được URL ảnh từ máy chủ");
+        }
+        
+        return cloudUrl;
+      } catch (error) {
+        console.error("Lỗi upload ảnh:", error);
+        throw error;
+      }
+    }
   },
 });

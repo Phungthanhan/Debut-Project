@@ -226,6 +226,10 @@ const handleSubmit = async () => {
   if (!formData.fullName || !formData.cccd) return ElMessage.warning('Vui lòng điền đầy đủ Họ tên và CCCD!');
   const base64Signature = signaturePadRef.value?.getSignatureData();
   if (!base64Signature) return ElMessage.warning('Bạn chưa vẽ chữ ký!');
+  if (!currentDoc.value) {
+    ElMessage.error('Không tìm thấy thông tin hợp đồng hiện tại!');
+    return;
+  }
 
   const success = await store.submitSignature(base64Signature, formData, currentDoc.value.code);
   

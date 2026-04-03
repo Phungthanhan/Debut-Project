@@ -67,8 +67,9 @@ public class AffiliateLearningPathAdminController {
     }
 
 
-    // API: Lấy danh sách CTV để điều phối
-    @GetMapping("/affiliates")
+    // API: Lấy danh sách Nhân sự In-house để điều phối
+    // 🔥 Đã đổi đường dẫn từ "/affiliates" thành "/employees"
+    @GetMapping("/employees")
     @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_VIEW + "')")
     public ApiResponse<java.util.List<org.example.goalinproject.lms.dto.response.AffiliateProfileResponse>> getAffiliates() {
         return ApiResponse.<java.util.List<org.example.goalinproject.lms.dto.response.AffiliateProfileResponse>>builder()
@@ -114,5 +115,43 @@ public class AffiliateLearningPathAdminController {
     public ApiResponse<Void> swapCourseOrder(@PathVariable Long pathId, @PathVariable Long courseId, @RequestParam String direction) {
         lmsService.swapCourseOrderInPath(pathId, courseId, direction);
         return ApiResponse.<Void>builder().code(1000).message("Đổi vị trí thành công").build();
+    }
+
+    // =======================================================
+    // 🛠️ API TEST: GIẢ LẬP LUỒNG ĐĂNG KÝ AFFILIATE MỚI
+    // (Có thể gọi qua trình duyệt hoặc Postman để test Automation)
+    // =======================================================
+    @GetMapping("/test-register-affiliate/{userId}")
+    public ApiResponse<String> simulateAffiliateRegistration(@PathVariable Long userId) {
+        try {
+            // Gọi thẳng vào Service vừa viết ở Bước 2
+            lmsService.handleNewAffiliateRegistration(userId);
+
+            return ApiResponse.<String>builder()
+                    .code(1000)
+                    .message("Giả lập thành công! Hãy vào DB (bảng affiliate_profiles) check xem user " + userId + " đã được gán learning_path_id chưa nhé.")
+                    .build();
+        } catch (Exception e) {
+            return ApiResponse.<String>builder()
+                    .code(9999)
+                    .message("Lỗi: " + e.getMessage())
+                    .build();
+        }
+    }
+
+
+    // API: Gia hạn hoặc sửa Deadline cho Nhân sự
+    @PutMapping("/employees/{userId}/extend-deadline")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> extendDeadline(
+            @PathVariable Long userId,
+            @RequestBody org.example.goalinproject.lms.dto.request.ExtendDeadlineRequest request) {
+
+        lmsService.extendAffiliateDeadline(userId, request);
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã cập nhật Hạn chót thành công!")
+                .build();
     }
 }

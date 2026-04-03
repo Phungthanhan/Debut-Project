@@ -100,15 +100,45 @@ export const useServicePackageStore = defineStore("servicePackage", {
     // 5. Upload Ảnh (Dùng chung cho Form)
     async uploadImage(file: File) {
       const formData = new FormData();
-      formData.append("file", file); // Tên "file" này đã khớp 100% với Backend rồi!
+      formData.append("file", file);
+      // Thêm tên folder để ảnh Gói dịch vụ lưu gọn vào 1 chỗ trên Cloudinary
+      formData.append("folder", "goalin/service_packages");
+
       try {
-        // 🛠️ ĐÃ SỬA: Thêm /upload vào đường dẫn
         const res: any = await request.post("/files/upload", formData, {
           headers: { "Content-Type": "multipart/form-data" },
         });
-        return res?.url || res?.data?.url;
+
+        // Hứng URL an toàn từ mọi cấu trúc Axios
+        let cloudUrl = "";
+        
+        if (typeof res === 'string') {
+          cloudUrl = res;
+        } else if (res?.result) {
+          cloudUrl = res.result;
+        } else if (res?.data?.result) {
+          cloudUrl = res.data.result;
+        } else if (res?.url) {
+          cloudUrl = res.url;
+        } else if (res?.data?.url) {
+          cloudUrl = res.data.url;
+        } else if (typeof res?.data === 'string') {
+          cloudUrl = res.data;
+        } else if (res?.message && res.message.startsWith("http")) {
+          cloudUrl = res.message;
+        } else if (res?.data?.message && res.data.message.startsWith("http")) {
+          cloudUrl = res.data.message;
+        }
+
+        if (!cloudUrl || !cloudUrl.startsWith("http")) {
+            console.error("Lỗi trích xuất URL:", res);
+            throw new Error("Không nhận được đường dẫn ảnh từ máy chủ");
+        }
+
+        return cloudUrl;
       } catch (e) {
         console.error("Upload error", e);
+        ElMessage.error("Lỗi upload ảnh! Vui lòng thử lại.");
         return null;
       }
     },

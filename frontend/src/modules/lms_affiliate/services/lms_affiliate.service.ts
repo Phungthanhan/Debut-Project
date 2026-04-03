@@ -54,5 +54,18 @@ export const lmsAffiliateService = {
   // Nộp bài kiểm tra
   submitQuiz(quizId: number, payload: any) {
     return request.post<any, any>(`${BASE_URL}/quizzes/${quizId}/submit`, payload);
+  },
+
+  // ==========================================
+  // 🏆 MODULE GAMIFICATION (BẢNG XẾP HẠNG)
+  // ==========================================
+
+  // Lấy danh sách đua top theo thời gian (DAY, WEEK, MONTH, YEAR, ALL)
+  getLeaderboard(period: string = 'MONTH') {
+    return request.get<any, any>(`${BASE_URL}/gamification/leaderboard?period=${period}`);
+  },
+  // 🔥 THÊM MỚI: LẤY DANH SÁCH HUY HIỆU
+  getMyBadges() {
+    return request.get<any, any>(`${BASE_URL}/gamification/my-badges`);
   }
 };

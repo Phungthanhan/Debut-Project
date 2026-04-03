@@ -86,18 +86,20 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
     @Override
     @Transactional
     public void createQuestionInBank(CreateQuestionBankRequest request) {
-        // Lưu câu hỏi mới (kèm Chủ đề và Độ khó)
         if (!"ESSAY".equals(request.getQuestionType())) {
             if (request.getOptions() == null || request.getOptions().size() < 2) {
                 throw new RuntimeException("Câu hỏi trắc nghiệm phải có ít nhất 2 đáp án");
             }
         }
+
         AffiliateQuizQuestion question = AffiliateQuizQuestion.builder()
                 .content(request.getContent())
                 .questionType(request.getQuestionType())
                 .level(request.getLevel())
-                .categoryId(request.getCategoryId()) // 🌟 Bổ sung
+                .categoryId(request.getCategoryId())
                 .gradingMode(request.getGradingMode())
+                // 🌟 ĐÃ SỬA: Lưu explanation vào DB
+                .explanation(request.getExplanation())
                 .build();
 
         question = questionRepository.save(question);
@@ -124,15 +126,18 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
                 throw new RuntimeException("Câu hỏi trắc nghiệm phải có ít nhất 2 đáp án");
             }
         }
+
         AffiliateQuizQuestion question = questionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy câu hỏi"));
 
-        // Cập nhật thông tin (kèm Chủ đề và Độ khó)
         question.setContent(request.getContent());
         question.setLevel(request.getLevel());
         question.setQuestionType(request.getQuestionType());
-        question.setCategoryId(request.getCategoryId()); // 🌟 Bổ sung
+        question.setCategoryId(request.getCategoryId());
         question.setGradingMode(request.getGradingMode());
+        // 🌟 ĐÃ SỬA: Cập nhật explanation vào DB
+        question.setExplanation(request.getExplanation());
+
         questionRepository.save(question);
 
         // Xóa đáp án cũ
@@ -303,40 +308,62 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
             for (Row row : sheet) {
                 if (row.getRowNum() == 0) continue; // Bỏ qua Header
 
-                Cell contentCell = row.getCell(5); // Cột Nội dung đã dịch sang số 5
+                // 1. Kiểm tra cột Nội dung (Cột số 5 - Cột F)
+                Cell contentCell = row.getCell(5);
                 if (contentCell == null || contentCell.getStringCellValue().trim().isEmpty()) continue;
 
+                // 2. Khởi tạo đối tượng Question ngay từ đầu để có biến 'q' sử dụng
                 AffiliateQuizQuestion q = new AffiliateQuizQuestion();
-                q.setCategoryId(row.getCell(1) != null ? (long) row.getCell(1).getNumericCellValue() : null);
+
+                // 3. Xử lý tìm ID chủ đề dựa trên Tên (Cột số 1 - Cột B)
+                Cell categoryNameCell = row.getCell(1);
+                if (categoryNameCell != null && categoryNameCell.getCellType() == CellType.STRING) {
+                    String catName = categoryNameCell.getStringCellValue().trim();
+                    // Tìm ID dựa trên tên chủ đề từ Database
+                    Long catId = categoryRepository.findByName(catName)
+                            .map(AffiliateQuizCategory::getId)
+                            .orElse(null);
+                    q.setCategoryId(catId);
+                }
+
+                // 4. Gán các thông tin cơ bản khác
                 q.setLevel(row.getCell(2) != null ? row.getCell(2).getStringCellValue() : "EASY");
                 q.setQuestionType(row.getCell(3) != null ? row.getCell(3).getStringCellValue() : "SINGLE_CHOICE");
 
-                // 🌟 Lấy cột Chế độ chấm (Nếu Excel bỏ trống thì mặc định là AUTO)
+                // 5. Lấy cột Chế độ chấm (Cột số 4 - Cột E)
                 Cell gradingCell = row.getCell(4);
                 q.setGradingMode(gradingCell != null && !gradingCell.getStringCellValue().trim().isEmpty()
                         ? gradingCell.getStringCellValue() : "AUTO");
 
+                // 6. Gán nội dung và giải thích
                 q.setContent(contentCell.getStringCellValue());
                 q.setExplanation(row.getCell(6) != null ? row.getCell(6).getStringCellValue() : "");
 
+                // Luôn đánh dấu là câu hỏi từ kho
+                q.setIsFromBank(true);
+
+                // 7. Lưu câu hỏi vào Database để lấy ID sinh ra
                 q = questionRepository.save(q);
 
-                // Nếu là câu hỏi tự luận (ESSAY) thì không cần import đáp án
+                // 8. Nếu là câu hỏi tự luận (ESSAY) thì kết thúc vòng lặp tại đây
                 if ("ESSAY".equalsIgnoreCase(q.getQuestionType())) {
                     continue;
                 }
 
+                // 9. Xử lý Import đáp án (Từ cột số 7 trở đi)
                 List<AffiliateQuizOption> optionsToSave = new ArrayList<>();
                 int colIdx = 7;
                 for (int i = 0; i < 4; i++) {
                     Cell optCell = row.getCell(colIdx++);
                     Cell correctCell = row.getCell(colIdx++);
 
-                    if (optCell != null && !optCell.getStringCellValue().trim().isEmpty()) {
+                    if (optCell != null && optCell.getCellType() == CellType.STRING && !optCell.getStringCellValue().trim().isEmpty()) {
                         boolean isCorrect = false;
                         if (correctCell != null) {
                             if (correctCell.getCellType() == CellType.STRING) {
-                                isCorrect = "1".equals(correctCell.getStringCellValue());
+                                // Chấp nhận cả "1" hoặc "TRUE" (không phân biệt hoa thường)
+                                String val = correctCell.getStringCellValue().trim();
+                                isCorrect = "1".equals(val) || "TRUE".equalsIgnoreCase(val);
                             } else if (correctCell.getCellType() == CellType.NUMERIC) {
                                 isCorrect = correctCell.getNumericCellValue() == 1.0;
                             }
@@ -348,10 +375,13 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
                                 .build());
                     }
                 }
-                optionRepository.saveAll(optionsToSave);
+
+                if (!optionsToSave.isEmpty()) {
+                    optionRepository.saveAll(optionsToSave);
+                }
             }
         } catch (Exception e) {
-            throw new RuntimeException("Đọc file Excel thất bại, sai định dạng. Chi tiết: " + e.getMessage());
+            throw new RuntimeException("Đọc file Excel thất bại. Chi tiết: " + e.getMessage());
         }
     }
 }

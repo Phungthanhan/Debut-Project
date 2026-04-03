@@ -19,6 +19,18 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
   const isCoursePassed = ref(false);
   const isCoursePending = ref(false); // 🔥 ĐÃ THÊM: Cờ báo hiệu đang chờ chấm
 
+  // ==========================================
+  // 🏆 MODULE GAMIFICATION (LEADERBOARD)
+  // ==========================================
+  const isLoadingLeaderboard = ref(false);
+  const leaderboardData = ref<any[]>([]);
+
+  // ==========================================
+  // 🏅 MODULE HUY HIỆU (BADGES)
+  // ==========================================
+  const isLoadingBadges = ref(false);
+  const myBadges = ref<any[]>([]);
+
   // Lấy danh sách bài học và tiến độ
   const fetchLessonProgress = async (courseId: number) => {
     lessonProgresses.value = [];
@@ -30,9 +42,9 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
       if (data) {
         lessonProgresses.value = data.lessons || [];
         isCoursePassed.value = data.is_passed || data.isPassed || false;
-        
+
         // 🔥 LẤY TRẠNG THÁI PENDING TỪ BACKEND
-        isCoursePending.value = data.is_pending || data.isPending || false; 
+        isCoursePending.value = data.is_pending || data.isPending || false;
       }
     } catch (error) {
       ElMessage.error('Không thể lấy danh sách bài học');
@@ -137,6 +149,44 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
     }
   };
 
+
+  const fetchLeaderboard = async (period: string = 'MONTH') => {
+    isLoadingLeaderboard.value = true;
+    try {
+      const res: any = await lmsAffiliateService.getLeaderboard(period);
+      const data = res.result || res.data;
+      if (data) {
+        leaderboardData.value = data;
+      }
+    } catch (error) {
+      ElMessage.error('Không thể tải dữ liệu Bảng xếp hạng!');
+    } finally {
+      isLoadingLeaderboard.value = false;
+    }
+  };
+
+
+  // ==========================================
+  // 🏅 MODULE HUY HIỆU (BADGES)
+  // ==========================================
+
+  const fetchMyBadges = async () => {
+    isLoadingBadges.value = true;
+    try {
+      const res: any = await lmsAffiliateService.getMyBadges();
+      const data = res.result || res.data;
+      if (data) {
+        myBadges.value = data;
+      }
+    } catch (error) {
+      console.error('Lỗi khi tải danh sách huy hiệu:', error);
+    } finally {
+      isLoadingBadges.value = false;
+    }
+  };
+
+  // 🌟 ĐÂY LÀ PHẦN QUAN TRỌNG NHẤT ĐỂ SỬA LỖI TYPESCRIPT
+  // Phải return tất cả mọi thứ ra ngoài thì Component mới dùng được!
   return {
     isLoading,
     isSubmitting,
@@ -145,9 +195,13 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
     currentQuiz,
     isCoursePassed,
     isCoursePending, // 🔥 EXPORT RA CHO VIEW SỬ DỤNG
-    isLoadingPath,      
+    isLoadingPath,
     myLearningPath,     
-    dashboardData,      
+    dashboardData,
+    isLoadingLeaderboard,
+    leaderboardData,
+    isLoadingBadges,
+    myBadges,
 
     fetchLessonProgress,
     completeLesson,
@@ -155,6 +209,8 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
     submitQuiz,
     fetchCourses,
     fetchMyLearningPath,
-    fetchDashboard      
+    fetchDashboard,
+    fetchLeaderboard,
+    fetchMyBadges
   };
 });

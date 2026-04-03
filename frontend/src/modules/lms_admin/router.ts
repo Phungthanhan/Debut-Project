@@ -34,12 +34,23 @@ export const lmsAdminRoutes: RouteRecordRaw[] = [
       requiresStaff: true
     }
   },
+  // 🔥 ROUTE MỚI DÀNH CHO MODULE GAMIFICATION (HUY HIỆU)
   {
-    path: 'lms-grading', 
+    path: 'gamification-badges',
+    name: 'AdminBadgeManagement',
+    component: () => import('./pages/AdminBadgeManagement.vue'),
+    meta: {
+      title: 'Quản lý Huy hiệu',
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  },
+  {
+    path: 'lms-grading',
     name: 'AdminLmsGrading',
     component: () => import('./pages/GradingManagerPage.vue'),
-    meta: { 
-      title: 'Quản lý Chấm thi', 
+    meta: {
+      title: 'Quản lý Chấm thi',
       requiresAuth: true,
       requiresStaff: true
     }

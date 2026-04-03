@@ -1,7 +1,12 @@
 <template>
   <div class="max-w-5xl mx-auto p-4 md:p-8">
-    <div v-if="store.isLoadingPath" class="flex justify-center items-center py-20">
-      <div class="animate-spin rounded-full h-12 w-12 border-4 border-indigo-200 border-t-indigo-600"></div>
+    <div
+      v-if="store.isLoadingPath"
+      class="flex justify-center items-center py-20"
+    >
+      <div
+        class="animate-spin rounded-full h-12 w-12 border-4 border-indigo-200 border-t-indigo-600"
+      ></div>
     </div>
 
     <div
@@ -33,7 +38,61 @@
           <p class="text-indigo-200 max-w-2xl text-lg mb-8">
             {{ store.myLearningPath.description }}
           </p>
+          <div
+            v-if="
+              !store.myLearningPath.isCompletedIntro &&
+              store.myLearningPath.pathDeadlineAt
+            "
+            class="mb-6 inline-block"
+          >
+            <div
+              v-if="getDaysLeft(store.myLearningPath.pathDeadlineAt) < 0"
+              class="bg-rose-500 text-white px-5 py-3 rounded-2xl font-bold flex items-center gap-3 shadow-lg border border-rose-400"
+            >
+              <span class="text-2xl">🚨</span>
+              <div>
+                <p class="text-sm">ĐÃ QUÁ HẠN HOÀN THÀNH</p>
+                <p class="text-xs font-normal opacity-90">
+                  Hạn cuối:
+                  {{ formatDate(store.myLearningPath.pathDeadlineAt) }}
+                </p>
+              </div>
+            </div>
 
+            <div
+              v-else-if="getDaysLeft(store.myLearningPath.pathDeadlineAt) <= 2"
+              class="bg-orange-500 text-white px-5 py-3 rounded-2xl font-bold flex items-center gap-3 shadow-lg border border-orange-400"
+            >
+              <span class="text-2xl">⚠️</span>
+              <div>
+                <p class="text-sm">
+                  SẮP HẾT HẠN: CÒN
+                  {{ getDaysLeft(store.myLearningPath.pathDeadlineAt) }} NGÀY
+                </p>
+                <p class="text-xs font-normal opacity-90">
+                  Hạn cuối:
+                  {{ formatDate(store.myLearningPath.pathDeadlineAt) }}
+                </p>
+              </div>
+            </div>
+
+            <div
+              v-else
+              class="bg-indigo-800/50 text-indigo-100 px-5 py-3 rounded-2xl font-bold flex items-center gap-3 border border-indigo-500/30"
+            >
+              <span class="text-2xl">⏳</span>
+              <div>
+                <p class="text-sm">
+                  HẠN HOÀN THÀNH: CÒN
+                  {{ getDaysLeft(store.myLearningPath.pathDeadlineAt) }} NGÀY
+                </p>
+                <p class="text-xs font-normal opacity-80">
+                  Hạn cuối:
+                  {{ formatDate(store.myLearningPath.pathDeadlineAt) }}
+                </p>
+              </div>
+            </div>
+          </div>
           <div
             class="bg-white/10 p-5 rounded-2xl backdrop-blur-sm border border-white/10 max-w-md"
           >
@@ -196,6 +255,7 @@ import { onMounted } from "vue";
 import { useRouter } from "vue-router";
 // 🌟 ĐÃ SỬA: Dùng Alias @ để import chính xác từ thư mục lms_affiliate
 import { useLmsAffiliateStore } from "@/modules/lms_affiliate/stores/lms_affiliate.store";
+import dayjs from "dayjs"; // 🔥 Thêm dòng này
 
 const store = useLmsAffiliateStore();
 const router = useRouter();
@@ -206,6 +266,17 @@ onMounted(() => {
 
 const goToCourse = (courseId: number) => {
   // Chuyển hướng sang trang chi tiết khóa học hiện tại của dự án
-  router.push(`/portal/lms-courses/${courseId}/lessons`);
+  router.push(`/portal/affiliate/courses/${courseId}`);
+};
+
+// 🔥 Thêm 2 hàm này xuống dưới cùng script
+const getDaysLeft = (dateString: string) => {
+  if (!dateString) return 999;
+  return dayjs(dateString).diff(dayjs(), "day");
+};
+
+const formatDate = (dateString: string) => {
+  if (!dateString) return "";
+  return dayjs(dateString).format("DD/MM/YYYY HH:mm");
 };
 </script>

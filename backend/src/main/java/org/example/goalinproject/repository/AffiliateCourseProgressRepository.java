@@ -44,4 +44,10 @@ public interface AffiliateCourseProgressRepository extends JpaRepository<Affilia
             "FROM AffiliateCourseProgress p JOIN AffiliateLesson l ON p.lessonId = l.id " +
             "WHERE p.userId = :userId AND l.courseId = :courseId")
     boolean hasStartedCourse(@Param("userId") Long userId, @Param("courseId") Long courseId);
-}
+
+    // Dùng để đếm xem có bao nhiêu tiến độ học liên quan đến danh sách bài giảng
+    long countByLessonIdIn(List<Long> lessonIds);
+
+
+    // Thêm hàm này vào AffiliateCourseProgressRepository.java
+    AffiliateCourseProgress findFirstByUserIdAndCourseIdAndLessonIdIsNull(Long userId, Long courseId);}

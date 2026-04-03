@@ -2,7 +2,7 @@
   <div class="p-4 md:p-8 max-w-7xl mx-auto min-h-screen">
     
     <div class="mb-8 text-center md:text-left">
-      <h1 class="text-3xl font-black text-gray-900 tracking-tight">Kho Tư Liệu Marketing 🚀</h1>
+      <h1 class="text-3xl font-black text-gray-900 tracking-tight">Kho Tư Liệu Marketing </h1>
       <p class="text-gray-500 mt-2">Toàn bộ Banner, Video, Content mẫu chọn lọc được cập nhật liên tục tại đây.</p>
     </div>
 

@@ -38,6 +38,11 @@ public class AffiliateCourse {
     @Column(name = "status", length = 50)
     @Builder.Default
     private String status = "DRAFT";
+    @Column(name = "certificate_template_url")
+    private String certificateTemplateUrl;
+
+    @Column(name = "certificate_config", columnDefinition = "TEXT")
+    private String certificateConfig;
 
     @Column(name = "created_at", updatable = false, insertable = false)
     private LocalDateTime createdAt;
@@ -45,4 +50,10 @@ public class AffiliateCourse {
     @UpdateTimestamp
     @Column(name = "updated_at", insertable = false)
     private LocalDateTime updatedAt;
+
+    @Column(name = "category_id")
+    private Long categoryId; // Hoặc dùng @ManyToOne nếu bạn mapping thực thể
+
+    @Column(name = "completion_condition")
+    private Integer completionCondition;
 }

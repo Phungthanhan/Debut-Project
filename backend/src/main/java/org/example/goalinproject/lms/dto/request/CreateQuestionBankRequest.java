@@ -21,6 +21,9 @@ public class CreateQuestionBankRequest {
     private Long categoryId;
     private String gradingMode;
 
+    // 🌟 ĐÃ SỬA: Thêm trường hứng dữ liệu Giải thích/Đáp án mẫu từ Frontend
+    private String explanation;
+
     @Data
     public static class OptionDto {
         @NotBlank(message = "Nội dung đáp án không được để trống")

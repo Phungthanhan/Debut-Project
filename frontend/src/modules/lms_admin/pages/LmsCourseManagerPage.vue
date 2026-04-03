@@ -10,21 +10,46 @@
       </el-button>
     </div>
 
+    <div class="flex flex-col md:flex-row gap-4 mb-8 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+      <el-input v-model="searchQuery" placeholder="🔍 Tìm kiếm theo tên khóa học..." class="md:flex-1 !rounded-xl" size="large" clearable />
+
+      <el-select v-model="filterCategory" placeholder="📂 Tất cả danh mục" class="md:w-64 !rounded-xl" size="large" clearable>
+        <el-option label="Tất cả danh mục" value="" />
+        <el-option v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
+      </el-select>
+
+      <el-select v-model="filterStatus" placeholder="🏷️ Tất cả trạng thái" class="md:w-56 !rounded-xl" size="large" clearable>
+        <el-option label="Tất cả trạng thái" value="" />
+        <el-option label="Bản Nháp (DRAFT)" value="DRAFT" />
+        <el-option label="Đang chạy" value="PUBLISHED" />
+        <el-option label="Đã Ẩn (HIDDEN)" value="HIDDEN" />
+      </el-select>
+    </div>
+
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" v-loading="store.isLoading">
       <CourseCard
-        v-for="course in store.courses"
+        v-for="course in filteredCourses"
         :key="course.id"
         :course="course"
         @edit="openEditCourseModal"
         @manage-lessons="openLessonManager"
         @manage-quiz="openQuizManager"
         @publish="handlePublishCourse"
+        @hide="handleHideCourse"
       />
     </div>
 
-    <el-empty v-if="!store.isLoading && store.courses.length === 0" description="Chưa có khóa học nào. Hãy khởi tạo ngay!" />
+    <el-empty v-if="!store.isLoading && filteredCourses.length === 0" description="Không tìm thấy khóa học nào phù hợp với bộ lọc!" />
 
-    <CourseFormModal v-model:visible="showCourseModal" :is-edit-mode="isEditMode" :form="courseForm" :submitting="store.isSubmitting" @save="handleSaveCourse" @close="closeCourseModal" />
+    <CourseFormModal
+      v-model:visible="showCourseModal"
+      :is-edit-mode="isEditMode"
+      :form="courseForm"
+      :submitting="store.isSubmitting"
+      :categories="categories"
+      @save="handleSaveCourse"
+      @close="closeCourseModal"
+    />
 
     <el-drawer v-model="showLessonDrawer" :title="`📚 Bài giảng: ${selectedCourse?.title}`" size="650px" class="!p-0 rounded-l-[calc(var(--radius)+10px)]" @close="cancelEditLesson">
       <div class="h-full flex flex-col">
@@ -45,8 +70,27 @@
             </el-radio-group>
 
             <el-input v-model="lessonForm.title" placeholder="Tiêu đề bài giảng (Ví dụ: Bài 1: Tổng quan)" size="large" />
-            <el-input v-if="lessonForm.content_type === 'VIDEO' || lessonForm.content_type === 'PDF'" v-model="lessonForm.video_url" placeholder="Dán Link Video (Youtube) / Link PDF tại đây..." size="large" />
-            <el-input v-if="lessonForm.content_type === 'ARTICLE'" v-model="lessonForm.content" type="textarea" :rows="6" placeholder="Soạn thảo nội dung bài học tại đây (Hỗ trợ mã HTML)..." class="!rounded-xl" />
+
+            <el-input v-if="lessonForm.content_type === 'VIDEO'" v-model="lessonForm.video_url" placeholder="Dán Link Video (Youtube) tại đây..." size="large" />
+
+            <div v-if="lessonForm.content_type === 'PDF'" class="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-100">
+              <label class="block text-xs font-bold text-slate-500 uppercase">Tải lên file PDF</label>
+              <el-upload class="w-full" drag action="#" :auto-upload="false" accept=".pdf" @change="handlePdfUpload">
+                <div class="text-3xl mb-2 text-indigo-400">📄</div>
+                <div class="el-upload__text text-sm">Kéo thả file PDF vào đây hoặc <em>Bấm để chọn file</em></div>
+              </el-upload>
+              <div class="text-center text-xs font-bold text-slate-400 my-2">HOẶC DÁN LINK VÀO BÊN DƯỚI</div>
+              <el-input v-model="lessonForm.video_url" placeholder="Dán Link PDF trực tiếp..." size="large" />
+            </div>
+
+            <div v-if="lessonForm.content_type === 'ARTICLE'" class="space-y-3">
+              <el-upload class="w-full" action="#" :auto-upload="false" accept=".docx" :show-file-list="false" @change="handleDocxUpload">
+                <el-button type="primary" plain class="w-full !rounded-xl !border-dashed !h-12 !border-2">
+                  <span class="mr-2 text-lg">🪄</span> Tải file Word (.docx) để tự động điền giáo trình
+                </el-button>
+              </el-upload>
+              <el-input v-model="lessonForm.content" type="textarea" :rows="8" placeholder="Hoặc gõ/soạn thảo nội dung bài học tại đây (Hỗ trợ mã HTML)..." class="!rounded-xl" />
+            </div>
 
             <div class="flex justify-end pt-2">
               <el-button type="primary" @click="handleSaveLesson" :loading="store.isSubmitting" class="!border-none self-end !rounded-xl !h-12 !font-bold px-6 transition-all" :class="isEditLessonMode ? '!bg-indigo-700 hover:!bg-indigo-800 shadow-lg' : '!bg-indigo-600'">
@@ -65,7 +109,6 @@
                   <span class="text-[10px] px-2 py-0.5 rounded-md font-bold uppercase tracking-wider shadow-inner" :class="{ 'bg-blue-100 text-blue-600': lesson.content_type === 'VIDEO', 'bg-emerald-100 text-emerald-600': lesson.content_type === 'ARTICLE', 'bg-red-100 text-red-600': lesson.content_type === 'PDF' }">{{ lesson.content_type || "VIDEO" }}</span>
                   {{ lesson.title }}
                 </p>
-                <div class="flex gap-4 mt-1"><span class="text-xs text-slate-400 group-hover:text-indigo-500 transition-colors">Nhấn để xem chi tiết / sửa</span></div>
               </div>
             </div>
             <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -78,22 +121,14 @@
       </div>
     </el-drawer>
 
-    <el-dialog 
-      v-model="showQuizDrawer" 
-      :title="`🎯 Cấu hình Bài Thi: ${selectedCourse?.title}`" 
-      width="1200px" 
-      top="4vh" 
-      destroy-on-close 
-      append-to-body 
-      class="rounded-2xl shadow-2xl custom-quiz-dialog"
-    >
+    <el-dialog v-model="showQuizDrawer" :title="`🎯 Cấu hình Bài Thi: ${selectedCourse?.title}`" width="1200px" top="4vh" destroy-on-close append-to-body class="rounded-2xl shadow-2xl custom-quiz-dialog">
       <div class="flex flex-col" style="height: 78vh;" v-loading="store.isLoading">
-        
+
         <div class="bg-indigo-50/50 p-5 border border-indigo-100 rounded-xl shrink-0 mb-4 mx-6 mt-6">
           <h3 class="font-bold text-indigo-800 mb-3 flex items-center gap-2">
             <span class="text-xl">⚙️</span> Cấu hình & Luật bốc đề ngẫu nhiên
           </h3>
-          <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+          <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1 uppercase">Thời gian (Phút)</label>
               <el-input-number v-model="quizForm.time_limit_minutes" :min="1" class="w-full !rounded-xl" size="large" />
@@ -107,12 +142,6 @@
               <el-input-number v-model="quizForm.total_questions" :min="1" class="w-full !rounded-xl" size="large" />
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1 uppercase">Chủ đề bốc</label>
-              <el-select v-model="quizForm.target_category_ids" multiple placeholder="Tất cả..." class="w-full !rounded-xl" size="large" collapse-tags max-collapse-tags="1">
-                <el-option v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
-              </el-select>
-            </div>
-            <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1 uppercase">Độ khó bốc</label>
               <el-select v-model="quizForm.target_levels" multiple placeholder="Tất cả..." class="w-full !rounded-xl" size="large" collapse-tags max-collapse-tags="1">
                 <el-option label="🟢 Dễ" value="EASY" />
@@ -120,16 +149,16 @@
                 <el-option label="🔴 Khó" value="HARD" />
               </el-select>
             </div>
-            <div class="lg:col-span-1 md:col-span-2">
+            <div class="lg:col-span-1 md:col-span-1">
               <label class="block text-[11px] font-bold text-slate-600 mb-1 uppercase">Loại câu hỏi bốc</label>
               <el-select v-model="quizForm.target_question_types" multiple placeholder="Tất cả..." class="w-full !rounded-xl" size="large" collapse-tags max-collapse-tags="1">
-                <el-option label="◉ 1 Đáp án đúng" value="SINGLE_CHOICE" />
+                <el-option label="◉ 1 Đáp án" value="SINGLE_CHOICE" />
                 <el-option label="☑ Nhiều đáp án" value="MULTIPLE_CHOICE" />
                 <el-option label="📝 Tự luận" value="ESSAY" />
               </el-select>
             </div>
-            <div class="lg:col-span-1 md:col-span-2">
-              <label class="block text-[11px] font-bold text-purple-600 mb-1 uppercase" title="Số lượng câu Tự luận sẽ được bốc ra từ ngân hàng">Tự luận Random</label>
+            <div class="lg:col-span-1 md:col-span-1">
+              <label class="block text-[11px] font-bold text-purple-600 mb-1 uppercase" title="Số lượng câu Tự luận sẽ được bốc">Tự luận Random</label>
               <el-input-number v-model="quizForm.target_essay_count" :min="0" :max="quizForm.total_questions" class="w-full !rounded-xl" size="large" />
             </div>
           </div>
@@ -149,7 +178,7 @@
 
         <div class="flex-1 min-h-0 bg-white border-t border-slate-200 overflow-hidden flex flex-col">
           <el-tabs v-model="activeQuizTab" class="custom-quiz-tabs h-full flex flex-col px-6">
-            
+
             <el-tab-pane name="bank">
               <template #label><span class="font-bold text-base px-2 py-1 flex items-center gap-2">🗄️ Chọn từ Ngân hàng</span></template>
               
@@ -157,18 +186,13 @@
                 <div class="p-3 border-b border-slate-200 bg-white flex flex-wrap gap-3 shrink-0 items-center">
                   <el-input v-model="bankSearch.keyword" placeholder="Tìm nội dung câu hỏi..." class="flex-1 min-w-[200px] !rounded-lg" clearable @keyup.enter="handleSearchBank" @clear="handleSearchBank" />
                   
-                  <el-select v-model="bankSearch.categoryId" placeholder="Chủ đề" class="w-32" clearable @change="handleSearchBank">
-                    <el-option label="📁 Chưa phân loại" :value="-1" />
-                    <el-option v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
-                  </el-select>
-                  
-                  <el-select v-model="bankSearch.level" placeholder="Độ khó" class="w-28" clearable @change="handleSearchBank">
+                  <el-select v-model="bankSearch.level" placeholder="Độ khó" class="w-32" clearable @change="handleSearchBank">
                     <el-option label="Dễ" value="EASY" />
                     <el-option label="Trung bình" value="MEDIUM" />
                     <el-option label="Khó" value="HARD" />
                   </el-select>
 
-                  <el-select v-model="bankSearch.questionType" placeholder="Loại câu hỏi" class="w-36" clearable @change="handleSearchBank">
+                  <el-select v-model="bankSearch.questionType" placeholder="Loại câu hỏi" class="w-40" clearable @change="handleSearchBank">
                     <el-option label="◉ 1 Đáp án" value="SINGLE_CHOICE" />
                     <el-option label="☑ Nhiều đáp án" value="MULTIPLE_CHOICE" />
                     <el-option label="📝 Tự luận" value="ESSAY" />
@@ -178,7 +202,7 @@
                 <div class="flex-1 overflow-y-auto p-4 custom-scrollbar" v-loading="store.isBankLoading">
                   <div v-if="store.bankQuestions.length === 0" class="h-full flex flex-col items-center justify-center opacity-60">
                     <span class="text-4xl mb-3">🔍</span>
-                    <p class="font-medium text-slate-500">Không tìm thấy câu hỏi nào phù hợp trong kho.</p>
+                    <p class="font-medium text-slate-500">Không tìm thấy câu hỏi nào phù hợp trong kho thuộc Chủ đề này.</p>
                   </div>
 
                   <div v-else class="space-y-3">
@@ -189,13 +213,11 @@
                             {{ q.level === 'EASY' ? 'Dễ' : q.level === 'MEDIUM' ? 'TB' : 'Khó' }}
                           </el-tag>
                           <span class="text-xs font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">{{ getCategoryNameById(q.categoryId) }}</span>
-                          
                           <span v-if="q.questionType === 'MULTIPLE_CHOICE'" class="text-xs font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">☑ Nhiều đáp án</span>
                           <span v-if="q.questionType === 'ESSAY'" class="text-xs font-bold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full flex items-center gap-1">📝 Tự luận ({{ q.gradingMode === 'AUTO_PASS' ? 'Tự động pass' : 'Chuyên gia chấm' }})</span>
                         </div>
                         <p class="font-bold text-slate-800 line-clamp-2 text-sm" :title="q.content">{{ q.content }}</p>
                       </div>
-                      
                       <div class="shrink-0 flex items-center">
                         <el-button v-if="isQuestionAlreadyPinned(q.content)" disabled size="small" class="!rounded-lg !bg-slate-100 !text-slate-400 !font-bold !border-slate-200">✓ Đã ghim</el-button>
                         <el-button v-else type="primary" plain size="small" class="!rounded-lg !font-bold" @click="pickQuestionFromBank(q)">➕ Chọn</el-button>
@@ -209,16 +231,15 @@
             <el-tab-pane name="fixed">
               <template #label>
                 <span class="font-bold text-base px-2 py-1 flex items-center gap-2">
-                  📌 Đã ghim cố định 
+                  📌 Đã ghim cố định
                   <span class="bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full ml-1">{{ quizForm.questions.length }}</span>
                 </span>
               </template>
-              
+
               <div class="h-full overflow-y-auto p-4 space-y-6 custom-scrollbar bg-slate-50 border border-slate-200 rounded-b-xl rounded-tr-xl">
-                
                 <div v-for="(q, qIndex) in quizForm.questions" :key="qIndex" class="p-6 bg-white border border-slate-200 rounded-2xl relative shadow-sm hover:border-indigo-300 transition-colors" :class="{ 'opacity-80 bg-slate-100': q.fromBank }">
                   <div class="absolute -top-3 -left-3 w-10 h-10 bg-indigo-600 text-white font-black rounded-full flex items-center justify-center border-4 border-white shadow-md text-lg">{{ qIndex + 1 }}</div>
-                  
+
                   <div class="absolute top-4 right-4 z-10 flex gap-2">
                     <span v-if="q.fromBank" class="text-[10px] font-bold bg-emerald-100 text-emerald-600 px-2 py-1 rounded-full uppercase tracking-wider flex items-center">📦 Câu hỏi từ Kho (Chỉ xem)</span>
                     <el-button type="danger" text circle @click="removeQuestion(qIndex)">🗑️</el-button>
@@ -240,9 +261,7 @@
                         <span class="sr-only">Đáp án đúng</span>
                       </el-radio>
                       <el-checkbox v-else v-model="opt.is_correct" size="large" class="z-10" :disabled="q.fromBank"></el-checkbox>
-
                       <el-input v-model="opt.content" placeholder="Nội dung đáp án..." class="flex-1" :class="{ 'correct-option-input': q.question_type === 'SINGLE_CHOICE' ? oIndex === q.correctIndex : opt.is_correct }" :disabled="q.fromBank" />
-                      
                       <el-button v-if="!q.fromBank" type="danger" text circle size="small" class="opacity-0 group-hover:opacity-100 transition-opacity" @click="removeOption(qIndex, Number(oIndex))">✖</el-button>
                       <span v-if="opt.is_correct" class="absolute -left-1 text-[9px] bg-green-500 text-white px-1.5 py-0.5 rounded font-bold uppercase z-20">Đúng</span>
                     </div>
@@ -255,24 +274,21 @@
                       <el-option label="⚡ Tự động (Học viên nhập ký tự là qua)" value="AUTO_PASS" />
                       <el-option label="👨‍🏫 Chuyên gia chấm (Thủ công)" value="MANUAL" />
                     </el-select>
-
                     <label class="block text-xs font-bold text-indigo-700 mb-1.5 uppercase tracking-wider">Đáp án mẫu / Tiêu chí chấm điểm</label>
                     <el-input v-model="q.explanation" type="textarea" :rows="2" placeholder="Nhập đáp án mẫu để chuyên gia dựa vào đó cho điểm..." :disabled="q.fromBank" />
                   </div>
-
                 </div>
 
                 <el-button class="w-full !border-dashed !border-2 !border-indigo-300 !text-indigo-600 !bg-white hover:!bg-indigo-50 !rounded-2xl !py-8 hover:!border-indigo-400 font-bold text-lg transition-all" @click="addQuestion">
                   <span class="text-2xl mr-3">✍️</span> Tạo câu hỏi thủ công (Tự gõ tay)
                 </el-button>
-                
               </div>
             </el-tab-pane>
 
           </el-tabs>
         </div>
       </div>
-
+      
       <template #footer>
         <div class="flex justify-end gap-3 pt-3 px-6 pb-2">
           <el-button @click="showQuizDrawer = false" class="!rounded-xl h-11 px-6 font-bold text-slate-500">Hủy bỏ</el-button>
@@ -282,14 +298,14 @@
         </div>
       </template>
     </el-dialog>
-
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, onMounted, computed } from "vue";
 import { useLmsAdminStore } from "../stores/lms-admin.store";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage, ElMessageBox, ElLoading } from "element-plus";
+import * as mammoth from "mammoth";
 import request from "@/shared/services/request";
 
 import CourseCard from "../components/CourseCard.vue";
@@ -298,6 +314,9 @@ import CourseFormModal from "../components/CourseFormModal.vue";
 const store = useLmsAdminStore();
 
 // UI States
+const searchQuery = ref("");
+const filterCategory = ref<number | "">("");
+const filterStatus = ref("");
 const categories = ref<any[]>([]);
 const showCourseModal = ref(false);
 const isEditMode = ref(false);
@@ -308,29 +327,44 @@ const selectedCourse = ref<any>(null);
 const isEditLessonMode = ref(false);
 const editingLessonId = ref<number | null>(null);
 
-// Tab & Search
+// Lọc khóa học
+const filteredCourses = computed(() => {
+  if (!store.courses) return [];
+  return store.courses
+    .filter((course: any) => {
+      const catId = course.categoryId || course.category_id;
+      const matchSearch = course.title.toLowerCase().includes(searchQuery.value.toLowerCase());
+      const matchCategory = filterCategory.value === "" || catId == filterCategory.value;
+      const matchStatus = filterStatus.value === "" || course.status === filterStatus.value;
+      return matchSearch && matchCategory && matchStatus;
+    })
+    .map((course: any) => {
+      const catId = course.categoryId || course.category_id;
+      const matchedCategory = categories.value.find((c) => c.id == catId);
+      return {
+        ...course,
+        category_name: matchedCategory ? matchedCategory.name : 'Chưa phân loại'
+      };
+    });
+});
+
+// Tab & Search Bank
 const activeQuizTab = ref('fixed');
-const bankSearch = reactive({ keyword: '', categoryId: null as number | null, level: '', questionType: '' });
+const bankSearch = reactive({ keyword: '', level: '', questionType: '' });
 
 // Forms
-const courseForm = reactive({ id: 0, title: "", description: "", is_mandatory: false, thumbnail_url: "", status: "DRAFT" });
+const courseForm = reactive({
+  id: 0, title: "", description: "", is_mandatory: false, thumbnailUrl: "",
+  status: "DRAFT", category_id: null, completion_condition: 90,
+});
 const lessonForm = reactive({ title: "", content_type: "VIDEO", video_url: "", content: "" });
 const quizForm = reactive({
-  time_limit_minutes: 15, pass_score: 80, total_questions: 10, 
-  target_essay_count: 0, 
-  target_category_ids: [] as number[], 
-  target_levels: [] as string[], 
-  target_question_types: [] as string[], 
-  questions: [] as any[],
+  time_limit_minutes: 15, pass_score: 80, total_questions: 10, target_essay_count: 0,
+  target_levels: [] as string[], target_question_types: [] as string[], questions: [] as any[],
 });
 
 interface Lesson {
-  id: number;
-  title: string;
-  video_url: string;
-  order_index: number;
-  content_type: string;
-  content?: string;
+  id: number; title: string; video_url: string; order_index: number; content_type: string; content?: string;
 }
 
 const fetchCategories = async () => {
@@ -345,34 +379,93 @@ onMounted(() => {
   fetchCategories();
 });
 
-const openCreateCourseModal = () => { isEditMode.value = false; Object.assign(courseForm, { id: 0, title: "", description: "", is_mandatory: false, thumbnail_url: "", status: "DRAFT" }); showCourseModal.value = true; };
-const openEditCourseModal = (course: any) => { isEditMode.value = true; Object.assign(courseForm, { ...course }); showCourseModal.value = true; };
+// --- Course & Lesson Handlers ---
+const openCreateCourseModal = () => { isEditMode.value = false; Object.assign(courseForm, { id: 0, title: "", description: "", is_mandatory: false, thumbnailUrl: "", status: "DRAFT", category_id: null, completion_condition: 90 }); showCourseModal.value = true; };
+const openEditCourseModal = (course: any) => { isEditMode.value = true; Object.assign(courseForm, { ...course, category_id: course.categoryId || course.category_id || null, completion_condition: course.completionCondition || course.completion_condition || 90 }); showCourseModal.value = true; };
 const closeCourseModal = () => { showCourseModal.value = false; };
-const handleSaveCourse = async () => { if (isEditMode.value) { try { await ElMessageBox.confirm("Xác nhận cập nhật?", "Cảnh báo", { confirmButtonText: "Lưu", cancelButtonText: "Hủy", type: "warning" }); const success = await store.updateCourse(courseForm.id, { ...courseForm }); if (success) closeCourseModal(); } catch (e) {} } else { const success = await store.createCourse({ ...courseForm }); if (success) closeCourseModal(); } };
+const handleSaveCourse = async () => {
+  const coursePayload = { ...courseForm, categoryId: courseForm.category_id, completionCondition: courseForm.completion_condition };
+  if (isEditMode.value) {
+    try {
+      await ElMessageBox.confirm("Xác nhận cập nhật?", "Cảnh báo", { confirmButtonText: "Lưu", cancelButtonText: "Hủy", type: "warning" });
+      const success = await store.updateCourse(courseForm.id, coursePayload);
+      if (success) closeCourseModal();
+    } catch (e) {}
+  } else {
+    const success = await store.createCourse(coursePayload);
+    if (success) closeCourseModal();
+  }
+};
 const handlePublishCourse = async (courseId: number) => { try { await ElMessageBox.confirm("Chạy khóa học?", "Cảnh báo", { type: "warning" }); await store.publishCourse(courseId); } catch (e) {} };
+const handleHideCourse = async (courseId: number) => { try { await ElMessageBox.confirm("Bạn có chắc muốn ẩn khóa học này?", "Cảnh báo", { confirmButtonText: "Ẩn ngay", cancelButtonText: "Hủy", type: "error" }); await store.hideCourse(courseId); } catch (e) {} };
 const openLessonManager = async (course: any) => { selectedCourse.value = course; showLessonDrawer.value = true; cancelEditLesson(); await store.fetchLessons(course.id); };
 const cancelEditLesson = () => { isEditLessonMode.value = false; editingLessonId.value = null; Object.assign(lessonForm, { title: "", content_type: "VIDEO", video_url: "", content: "" }); };
 const openEditLesson = (lesson: any) => { isEditLessonMode.value = true; editingLessonId.value = lesson.id; Object.assign(lessonForm, { title: lesson.title, content_type: lesson.content_type || "VIDEO", video_url: lesson.video_url || "", content: lesson.content || "" }); };
 const handleDeleteLesson = async (lesson: any) => { try { await ElMessageBox.confirm("Xóa bài giảng?", "Cảnh báo", { type: "error" }); await store.deleteLesson(lesson.id, selectedCourse.value.id); if (editingLessonId.value === lesson.id) cancelEditLesson(); } catch (e) {} };
-const handleSaveLesson = async () => { if (!lessonForm.title) return ElMessage.warning("Nhập tiêu đề!"); if ((lessonForm.content_type === "VIDEO" || lessonForm.content_type === "PDF") && !lessonForm.video_url) return ElMessage.warning("Nhập Link!"); if (lessonForm.content_type === "ARTICLE" && !lessonForm.content) return ElMessage.warning("Nhập nội dung!"); if (isEditLessonMode.value && editingLessonId.value) { try { await ElMessageBox.confirm("Xác nhận sửa?", "Cảnh báo", { type: "warning" }); const success = await store.updateLesson(editingLessonId.value, { ...lessonForm }); if (success) { ElMessage.success("Cập nhật thành công!"); await store.fetchLessons(selectedCourse.value.id); cancelEditLesson(); } } catch (e) {} } else { const success = await store.createLesson({ course_id: selectedCourse.value.id, ...lessonForm }); if (success) { ElMessage.success("Thêm thành công!"); await store.fetchLessons(selectedCourse.value.id); cancelEditLesson(); } } };
 
+const handleSaveLesson = async () => {
+  if (!lessonForm.title) return ElMessage.warning("Nhập tiêu đề!");
+  if ((lessonForm.content_type === "VIDEO" || lessonForm.content_type === "PDF") && !lessonForm.video_url) return ElMessage.warning("Nhập Link/Tải file!");
+  if (lessonForm.content_type === "ARTICLE" && !lessonForm.content) return ElMessage.warning("Nhập nội dung!");
+
+  if (isEditLessonMode.value && editingLessonId.value) {
+    try {
+      await ElMessageBox.confirm("Xác nhận sửa?", "Cảnh báo", { type: "warning" });
+      const success = await store.updateLesson(editingLessonId.value, { ...lessonForm });
+      if (success) { ElMessage.success("Cập nhật thành công!"); await store.fetchLessons(selectedCourse.value.id); cancelEditLesson(); }
+    } catch (e) {}
+  } else {
+    const success = await store.createLesson({ course_id: selectedCourse.value.id, ...lessonForm });
+    if (success) { ElMessage.success("Thêm thành công!"); await store.fetchLessons(selectedCourse.value.id); cancelEditLesson(); }
+  }
+};
+
+const handleDocxUpload = (uploadFile: any) => {
+  const file = uploadFile.raw;
+  if (!file) return;
+  const loading = ElLoading.service({ text: "Đang trích xuất văn bản từ file Word..." });
+  const reader = new FileReader();
+  reader.onload = async (e: any) => {
+    try {
+      const arrayBuffer = e.target.result;
+      const result = await mammoth.extractRawText({ arrayBuffer });
+      lessonForm.content = result.value;
+      ElMessage.success("Đã trích xuất giáo trình thành công!");
+    } catch (error) { ElMessage.error("Lỗi khi đọc file Word!"); } finally { loading.close(); }
+  };
+  reader.readAsArrayBuffer(file);
+};
+
+const handlePdfUpload = async (uploadFile: any) => {
+  const file = uploadFile.raw;
+  if (!file) return;
+  const loading = ElLoading.service({ text: "Đang tải PDF lên máy chủ đám mây..." });
+  try {
+    const formData = new FormData(); formData.append("file", file); formData.append("folder", "lms_course_documents");
+    const res: any = await request.post("/files/upload", formData, { headers: { "Content-Type": "multipart/form-data" } });
+    const uploadedUrl = res.message || res.result || res.data?.message;
+    if (uploadedUrl && typeof uploadedUrl === "string" && uploadedUrl.startsWith('http')) {
+      lessonForm.video_url = uploadedUrl; ElMessage.success("Tải lên PDF thành công!");
+    } else { ElMessage.error("Không nhận được Link URL từ Server!"); }
+  } catch (error: any) { ElMessage.error(error.response?.data?.message || "Đã xảy ra lỗi khi tải lên PDF!"); } finally { loading.close(); }
+};
+
+// ==========================================
+// --- XỬ LÝ BÀI THI ---
+// ==========================================
 const openQuizManager = async (course: any) => {
   selectedCourse.value = course;
   showQuizDrawer.value = true;
-  activeQuizTab.value = 'fixed'; 
-  
+  activeQuizTab.value = 'fixed';
+
   await store.fetchQuiz(course.id);
-  handleSearchBank(); 
+  handleSearchBank();
 
   if (store.currentQuiz) {
     quizForm.time_limit_minutes = store.currentQuiz.timeLimitMinutes || store.currentQuiz.time_limit_minutes || 15;
     quizForm.pass_score = store.currentQuiz.passScore || store.currentQuiz.pass_score || 80;
     quizForm.total_questions = store.currentQuiz.totalQuestions || store.currentQuiz.total_questions || 10;
-    
     quizForm.target_essay_count = store.currentQuiz.targetEssayCount || store.currentQuiz.target_essay_count || 0;
-
-    const targetCategories = store.currentQuiz.targetCategoryIds || store.currentQuiz.target_category_ids;
-    quizForm.target_category_ids = targetCategories ? (typeof targetCategories === 'string' ? targetCategories.split(",").map(Number) : targetCategories) : [];
 
     const targetLevels = store.currentQuiz.targetLevels || store.currentQuiz.target_levels;
     quizForm.target_levels = targetLevels ? (typeof targetLevels === 'string' ? targetLevels.split(",") : targetLevels) : [];
@@ -384,31 +477,28 @@ const openQuizManager = async (course: any) => {
       quizForm.questions = store.currentQuiz.questions.map((q: any) => {
         const type = q.questionType || q.question_type || "SINGLE_CHOICE";
         const correctIndex = q.options ? q.options.findIndex((o: any) => o.isCorrect || o.is_correct) : 0;
-        
-        // 🌟 LƯU Ý: Những câu đã lưu trong DB thì mặc định là KHÔNG được sửa, trừ khi nó là câu tạo thủ công
-        // Tạm thời để an toàn, coi như những câu đã lưu đều là cố định
-        // Bạn có thể tùy chỉnh logic chỗ này sau nếu muốn phân biệt câu ghim từ kho và câu tự gõ tay
-        
         return { 
           ...q, 
           question_type: type,
-          gradingMode: q.gradingMode || q.grading_mode || 'AUTO_PASS', 
-          explanation: q.explanation || '', 
+          gradingMode: q.gradingMode || q.grading_mode || 'AUTO_PASS',
+          explanation: q.explanation || '',
           correctIndex: correctIndex !== -1 ? correctIndex : 0,
-          fromBank: q.isFromBank || q.is_from_bank || false, // 🌟 Thay vì để false, giờ đọc từ Backend
+          fromBank: q.isFromBank || q.is_from_bank || false,
           options: q.options ? q.options.map((o: any) => ({ ...o, is_correct: o.isCorrect || o.is_correct })) : []
         };
       });
     } else {
-      Object.assign(quizForm, { time_limit_minutes: 15, pass_score: 80, total_questions: 10, target_essay_count: 0, target_category_ids: [], target_levels: [], target_question_types: [], questions: [] });
+      Object.assign(quizForm, { time_limit_minutes: 15, pass_score: 80, total_questions: 10, target_essay_count: 0, target_levels: [], target_question_types: [], questions: [] });
     }
   } else {
-    Object.assign(quizForm, { time_limit_minutes: 15, pass_score: 80, total_questions: 10, target_essay_count: 0, target_category_ids: [], target_levels: [], target_question_types: [], questions: [] });
+    Object.assign(quizForm, { time_limit_minutes: 15, pass_score: 80, total_questions: 10, target_essay_count: 0, target_levels: [], target_question_types: [], questions: [] });
   }
 };
 
+// 🌟 ĐÃ SỬA: Lấy Chủ đề của KHÓA HỌC truyền xuống API Ngân hàng
 const handleSearchBank = () => {
-  store.fetchBankQuestions(bankSearch.keyword, bankSearch.level, bankSearch.categoryId, bankSearch.questionType);
+  const courseCatId = selectedCourse.value?.categoryId || selectedCourse.value?.category_id || -1;
+  store.fetchBankQuestions(bankSearch.keyword, bankSearch.level, courseCatId, bankSearch.questionType);
 };
 
 const getCategoryNameById = (id: number | null) => {
@@ -417,116 +507,77 @@ const getCategoryNameById = (id: number | null) => {
   return cat ? cat.name : 'Chưa phân loại';
 };
 
-const isQuestionAlreadyPinned = (content: string) => {
-  return quizForm.questions.some(q => q.content === content);
-};
+const isQuestionAlreadyPinned = (content: string) => { return quizForm.questions.some(q => q.content === content); };
 
 const pickQuestionFromBank = (bankQuestion: any) => {
-  if (quizForm.questions.length >= quizForm.total_questions) {
-    ElMessage.warning('Số lượng câu hỏi ghim đã đạt giới hạn Tổng số câu hỏi!');
-    return;
-  }
-
+  if (quizForm.questions.length >= quizForm.total_questions) { ElMessage.warning('Số lượng câu hỏi ghim đã đạt giới hạn!'); return; }
   const type = bankQuestion.questionType || bankQuestion.question_type || "SINGLE_CHOICE";
   const correctIndex = bankQuestion.options ? bankQuestion.options.findIndex((o: any) => o.isCorrect || o.is_correct) : 0;
-
-  const mappedQuestion = {
-    content: bankQuestion.content,
-    question_type: type,
-    gradingMode: bankQuestion.gradingMode || bankQuestion.grading_mode || 'AUTO_PASS',
-    explanation: bankQuestion.explanation || '',
-    correctIndex: correctIndex !== -1 ? correctIndex : 0,
-    fromBank: true, // 🌟 Gắn cờ khóa từ kho
-    options: bankQuestion.options ? bankQuestion.options.map((o: any) => ({ 
-      content: o.content, 
-      is_correct: o.isCorrect || o.is_correct 
-    })) : []
-  };
-
-  quizForm.questions.push(mappedQuestion);
+  quizForm.questions.push({
+    content: bankQuestion.content, question_type: type, gradingMode: bankQuestion.gradingMode || bankQuestion.grading_mode || 'AUTO_PASS', explanation: bankQuestion.explanation || '', correctIndex: correctIndex !== -1 ? correctIndex : 0, fromBank: true, 
+    options: bankQuestion.options ? bankQuestion.options.map((o: any) => ({ content: o.content, is_correct: o.isCorrect || o.is_correct })) : []
+  });
   ElMessage.success('Đã ghim câu hỏi vào bài thi!');
 };
 
 const addQuestion = () => {
-  quizForm.questions.push({
-    content: "", question_type: "SINGLE_CHOICE", correctIndex: 0, fromBank: false, // 🌟 Cờ mở khóa cho câu gõ tay
-    gradingMode: "AUTO_PASS", explanation: "",
-    options: [{ content: "", is_correct: true }, { content: "", is_correct: false }]
-  });
+  quizForm.questions.push({ content: "", question_type: "SINGLE_CHOICE", correctIndex: 0, fromBank: false, gradingMode: "AUTO_PASS", explanation: "", options: [{ content: "", is_correct: true }, { content: "", is_correct: false }] });
 };
 
 const removeQuestion = (qIndex: number) => { quizForm.questions.splice(qIndex, 1); };
 const addOption = (qIndex: number) => { quizForm.questions[qIndex].options.push({ content: "", is_correct: false }); };
 const removeOption = (qIndex: number, oIndex: number) => { quizForm.questions[qIndex].options.splice(oIndex, 1); };
-
 const handleTypeChange = (qIndex: number) => {
   const q = quizForm.questions[qIndex];
-  if (q.question_type === 'SINGLE_CHOICE') {
+  if (q.question_type === "SINGLE_CHOICE") {
     const firstCorrect = q.options.findIndex((o: any) => o.is_correct);
     q.correctIndex = firstCorrect !== -1 ? firstCorrect : 0;
     markCorrectOption(qIndex, q.correctIndex);
   }
 };
-
 const markCorrectOption = (qIndex: number, oIndex: number) => {
-  if (quizForm.questions[qIndex].question_type === 'SINGLE_CHOICE') {
+  if (quizForm.questions[qIndex].question_type === "SINGLE_CHOICE") {
     quizForm.questions[qIndex].options.forEach((opt: any, idx: number) => { opt.is_correct = idx === oIndex; });
   }
 };
 
 const handleSaveQuiz = async () => {
-  if (quizForm.questions.length > quizForm.total_questions) {
-    ElMessage.warning(`Lỗi: Bạn đã ghim ${quizForm.questions.length} câu, nhưng Tổng số chỉ là ${quizForm.total_questions}!`); return;
-  }
-  
+  if (quizForm.questions.length > quizForm.total_questions) { ElMessage.warning(`Lỗi: Đã ghim ${quizForm.questions.length} câu, nhưng Tổng số chỉ là ${quizForm.total_questions}!`); return; }
   for (const q of quizForm.questions) {
-      if (!q.content) {
-          ElMessage.warning("Vui lòng điền đầy đủ nội dung các câu hỏi ghim!"); return;
-      }
-      if (q.question_type !== 'ESSAY') {
-          if (q.options.some((o: any) => !o.content)) {
-             ElMessage.warning("Vui lòng điền đầy đủ nội dung các đáp án trắc nghiệm!"); return;
-          }
-          if (q.question_type === 'MULTIPLE_CHOICE') {
-              const correctCount = q.options.filter((o:any) => o.is_correct).length;
-              if (correctCount === 0) {
-                  ElMessage.warning('Các câu hỏi "Nhiều đáp án" ghim cố định phải có ít nhất 1 đáp án đúng!');
-                  return;
-              }
-          }
-      }
+    if (!q.content) { ElMessage.warning("Vui lòng điền đầy đủ nội dung câu hỏi ghim!"); return; }
+    if (q.question_type !== 'ESSAY') {
+      if (q.options.some((o: any) => !o.content)) { ElMessage.warning("Vui lòng điền đầy đủ nội dung các đáp án trắc nghiệm!"); return; }
+      if (q.question_type === 'MULTIPLE_CHOICE' && q.options.filter((o:any) => o.is_correct).length === 0) { ElMessage.warning('Câu "Nhiều đáp án" phải có ít nhất 1 đáp án đúng!'); return; }
+    }
   }
 
+  // 🌟 KHÔNG CÒN TRUYỀN targetCategoryIds LÊN SERVER NỮA
   const payload = {
-      time_limit_minutes: quizForm.time_limit_minutes,
-      timeLimitMinutes: quizForm.time_limit_minutes,
-      pass_score: quizForm.pass_score,
-      passScore: quizForm.pass_score,
-      total_questions: quizForm.total_questions,
-      totalQuestions: quizForm.total_questions,
-      target_essay_count: quizForm.target_essay_count,
-      targetEssayCount: quizForm.target_essay_count,
-      target_category_ids: quizForm.target_category_ids,
-      targetCategoryIds: quizForm.target_category_ids,
-      target_levels: quizForm.target_levels,
-      targetLevels: quizForm.target_levels,
-      target_question_types: quizForm.target_question_types, 
-      targetQuestionTypes: quizForm.target_question_types,
-      questions: quizForm.questions.map((q: any) => ({
-          content: q.content,
-          question_type: q.question_type,
-          questionType: q.question_type,
-          gradingMode: q.gradingMode,
-          grading_mode: q.gradingMode, // 🌟 CHỈ CẦN THÊM ĐÚNG 1 DÒNG NÀY ĐỂ BACKEND HIỂU
-         explanation: q.explanation,
-          is_from_bank: q.fromBank, // 🌟 Gửi cờ khóa xuống Backend
-          isFromBank: q.fromBank,
-          options: q.question_type === 'ESSAY' ? [] : q.options.map((o: any) => ({
-              content: o.content,
-              is_correct: o.is_correct,
-              isCorrect: o.is_correct
-          }))
+    time_limit_minutes: quizForm.time_limit_minutes,
+    timeLimitMinutes: quizForm.time_limit_minutes,
+    pass_score: quizForm.pass_score,
+    passScore: quizForm.pass_score,
+    total_questions: quizForm.total_questions,
+    totalQuestions: quizForm.total_questions,
+    target_essay_count: quizForm.target_essay_count,
+    targetEssayCount: quizForm.target_essay_count,
+    target_levels: quizForm.target_levels,
+    targetLevels: quizForm.target_levels,
+    target_question_types: quizForm.target_question_types,
+    targetQuestionTypes: quizForm.target_question_types,
+    questions: quizForm.questions.map((q: any) => ({
+      content: q.content,
+      question_type: q.question_type,
+      questionType: q.question_type,
+      gradingMode: q.gradingMode,
+      grading_mode: q.gradingMode,
+      explanation: q.explanation,
+      is_from_bank: q.fromBank,
+      isFromBank: q.fromBank,
+      options: q.question_type === 'ESSAY' ? [] : q.options.map((o: any) => ({
+        content: o.content, is_correct: o.is_correct, isCorrect: o.is_correct
       }))
+    }))
   };
 
   const success = await store.saveQuizConfig(selectedCourse.value.id, payload);
@@ -543,6 +594,7 @@ const handleSaveQuiz = async () => {
 :deep(.custom-radio-group .el-radio-button__original-radio:checked + .el-radio-button__inner) { background-color: #4f46e5; border-color: #4f46e5; box-shadow: none; color: #ffffff; }
 
 :deep(.correct-option-input .el-input__wrapper) { box-shadow: 0 0 0 1px #10b981 !important; background-color: #ecfdf5; }
+:deep(.el-form-item__label) { font-weight: bold; padding-bottom: 8px; color: #1e293b; }
 .correct-option-input :deep(.el-input__inner) { font-weight: bold; color: #065f46; }
 
 .custom-quiz-dialog :deep(.el-dialog__body) { padding: 0 !important; display: flex; flex-direction: column; }

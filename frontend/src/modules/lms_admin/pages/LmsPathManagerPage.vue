@@ -85,10 +85,26 @@
           <el-input
             v-model="pathForm.description"
             type="textarea"
-            :rows="4"
+            :rows="3"
             placeholder="Nhập mục tiêu của lộ trình này..."
             class="!rounded-xl"
           />
+        </div>
+        <div>
+          <label class="block text-sm font-black text-slate-700 mb-2"
+            >Thời gian hoàn thành tối đa (Ngày)</label
+          >
+          <el-input-number
+            v-model="pathForm.durationDays"
+            :min="0"
+            :max="365"
+            size="large"
+            class="!w-full"
+            controls-position="right"
+          />
+          <p class="text-xs font-medium text-slate-400 mt-1.5">
+            * Nhập 0 nếu lộ trình này học bao lâu cũng được.
+          </p>
         </div>
       </div>
       <template #footer>
@@ -142,16 +158,14 @@
               @click="handleAddCourse"
               :loading="store.isSubmitting"
               class="!rounded-xl !h-10 !bg-indigo-600 !border-none !font-bold px-6 hover-lift"
+              >Gắn vào</el-button
             >
-              Gắn vào
-            </el-button>
           </div>
           <el-checkbox
             v-model="isMandatoryAdd"
             class="mt-3 font-bold text-slate-600"
+            >Bắt buộc hoàn thành khóa này</el-checkbox
           >
-            Bắt buộc hoàn thành khóa này
-          </el-checkbox>
         </div>
 
         <div
@@ -163,7 +177,6 @@
           >
             Trình tự học tập
           </h4>
-
           <div class="space-y-3">
             <div
               v-for="(course, index) in store.currentPathCourses"
@@ -202,9 +215,8 @@
                   :disabled="index === 0"
                   @click="handleSwap(course.id, 'UP')"
                   title="Đẩy lên"
+                  >⬆️</el-button
                 >
-                  ⬆️
-                </el-button>
                 <el-button
                   circle
                   size="small"
@@ -212,9 +224,8 @@
                   :disabled="index === store.currentPathCourses.length - 1"
                   @click="handleSwap(course.id, 'DOWN')"
                   title="Kéo xuống"
+                  >⬇️</el-button
                 >
-                  ⬇️
-                </el-button>
                 <el-button
                   circle
                   size="small"
@@ -223,13 +234,11 @@
                   class="ml-2 hover-lift !border-none"
                   @click="confirmRemoveCourse(course)"
                   title="Xóa khóa học"
+                  >🗑️</el-button
                 >
-                  🗑️
-                </el-button>
               </div>
             </div>
           </div>
-
           <el-empty
             v-if="store.currentPathCourses.length === 0"
             description="Lộ trình này chưa có khóa học nào."
@@ -247,14 +256,15 @@ import { ElMessage, ElMessageBox } from "element-plus";
 
 const store = useLmsAdminStore();
 
-// States
 const showPathModal = ref(false);
 const showDrawer = ref(false);
 const selectedPath = ref<any>(null);
 
+// 🔥 ĐÃ SỬA: Khai báo thêm durationDays
 const pathForm = reactive({
   title: "",
   description: "",
+  durationDays: 0,
 });
 
 const selectedCourseIdToAdd = ref<number | null>(null);
@@ -275,6 +285,7 @@ const handleCreatePath = async () => {
     showPathModal.value = false;
     pathForm.title = "";
     pathForm.description = "";
+    pathForm.durationDays = 0; // Reset lại form
   }
 };
 
@@ -291,7 +302,6 @@ const handleAddCourse = async () => {
     return;
   }
 
-  // Tránh việc gắn đúp 1 khóa học 2 lần (Tuỳ chọn check thêm ở FE cho mượt)
   const isExist = store.currentPathCourses.some(
     (c: any) => c.id === selectedCourseIdToAdd.value,
   );
@@ -307,16 +317,14 @@ const handleAddCourse = async () => {
 
   if (success) {
     selectedCourseIdToAdd.value = null;
-    await store.fetchCoursesByPath(selectedPath.value.id); // Tải lại để thấy khóa mới ở cuối
+    await store.fetchCoursesByPath(selectedPath.value.id);
   }
 };
 
-// 🔥 HÀM MỚI: ĐẢO VỊ TRÍ
 const handleSwap = async (courseId: number, direction: "UP" | "DOWN") => {
   await store.swapCourseOrderInPath(selectedPath.value.id, courseId, direction);
 };
 
-// 🔥 HÀM MỚI: XÓA KHÓA HỌC (CÓ CẢNH BÁO)
 const confirmRemoveCourse = (course: any) => {
   ElMessageBox.confirm(
     `Lưu ý: Nếu bạn xóa khóa "${course.title}", % tiến độ của các CTV đang theo học lộ trình này sẽ tự động thay đổi. Bạn chắc chắn muốn xóa?`,
@@ -338,9 +346,7 @@ const confirmRemoveCourse = (course: any) => {
         ElMessage.success("Đã xóa khóa học khỏi lộ trình");
       }
     })
-    .catch(() => {
-      // User cancelled
-    });
+    .catch(() => {});
 };
 </script>
 
