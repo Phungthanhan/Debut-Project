@@ -14,7 +14,7 @@ const discRoutes: RouteRecordRaw[] = [
 
       // --- 1. Quản lý Đề thi (Templates) ---
       {
-        path: '/templates',
+        path: 'templates',
         name: 'DiscTemplateList',
         component: () => import('./pages/template/DiscTemplateList.vue'),
         meta: {
@@ -23,7 +23,7 @@ const discRoutes: RouteRecordRaw[] = [
         }
       },
       {
-        path: '/templates/:id',
+        path: 'templates/:id',
         name: 'DiscTemplateForm',
         component: () => import('./pages/template/DiscTemplateForm.vue'),
         meta: {
@@ -33,7 +33,7 @@ const discRoutes: RouteRecordRaw[] = [
         }
       },
       {
-        path: '/templates/:id/preview',
+        path: 'templates/:id/preview',
         name: 'DiscPreview',
         component: () => import('./pages/components/DiscTestRunner.vue'),
         props: { mode: 'preview' },
@@ -44,7 +44,7 @@ const discRoutes: RouteRecordRaw[] = [
 
       // --- 2. Quản lý Kết quả (Results) ---
       {
-        path: '/results',
+        path: 'results',
         name: 'DiscResultList',
         component: () => import('./pages/template/DiscResultList.vue'),
         meta: {
@@ -54,7 +54,7 @@ const discRoutes: RouteRecordRaw[] = [
         }
       },
       {
-        path: '/results/:id',
+        path: 'results/:id',
         name: 'DiscResultDetail',
         component: () => import('./pages/template/DiscResultDetail.vue'),
         meta: {
@@ -67,7 +67,7 @@ const discRoutes: RouteRecordRaw[] = [
 
       // --- 3. Duyệt Báo cáo (Review Queue) ---
       {
-        path: '/queue',
+        path: 'queue',
         name: 'DiscReviewQueue',
         component: () => import('./pages/template/DiscReviewQueuePage.vue'),
         meta: {
@@ -76,7 +76,7 @@ const discRoutes: RouteRecordRaw[] = [
         }
       },
       {
-        path: '/reports/:id/review',
+        path: 'reports/:id/review',
         name: 'AdminReportEdit',
         component: () => import('./pages/template/DiscReportEditPage.vue'),
         meta: {
@@ -88,7 +88,7 @@ const discRoutes: RouteRecordRaw[] = [
 
       // --- 4. Quản lý Ma trận Holland ---
       {
-        path: '/holland-matrix',
+        path: 'holland-matrix',
         name: 'HollandMatrixManager',
         component: () => import('./pages/holland/HollandMatrixManager.vue'),
         meta: {
@@ -100,7 +100,7 @@ const discRoutes: RouteRecordRaw[] = [
 
       // --- 5. Quản lý Khảo sát (Survey Builder) ---
       {
-        path: '/surveys',
+        path: 'surveys',
         name: 'SurveyList',
         component: () => import('./pages/survey/SurveyList.vue'),
         meta: {
@@ -110,7 +110,7 @@ const discRoutes: RouteRecordRaw[] = [
         }
       },
       {
-        path: '/surveys/:id/build',
+        path: 'surveys/:id/build',
         name: 'SurveyBuilder',
         component: () => import('./pages/survey/SurveyBuilder.vue'),
         meta: {
@@ -123,7 +123,7 @@ const discRoutes: RouteRecordRaw[] = [
 
       // --- 6. Kho câu hỏi Holland ---
       {
-        path: '/holland-questions',
+        path: 'holland-questions',
         name: 'HollandQuestionList',
         component: () => import('./pages/holland/HollandQuestionList.vue'),
         meta: {

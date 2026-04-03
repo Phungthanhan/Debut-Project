@@ -115,7 +115,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, reactive } from 'vue';
-import { ElMessage, type FormInstance } from 'element-plus';
+import { ElMessage, ElMessageBox, type FormInstance } from 'element-plus';
 import { Plus, Edit } from '@element-plus/icons-vue';
 import DiscService, { type HollandQuestion } from '../../services/disc.service'; 
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
@@ -200,6 +200,20 @@ const submitForm = async () => {
   if (!formRef.value) return;
   await formRef.value.validate(async (valid) => {
     if (valid) {
+      
+      // --- THÊM CONFIRM Ở ĐÂY ---
+      try {
+        const actionText = isEditMode.value ? 'lưu thay đổi' : 'tạo mới';
+        await ElMessageBox.confirm(
+          `Bạn có chắc chắn muốn ${actionText} câu hỏi này?`, 
+          'Xác nhận', 
+          { confirmButtonText: 'Đồng ý', cancelButtonText: 'Hủy', type: 'info' }
+        );
+      } catch (cancel) {
+        return; // User bấm hủy thì dừng lại, không gọi API
+      }
+      // -------------------------
+
       submitting.value = true;
       try {
         if (isEditMode.value && formData.id) {
@@ -238,11 +252,21 @@ const submitForm = async () => {
 // 4. Toggle nhanh trạng thái Active ở bảng
 const toggleStatus = async (row: HollandQuestion) => {
   try {
+    // 1. Hiện Popup xác nhận
+    await ElMessageBox.confirm(
+      `Bạn có chắc chắn muốn ${row.isActive ? 'BẬT' : 'TẮT'} câu hỏi #${row.id} không?`,
+      'Xác nhận trạng thái',
+      { confirmButtonText: 'Đồng ý', cancelButtonText: 'Hủy', type: 'warning' }
+    );
+
     await DiscService.updateHollandQuestion(row.id, { isActive: row.isActive });
     ElMessage.success(`Đã ${row.isActive ? 'bật' : 'tắt'} câu hỏi #${row.id}`);
-  } catch (error) {
+  } catch (e: any) {
     row.isActive = !row.isActive; // Revert nếu lỗi
-    ElMessage.error('Không thể cập nhật trạng thái');
+    // Chỉ báo màu đỏ nếu lỗi thực sự từ phía Server
+    if (e !== 'cancel') {
+      ElMessage.error('Không thể cập nhật trạng thái');
+    }
   }
 };
 
