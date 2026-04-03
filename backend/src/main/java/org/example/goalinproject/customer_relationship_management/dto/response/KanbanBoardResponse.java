@@ -28,5 +28,7 @@ public class KanbanBoardResponse {
 
         // Danh sách 20 leads đầu tiên để vẽ lên UI
         private List<LeadListResponse> leads;
+        private Boolean isWonStage;  // 🌟 THÊM DÒNG NÀY
+        private Boolean isLostStage; // 🌟 THÊM DÒNG NÀY
     }
 }

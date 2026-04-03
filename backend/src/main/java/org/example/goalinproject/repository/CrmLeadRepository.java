@@ -6,6 +6,7 @@ import org.example.goalinproject.entity.CrmSaleProfile;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -18,7 +19,7 @@ import java.util.Optional;
 import java.util.Set;
 
 @Repository
-public interface CrmLeadRepository extends JpaRepository<CrmLead, Long>, CrmLeadCustomRepository {
+public interface CrmLeadRepository extends JpaRepository<CrmLead, Long>, CrmLeadCustomRepository, JpaSpecificationExecutor<CrmLead> {
 
     // --- CÁC HÀM NATIVE QUERY TRUY VẤN CHÉO DB ĐỂ TÍNH ĐIỂM (KHÔNG PHỤ THUỘC MODULE KHÁC) ---
 
@@ -39,22 +40,6 @@ public interface CrmLeadRepository extends JpaRepository<CrmLead, Long>, CrmLead
             "JOIN class_schedules s ON a.schedule_id = s.id " +
             "WHERE a.student_id = :studentId AND s.class_id = :classId AND a.is_checked_in = true", nativeQuery = true)
     int countCheckedInSchedules(@Param("studentId") Long studentId, @Param("classId") Long classId);
-
-
-    // 5. Thuật toán Round-Robin: Lấy Sale đang xử lý ít Lead nhất (không tính thẻ đã WON/LOST)
-    // Trong CrmLeadRepository.java
-    @Query(value = "SELECT u.id FROM users u " +
-            "JOIN user_roles ur ON u.id = ur.user_id " +
-            "JOIN role_permissions rp ON ur.role_id = rp.role_id " +
-            "JOIN permissions p ON rp.permission_id = p.id " +
-            "LEFT JOIN crm_sale_profiles csp ON u.id = csp.user_id " +
-            "WHERE p.code = 'CRM_LEAD_UPDATE' " + // 🌟 Check đúng Quyền là Sale
-            "AND (csp.is_auto_receive IS NULL OR csp.is_auto_receive = true) " + // 🌟 Check không bị khóa
-            "ORDER BY (SELECT COUNT(l.id) FROM crm_leads l " +
-            "          WHERE l.assigned_to = u.id " +
-            "          AND l.current_stage IN ('NEW', 'CONTACTING')) ASC " +
-            "LIMIT 1", nativeQuery = true)
-    Long findNextSaleIdRoundRobin();
 
     // Dùng Native Query JOIN thủ công qua 3 bảng
     @Query(value = """
@@ -249,4 +234,113 @@ public interface CrmLeadRepository extends JpaRepository<CrmLead, Long>, CrmLead
             "WHERE sp.phone = :phone OR l.custom_data->>'raw_phone' = :phone " +
             "LIMIT 1", nativeQuery = true)
     Optional<CrmLead> findFirstByPhoneNative(@Param("phone") String phone);
+
+    // 1. Đếm số lượng Khách đang chăm (Chưa Chốt/Chưa Rớt) trong các Luồng bị gỡ
+    @Query("SELECT COUNT(l) FROM CrmLead l WHERE l.assignedTo = :userId AND l.pipelineId IN :pipelineIds " +
+            "AND l.stageId NOT IN (SELECT s.id FROM CrmStage s WHERE s.isWonStage = true OR s.isLostStage = true)")
+    int countActiveLeadsInPipelines(@Param("userId") Long userId, @Param("pipelineIds") java.util.Set<Long> pipelineIds);
+
+    // 2. OPTION C: Ép toàn bộ Khách đang chăm trong các Luồng bị gỡ về Ao Chung
+    @Modifying
+    @Query("UPDATE CrmLead l SET l.assignedTo = null, l.updatedAt = CURRENT_TIMESTAMP " +
+            "WHERE l.assignedTo = :userId AND l.pipelineId IN :pipelineIds " +
+            "AND l.stageId NOT IN (SELECT s.id FROM CrmStage s WHERE s.isWonStage = true OR s.isLostStage = true)")
+    void returnLeadsToPoolInPipelines(@Param("userId") Long userId, @Param("pipelineIds") java.util.Set<Long> pipelineIds);
+
+    // 3. OPTION B: Chuyển giao toàn bộ Khách đang chăm sang cho Sale khác (Giữ nguyên Cột)
+    @Modifying
+    @Query("UPDATE CrmLead l SET l.assignedTo = :newAssigneeId, l.updatedAt = CURRENT_TIMESTAMP " +
+            "WHERE l.assignedTo = :oldAssigneeId AND l.pipelineId IN :pipelineIds " +
+            "AND l.stageId NOT IN (SELECT s.id FROM CrmStage s WHERE s.isWonStage = true OR s.isLostStage = true)")
+    void reassignLeadsInPipelines(@Param("oldAssigneeId") Long oldAssigneeId, @Param("newAssigneeId") Long newAssigneeId, @Param("pipelineIds") java.util.Set<Long> pipelineIds);
+
+    // Lấy tất cả khách nằm ở cột LOST trong khoảng thời gian (Dựa vào ngày cập nhật cuối cùng)
+    @Query("SELECT l FROM CrmLead l WHERE l.stageId IN (SELECT s.id FROM CrmStage s WHERE s.isLostStage = true) " +
+            "AND l.updatedAt >= :startDate AND l.updatedAt <= :endDate")
+    List<CrmLead> findLostLeadsByDateRange(@Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
+
+    @Query("SELECT l.lostReasonId, COUNT(l.id) FROM CrmLead l " +
+            "WHERE l.stageId IN (SELECT s.id FROM CrmStage s WHERE s.isLostStage = true) " +
+            "AND l.updatedAt >= :startDate AND l.updatedAt <= :endDate " +
+            "GROUP BY l.lostReasonId")
+    List<Object[]> countLostLeadsByReason(@Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
+
+    @Query("SELECT DISTINCT l.pipelineId FROM CrmLead l WHERE l.assignedTo = :saleId")
+    List<Long> findDistinctPipelineIdsByAssignedTo(@Param("saleId") Long saleId);
+
+    // 1. Tìm khách sắp đến ngày chốt (trong 7 ngày tới)
+    @Query("SELECT l FROM CrmLead l " +
+            "WHERE l.assignedTo = :saleId " +
+            "AND l.stageId NOT IN (SELECT s.id FROM CrmStage s WHERE s.isWonStage = true OR s.isLostStage = true) " +
+            "AND l.expectedClosingDate BETWEEN :now AND :next7Days " +
+            "ORDER BY l.expectedClosingDate ASC")
+    List<CrmLead> findUpcomingLeads(@Param("saleId") Long saleId, @Param("now") LocalDateTime now, @Param("next7Days") LocalDateTime next7Days);
+
+    // 2. Tìm khách bị bỏ quên (Không tương tác quá X ngày)
+    @Query("SELECT l FROM CrmLead l " +
+            "WHERE l.assignedTo = :saleId " +
+            "AND l.stageId NOT IN (SELECT s.id FROM CrmStage s WHERE s.isWonStage = true OR s.isLostStage = true) " +
+            "AND (l.lastInteractionAt IS NULL OR l.lastInteractionAt < :staleThreshold) " +
+            "ORDER BY l.lastInteractionAt ASC")
+    List<CrmLead> findStaleLeads(@Param("saleId") Long saleId, @Param("staleThreshold") LocalDateTime staleThreshold);
+
+    // ====================================================================
+    // 🌟 QUERY LẤY DOANH THU VÀ SỐ KHÁCH THỰC TẾ CHO DASHBOARD SALE
+    // ====================================================================
+    @Query(value = "SELECT COUNT(l.id), SUM(COALESCE(l.expected_revenue, 0)) FROM crm_leads l " +
+            "WHERE l.assigned_to = :saleId " +
+            "AND l.stage_id IN (SELECT id FROM crm_stages WHERE is_won_stage = true) " +
+            "AND TO_CHAR(l.updated_at, 'MM-YYYY') = :monthYear", nativeQuery = true)
+    List<Object[]> getActualKpiForSale(@Param("saleId") Long saleId, @Param("monthYear") String monthYear);
+
+    @Query("SELECT l FROM CrmLead l " +
+            "WHERE l.stageId IN (SELECT s.id FROM CrmStage s WHERE s.isWonStage = true) " +
+            "AND l.updatedAt >= :startDate AND l.updatedAt <= :endDate " +
+            "ORDER BY l.updatedAt DESC")
+    List<CrmLead> findWonLeadsByDateRange(
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    boolean existsByTransactionCode(String transactionCode);
+
+    // ====================================================================================
+    // THUẬT TOÁN ROUND-ROBIN MỚI: CÁCH LY THEO PIPELINE VÀ KIỂM TRA SỨC CHỨA ĐỘC LẬP
+    // ====================================================================================
+    @Query(value = """
+        SELECT u.id FROM users u
+        JOIN crm_sale_pipeline_configs spc ON u.id = spc.user_id
+        WHERE spc.pipeline_id = :pipelineId
+        AND spc.is_active = true 
+        AND (
+            -- Tính số khách ĐANG CHĂM của Sale này TẠI PIPELINE NÀY
+            SELECT COUNT(l.id) FROM crm_leads l 
+            WHERE l.assigned_to = u.id 
+            AND l.pipeline_id = :pipelineId 
+            AND l.stage_id NOT IN (
+                SELECT s.id FROM crm_stages s WHERE s.is_won_stage = true OR s.is_lost_stage = true
+            )
+        ) < spc.max_capacity
+        ORDER BY (
+            -- Ưu tiên Sale đang có ÍT KHÁCH NHẤT trong PIPELINE NÀY
+            SELECT COUNT(l.id) FROM crm_leads l 
+            WHERE l.assigned_to = u.id 
+            AND l.pipeline_id = :pipelineId 
+            AND l.stage_id NOT IN (
+                SELECT s.id FROM crm_stages s WHERE s.is_won_stage = true OR s.is_lost_stage = true
+            )
+        ) ASC, 
+        u.id ASC -- Nếu số khách bằng nhau, chia theo thứ tự ID để tránh lỗi vòng lặp
+        LIMIT 1
+    """, nativeQuery = true)
+    Long findNextSaleIdRoundRobinForPipeline(@Param("pipelineId") Long pipelineId);
+
+    // Đếm số khách ĐANG CHĂM của 1 Sale trong 1 Pipeline cụ thể
+    @Query("SELECT COUNT(l) FROM CrmLead l WHERE l.assignedTo = :userId AND l.pipelineId = :pipelineId " +
+            "AND l.stageId NOT IN (SELECT s.id FROM CrmStage s WHERE s.isWonStage = true OR s.isLostStage = true)")
+    int countActiveLeadsForSaleInPipeline(@Param("userId") Long userId, @Param("pipelineId") Long pipelineId);
+
+    @Modifying
+    @Query(value = "UPDATE crm_leads SET is_subscribed_email = false WHERE custom_data->>'raw_email' = :email", nativeQuery = true)
+    void disableSubscriptionByRawEmail(@Param("email") String email);
 }

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { crmSettingService, type PipelineDto, type StageDto, type LostReasonDto, type LeadSourceDto } from '../services/crm-settings.service';
+import { crmSettingService, type PipelineDto, type StageDto, type LostReasonDto, type LeadSourceDto, type TagDto } from '../services/crm-settings.service';
 import { useAppStore } from '@/stores/app.store';
 
 export const useCrmSettingsStore = defineStore('crmSettings', () => {
@@ -10,6 +10,9 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
   const leadSources = ref<LeadSourceDto[]>([]); // 🌟 THÊM STATE NÀY
   const stages = ref<StageDto[]>([]);
   const lostReasons = ref<LostReasonDto[]>([]);
+
+  const tags = ref<TagDto[]>([]);
+  const activeTags = ref<TagDto[]>([]); // Dành cho Sale gắn nhãn
   
   const isLoading = ref(false);
   const isSubmitting = ref(false);
@@ -102,8 +105,47 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
     } 
   };
 
+  const fetchAllTags = async () => {
+    isLoading.value = true;
+    try {
+      const res: any = await crmSettingService.getAllTags();
+      tags.value = res.result || res.data || [];
+    } catch (e) { appStore.notifyError('Lỗi tải danh mục Nhãn'); } 
+    finally { isLoading.value = false; }
+  };
+
+  const fetchActiveTags = async () => {
+    try {
+      const res: any = await crmSettingService.getActiveTags();
+      activeTags.value = res.result || res.data || [];
+    } catch (e) { console.error('Lỗi tải danh mục Nhãn để Sale chọn'); } 
+  };
+
+  const saveTagAction = async (data: TagDto) => {
+    isSubmitting.value = true;
+    try {
+      data.id ? await crmSettingService.updateTag(data.id, data) : await crmSettingService.createTag(data);
+      appStore.notifySuccess('Lưu Nhãn thành công');
+      await fetchAllTags();
+      return true;
+    } catch (e: any) { 
+      appStore.notifyError(e.response?.data?.message || 'Lỗi lưu Nhãn'); 
+      return false; 
+    } finally { isSubmitting.value = false; }
+  };
+
+  const toggleTagStatusAction = async (id: number) => {
+    try {
+      await crmSettingService.toggleTagStatus(id);
+      appStore.notifySuccess('Đã đổi trạng thái Nhãn');
+      return true;
+    } catch (e) { appStore.notifyError('Lỗi đổi trạng thái Nhãn'); return false; }
+  };
+
   return {
     pipelines, stages, lostReasons, isLoading, isSubmitting, leadSources,
-    fetchPipelines, savePipeline, fetchStages, saveStage, fetchLostReasons, saveLostReason, deletePipelineAction, fetchLeadSources
+    tags, activeTags, // Xuất biến
+    fetchPipelines, savePipeline, fetchStages, saveStage, fetchLostReasons, saveLostReason, deletePipelineAction, fetchLeadSources,
+    fetchAllTags, fetchActiveTags, saveTagAction, toggleTagStatusAction // Xuất Action
   };
 });

@@ -29,4 +29,9 @@ public interface VerificationCodeRepository extends JpaRepository<VerificationCo
             @Param("channel") VerificationChannel channel,
             @Param("now") LocalDateTime now
     );
+
+    Optional<VerificationCode> findTopByIdentifierAndPurposeAndIsUsedFalseOrderByCreatedAtDesc(
+            String identifier,
+            VerificationCode.VerificationPurpose purpose
+    );
 }

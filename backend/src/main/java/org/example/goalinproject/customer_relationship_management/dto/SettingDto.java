@@ -23,6 +23,8 @@ public class SettingDto {
         private String color;
         private Integer orderIndex;
         private Integer probability; // Tỉ lệ chốt đơn (0-100)
+        private Boolean isWonStage;
+        private Boolean isLostStage;
     }
 
     @Data

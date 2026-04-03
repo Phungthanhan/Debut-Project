@@ -37,13 +37,13 @@
                 <template #default="{ row }">
                   <div class="flex flex-wrap gap-1 items-center">
                     <el-tag 
-                      v-for="pid in row.allowedPipelineIds" :key="pid" 
+                      v-for="conf in row.pipelineConfigs" :key="conf.pipelineId" 
                       size="small" type="info" 
                       class="!rounded-md !border-none !bg-slate-100 !text-slate-600 font-bold"
                     >
-                      {{ getPipelineName(pid) }}
+                      {{ getPipelineName(conf.pipelineId) }}
                     </el-tag>
-                    <span v-if="!row.allowedPipelineIds?.length" class="text-xs text-rose-500 italic font-medium">Chưa phân luồng</span>
+                    <span v-if="!row.pipelineConfigs?.length" class="text-xs text-rose-500 italic font-medium">Chưa phân luồng</span>
                     
                     <el-button link type="primary" class="!ml-2" @click="openPipelineAssignModal(row)">
                       <el-icon><EditPen /></el-icon>
@@ -52,7 +52,7 @@
                 </template>
               </el-table-column>
 
-              <el-table-column label="Sức chứa (Capacity)" min-width="200">
+              <el-table-column label="Sức chứa TỔNG" min-width="200">
                 <template #default="{ row }">
                   <div class="pr-6">
                     <div class="flex justify-between text-xs font-bold mb-1 items-center">
@@ -63,21 +63,31 @@
                         <el-icon class="mr-1"><EditPen /></el-icon>
                       </el-button>
                     </div>
-                    <el-progress :percentage="Math.min((row.currentLeadsCount / row.maxLeadsCapacity) * 100, 100) || 0" :show-text="false" :color="getCapacityColor(row.currentLeadsCount, row.maxLeadsCapacity).hex" :stroke-width="8" />
+                    <el-progress 
+                      :percentage="Math.min((row.currentLeadsCount / row.maxLeadsCapacity) * 100, 100) || 0" 
+                      :show-text="false" 
+                      :color="getCapacityColor(row.currentLeadsCount, row.maxLeadsCapacity).hex" 
+                      :stroke-width="8" 
+                    />
                   </div>
                 </template>
               </el-table-column>
 
               <el-table-column label="Auto-Receive" width="130" align="center">
                 <template #default="{ row }">
-                  <el-switch v-model="row.isAutoReceive" inline-prompt active-text="ON" inactive-text="OFF" class="!scale-110" style="--el-switch-on-color: #10b981; --el-switch-off-color: #cbd5e1" @change="handleToggleStatus(row)" />
+                  <el-switch 
+                    v-model="row.isAutoReceive" 
+                    inline-prompt active-text="ON" inactive-text="OFF" class="!scale-110" 
+                    style="--el-switch-on-color: #10b981; --el-switch-off-color: #cbd5e1" 
+                    @change="handleToggleStatus(row)" 
+                  />
                 </template>
               </el-table-column>
 
               <el-table-column label="Thao tác" width="220" align="center" fixed="right">
                 <template #default="{ row }">
                   <div class="flex flex-col gap-2">
-                    <el-button type="info" plain size="small" class="!rounded-lg !m-0" @click="$router.push(`/crm/staff-workspace/${row.userId}`)">
+                    <el-button type="info" plain size="small" class="!rounded-lg !m-0" @click="$router.push(`staff-workspace/${row.userId}`)">
                       👁️ Xem Bàn Làm Việc
                     </el-button>
                     <el-button type="primary" plain size="small" class="!rounded-lg !m-0" @click="openReassignModal(row)">
@@ -90,29 +100,100 @@
           </div>
         </el-tab-pane>
 
+        <el-tab-pane label="📡 Radar Sức Chứa (Luồng)" name="radar">
+          <div class="py-4">
+            <div class="flex items-center gap-4 mb-6 bg-slate-50 p-4 rounded-xl border border-slate-100">
+              <span class="font-bold text-slate-700">🔍 Chọn Luồng (Pipeline) để soi:</span>
+              <el-select v-model="radarPipelineId" class="w-64" placeholder="Chọn luồng..." @change="loadRadarStats">
+                <el-option v-for="p in settingsStore.pipelines" :key="p.id" :label="p.name" :value="p.id" />
+              </el-select>
+            </div>
+
+            <div v-if="store.currentRadarStat" v-loading="store.isRadarLoading" class="animate-fade-in">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <div class="bg-indigo-50 p-5 rounded-2xl border border-indigo-100">
+                  <p class="text-xs font-black text-indigo-400 uppercase tracking-widest mb-1">Tổng Quân Số</p>
+                  <p class="text-3xl font-black text-indigo-700">{{ store.currentRadarStat.totalSales }} Sale</p>
+                </div>
+                <div class="bg-blue-50 p-5 rounded-2xl border border-blue-100">
+                  <p class="text-xs font-black text-blue-400 uppercase tracking-widest mb-1">Đang Ôm Số (In-progress)</p>
+                  <p class="text-3xl font-black text-blue-700">{{ store.currentRadarStat.currentTotalLeads }} Khách</p>
+                </div>
+                <div class="bg-emerald-50 p-5 rounded-2xl border border-emerald-100">
+                  <p class="text-xs font-black text-emerald-400 uppercase tracking-widest mb-1">Tổng Sức Chứa</p>
+                  <div class="flex items-baseline gap-2">
+                    <p class="text-3xl font-black text-emerald-700">{{ store.currentRadarStat.totalCapacity }}</p>
+                    <span class="text-sm font-bold text-emerald-600">(Còn dư {{ Math.max(0, store.currentRadarStat.totalCapacity - store.currentRadarStat.currentTotalLeads) }})</span>
+                  </div>
+                </div>
+              </div>
+
+              <h3 class="font-black text-slate-700 mb-3">Chi tiết từng nhân sự trong luồng:</h3>
+              <el-table :data="store.currentRadarStat.staffDetails" border class="!rounded-xl shadow-sm">
+                <el-table-column label="Sale Phụ Trách" prop="staffName" min-width="150" />
+                <el-table-column label="Trạng Thái Nhận Số" width="160" align="center">
+                  <template #default="{row}">
+                    <el-tag :type="row.isActive ? 'success' : 'danger'" effect="dark" class="!font-bold !border-none !rounded-md">
+                      {{ row.isActive ? 'ĐANG BẬT ON' : 'ĐANG TẮT OFF' }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column label="Sức tải TẠI LUỒNG NÀY" min-width="250">
+                  <template #default="{row}">
+                    <div class="flex justify-between text-xs font-bold mb-1 items-center">
+                      <span :class="getCapacityColor(row.currentLeads, row.maxCapacity).text">
+                        Đang ôm: {{ row.currentLeads }} / Giới hạn: {{ row.maxCapacity }}
+                      </span>
+                    </div>
+                    <el-progress 
+                      :percentage="Math.min((row.currentLeads / row.maxCapacity) * 100, 100) || 0" 
+                      :show-text="false" 
+                      :color="getCapacityColor(row.currentLeads, row.maxCapacity).hex" 
+                      :stroke-width="8" 
+                    />
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
+            
+            <div v-else-if="!store.isRadarLoading && radarPipelineId" class="text-center py-10 text-slate-400">
+              Chưa có dữ liệu hoặc không có Sale nào được gán vào luồng này.
+            </div>
+            <div v-else class="text-center py-10 text-slate-400 italic">
+              Vui lòng chọn một luồng ở phía trên để xem báo cáo sức chứa.
+            </div>
+          </div>
+        </el-tab-pane>
+
         <el-tab-pane label="Giao Chỉ Tiêu KPI" name="kpi">
           <div class="py-4">
             
-            <div class="flex flex-wrap items-center gap-3 mb-6 bg-slate-50 p-4 rounded-xl border border-slate-100">
-              <div class="flex items-center gap-2 font-bold text-slate-700 mr-2">
-                <span>📅 Xem KPI theo:</span>
+            <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-6 bg-slate-50 p-4 rounded-xl border border-slate-100">
+              <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center gap-2 font-bold text-slate-700 mr-2">
+                  <span>📅 Chọn Tháng giao KPI:</span>
+                </div>
+                <div class="w-48 ml-2">
+                  <el-date-picker 
+                    v-model="filterKpiValue" 
+                    type="month" 
+                    format="MM/YYYY" 
+                    value-format="MM-YYYY" 
+                    placeholder="Chọn tháng" 
+                    :clearable="false" 
+                    @change="loadKpis" 
+                    class="w-full" 
+                  />
+                </div>
               </div>
-              
-              <el-radio-group v-model="filterKpiType" size="large" @change="handleFilterKpiTypeChange">
-                <el-radio-button label="MONTH">Tháng</el-radio-button>
-                <el-radio-button label="QUARTER">Quý</el-radio-button>
-                <el-radio-button label="YEAR">Năm</el-radio-button>
-              </el-radio-group>
 
-              <div class="w-48 ml-2">
-                <el-date-picker v-if="filterKpiType === 'MONTH'" v-model="filterKpiValue" type="month" format="MM/YYYY" value-format="MM-YYYY" placeholder="Chọn tháng" :clearable="false" @change="loadKpis" class="w-full" />
-                <el-select v-else-if="filterKpiType === 'QUARTER'" v-model="filterKpiValue" @change="loadKpis" class="w-full">
-                  <el-option label="Quý 1 - 2026" value="Q1-2026" />
-                  <el-option label="Quý 2 - 2026" value="Q2-2026" />
-                  <el-option label="Quý 3 - 2026" value="Q3-2026" />
-                  <el-option label="Quý 4 - 2026" value="Q4-2026" />
-                </el-select>
-                <el-date-picker v-else v-model="filterKpiValue" type="year" format="YYYY" value-format="YYYY" placeholder="Chọn năm" :clearable="false" @change="loadKpis" class="w-full" />
+              <div class="flex gap-2">
+                <el-button type="primary" plain class="!rounded-xl font-bold border-indigo-200 text-indigo-600" @click="showImportKpiModal = true">
+                  <span class="mr-2">📥</span> Nạp File Excel
+                </el-button>
+                <el-button v-if="hasDraftKpis" type="success" class="!rounded-xl font-bold shadow-md shadow-emerald-200" @click="handleLockKpi" :loading="store.isSubmitting">
+                  <span class="mr-2">🔒</span> Chốt KPI (Ban Hành)
+                </el-button>
               </div>
             </div>
 
@@ -123,28 +204,72 @@
                 </template>
               </el-table-column>
 
-              <el-table-column label="Chỉ tiêu Số lượng">
+              <el-table-column label="Chỉ tiêu Khách chốt" min-width="140">
                 <template #default="{ row }">
-                  <span class="font-bold text-blue-600">{{ getStaffKpi(row.userId)?.targetLeads || 0 }} khách</span>
+                  <div v-if="getStaffKpi(row.userId)?.status === 'PENDING_APPROVAL'" class="flex items-center gap-1">
+                    <span class="text-slate-400 line-through text-xs font-medium">{{ getStaffKpi(row.userId)?.targetLeads }}</span>
+                    <span class="text-slate-300 text-xs">➔</span>
+                    <span class="font-black text-orange-500">{{ getStaffKpi(row.userId)?.proposedTargetLeads }}</span>
+                  </div>
+                  <span v-else class="font-bold text-blue-600">{{ getStaffKpi(row.userId)?.targetLeads || 0 }} khách</span>
                 </template>
               </el-table-column>
 
-              <el-table-column label="Chỉ tiêu Doanh thu">
+              <el-table-column label="Chỉ tiêu Doanh thu" min-width="180">
                 <template #default="{ row }">
-                  <span class="font-bold text-emerald-600">{{ formatCurrency(getStaffKpi(row.userId)?.targetRevenue) }}</span>
+                  <div v-if="getStaffKpi(row.userId)?.status === 'PENDING_APPROVAL'" class="flex flex-col justify-center">
+                    <span class="text-slate-400 line-through text-[11px] font-medium leading-none mb-1">{{ formatCurrency(getStaffKpi(row.userId)?.targetRevenue) }}</span>
+                    <span class="font-black text-orange-500 text-sm leading-none">{{ formatCurrency(getStaffKpi(row.userId)?.proposedTargetRevenue) }}</span>
+                  </div>
+                  <span v-else class="font-bold text-emerald-600">{{ formatCurrency(getStaffKpi(row.userId)?.targetRevenue) }}</span>
                 </template>
               </el-table-column>
 
-              <el-table-column label="Hạn chót (Deadline)">
+              <el-table-column label="Deadline" min-width="120">
                 <template #default="{ row }">
-                  <span class="text-slate-500 font-medium">{{ formatDate(getStaffKpi(row.userId)?.deadline) || 'Chưa thiết lập' }}</span>
+                  <div v-if="getStaffKpi(row.userId)?.status === 'PENDING_APPROVAL'" class="flex flex-col justify-center">
+                    <span class="text-slate-400 line-through text-[11px] font-medium leading-none mb-1">{{ formatDate(getStaffKpi(row.userId)?.deadline) }}</span>
+                    <span class="font-black text-orange-500 text-xs leading-none">{{ formatDate(getStaffKpi(row.userId)?.proposedDeadline) }}</span>
+                  </div>
+                  <span v-else class="text-slate-500 font-medium">{{ formatDate(getStaffKpi(row.userId)?.deadline) || '-' }}</span>
                 </template>
               </el-table-column>
 
-              <el-table-column label="Thao tác" width="120" align="center">
+              <el-table-column label="Trạng thái" width="140" align="center">
                 <template #default="{ row }">
-                  <el-button type="warning" text bg class="!rounded-lg" @click="openKpiModal(row.userId)">
-                    ✏️ Thiết lập
+                  <el-tag v-if="getStaffKpi(row.userId)?.status === 'LOCKED'" type="success" effect="dark" class="!rounded-md !border-none !font-bold">ĐÃ CHỐT</el-tag>
+                  <el-tag v-else-if="getStaffKpi(row.userId)?.status === 'DRAFT'" type="warning" effect="light" class="!rounded-md !border-none !font-bold">BẢN NHÁP</el-tag>
+                  
+                  <el-tooltip 
+                    v-else-if="getStaffKpi(row.userId)?.status === 'PENDING_APPROVAL'" 
+                    :content="`Lý do: ${getStaffKpi(row.userId)?.reviseReason}`" 
+                    placement="top"
+                  >
+                    <el-tag type="danger" effect="light" class="!rounded-md !border-none !font-bold cursor-help">CHỜ DUYỆT SỬA</el-tag>
+                  </el-tooltip>
+
+                  <span v-else class="text-xs text-slate-400 italic">Chưa giao</span>
+                </template>
+              </el-table-column>
+
+              <el-table-column label="Thao tác" width="140" align="center">
+                <template #default="{ row }">
+                  <span v-if="getStaffKpi(row.userId)?.status === 'PENDING_APPROVAL'" class="text-[11px] text-orange-400 font-bold bg-orange-50 px-2 py-1 rounded-md">
+                    ⏳ Đang đợi Sale
+                  </span>
+                  <el-button 
+                    v-else-if="getStaffKpi(row.userId)?.status === 'LOCKED'" 
+                    type="danger" text bg class="!rounded-lg !text-xs !font-bold" 
+                    @click="openReviseKpiModal(row.userId)"
+                  >
+                    📝 Sửa
+                  </el-button>
+                  <el-button 
+                    v-else 
+                    type="warning" text bg class="!rounded-lg !text-xs !font-bold" 
+                    @click="openKpiModal(row.userId)"
+                  >
+                    ✏️ Nhập thủ công
                   </el-button>
                 </template>
               </el-table-column>
@@ -161,34 +286,89 @@
       </div>
       <el-form label-position="top">
         <el-form-item label="Chọn Luồng (Pipeline)" required>
-          <el-select v-model="selectedPipelineId" class="w-full" placeholder="Chọn Pipeline..."><el-option v-for="p in settingsStore.pipelines" :key="p.id" :label="p.name" :value="p.id" /></el-select>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="showDistributeModal = false" class="!rounded-lg">Hủy</el-button>
-        <el-button type="primary" @click="handleConfirmDistribute" :loading="store.isSubmitting" :disabled="!selectedPipelineId" class="!rounded-lg !bg-indigo-600 !border-none">Bắt đầu Chia số</el-button>
-      </template>
-    </el-dialog>
-
-    <el-dialog v-model="showPipelineModal" :title="`🔗 Phân công Luồng cho Nhân viên #${assignPipelineForm.userId}`" width="400px" class="!rounded-2xl">
-      <p class="text-sm text-slate-500 mb-4">Nhân viên này sẽ chỉ được phép nhận và chăm sóc khách hàng thuộc các luồng được chọn dưới đây.</p>
-      
-      <el-form label-position="top">
-        <el-form-item label="Các luồng được phép truy cập">
-          <el-select v-model="assignPipelineForm.pipelineIds" multiple class="w-full" placeholder="Chọn luồng...">
+          <el-select v-model="selectedPipelineId" class="w-full" placeholder="Chọn Pipeline...">
             <el-option v-for="p in settingsStore.pipelines" :key="p.id" :label="p.name" :value="p.id" />
           </el-select>
         </el-form-item>
       </el-form>
-      
       <template #footer>
-        <el-button @click="showPipelineModal = false" class="!rounded-lg">Hủy</el-button>
-        <el-button type="primary" @click="submitPipelineAssign" :loading="store.isSubmitting" class="!rounded-lg !bg-indigo-600 !border-none">Lưu phân công</el-button>
+        <el-button @click="showDistributeModal = false" class="!rounded-lg">Hủy</el-button>
+        <el-button type="primary" @click="handleConfirmDistribute" :loading="store.isSubmitting" :disabled="!selectedPipelineId" class="!rounded-lg !bg-indigo-600 !border-none">
+          Bắt đầu Chia số
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="showPipelineModal" :title="`🔗 Phân công & Cấp mức trần cho Sale #${assignPipelineForm.userId}`" width="500px" class="!rounded-2xl" @closed="selectedPipelinesForAssign = []">
+      <p class="text-sm text-slate-500 mb-4">Chọn các luồng nhân viên này được phép chăm, và đặt "Sức chứa tối đa" cho riêng từng luồng.</p>
+      
+      <div class="mb-4">
+        <label class="block font-bold text-slate-700 mb-1">1. Các luồng được phép truy cập:</label>
+        <el-select v-model="selectedPipelinesForAssign" multiple class="w-full" placeholder="Chọn luồng..." @change="syncPipelineConfigList">
+          <el-option v-for="p in settingsStore.pipelines" :key="p.id" :label="p.name" :value="p.id" />
+        </el-select>
+      </div>
+
+      <div v-if="assignPipelineForm.pipelines.length > 0" class="bg-slate-50 p-4 rounded-xl border border-slate-100">
+        <label class="block font-bold text-slate-700 mb-3">2. Đặt mức trần (Capacity) độc lập:</label>
+        
+        <div v-for="config in assignPipelineForm.pipelines" :key="config.pipelineId" class="flex justify-between items-center mb-3 pb-3 border-b border-slate-200/50 last:mb-0 last:pb-0 last:border-none">
+          <span class="font-bold text-sm text-indigo-700">{{ getPipelineName(config.pipelineId) }}</span>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-400">Tối đa:</span>
+            <el-input-number v-model="config.maxCapacity" :min="1" size="small" class="!w-24" />
+          </div>
+        </div>
+      </div>
+
+      <template #footer>
+        <el-button @click="showPipelineModal = false" class="!rounded-lg font-bold">Hủy</el-button>
+        <el-button type="primary" @click="submitPipelineAssign" :loading="store.isSubmitting" class="!rounded-lg !bg-indigo-600 !border-none font-bold">
+          Lưu phân công
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="showRevocationModal" title="⚠️ Xử lý Khách Hàng Tồn Đọng" width="600px" class="!rounded-2xl" @closed="danglingAction = 'KEEP'; newAssigneeIdForRevocation = null;">
+      <el-alert type="warning" show-icon :closable="false" class="mb-4 !rounded-xl !bg-orange-50 border border-orange-200">
+        <template #title>
+          <span class="font-black text-orange-800 text-base">Nhân viên này đang chăm sóc {{ affectedLeadsCount }} khách hàng thuộc các luồng vừa bị tước quyền!</span>
+        </template>
+        <p class="text-sm font-medium text-orange-700 mt-2">Bạn muốn xử lý số khách đang dang dở này như thế nào?</p>
+      </el-alert>
+
+      <el-radio-group v-model="danglingAction" class="w-full flex flex-col gap-3">
+        <el-radio value="KEEP" class="!h-auto !p-4 !border !border-slate-200 !rounded-xl w-full mx-0 shadow-sm hover:border-indigo-400 transition-all" border>
+          <div class="flex flex-col ml-2 whitespace-normal">
+            <span class="font-bold text-slate-800 text-[15px]">A. Cho phép làm nốt (Khuyên dùng)</span>
+            <span class="text-sm text-slate-500 mt-1 leading-snug">Sale vẫn tiếp tục chăm sóc {{ affectedLeadsCount }} khách cũ cho đến khi chốt.</span>
+          </div>
+        </el-radio>
+        <el-radio value="REASSIGN" class="!h-auto !p-4 !border !border-slate-200 !rounded-xl w-full mx-0 shadow-sm hover:border-indigo-400 transition-all" border>
+          <div class="flex flex-col ml-2 whitespace-normal">
+            <span class="font-bold text-slate-800 text-[15px]">B. Chuyển giao ngay (Reassign)</span>
+            <span class="text-sm text-slate-500 mt-1 mb-2 leading-snug">Bàn giao {{ affectedLeadsCount }} khách này sang cho Sale khác.</span>
+            <div v-if="danglingAction === 'REASSIGN'" class="mt-2 w-full pr-4" @click.prevent>
+              <el-select v-model="newAssigneeIdForRevocation" class="w-full" placeholder="Chọn Sale nhận bàn giao..."><el-option v-for="staff in store.staffList.filter(s => s.userId !== assignPipelineForm.userId)" :key="staff.userId" :label="staff.staffName || 'Sale #' + staff.userId" :value="staff.userId" /></el-select>
+            </div>
+          </div>
+        </el-radio>
+        <el-radio value="RETURN_TO_POOL" class="!h-auto !p-4 !border !border-rose-200 !rounded-xl w-full mx-0 shadow-sm hover:bg-rose-50 transition-all" border>
+          <div class="flex flex-col ml-2 whitespace-normal">
+            <span class="font-bold text-rose-600 text-[15px]">C. Ép thu hồi về Ao Chung</span>
+            <span class="text-sm text-rose-500 mt-1 leading-snug">Ném {{ affectedLeadsCount }} khách này về Ao chung để chia lại.</span>
+          </div>
+        </el-radio>
+      </el-radio-group>
+      <template #footer>
+        <el-button @click="showRevocationModal = false" class="!rounded-lg font-bold">Hủy bỏ</el-button>
+        <el-button type="primary" @click="confirmPipelineAssign" :loading="store.isSubmitting" :disabled="danglingAction === 'REASSIGN' && !newAssigneeIdForRevocation" class="!rounded-lg !bg-indigo-600 !border-none font-bold px-6">
+          Xác nhận thực thi
+        </el-button>
       </template>
     </el-dialog>
 
     <el-dialog v-model="showReassignModal" :title="`🔄 Điều chuyển khách của Sale #${reassignForm.sourceStaffId}`" width="800px" class="!rounded-2xl" @closed="reassignSelectedLeads = []">
-      
       <div class="flex gap-4 mb-4 items-center bg-orange-50 p-3 rounded-xl border border-orange-100">
         <div class="flex-1">
            <label class="block text-xs font-bold text-orange-800 mb-1">Chuyển sang cho nhân viên (Bắt buộc):</label>
@@ -197,57 +377,93 @@
            </el-select>
         </div>
       </div>
-
       <p class="font-bold text-slate-800 mb-2">Danh sách khách hàng đang được chăm sóc:</p>
-      
       <el-table :data="sourceStaffLeads" v-loading="isLoadingStaffLeads" max-height="350" border size="small" @selection-change="handleLeadSelection" class="!rounded-lg shadow-sm">
         <el-table-column type="selection" width="50" align="center" />
-        <el-table-column label="Thông tin Khách" min-width="150">
-          <template #default="{ row }">
-            <div class="font-bold text-indigo-600">{{ row.studentName || 'Khách vãng lai' }}</div>
-            <div class="text-xs text-slate-500">{{ row.phone }}</div>
-          </template>
-        </el-table-column>
+        <el-table-column label="Thông tin Khách" min-width="150"><template #default="{ row }"><div class="font-bold text-indigo-600">{{ row.studentName || 'Khách vãng lai' }}</div><div class="text-xs text-slate-500">{{ row.phone }}</div></template></el-table-column>
         <el-table-column label="Nguồn" prop="utmSource" width="120" align="center" />
-        <el-table-column label="Tiềm năng" width="120" align="right">
-          <template #default="{ row }"><span class="font-bold text-emerald-600">{{ formatCurrency(row.expectedRevenue) }}</span></template>
-        </el-table-column>
+        <el-table-column label="Tiềm năng" width="120" align="right"><template #default="{ row }"><span class="font-bold text-emerald-600">{{ formatCurrency(row.expectedRevenue) }}</span></template></el-table-column>
         <template #empty><div class="py-10 text-center text-slate-400">Nhân viên này hiện không cầm khách nào.</div></template>
       </el-table>
-
-      <template #footer>
-        <div class="flex justify-between items-center w-full">
-           <span class="text-sm font-bold text-slate-500">Đã chọn: <b class="text-indigo-600">{{reassignSelectedLeads.length}}</b> khách</span>
-           <div>
-              <el-button @click="showReassignModal = false" class="!rounded-lg">Hủy</el-button>
-              <el-button type="primary" @click="handleReassign" :loading="store.isSubmitting" :disabled="!reassignForm.newAssigneeId || reassignSelectedLeads.length === 0" class="!rounded-lg !bg-indigo-600 !border-none">Xác nhận Chuyển</el-button>
-           </div>
-        </div>
-      </template>
+      <template #footer><div class="flex justify-between items-center w-full"><span class="text-sm font-bold text-slate-500">Đã chọn: <b class="text-indigo-600">{{reassignSelectedLeads.length}}</b> khách</span><div><el-button @click="showReassignModal = false" class="!rounded-lg">Hủy</el-button><el-button type="primary" @click="handleReassign" :loading="store.isSubmitting" :disabled="!reassignForm.newAssigneeId || reassignSelectedLeads.length === 0" class="!rounded-lg !bg-indigo-600 !border-none">Xác nhận Chuyển</el-button></div></div></template>
     </el-dialog>
 
-    <el-dialog v-model="showKpiModal" :title="`🎯 Thiết lập KPI (${kpiForm.targetPeriod})`" width="450px" class="!rounded-2xl">
-      <div class="bg-blue-50 text-blue-700 p-3 rounded-lg text-sm font-medium mb-4">
-        Bạn đang giao KPI cho <b>Nhân viên #{{ kpiForm.salesId }}</b>. <br>
-        Kỳ đánh giá: <b>{{ kpiForm.targetPeriod }}</b>
-      </div>
-
+    <el-dialog v-model="showKpiModal" :title="`✏️ Nhập Nháp KPI (${kpiForm.targetPeriod})`" width="450px" class="!rounded-2xl">
+      <div class="bg-blue-50 text-blue-700 p-3 rounded-lg text-sm font-medium mb-4">Bạn đang tạo bản nháp KPI cho <b>Nhân viên #{{ kpiForm.salesId }}</b>. Bản nháp này Sale sẽ chưa nhìn thấy.</div>
       <el-form :model="kpiForm" label-position="top">
         <div class="grid grid-cols-2 gap-4">
-          <el-form-item label="Số Lead Cần Chốt">
-            <el-input-number v-model="kpiForm.targetLeads" :min="0" class="w-full" />
-          </el-form-item>
-          <el-form-item label="Doanh Thu (VNĐ)">
-            <el-input-number v-model="kpiForm.targetRevenue" :min="0" :step="1000000" class="w-full" />
-          </el-form-item>
+          <el-form-item label="Số Lead Cần Chốt"><el-input-number v-model="kpiForm.targetLeads" :min="0" class="w-full" /></el-form-item>
+          <el-form-item label="Doanh Thu (VNĐ)"><el-input-number v-model="kpiForm.targetRevenue" :min="0" :step="1000000" class="w-full" /></el-form-item>
         </div>
-        <el-form-item label="Thời hạn hoàn thành (Deadline)" required>
-           <el-date-picker v-model="kpiForm.deadline" type="date" format="DD/MM/YYYY" value-format="YYYY-MM-DD" placeholder="Chọn ngày hết hạn" class="w-full" />
+        <el-form-item label="Thời hạn hoàn thành (Deadline)" required><el-date-picker v-model="kpiForm.deadline" type="date" format="DD/MM/YYYY" value-format="YYYY-MM-DD" placeholder="Chọn ngày hết hạn" class="w-full" /></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="showKpiModal = false" class="!rounded-lg">Hủy</el-button><el-button type="primary" @click="handleSaveKpi" :loading="store.isSubmitting" :disabled="!kpiForm.deadline" class="!rounded-lg !bg-indigo-600 !border-none">Lưu Bản Nháp</el-button></template>
+    </el-dialog>
+
+    <el-dialog v-model="showReviseKpiModal" :title="`📝 Yêu cầu Điều chỉnh KPI (${reviseForm.targetPeriod})`" width="450px" class="!rounded-2xl">
+      <el-alert type="error" :closable="false" class="mb-4 !rounded-xl !bg-rose-50 border border-rose-200">
+        <template #title><span class="font-black text-rose-800 text-sm">Cảnh báo: Bản ghi này đã bị khóa!</span></template>
+        <p class="text-xs font-medium text-rose-700 mt-1">Việc thay đổi sẽ không được áp dụng ngay. Một thông báo sẽ được gửi đến Sale để họ xác nhận đồng ý với chỉ tiêu mới này.</p>
+      </el-alert>
+      <el-form :model="reviseForm" label-position="top">
+        <div class="grid grid-cols-2 gap-4">
+          <el-form-item label="Số Lead MỚI"><el-input-number v-model="reviseForm.targetLeads" :min="0" class="w-full" /></el-form-item>
+          <el-form-item label="Doanh Thu MỚI (VNĐ)"><el-input-number v-model="reviseForm.targetRevenue" :min="0" :step="1000000" class="w-full" /></el-form-item>
+        </div>
+        <el-form-item label="Hạn chót MỚI (Deadline)" required><el-date-picker v-model="reviseForm.deadline" type="date" format="DD/MM/YYYY" value-format="YYYY-MM-DD" class="w-full" /></el-form-item>
+        
+        <el-form-item label="Lý do điều chỉnh (Bắt buộc)" required>
+          <el-input type="textarea" v-model="reviseForm.reason" rows="3" placeholder="VD: Công ty cắt giảm ngân sách quảng cáo, giảm target xuống..." class="!font-medium" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="showKpiModal = false" class="!rounded-lg">Hủy</el-button>
-        <el-button type="primary" @click="handleSaveKpi" :loading="store.isSubmitting" :disabled="!kpiForm.deadline" class="!rounded-lg !bg-emerald-500 !border-none">Lưu KPI</el-button>
+        <el-button @click="showReviseKpiModal = false" class="!rounded-lg">Hủy</el-button>
+        <el-button type="danger" @click="submitReviseKpi" :loading="store.isSubmitting" :disabled="!reviseForm.reason || reviseForm.reason.length < 5" class="!rounded-lg font-bold">
+          Gửi Yêu Cầu Cho Sale
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="showImportKpiModal" :title="`📥 Nạp KPI từ Excel (${filterKpiValue})`" width="800px" class="!rounded-2xl" @closed="previewKpiData = []">
+      
+      <div v-if="previewKpiData.length === 0" class="space-y-4">
+        <div class="flex items-center justify-between p-4 bg-indigo-50 rounded-2xl border border-indigo-100">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">📋</span>
+            <div>
+              <p class="text-sm font-black text-indigo-900">Chưa có file mẫu chuẩn?</p>
+              <p class="text-xs text-indigo-500 font-medium">Bấm tải file mẫu chứa sẵn danh sách toàn bộ Sale để điền.</p>
+            </div>
+          </div>
+          <el-button type="primary" link class="!font-black" @click="downloadKpiTemplate">TẢI FILE MẪU</el-button>
+        </div>
+
+        <el-upload drag action="#" :auto-upload="false" :limit="1" :on-change="handleKpiFileChange" accept=".xlsx">
+          <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+          <div class="el-upload__text">Kéo thả file Excel vào đây hoặc <em>nhấp để chọn</em></div>
+        </el-upload>
+      </div>
+
+      <div v-else>
+        <div class="flex justify-between items-center mb-2">
+          <p class="text-sm font-bold text-slate-800">Xem trước Dữ liệu ({{ previewKpiData.length }} dòng hợp lệ)</p>
+          <el-button link type="primary" @click="previewKpiData = []">Tải file khác</el-button>
+        </div>
+
+        <el-table :data="previewKpiData" max-height="300" border size="small" class="!rounded-lg shadow-sm">
+          <el-table-column label="Sale ID" prop="salesId" width="80" align="center" />
+          <el-table-column label="Tên Nhân Viên" prop="staffName" min-width="150" />
+          <el-table-column label="Số Lead" prop="targetLeads" width="100" align="center" />
+          <el-table-column label="Doanh Thu" width="120" align="right">
+            <template #default="{ row }"><span class="font-bold text-emerald-600">{{ formatCurrency(row.targetRevenue) }}</span></template>
+          </el-table-column>
+          <el-table-column label="Deadline" prop="deadline" width="120" align="center" />
+        </el-table>
+      </div>
+
+      <template #footer v-if="previewKpiData.length > 0">
+        <el-button @click="showImportKpiModal = false" class="!rounded-lg">Hủy</el-button>
+        <el-button type="primary" @click="submitBulkKpi" :loading="store.isSubmitting" class="!rounded-lg !bg-indigo-600 !border-none font-bold">Xác nhận Nạp (Lưu Nháp)</el-button>
       </template>
     </el-dialog>
 
@@ -255,41 +471,68 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
+import * as XLSX from 'xlsx';
+import { ref, reactive, onMounted, computed } from 'vue';
 import { useCrmStaffManagerStore } from '../stores/crm-staff-manager.store';
 import { useCrmSettingsStore } from '../stores/crm-settings.store';
 import { crmLeadService } from '../services/crm-lead.service'; 
-import { ElMessageBox } from 'element-plus';
-import { EditPen } from '@element-plus/icons-vue';
-import dayjs from 'dayjs'; // Import thêm thư viện xử lý ngày tháng nhẹ
+import { EditPen, UploadFilled } from '@element-plus/icons-vue';
+import dayjs from 'dayjs';
+import { useAppStore } from '@/stores/app.store';
+import { ElMessageBox, ElMessage } from 'element-plus'; 
 
 const store = useCrmStaffManagerStore();
+const appStore = useAppStore(); // Đã sửa lỗi thiếu ()
 const settingsStore = useCrmSettingsStore(); 
 
 const activeTab = ref('capacity');
 
-// 🌟 TRẠNG THÁI BỘ LỌC KPI
-const filterKpiType = ref('MONTH'); // MONTH, QUARTER, YEAR
-const filterKpiValue = ref(dayjs().format('MM-YYYY')); // Default là tháng hiện tại
+// --- RADAR STATE ---
+const radarPipelineId = ref<number | null>(null);
 
+const loadRadarStats = () => {
+  if (radarPipelineId.value) store.fetchPipelineStaffStatsAction(radarPipelineId.value);
+};
+
+// --- TRẠNG THÁI BỘ LỌC KPI ---
+const filterKpiType = ref('MONTH'); 
+const filterKpiValue = ref(dayjs().format('MM-YYYY')); 
+
+// --- STATES MODAL CHIA SỐ ---
 const showDistributeModal = ref(false);
 const selectedPipelineId = ref<number | null>(null);
 
-// States Phân Công Luồng
+// --- 🌟 LOGIC PHÂN CÔNG LUỒNG MỚI (ĐA SỨC CHỨA) ---
 const showPipelineModal = ref(false);
-const assignPipelineForm = reactive({ userId: 0, pipelineIds: [] as number[] });
+const selectedPipelinesForAssign = ref<number[]>([]);
+const assignPipelineForm = reactive({ 
+  userId: 0, 
+  pipelines: [] as { pipelineId: number, maxCapacity: number }[] 
+});
+const showRevocationModal = ref(false);
+const affectedLeadsCount = ref(0);
+const danglingAction = ref('KEEP'); 
+const newAssigneeIdForRevocation = ref<number | null>(null);
 
-// States Reassign (Chuyển khách)
+// --- STATES REASSIGN (CHUYỂN KHÁCH) ---
 const showReassignModal = ref(false);
 const isLoadingStaffLeads = ref(false);
 const sourceStaffLeads = ref<any[]>([]);
 const reassignSelectedLeads = ref<any[]>([]); 
 const reassignForm = reactive({ sourceStaffId: 0, newAssigneeId: null as number | null });
 
-// 🌟 STATES THIẾT LẬP KPI
+// --- STATES THIẾT LẬP KPI THỦ CÔNG ---
 const showKpiModal = ref(false);
 const currentEditKpiId = ref<number | null>(null);
 const kpiForm = reactive({ salesId: 0, periodType: '', targetPeriod: '', targetLeads: 0, targetRevenue: 0, deadline: '' });
+
+// --- STATES ĐIỀU CHỈNH KPI ĐÃ KHÓA (REVISE) ---
+const showReviseKpiModal = ref(false);
+const reviseForm = reactive({ id: 0, targetPeriod: '', targetLeads: 0, targetRevenue: 0, deadline: '', reason: '' });
+
+// --- STATES NẠP EXCEL KPI BẢN NHÁP ---
+const showImportKpiModal = ref(false);
+const previewKpiData = ref<any[]>([]);
 
 onMounted(() => {
   store.fetchStaffStatus();
@@ -297,64 +540,99 @@ onMounted(() => {
   loadKpis();
 });
 
-// --- PHÂN CÔNG LUỒNG (PIPELINE) ---
+// Kiểm tra xem có KPI nào đang DRAFT không để hiện nút Khóa
+const hasDraftKpis = computed(() => {
+  return store.kpiList.some(k => k.status === 'DRAFT');
+});
+
+// =====================================
+// PHÂN CÔNG LUỒNG ĐA SỨC CHỨA
+// =====================================
 const getPipelineName = (pid: number) => {
   const p = settingsStore.pipelines.find(x => x.id === pid);
   return p ? p.name : 'Unknown';
 };
 
 const openPipelineAssignModal = (row: any) => {
-  assignPipelineForm.userId = row.userId;
-  assignPipelineForm.pipelineIds = [...(row.allowedPipelineIds || [])];
+  assignPipelineForm.userId = row.userId; 
+  
+  // Trích xuất list ID để gán vào ô select (Dùng pipelineConfigs mới)
+  const configs = row.pipelineConfigs || [];
+  selectedPipelinesForAssign.value = configs.map((c: any) => c.pipelineId);
+  
+  // Lấy đúng data sức chứa thực tế lên form
+  assignPipelineForm.pipelines = configs.map((c: any) => ({
+    pipelineId: c.pipelineId,
+    maxCapacity: c.maxCapacity
+  }));
+  
   showPipelineModal.value = true;
 };
 
-const submitPipelineAssign = async () => {
-  const success = await store.updateAllowedPipelinesAction(assignPipelineForm.userId, assignPipelineForm.pipelineIds);
-  if (success) showPipelineModal.value = false;
+// Đồng bộ mảng Object với mảng Select
+const syncPipelineConfigList = (newIds: number[]) => {
+  const newPipelines: any[] = [];
+  newIds.forEach(id => {
+    // Giữ lại sức chứa cũ nếu Sếp chỉ tick/untick
+    const existing = assignPipelineForm.pipelines.find(p => p.pipelineId === id);
+    newPipelines.push(existing ? existing : { pipelineId: id, maxCapacity: 10 });
+  });
+  assignPipelineForm.pipelines = newPipelines;
 };
 
-// --- CAPACITY & TRẠNG THÁI ---
+const submitPipelineAssign = async () => {
+  // Lấy list ID để Analyze
+  const ids = assignPipelineForm.pipelines.map(p => p.pipelineId);
+  const analysis = await store.analyzeRevocationAction(assignPipelineForm.userId, ids);
+  
+  if (analysis && analysis.hasRevokedPipelines && analysis.affectedLeadsCount > 0) {
+    affectedLeadsCount.value = analysis.affectedLeadsCount; 
+    showRevocationModal.value = true;
+  } else {
+    confirmPipelineAssign();
+  }
+};
+
+const confirmPipelineAssign = async () => {
+  const payload = {
+    pipelines: assignPipelineForm.pipelines, // Truyền mảng Object mới
+    danglingAction: showRevocationModal.value ? danglingAction.value : null,
+    newAssigneeId: danglingAction.value === 'REASSIGN' ? newAssigneeIdForRevocation.value : null
+  };
+  const success = await store.updateAllowedPipelinesAction(assignPipelineForm.userId, payload);
+  if (success) { 
+    showPipelineModal.value = false; 
+    showRevocationModal.value = false; 
+    // Reload lại Radar nếu đang soi
+    if (radarPipelineId.value) loadRadarStats();
+  }
+};
+
+// =====================================
+// CAPACITY TỔNG QUAN, AUTO-RECEIVE, REASSIGN
+// =====================================
 const handleToggleStatus = async (row: any) => {
   const success = await store.toggleStatus(row.userId);
   if (!success) row.isAutoReceive = !row.isAutoReceive; 
 };
-
 const handleEditCapacity = (row: any) => {
-  ElMessageBox.prompt('Nhập số lượng khách hàng tối đa Sale này có thể chăm sóc:', 'Sửa sức chứa (Capacity)', {
-    confirmButtonText: 'Lưu', cancelButtonText: 'Hủy',
-    inputPattern: /^[0-9]+$/, inputErrorMessage: 'Vui lòng nhập số nguyên',
-    inputValue: row.maxLeadsCapacity?.toString() || '0'
-  }).then(({ value }) => {
-    store.updateCapacityAction(row.userId, parseInt(value));
-  }).catch(() => {});
+  ElMessageBox.prompt('Nhập tổng sức chứa tối đa của nhân viên (Capacity):', 'Sửa sức chứa tổng', {
+    confirmButtonText: 'Lưu', cancelButtonText: 'Hủy', inputPattern: /^[0-9]+$/, inputErrorMessage: 'Số nguyên', inputValue: row.maxLeadsCapacity?.toString() || '0'
+  }).then(({ value }) => { store.updateCapacityAction(row.userId, parseInt(value)); }).catch(() => {});
 };
-
 const handleConfirmDistribute = async () => {
   if (!selectedPipelineId.value) return;
   const success = await store.triggerAutoDistribute(selectedPipelineId.value);
   if (success) showDistributeModal.value = false;
 };
-
-// --- ĐIỀU CHUYỂN KHÁCH HÀNG ---
 const openReassignModal = async (row: any) => {
-  reassignForm.sourceStaffId = row.userId;
-  reassignForm.newAssigneeId = null;
-  reassignSelectedLeads.value = [];
-  sourceStaffLeads.value = [];
-  showReassignModal.value = true;
-  
-  isLoadingStaffLeads.value = true;
+  reassignForm.sourceStaffId = row.userId; reassignForm.newAssigneeId = null; reassignSelectedLeads.value = []; sourceStaffLeads.value = []; showReassignModal.value = true; isLoadingStaffLeads.value = true;
   try {
     const res: any = await crmLeadService.searchLeads({ assignedTo: row.userId, size: 500 });
-    const data = res.result || res.data || res;
-    sourceStaffLeads.value = data.content || data.items || [];
-  } catch (e) { console.error(e); } 
-  finally { isLoadingStaffLeads.value = false; }
+    const data = res.result || res.data || res; sourceStaffLeads.value = data.content || data.items || [];
+  } catch (e) { console.error(e); } finally { isLoadingStaffLeads.value = false; }
 };
-
 const handleLeadSelection = (selectedRows: any[]) => { reassignSelectedLeads.value = selectedRows; };
-
 const handleReassign = async () => {
   if (!reassignForm.newAssigneeId || reassignSelectedLeads.value.length === 0) return;
   const leadIds = reassignSelectedLeads.value.map(row => row.id);
@@ -362,48 +640,126 @@ const handleReassign = async () => {
   if (success) showReassignModal.value = false;
 };
 
-// --- LOGIC KPI ĐA KỲ ---
+// =====================================
+// LOGIC KPI ĐA KỲ
+// =====================================
 const handleFilterKpiTypeChange = () => {
-  // Khi đổi Loại Kỳ, tự động reset Giá trị Kỳ về hiện tại cho hợp lý
   if (filterKpiType.value === 'MONTH') filterKpiValue.value = dayjs().format('MM-YYYY');
   else if (filterKpiType.value === 'QUARTER') filterKpiValue.value = `Q${Math.ceil(dayjs().month() / 3)}-${dayjs().year()}`;
   else filterKpiValue.value = dayjs().format('YYYY');
-  
   loadKpis();
 };
-
-const loadKpis = () => { 
-  if (filterKpiType.value && filterKpiValue.value) {
-    // 🌟 GỌI API MỚI (Truyền cả periodType và targetPeriod)
-    store.fetchKpis(filterKpiType.value, filterKpiValue.value); 
-  }
-};
-
+const loadKpis = () => { if (filterKpiType.value && filterKpiValue.value) store.fetchKpis(filterKpiType.value, filterKpiValue.value); };
 const getStaffKpi = (staffId: number) => { return store.kpiList.find(k => k.salesId === staffId); };
 
+// THIẾT LẬP NHÁP
 const openKpiModal = (staffId: number) => {
   const existingKpi = getStaffKpi(staffId);
-  kpiForm.salesId = staffId;
-  kpiForm.periodType = filterKpiType.value;
-  kpiForm.targetPeriod = filterKpiValue.value;
-  
+  kpiForm.salesId = staffId; kpiForm.periodType = filterKpiType.value; kpiForm.targetPeriod = filterKpiValue.value;
   if (existingKpi) {
     currentEditKpiId.value = existingKpi.id || null;
-    kpiForm.targetLeads = existingKpi.targetLeads;
-    kpiForm.targetRevenue = existingKpi.targetRevenue;
-    kpiForm.deadline = existingKpi.deadline || '';
+    kpiForm.targetLeads = existingKpi.targetLeads; kpiForm.targetRevenue = existingKpi.targetRevenue; kpiForm.deadline = existingKpi.deadline || '';
   } else {
-    currentEditKpiId.value = null;
-    kpiForm.targetLeads = 0;
-    kpiForm.targetRevenue = 0;
-    kpiForm.deadline = '';
+    currentEditKpiId.value = null; kpiForm.targetLeads = 0; kpiForm.targetRevenue = 0; kpiForm.deadline = '';
   }
   showKpiModal.value = true;
 };
-
 const handleSaveKpi = async () => {
   const success = await store.saveKpi({ id: currentEditKpiId.value || undefined, ...kpiForm });
   if (success) { showKpiModal.value = false; loadKpis(); }
+};
+
+// ĐIỀU CHỈNH KPI ĐÃ KHÓA (REVISE)
+const openReviseKpiModal = (staffId: number) => {
+  const existingKpi = getStaffKpi(staffId);
+  if(!existingKpi || !existingKpi.id) return;
+  reviseForm.id = existingKpi.id;
+  reviseForm.targetPeriod = existingKpi.targetPeriod;
+  reviseForm.targetLeads = existingKpi.targetLeads;
+  reviseForm.targetRevenue = existingKpi.targetRevenue;
+  reviseForm.deadline = existingKpi.deadline || '';
+  reviseForm.reason = ''; // Reset lý do
+  showReviseKpiModal.value = true;
+};
+const submitReviseKpi = async () => {
+  const success = await store.reviseKpiAction(reviseForm.id, { 
+    targetLeads: reviseForm.targetLeads, targetRevenue: reviseForm.targetRevenue, 
+    deadline: reviseForm.deadline, reason: reviseForm.reason 
+  });
+  if (success) { showReviseKpiModal.value = false; loadKpis(); }
+};
+
+// CHỐT KPI TOÀN ĐỘI
+const handleLockKpi = () => {
+  ElMessageBox.confirm(`Bạn có chắc chắn muốn CHỐT và BAN HÀNH KPI cho kỳ [${filterKpiValue.value}]? Sau khi chốt, các Sale sẽ thấy được mục tiêu và bạn không thể sửa trực tiếp được nữa.`, 'Xác nhận Ban hành', {
+    confirmButtonText: '🔒 Chốt & Ban Hành', cancelButtonText: 'Hủy', type: 'success'
+  }).then(async () => {
+    await store.lockKpisAction(filterKpiType.value, filterKpiValue.value);
+  }).catch(() => {});
+};
+
+// IMPORT EXCEL KPI
+const downloadKpiTemplate = () => {
+  const defaultDeadline = filterKpiType.value === 'MONTH' ? dayjs(`01-${filterKpiValue.value}`, "DD-MM-YYYY").endOf('month').format('YYYY-MM-DD') : '';
+  const rows = [ ["ID Nhân Viên", "Tên Nhân Viên", "Số Lead Cần Chốt", "Doanh Thu (VNĐ)", "Hạn Chót (YYYY-MM-DD)"] ];
+  store.staffList.forEach(staff => {
+    rows.push([staff.userId.toString(), staff.staffName || `Nhân viên ${staff.userId}`, "50", "100000000", defaultDeadline]);
+  });
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{ wch: 15 }, { wch: 25 }, { wch: 20 }, { wch: 20 }, { wch: 25 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "KPI_Template");
+  XLSX.writeFile(wb, `Mau_Giao_KPI_${filterKpiValue.value}.xlsx`);
+};
+
+const handleKpiFileChange = (file: any) => {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const data = new Uint8Array(e.target?.result as ArrayBuffer);
+    const workbook = XLSX.read(data, { type: 'array' });
+    
+    const sheetName = workbook.SheetNames[0];
+    if (!sheetName) {
+      ElMessage.error("File Excel rỗng hoặc không hợp lệ!");
+      return; 
+    }
+
+    const worksheet = workbook.Sheets[sheetName];
+    if (!worksheet) {
+      ElMessage.error("Không đọc được dữ liệu trong Sheet!");
+      return;
+    }
+
+    const sheetData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+    
+    const parsedData: any[] = [];
+    for (let i = 1; i < sheetData.length; i++) {
+      const row: any = sheetData[i];
+      if (row.length === 0 || !row[0]) continue; 
+      parsedData.push({
+        salesId: parseInt(row[0]),
+        staffName: row[1],
+        targetLeads: parseInt(row[2]) || 0,
+        targetRevenue: parseFloat(row[3]) || 0,
+        deadline: row[4] || ''
+      });
+    }
+    previewKpiData.value = parsedData;
+  };
+  reader.readAsArrayBuffer(file.raw);
+};
+
+const submitBulkKpi = async () => {
+  if (previewKpiData.value.length === 0) return;
+  const payload = {
+    periodType: filterKpiType.value,
+    targetPeriod: filterKpiValue.value,
+    items: previewKpiData.value.map(p => ({
+      salesId: p.salesId, targetLeads: p.targetLeads, targetRevenue: p.targetRevenue, deadline: p.deadline
+    }))
+  };
+  const success = await store.importBulkKpisAction(payload);
+  if (success) { showImportKpiModal.value = false; previewKpiData.value = []; }
 };
 
 // --- UTILS UI ---
@@ -411,13 +767,11 @@ const formatCurrency = (value?: number) => {
   if (!value) return '0 ₫';
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 };
-
 const formatDate = (dateStr?: string) => {
   if (!dateStr) return '';
   const [yyyy, mm, dd] = dateStr.split('-');
   return `${dd}/${mm}/${yyyy}`;
 };
-
 const getCapacityColor = (current: number, max: number) => {
   const ratio = current / (max || 1);
   if (ratio >= 0.9) return { text: 'text-red-600', hex: '#ef4444' };
@@ -427,6 +781,8 @@ const getCapacityColor = (current: number, max: number) => {
 </script>
 
 <style scoped>
+.animate-fade-in { animation: fadeIn 0.4s ease-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 :deep(.crm-staff-tabs .el-tabs__item) { font-weight: 600; color: #64748b; font-size: 16px; padding: 0 24px; }
 :deep(.crm-staff-tabs .el-tabs__item.is-active) { color: #4f46e5; }
 :deep(.crm-staff-tabs .el-tabs__active-bar) { background-color: #4f46e5; height: 3px; border-radius: 3px; }

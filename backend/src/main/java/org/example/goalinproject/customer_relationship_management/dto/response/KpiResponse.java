@@ -18,4 +18,11 @@ public class KpiResponse {
     private Integer targetLeads;
     private BigDecimal targetRevenue;
     private LocalDate deadline; // 🌟 Trả về Hạn chót cho Frontend
+    private String status;
+
+    // Thêm vào KpiResponse.java
+    private Integer proposedTargetLeads;
+    private BigDecimal proposedTargetRevenue;
+    private LocalDate proposedDeadline;
+    private String reviseReason;
 }

@@ -79,6 +79,14 @@ export const useAppStore = defineStore('app', {
         showClose: true,
       });
     },
+
+    notifyWarning(message: string) {
+      ElMessage.warning({
+        message: message,
+        duration: 4000,
+        showClose: true,
+      });
+    },
     
     notifyImportant(title: string, message: string) {
         ElNotification({

@@ -24,4 +24,5 @@ public interface CrmLeadPoolService {
     List<PipelinePoolSummaryResponse> getPoolSummaries();
     ImportAnalyzeResponse analyzeExcelFile(MultipartFile file);
     void confirmImport(ImportConfirmRequest request);
+    void moveLeadsToAnotherPipeline(List<Long> leadIds, Long newPipelineId, Long managerId);
 }

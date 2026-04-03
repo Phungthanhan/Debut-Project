@@ -7,8 +7,10 @@ import org.example.goalinproject.customer_relationship_management.dto.request.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.*;
 import org.example.goalinproject.customer_relationship_management.service.CrmManagerService;
 import org.example.goalinproject.entity.User;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -62,10 +64,23 @@ public class CrmManagerController {
         return ApiResponse.success("Cập nhật KPI thành công");
     }
 
+    // API 1: Bấm "Lưu" trên giao diện sẽ gọi cái này trước để kiểm tra xem có khách tồn đọng không
+    @PostMapping("/staff/{userId}/pipelines/analyze")
+    public ApiResponse<RevocationAnalyzeResponse> analyzeRevocation(@PathVariable Long userId, @RequestBody PipelineAssignRequest request) {
+
+        // 🌟 Bóc tách danh sách ID luồng từ List Object cấu hình mới
+        java.util.Set<Long> newPipelineIds = request.getPipelines().stream()
+                .map(PipelineAssignRequest.PipelineConfigDto::getPipelineId)
+                .collect(java.util.stream.Collectors.toSet());
+
+        return ApiResponse.success(managerService.analyzeRevocation(userId, newPipelineIds));
+    }
+
+    // API 2: Sau khi Sếp chốt Option (A, B, C), gọi cái này để thực thi
     @PatchMapping("/staff/{userId}/pipelines")
     public ApiResponse<Void> updateAllowedPipelines(@PathVariable Long userId, @RequestBody PipelineAssignRequest request, @CurrentUser User user) {
-        managerService.updateAllowedPipelines(userId, request.getPipelineIds(), user.getId());
-        return ApiResponse.success("Đã phân công luồng thành công");
+        managerService.updateAllowedPipelines(userId, request, user.getId());
+        return ApiResponse.success("Đã phân công luồng và xử lý dữ liệu thành công");
     }
 
     // Đổi API GET KPI
@@ -74,5 +89,89 @@ public class CrmManagerController {
             @RequestParam(defaultValue = "MONTH") String periodType,
             @RequestParam String targetPeriod) {
         return ApiResponse.success(managerService.getKpisByPeriod(periodType, targetPeriod));
+    }
+
+    @PostMapping("/kpis/bulk")
+    public ApiResponse<Void> importBulkKpis(@RequestBody KpiBulkCreateRequest request, @CurrentUser User user) {
+        managerService.importBulkKpis(request, user.getId());
+        return ApiResponse.success("Đã nạp bản nháp KPI thành công");
+    }
+
+    @PatchMapping("/kpis/lock")
+    public ApiResponse<Void> lockKpis(@RequestParam String periodType, @RequestParam String targetPeriod, @CurrentUser User user) {
+        managerService.lockKpis(periodType, targetPeriod, user.getId());
+        return ApiResponse.success("Đã chốt và ban hành KPI thành công");
+    }
+
+    @PutMapping("/kpis/{id}/revise")
+    public ApiResponse<Void> reviseKpi(@PathVariable Long id, @RequestBody KpiReviseRequest request, @CurrentUser User user) {
+        managerService.reviseKpi(id, request, user.getId());
+        return ApiResponse.success("Đã điều chỉnh KPI thành công");
+    }
+
+    // Dành cho Sale (Nên đặt ở Controller dành riêng cho Sale, ví dụ CrmSaleController)
+    @PatchMapping("/kpis/{id}/approve")
+    public ApiResponse<Void> approveKpiRevision(@PathVariable Long id, @CurrentUser User user) {
+        managerService.approveKpiRevision(id, user.getId());
+        return ApiResponse.success("Đã chấp nhận KPI mới.");
+    }
+
+    @PatchMapping("/kpis/{id}/reject")
+    public ApiResponse<Void> rejectKpiRevision(@PathVariable Long id, @CurrentUser User user) {
+        managerService.rejectKpiRevision(id, user.getId());
+        return ApiResponse.success("Đã từ chối KPI mới.");
+    }
+
+    // 1. API Gửi yêu cầu lấy mã OTP
+    @PostMapping("/lost-leads/export/request-otp")
+    public ApiResponse<Void> requestExportOtp(@CurrentUser User user) {
+        managerService.requestExportOtp(user);
+        return ApiResponse.success("Mã xác nhận đã được gửi đến email của bạn.");
+    }
+
+    // 2. API Nhập mã OTP và tải Dữ liệu
+    @GetMapping("/lost-leads/export/download")
+    public ApiResponse<List<LostLeadExportResponse>> exportLostLeads(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
+            @RequestParam String otp,
+            @CurrentUser User user) {
+
+        List<LostLeadExportResponse> data = managerService.verifyAndExportLostLeads(startDate, endDate, otp, user);
+        return ApiResponse.success(data);
+    }
+
+    @GetMapping("/lost-leads/stats")
+    public ApiResponse<List<LostReasonStatResponse>> getLostReasonStats(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate) {
+        return ApiResponse.success(managerService.getLostReasonStats(startDate, endDate));
+    }
+
+    // =========================================================
+    // 🌟 API ĐỐI SOÁT TÀI CHÍNH KẾ TOÁN (XUẤT KHÁCH WON)
+    // =========================================================
+
+    // (Bác có thể tái sử dụng lại API /lost-leads/export/request-otp để lấy mã,
+    // vì bản chất nó đều sinh ra OTP với Purpose = EXPORT_EXCEL)
+
+    @GetMapping("/won-leads/export/download")
+    public ApiResponse<List<WonLeadExportResponse>> exportWonLeads(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
+            @RequestParam String otp,
+            @CurrentUser User user) {
+
+        // 🌟 SỬA DÒNG NÀY: Truyền otp và user xuống Service
+        List<WonLeadExportResponse> data = managerService.exportWonLeadsForAudit(startDate, endDate, otp, user);
+        return ApiResponse.success(data);
+    }
+
+    // =========================================================
+    // 🌟 API XEM RADAR SỨC CHỨA CỦA 1 LUỒNG (DÀNH CHO SẾP)
+    // =========================================================
+    @GetMapping("/pipelines/{pipelineId}/staff-stats")
+    public ApiResponse<PipelineStaffStatResponse> getPipelineStaffStats(@PathVariable Long pipelineId) {
+        return ApiResponse.success(managerService.getPipelineStaffStats(pipelineId));
     }
 }

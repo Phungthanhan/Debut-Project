@@ -6,23 +6,61 @@ export interface StaffStatusResponse {
   maxLeadsCapacity: number;
   currentLeadsCount: number;
   isAutoReceive: boolean;
-  allowedPipelineIds?: number[]; // 🌟 Thêm mảng này
+  pipelineConfigs?: { pipelineId: number, maxCapacity: number }[];
 }
 
 export interface KpiResponse {
   id?: number;
   salesId: number;
-  periodType: string;   // <-- Thêm mới
-  targetPeriod: string; // <-- Đổi từ targetMonth thành cái này
+  periodType: string; 
+  targetPeriod: string; 
   targetLeads: number;
   targetRevenue: number;
   deadline?: string; 
+  status?: string;
+  proposedTargetLeads?: number;
+  proposedTargetRevenue?: number;
+  proposedDeadline?: string;
+  reviseReason?: string;
+}
+
+export interface PipelineConfigDto {
+  pipelineId: number;
+  maxCapacity: number;
+}
+
+// 🌟 THÊM 2 INTERFACE MỚI
+export interface PipelineAssignRequest {
+  pipelines: PipelineConfigDto[]; // Đổi từ pipelineIds thành pipelines
+  danglingAction?: string | null;
+  newAssigneeId?: number | null;
+}
+
+export interface RevocationAnalyzeResponse {
+  hasRevokedPipelines: boolean;
+  affectedLeadsCount: number;
+}
+
+export interface StaffPipelineDetail {
+  userId: number;
+  staffName: string;
+  maxCapacity: number;
+  currentLeads: number;
+  isActive: boolean;
+}
+
+export interface PipelineStaffStatResponse {
+  pipelineId: number;
+  pipelineName: string;
+  totalSales: number;
+  totalCapacity: number;
+  currentTotalLeads: number;
+  staffDetails: StaffPipelineDetail[];
 }
 
 const BASE_URL = '/crm/manager';
 
 export const crmStaffManagerService = {
-  // --- QUẢN LÝ SỨC TẢI & TRẠNG THÁI ---
   getStaffStatus() {
     return request.get<any, StaffStatusResponse[]>(`${BASE_URL}/staff`);
   },
@@ -33,29 +71,43 @@ export const crmStaffManagerService = {
     return request.patch<any, any>(`${BASE_URL}/staff/${userId}/capacity`, { maxLeadsCapacity });
   },
   
-  // 🌟 API MỚI: Cập nhật luồng cho Sale
-  updateAllowedPipelines(userId: number, pipelineIds: number[]) {
-    return request.patch<any, any>(`${BASE_URL}/staff/${userId}/pipelines`, { pipelineIds });
+  // 🌟 API PHÂN TÍCH VÀ CẬP NHẬT LUỒNG MỚI
+  analyzeRevocation(userId: number, pipelineIds: number[]) {
+    return request.post<any, RevocationAnalyzeResponse>(`${BASE_URL}/staff/${userId}/pipelines/analyze`, { pipelineIds });
+  },
+  updateAllowedPipelines(userId: number, payload: PipelineAssignRequest) {
+    return request.patch<any, void>(`${BASE_URL}/staff/${userId}/pipelines`, payload);
   },
   
-  // --- ĐIỀU CHUYỂN & CHIA SỐ ---
   reassignLeads(payload: { leadIds: number[]; newAssigneeId: number }) {
-    return request.post<any, any>(`${BASE_URL}/leads/reassign-bulk`, payload);
+    return request.post<any, void>(`${BASE_URL}/leads/reassign-bulk`, payload);
   },
+  // 🌟 SỬA ĐƯỜNG DẪN VÀ CÁCH TRUYỀN DATA
   distributeAuto(pipelineId: number) {
-    return request.post<any, string>(`/crm/leads/pool/distribute-auto/${pipelineId}`);
+    return request.post<any, string>(`/crm/leads/pool/distribute-auto`, { pipelineId });
   },
 
-  // --- QUẢN LÝ KPI ---
   getKpis(periodType: string, targetPeriod: string) {
-    return request.get<any, KpiResponse[]>(`${BASE_URL}/kpis`, { 
-      params: { periodType, targetPeriod } 
-    });
+    return request.get<any, KpiResponse[]>(`${BASE_URL}/kpis`, { params: { periodType, targetPeriod } });
   },
   createKpi(payload: KpiResponse) {
     return request.post<any, number>(`${BASE_URL}/kpis`, payload);
   },
   updateKpi(id: number, payload: { targetLeads: number; targetRevenue: number; deadline?: string }) {
-    return request.put<any, any>(`${BASE_URL}/kpis/${id}`, payload);
-  }
+    return request.put<any, void>(`${BASE_URL}/kpis/${id}`, payload);
+  },
+
+  // 🌟 3 API MỚI CHO LUỒNG KPI ENTERPRISE
+  importBulkKpis(payload: any) {
+    return request.post<any, void>(`${BASE_URL}/kpis/bulk`, payload);
+  },
+  lockKpis(periodType: string, targetPeriod: string) {
+    return request.patch<any, void>(`${BASE_URL}/kpis/lock`, null, { params: { periodType, targetPeriod } });
+  },
+  reviseKpi(id: number, payload: { targetLeads: number; targetRevenue: number; deadline: string; reason: string }) {
+    return request.put<any, void>(`${BASE_URL}/kpis/${id}/revise`, payload);
+  },
+  getPipelineStaffStats(pipelineId: number) {
+    return request.get<any, PipelineStaffStatResponse>(`${BASE_URL}/pipelines/${pipelineId}/staff-stats`);
+  },
 };

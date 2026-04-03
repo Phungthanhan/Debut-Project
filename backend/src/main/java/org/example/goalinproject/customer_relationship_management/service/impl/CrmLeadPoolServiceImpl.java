@@ -9,17 +9,11 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.example.goalinproject.customer_relationship_management.dto.request.ImportConfirmRequest;
 import org.example.goalinproject.customer_relationship_management.dto.request.LeadExcelRowDto;
 import org.example.goalinproject.customer_relationship_management.dto.response.*;
-import org.example.goalinproject.entity.CrmLead;
-import org.example.goalinproject.entity.CrmPipeline;
-import org.example.goalinproject.entity.CrmSaleProfile;
-import org.example.goalinproject.entity.CrmStage;
-import org.example.goalinproject.repository.CrmLeadRepository;
+import org.example.goalinproject.entity.*;
+import org.example.goalinproject.repository.*;
 // Bạn sẽ cần tạo CrmSaleProfileRepository nếu chưa có
-import org.example.goalinproject.repository.CrmPipelineRepository;
-import org.example.goalinproject.repository.CrmSaleProfileRepository;
 import org.example.goalinproject.customer_relationship_management.dto.request.LeadSearchRequest;
 import org.example.goalinproject.customer_relationship_management.service.CrmLeadPoolService;
-import org.example.goalinproject.repository.CrmStageRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -38,6 +32,7 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
     private final CrmSaleProfileRepository crmSaleProfileRepository;
     private final CrmStageRepository crmStageRepository;
     private final CrmPipelineRepository crmPipelineRepository;
+    private final CrmAuditLogRepository crmAuditLogRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -117,8 +112,7 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
 
     @Override
     @Transactional
-    public int distributeLeadsAuto(Long pipelineId) { // 🌟 Bổ sung tham số pipelineId
-
+    public int distributeLeadsAuto(Long pipelineId) {
         // 1. Lấy danh sách Lead chưa có chủ NHƯNG CHỈ TRONG PIPELINE ĐANG XÉT
         List<CrmLead> unassignedLeads = crmLeadRepository.findByAssignedToIsNullAndPipelineId(pipelineId);
 
@@ -126,40 +120,29 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
             return 0; // Ao của luồng này đang trống
         }
 
-        // 2. Lấy danh sách Sale ĐANG BẬT nhận số và CHƯA ĐẦY sức chứa
-        List<CrmSaleProfile> activeSales = crmSaleProfileRepository.findEligibleSalesForAutoDistribution();
-        if (activeSales.isEmpty()) {
-            return 0; // Không có Sale nào rảnh
-        }
-
         int distributedCount = 0;
-        int saleIndex = 0;
 
         for (CrmLead lead : unassignedLeads) {
-            CrmSaleProfile currentSale = activeSales.get(saleIndex);
+            // 2. Gọi "Bộ não" Round-Robin tìm Sale phù hợp nhất CHO LUỒNG NÀY
+            Long bestSaleId = crmLeadRepository.findNextSaleIdRoundRobinForPipeline(pipelineId);
 
-            // Kiểm tra sức chứa
-            if (currentSale.getCurrentLeadsCount() < currentSale.getMaxLeadsCapacity()) {
-                // Giao Lead
-                lead.setAssignedTo(currentSale.getUserId());
-                lead.setSlaDeadline(LocalDateTime.now().plusHours(4));
-                currentSale.setCurrentLeadsCount(currentSale.getCurrentLeadsCount() + 1);
-                currentSale.setLastAssignedAt(LocalDateTime.now());
-
-                distributedCount++;
+            // 🌟 Nếu trả về null nghĩa là: Không có Sale nào bật nhận số
+            // HOẶC tất cả Sale đều đã full sức chứa của luồng này.
+            if (bestSaleId == null) {
+                break; // Dừng chia, để ngâm khách trong Ao chờ Sale xử lý bớt khách cũ
             }
 
-            // Chuyển sang Sale tiếp theo (Vòng lặp Round-Robin)
-            saleIndex = (saleIndex + 1) % activeSales.size();
+            // 3. Giao Lead cho Sale vừa tìm được
+            lead.setAssignedTo(bestSaleId);
+            lead.setSlaDeadline(LocalDateTime.now().plusHours(4)); // Hạn chót 4 tiếng phải gọi
 
-            // Nếu tất cả Sale đều đầy số, dừng chia
-            if (activeSales.stream().noneMatch(s -> s.getCurrentLeadsCount() < s.getMaxLeadsCapacity())) {
-                break;
-            }
+            // 🚨 CỰC KỲ QUAN TRỌNG: Phải saveAndFlush ngay lập tức!
+            // Nếu không Flush, Database chưa kịp cập nhật, vòng lặp tiếp theo câu Native Query
+            // sẽ lại đếm ra số cũ và tiếp tục dí khách cho cùng 1 Sale đó.
+            crmLeadRepository.saveAndFlush(lead);
+
+            distributedCount++;
         }
-
-        crmLeadRepository.saveAll(unassignedLeads);
-        crmSaleProfileRepository.saveAll(activeSales);
 
         return distributedCount;
     }
@@ -298,6 +281,7 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
                             .customData(customData)
                             .assignedTo(null)
                             .version(1)
+                            .lastInteractionAt(LocalDateTime.now())
                             .build();
 
                     leadsToSave.add(lead);
@@ -477,6 +461,7 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
                         .customData(customData)
                         .assignedTo(null) // Đổ vào Ao chung
                         .version(1)
+                        .lastInteractionAt(LocalDateTime.now())
                         .build();
                 leadsToSave.add(newLead);
             }
@@ -509,5 +494,59 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
         if (!leadsToSave.isEmpty()) {
             crmLeadRepository.saveAll(leadsToSave);
         }
+    }
+
+    @Override
+    @Transactional
+    public void moveLeadsToAnotherPipeline(List<Long> leadIds, Long newPipelineId, Long managerId) {
+        if (leadIds == null || leadIds.isEmpty()) return;
+
+        // 1. Tìm cột đầu tiên của Luồng mới (để ném khách vào đó)
+        CrmStage firstStage = crmStageRepository.findByPipelineIdOrderByOrderIndexAsc(newPipelineId)
+                .stream().findFirst()
+                .orElseThrow(() -> new RuntimeException("Luồng mới chưa có cột (Stage) nào được thiết lập!"));
+
+        List<CrmLead> leads = crmLeadRepository.findAllById(leadIds);
+
+        for (CrmLead lead : leads) {
+            Long oldAssigneeId = lead.getAssignedTo();
+
+            // Nếu khách đang có Sale chăm, phải trừ KPI sức chứa (Capacity) của Sale đó
+            if (oldAssigneeId != null) {
+                // 🌟 Lấy dữ liệu tươi từ DB để trừ cho chuẩn xác, không dùng 캐ache
+                crmSaleProfileRepository.findByUserId(oldAssigneeId).ifPresent(profile -> {
+                    int currentCount = profile.getCurrentLeadsCount() != null ? profile.getCurrentLeadsCount() : 0;
+                    if (currentCount > 0) {
+                        profile.setCurrentLeadsCount(currentCount - 1);
+                        crmSaleProfileRepository.save(profile);
+                    }
+                });
+            }
+
+            // Chuyển hộ khẩu sang luồng mới
+            lead.setPipelineId(newPipelineId);
+            lead.setStageId(firstStage.getId());
+
+            // 🌟 Đưa về Ao chung của luồng mới (Tước quyền chăm sóc)
+            lead.setAssignedTo(null);
+
+            // 🌟 Xóa luôn lý do rớt (nếu khách này trước đó từng bị đánh rớt ở luồng cũ)
+            lead.setLostReasonId(null);
+
+            lead.setUpdatedAt(LocalDateTime.now());
+            if (managerId != null) {
+                lead.setUpdatedBy(managerId);
+            }
+        }
+
+        // 🌟 Dùng saveAllAndFlush để ép Hibernate ghi thẳng câu lệnh UPDATE xuống Database ngay lập tức (Xóa null thành công 100%)
+        crmLeadRepository.saveAllAndFlush(leads);
+
+        // Ghi Log
+        crmAuditLogRepository.save(CrmAuditLog.builder()
+                .actionType("MOVE_PIPELINE")
+                .description("Chuyển " + leads.size() + " khách hàng sang luồng mới (ID: " + newPipelineId + ") và tước quyền Sale cũ.")
+                .createdBy(managerId)
+                .build());
     }
 }

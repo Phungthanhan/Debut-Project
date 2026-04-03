@@ -1,0 +1,55 @@
+package org.example.goalinproject.customer_relationship_management.controller;
+
+import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.response.ApiResponse;
+import org.example.goalinproject.customer_relationship_management.dto.request.CrmSegmentRequest;
+import org.example.goalinproject.customer_relationship_management.dto.response.CrmSegmentResponse;
+import org.example.goalinproject.customer_relationship_management.dto.response.LeadPreviewDto;
+import org.example.goalinproject.customer_relationship_management.service.CrmSegmentService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/crm/automation/segments")
+@RequiredArgsConstructor
+public class CrmSegmentController {
+
+    private final CrmSegmentService segmentService;
+
+    @GetMapping
+    public ApiResponse<List<CrmSegmentResponse>> getAllSegments() {
+        return ApiResponse.success(segmentService.getAllSegments());
+    }
+
+    @GetMapping("/{id}")
+    public ApiResponse<CrmSegmentResponse> getSegmentById(@PathVariable Long id) {
+        return ApiResponse.success(segmentService.getSegmentById(id));
+    }
+
+    @PostMapping
+    public ApiResponse<CrmSegmentResponse> createSegment(@RequestBody CrmSegmentRequest request) {
+        return ApiResponse.created(segmentService.createSegment(request));
+    }
+
+    @PutMapping("/{id}")
+    public ApiResponse<CrmSegmentResponse> updateSegment(@PathVariable Long id, @RequestBody CrmSegmentRequest request) {
+        return ApiResponse.success(segmentService.updateSegment(id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> deleteSegment(@PathVariable Long id) {
+        segmentService.deleteSegment(id);
+        return ApiResponse.success("Đã xóa bộ lọc phân khúc thành công");
+    }
+
+    // =========================================================
+    // 🌟 API PREVIEW - Rất quan trọng để test bộ lọc
+    // =========================================================
+    @PostMapping("/preview")
+    public ApiResponse<List<LeadPreviewDto>> previewSegmentLeads(@RequestBody Map<String, Object> filtersJson) {
+        // Nhận vào một cục JSON tự do, test thử và trả về danh sách Lead mẫu
+        return ApiResponse.success(segmentService.previewSegmentLeads(filtersJson));
+    }
+}

@@ -29,4 +29,6 @@ public interface NotificationFacadeService {
 
     // Hàm mới DÀNH RIÊNG cho module CRM gửi mail tự động
     void sendCrmEmailNotification(Long userId, Long brevoTemplateId, Map<String, Object> dynamicVariables);
+
+    void sendCrmEmailToGuest(String email, Long brevoTemplateId, Map<String, Object> dynamicVariables);
 }

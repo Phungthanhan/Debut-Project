@@ -1,27 +1,41 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { crmLeadDetailService } from '../services/crm-lead-detail.service';
+import { crmLeadDetailService, type LeadInteractionDto, type LeadEnrollmentDto } from '../services/crm-lead-detail.service';
 import { useAppStore } from '@/stores/app.store';
 
 export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
   const appStore = useAppStore();
+
+  const interactions = ref<LeadInteractionDto[]>([]);
+  const enrollments = ref<LeadEnrollmentDto[]>([]);
+
+  const isLoadingTimeline = ref(false);
+  const isLoadingAutomation = ref(false);
   
   const leadData = ref<any>(null);
   const activities = ref<any[]>([]);
   const isLoading = ref(false);
   const isSubmitting = ref(false);
 
+  // 🌟 Hàm tiện ích bóc vỏ dữ liệu chuẩn Enterprise
+  const extractData = (res: any, fallbackValue: any) => {
+    if (!res) return fallbackValue;
+    if (Array.isArray(res)) return res;
+    return res.data !== undefined ? res.data : (res.result !== undefined ? res.result : fallbackValue);
+  };
+
   const fetchLeadFullDetail = async (leadId: number) => {
     isLoading.value = true;
     try {
-      // Gọi song song 2 API cho nhanh
       const [detailRes, activityRes] = await Promise.all([
         crmLeadDetailService.getLeadDetail(leadId),
-        crmLeadDetailService.getActivities(leadId)
+        // 🌟 Bọc catch cho activity, lỗi thì trả về [] để cứu sống giao diện chính
+        crmLeadDetailService.getActivities(leadId).catch(() => [])
       ]);
       
-      leadData.value = detailRes.result || detailRes.data;
-      activities.value = activityRes.result || activityRes.data || [];
+      // 🌟 Dùng extractData bóc vỏ an toàn
+      leadData.value = extractData(detailRes, null);
+      activities.value = extractData(activityRes, []);
     } catch (error) {
       appStore.notifyError('Lỗi tải thông tin chi tiết khách hàng');
     } finally {
@@ -35,8 +49,9 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
       await crmLeadDetailService.updateLeadInfo(leadId, payload);
       appStore.notifySuccess('Cập nhật thông tin thành công');
       return true;
-    } catch (error) {
-      appStore.notifyError('Cập nhật thất bại');
+    } catch (error: any) {
+      const msg = error.response?.data?.message || 'Cập nhật thất bại';
+      appStore.notifyError(msg);
       return false;
     } finally {
       isSubmitting.value = false;
@@ -48,9 +63,10 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
     try {
       await crmLeadDetailService.addActivity(leadId, payload);
       appStore.notifySuccess('Đã lưu nhật ký');
-      // Reload lại danh sách activity
-      const activityRes: any = await crmLeadDetailService.getActivities(leadId);
-      activities.value = activityRes.result || activityRes.data || [];
+      
+      // 🌟 Bóc vỏ an toàn khi reload
+      const activityRes: any = await crmLeadDetailService.getActivities(leadId).catch(() => []);
+      activities.value = extractData(activityRes, []);
       return true;
     } catch (error) {
       appStore.notifyError('Lỗi lưu nhật ký');
@@ -66,8 +82,9 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
       await crmLeadDetailService.createTask(payload);
       appStore.notifySuccess('Tạo nhắc hẹn thành công');
       return true;
-    } catch (error) {
-      appStore.notifyError('Tạo nhắc hẹn thất bại');
+    } catch (error: any) {
+      const msg = error.response?.data?.message || 'Tạo nhắc hẹn thất bại';
+      appStore.notifyError(msg);
       return false;
     } finally {
       isSubmitting.value = false;
@@ -85,11 +102,73 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
         appStore.notifySuccess('Đã đóng thẻ thất bại');
       }
       return true;
-    } catch (error) {
-      appStore.notifyError('Lỗi khi chốt thẻ');
+    } catch (error: any) {
+      const msg = error.response?.data?.message || 'Lỗi khi chốt thẻ';
+      appStore.notifyError(msg);
       return false;
     } finally {
       isSubmitting.value = false;
+    }
+  };
+
+  const toggleEmailSubscription = async (leadId: number, isSubscribed: boolean) => {
+    try {
+      await crmLeadDetailService.toggleSubscription(leadId, isSubscribed);
+      appStore.notifySuccess(isSubscribed ? "Đã BẬT quyền nhận Email" : "Đã TẮT quyền nhận Email");
+      return true;
+    } catch (error: any) {
+      const msg = error.response?.data?.message || "Không thể thay đổi trạng thái nhận Email lúc này.";
+      appStore.notifyError(msg);
+      return false;
+    }
+  };
+
+  // 2. Tải Nhật ký (Kết hợp nếu bác có log gọi điện/note cũ thì merge vào đây)
+  const fetchInteractions = async (leadId: number) => {
+    isLoadingTimeline.value = true;
+    try {
+      const res: any = await crmLeadDetailService.getLeadInteractions(leadId);
+      interactions.value = extractData(res, []);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      isLoadingTimeline.value = false;
+    }
+  };
+
+  // 3. Tải trạng thái Tự động hóa
+  const fetchEnrollments = async (leadId: number) => {
+    isLoadingAutomation.value = true;
+    try {
+      const res: any = await crmLeadDetailService.getLeadEnrollments(leadId);
+      enrollments.value = extractData(res, []);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      isLoadingAutomation.value = false;
+    }
+  };
+
+  // 4. Các Action Cứu hộ / Hủy
+  const cancelAutomation = async (enrollmentId: number, leadId: number) => {
+    try {
+      await crmLeadDetailService.cancelEnrollment(enrollmentId);
+      appStore.notifySuccess("Đã rút khách hàng khỏi kịch bản thành công.");
+      await fetchEnrollments(leadId); // Refresh
+    } catch (error: any) {
+      const msg = error.response?.data?.message || "Không thể rút khách khỏi kịch bản.";
+      appStore.notifyError(msg);
+    }
+  };
+
+  const retryAutomation = async (enrollmentId: number, leadId: number) => {
+    try {
+      await crmLeadDetailService.retryEnrollment(enrollmentId);
+      appStore.notifySuccess("Đã kích hoạt chạy lại bước lỗi.");
+      await fetchEnrollments(leadId); // Refresh
+    } catch (error: any) {
+      const msg = error.response?.data?.message || "Không thể chạy lại kịch bản.";
+      appStore.notifyError(msg);
     }
   };
 
@@ -98,10 +177,19 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
     activities,
     isLoading,
     isSubmitting,
+    interactions, 
+    enrollments, 
+    isLoadingTimeline, 
+    isLoadingAutomation,
     fetchLeadFullDetail,
     saveLeadInfo,
     addActivityLog,
     createLeadTask,
-    closeLead
+    closeLead,
+    toggleEmailSubscription, 
+    fetchInteractions, 
+    fetchEnrollments, 
+    cancelAutomation, 
+    retryAutomation
   };
 });

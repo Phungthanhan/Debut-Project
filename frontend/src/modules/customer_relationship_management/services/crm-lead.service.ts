@@ -28,5 +28,38 @@ export const crmLeadService = {
   // 🌟 API 2: Gửi quyết định của Admin (Bỏ qua/Đè) xuống để lưu chính thức
   confirmImport(payload: any) {
     return request.post<any, any>(`${BASE_URL}/pool/import/confirm`, payload);
+  },
+
+  // ==========================================
+  // 🌟 THÊM 2 API CHO TÍNH NĂNG XUẤT EXCEL OTP
+  // ==========================================
+  requestLostLeadsOtp() {
+    return request.post<any, any>('/crm/manager/lost-leads/export/request-otp');
+  },
+
+  downloadLostLeads(params: { startDate: string, endDate: string, otp: string }) {
+    return request.get<any, any>('/crm/manager/lost-leads/export/download', { params });
+  },
+
+  moveLeadsToPipeline(pipelineId: number, payload: { leadIds: number[] }) {
+    return request.post<any, void>(`/crm/leads/pool/move-pipeline`, payload, { 
+      params: { newPipelineId: pipelineId } 
+    });
+  },
+  // 🌟 THÊM API NÀY ĐỂ LẤY THỐNG KÊ BIỂU ĐỒ
+  getLostReasonStats(params: { startDate: string, endDate: string }) {
+    return request.get<any, any>('/crm/manager/lost-leads/stats', { params });
+  },
+  downloadWonLeads(params: { startDate: string, endDate: string, otp: string }) {
+    return request.get<any, any>('/crm/manager/won-leads/export/download', { params });
+  },
+  distributeAuto(pipelineId: number) {
+    return request.post<any, string>(`${BASE_URL}/pool/distribute-auto`, { pipelineId });
+  },
+  addTagToLead(leadId: number, tagId: number) {
+    return request.post<any, void>(`${BASE_URL}/${leadId}/tags`, { tagId });
+  },
+  removeTagFromLead(leadId: number, tagId: number) {
+    return request.delete<any, void>(`${BASE_URL}/${leadId}/tags/${tagId}`);
   }
 };

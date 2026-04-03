@@ -46,7 +46,7 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-    path: 'crm/settings', //chưa check được
+    path: 'crm/settings',
     name: 'CrmSystemSettings',
     component: () => import('./pages/CrmSettingsPage.vue'),
     meta: {
@@ -54,7 +54,80 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
       requiresAuth: true,
       requiresStaff: true
     }
-  }
+  },
+  {
+    path: 'crm/automation/templates',
+    name: 'CrmTemplateManager',
+    component: () => import('./pages/CrmTemplatePage.vue'),
+    meta: {
+      title: 'Quản lý Mẫu Giao Tiếp',
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  },
+  {
+    path: 'crm/automation/segments',
+    name: 'CrmSegmentManager',
+    component: () => import('./pages/CrmSegmentPage.vue'),
+    meta: {
+      title: 'Phân Khúc Khách Hàng',
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  },
+  {
+    path: 'crm/automation/campaigns',
+    name: 'CrmCampaignManager',
+    component: () => import('./pages/CrmCampaignListPage.vue'),
+    meta: {
+      title: 'Quản lý Kịch Bản',
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  },
+  // Kéo rào trước 2 route này cho các bài sau:
+  {
+    path: 'crm/automation/campaigns/:id/builder',
+    name: 'CrmWorkflowBuilder',
+    component: () => import('./pages/CrmWorkflowBuilderPage.vue'), // Sẽ code tiếp theo
+    meta: { title: 'Thiết kế Sơ đồ', requiresAuth: true, requiresStaff: true }
+  },
+  {
+    path: 'crm/automation/campaigns/:id/report',
+    name: 'CrmCampaignReport',
+    component: () => import('./pages/CrmCampaignReportPage.vue'), // Sẽ code sau Builder
+    meta: { title: 'Báo cáo Chiến dịch', requiresAuth: true, requiresStaff: true }
+  },
+  {
+    path: 'crm/automation/blacklist',
+    name: 'CrmBlacklistManager',
+    component: () => import('./pages/CrmBlacklistPage.vue'),
+    meta: {
+      title: 'Danh sách đen (Blacklist)',
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  },
+  {
+    path: 'crm/automation/dashboard',
+    name: 'CrmAutomationDashboard',
+    component: () => import('./pages/CrmAutomationDashboardPage.vue'),
+    meta: {
+      title: 'Tổng đài Automation',
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  },
+  {
+    path: 'crm/automation/settings',
+    name: 'CrmIntegrationSettings',
+    component: () => import('./pages/CrmIntegrationSettingsPage.vue'),
+    meta: {
+      title: 'Cấu hình Tích hợp',
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  },
 ];
 
 // =====================================================================
@@ -92,6 +165,16 @@ export const crmPortalRoutes: RouteRecordRaw[] = [
       requiresStaff: true
     }
   },
+  {
+    path: 'crm/dashboard', // URL truy cập
+    name: 'CrmSalesDashboard',
+    component: () => import('./pages/SalesDashboardPage.vue'),
+    meta: { 
+      title: 'Sales Dashboard 🚀', 
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  },
   // Route dành cho Cộng tác viên nhập khách
   {
     path: 'crm/affiliate/add-lead', // chỗ này chưa đúng lắm vì tôi tưởng tượng nó là một giao diện mà ctv sẽ nhập email hoặc sdt vào để bên kia nhận otp và nhập otp vào là được, nó nên được tích hợp vào một màn nào đó
@@ -101,6 +184,19 @@ export const crmPortalRoutes: RouteRecordRaw[] = [
       title: 'Thêm Khách hàng mới', 
       requiresAuth: true,
       requiresStaff: true // Nếu CTV được coi là staff nội bộ, nếu không thì bỏ
+    }
+  }
+];
+
+export const crmPublicRoutes: RouteRecordRaw[] = [
+  {
+    // Để path ở root ('/unsubscribe') để link gửi qua email ngắn gọn, sạch sẽ
+    path: '/unsubscribe', 
+    name: 'CrmUnsubscribePublic',
+    component: () => import('./pages/UnsubscribePage.vue'),
+    meta: {
+      title: 'Hủy đăng ký nhận tin',
+      requiresAuth: false // 🌟 Báo cho Navigation Guard biết không cần check Login
     }
   }
 ];

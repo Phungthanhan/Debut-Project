@@ -61,6 +61,9 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
             TransactionType transactionType,
             TransactionStatus status
     );
+
+    @Query("SELECT p FROM PaymentTransaction p WHERE p.txnRef = :code OR p.transactionNo = :code")
+    Optional<PaymentTransaction> findByTxnRefOrTransactionNo(@Param("code") String code);
 }
 
 
