@@ -89,14 +89,14 @@
           </div>
 
           <div class="input-group">
-            <el-form-item prop="tags">
+            <el-form-item prop="tagIds">
               <template #label
                 ><span class="font-bold text-slate-700 text-[15px]"
                   >🏷️ Nhãn nhu cầu (Tags)</span
                 ></template
               >
               <el-select
-                v-model="form.tags"
+                v-model="form.tagIds"
                 multiple
                 filterable
                 placeholder="Nhấp để chọn nhãn nhu cầu..."
@@ -105,9 +105,9 @@
               >
                 <el-option
                   v-for="tag in availableTags"
-                  :key="tag.code"
+                  :key="tag.id"
                   :label="tag.name"
-                  :value="tag.code"
+                  :value="tag.id"
                 >
                   <span class="flex items-center justify-between w-full">
                     <span class="flex items-center gap-2 font-medium">
@@ -161,7 +161,7 @@
                 v-model="form.quickNote"
                 type="textarea"
                 :rows="4"
-                placeholder="VD: Học sinh hỏi về học phí và lịch học, mong muốn du học vào năm sau. Cần gọi vào buổi tối..."
+                placeholder="VD: Học sinh hỏi về học phí và lịch học, mong muốn du học vào năm sau..."
                 class="custom-textarea"
               />
             </el-form-item>
@@ -181,7 +181,7 @@
         <el-button
           type="primary"
           @click="submitForm"
-          :loading="leadStore.isSubmitting"
+          :loading="crmLeadStore.isCapturingLead"
           class="!rounded-xl !px-8 !h-12 !font-bold !bg-gradient-to-r !from-indigo-600 !to-purple-600 border-none shadow-[0_8px_15px_-3px_rgba(99,102,241,0.4)] hover:shadow-[0_12px_20px_-3px_rgba(99,102,241,0.5)] transition-all hover:-translate-y-0.5"
         >
           <span class="text-lg mr-2">🚀</span> Bắn Lead Cho Sale
@@ -194,60 +194,56 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from "vue";
 import type { FormInstance, FormRules } from "element-plus";
-import { crmConfigService } from "@/modules/crm/services/crm-config.service";
-import { useCrmLeadStore } from "@/modules/crm/stores/crm-lead.store";
 import { ElMessage } from "element-plus";
+
+// 🌟 1. IMPORT SERVICE LẤY MASTER DATA (CHỨA API TAGS CHUẨN)
+import { crmMasterDataService } from "@/modules/customer_relationship_management/services/crm-segment.service";
+
+// Import Store CRM để bắn Lead
+import { useCrmLeadStore } from "@/modules/customer_relationship_management/stores/crm-lead.store";
 
 const visible = ref(false);
 const formRef = ref<FormInstance>();
-const availableTags = ref<any[]>([]);
-
-// 🌟 Khai báo biến chứa danh sách học sinh thật
 const classStudents = ref<any[]>([]);
 
-const leadStore = useCrmLeadStore();
+// 🌟 2. Biến chứa danh sách Tags nội bộ của component
+const availableTags = ref<any[]>([]);
+
+const crmLeadStore = useCrmLeadStore();
 
 const form = reactive({
   studentId: null as number | null,
   classId: null as number | null,
   instructorRating: 3,
-  tags: [] as string[], // 🌟 Đã sửa từ tagIds thành tags (mảng String)
+  tagIds: [] as number[],
   quickNote: "",
 });
 
-// 🌟 Hàm open nhận đủ 3 tham số để đổ dữ liệu động
-const open = (
-  currentClassId: number,
-  targetStudentId: number,
-  students: any[],
-) => {
+const open = (currentClassId: number, targetStudentId: number, students: any[]) => {
   form.classId = currentClassId;
   form.studentId = targetStudentId;
-
-  // Gán mảng học sinh thật vào dropdown
   classStudents.value = students || [];
-
-  form.tags = [];
+  form.tagIds = [];
   form.quickNote = "";
   form.instructorRating = 3;
-
   visible.value = true;
 };
 
 const rules: FormRules = {
-  studentId: [
-    { required: true, message: "Vui lòng chọn học viên", trigger: "change" },
-  ],
-  instructorRating: [
-    { required: true, message: "Vui lòng đánh giá sao", trigger: "change" },
-  ],
+  studentId: [{ required: true, message: "Vui lòng chọn học viên", trigger: "change" }],
+  instructorRating: [{ required: true, message: "Vui lòng đánh giá sao", trigger: "change" }],
 };
 
 onMounted(async () => {
+  // 🌟 3. GỌI API LẤY TAGS TỪ MASTER DATA SERVICE
   try {
-    availableTags.value = await crmConfigService.getTags();
+    const res: any = await crmMasterDataService.getTags();
+    // Bắt data trả về, gán vào biến local
+    if (res.code === 1000 || res.code === 200) {
+      availableTags.value = res.result || res.data || [];
+    }
   } catch (error) {
-    console.error("Không tải được Tags", error);
+    console.error("Không tải được danh sách Tags:", error);
   }
 });
 
@@ -255,25 +251,15 @@ const submitForm = async () => {
   if (!formRef.value) return;
   await formRef.value.validate(async (valid) => {
     if (valid) {
-      // 🌟 1. IN RA CONSOLE ĐỂ KIỂM TRA TRƯỚC KHI GỬI
-      console.log(
-        "📦 Dữ liệu chuẩn bị gửi xuống Backend:",
-        JSON.parse(JSON.stringify(form)),
-      );
-
       try {
-        await leadStore.quickCapture(form);
+        await crmLeadStore.quickCaptureLead(form);
         setTimeout(() => {
           visible.value = false;
         }, 500);
       } catch (error: any) {
-        // 🌟 2. BẮT CHI TIẾT LỖI TỪ BACKEND TRẢ VỀ
         console.error("❌ Chi tiết lỗi Backend từ chối:", error.response?.data);
-
-        // Hiển thị thẳng cái lỗi của Backend ra màn hình cho dễ sửa
         const errorMsg =
           error.response?.data?.message ||
-          JSON.stringify(error.response?.data) ||
           "Lỗi 400: Sai định dạng dữ liệu";
         ElMessage.error(errorMsg);
       }

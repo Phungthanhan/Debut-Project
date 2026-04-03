@@ -12,6 +12,10 @@ export const useCrmLeadStore = defineStore('crmLead', () => {
   const isSubmitting = ref(false);
   const poolSummaries = ref<any[]>([]); 
 
+  // 🌟 [THÊM MỚI]: State phục vụ QuickCaptureDrawer
+  const isCapturingLead = ref(false);
+  const availableTags = ref<any[]>([]);
+
   const fetchLeads = async (params: any) => {
     isLoading.value = true;
     try {
@@ -83,9 +87,44 @@ export const useCrmLeadStore = defineStore('crmLead', () => {
     }
   };
 
+  // ==========================================
+  // 🌟 [THÊM MỚI]: ACTIONS CHO QUICK CAPTURE
+  // ==========================================
+  const fetchTags = async () => {
+    try {
+      const res: any = await crmLeadService.getTags();
+      if (res.code === 1000 || res.code === 200) {
+        availableTags.value = res.result || [];
+      }
+    } catch (error) {
+      console.error('Lỗi tải danh sách Tags CRM:', error);
+    }
+  };
+
+  const quickCaptureLead = async (payload: any) => {
+    isCapturingLead.value = true;
+    try {
+      const res: any = await crmLeadService.quickCaptureLead(payload);
+      if (res.code === 1000 || res.code === 200) {
+        appStore.notifySuccess('Đã bắn Lead cho đội Sale thành công! 🚀');
+        return res;
+      }
+      return Promise.reject(res);
+    } catch (error: any) {
+      console.error(error);
+      // Ném lỗi ra để QuickCaptureDrawer.vue bắt và hiển thị lỗi 400
+      throw error; 
+    } finally {
+      isCapturingLead.value = false;
+    }
+  };
+
+  // Nhớ export tất cả ra để Component xài được
   return {
     leads, totalElements, isLoading, isSubmitting, poolSummaries,
+    isCapturingLead, availableTags, // <-- Export state mới
     fetchLeads, createNewLead, fetchPoolSummaries,
-    analyzeImportAction, confirmImportAction, moveLeadsPipelineAction
+    analyzeImportAction, confirmImportAction, moveLeadsPipelineAction,
+    fetchTags, quickCaptureLead     // <-- Export action mới
   };
 });

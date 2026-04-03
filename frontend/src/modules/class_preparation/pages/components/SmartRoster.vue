@@ -90,7 +90,7 @@ import { ref, computed } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import type { StudentCardResponse } from "../../services/class_preparation.service";
-import QuickCaptureDrawer from "@/modules/crm/pages/components/QuickCaptureDrawer.vue";
+import QuickCaptureDrawer from "@/modules/customer_relationship_management/pages/components/QuickCaptureDrawer.vue";
 
 const props = defineProps<{
   students: StudentCardResponse[];

@@ -61,5 +61,14 @@ export const crmLeadService = {
   },
   removeTagFromLead(leadId: number, tagId: number) {
     return request.delete<any, void>(`${BASE_URL}/${leadId}/tags/${tagId}`);
+  },
+  // 🌟 [MỚI] API Tạo Lead nhanh từ màn hình giảng viên
+  quickCaptureLead(data: any) {
+    return request.post<any, any>('/crm/leads/quick-capture', data);
+  },
+
+  // 🌟 [MỚI] API Lấy danh sách nhãn (Tag) phục vụ Drawer
+  getTags() {
+    return request.get<any, any>('/crm/tags');
   }
 };
