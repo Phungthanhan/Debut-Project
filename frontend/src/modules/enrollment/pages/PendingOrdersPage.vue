@@ -1,35 +1,37 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import request from '@/shared/services/request'; // Hoặc dùng EnrollmentAPI nếu đã bọc
-import { formatCurrency } from '@/shared/utils/format'; // Hàm format tiền
-import { Clock, Calendar, User, CreditCard, Loader2, AlertCircle,CheckCircle } from 'lucide-vue-next';
+import request from '@/shared/services/request'; 
+import { formatCurrency } from '@/shared/utils/format'; 
+import { Clock, Calendar, User, CreditCard, Loader2, AlertCircle, CheckCircle, Gift, X, CheckCircle2 } from 'lucide-vue-next';
 import { ElMessage } from 'element-plus';
+import { useEnrollmentStore } from '../store'; // 🔥 Bổ sung Store
 
 const router = useRouter();
+const store = useEnrollmentStore(); // Dùng store để check mã
 const pendingSessions = ref<any[]>([]);
 const loading = ref(false);
-const processingId = ref<number | null>(null); // Để loading nút bấm
+const processingId = ref<number | null>(null);
+
+// Modal State
+const showModal = ref(false);
+const selectedSession = ref<any>(null);
+const referralInput = ref('');
 
 // 1. Lấy danh sách chờ thanh toán
 const fetchPendingOrders = async () => {
   loading.value = true;
   try {
     const res: any = await request.get('/enrollment/coaching/pending-payments');
-    
-    console.log("🔥 Debug Data:", res); // Bạn mở F12 xem dòng này in ra gì
-
-    // Sửa dòng này: Kiểm tra kỹ các trường hợp
     if (Array.isArray(res)) {
-        pendingSessions.value = res; // Trường hợp interceptor trả thẳng mảng
+        pendingSessions.value = res; 
     } else if (res.result) {
-        pendingSessions.value = res.result; // Trường hợp trả về object ApiResponse
+        pendingSessions.value = res.result; 
     } else if (res.data && res.data.result) {
-        pendingSessions.value = res.data.result; // Trường hợp axios thuần
+        pendingSessions.value = res.data.result; 
     } else {
         pendingSessions.value = [];
     }
-
   } catch (error) {
     console.error(error);
   } finally {
@@ -37,29 +39,56 @@ const fetchPendingOrders = async () => {
   }
 };
 
-// 2. Xử lý thanh toán
-// Trong PendingOrdersPage.vue
+// 2. Mở Popup Thanh toán
+const openPaymentModal = (session: any) => {
+  selectedSession.value = session;
+  referralInput.value = '';
+  store.resetPromo(); // Xóa mã cũ nếu có
+  showModal.value = true;
+};
 
-const handlePay = async (session: any) => {
-  processingId.value = session.id;
+const closeModal = () => {
+  showModal.value = false;
+  selectedSession.value = null;
+};
+
+// 3. Áp dụng mã giới thiệu
+const applyReferral = async () => {
+  if (!referralInput.value || !selectedSession.value) return;
+  // Gọi hàm check mã từ store (Truyền ID của session vào để check)
+  await store.checkReferral(referralInput.value, selectedSession.value.classId || selectedSession.value.id);
+};
+
+// 4. Tính toán giá cuối cùng
+const finalPrice = computed(() => {
+  if (!selectedSession.value) return 0;
+  const total = selectedSession.value.cost - (store.referralDiscount || 0);
+  return total > 0 ? total : 0;
+});
+
+// 5. Submit Thanh toán
+const handlePay = async () => {
+  if (!selectedSession.value) return;
+  processingId.value = selectedSession.value.id;
+  
   try {
-    const res: any = await request.post(`/enrollment/coaching/${session.id}/pay`);
-    
-    console.log("Response Thanh Toán:", res); // Debug xem nó trả về gì
+    // 🔥 Gửi kèm referralCode lên Backend nếu có áp dụng mã
+    const payload = {
+      referralCode: store.referralCode || undefined
+    };
 
-    // 🔥 FIX: Hứng dữ liệu linh hoạt (vì axios interceptor có thể trả về result trực tiếp)
-    let result = null;
+    const res: any = await request.post(`/enrollment/coaching/${selectedSession.value.id}/pay`, payload);
     
+    let result = null;
     if (res.result) {
-        result = res.result; // Trường hợp 1: Trả về body trực tiếp
+        result = res.result; 
     } else if (res.data && res.data.result) {
-        result = res.data.result; // Trường hợp 2: Trả về object axios chuẩn
+        result = res.data.result; 
     }
 
-    const payment_url = result ? result.payment_url : null;
+    const payment_url = result ? result.payment_url || result.paymentUrl : null;
     
     if (payment_url) {
-      // Chuyển hướng sang VNPAY
       window.location.href = payment_url; 
     } else {
       ElMessage.error("Lỗi: Server không trả về link thanh toán");
@@ -137,18 +166,108 @@ onMounted(fetchPendingOrders);
             </div>
             
             <button 
-              @click="handlePay(session)"
+              @click="openPaymentModal(session)"
               :disabled="!!processingId"
               class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-6 rounded-lg shadow-lg shadow-blue-200 transition flex items-center gap-2 disabled:opacity-70"
             >
-              <Loader2 v-if="processingId === session.id" class="w-4 h-4 animate-spin" />
-              <CreditCard v-else class="w-4 h-4" />
+              <CreditCard class="w-4 h-4" />
               Thanh toán ngay
             </button>
           </div>
         </div>
       </div>
-
     </div>
+
+    <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+      <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        
+        <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-white">
+          <div>
+            <h2 class="text-xl font-bold text-gray-900">Xác nhận thanh toán</h2>
+            <p class="text-xs text-gray-500 uppercase tracking-wide mt-1">Coaching 1-1</p>
+          </div>
+          <button @click="closeModal" class="p-2 hover:bg-gray-100 rounded-full transition text-gray-400 hover:text-gray-600">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div class="p-6">
+          <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6 flex items-center gap-4">
+             <div class="w-10 h-10 bg-white rounded-lg flex items-center justify-center text-blue-600 shadow-sm shrink-0">
+               <CheckCircle2 class="w-5 h-5" />
+             </div>
+             <div>
+                <p class="text-xs text-blue-600 uppercase font-bold">Thanh toán phí</p>
+                <h4 class="font-bold text-gray-900 text-sm">{{ selectedSession?.title }}</h4>
+             </div>
+          </div>
+
+          <div class="mb-8">
+            <label class="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">
+              <Gift class="w-4 h-4 text-purple-600" /> Mã giới thiệu
+            </label>
+            <div class="flex gap-2">
+              <input 
+                v-model="referralInput" 
+                :disabled="store.referralDiscount > 0" 
+                type="text" 
+                placeholder="Nhập mã giới thiệu (nếu có)" 
+                class="flex-1 px-4 py-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" 
+              />
+              <button 
+                v-if="!store.referralDiscount" 
+                @click="applyReferral" 
+                :disabled="!referralInput || store.isCheckingPromo" 
+                class="bg-gray-100 text-gray-700 hover:bg-gray-200 px-5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2"
+              >
+                 <Loader2 v-if="store.isCheckingPromo" class="w-4 h-4 animate-spin"/>
+                 Áp dụng
+              </button>
+              <button 
+                v-else 
+                @click="store.resetPromo" 
+                class="text-red-500 text-xs font-bold px-3"
+              >
+                Xóa
+              </button>
+            </div>
+            
+            <div v-if="store.referralDiscount > 0" class="mt-2 text-blue-600 text-xs font-bold flex items-center gap-1">
+               <CheckCircle2 class="w-3 h-3" /> Mã hợp lệ: -{{ formatCurrency(store.referralDiscount) }}
+            </div>
+            <div v-if="store.promoError" class="mt-2 text-red-500 text-xs flex items-center gap-1">
+               <AlertCircle class="w-3 h-3" /> {{ store.promoError }}
+            </div>
+          </div>
+
+          <div class="border-t border-gray-200 pt-6">
+            <div class="flex justify-between items-center mb-6">
+               <span class="text-lg font-bold text-gray-900">Tổng thanh toán</span>
+               <span class="text-3xl font-extrabold text-blue-600">{{ formatCurrency(finalPrice) }}</span>
+            </div>
+            <button 
+              @click="handlePay" 
+              :disabled="!!processingId" 
+              class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-200 flex items-center justify-center gap-2 transition disabled:opacity-70"
+            >
+              <Loader2 v-if="processingId" class="w-5 h-5 animate-spin" />
+              <CreditCard v-else class="w-5 h-5" />
+              Thanh toán qua VNPAY
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 </template>
+
+<style scoped>
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+</style>

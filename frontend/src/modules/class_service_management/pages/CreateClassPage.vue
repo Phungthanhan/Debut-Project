@@ -169,8 +169,8 @@
 
               <ClassOperatorSection
                 v-model:operatorId="form.operatorId"
-                :operator-status="form.operatorStatus"
-                :class-id="classId"
+                v-model:operatorStatus="form.operatorStatus"
+                :class-id="Number(classId)"
                 :is-read-only="isReadOnly"
                 @refresh="initData"
               />
@@ -253,6 +253,7 @@
                     class="flex-1 premium-input"
                     size="large"
                     format="DD/MM/YYYY HH:mm"
+                    :disabled-date="(time: Date) => time.getTime() < Date.now() - 86400000"
                     :disabled="isReadOnly || isClassOpen"
                   />
                   <el-button
@@ -412,7 +413,7 @@
                 v-if="isEditMode"
                 class="p-2"
               >
-                <ClassStudentList :class-id="classId" />
+                <ClassStudentList :class-id="Number(classId)" />
               </el-tab-pane>
 
               <el-tab-pane
@@ -420,7 +421,7 @@
                 v-if="isEditMode"
                 class="p-2"
               >
-                <ClassWaitlistTab :class-id="classId" />
+                <ClassWaitlistTab :class-id="Number(classId)" />
               </el-tab-pane>
             </el-tabs>
           </div>
@@ -455,8 +456,8 @@
           format="DD/MM/YYYY HH:mm"
           class="w-full premium-input"
           size="large"
-          :disabled-date="(time) => time.getTime() < Date.now()"
-        />
+          :disabled-date="(time: Date) => time.getTime() < Date.now() - 86400000"   
+         />
       </div>
       <template #footer>
         <div
@@ -654,6 +655,17 @@ const rules = reactive({
   serviceId: [{ required: true, message: "Chọn dịch vụ", trigger: "change" }],
   registrationDeadline: [
     { required: true, message: "Vui lòng chọn hạn đăng ký", trigger: "change" },
+    // 🔥 THÊM VALIDATE: Chặn chọn thời gian trong quá khứ
+    {
+      validator: (rule: any, value: any, callback: any) => {
+  if (value && new Date(value).getTime() <= Date.now()) {
+    callback(new Error("Hạn đăng ký phải sau thời điểm hiện tại!"));
+  } else {
+    callback();
+  }
+},
+      trigger: "change",
+    }
   ],
 });
 

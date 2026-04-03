@@ -9,7 +9,7 @@ import {
   Mic, X, PlayCircle as PlayCircleIcon, CheckCircle2,
   Users, ClipboardList, Search, CreditCard, Sparkles
 } from 'lucide-vue-next';
-
+import PaymentForCoaching11 from '../components/PaymentForCoaching1-1.vue';
 import type { CoachingSession } from '../models'; 
 
 const store = useEnrollmentStore();
@@ -25,6 +25,7 @@ onMounted(() => {
   store.fetchMyCoachingSchedule(); 
   store.fetchPendingSurvey(); 
   coachingStore.fetchJourneyStatus(); 
+  store.fetchPendingCoachingOrders();
 });
 
 // --- LỌC DATA CHUẨN XÁC BẰNG classTypeName ---
@@ -102,6 +103,28 @@ const handleJoinMeet = (link: string) => {
     alert("Chưa có link cuộc gọi. Vui lòng chờ Giảng viên cập nhật.");
   }
 };
+const handleOpenPayment = (session: any) => {
+  router.push({ name: 'PendingOrders' });
+};
+// 🔥 BỘ LỌC MỚI: Gộp cả lớp đã chốt và lớp đang chờ thanh toán
+const visibleCoachingSessions = computed(() => {
+  const allowedStatuses = ['SCHEDULED', 'CONFIRMED', 'ACTIVE', 'IN_PROGRESS', 'COMPLETED'];
+  
+  // 1. Gộp 2 mảng dữ liệu lại với nhau
+  const allCoaching = [
+    ...store.myCoachingSessions, 
+    ...store.pendingCoachingOrders
+  ];
+
+  // 2. Lọc bỏ các phần tử trùng lặp (đề phòng Backend trả về trùng 1 lớp ở cả 2 API)
+  const uniqueSessions = Array.from(new Map(allCoaching.map(item => [item.id, item])).values());
+
+  // 3. Lọc theo trạng thái cho phép hiển thị
+  return uniqueSessions.filter((session: any) => {
+    if (!session.status) return true; 
+    return allowedStatuses.includes(session.status);
+  });
+});
 </script>
 
 <template>
@@ -149,7 +172,7 @@ const handleJoinMeet = (link: string) => {
               :class="activeTab === 'coaching' ? 'bg-white text-purple-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'"
             >
               <Mic class="w-4 h-4" /> Coaching 1-1
-              <span class="ml-1 bg-purple-100 text-purple-600 px-1.5 py-0.5 rounded-full text-[10px]">{{ store.myCoachingSessions.length }}</span>
+              <span class="ml-1 bg-purple-100 text-purple-600 px-1.5 py-0.5 rounded-full text-[10px]">{{ visibleCoachingSessions.length }}</span>
             </button>
           </div>
         </div>
@@ -421,8 +444,7 @@ const handleJoinMeet = (link: string) => {
       </div>
 
       <div v-else-if="activeTab === 'coaching'" class="animate-fade-in">
-        
-        <div v-if="store.myCoachingSessions.length === 0" class="text-center py-24 bg-white rounded-3xl border border-dashed border-gray-300">
+        <div v-if="visibleCoachingSessions.length === 0" class="text-center py-24 bg-white rounded-3xl border border-dashed border-gray-300">
           <Mic class="w-16 h-16 text-purple-200 mx-auto mb-4" />
           <h3 class="text-lg font-bold text-gray-700">Chưa có lịch Coaching nào</h3>
           <p class="text-gray-500 mb-6">Bạn chưa có lịch hẹn 1-1 nào sắp diễn ra.</p>
@@ -431,7 +453,7 @@ const handleJoinMeet = (link: string) => {
 
         <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <div 
-            v-for="session in store.myCoachingSessions" 
+            v-for="session in visibleCoachingSessions" 
             :key="session.id"
             class="bg-white border border-gray-200 rounded-2xl shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col relative overflow-hidden group cursor-pointer"
             @click="openCoachingDetail(session)"
@@ -444,27 +466,68 @@ const handleJoinMeet = (link: string) => {
                   Coaching 1-1
                 </span>
                 
-                <span class="text-xs font-bold px-2 py-1 rounded flex items-center gap-1 bg-gray-100 text-gray-600">
-                   <BookOpen class="w-3 h-3"/> {{ session.slots?.length || 0 }} buổi
+                <span 
+                  v-if="session.paymentStatus === 'PENDING' || !session.isPaid" 
+                  class="bg-orange-100 text-orange-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase flex items-center gap-1"
+                >
+                  <AlertCircle class="w-3 h-3" /> Chờ thanh toán
+                </span>
+                <span 
+                  v-else 
+                  class="bg-green-100 text-green-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase flex items-center gap-1"
+                >
+                  <CheckCircle2 class="w-3 h-3" /> Đã thanh toán
                 </span>
               </div>
 
-              <h3 class="text-lg font-bold text-gray-900 mb-1 line-clamp-2 group-hover:text-purple-600 transition-colors">{{ session.title || 'Phiên Coaching' }}</h3>
-              <p class="text-sm text-gray-500 mb-5 line-clamp-2">{{ session.description || 'Chưa có mô tả chi tiết.' }}</p>
+              <h3 class="text-lg font-bold text-gray-900 mb-4 line-clamp-2 group-hover:text-purple-600 transition-colors">
+                {{ session.title || 'Phiên Coaching 1-1 Chuyên Sâu' }}
+              </h3>
 
-              <div class="mt-auto space-y-3 bg-gray-50 p-3 rounded-lg border border-gray-100">
-                <div class="flex items-center gap-2 text-sm text-gray-600">
-                  <User class="w-4 h-4 text-purple-500 shrink-0" />
+              <div class="space-y-2.5 text-sm text-gray-600">
+                <div class="flex items-start gap-2">
+                  <Clock class="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
+                  <div class="flex flex-col">
+                    <span class="font-medium text-gray-800">Lịch học / Thời gian:</span>
+                    <span>{{ session.scheduleTime || 'Lịch linh hoạt' }}</span>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <BookOpen class="w-4 h-4 text-purple-400 shrink-0" />
+                  <span class="font-medium text-gray-800">Thời lượng:</span> 
+                  <span>{{ session.slots?.length || 0 }} buổi</span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <User class="w-4 h-4 text-purple-400 shrink-0" />
                   <span class="font-medium text-gray-800">Mentor:</span> 
-                  <span class="truncate">{{ session.instructorName || 'Đang cập nhật' }}</span>
+                  <span class="font-bold text-purple-700">{{ session.instructorName || 'Đang sắp xếp' }}</span>
+                </div>
+
+                <div v-if="session.teachingAssistantName" class="flex items-center gap-2">
+                  <Users class="w-4 h-4 text-purple-400 shrink-0" />
+                  <span class="font-medium text-gray-800">Trợ giảng:</span> 
+                  <span>{{ session.teachingAssistantName }}</span>
                 </div>
               </div>
             </div>
 
-            <div class="px-6 py-4 border-t border-gray-100 bg-white flex justify-center">
-              <span class="text-purple-600 font-bold text-sm flex items-center gap-2 group-hover:translate-x-1 transition-transform">
-                Xem chi tiết lộ trình &rarr;
-              </span>
+            <div class="px-6 py-4 border-t border-gray-100 bg-gray-50 flex gap-3 justify-end items-center">
+              <button 
+                @click.stop="openCoachingDetail(session)"
+                class="px-4 py-2 rounded-lg font-bold text-sm bg-white border border-gray-200 text-gray-700 hover:bg-gray-100 transition-colors"
+              >
+                Chi tiết lộ trình
+              </button>
+              
+              <button 
+                v-if="session.paymentStatus === 'PENDING' || !session.isPaid"
+                @click.stop="handleOpenPayment(session)"
+                class="px-5 py-2 rounded-lg font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors flex items-center gap-2"
+              >
+                <CreditCard class="w-4 h-4" /> Thanh toán
+              </button>
             </div>
           </div>
         </div>
@@ -551,8 +614,8 @@ const handleJoinMeet = (link: string) => {
         </div>
       </div>
     </div>
-
   </div>
+  
 </template>
 
 <style scoped>

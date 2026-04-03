@@ -184,9 +184,12 @@ export interface CoachingSession {
   startTime: string; // ISO Date String
   endTime: string;
   meetingLink: string;
-  isPaid: boolean;
+  isPaid?: boolean;
   operatorStatus: string;
   slots: CoachingSlot[];
+  paymentStatus?: string; // 'PENDING', 'COMPLETED'
+  scheduleTime?: string;
+  teachingAssistantName?: string;
   // ... các trường khác nếu cần
 }
 

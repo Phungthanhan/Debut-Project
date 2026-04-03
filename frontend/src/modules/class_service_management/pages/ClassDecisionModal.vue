@@ -120,6 +120,7 @@
             format="DD/MM/YYYY HH:mm"
             :default-time="defaultTime"
             size="large"
+            :disabled-date="(time: Date) => time.getTime() < Date.now()"
           />
         </div>
 

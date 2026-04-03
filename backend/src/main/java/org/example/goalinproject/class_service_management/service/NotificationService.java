@@ -225,4 +225,42 @@ public class NotificationService {
                 NotificationType.WAITLIST_INVITE, NotificationChannel.WEB_AND_EMAIL, params
         );
     }
+    // ==========================================
+    // 5. GỬI THÔNG BÁO CHO GIẢNG VIÊN ĐƯỢC PHÂN CÔNG
+    // ==========================================
+    @Transactional
+    public void notifyInstructorAssigned(User instructorUser, ClassEntity clazz) {
+        String title = "🎓 Phân công giảng dạy lớp mới: " + clazz.getTitle();
+        String content = String.format("Thầy/Cô đã được phân công giảng dạy lớp '%s'. Vui lòng kiểm tra lịch trình.", clazz.getTitle());
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("recipientName", instructorUser.getFullName());
+        params.put("classTitle", clazz.getTitle());
+        params.put("classId", clazz.getId());
+
+        // Thay NotificationType.CLASS_STATUS_UPDATE bằng Enum phù hợp của bạn nếu có (VD: CLASS_ASSIGNMENT)
+        notificationFacadeService.sendNotification(
+                instructorUser.getId(), title, content, "/instructor/classes/" + clazz.getId(),
+                NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
+        );
+    }
+
+    // ==========================================
+    // 6. GỬI LỜI MỜI CHO TRỢ GIẢNG (OPERATOR)
+    // ==========================================
+    @Transactional
+    public void notifyOperatorAssigned(User operatorUser, ClassEntity clazz) {
+        String title = "🎧 Lời mời Trợ giảng lớp: " + clazz.getTitle();
+        String content = String.format("Bạn đã được gán làm nhân viên hỗ trợ (Trợ giảng) cho lớp '%s'. Vui lòng vào hệ thống để XÁC NHẬN NHẬN LỚP.", clazz.getTitle());
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("recipientName", operatorUser.getFullName());
+        params.put("classTitle", clazz.getTitle());
+        params.put("classId", clazz.getId());
+
+        notificationFacadeService.sendNotification(
+                operatorUser.getId(), title, content, "/admin/classes/" + clazz.getId(),
+                NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
+        );
+    }
 }
