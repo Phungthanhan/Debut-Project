@@ -42,7 +42,6 @@ import classServiceRoutes from "@/modules/class_service_management/router";
 import adminFinanceRoutes, { studentFinanceRoutes } from "@/modules/finance/router";
 
 // Import các Module CRM & Referral
- import { crmAdminRoutes, crmPortalRoutes } from "@/modules/crm/router";
 import { userReferralRoutes, internalReferralRoutes } from "@/modules/referral/router";
 
 // 🔥 IMPORT MẢNG ADMIN DASHBOARD MỚI
