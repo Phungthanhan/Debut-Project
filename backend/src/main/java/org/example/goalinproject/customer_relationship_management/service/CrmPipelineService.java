@@ -3,6 +3,7 @@ package org.example.goalinproject.customer_relationship_management.service;
 import org.example.goalinproject.customer_relationship_management.dto.request.LeadSearchRequest;
 import org.example.goalinproject.customer_relationship_management.dto.response.KanbanBoardResponse;
 import org.example.goalinproject.customer_relationship_management.dto.response.LeadListResponse;
+import org.example.goalinproject.customer_relationship_management.dto.response.PipelineSimpleResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -18,4 +19,6 @@ public interface CrmPipelineService {
 
     // 3. Cập nhật thứ tự các cột
     void reorderStages(List<Long> orderedStageIds);
+
+    List<PipelineSimpleResponse> getMyPipelines(Long saleId);
 }

@@ -6,6 +6,7 @@ import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.customer_relationship_management.dto.request.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.*;
 import org.example.goalinproject.customer_relationship_management.service.CrmLeadService;
+import org.example.goalinproject.customer_relationship_management.service.impl.CrmSubscriptionServiceImpl;
 import org.example.goalinproject.entity.CrmActivity;
 import org.example.goalinproject.entity.User;
 import org.springframework.data.domain.Page;
@@ -22,6 +23,7 @@ import java.util.List;
 public class CrmLeadController {
 
     private final CrmLeadService leadService;
+    private final CrmSubscriptionServiceImpl subscriptionService;
 
     // 1. Tìm kiếm Lead (Có phân trang)
     @GetMapping
@@ -52,8 +54,15 @@ public class CrmLeadController {
     // 5. Kéo thả chuyển bước
     @PatchMapping("/{id}/stage")
     public ApiResponse<Void> updateLeadStage(@PathVariable Long id, @RequestBody LeadStageUpdateRequest request) {
-        leadService.updateLeadStage(id, request.getStageId());
-        return ApiResponse.success("Chuyển bước thành công");
+        // 🌟 TRUYỀN ĐỦ 5 THAM SỐ XUỐNG SERVICE
+        leadService.updateLeadStage(
+                id,
+                request.getStageId(),
+                request.getActualRevenue(),
+                request.getTransactionCode(),
+                request.getLostReasonId()
+        );
+        return ApiResponse.success("Chuyển bước và cập nhật dữ liệu thành công");
     }
 
     // 6. Giao Lead cho nhân viên
@@ -92,13 +101,24 @@ public class CrmLeadController {
     @PostMapping("/{id}/tags")
     public ApiResponse<Void> addTag(@PathVariable Long id, @RequestBody LeadTagRequest request) {
         leadService.addTag(id, request.getTagId());
-        return ApiResponse.success("Thêm tag thành công");
+        return ApiResponse.success("Đã gắn nhãn (Tag) cho khách hàng thành công");
     }
 
     @DeleteMapping("/{id}/tags/{tagId}")
     public ApiResponse<Void> removeTag(@PathVariable Long id, @PathVariable Long tagId) {
         leadService.removeTag(id, tagId);
-        return ApiResponse.success("Xóa tag thành công");
+        return ApiResponse.success("Đã gỡ nhãn khỏi khách hàng");
+    }
+
+    @PatchMapping("/{id}/subscription")
+    public ApiResponse<String> toggleSubscription(
+            @PathVariable Long id,
+            @RequestParam Boolean isSubscribed) {
+
+        subscriptionService.toggleSubscriptionInternal(id, isSubscribed);
+
+        String msg = isSubscribed ? "Đã BẬT lại quyền gửi Email" : "Đã TẮT quyền gửi Email";
+        return ApiResponse.success(msg);
     }
 
 }

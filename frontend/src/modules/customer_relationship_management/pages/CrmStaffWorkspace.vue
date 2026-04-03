@@ -4,7 +4,7 @@
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 shrink-0">
       <div>
         <div class="flex items-center gap-3">
-          <el-button circle @click="$router.push('/crm/staff-management')" class="!bg-slate-100 !border-none hover:!bg-slate-200">
+          <el-button circle @click="$router.push('/admin/crm/staff-management')" class="!bg-slate-100 !border-none hover:!bg-slate-200">
             <el-icon><Back /></el-icon>
           </el-button>
           <h1 class="text-2xl font-black text-slate-800 tracking-tight">

@@ -45,6 +45,10 @@ public class VerificationCode {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "purpose", nullable = false, length = 50)
+    private VerificationPurpose purpose;
+
     @PrePersist
     protected void onCreate() {
         if (this.createdAt == null) {
@@ -57,4 +61,12 @@ public class VerificationCode {
             this.isUsed = false;
         }
     }
+
+    public enum VerificationPurpose {
+        LOGIN,
+        FORGOT_PASSWORD,
+        VERIFY_ACCOUNT,
+        EXPORT_EXCEL // 🌟 Thêm mục đích xuất Excel
+    }
 }
+

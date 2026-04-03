@@ -112,4 +112,17 @@ public class CrmLead {
     // Lần cuối cùng Sale tương tác với khách
     @Column(name = "last_interaction_at")
     private LocalDateTime lastInteractionAt;
+
+    // Doanh thu THỰC TẾ thu được (Thay vì chỉ là expectedRevenue dự kiến)
+    @Column(name = "actual_revenue", precision = 15, scale = 2)
+    private BigDecimal actualRevenue;
+
+    // Mã giao dịch / Mã chuyển khoản để kế toán đối soát
+    @Column(name = "transaction_code", length = 255)
+    private String transactionCode;
+
+    // 🌟 Thêm trường này vào CrmLead.java
+    @Column(name = "is_subscribed_email")
+    @Builder.Default
+    private Boolean isSubscribedEmail = true; // Mặc định khách mới vào là được gửi
 }

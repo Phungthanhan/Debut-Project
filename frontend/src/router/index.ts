@@ -30,7 +30,7 @@ import classPrepRoutes from "@/modules/class_preparation/router";
 import {lmsAdminRoutes} from "@/modules/lms_admin/router";
 
 // Trong file router tổng của bạn
-// import { crmAdminRoutes, crmPortalRoutes } from "@/modules/customer_relationship_management/router";
+import { crmAdminRoutes, crmPortalRoutes, crmPublicRoutes } from "@/modules/customer_relationship_management/router";
 
 import { coachingAdminRoutes, coachingStudentRoutes } from "@/modules/coaching_group/router";
 import { enrollmentRoutes } from "@/modules/enrollment/router";
@@ -112,6 +112,7 @@ const routes: RouteRecordRaw[] = [
   ...publicRoutes,
   ...systemRoutes,
   ...publicCertificationRoutes,
+  ...crmPublicRoutes,
 
   {
     path: "/invite/accept",

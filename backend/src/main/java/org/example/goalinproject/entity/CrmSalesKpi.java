@@ -1,6 +1,7 @@
 package org.example.goalinproject.entity;
 
 import lombok.*;
+import org.hibernate.annotations.Check;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -12,6 +13,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "crm_sales_kpis")
 @Data
+@Check(constraints = "status IN ('DRAFT', 'LOCKED')")
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -35,6 +37,11 @@ public class CrmSalesKpi {
     @Column(name = "target_leads")
     private Integer targetLeads;
 
+    // Thêm trường này vào CrmSalesKpi.java
+    @Column(name = "status", length = 20)
+    @Builder.Default
+    private String status = "DRAFT"; // DRAFT (Bản nháp), LOCKED (Đã chốt)
+
     @Column(name = "target_revenue", precision = 15, scale = 2)
     private BigDecimal targetRevenue;
 
@@ -51,4 +58,16 @@ public class CrmSalesKpi {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(name = "proposed_target_leads")
+    private Integer proposedTargetLeads;
+
+    @Column(name = "proposed_target_revenue", precision = 15, scale = 2)
+    private BigDecimal proposedTargetRevenue;
+
+    @Column(name = "proposed_deadline")
+    private LocalDate proposedDeadline;
+
+    @Column(name = "revise_reason", columnDefinition = "TEXT")
+    private String reviseReason;
 }

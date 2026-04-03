@@ -40,6 +40,10 @@ public class SecurityConfig {
             "/api/v1/ws-crm/**",
             "/ws-crm/**",
             "/jobs/**",
+            "/api/v1/public/track/**",
+            "/public/track/**",
+            "/api/v1/public/webhooks/**",
+            "/public/webhooks/**"
     };
 
     /**

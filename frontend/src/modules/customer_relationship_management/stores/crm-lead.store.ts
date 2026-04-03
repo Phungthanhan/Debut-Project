@@ -68,9 +68,24 @@ export const useCrmLeadStore = defineStore('crmLead', () => {
     } finally { isSubmitting.value = false; }
   };
 
+  const moveLeadsPipelineAction = async (pipelineId: number, leadIds: number[]) => {
+    isSubmitting.value = true;
+    try {
+      await crmLeadService.moveLeadsToPipeline(pipelineId, { leadIds });
+      appStore.notifySuccess(`Đã chuyển thành công ${leadIds.length} khách hàng sang luồng mới!`);
+      await fetchPoolSummaries(); // Cập nhật lại số lượng trên các thẻ Ao chung
+      return true;
+    } catch (error: any) {
+      appStore.notifyError(error.response?.data?.message || 'Lỗi khi chuyển luồng khách hàng');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+
   return {
     leads, totalElements, isLoading, isSubmitting, poolSummaries,
     fetchLeads, createNewLead, fetchPoolSummaries,
-    analyzeImportAction, confirmImportAction
+    analyzeImportAction, confirmImportAction, moveLeadsPipelineAction
   };
 });

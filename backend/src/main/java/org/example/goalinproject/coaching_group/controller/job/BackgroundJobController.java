@@ -7,6 +7,7 @@ import org.example.goalinproject.coaching_group.dto.response.FallbackJobResponse
 import org.example.goalinproject.coaching_group.dto.response.MatchClassJobResponse;
 import org.example.goalinproject.coaching_group.service.BackgroundJobService;
 import org.example.goalinproject.common.response.ApiResponse;
+import org.example.goalinproject.customer_relationship_management.service.CrmLeadPoolService;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 public class BackgroundJobController {
 
     private final BackgroundJobService backgroundJobService;
+    private final CrmLeadPoolService crmLeadPoolService;
 
     // Mật khẩu cứng để Server ngoài gọi vào (Bảo mật)
     private static final String CRON_SECRET = "MY_SUPER_SECRET_CRON_KEY_2026";
@@ -59,5 +61,22 @@ public class BackgroundJobController {
         return ApiResponse.<DeadlineCheckJobResponse>builder()
                 .code(1000).message("Deadline check completed")
                 .result(backgroundJobService.checkDeadlines()).build();
+    }
+
+    @PostMapping("/crm/check-sla")
+    public ApiResponse<Integer> triggerCrmSlaCheck(
+            @RequestHeader(value = "X-Cron-Secret", required = false) String secret) {
+
+        // Chốt chặn bảo mật
+        validateCronSecret(secret);
+
+        // Gọi thẳng xuống Service của CRM
+        int revokedCount = crmLeadPoolService.revokeOverdueLeads();
+
+        return ApiResponse.<Integer>builder()
+                .code(1000)
+                .message("Đã quét và thu hồi thành công " + revokedCount + " khách hàng vi phạm SLA.")
+                .result(revokedCount)
+                .build();
     }
 }

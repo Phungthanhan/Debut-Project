@@ -11,5 +11,10 @@ import java.util.Optional;
 public interface CrmTemplateRepository extends JpaRepository<CrmTemplate, Long>{
     List<CrmTemplate> findByType(TemplateType type);
     // 🌟 THÊM DÒNG NÀY ĐỂ FIX LỖI: Tìm kiếm template theo ID của Brevo
-    Optional<CrmTemplate> findByBrevoTemplateId(Long brevoTemplateId);
+    Optional<CrmTemplate> findByProviderTemplateId(String providerTemplateId);
+    // Lọc template theo kênh (EMAIL, ZALO)
+    List<CrmTemplate> findByChannel(String channel);
+
+    // Tìm mẫu Zalo dựa trên ID của Zalo để lúc Sync không bị đúp (Duplicate)
+    Optional<CrmTemplate> findByProviderTemplateIdAndChannel(String providerTemplateId, String channel);
 }

@@ -27,13 +27,13 @@ public class CrmSettingServiceImpl implements CrmSettingService {
 
 
     // ================= PIPELINE =================
+    // ================= PIPELINE =================
     @Override
     public List<PipelineDto> getAllPipelines() {
         return pipelineRepository.findAll().stream().map(p -> PipelineDto.builder()
                 .id(p.getId())
                 .name(p.getName())
-                // .description(p.getDescription()) - Giả sử bạn có trường này trong Entity
-                // .isActive(p.getIsActive())
+                .isActive(p.getIsActive() != null ? p.getIsActive() : true) // 🌟 MAP IS_ACTIVE LÊN FRONTEND
                 .build()).collect(Collectors.toList());
     }
 
@@ -42,7 +42,7 @@ public class CrmSettingServiceImpl implements CrmSettingService {
     public Long createPipeline(PipelineDto request) {
         CrmPipeline pipeline = CrmPipeline.builder()
                 .name(request.getName())
-                // .description(request.getDescription())
+                .isActive(request.getIsActive() != null ? request.getIsActive() : true) // 🌟 LƯU IS_ACTIVE
                 .build();
         return pipelineRepository.save(pipeline).getId();
     }
@@ -53,6 +53,9 @@ public class CrmSettingServiceImpl implements CrmSettingService {
         CrmPipeline pipeline = pipelineRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy Pipeline"));
         pipeline.setName(request.getName());
+        if (request.getIsActive() != null) {
+            pipeline.setIsActive(request.getIsActive()); // 🌟 LƯU IS_ACTIVE
+        }
         pipelineRepository.save(pipeline);
     }
 
@@ -73,6 +76,8 @@ public class CrmSettingServiceImpl implements CrmSettingService {
                 .color(s.getColor())
                 .orderIndex(s.getOrderIndex())
                 .probability(s.getProbability())
+                .isWonStage(s.getIsWonStage())
+                .isLostStage(s.getIsLostStage())
                 .build()).collect(Collectors.toList());
     }
 
@@ -85,6 +90,8 @@ public class CrmSettingServiceImpl implements CrmSettingService {
                 .color(request.getColor())
                 .orderIndex(request.getOrderIndex())
                 .probability(request.getProbability())
+                .isWonStage(request.getIsWonStage() != null ? request.getIsWonStage() : false) // 🌟 LƯU CỜ
+                .isLostStage(request.getIsLostStage() != null ? request.getIsLostStage() : false) // 🌟 LƯU CỜ
                 .build();
         return stageRepository.save(stage).getId();
     }
@@ -98,6 +105,10 @@ public class CrmSettingServiceImpl implements CrmSettingService {
         stage.setColor(request.getColor());
         stage.setOrderIndex(request.getOrderIndex());
         stage.setProbability(request.getProbability());
+
+        if (request.getIsWonStage() != null) stage.setIsWonStage(request.getIsWonStage()); // 🌟 LƯU CỜ
+        if (request.getIsLostStage() != null) stage.setIsLostStage(request.getIsLostStage()); // 🌟 LƯU CỜ
+
         stageRepository.save(stage);
     }
 

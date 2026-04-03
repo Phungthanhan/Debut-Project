@@ -1,6 +1,7 @@
 package org.example.goalinproject.customer_relationship_management.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.customer_relationship_management.dto.request.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.ImportAnalyzeResponse;
@@ -8,6 +9,7 @@ import org.example.goalinproject.customer_relationship_management.dto.response.I
 import org.example.goalinproject.customer_relationship_management.dto.response.LeadListResponse;
 import org.example.goalinproject.customer_relationship_management.dto.response.PipelinePoolSummaryResponse;
 import org.example.goalinproject.customer_relationship_management.service.CrmLeadPoolService;
+import org.example.goalinproject.entity.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/crm/leads/pool")
@@ -51,9 +54,8 @@ public class CrmLeadPoolController {
 
     // 4. Sale trả khách lại Ao chung
     @PostMapping("/{id}/release")
-    public ApiResponse<Void> releaseLead(@PathVariable Long id) {
-        Long currentSaleId = 1L; // Thay bằng SecurityUtils.getCurrentUserId()
-        poolService.releaseLead(id, currentSaleId);
+    public ApiResponse<Void> releaseLead(@PathVariable Long id, @CurrentUser User user) {
+        poolService.releaseLead(id, user.getId());
         return ApiResponse.success("Đã trả khách về ao chung");
     }
 
@@ -62,24 +64,6 @@ public class CrmLeadPoolController {
     public ApiResponse<Void> assignBulkLeads(@RequestBody LeadBulkAssignRequest request) {
         poolService.assignBulkLeads(request.getLeadIds(), request.getAssigneeId());
         return ApiResponse.success("Đã phân bổ khách thành công");
-    }
-
-    // 6. Tự động chia khách xoay vòng (Round-Robin)
-    @PostMapping("/distribute-auto/{pipelineId}")
-    public ApiResponse<Void> distributeAuto(@PathVariable Long pipelineId) { // 🌟 Lấy ID từ URL
-        int distributedCount = poolService.distributeLeadsAuto(pipelineId);
-
-        if (distributedCount == 0) {
-            return ApiResponse.success("Không có khách hàng mới nào trong luồng này hoặc các Sale đều đã đầy số.");
-        }
-        return ApiResponse.success("Đã chia tự động thành công " + distributedCount + " khách hàng thuộc luồng này.");
-    }
-
-    // 7. Chạy ngầm: Thu hồi khách vi phạm SLA (API này có thể gọi bằng CronJob)
-    @PostMapping("/check-sla-timeout")
-    public ApiResponse<Void> checkSlaTimeout() {
-        int revokedCount = poolService.revokeOverdueLeads();
-        return ApiResponse.success("Đã thu hồi " + revokedCount + " khách hàng do Sale phản hồi quá hạn.");
     }
 
     // 8. Lấy tóm tắt tình trạng các Ao (Dùng cho Thanh Health Bar ở Frontend)
@@ -109,5 +93,31 @@ public class CrmLeadPoolController {
     public ApiResponse<String> confirmImport(@RequestBody ImportConfirmRequest request) {
         poolService.confirmImport(request);
         return ApiResponse.success("Đã nạp dữ liệu khách hàng thành công!");
+    }
+
+    @PostMapping("/move-pipeline")
+    public ApiResponse<Void> moveLeadsToPipeline(
+            @RequestParam Long newPipelineId,
+            @RequestBody LeadBulkClaimRequest request, // Tái sử dụng Request này vì nó chỉ có List<Long> leadIds
+            @CurrentUser User user) {
+        poolService.moveLeadsToAnotherPipeline(request.getLeadIds(), newPipelineId, user.getId());
+        return ApiResponse.success("Đã chuyển khách sang luồng mới thành công!");
+    }
+
+    @PostMapping("/distribute-auto")
+    public ApiResponse<String> distributeAuto(@RequestBody Map<String, Long> request) {
+        Long pipelineId = request.get("pipelineId");
+
+        if (pipelineId == null) {
+            throw new RuntimeException("Vui lòng chọn luồng (Pipeline) cần chia số.");
+        }
+
+        int distributedCount = poolService.distributeLeadsAuto(pipelineId);
+
+        if (distributedCount == 0) {
+            return ApiResponse.success("Không có khách hàng mới nào trong Ao chung của luồng này, hoặc các Sale đều đã đầy sức chứa.");
+        }
+
+        return ApiResponse.success("🎉 Đã chia tự động thành công " + distributedCount + " khách hàng.");
     }
 }

@@ -169,4 +169,38 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
             log.error("Lỗi đẩy CRM email vào queue", e);
         }
     }
+
+    // 🌟 THÊM HÀM NÀY ĐỂ GỬI MAIL CHO LEAD KHÔNG CÓ TÀI KHOẢN (GUEST)
+    @Override
+    public void sendCrmEmailToGuest(String email, Long brevoTemplateId, Map<String, Object> dynamicVariables) {
+        if (email == null || email.trim().isEmpty()) return;
+
+        try {
+            Map<String, Object> payload = new HashMap<>();
+
+            // Đảm bảo params không null
+            Map<String, Object> params = dynamicVariables != null ? dynamicVariables : new HashMap<>();
+            params.put("email", email); // Cực kỳ quan trọng để Worker biết đường gửi
+
+            payload.put("params", params);
+            payload.put("type", "CRM_AUTOMATION");
+            payload.put("templateId", brevoTemplateId);
+
+            NotificationQueue queueItem = NotificationQueue.builder()
+                    .userId(0L) // Gán = 0 hoặc null để ám chỉ đây là Guest
+                    .channel("EMAIL")
+                    .status("PENDING")
+                    .payload(objectMapper.writeValueAsString(payload))
+                    .retryCount(0)
+                    .createdAt(LocalDateTime.now())
+                    .updatedAt(LocalDateTime.now())
+                    .build();
+
+            queueRepository.save(queueItem);
+            log.info("Đã đẩy CRM Email vào Queue cho Khách lạ [{}] với Template ID {}", email, brevoTemplateId);
+
+        } catch (Exception e) {
+            log.error("Lỗi đẩy CRM email của Guest vào queue", e);
+        }
+    }
 }

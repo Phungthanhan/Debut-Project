@@ -1,9 +1,12 @@
 package org.example.goalinproject.customer_relationship_management.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.customer_relationship_management.dto.response.PipelineSimpleResponse;
+import org.example.goalinproject.entity.CrmSaleProfile;
 import org.example.goalinproject.entity.CrmStage;
 import org.example.goalinproject.repository.CrmLeadRepository;
 import org.example.goalinproject.repository.CrmPipelineRepository;
+import org.example.goalinproject.repository.CrmSaleProfileRepository;
 import org.example.goalinproject.repository.CrmStageRepository;
 import org.example.goalinproject.customer_relationship_management.dto.request.LeadSearchRequest;
 import org.example.goalinproject.customer_relationship_management.dto.response.KanbanBoardResponse;
@@ -18,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +31,7 @@ public class CrmPipelineServiceImpl implements CrmPipelineService {
     private final CrmStageRepository crmStageRepository;
     private final CrmLeadRepository crmLeadRepository;
     private final CrmPipelineRepository crmPipelineRepository;
+    private final CrmSaleProfileRepository crmSaleProfileRepository;
     // Giả định bạn đã có repository cho bảng crm_pipelines và crm_stages
 
     @Override
@@ -60,6 +66,8 @@ public class CrmPipelineServiceImpl implements CrmPipelineService {
                     .stageId(stage.getId())
                     .stageName(stage.getName())
                     .color(stage.getColor())
+                    .isWonStage(stage.getIsWonStage())   // 🌟 THÊM DÒNG NÀY
+                    .isLostStage(stage.getIsLostStage())
                     .probability(stage.getProbability())
                     .totalLeadsCount(totalLeadsCount)
                     .totalExpectedRevenue(totalRevenue != null ? totalRevenue : BigDecimal.ZERO)
@@ -100,5 +108,29 @@ public class CrmPipelineServiceImpl implements CrmPipelineService {
             stage.setOrderIndex(i); // Vị trí mới
             crmStageRepository.save(stage);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PipelineSimpleResponse> getMyPipelines(Long saleId) {
+        // 1. Lấy các luồng được phân quyền chính thức
+        CrmSaleProfile profile = crmSaleProfileRepository.findByUserId(saleId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy Sale Profile"));
+
+        Set<Long> allowedPipelineIds = new java.util.HashSet<>(profile.getAllowedPipelineIds());
+
+        // 2. Lấy thêm các luồng mà Sale đang cầm khách (Dù đã bị tước quyền)
+        List<Long> danglingPipelineIds = crmLeadRepository.findDistinctPipelineIdsByAssignedTo(saleId);
+        allowedPipelineIds.addAll(danglingPipelineIds);
+
+        // 3. Truy vấn tên Pipeline
+        if (allowedPipelineIds.isEmpty()) return java.util.Collections.emptyList();
+
+        return crmPipelineRepository.findByIdsOrdered(allowedPipelineIds).stream()
+                .map(p -> PipelineSimpleResponse.builder()
+                        .id(p.getId())
+                        .name(p.getName())
+                        .build())
+                .collect(Collectors.toList());
     }
 }

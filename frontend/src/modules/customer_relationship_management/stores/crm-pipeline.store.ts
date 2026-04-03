@@ -8,21 +8,15 @@ export const useCrmPipelineStore = defineStore('crmPipeline', () => {
   
   const boardData = ref<KanbanBoardResponse | null>(null);
   const isLoading = ref(false);
+  const myPipelines = ref<any[]>([]);
 
-  // 1. Khởi tạo bảng
-  // 1. Khởi tạo bảng
   const fetchKanbanBoard = async (pipelineId: number, filterParams = {}) => {
     isLoading.value = true;
     try {
       const res: any = await crmPipelineService.getKanbanBoard(pipelineId, filterParams);
-      
-      // 🌟 Lấy object data thực tế (phòng trường hợp Axios interceptor đã bóc tách hoặc chưa)
       const rawData = res.result || res.data || res;
-      
-      // 🌟 Lấy mảng columns từ trong rawData
       const rawColumns = rawData.columns || [];
 
-      // Khởi tạo các state phục vụ Lazy Load cho từng cột
       const columns = rawColumns.map((col: KanbanColumn) => ({
         ...col,
         currentPage: 0,
@@ -30,37 +24,25 @@ export const useCrmPipelineStore = defineStore('crmPipeline', () => {
         isLoadingMore: false
       }));
       
-      // Gán lại dữ liệu đã biến đổi
-      boardData.value = { 
-        ...rawData, 
-        columns 
-      };
-
-      console.log("Dữ liệu Kanban đã tải:", boardData.value);
-
+      boardData.value = { ...rawData, columns };
     } catch (error: any) {
-      // Log lỗi thực tế ra console để debug nhanh hơn
-      console.error("Chi tiết lỗi tại Store:", error); 
       appStore.notifyError('Lỗi tải dữ liệu Pipeline: ' + (error.message || 'Lỗi logic code'));
     } finally {
       isLoading.value = false;
     }
   };
 
-  // 2. Cập nhật khi kéo thả
-  const moveLeadToStage = async (leadId: number, newStageId: number) => {
+  // 🌟 SỬA LẠI THAM SỐ NHẬN VÀO (Đổi newStageId thành cục payload)
+  const moveLeadToStage = async (leadId: number, payload: any) => {
     try {
-      await crmPipelineService.updateLeadStage(leadId, newStageId);
+      await crmPipelineService.updateLeadStage(leadId, payload);
       appStore.notifySuccess('Đã cập nhật tiến độ khách hàng!');
-      // Tổng tiền (totalExpectedRevenue) có thể được tính lại ở Frontend để tránh gọi API nhiều lần
     } catch (error: any) {
       appStore.notifyError('Lỗi khi chuyển bước. Đang khôi phục lại...');
-      // Rollback UI nếu API lỗi
       if (boardData.value) fetchKanbanBoard(boardData.value.pipelineId);
     }
   };
 
-  // 3. Cuộn để tải thêm thẻ
   const loadMoreLeads = async (stageId: number, filterParams = {}) => {
     if (!boardData.value) return;
     
@@ -81,7 +63,7 @@ export const useCrmPipelineStore = defineStore('crmPipeline', () => {
       }
       
       if (newLeads.length < 20) {
-        column.hasMore = false; // Đã chạm đáy
+        column.hasMore = false; 
       }
     } catch (error) {
       console.error('Lỗi tải thêm Lead', error);
@@ -90,11 +72,17 @@ export const useCrmPipelineStore = defineStore('crmPipeline', () => {
     }
   };
 
+  const fetchMyPipelines = async () => {
+    try {
+      const res: any = await crmPipelineService.getMyPipelines();
+      myPipelines.value = res.result || res.data || [];
+    } catch (error) {
+      console.error('Lỗi tải danh sách Pipeline của tôi', error);
+    }
+  };
+
   return {
-    boardData,
-    isLoading,
-    fetchKanbanBoard,
-    moveLeadToStage,
-    loadMoreLeads
+    boardData, isLoading, myPipelines,
+    fetchKanbanBoard, moveLeadToStage, loadMoreLeads, fetchMyPipelines
   };
 });
