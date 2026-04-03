@@ -15,12 +15,12 @@
       <div class="flex gap-2 flex-wrap">
         <el-button @click="loadData(true)" :icon="Refresh">Làm mới dữ liệu</el-button>
         <el-button 
-           type="danger" 
-           @click="handleCompleteClass" 
-           :loading="store.completingSchedule"
-           class="font-bold shadow-lg shadow-red-200"
-        >
-           <el-icon class="mr-2"><CircleCheckFilled /></el-icon> Kết thúc phiên
+            v-permission="'COACHING_PREP_ACTION'"
+            type="danger" 
+            @click="handleCompleteClass" 
+            :loading="store.completingSchedule"
+            class="font-bold shadow-lg shadow-red-200">
+            <el-icon class="mr-2"><CircleCheckFilled /></el-icon> Kết thúc phiên
         </el-button>
       </div>
     </div>
@@ -69,9 +69,16 @@
                         <h3 class="font-bold text-indigo-700 flex items-center text-lg">
                             <el-icon class="mr-2"><Cpu /></el-icon> AI Cố vấn Giao tiếp
                         </h3>
-                        <el-button size="small" circle @click="handleRefreshAI" :disabled="cooldown > 0" :title="cooldown > 0 ? `Chờ ${cooldown}s` : 'Tạo lại lời khuyên'">
-                            <el-icon><Refresh /></el-icon>
-                        </el-button>
+                        <el-button 
+    v-permission="'COACHING_PREP_ACTION'"
+    size="small" 
+    circle 
+    @click="handleRefreshAI" 
+    :disabled="cooldown > 0" 
+    :title="cooldown > 0 ? `Chờ ${cooldown}s` : 'Tạo lại lời khuyên'"
+>
+    <el-icon><Refresh /></el-icon>
+</el-button>
                     </div>
                 </template>
                 
@@ -126,13 +133,14 @@
     </div>
 
     <StudentProfileDrawer 
-        v-model="showProfileDrawer"
-        :student-id="currentStudentId"
-        :profile="store.selectedStudentProfile"
-        :loading="store.profileLoading"
-        :submitting="store.noteSubmitting"
-        @save="handleSaveNote"
-    />
+    v-model="showProfileDrawer"
+    :student-id="currentStudentId"
+    :profile="store.selectedStudentProfile"
+    :loading="store.profileLoading"
+    :submitting="store.noteSubmitting"
+    :can-edit="canAction" 
+    @save="handleSaveNote"
+/>
 
   </div>
 </template>
@@ -143,11 +151,12 @@ import { useRoute, useRouter } from 'vue-router';
 import { useClassPrepStore } from '../stores/class_preparation.store';
 import { EditPen, Cpu, Refresh, Check, Close, CircleCheckFilled } from '@element-plus/icons-vue';
 import { ElMessageBox, ElMessage } from 'element-plus';
-
-// Components
+import { useAuthStore } from '@/modules/auth/stores/auth.store'; 
 import CoachingHealthCheck from './components/CoachingHealthCheck.vue';
 import StudentProfileDrawer from './components/StudentProfileDrawer.vue';
 
+const authStore = useAuthStore();
+const canAction = computed(() => authStore.hasPermission('COACHING_PREP_ACTION'));
 const route = useRoute();
 const router = useRouter();
 const store = useClassPrepStore();

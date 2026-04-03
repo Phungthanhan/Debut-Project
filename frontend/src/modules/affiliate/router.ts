@@ -7,21 +7,8 @@ export const affiliateRoutes: RouteRecordRaw[] = [
     component: () => import('./pages/AffiliateDashboardPage.vue'),
     meta: { 
       title: 'Tổng quan Thu nhập', 
-      requiresAuth: true,
-      // roles: ['AFFILIATE'] // Bật lên nếu hệ thống của bạn có role riêng cho CTV
+      requiresAuth: true
     }
-  },
-  {
-    path: 'affiliate/courses',
-    name: 'AffiliateCourses',
-    component: () => import('./pages/AffiliateCourseListPage.vue'),
-    meta: { title: 'Thư viện Đào tạo', requiresAuth: true }
-  },
-  {
-    path: 'affiliate/courses/:id',
-    name: 'AffiliateCourseDetail',
-    component: () => import('./pages/AffiliateCourseDetailPage.vue'),
-    meta: { title: 'Học tập', requiresAuth: true }
   },
   {
     path: 'affiliate/my-leads',
@@ -35,7 +22,6 @@ export const affiliateRoutes: RouteRecordRaw[] = [
     component: () => import('./pages/AffiliateCommissionPage.vue'),
     meta: { title: 'Ví & Thu Nhập', requiresAuth: true }
   },
-  // 🔥 THÊM 2 ROUTE MỚI DƯỚI ĐÂY:
   {
     path: 'affiliate/profile',
     name: 'AffiliateProfile',
@@ -48,5 +34,4 @@ export const affiliateRoutes: RouteRecordRaw[] = [
     component: () => import('./pages/AffiliateWithdrawPage.vue'),
     meta: { title: 'Yêu cầu Rút tiền', requiresAuth: true }
   }
-  // Các router khác như /affiliate/courses, /affiliate/leads sẽ được thêm vào đây sau
 ];

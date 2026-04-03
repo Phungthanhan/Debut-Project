@@ -15,6 +15,7 @@ import GoalinDarkHome from "@/modules/public_pages/pages/GoalinDarkHome.vue";
 // 2. IMPORT CÁC MẢNG ROUTE TỪ CÁC MODULE
 // =================================================================
 import { affiliateRoutes } from "@/modules/affiliate/router";
+import { lmsAffiliateRoutes } from '@/modules/lms_affiliate/router'; // 🌟 THÊM DÒNG NÀY
 import authRoutes from "@/modules/auth/router";
 import userRoutes from "@/modules/user/router";
 import lecturerRoutes from "@/modules/lecturer_profiles/router";
@@ -41,12 +42,15 @@ import classServiceRoutes from "@/modules/class_service_management/router";
 import adminFinanceRoutes, { studentFinanceRoutes } from "@/modules/finance/router";
 
 // Import các Module CRM & Referral
-// import { crmAdminRoutes, crmPortalRoutes } from "@/modules/crm/router";
+ import { crmAdminRoutes, crmPortalRoutes } from "@/modules/crm/router";
 import { userReferralRoutes, internalReferralRoutes } from "@/modules/referral/router";
 
 // 🔥 IMPORT MẢNG ADMIN DASHBOARD MỚI
 import { adminDashboardRoutes } from "@/modules/admin_dashboard/router"; 
 import NotFoundView from "@/modules/NotFoundView.vue";
+import { mktAdminRoutes, mktAffiliateRoutes } from "@/modules/mkt_materials/router";
+import { analyticsRoutes } from "@/modules/analytics/router";
+import { adminCertificationRoutes, publicCertificationRoutes, studentCertificationRoutes } from "@/modules/certification/router";
 
 // =================================================================
 // 3. ĐỊNH NGHĨA CÁC KHU VỰC ROUTE RIÊNG BIỆT
@@ -107,6 +111,7 @@ const routes: RouteRecordRaw[] = [
   ...discTestRoutes,  
   ...publicRoutes,
   ...systemRoutes,
+  ...publicCertificationRoutes,
   ...crmPublicRoutes,
 
   {
@@ -134,6 +139,18 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/modules/notification/pages/NotificationPage.vue'),
         meta: { title: 'Thông báo của tôi' }
       },
+      {
+        path: "e-contracts/manage", 
+        name: "AdminContractManager",
+        component: () => import("@/modules/e_contract/pages/AdminContractManager.vue"),
+        meta: { title: "Quản lý Hợp Đồng", requiresAuth: true }
+      },
+      {
+        path: "e-contracts/list", 
+        name: "AdminContractList",
+        component: () => import("@/modules/e_contract/pages/AdminContractList.vue"),
+        meta: { title: "Quản lý Hồ sơ", requiresAuth: true }
+      },
       ...classServiceRoutes,
       ...coachingAdminRoutes,
       ...userRoutes,
@@ -152,6 +169,9 @@ const routes: RouteRecordRaw[] = [
       ...crmAdminRoutes,
       ...adminDashboardRoutes, 
       ...lmsAdminRoutes,
+      ...mktAdminRoutes,
+      ...analyticsRoutes,
+      ...adminCertificationRoutes
     ],
   },
 
@@ -184,6 +204,8 @@ const routes: RouteRecordRaw[] = [
       ...internalReferralRoutes,
       ...crmPortalRoutes,
       ...affiliateRoutes,
+      ...lmsAffiliateRoutes, // 🌟 VÀ THÊM DÒNG NÀY ĐỂ KÍCH HOẠT
+      ...mktAffiliateRoutes,
     ],
   },
 
@@ -195,9 +217,19 @@ const routes: RouteRecordRaw[] = [
     children: [
       ...enrollmentRoutes,
       ...coachingStudentRoutes,
-      ...studentFinanceRoutes
+      ...studentFinanceRoutes,
+      ...studentCertificationRoutes
     ],
   },
+  {
+  path: '/sign-contract',
+  name: 'AffiliateSignContract',
+  component: () => import('@/modules/e_contract/pages/SignDocumentPage.vue'),
+  meta: { 
+    title: 'Ký Hợp Đồng',
+    requiresAuth: true
+  }
+},
 
   // Fallback 404
   {

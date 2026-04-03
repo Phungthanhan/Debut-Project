@@ -100,7 +100,8 @@
         </div>
       </div>
 
-      <div class="p-4 border-t border-gray-200 bg-gray-50">
+      <div v-if="canEdit" class="p-4 border-t border-gray-200 bg-gray-50">
+        
         <div class="mb-3 flex justify-between items-center">
           <el-radio-group v-model="noteForm.note_type" size="small">
             <el-radio-button value="PEDAGOGICAL">Sư phạm</el-radio-button>
@@ -108,18 +109,13 @@
           </el-radio-group>
 
           <div class="flex items-center gap-2">
-            <span class="text-xs text-gray-500">{{
-              noteForm.is_private ? "Riêng tư" : "Công khai"
-            }}</span>
+            <span class="text-xs text-gray-500">{{ noteForm.is_private ? "Riêng tư" : "Công khai" }}</span>
             <el-switch
               v-model="noteForm.is_private"
               inline-prompt
               :active-icon="Lock"
               :inactive-icon="Unlock"
-              style="
-                --el-switch-on-color: #f56c6c;
-                --el-switch-off-color: #409eff;
-              "
+              style="--el-switch-on-color: #f56c6c; --el-switch-off-color: #409eff;"
             />
           </div>
         </div>
@@ -134,10 +130,6 @@
         />
 
         <el-button
-          v-if="
-            authStore.hasPermission('CLASS_PREP_ACTION') ||
-            authStore.hasPermission('COACHING_PREP_ACTION')
-          "
           type="primary"
           size="large"
           class="px-8 shadow-md shadow-indigo-200"
@@ -147,6 +139,10 @@
         >
           <el-icon class="mr-2"><Promotion /></el-icon> Lưu ghi chú
         </el-button>
+      </div>
+
+      <div v-else class="p-4 border-t border-gray-200 bg-gray-50 text-center text-sm text-gray-500 italic">
+        <el-icon class="mr-1"><Lock /></el-icon> Bạn đang ở chế độ chỉ xem.
       </div>
     </div>
   </el-drawer>
@@ -174,6 +170,7 @@ const props = defineProps<{
   profile: StudentProfileResponse | null;
   loading: boolean;
   submitting: boolean;
+  canEdit: boolean;
 }>();
 
 const emit = defineEmits(["update:modelValue", "save"]);

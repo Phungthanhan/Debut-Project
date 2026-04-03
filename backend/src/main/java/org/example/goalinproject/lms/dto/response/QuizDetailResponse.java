@@ -14,5 +14,19 @@ public class QuizDetailResponse {
     @JsonProperty("time_limit_minutes")
     private Integer timeLimitMinutes;
 
+    // 🌟 THÊM 3 TRƯỜNG CẤU HÌNH LUẬT BỐC ĐỀ
+    @JsonProperty("total_questions")
+    private Integer totalQuestions;
+    // Bổ sung thêm dòng này vào class QuizDetailResponse
+    private String targetQuestionTypes;
+
+    private Integer targetEssayCount; // 🌟 ĐÃ THÊM DÒNG NÀY
+
+    @JsonProperty("target_category_ids")
+    private String targetCategoryIds;
+
+    @JsonProperty("target_levels")
+    private String targetLevels;
+
     private List<QuizQuestionResponse> questions;
 }

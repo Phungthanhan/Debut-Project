@@ -64,6 +64,15 @@ public class SecurityConfig {
                 // CSRF (disable cho REST API)
                 .csrf(AbstractHttpConfigurer::disable)
 
+                // 🔥 THAY THẾ PHẦN HEADERS BẰNG ĐOẠN NÀY
+                .headers(headers -> headers
+                        .frameOptions(frameOptions -> frameOptions.disable())
+                        // 2. Bật CSP hiện đại: Chỉ cho phép VueJS (localhost:5173) hoặc tên miền thật nhúng Iframe sau này mua tên miền thỉ đổi lại
+                        .contentSecurityPolicy(csp -> csp
+                                .policyDirectives("frame-ancestors 'self' http://localhost:5173")
+                        )
+                )
+
                 // Authorization
                 .authorizeHttpRequests(request -> request
                         // Public endpoints
@@ -82,6 +91,8 @@ public class SecurityConfig {
                                 .jwtAuthenticationConverter(customJwtAuthenticationConverter)
                         )
                 );
+
+
 
         return http.build();
     }

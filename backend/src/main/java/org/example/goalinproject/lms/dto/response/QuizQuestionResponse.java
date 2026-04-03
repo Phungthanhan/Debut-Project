@@ -16,4 +16,11 @@ public class QuizQuestionResponse {
     private String questionType;
 
     private List<QuizOptionResponse> options;
+
+    @JsonProperty("is_from_bank")
+    private Boolean isFromBank;
+    @JsonProperty("grading_mode")
+    private String gradingMode;
+
+    private String explanation;
 }

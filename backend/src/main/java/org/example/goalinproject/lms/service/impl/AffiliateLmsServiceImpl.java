@@ -1,21 +1,20 @@
 package org.example.goalinproject.lms.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.example.goalinproject.entity.AffiliateCourse;
-import org.example.goalinproject.entity.AffiliateCourseProgress;
-import org.example.goalinproject.entity.AffiliateLesson;
-import org.example.goalinproject.lms.dto.request.CreateCourseRequest;
-import org.example.goalinproject.lms.dto.request.SaveQuizRequest;
+import org.example.goalinproject.entity.*;
+import org.example.goalinproject.lms.dto.request.*;
 import org.example.goalinproject.lms.dto.response.*;
+import org.example.goalinproject.lms.service.AffiliateGamificationService;
 import org.example.goalinproject.lms.service.AffiliateLmsService;
 import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -28,23 +27,34 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     private final AffiliateQuizOptionRepository optionRepository;
     private final AffiliateCourseProgressRepository progressRepository;
     private final AffiliateQuizAttemptRepository attemptRepository;
+    private final AffiliateProfileRepository profileRepository;
+    private final AffiliateKpiRecordRepository kpiRecordRepository;
+    private final AffiliateRankRepository rankRepository;
+    private final AffiliateLearningPathRepository pathRepository;
+    private final AffiliatePathCourseRepository pathCourseRepository;
+    private final AffiliateQuizEssayAnswerRepository essayAnswerRepository;
 
-    // =========================================================
-    // API 3.1: Lấy danh sách Khóa học (Admin)
-    // =========================================================
+    private final UserRepository userRepository;
+    private final AffiliateGamificationService gamificationService;
+
     @Override
     public List<CourseResponse> getAllCourses() {
         return courseRepository.findAll().stream()
                 .map(course -> CourseResponse.builder()
                         .id(course.getId())
                         .title(course.getTitle())
+                        .description(course.getDescription())
                         .isMandatory(course.getIsMandatory())
+                        .thumbnailUrl(course.getThumbnailUrl())
+                        .status(course.getStatus())
+                        .categoryId(course.getCategoryId())
+                        .completionCondition(course.getCompletionCondition()) // 🔥 Logic của đồng đội
                         .build())
                 .toList();
     }
 
     // =========================================================
-    // API 3.2: Tạo Khóa học mới (Admin)
+    // API: Tạo Khóa học
     // =========================================================
     @Override
     @Transactional
@@ -53,275 +63,385 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
             throw new RuntimeException("Tên khóa học đã tồn tại");
         }
 
+        Integer maxOrder = courseRepository.findMaxOrderIndex();
+        int nextOrder = (maxOrder != null) ? maxOrder + 1 : 1;
+
         AffiliateCourse course = AffiliateCourse.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
-                // Nếu Frontend không gửi lên, mặc định là false
                 .isMandatory(request.getIsMandatory() != null ? request.getIsMandatory() : false)
+                .thumbnailUrl(request.getThumbnailUrl())
+                .orderIndex(nextOrder)
+                .status("DRAFT")
+                .categoryId(request.getCategoryId()) // 🔥 Logic của đồng đội
+                .completionCondition(request.getCompletionCondition() != null ? request.getCompletionCondition() : 90)
                 .build();
 
         course = courseRepository.save(course);
+        return CreateCourseResponse.builder().id(course.getId()).build();
+    }
 
-        return CreateCourseResponse.builder()
-                .id(course.getId())
-                .build();
+    @Override
+    @Transactional
+    public void updateCourse(Long courseId, CreateCourseRequest request) {
+        AffiliateCourse course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
+
+        if (!course.getTitle().equalsIgnoreCase(request.getTitle()) &&
+                courseRepository.existsByTitleIgnoreCase(request.getTitle())) {
+            throw new RuntimeException("Tên khóa học đã tồn tại");
+        }
+
+        course.setTitle(request.getTitle());
+        course.setDescription(request.getDescription());
+        course.setIsMandatory(request.getIsMandatory() != null ? request.getIsMandatory() : false);
+        course.setThumbnailUrl(request.getThumbnailUrl());
+        course.setCategoryId(request.getCategoryId());
+        course.setCompletionCondition(request.getCompletionCondition() != null ? request.getCompletionCondition() : 90);
+
+        courseRepository.save(course);
     }
 
     // =========================================================
-    // API 3.3: Lấy danh sách Bài giảng của 1 Khóa học
+    // API: Xuất bản Khóa học
     // =========================================================
     @Override
-    public java.util.List<org.example.goalinproject.lms.dto.response.LessonResponse> getLessonsByCourse(Long courseId) {
-        // Kiểm tra xem khóa học có tồn tại không
+    @Transactional
+    public void publishCourse(Long courseId) {
+        AffiliateCourse course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
+        course.setStatus("PUBLISHED");
+        courseRepository.save(course);
+    }
+
+    // =========================================================
+    // API: Ẩn Khóa học (Logic của đồng đội)
+    // =========================================================
+    @Override
+    @Transactional
+    public void hideCourse(Long courseId) {
+        AffiliateCourse course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
+
+        List<AffiliateLesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
+
+        if (!lessons.isEmpty()) {
+            List<Long> lessonIds = lessons.stream().map(AffiliateLesson::getId).toList();
+            long learnersCount = progressRepository.countByLessonIdIn(lessonIds);
+
+            if (learnersCount > 0) {
+                throw new RuntimeException("Không thể ẩn! Đang có nhân viên nội bộ tham gia học khóa này.");
+            }
+        }
+        course.setStatus("HIDDEN");
+        courseRepository.save(course);
+    }
+
+    @Override
+    public List<LessonResponse> getLessonsByCourse(Long courseId) {
         if (!courseRepository.existsById(courseId)) {
             throw new RuntimeException("Khóa học không tồn tại");
         }
 
         return lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId).stream()
-                .map(lesson -> org.example.goalinproject.lms.dto.response.LessonResponse.builder()
+                .map(lesson -> LessonResponse.builder()
                         .id(lesson.getId())
                         .title(lesson.getTitle())
                         .videoUrl(lesson.getVideoUrl())
+                        .contentType(lesson.getContentType())
+                        .content(lesson.getContent())
                         .orderIndex(lesson.getOrderIndex())
                         .build())
                 .toList();
     }
 
-    // =========================================================
-    // API 3.4: Thêm Bài giảng mới
-    // =========================================================
     @Override
     @Transactional
-    public org.example.goalinproject.lms.dto.response.CreateLessonResponse createLesson(org.example.goalinproject.lms.dto.request.CreateLessonRequest request) {
-        // Kiểm tra khóa học gốc
+    public CreateLessonResponse createLesson(CreateLessonRequest request) {
         if (!courseRepository.existsById(request.getCourseId())) {
             throw new RuntimeException("Khóa học không tồn tại để thêm bài giảng");
         }
 
-        // Tự động gán bài giảng mới xuống cuối danh sách
         Integer maxOrder = lessonRepository.findMaxOrderIndexByCourseId(request.getCourseId());
 
-        org.example.goalinproject.entity.AffiliateLesson lesson = org.example.goalinproject.entity.AffiliateLesson.builder()
+        AffiliateLesson lesson = AffiliateLesson.builder()
                 .courseId(request.getCourseId())
                 .title(request.getTitle())
                 .videoUrl(request.getVideoUrl())
                 .contentType(request.getContentType() != null ? request.getContentType() : "VIDEO")
-                .orderIndex(maxOrder + 1)
+                .content(request.getContent())
+                .orderIndex(maxOrder != null ? maxOrder + 1 : 1)
                 .build();
 
         lesson = lessonRepository.save(lesson);
 
-        return org.example.goalinproject.lms.dto.response.CreateLessonResponse.builder()
-                .id(lesson.getId())
-                .build();
+        return CreateLessonResponse.builder().id(lesson.getId()).build();
+    }
+
+    @Override
+    @Transactional
+    public void updateLesson(Long lessonId, UpdateLessonRequest request) {
+        AffiliateLesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new RuntimeException("Bài giảng không tồn tại"));
+
+        lesson.setTitle(request.getTitle());
+        lesson.setContentType(request.getContentType() != null ? request.getContentType() : "VIDEO");
+        lesson.setVideoUrl(request.getVideoUrl());
+        lesson.setContent(request.getContent());
+
+        lessonRepository.save(lesson);
     }
 
     // =========================================================
-    // API 3.5: Lấy cấu trúc Quiz của Khóa học (Admin)
+    // API: Xóa Bài giảng
     // =========================================================
     @Override
+    @Transactional
+    public void deleteLesson(Long lessonId) {
+        if (!lessonRepository.existsById(lessonId)) {
+            throw new RuntimeException("Bài giảng không tồn tại");
+        }
+        progressRepository.deleteAllByLessonId(lessonId);
+        lessonRepository.deleteById(lessonId);
+    }
+
+    @Override
     public QuizDetailResponse getQuizByCourse(Long courseId) {
-        org.example.goalinproject.entity.AffiliateQuiz quiz = quizRepository.findByCourseId(courseId)
+        AffiliateQuiz quiz = quizRepository.findByCourseId(courseId)
                 .orElseThrow(() -> new RuntimeException("Khóa học này chưa được cấu hình bài kiểm tra (Quiz)"));
 
-        // 1. Lấy tất cả câu hỏi
-        java.util.List<org.example.goalinproject.entity.AffiliateQuizQuestion> questions =
-                questionRepository.findByQuizId(quiz.getId());
+        List<AffiliateQuizQuestion> questions = questionRepository.findByQuizId(quiz.getId());
 
         if (questions.isEmpty()) {
-            return org.example.goalinproject.lms.dto.response.QuizDetailResponse.builder()
+            return QuizDetailResponse.builder()
                     .passScore(quiz.getPassScore())
                     .timeLimitMinutes(quiz.getTimeLimitMinutes())
-                    .questions(java.util.Collections.emptyList())
+                    .totalQuestions(quiz.getTotalQuestions())
+                    .targetCategoryIds(quiz.getTargetCategoryIds())
+                    .targetLevels(quiz.getTargetLevels())
+                    .targetQuestionTypes(quiz.getTargetQuestionTypes())
+                    .targetEssayCount(quiz.getTargetEssayCount())
+                    .questions(Collections.emptyList())
                     .build();
         }
 
-        // 2. Lấy tất cả đáp án của các câu hỏi này (Gộp chung để tránh lỗi N+1 Query)
-        java.util.List<Long> questionIds = questions.stream().map(q -> q.getId()).toList();
-        java.util.List<org.example.goalinproject.entity.AffiliateQuizOption> allOptions =
-                optionRepository.findByQuestionIdIn(questionIds);
+        List<Long> questionIds = questions.stream().map(AffiliateQuizQuestion::getId).toList();
+        List<AffiliateQuizOption> allOptions = optionRepository.findByQuestionIdIn(questionIds);
 
-        // 3. Gom nhóm đáp án theo ID câu hỏi
-        java.util.Map<Long, java.util.List<org.example.goalinproject.lms.dto.response.QuizOptionResponse>> optionsMap =
-                allOptions.stream()
-                        .map(o -> org.example.goalinproject.lms.dto.response.QuizOptionResponse.builder()
-                                .id(o.getId())
-                                .content(o.getContent())
-                                .isCorrect(o.getIsCorrect())
-                                .questionId(o.getQuestionId())
-                                .build())
-                        .collect(java.util.stream.Collectors.groupingBy(o -> o.getQuestionId()));
+        Map<Long, List<QuizOptionResponse>> optionsMap = allOptions.stream()
+                .map(o -> QuizOptionResponse.builder()
+                        .id(o.getId())
+                        .content(o.getContent())
+                        .isCorrect(o.getIsCorrect())
+                        .questionId(o.getQuestionId())
+                        .build())
+                .collect(Collectors.groupingBy(QuizOptionResponse::getQuestionId));
 
-        // 4. Lắp ráp dữ liệu
-        java.util.List<org.example.goalinproject.lms.dto.response.QuizQuestionResponse> questionResponses = questions.stream()
-                .map(q -> org.example.goalinproject.lms.dto.response.QuizQuestionResponse.builder()
+        List<QuizQuestionResponse> questionResponses = questions.stream()
+                .map(q -> QuizQuestionResponse.builder()
                         .id(q.getId())
                         .content(q.getContent())
                         .questionType(q.getQuestionType())
-                        .options(optionsMap.getOrDefault(q.getId(), java.util.Collections.emptyList()))
+                        // 🌟 LOGIC CỦA CHÚNG TA: Trả về chế độ chấm và cờ khóa từ kho
+                        .gradingMode(q.getGradingMode())
+                        .explanation(q.getExplanation())
+                        .isFromBank(q.getIsFromBank() != null ? q.getIsFromBank() : false)
+                        .options(optionsMap.getOrDefault(q.getId(), Collections.emptyList()))
                         .build())
                 .toList();
 
-        return org.example.goalinproject.lms.dto.response.QuizDetailResponse.builder()
+        return QuizDetailResponse.builder()
                 .passScore(quiz.getPassScore())
                 .timeLimitMinutes(quiz.getTimeLimitMinutes())
+                .totalQuestions(quiz.getTotalQuestions())
+                .targetCategoryIds(quiz.getTargetCategoryIds())
+                .targetLevels(quiz.getTargetLevels())
+                .targetQuestionTypes(quiz.getTargetQuestionTypes())
+                .targetEssayCount(quiz.getTargetEssayCount())
                 .questions(questionResponses)
                 .build();
     }
 
-    // =========================================================
-    // API 3.6: Danh sách Khóa học & Tiến độ (Dành cho CTV)
-    // =========================================================
     @Override
-    public List<AffiliateCourseListResponse> getCoursesForAffiliate(Long userId) {
-        // 1. Lấy tất cả khóa học
-        java.util.List<org.example.goalinproject.entity.AffiliateCourse> courses = courseRepository.findAll();
-
-        // 2. Lấy tất cả bài giảng (Lessons) để biết mỗi khóa có bao nhiêu bài
-        java.util.List<org.example.goalinproject.entity.AffiliateLesson> allLessons = lessonRepository.findAll();
-
-        // Gom bài giảng theo courseId
-        java.util.Map<Long, java.util.List<Long>> lessonsByCourse = allLessons.stream()
-                .collect(java.util.stream.Collectors.groupingBy(
-                        org.example.goalinproject.entity.AffiliateLesson::getCourseId,
-                        java.util.stream.Collectors.mapping(org.example.goalinproject.entity.AffiliateLesson::getId, java.util.stream.Collectors.toList())
-                ));
-
-        // 3. Lấy tiến độ đã hoàn thành của User
-        java.util.List<org.example.goalinproject.entity.AffiliateCourseProgress> userProgress =
-                progressRepository.findByUserIdAndStatus(userId, "COMPLETED");
-
-        java.util.Set<Long> completedLessonIds = userProgress.stream()
-                .map(p -> p.getLessonId())
-                .collect(java.util.stream.Collectors.toSet());
-
-        // 4. Tính toán phần trăm (%)
-        return courses.stream().map(c -> {
-            java.util.List<Long> courseLessons = lessonsByCourse.getOrDefault(c.getId(), java.util.Collections.emptyList());
-            int totalLessons = courseLessons.size();
-
-            // Đếm xem trong khóa này, CTV đã hoàn thành bao nhiêu bài
-            long completedCount = courseLessons.stream().filter(id -> completedLessonIds.contains(id)).count();
-
-            String progressStr = "0%";
-            if (totalLessons > 0) {
-                int percentage = (int) ((completedCount * 100.0) / totalLessons);
-                progressStr = percentage + "%";
-            }
-
-            return org.example.goalinproject.lms.dto.response.AffiliateCourseListResponse.builder()
-                    .id(c.getId())
-                    .title(c.getTitle())
-                    .progress(progressStr)
-                    .build();
-        }).toList();
-    }
-
-    // =========================================================
-    // API 3.7: Xem chi tiết & tiến độ bài giảng (Affiliate)
-    // =========================================================
-    @Override
-    public List<LessonProgressResponse> getLessonProgressByCourse(Long courseId, Long userId) {
-        // 1. Lấy danh sách tất cả các bài giảng thuộc khóa học này
-        List<AffiliateLesson> lessons =
-                lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
+    public CourseProgressDetailResponse getLessonProgressByCourse(Long courseId, Long userId) {
+        List<AffiliateLesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
 
         if (lessons.isEmpty()) {
-            return Collections.emptyList();
+            return CourseProgressDetailResponse.builder()
+                    .lessons(Collections.emptyList())
+                    .isPassed(false)
+                    .isPending(false)
+                    .build();
         }
 
-        List<Long> lessonIds = lessons.stream().map(l -> l.getId()).toList();
+        List<Long> lessonIds = lessons.stream().map(AffiliateLesson::getId).toList();
+        List<AffiliateCourseProgress> progressList = progressRepository.findByUserIdAndLessonIdIn(userId, lessonIds);
 
-        // 2. Query bảng Progress để lấy trạng thái học tập của User hiện tại
-        List<AffiliateCourseProgress> progressList =
-                progressRepository.findByUserIdAndLessonIdIn(userId, lessonIds);
-
-        // 3. Map dữ liệu để tra cứu cho nhanh
         Map<Long, String> progressMap = progressList.stream()
-                .collect(java.util.stream.Collectors.toMap(
-                        p -> p.getLessonId(),
-                        p -> p.getStatus()
+                .collect(Collectors.toMap(
+                        AffiliateCourseProgress::getLessonId,
+                        AffiliateCourseProgress::getStatus,
+                        (existing, replacement) -> existing
                 ));
 
-        // 4. Lắp ráp dữ liệu trả về (Nếu chưa có trong DB tức là chưa học)
-        return lessons.stream().map(lesson -> LessonProgressResponse.builder()
-                .lessonId(lesson.getId())
-                .status(progressMap.getOrDefault(lesson.getId(), "NOT_STARTED")) // Mặc định là chưa bắt đầu
-                .build()
+        List<LessonProgressResponse> lessonResponses = lessons.stream().map(lesson ->
+                LessonProgressResponse.builder()
+                        .lessonId(lesson.getId())
+                        .title(lesson.getTitle())
+                        .videoUrl(lesson.getVideoUrl())
+                        .contentType(lesson.getContentType())
+                        .content(lesson.getContent())
+                        .status(progressMap.getOrDefault(lesson.getId(), "NOT_STARTED"))
+                        .build()
         ).toList();
+
+        boolean isPassed = false;
+        boolean isPending = false;
+
+        Optional<AffiliateQuiz> optionalQuiz = quizRepository.findByCourseId(courseId);
+        if (optionalQuiz.isPresent()) {
+            Long quizId = optionalQuiz.get().getId();
+            isPassed = attemptRepository.existsByUserIdAndQuizIdAndIsPassedTrue(userId, quizId);
+            isPending = attemptRepository.existsByUserIdAndQuizIdAndStatus(userId, quizId, "PENDING");
+        }
+
+        return CourseProgressDetailResponse.builder()
+                .lessons(lessonResponses)
+                .isPassed(isPassed)
+                .isPending(isPending)
+                .build();
     }
 
-    // =========================================================
-    // API 3.8: Đánh dấu hoàn thành bài giảng (Affiliate)
-    // =========================================================
     @Override
     @Transactional
     public void markLessonCompleted(Long lessonId, Long userId) {
-        // Kiểm tra xem bài giảng có tồn tại không
         if (!lessonRepository.existsById(lessonId)) {
             throw new RuntimeException("Bài giảng không tồn tại!");
         }
 
-        // Tìm tiến độ cũ (nếu có) hoặc tạo mới
-        AffiliateCourseProgress progress =
-                progressRepository.findByUserIdAndLessonId(userId, lessonId)
-                        .orElseGet(() -> AffiliateCourseProgress.builder()
-                                .userId(userId)
-                                .lessonId(lessonId)
-                                .build());
+        AffiliateCourseProgress progress = progressRepository.findByUserIdAndLessonId(userId, lessonId)
+                .orElseGet(() -> AffiliateCourseProgress.builder()
+                        .userId(userId)
+                        .lessonId(lessonId)
+                        .status("IN_PROGRESS")
+                        .accumulatedSeconds(0)
+                        .build());
 
-        // Nếu đã hoàn thành rồi thì không cần cập nhật lại để tránh ghi đè ngày giờ (completedAt)
         if ("COMPLETED".equals(progress.getStatus())) {
             return;
         }
 
         progress.setStatus("COMPLETED");
         progress.setCompletedAt(LocalDateTime.now());
-
         progressRepository.save(progress);
+
+        // 🔥 Logic của đồng đội
+        evaluatePathCompletion(userId);
+        gamificationService.addExp(userId, 10, "Hoàn thành bài giảng");
     }
 
     // =========================================================
-    // API 3.9: Bắt đầu làm Quiz (Affiliate)
+    // 🌟 PHASE 11.3: LOGIC BỐC ĐỀ CẢI TIẾN THEO CHỦ ĐỀ KHÓA HỌC
     // =========================================================
     @Override
-    public org.example.goalinproject.lms.dto.response.QuizStartResponse startQuiz(Long courseId) {
-        org.example.goalinproject.entity.AffiliateQuiz quiz = quizRepository.findByCourseId(courseId)
+    public QuizStartResponse startQuiz(Long courseId) {
+        AffiliateQuiz quiz = quizRepository.findByCourseId(courseId)
                 .orElseThrow(() -> new RuntimeException("Khóa học chưa có bài kiểm tra"));
 
-        // 1. Lấy tất cả câu hỏi
-        java.util.List<org.example.goalinproject.entity.AffiliateQuizQuestion> questions =
-                questionRepository.findByQuizId(quiz.getId());
+        AffiliateCourse course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
 
-        java.util.List<Long> questionIds = questions.stream().map(q -> q.getId()).toList();
+        List<AffiliateQuizQuestion> fixedQuestions = questionRepository.findByQuizId(quiz.getId());
+        List<AffiliateQuizQuestion> finalQuestionList = new ArrayList<>(fixedQuestions);
 
-        // 2. Lấy đáp án
-        java.util.List<org.example.goalinproject.entity.AffiliateQuizOption> allOptions =
-                optionRepository.findByQuestionIdIn(questionIds);
+        // 🌟 CHỐT CHẶN BẢO MẬT: Bộ lọc chống bốc trùng câu đã ghim
+        Set<String> fixedQuestionContents = fixedQuestions.stream()
+                .map(AffiliateQuizQuestion::getContent)
+                .collect(Collectors.toSet());
 
-        // Gom nhóm đáp án (CHỈ LẤY ID VÀ CONTENT)
-        java.util.Map<Long, java.util.List<org.example.goalinproject.lms.dto.response.QuizStartOptionResponse>> optionsMap =
-                allOptions.stream()
-                        .map(o -> org.example.goalinproject.lms.dto.response.QuizStartOptionResponse.builder()
-                                .id(o.getId())
-                                .content(o.getContent())
-                                // BẢO MẬT: Giấu isCorrect
-                                .build())
-                        .collect(java.util.stream.Collectors.groupingBy(o -> {
-                            // Cần mẹo nhỏ: Tìm lại question_id từ danh sách gốc vì DTO mới không lưu question_id
-                            return allOptions.stream().filter(opt -> opt.getId().equals(o.getId())).findFirst().get().getQuestionId();
-                        }));
+        int totalRequired = quiz.getTotalQuestions() != null ? quiz.getTotalQuestions() : 10;
+        int missingCount = totalRequired - fixedQuestions.size();
 
-        // 3. Lắp ráp dữ liệu
-        java.util.List<org.example.goalinproject.lms.dto.response.QuizStartQuestionResponse> questionResponses = questions.stream()
-                .map(q -> org.example.goalinproject.lms.dto.response.QuizStartQuestionResponse.builder()
-                        .id(q.getId())
-                        .content(q.getContent())
-                        .options(optionsMap.getOrDefault(q.getId(), java.util.Collections.emptyList()))
-                        .build())
-                .toList();
+        if (missingCount > 0) {
+            List<AffiliateQuizQuestion> bankQuestions = questionRepository.findByQuizIdIsNull();
 
-        return org.example.goalinproject.lms.dto.response.QuizStartResponse.builder()
+            // 1. Lọc chống trùng lặp
+            bankQuestions = bankQuestions.stream()
+                    .filter(q -> !fixedQuestionContents.contains(q.getContent()))
+                    .collect(Collectors.toList());
+
+            // 2. 🌟 LỌC THEO CATEGORY CỦA KHÓA HỌC (THAY VÌ CẤU HÌNH TRONG QUIZ)
+            if (course.getCategoryId() != null) {
+                bankQuestions = bankQuestions.stream()
+                        .filter(q -> q.getCategoryId() != null && q.getCategoryId().equals(course.getCategoryId()))
+                        .collect(Collectors.toList());
+            }
+
+            // 3. Lọc theo độ khó (Nếu Admin có cấu hình)
+            if (quiz.getTargetLevels() != null && !quiz.getTargetLevels().trim().isEmpty()) {
+                List<String> targetLvls = Arrays.asList(quiz.getTargetLevels().split(","));
+                bankQuestions = bankQuestions.stream()
+                        .filter(q -> q.getLevel() != null && targetLvls.contains(q.getLevel()))
+                        .collect(Collectors.toList());
+            }
+
+            // 4. Lọc theo loại câu hỏi (Nếu Admin có cấu hình)
+            if (quiz.getTargetQuestionTypes() != null && !quiz.getTargetQuestionTypes().trim().isEmpty()) {
+                List<String> targetTypes = Arrays.asList(quiz.getTargetQuestionTypes().split(","));
+                bankQuestions = bankQuestions.stream()
+                        .filter(q -> q.getQuestionType() != null && targetTypes.contains(q.getQuestionType()))
+                        .collect(Collectors.toList());
+            }
+
+            // 5. Bốc riêng phần Tự luận (Đúng số lượng yêu cầu)
+            int targetEssayCount = quiz.getTargetEssayCount() != null ? quiz.getTargetEssayCount() : 0;
+            int neededRandomEssays = Math.min(targetEssayCount, missingCount);
+
+            List<AffiliateQuizQuestion> bankEssays = new ArrayList<>();
+            List<AffiliateQuizQuestion> bankOthers = new ArrayList<>();
+
+            for (var q : bankQuestions) {
+                if ("ESSAY".equals(q.getQuestionType())) bankEssays.add(q);
+                else bankOthers.add(q);
+            }
+
+            Collections.shuffle(bankEssays);
+            Collections.shuffle(bankOthers);
+
+            int actualEssayPicks = Math.min(neededRandomEssays, bankEssays.size());
+            List<AffiliateQuizQuestion> randomEssays = bankEssays.stream().limit(actualEssayPicks).toList();
+            finalQuestionList.addAll(randomEssays);
+
+            // 6. Bốc bù Trắc nghiệm để lấp chỗ trống
+            int remainingMissingCount = missingCount - actualEssayPicks;
+            if (remainingMissingCount > 0) {
+                List<AffiliateQuizQuestion> randomOthers = bankOthers.stream().limit(remainingMissingCount).toList();
+                finalQuestionList.addAll(randomOthers);
+            }
+        }
+
+        Collections.shuffle(finalQuestionList);
+
+        List<QuizStartQuestionResponse> questionResponses = finalQuestionList.stream().map(q -> {
+            List<AffiliateQuizOption> options = optionRepository.findByQuestionId(q.getId());
+            Collections.shuffle(options);
+
+            List<QuizStartOptionResponse> optionResponses = options.stream().map(o ->
+                    QuizStartOptionResponse.builder()
+                            .id(o.getId())
+                            .content(o.getContent())
+                            .build()
+            ).toList();
+
+            return QuizStartQuestionResponse.builder()
+                    .id(q.getId())
+                    .content(q.getContent())
+                    .questionType(q.getQuestionType())
+                    .options(optionResponses)
+                    .build();
+        }).toList();
+
+        return QuizStartResponse.builder()
                 .quizId(quiz.getId())
                 .timeLimit(quiz.getTimeLimitMinutes())
                 .questions(questionResponses)
@@ -329,114 +449,197 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     }
 
     // =========================================================
-    // API 3.10: Nộp bài và chấm điểm tự động
+    // API: Nộp bài và chấm điểm (Hỗ trợ chấm thủ công PENDING)
     // =========================================================
     @Override
     @Transactional
-    public org.example.goalinproject.lms.dto.response.SubmitQuizResponse submitQuiz(
-            Long quizId,
-            org.example.goalinproject.lms.dto.request.SubmitQuizRequest request,
-            Long userId) {
+    public SubmitQuizResponse submitQuiz(Long quizId, SubmitQuizRequest request, Long userId) {
 
-        org.example.goalinproject.entity.AffiliateQuiz quiz = quizRepository.findById(quizId)
+        AffiliateQuiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new RuntimeException("Bài kiểm tra không tồn tại"));
 
-        // 1. Lấy danh sách ID câu hỏi trong bài thi
-        java.util.List<Long> questionIds = questionRepository.findByQuizId(quizId).stream()
-                .map(q -> q.getId()).toList();
-
-        long totalQuestions = questionIds.size();
-        if (totalQuestions == 0) {
-            throw new RuntimeException("Bài kiểm tra chưa có câu hỏi nào");
+        // Lọc trùng lặp để chống hack payload
+        Map<Long, SubmitQuizRequest.AnswerDto> uniqueAnswers = new HashMap<>();
+        if (request.getAnswers() != null) {
+            for (var ans : request.getAnswers()) {
+                uniqueAnswers.put(ans.getQuestionId(), ans);
+            }
         }
+        List<SubmitQuizRequest.AnswerDto> userAnswers = new ArrayList<>(uniqueAnswers.values());
 
-        // 2. Lấy TẤT CẢ các đáp án đúng của bài thi này từ Database
-        java.util.List<org.example.goalinproject.entity.AffiliateQuizOption> correctOptions =
-                optionRepository.findByQuestionIdInAndIsCorrectTrue(questionIds);
+        int totalActualQuestions = userAnswers.size();
+        if (totalActualQuestions == 0) throw new RuntimeException("Dữ liệu bài thi không hợp lệ");
 
-        // Tạo Map [QuestionID -> CorrectOptionID] để dò điểm cho nhanh (O(1))
-        java.util.Map<Long, Long> correctAnswersMap = correctOptions.stream()
-                .collect(java.util.stream.Collectors.toMap(
-                        org.example.goalinproject.entity.AffiliateQuizOption::getQuestionId,
-                        org.example.goalinproject.entity.AffiliateQuizOption::getId
+        List<Long> questionIds = userAnswers.stream().map(SubmitQuizRequest.AnswerDto::getQuestionId).toList();
+        List<AffiliateQuizQuestion> questions = questionRepository.findAllById(questionIds);
+        Map<Long, AffiliateQuizQuestion> questionMap = questions.stream().collect(Collectors.toMap(AffiliateQuizQuestion::getId, q -> q));
+
+        List<AffiliateQuizOption> allCorrectOptions = optionRepository.findByQuestionIdInAndIsCorrectTrue(questionIds);
+        Map<Long, Set<Long>> correctMap = allCorrectOptions.stream()
+                .collect(Collectors.groupingBy(
+                        AffiliateQuizOption::getQuestionId,
+                        Collectors.mapping(AffiliateQuizOption::getId, Collectors.toSet())
                 ));
 
-        // 3. Chấm điểm bài thi của User
         int correctCount = 0;
-        for (org.example.goalinproject.lms.dto.request.SubmitQuizRequest.AnswerDto answer : request.getAnswers()) {
-            Long userSelectedId = answer.getSelectedOptionId();
-            Long actualCorrectId = correctAnswersMap.get(answer.getQuestionId());
+        int pendingManualCount = 0;
+        List<AffiliateQuizEssayAnswer> essayAnswersToSave = new ArrayList<>();
 
-            // Nếu User chọn trùng với Đáp án đúng trong DB
-            if (actualCorrectId != null && actualCorrectId.equals(userSelectedId)) {
-                correctCount++;
+        for (var answer : userAnswers) {
+            AffiliateQuizQuestion q = questionMap.get(answer.getQuestionId());
+            if (q == null) continue;
+
+            if ("ESSAY".equals(q.getQuestionType())) {
+                String textAns = answer.getTextAnswer();
+                boolean hasText = textAns != null && !textAns.trim().isEmpty();
+
+                String gradingMode = q.getGradingMode() != null ? q.getGradingMode().trim().toUpperCase() : "AUTO_PASS";
+
+                if ("AUTO".equals(gradingMode) || "AUTO_PASS".equals(gradingMode)) {
+                    if (hasText) correctCount++;
+                } else {
+                    pendingManualCount++;
+                    essayAnswersToSave.add(AffiliateQuizEssayAnswer.builder()
+                            .questionId(q.getId())
+                            .answerText(textAns)
+                            .build());
+                }
+            } else {
+                Set<Long> correctOptionIds = correctMap.get(answer.getQuestionId());
+                List<Long> userSelectedIds = answer.getSelectedOptionIds();
+
+                if (correctOptionIds != null && userSelectedIds != null) {
+                    Set<Long> userSelectionSet = new HashSet<>(userSelectedIds);
+                    if (userSelectionSet.equals(correctOptionIds)) {
+                        correctCount++;
+                    }
+                }
             }
         }
 
-        // 4. Tính toán phần trăm điểm
-        java.math.BigDecimal score = java.math.BigDecimal.valueOf(correctCount)
-                .divide(java.math.BigDecimal.valueOf(totalQuestions), 4, java.math.RoundingMode.HALF_UP)
-                .multiply(java.math.BigDecimal.valueOf(100));
+        double rawScore = ((double) correctCount / totalActualQuestions) * 100;
+        if (rawScore > 100.0) rawScore = 100.0;
+        BigDecimal finalScore = BigDecimal.valueOf(rawScore).setScale(2, RoundingMode.HALF_UP);
 
-        boolean isPassed = score.compareTo(java.math.BigDecimal.valueOf(quiz.getPassScore())) >= 0;
+        boolean hasPending = pendingManualCount > 0;
+        String status = hasPending ? "PENDING" : "COMPLETED";
+        boolean isPassed = !hasPending && (finalScore.doubleValue() >= quiz.getPassScore());
 
-        // 5. Lưu kết quả thi vào Database
-        org.example.goalinproject.entity.AffiliateQuizAttempt attempt = org.example.goalinproject.entity.AffiliateQuizAttempt.builder()
+        AffiliateQuizAttempt attempt = AffiliateQuizAttempt.builder()
                 .userId(userId)
                 .quizId(quizId)
-                .score(score)
+                .score(finalScore)
+                .objectiveScore(finalScore)
+                .essayScore(BigDecimal.ZERO)
                 .isPassed(isPassed)
+                .status(status)
                 .build();
-        attemptRepository.save(attempt);
+        attempt = attemptRepository.save(attempt);
 
-        // (Tùy chọn) Nếu ĐẬU, có thể kích hoạt cấp Mã giới thiệu hoặc Mở khóa tài khoản CRM ngay tại đây!
-        if (isPassed) {
-            // affiliateProfileService.unlockCrmAccess(userId);
+        if (!essayAnswersToSave.isEmpty()) {
+            for (var ea : essayAnswersToSave) ea.setAttemptId(attempt.getId());
+            essayAnswerRepository.saveAll(essayAnswersToSave);
         }
 
-        return org.example.goalinproject.lms.dto.response.SubmitQuizResponse.builder()
-                .score(score.setScale(2, java.math.RoundingMode.HALF_UP))
+        // --- Xử lý Gamification (Logic của đồng đội) ---
+        if (isPassed) {
+            AffiliateCourseProgress progress = progressRepository.findFirstByUserIdAndCourseIdAndLessonIdIsNull(userId, quiz.getCourseId());
+            boolean isFirstTimePass = false;
+
+            if (progress == null) {
+                progress = AffiliateCourseProgress.builder()
+                        .userId(userId)
+                        .courseId(quiz.getCourseId())
+                        .lessonId(null)
+                        .status("COMPLETED")
+                        .completedAt(LocalDateTime.now())
+                        .build();
+                isFirstTimePass = true;
+            } else {
+                if (!"COMPLETED".equals(progress.getStatus())) {
+                    isFirstTimePass = true;
+                }
+                progress.setStatus("COMPLETED");
+                progress.setCompletedAt(LocalDateTime.now());
+            }
+
+            progressRepository.save(progress);
+            evaluatePathCompletion(userId);
+
+            if (isFirstTimePass) {
+                gamificationService.addExp(userId, 50, "Vượt qua bài kiểm tra");
+
+                if (finalScore.doubleValue() == 100.0) {
+                    gamificationService.awardBadge(userId, 2);
+                }
+            }
+        }
+
+        return SubmitQuizResponse.builder()
+                .score(finalScore)
+                .totalCorrect(correctCount)
                 .isPassed(isPassed)
+                .status(status)
                 .build();
     }
 
     @Override
     @Transactional
     public void saveQuiz(Long courseId, SaveQuizRequest request) {
-
         AffiliateCourse course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
 
-        // 1. Tìm Quiz cũ, nếu chưa có thì tạo mới
-        org.example.goalinproject.entity.AffiliateQuiz quiz = quizRepository.findByCourseId(courseId)
-                .orElseGet(() -> org.example.goalinproject.entity.AffiliateQuiz.builder().courseId(courseId).build());
+        AffiliateQuiz quiz = quizRepository.findByCourseId(courseId)
+                .orElseGet(() -> AffiliateQuiz.builder().courseId(courseId).build());
 
         quiz.setTitle("Bài kiểm tra: " + course.getTitle());
         quiz.setPassScore(request.getPassScore());
         quiz.setTimeLimitMinutes(request.getTimeLimitMinutes());
+        quiz.setTargetEssayCount(request.getTargetEssayCount());
+
+        if (request.getTotalQuestions() != null) {
+            quiz.setTotalQuestions(request.getTotalQuestions());
+        }
+
+        // 🌟 KHÔNG CÒN LƯU targetCategoryIds CỦA QUIZ NỮA (Lấy theo course)
+        quiz.setTargetCategoryIds(null);
+
+        if (request.getTargetLevels() != null && !request.getTargetLevels().isEmpty()) {
+            quiz.setTargetLevels(String.join(",", request.getTargetLevels()));
+        } else {
+            quiz.setTargetLevels(null);
+        }
+
+        if (request.getTargetQuestionTypes() != null && !request.getTargetQuestionTypes().isEmpty()) {
+            quiz.setTargetQuestionTypes(String.join(",", request.getTargetQuestionTypes()));
+        } else {
+            quiz.setTargetQuestionTypes(null);
+        }
+
         quiz = quizRepository.save(quiz);
 
-        // 2. Xóa sạch Câu hỏi và Đáp án cũ (Tránh rác DB)
-        List<org.example.goalinproject.entity.AffiliateQuizQuestion> oldQuestions = questionRepository.findByQuizId(quiz.getId());
+        List<AffiliateQuizQuestion> oldQuestions = questionRepository.findByQuizId(quiz.getId());
         if (!oldQuestions.isEmpty()) {
-            List<Long> oldQuestionIds = oldQuestions.stream().map(q -> q.getId()).toList();
-            optionRepository.deleteAllByQuestionIdIn(oldQuestionIds); // Phải tạo hàm này trong OptionRepository
+            List<Long> oldQuestionIds = oldQuestions.stream().map(AffiliateQuizQuestion::getId).toList();
+            optionRepository.deleteAllByQuestionIdIn(oldQuestionIds);
             questionRepository.deleteAll(oldQuestions);
         }
 
-        // 3. Insert Câu hỏi và Đáp án mới
         if (request.getQuestions() != null) {
             for (SaveQuizRequest.QuestionDto qDto : request.getQuestions()) {
-                org.example.goalinproject.entity.AffiliateQuizQuestion question = org.example.goalinproject.entity.AffiliateQuizQuestion.builder()
+                AffiliateQuizQuestion question = AffiliateQuizQuestion.builder()
                         .quizId(quiz.getId())
                         .content(qDto.getContent())
                         .questionType(qDto.getQuestionType() != null ? qDto.getQuestionType() : "SINGLE_CHOICE")
+                        .explanation(qDto.getExplanation())
+                        .gradingMode(qDto.getGradingMode())
+                        .isFromBank(qDto.getIsFromBank() != null ? qDto.getIsFromBank() : false)
                         .build();
                 question = questionRepository.save(question);
 
                 if (qDto.getOptions() != null) {
                     for (SaveQuizRequest.OptionDto oDto : qDto.getOptions()) {
-                        org.example.goalinproject.entity.AffiliateQuizOption option = org.example.goalinproject.entity.AffiliateQuizOption.builder()
+                        AffiliateQuizOption option = AffiliateQuizOption.builder()
                                 .questionId(question.getId())
                                 .content(oDto.getContent())
                                 .isCorrect(oDto.getIsCorrect() != null ? oDto.getIsCorrect() : false)
@@ -446,5 +649,575 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                 }
             }
         }
+    }
+
+    @Override
+    @Transactional
+    public void pingLessonProgress(Long lessonId, PingProgressRequest request, Long userId) {
+
+        AffiliateCourseProgress progress = progressRepository.findByUserIdAndLessonId(userId, lessonId)
+                .orElseGet(() -> AffiliateCourseProgress.builder()
+                        .userId(userId)
+                        .lessonId(lessonId)
+                        .status("IN_PROGRESS")
+                        .accumulatedSeconds(0)
+                        .build());
+
+        if ("COMPLETED".equals(progress.getStatus())) {
+            return;
+        }
+
+        int currentSeconds = progress.getAccumulatedSeconds() != null ? progress.getAccumulatedSeconds() : 0;
+        progress.setAccumulatedSeconds(currentSeconds + 10);
+
+        boolean justCompleted = false;
+
+        if (request.getTotalDurationInSeconds() != null && request.getTotalDurationInSeconds() > 0) {
+            AffiliateLesson lesson = lessonRepository.findById(lessonId)
+                    .orElseThrow(() -> new RuntimeException("Bài giảng không tồn tại"));
+
+            AffiliateCourse course = courseRepository.findById(lesson.getCourseId())
+                    .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
+
+            int conditionPercent = course.getCompletionCondition() != null ? course.getCompletionCondition() : 90;
+            int requiredSeconds = (int) (request.getTotalDurationInSeconds() * (conditionPercent / 100.0));
+
+            if (progress.getAccumulatedSeconds() >= requiredSeconds) {
+                progress.setStatus("COMPLETED");
+                progress.setCompletedAt(LocalDateTime.now());
+                justCompleted = true;
+            }
+        }
+        progressRepository.save(progress);
+
+        if (justCompleted) {
+            evaluatePathCompletion(userId);
+            gamificationService.addExp(userId, 10, "Hoàn thành bài giảng (Video)");
+        }
+    }
+
+    @Override
+    public List<AffiliateCourseListResponse> getCoursesForAffiliate(Long currentUserId) {
+        AffiliateProfile profile = profileRepository.findByUserId(currentUserId);
+
+        List<AffiliatePathCourse> pathCourses = (profile != null && profile.getLearningPathId() != null)
+                ? pathCourseRepository.findByPathIdOrderByOrderIndexAsc(profile.getLearningPathId())
+                : Collections.emptyList();
+
+        Long currentLockedFromCourseId = null;
+        boolean hasFoundLock = false;
+
+        for (AffiliatePathCourse pc : pathCourses) {
+            if (pc.getIsMandatory() && !"COMPLETED".equals(checkCourseStatus(currentUserId, pc.getCourseId()))) {
+                currentLockedFromCourseId = pc.getCourseId();
+                hasFoundLock = true;
+                break;
+            }
+        }
+
+        List<AffiliateCourse> allPublished = courseRepository.findAll().stream()
+                .filter(c -> "PUBLISHED".equals(c.getStatus())).toList();
+
+        List<AffiliateCourseListResponse> response = new ArrayList<>();
+
+        for (AffiliateCourse course : allPublished) {
+            boolean isUnlocked = true;
+
+            Optional<AffiliatePathCourse> inPath = pathCourses.stream()
+                    .filter(pc -> pc.getCourseId().equals(course.getId())).findFirst();
+
+            if (inPath.isPresent()) {
+                if (hasFoundLock && inPath.get().getOrderIndex() > getOrderIndexOfCourse(pathCourses, currentLockedFromCourseId)) {
+                    isUnlocked = false;
+                }
+            }
+
+            int progressInt = calculateCourseProgressInternal(currentUserId, course.getId());
+            int safeProgress = Math.max(0, Math.min(100, progressInt));
+
+            response.add(AffiliateCourseListResponse.builder()
+                    .id(course.getId())
+                    .title(course.getTitle())
+                    .thumbnailUrl(course.getThumbnailUrl())
+                    .progress(safeProgress + "%")
+                    .isUnlocked(isUnlocked)
+                    .completionCondition(course.getCompletionCondition() != null ? course.getCompletionCondition() : 90)
+                    .build());
+        }
+        return response;
+    }
+
+    private int calculateCourseProgressInternal(Long userId, Long courseId) {
+        if (isCourseFullyCompleted(courseId, userId)) {
+            return 100;
+        }
+
+        long totalLessons = lessonRepository.countByCourseId(courseId);
+        if (totalLessons == 0) return 0;
+
+        long completedLessons = progressRepository.countCompletedLessonsByCourse(userId, courseId);
+        int progress = (int) ((completedLessons * 100) / totalLessons);
+
+        if (progress >= 100) {
+            return 99;
+        }
+
+        return progress;
+    }
+
+    private boolean isCourseFullyCompleted(Long courseId, Long userId) {
+        List<AffiliateLesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
+        boolean allLessonsDone = true;
+
+        if (!lessons.isEmpty()) {
+            List<Long> lessonIds = lessons.stream().map(AffiliateLesson::getId).toList();
+            long completedCount = progressRepository.countByUserIdAndLessonIdInAndStatus(userId, lessonIds, "COMPLETED");
+            allLessonsDone = (completedCount == lessons.size());
+        }
+
+        boolean quizPassed = true;
+        Optional<AffiliateQuiz> quizOpt = quizRepository.findByCourseId(courseId);
+        if (quizOpt.isPresent()) {
+            quizPassed = attemptRepository.existsByUserIdAndQuizIdAndIsPassedTrue(userId, quizOpt.get().getId());
+        }
+
+        return allLessonsDone && quizPassed;
+    }
+
+    // =========================================================
+    // API CỦA TƯỜNG (MODULE 5): Dashboard Cá nhân (All-in-One)
+    // =========================================================
+    @Override
+    public AffiliateDashboardResponse getPersonalDashboard(Long userId) {
+        Map<String, Long> learningStats = progressRepository.getLearningProgressStats(userId);
+        long totalLessons = learningStats.getOrDefault("total_lessons", 0L);
+        long completedLessons = learningStats.getOrDefault("completed_lessons", 0L);
+
+        BigDecimal highestScore = BigDecimal.ZERO;
+        Optional<AffiliateQuizAttempt> bestAttempt = attemptRepository.findTopByUserIdOrderByScoreDesc(userId);
+        if (bestAttempt.isPresent()) {
+            highestScore = bestAttempt.get().getScore();
+        }
+
+        BigDecimal currentKpi = BigDecimal.ZERO;
+        String currentRank = "Chưa có hạng";
+
+        Optional<AffiliateKpiRecord> kpiOpt = kpiRecordRepository.findTopByUserIdOrderByIdDesc(userId);
+        if (kpiOpt.isPresent() && kpiOpt.get().getCurrentValue() != null) {
+            currentKpi = kpiOpt.get().getCurrentValue();
+        }
+
+        Optional<AffiliateProfile> profileOpt = profileRepository.findById(userId);
+        if (profileOpt.isPresent() && profileOpt.get().getRankId() != null) {
+            Optional<AffiliateRank> rankOpt = rankRepository.findById(profileOpt.get().getRankId());
+            if (rankOpt.isPresent()) {
+                currentRank = rankOpt.get().getName();
+            }
+        }
+
+        int passedQuizzes = (int) attemptRepository.countByUserIdAndIsPassedTrue(userId);
+
+        int totalMandatory = 0;
+        int completedMandatory = 0;
+
+        if (profileOpt.isPresent() && profileOpt.get().getLearningPathId() != null) {
+            List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(profileOpt.get().getLearningPathId());
+            for (AffiliatePathCourse pc : pathCourses) {
+                if (Boolean.TRUE.equals(pc.getIsMandatory())) {
+                    totalMandatory++;
+                    if (isCourseFullyCompleted(pc.getCourseId(), userId)) {
+                        completedMandatory++;
+                    }
+                }
+            }
+        }
+
+        String overallProgress = "0%";
+        if (totalMandatory > 0) {
+            int percentage = (completedMandatory * 100) / totalMandatory;
+            percentage = Math.min(100, Math.max(0, percentage));
+            overallProgress = percentage + "%";
+        }
+
+        return AffiliateDashboardResponse.builder()
+                .totalMandatoryCourses(totalMandatory).completedMandatoryCourses(completedMandatory).overallLearningProgress(overallProgress)
+                .highestQuizScore(highestScore).passedQuizzesCount(passedQuizzes).currentKpiValue(currentKpi).currentRank(currentRank).build();
+    }
+
+    @Override
+    public LearningPathResponse createLearningPath(CreatePathRequest request) {
+        AffiliateLearningPath path = AffiliateLearningPath.builder()
+                .title(request.getTitle())
+                .description(request.getDescription())
+                .durationDays(request.getDurationDays() != null ? request.getDurationDays() : 0)
+                .status("ACTIVE")
+                .build();
+
+        path = pathRepository.save(path);
+        return LearningPathResponse.builder().id(path.getId()).title(path.getTitle()).description(path.getDescription()).status(path.getStatus()).build();
+    }
+
+    @Override
+    public void addCourseToPath(Long pathId, AddCourseToPathRequest request) {
+        if (!pathRepository.existsById(pathId)) {
+            throw new RuntimeException("Lộ trình học tập không tồn tại!");
+        }
+        if (!courseRepository.existsById(request.getCourseId())) {
+            throw new RuntimeException("Khóa học không tồn tại!");
+        }
+
+        Integer maxOrder = pathCourseRepository.findMaxOrderIndexByPathId(pathId);
+        int nextOrder = (maxOrder == null) ? 1 : maxOrder + 1;
+
+        AffiliatePathCourse pathCourse = AffiliatePathCourse.builder()
+                .pathId(pathId)
+                .courseId(request.getCourseId())
+                .orderIndex(nextOrder)
+                .isMandatory(request.getIsMandatory())
+                .build();
+
+        pathCourseRepository.save(pathCourse);
+    }
+
+    @Override
+    public MyLearningPathResponse getMyLearningPath(Long currentUserId) {
+        AffiliateProfile profile = profileRepository.findByUserId(currentUserId);
+        if (profile == null || profile.getLearningPathId() == null) return null;
+
+        AffiliateLearningPath path = pathRepository.findById(profile.getLearningPathId()).orElseThrow(() -> new RuntimeException("Lộ trình học tập không tồn tại"));
+
+        List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(path.getId());
+        List<PathCourseDto> courseDtos = new ArrayList<>();
+
+        int completedMandatoryCount = 0;
+        int totalMandatory = 0;
+
+        Long currentLockedFromCourseId = null;
+        boolean hasFoundLock = false;
+
+        for (AffiliatePathCourse pc : pathCourses) {
+            if (pc.getIsMandatory()) totalMandatory++;
+            String status = checkCourseStatus(currentUserId, pc.getCourseId());
+            if ("COMPLETED".equals(status) && pc.getIsMandatory()) {
+                completedMandatoryCount++;
+            } else if (pc.getIsMandatory() && !hasFoundLock) {
+                currentLockedFromCourseId = pc.getCourseId();
+                hasFoundLock = true;
+            }
+        }
+
+        for (AffiliatePathCourse pc : pathCourses) {
+            AffiliateCourse course = courseRepository.findById(pc.getCourseId()).orElse(null);
+            if (course == null) continue;
+
+            String courseStatus = checkCourseStatus(currentUserId, course.getId());
+
+            boolean isUnlocked = true;
+            if (hasFoundLock && pc.getOrderIndex() > getOrderIndexOfCourse(pathCourses, currentLockedFromCourseId)) {
+                isUnlocked = false;
+            }
+
+            courseDtos.add(PathCourseDto.builder().courseId(course.getId()).title(course.getTitle()).thumbnailUrl(course.getThumbnailUrl()).orderIndex(pc.getOrderIndex()).isMandatory(pc.getIsMandatory()).isUnlocked(isUnlocked).status(courseStatus).build());
+        }
+
+        int progressPercent = (totalMandatory == 0) ? 0 : (completedMandatoryCount * 100) / totalMandatory;
+        progressPercent = Math.max(0, Math.min(100, progressPercent));
+
+        return MyLearningPathResponse.builder()
+                .pathId(path.getId())
+                .title(path.getTitle())
+                .description(path.getDescription())
+                .progressPercent(progressPercent)
+                .courses(courseDtos)
+                .isCompletedIntro(profile.getIsCompletedIntro())
+                .pathDeadlineAt(profile.getPathDeadlineAt())
+                .build();
+    }
+
+    private int getOrderIndexOfCourse(List<AffiliatePathCourse> pathCourses, Long courseId) {
+        if (courseId == null) return 999;
+        for (AffiliatePathCourse pc : pathCourses) {
+            if (pc.getCourseId().equals(courseId)) return pc.getOrderIndex();
+        }
+        return 999;
+    }
+
+    private String checkCourseStatus(Long userId, Long courseId) {
+        if (isCourseFullyCompleted(courseId, userId)) {
+            return "COMPLETED";
+        }
+        boolean hasStartedLearning = progressRepository.hasStartedCourse(userId, courseId);
+        if (hasStartedLearning) return "IN_PROGRESS";
+        return "NOT_STARTED";
+    }
+
+    @Override
+    public List<LearningPathResponse> getAllPaths() {
+        return pathRepository.findAll().stream().map(path -> LearningPathResponse.builder().id(path.getId()).title(path.getTitle()).description(path.getDescription()).status(path.getStatus()).build()).toList();
+    }
+
+    @Override
+    public List<CourseResponse> getCoursesByPath(Long pathId) {
+        if (!pathRepository.existsById(pathId)) {
+            throw new RuntimeException("Lộ trình không tồn tại");
+        }
+
+        List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(pathId);
+
+        return pathCourses.stream()
+                .map(pc -> {
+                    AffiliateCourse course = courseRepository.findById(pc.getCourseId()).orElse(null);
+                    if (course == null) return null;
+
+                    return CourseResponse.builder()
+                            .id(course.getId())
+                            .title(course.getTitle())
+                            .isMandatory(pc.getIsMandatory())
+                            .description(course.getDescription())
+                            .thumbnailUrl(course.getThumbnailUrl())
+                            .status(course.getStatus())
+                            .build();
+                })
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    @Override
+    public List<AffiliateProfileResponse> getAllAffiliatesWithPaths() {
+        List<User> employees = userRepository.findAvailableOperators();
+
+        return employees.stream()
+                .map(user -> {
+                    AffiliateProfile profile = profileRepository.findByUserId(user.getId());
+
+                    String pathName = "Chưa gán";
+                    Long pathId = null;
+                    String phone = "N/A";
+                    Boolean isCompletedIntro = false;
+                    LocalDateTime pathDeadlineAt = null;
+
+                    if (profile != null) {
+                        phone = profile.getPhone() != null ? profile.getPhone() : "N/A";
+                        isCompletedIntro = profile.getIsCompletedIntro() != null ? profile.getIsCompletedIntro() : false;
+                        pathDeadlineAt = profile.getPathDeadlineAt();
+
+                        if (profile.getLearningPathId() != null) {
+                            pathId = profile.getLearningPathId();
+                            pathName = pathRepository.findById(profile.getLearningPathId())
+                                    .map(AffiliateLearningPath::getTitle)
+                                    .orElse("Chưa gán");
+                        }
+                    }
+
+                    String displayName = user.getFullName() != null ? user.getFullName() : user.getEmail();
+
+                    return AffiliateProfileResponse.builder()
+                            .userId(user.getId())
+                            .fullName(displayName)
+                            .phone(phone)
+                            .currentPathId(pathId)
+                            .currentPathName(pathName)
+                            .isCompletedIntro(isCompletedIntro)
+                            .pathDeadlineAt(pathDeadlineAt)
+                            .build();
+                })
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void assignPathToAffiliate(AssignPathRequest request) {
+        AffiliateLearningPath path = null;
+        if (request.getPathId() != null) {
+            path = pathRepository.findById(request.getPathId())
+                    .orElseThrow(() -> new RuntimeException("Lộ trình học tập không tồn tại!"));
+        }
+
+        AffiliateProfile profile = profileRepository.findByUserId(request.getUserId());
+
+        if (profile == null) {
+            User user = userRepository.findById(request.getUserId())
+                    .orElseThrow(() -> new RuntimeException("Không tìm thấy Nhân sự này trong hệ thống!"));
+
+            profile = AffiliateProfile.builder()
+                    .userId(user.getId())
+                    .fullName(user.getFullName() != null ? user.getFullName() : user.getEmail())
+                    .isCompletedIntro(false)
+                    .build();
+        }
+
+        profile.setLearningPathId(request.getPathId());
+
+        if (path != null && path.getDurationDays() != null && path.getDurationDays() > 0) {
+            profile.setPathAssignedAt(LocalDateTime.now());
+            profile.setPathDeadlineAt(LocalDateTime.now().plusDays(path.getDurationDays()));
+        } else {
+            profile.setPathAssignedAt(null);
+            profile.setPathDeadlineAt(null);
+        }
+
+        profileRepository.save(profile);
+    }
+
+    @Override
+    @Transactional
+    public void bulkAssignPathToAffiliates(BulkAssignPathRequest request) {
+        if (request.getUserIds() == null || request.getUserIds().isEmpty()) {
+            throw new RuntimeException("Danh sách Nhân sự trống!");
+        }
+
+        AffiliateLearningPath path = null;
+        if (request.getPathId() != null) {
+            path = pathRepository.findById(request.getPathId())
+                    .orElseThrow(() -> new RuntimeException("Lộ trình học tập không tồn tại!"));
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime deadline = (path != null && path.getDurationDays() != null && path.getDurationDays() > 0)
+                ? now.plusDays(path.getDurationDays()) : null;
+
+        for (Long userId : request.getUserIds()) {
+            AffiliateProfile profile = profileRepository.findByUserId(userId);
+
+            if (profile == null) {
+                User user = userRepository.findById(userId).orElse(null);
+                if (user != null) {
+                    profile = AffiliateProfile.builder()
+                            .userId(userId)
+                            .fullName(user.getFullName() != null ? user.getFullName() : user.getEmail())
+                            .isCompletedIntro(false)
+                            .build();
+                }
+            }
+
+            if (profile != null) {
+                profile.setLearningPathId(request.getPathId());
+
+                if (deadline != null) {
+                    profile.setPathAssignedAt(now);
+                    profile.setPathDeadlineAt(deadline);
+                } else {
+                    profile.setPathAssignedAt(null);
+                    profile.setPathDeadlineAt(null);
+                }
+
+                profileRepository.save(profile);
+            }
+        }
+    }
+
+    @Override
+    @Transactional
+    public void removeCourseFromPath(Long pathId, Long courseId) {
+        pathCourseRepository.deleteByPathIdAndCourseId(pathId, courseId);
+
+        List<AffiliatePathCourse> remainingCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(pathId);
+        for (int i = 0; i < remainingCourses.size(); i++) remainingCourses.get(i).setOrderIndex(i + 1);
+        pathCourseRepository.saveAll(remainingCourses);
+    }
+
+    @Override
+    @Transactional
+    public void swapCourseOrderInPath(Long pathId, Long courseId, String direction) {
+        List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(pathId);
+
+        int currentIndex = -1;
+        for (int i = 0; i < pathCourses.size(); i++) {
+            if (pathCourses.get(i).getCourseId().equals(courseId)) { currentIndex = i; break; }
+        }
+
+        if (currentIndex == -1) return;
+
+        int targetIndex = "UP".equalsIgnoreCase(direction) ? currentIndex - 1 : currentIndex + 1;
+
+        if (targetIndex >= 0 && targetIndex < pathCourses.size()) {
+            AffiliatePathCourse currentItem = pathCourses.get(currentIndex);
+            AffiliatePathCourse targetItem = pathCourses.get(targetIndex);
+
+            Integer tempOrder = currentItem.getOrderIndex();
+            currentItem.setOrderIndex(targetItem.getOrderIndex());
+            targetItem.setOrderIndex(tempOrder);
+
+            pathCourseRepository.saveAll(Arrays.asList(currentItem, targetItem));
+        }
+    }
+
+    @Override
+    @Transactional
+    public void handleNewAffiliateRegistration(Long userId) {
+        AffiliateProfile profile = profileRepository.findByUserId(userId);
+
+        if (profile == null) {
+            profile = AffiliateProfile.builder()
+                    .userId(userId)
+                    .fullName("CTV Mới Tự Động")
+                    .isCompletedIntro(false)
+                    .build();
+        }
+
+        if (Boolean.FALSE.equals(profile.getIsCompletedIntro()) && profile.getLearningPathId() == null) {
+            Optional<AffiliateLearningPath> defaultPathOpt = pathRepository.findByIsDefaultForAffiliateTrue();
+
+            if (defaultPathOpt.isPresent()) {
+                AffiliateLearningPath defaultPath = defaultPathOpt.get();
+                profile.setLearningPathId(defaultPath.getId());
+
+                if (defaultPath.getDurationDays() != null && defaultPath.getDurationDays() > 0) {
+                    profile.setPathAssignedAt(LocalDateTime.now());
+                    profile.setPathDeadlineAt(LocalDateTime.now().plusDays(defaultPath.getDurationDays()));
+                }
+            }
+        }
+
+        profileRepository.save(profile);
+    }
+
+    @Override
+    @Transactional
+    public void evaluatePathCompletion(Long userId) {
+        AffiliateProfile profile = profileRepository.findByUserId(userId);
+
+        if (profile == null || Boolean.TRUE.equals(profile.getIsCompletedIntro()) || profile.getLearningPathId() == null) {
+            return;
+        }
+
+        List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(profile.getLearningPathId());
+        if (pathCourses.isEmpty()) return;
+
+        boolean isAllCompleted = true;
+
+        for (AffiliatePathCourse pc : pathCourses) {
+            if (Boolean.FALSE.equals(pc.getIsMandatory())) {
+                continue;
+            }
+
+            if (!isCourseFullyCompleted(pc.getCourseId(), userId)) {
+                isAllCompleted = false;
+                break;
+            }
+        }
+
+        if (isAllCompleted) {
+            profile.setIsCompletedIntro(true);
+            profileRepository.save(profile);
+            System.out.println("🎉 CHÚC MỪNG! User ID: " + userId + " đã hoàn thành Lộ trình! Cờ đã nảy thành TRUE!");
+        }
+    }
+
+    @Override
+    @Transactional
+    public void extendAffiliateDeadline(Long userId, ExtendDeadlineRequest request) {
+        AffiliateProfile profile = profileRepository.findByUserId(userId);
+
+        if (profile == null || profile.getLearningPathId() == null) {
+            throw new RuntimeException("Nhân sự này chưa được gán Lộ trình nào!");
+        }
+
+        if (Boolean.TRUE.equals(profile.getIsCompletedIntro())) {
+            throw new RuntimeException("Nhân sự này đã hoàn thành lộ trình, không cần gia hạn!");
+        }
+
+        profile.setPathDeadlineAt(request.getNewDeadline());
+        profileRepository.save(profile);
     }
 }

@@ -1,4 +1,3 @@
-<!-- frontend/src/modules/class_preparation/pages/WorkshopDashboardPage.vue -->
 <template>
   <div class="p-6 bg-gray-50 min-h-screen relative">
     
@@ -14,10 +13,18 @@
       
       <div class="flex gap-2">
         <el-button @click="loadData">Làm mới</el-button>
-        <el-button type="primary" plain @click="showAIDrawer = true">
+        
+        <el-button 
+            v-permission="'CLASS_PREP_ACTION'" 
+            type="primary" 
+            plain 
+            @click="showAIDrawer = true"
+        >
            <el-icon class="mr-2"><Cpu /></el-icon> AI Cố vấn
         </el-button>
+
         <el-button 
+           v-permission="'CLASS_PREP_ACTION'"
            type="danger" 
            @click="handleCompleteClass" 
            :loading="store.completingSchedule"
@@ -43,6 +50,7 @@
           :profile="store.selectedStudentProfile"
           :loading="store.profileLoading"
           :submitting="store.noteSubmitting"
+          :can-edit="canAction"
           @save="handleSaveNote"
         />
     </div>
@@ -67,11 +75,13 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+// 🛠️ THÊM IMPORT computed
+import { onMounted, ref, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useClassPrepStore } from '../stores/class_preparation.store';
 import { Cpu, CircleCheckFilled } from '@element-plus/icons-vue';
 import { ElMessageBox, ElMessage } from 'element-plus';
+import { useAuthStore } from '@/modules/auth/stores/auth.store'; 
 
 // Components
 import InsightStats from './components/InsightStats.vue';
@@ -82,6 +92,7 @@ import StudentProfileDrawer from './components/StudentProfileDrawer.vue';
 const route = useRoute();
 const router = useRouter();
 const store = useClassPrepStore();
+const authStore = useAuthStore(); // 🛠️ KHỞI TẠO AUTH STORE
 
 const classId = Number(route.params.id);
 const scheduleId = Number(route.query.scheduleId); // Lấy scheduleId từ query param
@@ -90,6 +101,9 @@ const currentStudentId = ref<number | null>(null);
 
 // State điều khiển Drawer
 const showAIDrawer = ref(false); 
+
+// 🛠️ TẠO BIẾN KIỂM TRA QUYỀN ACTION
+const canAction = computed(() => authStore.hasPermission('CLASS_PREP_ACTION'));
 
 const loadData = async () => {
   if (!classId) return;
@@ -101,8 +115,9 @@ const loadData = async () => {
   // 2. Load kết quả phân tích cũ từ LocalStorage lên
   store.loadFromStorage(classId);
 
-  // 3. LOGIC TỰ ĐỘNG (AUTO TRIGGER):
-  if (!store.aiAnalysisResult) {
+  // 3. 🛠️ LOGIC TỰ ĐỘNG (AUTO TRIGGER) ĐÃ ĐƯỢC CHẶN BỞI QUYỀN
+  // Chỉ tự động gọi AI khi chưa có kết quả VÀ người dùng có quyền Dùng AI
+  if (!store.aiAnalysisResult && canAction.value) {
       showAIDrawer.value = true;
       await store.generateAnalysis(classId, 'CLASS'); 
   }

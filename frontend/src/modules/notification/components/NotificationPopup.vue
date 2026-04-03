@@ -23,21 +23,31 @@ onMounted(() => {
   }
 });
 
-// Xử lý click vào thông báo
+// 🌟 ĐÃ SỬA: Xử lý click vào thông báo (Action-Based Routing)
 const handleItemClick = async (item: any) => {
   // 1. Đánh dấu đã đọc
   await store.markAsRead(item);
   
-  // 2. Chuyển hướng nếu có link (target_url từ Backend)
-  if (item.target_url) {
-    router.push(item.target_url);
+  // 2. Xử lý chuyển hướng
+  const url = item.target_url || item.targetUrl || item.actionTarget;
+  if (url) {
+    if (url.startsWith('ACTION:COURSE_DETAIL:')) {
+      // Tách lấy ID khóa học từ chuỗi "ACTION:COURSE_DETAIL:123"
+      const courseId = url.split(':')[2];
+      router.push({ name: 'AffiliateCourseDetail', params: { id: courseId } });
+    } else if (url.startsWith('http')) {
+      // Mở tab mới nếu là link ngoài
+      window.open(url, '_blank');
+    } else {
+      // Link nội bộ thông thường
+      router.push(url);
+    }
   }
 };
 
 const formatTime = (time: string) => dayjs(time).fromNow();
-// Thêm hàm này
+
 const viewAll = () => {
-    // Nếu bạn dùng el-popover, khi chuyển trang nó sẽ tự đóng hoặc bạn có thể emit sự kiện đóng nếu cần
     router.push('/notifications');
 };
 </script>
@@ -75,16 +85,16 @@ const viewAll = () => {
     </div>
     
     <div class="popup-footer" v-if="notifications.length > 0">
-  <el-button link type="primary" size="small" @click="viewAll">
-      Xem tất cả
-  </el-button>
-</div>
+      <el-button link type="primary" size="small" @click="viewAll">
+          Xem tất cả
+      </el-button>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .notification-wrapper {
-  width: 350px; /* Độ rộng của popup */
+  width: 350px; 
 }
 .popup-header {
   padding: 12px 16px;
@@ -109,7 +119,7 @@ const viewAll = () => {
   background-color: #f9fafc;
 }
 .notification-item.unread {
-  background-color: #f0f9ff; /* Màu nền nhạt cho tin chưa đọc */
+  background-color: #f0f9ff; 
 }
 .icon-area {
   margin-right: 12px;
@@ -131,7 +141,7 @@ const viewAll = () => {
   line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
-  line-clamp: 2; /* <--- THÊM DÒNG NÀY ĐỂ TẮT WARNING */
+  line-clamp: 2; 
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

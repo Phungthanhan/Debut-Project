@@ -5,7 +5,7 @@ import { storeToRefs } from 'pinia';
 import { useRouter } from 'vue-router';
 import dayjs from 'dayjs';
 import { Bell, Check, Delete, Reading } from '@element-plus/icons-vue';
-import { ElMessage, ElMessageBox } from 'element-plus'; // Import để hiển thị confirm
+import { ElMessage, ElMessageBox } from 'element-plus'; 
 
 const router = useRouter();
 const store = useNotificationStore();
@@ -13,15 +13,23 @@ const { notifications, loading, hasMore } = storeToRefs(store);
 
 // Load dữ liệu khi vào trang
 onMounted(() => {
-  // Nếu chưa có dữ liệu hoặc muốn refresh lại từ đầu thì gọi
   store.fetchNotifications(true);
 });
 
-// Xử lý click item
+// 🌟 ĐÃ SỬA: Xử lý click item (Action-Based Routing)
 const handleItemClick = async (item: any) => {
   await store.markAsRead(item);
-  if (item.target_url) {
-    router.push(item.target_url);
+  
+  const url = item.target_url || item.targetUrl || item.actionTarget;
+  if (url) {
+    if (url.startsWith('ACTION:COURSE_DETAIL:')) {
+      const courseId = url.split(':')[2];
+      router.push({ name: 'AffiliateCourseDetail', params: { id: courseId } });
+    } else if (url.startsWith('http')) {
+      window.open(url, '_blank');
+    } else {
+      router.push(url);
+    }
   }
 };
 
@@ -37,10 +45,8 @@ const loadMore = () => {
 
 const formatTime = (time: string) => dayjs(time).format('HH:mm DD/MM/YYYY');
 
-// --- HÀM XỬ LÝ XÓA MỚI ---
 const handleDelete = async (item: any) => {
   try {
-    // 1. Hỏi xác nhận (Optional - nếu muốn xóa nhanh thì bỏ đoạn này)
     await ElMessageBox.confirm(
       'Bạn có chắc chắn muốn xóa thông báo này không?',
       'Xác nhận xoá',
@@ -51,12 +57,10 @@ const handleDelete = async (item: any) => {
       }
     );
 
-    // 2. Gọi Store để xóa
     await store.deleteNotification(item.id);
     ElMessage.success('Đã xóa thông báo');
 
   } catch (error) {
-    // User bấm hủy hoặc lỗi API thì không làm gì
     if (error !== 'cancel') {
         console.error(error);
     }

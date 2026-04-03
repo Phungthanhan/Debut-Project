@@ -4,13 +4,19 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.constant.LmsPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
+import org.example.goalinproject.entity.AffiliateQuizCategory;
 import org.example.goalinproject.lms.dto.request.CreateCourseRequest;
 import org.example.goalinproject.lms.dto.request.CreateLessonRequest;
 import org.example.goalinproject.lms.dto.request.SaveQuizRequest;
 import org.example.goalinproject.lms.dto.response.*;
 import org.example.goalinproject.lms.service.AffiliateLmsService;
+import org.example.goalinproject.lms.service.AffiliateQuestionService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -20,6 +26,7 @@ import java.util.List;
 public class AffiliateLmsAdminController {
 
     private final AffiliateLmsService lmsService;
+    private final AffiliateQuestionService questionService;
 
     // API 3.1: Danh sách Khóa học
     @GetMapping
@@ -40,6 +47,32 @@ public class AffiliateLmsAdminController {
                 .code(1000)
                 .message("Success")
                 .result(lmsService.createCourse(request))
+                .build();
+    }
+
+    // API 3.2.1: Cập nhật Khóa học
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> updateCourse(
+            @PathVariable("id") Long courseId,
+            @Valid @RequestBody CreateCourseRequest request) {
+
+        lmsService.updateCourse(courseId, request);
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Cập nhật khóa học thành công")
+                .build();
+    }
+
+    @DeleteMapping("/lessons/{lessonId}")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> deleteLesson(@PathVariable("lessonId") Long lessonId) {
+        lmsService.deleteLesson(lessonId);
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã xóa bài giảng thành công")
                 .build();
     }
 
@@ -94,6 +127,107 @@ public class AffiliateLmsAdminController {
         return ApiResponse.<Void>builder()
                 .code(1000)
                 .message("Lưu cấu hình bài thi thành công")
+                .build();
+    }
+
+
+    @PutMapping("/lessons/{lessonId}")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> updateLesson(
+            @PathVariable("lessonId") Long lessonId,
+            @Valid @RequestBody org.example.goalinproject.lms.dto.request.UpdateLessonRequest request) {
+
+        lmsService.updateLesson(lessonId, request);
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Cập nhật bài giảng thành công")
+                .build();
+    }
+
+    // =========================================================
+    // API 3.X: Xác nhận chạy khóa học (Chuyển DRAFT -> PUBLISHED)
+    // =========================================================
+    @PutMapping("/{id}/publish")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> publishCourse(@PathVariable("id") Long courseId) {
+        lmsService.publishCourse(courseId);
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã công khai khóa học thành công")
+                .build();
+    }
+
+    // ==========================================
+    // 🌟 API MỚI CHO P3 (BULK DELETE & EXCEL)
+    // ==========================================
+
+    @DeleteMapping("/bulk")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<String> deleteQuestionsBulk(@RequestBody List<Long> ids) {
+        questionService.deleteQuestionsBulk(ids);
+        return ApiResponse.<String>builder()
+                .code(1000)
+                .message("Đã xóa " + ids.size() + " câu hỏi thành công!")
+                .result("OK")
+                .build();
+    }
+
+    @GetMapping("/export")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<byte[]> exportExcel() {
+        byte[] excelData = questionService.exportExcel();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=question_bank.xlsx")
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(excelData);
+    }
+
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<String> importExcel(@RequestParam("file") MultipartFile file) {
+        questionService.importExcel(file);
+        return ApiResponse.<String>builder()
+                .code(1000)
+                .message("Import dữ liệu từ Excel thành công!")
+                .result("OK")
+                .build();
+    }
+
+    // ==========================================
+
+    @GetMapping("/start")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<QuizStartOverallResponse> startQuiz(@RequestParam Long courseId) {
+        return ApiResponse.<QuizStartOverallResponse>builder()
+                .code(1000)
+                .message("Lấy đề thi thành công")
+                .result(questionService.startQuizMapping(courseId))
+                .build();
+    }
+
+    @GetMapping("/categories")
+    public ApiResponse<List<AffiliateQuizCategory>> getAllCategories() {
+        return ApiResponse.<List<AffiliateQuizCategory>>builder()
+                .code(1000)
+                .message("Thành công")
+                .result(questionService.getAllCategories())
+                .build();
+    }
+
+
+
+    // =========================================================
+    // API 3.X: Ẩn khóa học (Chuyển bất kỳ trạng thái nào -> HIDDEN)
+    // =========================================================
+    @PutMapping("/{id}/hide")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> hideCourse(@PathVariable("id") Long courseId) {
+        lmsService.hideCourse(courseId);
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã ẩn khóa học thành công")
                 .build();
     }
 }
