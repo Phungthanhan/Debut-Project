@@ -10,7 +10,7 @@
           Lộ Trình Trở Thành Chuyên Gia
         </h1>
         <p class="text-indigo-200 max-w-2xl text-base md:text-lg leading-relaxed">
-          Hoàn thành các khóa học theo thứ tự để mở khóa toàn bộ đặc quyền
+          Hoàn thành các khóa học theo thứ tự để mở khóa to àn bộ đặc quyền
           Affiliate. Chinh phục từng bài giảng để gia tăng doanh thu của bạn!
         </p>
       </div>
