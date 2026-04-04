@@ -102,43 +102,6 @@ const loadOperators = async () => {
     }
 };
 
-// --- LOGIC TẠO GOOGLE MEET ---
-const handleConnectGoogle = async () => {
-    isConnecting.value = true;
-
-    const receiveMessage = async (event: MessageEvent) => {
-        if (event.data === 'GOOGLE_CONNECT_SUCCESS') {
-            ElMessage.success("Đã kết nối Google Calendar thành công!");
-            isConnecting.value = false;
-            window.removeEventListener("message", receiveMessage);
-            await generateRealMeetLink();
-        }
-    };
-    window.addEventListener("message", receiveMessage);
-
-    try {
-        const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
-        const BACKEND_URL = "http://localhost:8080/api/v1";
-
-        const res = await axios.get(`${BACKEND_URL}/google/connect`, {
-            headers: { Authorization: `Bearer ${token}` }
-        });
-
-        const authUrl = res.data?.result || res.data;
-
-        if (authUrl) {
-            const width = 550, height = 600, left = (window.screen.width / 2) - (width / 2), top = (window.screen.height / 2) - (height / 2);
-            window.open(authUrl, 'GoogleLogin', `width=${width},height=${height},top=${top},left=${left},scrollbars=yes`);
-        } else {
-            throw new Error("Không nhận được đường dẫn xác thực từ Server");
-        }
-    } catch (e: any) {
-        ElMessage.error(e.response?.data?.message || "Lỗi lấy link kết nối Google");
-        window.removeEventListener("message", receiveMessage);
-        isConnecting.value = false;
-    }
-};
-
 const generateRealMeetLink = async () => {
     isGeneratingMeet.value = true;
     try {
@@ -399,10 +362,6 @@ onMounted(() => {
                         <div class="flex justify-between items-center mb-1">
                             <label class="block text-sm font-medium text-gray-700">Link Google Meet / Zoom</label>
                             <div v-if="isEditable" class="flex gap-2">
-                                <button @click="handleConnectGoogle" :disabled="isConnecting"
-                                    class="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium transition disabled:opacity-50">
-                                    <IconLink class="w-3 h-3" /> Kết nối Google
-                                </button>
                                 <button @click="generateRealMeetLink" :disabled="isGeneratingMeet"
                                     class="text-xs text-emerald-600 hover:text-emerald-800 flex items-center gap-1 font-medium transition disabled:opacity-50">
                                     <Wand2 class="w-3 h-3" /> {{ isGeneratingMeet ? 'Đang tạo...' : 'Tạo tự động' }}

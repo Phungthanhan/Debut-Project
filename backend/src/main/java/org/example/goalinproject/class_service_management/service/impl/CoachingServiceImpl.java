@@ -380,10 +380,8 @@ public class CoachingServiceImpl implements CoachingService {
             if (EOperatorStatus.ACCEPTED.equals(session.getOperatorStatus()) && session.getOperatorId() != null) {
                 userRepo.findById(session.getOperatorId()).ifPresent(operator -> {
                     try {
-                        User admin = userRepo.findById(session.getCreatedBy()).orElse(null);
-                        Long googleAdminId = (admin != null) ? admin.getId() : getCurrentUser().getId();
-
-                        googleMeetService.addAttendeeToEvent(googleAdminId, request.getGoogleEventId(), operator.getEmail());
+                        // 🔥 SỬA: Đổi googleAdminId thành null vì dùng Bot tự động
+                        googleMeetService.addAttendeeToEvent(null, request.getGoogleEventId(), operator.getEmail());
                         log.info("✅ Đã tự động add Trợ giảng {} vào Calendar lúc xếp lịch.", operator.getEmail());
                     } catch (Exception e) {
                         log.error("❌ Lỗi khi add Operator vào Calendar lúc Xếp lịch: ", e);
@@ -391,6 +389,7 @@ public class CoachingServiceImpl implements CoachingService {
                 });
             }
         }
+
         if (request.getCost() != null) {
             session.setCost(request.getCost());
         }
@@ -404,17 +403,18 @@ public class CoachingServiceImpl implements CoachingService {
                             .endTime(slotReq.getEndTime())
                             .topic(slotReq.getTopic())
                             .meetingLink(slotReq.getMeetingLink() != null ? slotReq.getMeetingLink() : request.getMeetingLink())
-                            // 1. Gán Operator từ Session xuống Slot
                             .operatorId(session.getOperatorId())
                             .operatorStatus(session.getOperatorStatus() != null ? session.getOperatorStatus().name() : "PENDING")
                             .method(slotReq.getMethod() != null ? slotReq.getMethod() : "ONLINE")
                             .sessionId(id)
-                            .method(slotReq.getMethod())
+                            // 🔥 ĐÂY LÀ DÒNG QUAN TRỌNG NHẤT BỊ THIẾU: Truyền ID sự kiện xuống Slot
+                            .googleEventId(request.getGoogleEventId())
                             .build()
             ).collect(Collectors.toList());
             coachingSlotRepo.saveAll(newSlots);
         }
 
+        // ... (Phần logic Transaction thanh toán bên dưới giữ nguyên y hệt của bạn) ...
         PaymentTransaction transaction = paymentRepo.findFirstByCoachingSessionIdAndStudentIdAndTransactionTypeAndStatus(
                 session.getId(),
                 session.getStudentId(),
@@ -423,17 +423,14 @@ public class CoachingServiceImpl implements CoachingService {
         ).orElse(null);
 
         if (transaction == null) {
-
             User studentUser = userRepo.findById(session.getStudentId())
                     .orElseThrow(() -> new RuntimeException("User không tồn tại!"));
 
             StudentProfiles studentProfile = studentProfileRepo.findByUserId(session.getStudentId())
                     .orElseGet(() -> {
-                        User user = userRepo.findById(session.getStudentId())
-                                .orElseThrow(() -> new RuntimeException("User không tồn tại!"));
                         return studentProfileRepo.save(StudentProfiles.builder()
-                                .user(user)
-                                .fullName(user.getFullName())
+                                .user(studentUser)
+                                .fullName(studentUser.getFullName())
                                 .createdAt(LocalDateTime.now())
                                 .status(StudentStatus.ACTIVE)
                                 .build());
@@ -443,13 +440,13 @@ public class CoachingServiceImpl implements CoachingService {
 
             transaction = PaymentTransaction.builder()
                     .studentId(studentProfile.getId())
-                    .classId(null) // ✅ Để null cột class
-                    .coachingSessionId(session.getId()) // ✅ Lưu vào cột mới
+                    .classId(null)
+                    .coachingSessionId(session.getId())
                     .transactionType(TransactionType.COACHING_1_1)
                     .status(TransactionStatus.PENDING)
                     .createdAt(LocalDateTime.now())
                     .userId(studentUser.getId())
-                    .txnRef(txnRef) // ✅ Gán mã vào đây
+                    .txnRef(txnRef)
                     .provider("VNPAY")
                     .currency("VND")
                     .build();
@@ -460,7 +457,6 @@ public class CoachingServiceImpl implements CoachingService {
         }
         paymentRepo.save(transaction);
 
-        // 5. Lưu và trả về DTO
         return convertToResponse(coachingRepo.save(session));
     }
 
@@ -514,7 +510,6 @@ public class CoachingServiceImpl implements CoachingService {
     @Transactional
     public void handleOperatorDecision(Long sessionId, boolean isAccepted) {
         CoachingSession session = getSessionEntity(sessionId);
-
         User admin = userRepo.findById(session.getCreatedBy()).orElse(null);
 
         if (isAccepted) {
@@ -523,11 +518,9 @@ public class CoachingServiceImpl implements CoachingService {
             if (session.getGoogleEventId() != null && session.getOperatorId() != null) {
                 userRepo.findById(session.getOperatorId()).ifPresent(operator -> {
                     try {
-                        if (admin != null) {
-                            googleMeetService.addAttendeeToEvent(admin.getId(), session.getGoogleEventId(), operator.getEmail());
-                        } else {
-                            log.error("Không tìm thấy Admin tạo lớp để ủy quyền Calendar.");
-                        }
+                        // 🔥 SỬA: Đổi admin.getId() thành null vì dùng Bot tự động
+                        googleMeetService.addAttendeeToEvent(null, session.getGoogleEventId(), operator.getEmail());
+                        log.info("Đã add Trợ giảng {} vào Calendar khi họ Accept Session", operator.getEmail());
                     } catch (Exception e) {
                         log.error("Không thể add operator vào Calendar: ", e);
                     }
@@ -540,8 +533,8 @@ public class CoachingServiceImpl implements CoachingService {
                         admin.getId(),
                         "❌ Trợ giảng từ chối lớp: " + session.getTitle(),
                         "Nhân viên hỗ trợ đã từ chối nhận lớp Coaching này. Vui lòng gán Trợ giảng khác.",
-                        "/admin/coaching-sessions", // Link dẫn Admin về chỗ xử lý
-                        null, // Không cần mẫu HTML đặc biệt, Router sẽ tự dùng mẫu mặc định
+                        "/admin/coaching-sessions",
+                        null,
                         NotificationChannel.WEB_AND_EMAIL
                 );
             }

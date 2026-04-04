@@ -1,5 +1,5 @@
 import { h } from "vue";
-import { ElTag, ElTooltip, ElButton } from "element-plus";
+import { ElTag, ElTooltip, ElButton, ElSwitch } from "element-plus";
 import {
   Calendar as CalendarIcon,
   CheckCircle,
@@ -94,6 +94,7 @@ const createIconBtn = (
   );
 };
 
+// 🌟 THÊM SỰ KIỆN onToggleCohost VÀO INTERFACE
 interface ColumnActions {
   onEdit: (row: CoachingSession) => void;
   onDelete: (id: number) => void;
@@ -103,6 +104,7 @@ interface ColumnActions {
     action: "confirm" | "cancel" | "complete",
   ) => void;
   onViewDetail: (row: CoachingSession) => void;
+  onToggleCohost: (id: number, status: boolean) => void; 
 }
 
 export const useCoachingColumns = (
@@ -113,7 +115,7 @@ export const useCoachingColumns = (
   isAdmin: boolean,
   hasPermission: (perm: string) => boolean
 ) => {
-  const columns = [
+  const columns: any[] = [ // 🌟 Khai báo mảng columns là any[] để tránh lỗi Type của Vue Table
     {
       key: "title",
       label: "Chủ đề Session",
@@ -312,6 +314,37 @@ export const useCoachingColumns = (
         );
       },
     },
+    
+    // 🌟 3. CỘT CO-HOST MỚI (Nằm ngay trước Thao tác)
+    {
+      key: "isCohostGranted",
+      label: "Quyền Co-Host",
+      align: "center",
+      width: "130px",
+      render: (_: any, row: CoachingSession) => {
+        const isMeetCreated = !!row.meetingLink;
+        
+        return h('div', { class: 'flex justify-center' }, [
+           h(ElTooltip, {
+             content: isMeetCreated 
+                      ? (row.isCohostGranted ? 'Đã cấp trên Calendar' : 'Chưa cấp quyền') 
+                      : 'Phải tạo Link Meet trước!',
+             placement: 'top'
+           }, {
+             default: () => h(ElSwitch, {
+               modelValue: row.isCohostGranted || false,
+               inlinePrompt: true,
+               activeText: 'Đã cấp',
+               inactiveText: 'Chưa',
+               disabled: !isMeetCreated,
+               style: '--el-switch-on-color: #13ce66; --el-switch-off-color: #ff4949',
+              'onUpdate:modelValue': (newVal: any) => actions.onToggleCohost(row.id!, newVal as boolean)
+             })
+           })
+        ]);
+      }
+    },
+
     {
       key: "actions",
       label: "Thao tác",
@@ -335,39 +368,32 @@ export const useCoachingColumns = (
           );
         }
 
-        // Xem chi tiết: AI VÀO ĐƯỢC TRANG NÀY ĐỀU ĐƯỢC XEM (Không cần check cứng)
         if (
           [CoachingStatus.CONFIRMED, CoachingStatus.COMPLETED, CoachingStatus.IN_PROGRESS, CoachingStatus.ACTIVE, CoachingStatus.CANCELED].includes(status)
         ) {
           btns.push(createIconBtn("Xem chi tiết", Eye, "primary", () => actions.onViewDetail(row), "!bg-blue-50 !text-blue-600 hover:!bg-blue-100"));
         }
 
-        // 🛠️ CHECK QUYỀN UPDATE: Chỉnh sửa phiên
         if (hasPermission("COACHING_UPDATE") && ![CoachingStatus.COMPLETED, CoachingStatus.CANCELED].includes(status)) {
           btns.push(createIconBtn("Chỉnh sửa", Edit, "info", () => actions.onEdit(row), "!text-gray-500 hover:!text-blue-500"));
         }
 
-        // 🛠️ CHECK QUYỀN MANAGE_SCHEDULE: Xếp lịch
         if (hasPermission("COACHING_MANAGE_SCHEDULE") && [CoachingStatus.DRAFT, CoachingStatus.SCHEDULED].includes(status)) {
           btns.push(createIconBtn("Xếp lịch", CalendarIcon, "warning", () => actions.onSchedule(row), "!text-orange-500 hover:!bg-orange-50"));
         }
 
-        // 🛠️ CHECK QUYỀN MANAGE_SCHEDULE: Duyệt lớp
         if (hasPermission("COACHING_MANAGE_SCHEDULE") && status === CoachingStatus.SCHEDULED) {
           btns.push(createIconBtn("Duyệt & Mở lớp", CheckCircle, "success", () => actions.onChangeStatus(row, "confirm"), "!text-teal-600 hover:!bg-teal-50"));
         }
 
-        // 🛠️ CHECK QUYỀN MANAGE_SCHEDULE: Xác nhận hoàn thành
         if (hasPermission("COACHING_MANAGE_SCHEDULE") && [CoachingStatus.CONFIRMED, CoachingStatus.IN_PROGRESS, CoachingStatus.ACTIVE].includes(status)) {
           btns.push(createIconBtn("Xác nhận hoàn thành", CheckSquare, "success", () => actions.onChangeStatus(row, "complete"), "!text-emerald-600 hover:!bg-emerald-50"));
         }
 
-        // 🛠️ CHECK QUYỀN DELETE: Xóa nháp
         if (hasPermission("COACHING_DELETE") && status === CoachingStatus.DRAFT) {
           btns.push(createIconBtn("Xóa bản nháp", Trash2, "danger", () => row.id && actions.onDelete(row.id), "!text-red-400 hover:!bg-red-50 hover:!text-red-600"));
         }
 
-        // 🛠️ CHECK QUYỀN MANAGE_SCHEDULE: Hủy lớp
         if (hasPermission("COACHING_MANAGE_SCHEDULE") && [CoachingStatus.SCHEDULED, CoachingStatus.CONFIRMED].includes(status)) {
           btns.push(createIconBtn("Hủy bỏ lớp học", XCircle, "danger", () => actions.onChangeStatus(row, "cancel"), "!text-gray-400 hover:!text-red-500"));
         }
@@ -424,7 +450,7 @@ export const useCoachingColumns = (
           displayName,
         );
       },
-    } as any);
+    });
   }
   return columns;
 };

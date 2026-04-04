@@ -35,4 +35,8 @@ public class OpenClassRequest {
     private String status;
 
     private Long operatorId; // Thêm trường này
+
+    private String meetingUrl;
+
+    private String googleEventId;
 }

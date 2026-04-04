@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, computed } from "vue";
-import { ElMessageBox } from 'element-plus';
+import { ElMessageBox, ElMessage } from 'element-plus';
 import { Plus, Notebook } from '@element-plus/icons-vue';
 import DataTable from "@/shared/components/base/BaseTable.vue";
 import CoachingFormModal from "./CoachingFormModal.vue";
@@ -11,8 +11,8 @@ import { useCoachingColumns } from "../../services/coaching.config";
 import { UserService, type UserShortInfo } from "@/modules/user/services/user.service";
 import { useCoachingStore } from "@/modules/class_service_management/stores/coaching.store";
 import { storeToRefs } from "pinia";
-import type { CoachingSession } from "../../services/coaching.service";
-import { useAuthStore } from "@/modules/auth/stores/auth.store"; // 🛠️ 1. THÊM IMPORT NÀY
+import { CoachingService, type CoachingSession } from "../../services/coaching.service";
+import { useAuthStore } from "@/modules/auth/stores/auth.store";
 
 const authStore = useAuthStore();
 const store = useCoachingStore();
@@ -45,11 +45,8 @@ const loadData = () => {
   store.fetchSessions(currentPage.value, pageSize.value);
 };
 
-// 🛠️ 2. FETCH THÊM DANH SÁCH OFFICE_ADMIN
-// Trong file CoachingList.vue
 const loadUsers = async () => {
   try {
-    // 🛠️ SỬA: Tách riêng từng cục try/catch để đảm bảo không thằng nào cản đường thằng nào
     try {
       const resS: any = await UserService.getByRole('STUDENT');
       students.value = (resS.data && resS.data.result && resS.data.result.content) 
@@ -66,11 +63,7 @@ const loadUsers = async () => {
 
     try {
       const resO: any = await UserService.getAvailableOperators();
-      
-      // Axios luôn bọc response trong .data, nên phải ưu tiên lấy res.data.result
       operators.value = (resO.data && resO.data.result) ? resO.data.result : (resO.result || []);
-      
-      console.log("Danh sách Trợ giảng ở List:", operators.value); // Để kiểm tra Console
     } catch (e) { console.error("Lỗi lấy Operators:", e); }
 
   } catch (error) {
@@ -121,15 +114,42 @@ const changeStatus = async (row: any, action: 'confirm' | 'cancel' | 'complete')
   } catch (e) { }
 };
 
-// 🛠️ 3. TRUYỀN THÊM operators.value VÀO HÀM CONFIG
-const columns = computed(() => useCoachingColumns(
-  students.value,
-  instructors.value,
-  operators.value,
-  { onEdit: openEdit, onDelete: handleDelete, onSchedule: openSchedule, onChangeStatus: changeStatus, onViewDetail: openDetail },
-  isAdmin.value,
-  authStore.hasPermission
-));
+// 🌟 HÀM XỬ LÝ KHI BẤM NÚT GẠT (CO-HOST)
+const handleToggleCohost = async (id: number, status: boolean) => {
+  try {
+    // Cập nhật giao diện mượt mà (Optimistic Update)
+    const session = sessions.value.find(s => s.id === id);
+    if (session) session.isCohostGranted = status;
+
+    // Gọi API
+    await CoachingService.updateCohostStatus(id, status);
+    ElMessage.success(status ? 'Đã đánh dấu cấp quyền Co-host!' : 'Đã hủy cấp quyền Co-host!');
+  } catch (error) {
+    ElMessage.error('Có lỗi xảy ra khi lưu trạng thái.');
+    // Revert lại nếu gọi API thất bại
+    const session = sessions.value.find(s => s.id === id);
+    if (session) session.isCohostGranted = !status;
+  }
+};
+
+// 🌟 TRUYỀN HÀM XỬ LÝ VÀO CẤU HÌNH CỘT
+const columns = computed(() => {
+  return useCoachingColumns(
+    students.value,
+    instructors.value,
+    operators.value,
+    { 
+      onEdit: openEdit, 
+      onDelete: handleDelete, 
+      onSchedule: openSchedule, 
+      onChangeStatus: changeStatus, 
+      onViewDetail: openDetail,
+      onToggleCohost: handleToggleCohost // 🌟 Truyền hàm này vào config
+    },
+    isAdmin.value,
+    authStore.hasPermission
+  );
+});
 
 watch(() => filters.value, () => { currentPage.value = 1; loadData(); }, { deep: true });
 

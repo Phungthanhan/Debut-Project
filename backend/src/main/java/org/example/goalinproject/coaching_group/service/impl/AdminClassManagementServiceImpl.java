@@ -8,6 +8,7 @@ import org.example.goalinproject.coaching_group.dto.response.*;
 import org.example.goalinproject.coaching_group.enums.BookingStatus;
 import org.example.goalinproject.coaching_group.enums.CoachingGroupActivityAction;
 import org.example.goalinproject.coaching_group.service.AdminClassManagementService;
+import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.enrollment.enums.EClassType;
@@ -32,11 +33,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Slf4j
 public class AdminClassManagementServiceImpl implements AdminClassManagementService {
-
+    private final GoogleMeetService googleMeetService;
     private final SessionBlueprintRepository blueprintRepository;
     private final ClassRepository classRepository;
     private final ClassScheduleRepository classScheduleRepository;
-
     // TIÊM THÊM ĐỂ PHỤC VỤ LOGIC DUYỆT LỚP CỦA AI
     private final ClassBookingRepository classBookingRepository;
     private final ClassParticipationRepository classParticipationRepository;
@@ -89,8 +89,19 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
         firstSchedule.setEndTime(request.getTimeSlot().plusMinutes(durationMinutes));
         firstSchedule.setTitle(blueprint.getName() != null ? blueprint.getName() : "Buổi 1");
         firstSchedule.setIsCancelled(false);
+        firstSchedule.setMeetingUrl(request.getMeetingUrl());
+        firstSchedule.setGoogleEventId(request.getGoogleEventId());
         classScheduleRepository.save(firstSchedule);
-
+        if (request.getGoogleEventId() != null && request.getOperatorId() != null) {
+            userRepository.findById(request.getOperatorId()).ifPresent(op -> {
+                try {
+                    googleMeetService.addAttendeeToEvent(null, request.getGoogleEventId(), op.getEmail());
+                    log.info("Đã tự động add Trợ giảng {} vào Calendar Coaching Group!", op.getEmail());
+                } catch (Exception e) {
+                    log.error("Lỗi khi add Trợ giảng vào Coaching Group Calendar: {}", e.getMessage());
+                }
+            });
+        }
         // 🔥 ĐÃ CẮT BỎ ĐOẠN TỰ ĐỘNG BỐC HỌC SINH Ở ĐÂY 🔥
         // Lớp tạo ra thủ công sẽ hoàn toàn TRỐNG (0 học sinh). Admin sẽ tự gắp sau.
 
@@ -239,9 +250,9 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
             }
 
             // Lấy lịch khai giảng (buổi học đầu tiên)
-            LocalDateTime startDate = classScheduleRepository.findFirstByClassIdOrderByStartTimeAsc(clazz.getId())
-                    .map(ClassSchedule::getStartTime)
-                    .orElse(null);
+            ClassSchedule firstSchedule = classScheduleRepository.findFirstByClassIdOrderByStartTimeAsc(clazz.getId()).orElse(null);
+            LocalDateTime startDate = firstSchedule != null ? firstSchedule.getStartTime() : null;
+            String meetingUrl = firstSchedule != null ? firstSchedule.getMeetingUrl() : null;
 
             // Lấy sĩ số thực tế (Dùng lại hàm count có sẵn của bác)
             // 🔥 FIX: Đếm sĩ số từ bảng ClassBooking (Bao gồm cả người chờ nộp tiền và người đã chốt)
@@ -265,6 +276,7 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                     .enrolledCount(enrolledCount)
                     .startDate(startDate) // 🔥 Đã có lịch khai giảng!
                     .status(clazz.getStatus().name())
+                    .meetingUrl(meetingUrl)
                     .build();
         }).collect(java.util.stream.Collectors.toList());
     }
@@ -314,34 +326,86 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
         ClassEntity clazz = classRepository.findById(classId)
                 .orElseThrow(() -> new RuntimeException("Lớp học không tồn tại"));
 
-        // Cập nhật thông tin cơ bản
-        clazz.setTitle(request.getTitle() != null ? request.getTitle() : clazz.getTitle());
-        clazz.setInstructorId(request.getCoachId());
-        clazz.setTargetStudentCount(request.getMaxSize() != null ? request.getMaxSize() : clazz.getTargetStudentCount());
-
-        if (request.getOperatorId() != null && !request.getOperatorId().equals(clazz.getOperatorId())) {
-            clazz.setOperatorId(request.getOperatorId());
-            clazz.setOperatorStatus(EOperatorStatus.PENDING); // Đổi người thì phải reset status về PENDING để chờ họ duyệt lại
+        // 1. Cập nhật thông tin cơ bản
+        if (request.getTitle() != null) {
+            clazz.setTitle(request.getTitle());
         }
-        // Nếu admin force đổi status
+        if (request.getCoachId() != null) {
+            clazz.setInstructorId(request.getCoachId());
+        }
+        if (request.getMaxSize() != null) {
+            clazz.setTargetStudentCount(request.getMaxSize());
+        }
         if (request.getStatus() != null) {
             clazz.setStatus(ClassStatus.valueOf(request.getStatus().toUpperCase()));
         }
 
-        if (request.getTimeSlot() != null) {
-            clazz.setSchedulePattern("Khai giảng lúc: " + request.getTimeSlot().format(DateTimeFormatter.ofPattern("HH:mm")));
+        // 2. Xử lý đổi Operator
+        if (request.getOperatorId() != null && !request.getOperatorId().equals(clazz.getOperatorId())) {
+            clazz.setOperatorId(request.getOperatorId());
+            clazz.setOperatorStatus(EOperatorStatus.PENDING); // Đổi người thì reset status về PENDING
+        }
 
-            // Tìm và sửa lại lịch học buổi đầu tiên
-            classScheduleRepository.findFirstByClassIdOrderByStartTimeAsc(classId)
-                    .ifPresent(schedule -> {
+        // 3. Xử lý Lịch học (Đồng bộ Mentor, Operator, Thời gian, Link Meet)
+        classScheduleRepository.findFirstByClassIdOrderByStartTimeAsc(classId)
+                .ifPresent(schedule -> {
+                    boolean isScheduleChanged = false;
+
+                    // Đồng bộ Mentor & Operator
+                    if (request.getCoachId() != null) {
                         schedule.setInstructorId(request.getCoachId());
+                        isScheduleChanged = true;
+                    }
+                    if (request.getOperatorId() != null) {
                         schedule.setOperatorId(request.getOperatorId());
+                        isScheduleChanged = true;
+                    }
+
+                    // Đồng bộ Thời gian
+                    if (request.getTimeSlot() != null) {
+                        clazz.setSchedulePattern("Khai giảng lúc: " + request.getTimeSlot().format(DateTimeFormatter.ofPattern("HH:mm")));
                         schedule.setStartTime(request.getTimeSlot());
                         schedule.setEndTime(request.getTimeSlot().plusHours(2));
+                        isScheduleChanged = true;
+                    }
+
+                    // 🔥 Đồng bộ Link Meet & Google Event ID
+                    if (request.getGoogleEventId() != null && !request.getGoogleEventId().isEmpty()) {
+                        schedule.setGoogleEventId(request.getGoogleEventId());
+                        schedule.setMeetingUrl(request.getMeetingUrl());
+                        clazz.setGoogleEventId(request.getGoogleEventId()); // Lưu cả vào ClassEntity
+                        isScheduleChanged = true;
+                    } else if (request.getMeetingUrl() != null && !request.getMeetingUrl().isEmpty()) {
+                        // Trường hợp nhập tay Link Meet (không có Event ID)
+                        schedule.setMeetingUrl(request.getMeetingUrl());
+                        isScheduleChanged = true;
+                    }
+
+                    if (isScheduleChanged) {
                         classScheduleRepository.save(schedule);
-                    });
+                    }
+                });
+
+        // 4. 🔥 GOOGLE MEET LOGIC: Mời Trợ giảng vào Calendar
+        // Lấy ID sự kiện mới nhất (hoặc cũ nếu không update link)
+        String currentEventId = (request.getGoogleEventId() != null && !request.getGoogleEventId().isEmpty())
+                ? request.getGoogleEventId()
+                : clazz.getGoogleEventId();
+
+        if (currentEventId != null && !currentEventId.isEmpty() && clazz.getOperatorId() != null) {
+            userRepository.findById(clazz.getOperatorId()).ifPresent(op -> {
+                try {
+                    // Dùng null cho adminId vì Bot tự động
+                    googleMeetService.addAttendeeToEvent(null, currentEventId, op.getEmail());
+                    log.info("Đã tự động add Trợ giảng {} vào Calendar Coaching Group (Lúc Cập nhật)!", op.getEmail());
+                } catch (Exception e) {
+                    log.error("Lỗi khi add Trợ giảng vào Coaching Group Calendar: {}", e.getMessage());
+                }
+            });
         }
-        logActivity(classId, adminId, userRepository.findById(adminId).get().getEmail(), CoachingGroupActivityAction.UPDATE_CLASS, "Đã cập nhật thông tin lớp");
+
+        // 5. Lưu và ghi Log
+        logActivity(classId, adminId, userRepository.findById(adminId).get().getEmail(), CoachingGroupActivityAction.UPDATE_CLASS, "Đã cập nhật thông tin lớp (Kèm cấu hình Link Meet)");
         classRepository.save(clazz);
         return true;
     }

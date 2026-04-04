@@ -6,8 +6,6 @@ import org.example.goalinproject.class_service_management.dto.request.MeetingInf
 import java.util.List;
 
 public interface GoogleMeetService {
-    String getAuthorizationUrl(String email) throws Exception;
-    void saveTokenFromCode(String code, String email) throws Exception;
     MeetingInfoRequest createMeetingForAdmin(Long adminId, String classTitle) throws Exception;
     void addAttendeeToEvent(Long adminId, String eventId, String attendeeEmail) throws Exception;
     String getRecordingUrlFromEvent(Long adminId, String eventId);

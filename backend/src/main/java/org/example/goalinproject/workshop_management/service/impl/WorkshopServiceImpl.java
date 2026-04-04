@@ -379,17 +379,12 @@ public class WorkshopServiceImpl implements WorkshopService {
         // --- GOOGLE MEET LOGIC (Giữ nguyên của bạn) ---
         if (req.getGoogleEventId() != null) {
             clazz.setGoogleEventId(req.getGoogleEventId());
-
+            schedule.setGoogleEventId(req.getGoogleEventId());
             if (EOperatorStatus.ACCEPTED.equals(clazz.getOperatorStatus()) && clazz.getOperatorId() != null) {
                 userRepo.findById(clazz.getOperatorId()).ifPresent(op -> {
                     try {
-                        User admin = null;
-                        if (clazz.getCreateBy() != null) {
-                            admin = userRepo.findById(clazz.getCreateBy()).orElse(null);
-                        }
-                        Long googleAdminId = (admin != null) ? admin.getId() : getCurrentUser().getId();
-
-                        googleMeetService.addAttendeeToEvent(googleAdminId, req.getGoogleEventId(), op.getEmail());
+                        googleMeetService.addAttendeeToEvent(null, req.getGoogleEventId(), op.getEmail());
+                        log.info("Đã tự động add Trợ giảng {} vào Calendar Workshop!", op.getEmail());
                     } catch (Exception e) {
                         log.error("Lỗi khi add Trợ giảng vào Workshop Calendar: {}", e.getMessage());
                     }
@@ -644,8 +639,8 @@ public class WorkshopServiceImpl implements WorkshopService {
                 User op = userRepo.findById(clazz.getOperatorId()).orElse(null);
                 if (op != null) {
                     try {
-                        Long googleAdminId = admin != null ? admin.getId() : 1L;
-                        googleMeetService.addAttendeeToEvent(googleAdminId, clazz.getGoogleEventId(), op.getEmail());
+                        googleMeetService.addAttendeeToEvent(null, clazz.getGoogleEventId(), op.getEmail());
+                        log.info("Đã add Trợ giảng {} vào Calendar khi họ Accept Workshop", op.getEmail());
                     } catch (Exception e) {
                         log.error("Lỗi khi add Trợ giảng vào Workshop Calendar: {}", e.getMessage());
                     }

@@ -110,4 +110,10 @@ public class ClassSchedule {
     //them
     @Column(name = "title")
     private String title;
+
+    @Column(name = "google_event_id")
+    private String googleEventId;
+
+    @Column(name = "is_cohost_granted")
+    private Boolean isCohostGranted;
 }
