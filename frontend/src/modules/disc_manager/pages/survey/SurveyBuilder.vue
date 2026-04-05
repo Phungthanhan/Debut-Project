@@ -67,6 +67,15 @@ const handleAddQuestion = async () => {
     }
   }
 
+  // --- THÊM CONFIRM Ở ĐÂY ---
+  try {
+    await ElMessageBox.confirm('Bạn có chắc chắn muốn thêm câu hỏi này vào form?', 'Xác nhận thêm', {
+      confirmButtonText: 'Thêm mới', cancelButtonText: 'Hủy', type: 'info'
+    });
+  } catch (cancel) {
+    return; // User bấm hủy thì thoát
+  }
+
   saving.value = true;
   try {
     const payload = {
@@ -171,6 +180,16 @@ const handleUpdateQuestion = async () => {
       return;
     }
   }
+
+  // --- THÊM CONFIRM Ở ĐÂY ---
+  try {
+    await ElMessageBox.confirm('Bạn có chắc chắn muốn lưu lại các thay đổi của câu hỏi này?', 'Xác nhận cập nhật', {
+      confirmButtonText: 'Lưu thay đổi', cancelButtonText: 'Hủy', type: 'info'
+    });
+  } catch (cancel) {
+    return; // User bấm hủy thì thoát
+  }
+  // -------------------------
 
   updating.value = true;
   try {

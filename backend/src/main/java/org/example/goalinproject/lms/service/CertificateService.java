@@ -12,4 +12,5 @@ public interface CertificateService {
     byte[] downloadPdf(String code);
     List<CertificateVerifyResponse> getMyCertificates(Long userId);
     void saveCertificateConfig(Long courseId, MultipartFile file, String configJson);
+    void generateAndSavePdfAsync(Long certId);
 }

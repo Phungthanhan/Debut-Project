@@ -60,11 +60,14 @@
       <div class="flex flex-col gap-2 mt-auto pt-5 border-t border-slate-100">
         
         <div class="flex gap-2 w-full">
-          <el-button class="flex-1 w-1/2 !rounded-xl !h-12 !font-bold" size="large" @click="$emit('manage-lessons', course)">
-            📝 Bài giảng
+          <el-button class="flex-1 !rounded-xl !h-10 !font-bold !px-0" @click="$emit('manage-lessons', course)">
+            📝 Bài
           </el-button>
-          <el-button type="primary" plain class="flex-1 w-1/2 !rounded-xl !h-12 !font-bold" size="large" @click="$emit('manage-quiz', course)">
+          <el-button type="primary" plain class="flex-1 !rounded-xl !h-10 !font-bold !px-0" @click="$emit('manage-quiz', course)">
             🎯 Quiz
+          </el-button>
+          <el-button type="warning" plain class="flex-1 !rounded-xl !h-10 !font-bold !px-0" @click="$emit('manage-certificate', course)">
+            🎓 Bằng
           </el-button>
         </div>
         
@@ -88,5 +91,5 @@
 <script setup lang="ts">
 defineProps<{ course: any }>();
 // 🛠️ ĐÃ THÊM: Sự kiện 'hide'
-defineEmits(['edit', 'manage-lessons', 'manage-quiz', 'publish', 'hide']);
+defineEmits(['edit', 'manage-lessons', 'manage-quiz','manage-certificate', 'publish', 'hide']);
 </script>

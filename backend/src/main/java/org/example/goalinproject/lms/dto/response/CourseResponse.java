@@ -24,4 +24,8 @@ public class CourseResponse {
 
     @JsonProperty("completion_condition")
     private Integer completionCondition;
+
+    // Thêm 2 dòng này vào class CourseResponse
+    private String certificateTemplateUrl;
+    private String certificateConfig;
 }

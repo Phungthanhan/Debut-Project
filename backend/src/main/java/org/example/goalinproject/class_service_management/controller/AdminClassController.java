@@ -13,7 +13,9 @@ import org.example.goalinproject.class_service_management.service.ClassRegistrat
 import org.example.goalinproject.class_service_management.service.ScheduleService;
 import org.example.goalinproject.class_service_management.service.SmartBookingService;
 import org.example.goalinproject.class_service_management.service.impl.ClassLifecycleServiceImpl;
+import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.constant.ClassPermissions;
+import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.entity.*;
@@ -51,6 +53,7 @@ public class AdminClassController {
     private final ClassScheduleRepository classScheduleRepository;
     private final ClassRepository classRepository; // 🔥 Cần thêm cái này để lookup ID
     private final ClassRegistrationService classRegistrationService;
+    private final GoogleMeetService googleMeetService;
 
     // ==========================================
     // 1. QUẢN LÝ LỚP HỌC (CRUD CƠ BẢN)
@@ -568,5 +571,27 @@ public class AdminClassController {
         classService.updateFeedbackForm(classId, request.getFeedbackFormId());
 
         return ResponseEntity.ok("Cập nhật Form Feedback cho lớp thành công!");
+    }
+
+
+    @PostMapping("/generate-meet-link")
+    @PreAuthorize("hasAuthority('" + ClassPermissions.SCHEDULE_CREATE + "')")
+    public ResponseEntity<ApiResponse> generateMeetLink(
+            @RequestBody CreateScheduleRequest payload, // 🔥 Dùng luôn DTO xịn xò của sếp
+            @CurrentUser User currentUser
+    ) throws Exception {
+
+        // 1. Lấy Title từ DTO (Nếu sếp thích, sau này có thể dùng thêm getStartTime(), getEndTime() để set vào mô tả của sự kiện trên Google Calendar)
+        String title = payload.getTitle();
+        // 2. Lấy ID của Admin/Operator đang thao tác
+        Long adminId = currentUser.getId();
+        // 3. Gọi Service tạo Meet
+        MeetingInfoRequest meetInfo = googleMeetService.createMeetingForAdmin(adminId, title);
+
+        // 4. Trả về đúng trường 'link'
+        return ResponseEntity.ok(ApiResponse.builder()
+                .code(1000)
+                .result(meetInfo.getLink())
+                .build());
     }
 }

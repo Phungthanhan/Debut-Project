@@ -59,8 +59,25 @@ onMounted(async () => {
 
 onUnmounted(() => { if (autoSaveInterval) clearInterval(autoSaveInterval); });
 
+// 1. Thêm computed check câu hiện tại đã xong chưa
+const isCurrentQuestionCompleted = computed(() => {
+  const question = currentQuestion.value;
+  if (!question) return false;
+  
+  const ans = store.answers[question.id];
+  // Phải có đủ cả most và least thì mới tính là xong câu này
+  return !!(ans && ans.most_option_id && ans.least_option_id);
+});
+
 // --- NAVIGATION HANDLERS ---
+// 2. Cập nhật lại hàm nextQuestion (Thêm chốt chặn an toàn)
 const nextQuestion = () => {
+    // Chặn ngay nếu chưa làm xong
+    if (!isCurrentQuestionCompleted.value) {
+        ElMessage.warning('Vui lòng chọn đủ 2 loại đáp án (Giống tôi nhất và Khác tôi nhất) trước khi qua câu tiếp theo!');
+        return;
+    }
+    
     if (isLastQuestion.value) return;
     direction.value = 'next';
     currentIndex.value++;
@@ -91,7 +108,7 @@ const handleAutoNext = () => {
 // --- SUBMIT ---
 const handleSubmit = async () => {
   if (store.progress < 100) {
-    ElMessageBox.alert('Bạn vẫn còn câu hỏi chưa hoàn thành.', 'Chưa xong', { type: 'warning' });
+    ElMessage.warning('Bạn vẫn còn câu hỏi chưa hoàn thành.');
     return;
   }
   
@@ -140,7 +157,6 @@ const handleSubmit = async () => {
             type="primary" 
             :icon="Finished" 
             @click="handleSubmit"
-            :disabled="store.progress < 100"
         >
             Nộp
         </el-button>

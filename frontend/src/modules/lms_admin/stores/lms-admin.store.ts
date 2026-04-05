@@ -348,6 +348,24 @@ const hideCourse = async (courseId: number) => {
     }
   };
 
+  // ==========================================
+  // 🎓 QUẢN LÝ CHỨNG CHỈ
+  // ==========================================
+  const saveCertificateConfig = async (courseId: number, file: File | null, configJson: string) => {
+    isSubmitting.value = true;
+    try {
+      await lmsAdminService.saveCertificateConfig(courseId, file, configJson);
+      appStore.notifySuccess('Lưu cấu hình phôi chứng chỉ thành công!');
+      await fetchCourses(); // Tải lại danh sách khóa học
+      return true;
+    } catch (error: any) {
+      appStore.notifyError(error.response?.data?.message || 'Lỗi khi lưu cấu hình chứng chỉ');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+
 
   return {
     courses,
@@ -384,6 +402,7 @@ const hideCourse = async (courseId: number) => {
     assignPathToEmployee,
     bulkAssignPathToEmployees,
     extendDeadline,
-    fetchBankQuestions
+    fetchBankQuestions,
+    saveCertificateConfig,
   };
 });

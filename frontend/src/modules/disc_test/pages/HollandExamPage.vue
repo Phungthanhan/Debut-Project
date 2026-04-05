@@ -112,6 +112,17 @@ const handlePrevPage = () => {
 };
 
 const handleSubmit = async () => {
+  // --- THÊM HỘP THOẠI CONFIRM ---
+  try {
+    await ElMessageBox.confirm('Bạn có chắc chắn muốn nộp bài trắc nghiệm Holland?', 'Xác nhận nộp bài', {
+      confirmButtonText: 'Nộp bài',
+      cancelButtonText: 'Hủy',
+      type: 'info'
+    });
+  } catch (cancel) {
+    return; // Người dùng bấm Hủy thì dừng lại, không làm gì cả
+  }
+  // -----------------------------
   submitting.value = true;
   try {
     const payload = Object.keys(answers.value).map(qId => ({
@@ -256,7 +267,6 @@ const handleSubmit = async () => {
                         type="primary" 
                         size="large" 
                         class="!h-12 !px-8 !rounded-full !text-lg !font-bold shadow-lg shadow-orange-200 !bg-orange-500 !border-orange-500 hover:!bg-orange-600"
-                        :disabled="!isPageCompleted"
                         :loading="submitting"
                         @click="handleNextPage"
                     >

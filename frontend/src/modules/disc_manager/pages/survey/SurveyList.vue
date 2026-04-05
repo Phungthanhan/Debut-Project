@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus, EditPen, Document } from '@element-plus/icons-vue';
 import dayjs from 'dayjs';
 import DiscService from '../../services/disc.service';
@@ -65,6 +65,12 @@ const goToBuilder = (surveyId: number) => {
 };
 const handleToggleStatus = async (row: any) => {
   try {
+    // Thêm hộp thoại xác nhận
+    await ElMessageBox.confirm(
+      `Bạn có chắc chắn muốn ${row.isActive ? 'BẬT' : 'TẮT'} khảo sát "${row.title}" không?`, 
+      'Xác nhận', 
+      { confirmButtonText: 'Đồng ý', cancelButtonText: 'Hủy', type: 'warning' }
+    );
     // Gọi API cập nhật trạng thái
     const res = await DiscService.updateSurveyStatus(row.id, row.isActive);
     if (res.code === 1000) {
@@ -73,9 +79,13 @@ const handleToggleStatus = async (row: any) => {
       throw new Error();
     }
   } catch (e: any) {
-    // Nếu gọi API lỗi, tự động gạt công tắc về lại vị trí cũ
+    // Nếu gọi API lỗi hoặc User bấm Hủy, tự động gạt công tắc về lại vị trí cũ
     row.isActive = !row.isActive; 
-    ElMessage.error(e.response?.data?.message || 'Không thể thay đổi trạng thái');
+    
+    // CHỈ BÁO LỖI KHI ĐÓ LÀ LỖI API (KHÔNG PHẢI DO USER BẤM 'CANCEL')
+    if (e !== 'cancel') {
+      ElMessage.error(e?.response?.data?.message || 'Không thể thay đổi trạng thái');
+    }
   }
 };
 </script>
@@ -114,7 +124,7 @@ const handleToggleStatus = async (row: any) => {
           </template>
         </el-table-column>
 
-        <el-table-column label="Cấu trúc" width="180" align="right">
+        <el-table-column label="Cấu trúc" width="200" align="right">
           <template #default="{ row }">
             <el-button v-permission="'SURVEY_MANAGE'" type="primary" plain :icon="EditPen" @click="goToBuilder(row.id)">
               Biên tập câu hỏi

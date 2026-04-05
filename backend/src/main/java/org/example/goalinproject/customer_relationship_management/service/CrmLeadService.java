@@ -23,4 +23,7 @@ public interface CrmLeadService {
     void markAsLost(Long leadId, LeadLostRequest request);
     void addTag(Long leadId, Long tagId);
     void removeTag(Long leadId, Long tagId);
-    void createLeadFromSystemEvent(Long studentId, String configKey, String utmSource, Map<String, Object> additionalData);}
+    void createLeadFromSystemEvent(Long studentId, String configKey, String utmSource, Map<String, Object> additionalData);
+    Long quickCaptureByInstructor(QuickCaptureRequest request, Long instructorId);
+}
+

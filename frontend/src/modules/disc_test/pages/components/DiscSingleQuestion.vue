@@ -102,11 +102,11 @@ const handleSelect = (type: 'most' | 'least', optId: number) => {
     <div class="mt-6 flex justify-center gap-8 text-sm text-gray-400">
         <div class="flex items-center gap-2">
             <div class="w-4 h-4 rounded-full bg-green-500 flex items-center justify-center text-white text-[10px]"><el-icon><Check /></el-icon></div>
-            <span>Giống nhất</span>
+            <span>Giống tôi nhất</span>
         </div>
         <div class="flex items-center gap-2">
             <div class="w-4 h-4 rounded-full bg-red-500 flex items-center justify-center text-white text-[10px]"><el-icon><Close /></el-icon></div>
-            <span>Khác nhất</span>
+            <span>Khác tôi nhất</span>
         </div>
     </div>
 

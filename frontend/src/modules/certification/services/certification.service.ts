@@ -5,7 +5,8 @@ export const CertificationService = {
   // 1. Lưu cấu hình phôi (Gọi chuẩn vào API mới của CertificateController)
   saveConfig(courseId: number, formData: FormData) {
     return request.post(`/certificates/config/${courseId}`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000
     });
   },
 

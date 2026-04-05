@@ -67,5 +67,18 @@ export const lmsAffiliateService = {
   // 🔥 THÊM MỚI: LẤY DANH SÁCH HUY HIỆU
   getMyBadges() {
     return request.get<any, any>(`${BASE_URL}/gamification/my-badges`);
+  },
+  // ==========================================
+  // 🎓 MODULE CHỨNG CHỈ (CERTIFICATE)
+  // ==========================================
+  
+  // Lấy danh sách chứng chỉ của học viên
+  getMyCertificates(userId: number) {
+    return request.get<any, any>(`/certificates/my-certificates?userId=${userId}`);
+  },
+
+  // Tải file PDF chứng chỉ
+  downloadCertificate(code: string) {
+    return request.get(`/certificates/download/${code}`, { responseType: 'blob' });
   }
 };

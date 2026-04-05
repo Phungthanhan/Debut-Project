@@ -12,6 +12,7 @@ import org.example.goalinproject.entity.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -119,6 +120,16 @@ public class CrmLeadController {
 
         String msg = isSubscribed ? "Đã BẬT lại quyền gửi Email" : "Đã TẮT quyền gửi Email";
         return ApiResponse.success(msg);
+    }
+
+    // --- TẠO LEAD NHANH TỪ LỚP HỌC (Dành cho Giảng viên/Vận hành) ---
+    @PostMapping("/quick-capture")
+    public ApiResponse<Long> quickCaptureLead(
+            @RequestBody QuickCaptureRequest request,
+            @CurrentUser User user) {
+
+        Long newLeadId = leadService.quickCaptureByInstructor(request, user.getId());
+        return ApiResponse.success(newLeadId, "Đã bắn Lead cho đội Sale thành công! 🚀");
     }
 
 }

@@ -24,7 +24,6 @@ export const studentCertificationRoutes: RouteRecordRaw[] = [
     meta: { 
       title: 'Chứng chỉ của tôi',
       requiresAuth: true,
-      roles: ['STUDENT']
     }
   }
 ];

@@ -118,5 +118,19 @@ export const lmsAdminService = {
   // 🔥 THÊM MỚI: Gọi API Gia hạn DL
   extendDeadline(userId: number, payload: { newDeadline: string }) {
     return request.put<any, any>(`/admin/lms/paths/employees/${userId}/extend-deadline`, payload);
+  },
+  // ==========================================
+  // 🎓 API CẤU HÌNH CHỨNG CHỈ (ADMIN)
+  // ==========================================
+  saveCertificateConfig(courseId: number, file: File | null, configJson: string) {
+    const formData = new FormData();
+    if (file) {
+      formData.append('file', file);
+    }
+    formData.append('configJson', configJson);
+    
+    return request.post<any, any>(`/certificates/config/${courseId}`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
   }
 };
