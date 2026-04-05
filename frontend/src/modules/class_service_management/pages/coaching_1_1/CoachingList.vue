@@ -114,24 +114,6 @@ const changeStatus = async (row: any, action: 'confirm' | 'cancel' | 'complete')
   } catch (e) { }
 };
 
-// 🌟 HÀM XỬ LÝ KHI BẤM NÚT GẠT (CO-HOST)
-const handleToggleCohost = async (id: number, status: boolean) => {
-  try {
-    // Cập nhật giao diện mượt mà (Optimistic Update)
-    const session = sessions.value.find(s => s.id === id);
-    if (session) session.isCohostGranted = status;
-
-    // Gọi API
-    await CoachingService.updateCohostStatus(id, status);
-    ElMessage.success(status ? 'Đã đánh dấu cấp quyền Co-host!' : 'Đã hủy cấp quyền Co-host!');
-  } catch (error) {
-    ElMessage.error('Có lỗi xảy ra khi lưu trạng thái.');
-    // Revert lại nếu gọi API thất bại
-    const session = sessions.value.find(s => s.id === id);
-    if (session) session.isCohostGranted = !status;
-  }
-};
-
 // 🌟 TRUYỀN HÀM XỬ LÝ VÀO CẤU HÌNH CỘT
 const columns = computed(() => {
   return useCoachingColumns(
@@ -144,7 +126,6 @@ const columns = computed(() => {
       onSchedule: openSchedule, 
       onChangeStatus: changeStatus, 
       onViewDetail: openDetail,
-      onToggleCohost: handleToggleCohost // 🌟 Truyền hàm này vào config
     },
     isAdmin.value,
     authStore.hasPermission

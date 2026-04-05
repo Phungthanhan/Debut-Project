@@ -104,8 +104,7 @@ interface ColumnActions {
     action: "confirm" | "cancel" | "complete",
   ) => void;
   onViewDetail: (row: CoachingSession) => void;
-  onToggleCohost: (id: number, status: boolean) => void; 
-}
+ }
 
 export const useCoachingColumns = (
   students: UserShortInfo[],
@@ -316,34 +315,7 @@ export const useCoachingColumns = (
     },
     
     // 🌟 3. CỘT CO-HOST MỚI (Nằm ngay trước Thao tác)
-    {
-      key: "isCohostGranted",
-      label: "Quyền Co-Host",
-      align: "center",
-      width: "130px",
-      render: (_: any, row: CoachingSession) => {
-        const isMeetCreated = !!row.meetingLink;
-        
-        return h('div', { class: 'flex justify-center' }, [
-           h(ElTooltip, {
-             content: isMeetCreated 
-                      ? (row.isCohostGranted ? 'Đã cấp trên Calendar' : 'Chưa cấp quyền') 
-                      : 'Phải tạo Link Meet trước!',
-             placement: 'top'
-           }, {
-             default: () => h(ElSwitch, {
-               modelValue: row.isCohostGranted || false,
-               inlinePrompt: true,
-               activeText: 'Đã cấp',
-               inactiveText: 'Chưa',
-               disabled: !isMeetCreated,
-               style: '--el-switch-on-color: #13ce66; --el-switch-off-color: #ff4949',
-              'onUpdate:modelValue': (newVal: any) => actions.onToggleCohost(row.id!, newVal as boolean)
-             })
-           })
-        ]);
-      }
-    },
+    
 
     {
       key: "actions",
