@@ -9,13 +9,13 @@ import org.example.goalinproject.repository.AffiliateCourseRepository;
 import org.example.goalinproject.repository.LmsCertificateRepository;
 import org.example.goalinproject.lms.service.CertificatePdfGenerator;
 import org.example.goalinproject.lms.service.CertificateService;
-import org.example.goalinproject.common.media.service.FileStorageService; // Nhúng Service upload của bạn
+import org.example.goalinproject.common.media.service.FileStorageService;
 
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
@@ -32,7 +32,11 @@ public class CertificateServiceImpl implements CertificateService {
     private final LmsCertificateRepository certificateRepository;
     private final CertificatePdfGenerator pdfGenerator;
     private final AffiliateCourseRepository courseRepository;
-    private final FileStorageService fileStorageService; // Dùng Interface theo chuẩn SOLID
+    private final FileStorageService fileStorageService;
+
+    @org.springframework.context.annotation.Lazy
+    @org.springframework.beans.factory.annotation.Autowired
+    private CertificateService self;
 
     @Override
     public LmsCertificate issueCertificate(Long userId, Long courseId) {
@@ -41,43 +45,98 @@ public class CertificateServiceImpl implements CertificateService {
         }
 
         String uniqueCode = "CERT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-
         LmsCertificate cert = LmsCertificate.builder()
-                .userId(userId)
-                .courseId(courseId)
-                .certificateCode(uniqueCode)
-                .build();
+                .userId(userId).courseId(courseId).certificateCode(uniqueCode).build();
 
-        return certificateRepository.save(cert);
+        cert = certificateRepository.save(cert);
+
+        // Gọi luồng ngầm đi vẽ PDF
+        self.generateAndSavePdfAsync(cert.getId());
+
+        return cert;
     }
 
     @Override
     public CertificateVerifyResponse verify(String code) {
+        log.info("🔍 [DEBUG] Đang kiểm tra chứng chỉ: {}", code);
         Map<String, Object> details = certificateRepository.getCertificateDetailsForVerification(code);
 
         if (details == null || details.isEmpty()) {
             return CertificateVerifyResponse.builder().isValid(false).build();
         }
 
-        // Cách lấy ngày an toàn nhất cho mọi Driver:
-        Object issuedAtObj = details.get("issuedat");
-        LocalDateTime issuedAt = null;
+        // 🔥 TÌM THẲNG ENTITY BẰNG MÃ CODE (Không phụ thuộc vào user_id nữa)
+        String pdfUrl = null;
+        LmsCertificate certEntity = null;
+        try {
+            certEntity = certificateRepository.findByCertificateCode(code);
+            if (certEntity != null) {
+                pdfUrl = certEntity.getPdfUrl();
+            }
+        } catch (Exception e) {
+            log.warn("💥 [DEBUG] Lỗi khi tìm Entity bằng Code: ", e);
+        }
 
+        // 🔥 KÍCH HOẠT AUTO-HEAL: Nếu chưa có PDF thì ép in bù!
+        if ((pdfUrl == null || pdfUrl.isEmpty()) && certEntity != null) {
+            log.warn("⚠️ [DEBUG] PDF rỗng! Đang ép chạy in bù cho ID: {}", certEntity.getId());
+            final Long idToFix = certEntity.getId();
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
+                this.generateAndSavePdfAsync(idToFix);
+            });
+        }
+
+        // Lấy ngày tháng và thông tin phụ an toàn
+        Object issuedAtObj = details.get("issuedat") != null ? details.get("issuedat") : details.get("ISSUEDAT");
+        LocalDateTime issuedAt = LocalDateTime.now();
         if (issuedAtObj instanceof java.sql.Timestamp) {
             issuedAt = ((java.sql.Timestamp) issuedAtObj).toLocalDateTime();
         } else if (issuedAtObj instanceof LocalDateTime) {
             issuedAt = (LocalDateTime) issuedAtObj;
-        } else if (issuedAtObj instanceof java.time.OffsetDateTime) {
-            issuedAt = ((java.time.OffsetDateTime) issuedAtObj).toLocalDateTime();
         }
+
+        Long courseId = details.get("course_id") != null ? Long.valueOf(details.get("course_id").toString()) :
+                (details.get("courseid") != null ? Long.valueOf(details.get("courseid").toString()) : null);
+
+        String sEmail = details.get("studentemail") != null ? details.get("studentemail").toString() : "";
+        String cName = details.get("coursename") != null ? details.get("coursename").toString() : "";
 
         return CertificateVerifyResponse.builder()
                 .isValid(true)
                 .certificateCode(code)
-                .studentEmail((String) details.get("studentemail"))
-                .courseName((String) details.get("coursename"))
-                .issuedAt(issuedAt) // Trả về LocalDateTime
+                .studentEmail(sEmail)
+                .courseName(cName)
+                .courseId(courseId)
+                .issuedAt(issuedAt)
+                .pdfUrl(pdfUrl) // 🔥 Trả link về cho Frontend
                 .build();
+    }
+
+    @Override
+    public void generateAndSavePdfAsync(Long certId) {
+        log.info("⚙️ [ASYNC] Bắt đầu luồng in PDF cho Cert ID: {}", certId);
+        try {
+            Thread.sleep(2000); // Đợi DB commit
+            LmsCertificate cert = certificateRepository.findById(certId).orElse(null);
+
+            if (cert == null) {
+                log.error("❌ [ASYNC] Không tìm thấy Cert ID {} trong luồng ngầm!", certId);
+                return;
+            }
+
+            log.info("🎨 [ASYNC] Đang vẽ PDF cho mã: {}", cert.getCertificateCode());
+            byte[] pdfBytes = this.downloadPdf(cert.getCertificateCode());
+
+            log.info("☁️ [ASYNC] Đang upload lên Cloudinary (Dung lượng: {} bytes)...", pdfBytes.length);
+            String cloudinaryUrl = fileStorageService.uploadFile(pdfBytes, "certificates", "CERT_" + cert.getCertificateCode());
+
+            cert.setPdfUrl(cloudinaryUrl);
+            certificateRepository.save(cert);
+            log.info("✅ [ASYNC] HOÀN TẤT! Link: {}", cloudinaryUrl);
+
+        } catch (Exception e) {
+            log.error("💀 [ASYNC] THẤT BẠI CHÍ MẠNG: ", e);
+        }
     }
 
     @Override
@@ -90,7 +149,7 @@ public class CertificateServiceImpl implements CertificateService {
         String studentEmail = (String) details.get("studentemail");
         String courseName = (String) details.get("coursename");
 
-        // --- XỬ LÝ NGÀY THÁNG AN TOÀN ---
+        // XỬ LÝ NGÀY THÁNG AN TOÀN
         Object issuedAtObj = details.get("issuedat");
         LocalDateTime issuedAt;
 
@@ -101,27 +160,29 @@ public class CertificateServiceImpl implements CertificateService {
         } else if (issuedAtObj instanceof java.time.LocalDateTime) {
             issuedAt = (java.time.LocalDateTime) issuedAtObj;
         } else {
-            issuedAt = LocalDateTime.now(); // Fallback
+            issuedAt = LocalDateTime.now();
         }
-        // -------------------------------
 
-        // Lấy courseId an toàn từ Map
-        Long courseId = Long.valueOf(details.get("course_id").toString());
+        // 🔥 FIX BỆNH 2: Quét an toàn
+        Long courseId = null;
+        if (details.get("course_id") != null) courseId = Long.valueOf(details.get("course_id").toString());
+        else if (details.get("courseid") != null) courseId = Long.valueOf(details.get("courseid").toString());
 
         Map<String, String> dataMap = new HashMap<>();
         dataMap.put("STUDENT_NAME", studentEmail);
         dataMap.put("COURSE_NAME", courseName);
-        dataMap.put("CERT_CODE",code);
-        dataMap.put("ISSUED_AT",issuedAt.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        dataMap.put("CERT_CODE", code);
+        dataMap.put("ISSUED_AT", issuedAt.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
 
-        // Lấy cấu hình thực tế từ DB
         String templateUrl = null;
         String configJson = null;
 
-        AffiliateCourse course = courseRepository.findById(courseId).orElse(null);
-        if (course != null) {
-            templateUrl = course.getCertificateTemplateUrl();
-            configJson = course.getCertificateConfig();
+        if (courseId != null) {
+            AffiliateCourse course = courseRepository.findById(courseId).orElse(null);
+            if (course != null) {
+                templateUrl = course.getCertificateTemplateUrl();
+                configJson = course.getCertificateConfig();
+            }
         }
 
         return pdfGenerator.generateDynamicPdf(templateUrl, configJson, dataMap);
@@ -130,25 +191,19 @@ public class CertificateServiceImpl implements CertificateService {
     @Override
     public List<CertificateVerifyResponse> getMyCertificates(Long userId) {
         List<LmsCertificate> certs = certificateRepository.findByUserIdOrderByIssuedAtDesc(userId);
-
         return certs.stream().map(cert -> {
             return this.verify(cert.getCertificateCode());
         }).collect(Collectors.toList());
     }
 
-    // ==========================================
-    // LƯU CẤU HÌNH & UPLOAD CLOUDINARY
-    // ==========================================
     @Override
     @Transactional
     public void saveCertificateConfig(Long courseId, MultipartFile file, String configJson) {
         AffiliateCourse course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy khóa học"));
 
-        // Nếu Admin có upload phôi mới thì up lên Cloudinary
         if (file != null && !file.isEmpty()) {
             try {
-                // Sử dụng hàm uploadFile của bạn, truyền folderName là "certificates"
                 String cloudinaryUrl = fileStorageService.uploadFile(file, "certificates");
                 course.setCertificateTemplateUrl(cloudinaryUrl);
                 log.info("Đã upload phôi PDF lên Cloudinary: {}", cloudinaryUrl);
@@ -158,10 +213,8 @@ public class CertificateServiceImpl implements CertificateService {
             }
         }
 
-        // Lưu JSON config tọa độ
         course.setCertificateConfig(configJson);
         courseRepository.save(course);
-
         log.info("Đã lưu cấu hình chứng chỉ cho khóa học {}", courseId);
     }
 }

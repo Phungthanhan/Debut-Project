@@ -6,6 +6,7 @@ import org.example.goalinproject.lms.dto.request.*;
 import org.example.goalinproject.lms.dto.response.*;
 import org.example.goalinproject.lms.service.AffiliateGamificationService;
 import org.example.goalinproject.lms.service.AffiliateLmsService;
+import org.example.goalinproject.lms.service.CertificateService;
 import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +38,9 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     private final UserRepository userRepository;
     private final AffiliateGamificationService gamificationService;
 
+    // 🔥 THÊM DÒNG NÀY ĐỂ GỌI API CHỨNG CHỈ
+    private final CertificateService certificateService;
+
     @Override
     public List<CourseResponse> getAllCourses() {
         return courseRepository.findAll().stream()
@@ -49,6 +53,8 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                         .status(course.getStatus())
                         .categoryId(course.getCategoryId())
                         .completionCondition(course.getCompletionCondition()) // 🔥 Logic của đồng đội
+                        .certificateConfig(course.getCertificateConfig())
+                        .certificateTemplateUrl(course.getCertificateTemplateUrl())
                         .build())
                 .toList();
     }
@@ -338,6 +344,16 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         // 🔥 Logic của đồng đội
         evaluatePathCompletion(userId);
         gamificationService.addExp(userId, 10, "Hoàn thành bài giảng");
+        // 🔥 THÊM MỚI: TỰ ĐỘNG CẤP CHỨNG CHỈ (Cho khóa học không có Quiz)
+        AffiliateLesson lesson = lessonRepository.findById(lessonId).orElse(null);
+        if (lesson != null && isCourseFullyCompleted(lesson.getCourseId(), userId)) {
+            try {
+                certificateService.issueCertificate(userId, lesson.getCourseId());
+                System.out.println("🎓 CẤP CHỨNG CHỈ THÀNH CÔNG (Click Done): User ID " + userId + " - Khóa " + lesson.getCourseId());
+            } catch (Exception e) {
+                // Đã cấp rồi thì bỏ qua
+            }
+        }
     }
 
     // =========================================================
@@ -573,6 +589,19 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                     gamificationService.awardBadge(userId, 2);
                 }
             }
+            // =========================================================
+            // 🔥 THÊM MỚI: TỰ ĐỘNG CẤP CHỨNG CHỈ KHI PASS KHÓA HỌC
+            // =========================================================
+            // Kiểm tra chắc chắn học viên đã xem hết 100% video và Pass bài test
+            if (isCourseFullyCompleted(quiz.getCourseId(), userId)) {
+                try {
+                    certificateService.issueCertificate(userId, quiz.getCourseId());
+                    System.out.println("🎓 CẤP CHỨNG CHỈ THÀNH CÔNG: User ID " + userId + " - Khóa " + quiz.getCourseId());
+                } catch (Exception e) {
+                    // Bắt lỗi âm thầm (VD: User đã nhận chứng chỉ rồi) để không làm sập luồng nộp bài
+                    System.out.println("⚠️ Bỏ qua cấp chứng chỉ: " + e.getMessage());
+                }
+            }
         }
 
         return SubmitQuizResponse.builder()
@@ -693,6 +722,16 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         if (justCompleted) {
             evaluatePathCompletion(userId);
             gamificationService.addExp(userId, 10, "Hoàn thành bài giảng (Video)");
+            // 🔥 THÊM MỚI: TỰ ĐỘNG CẤP CHỨNG CHỈ (Cho khóa học không có Quiz)
+            AffiliateLesson completedLesson = lessonRepository.findById(lessonId).orElse(null);
+            if (completedLesson != null && isCourseFullyCompleted(completedLesson.getCourseId(), userId)) {
+                try {
+                    certificateService.issueCertificate(userId, completedLesson.getCourseId());
+                    System.out.println("🎓 CẤP CHỨNG CHỈ THÀNH CÔNG (Xem hết Video): User ID " + userId + " - Khóa " + completedLesson.getCourseId());
+                } catch (Exception e) {
+                    // Đã cấp rồi thì bỏ qua
+                }
+            }
         }
     }
 

@@ -30,19 +30,6 @@ const pickerMaxDate = ref<CalendarDate | undefined>();
 const pickerInitialDate = ref<string>("");
 const isGeneratingMeet = ref(false);
 
-// --- API KẾT NỐI GOOGLE (Đã khôi phục) ---
-const handleConnectGoogle = async () => {
-    try {
-        const res = await request.get<any, any>('/google/connect');
-        if (res.result) {
-            const width = 550, height = 600, left = (window.screen.width / 2) - (width / 2), top = (window.screen.height / 2) - (height / 2);
-            window.open(res.result, 'GoogleLogin', `width=${width},height=${height},top=${top},left=${left},scrollbars=yes`);
-            ElMessage.info("Đã mở cửa sổ kết nối Google, vui lòng cấp quyền.");
-        }
-    } catch (e: any) {
-        ElMessage.error("Lỗi lấy link kết nối");
-    }
-};
 
 // --- API TẠO LỊCH & MEET ---
 const generateSlotMeetLink = async (index: number) => {
@@ -177,6 +164,11 @@ const validateSlotConstraints = (courseStart: Date, courseEnd: Date) => {
 };
 
 const handleScheduleSubmit = async () => {
+    // 🔥 BỔ SUNG VALIDATE: Bắt buộc phải có ít nhất 1 buổi học
+    if (scheduleForm.slots.length === 0) {
+        return ElMessage.error("Vui lòng thêm ít nhất 1 buổi học trước khi lưu!");
+    }
+
     if (!scheduleForm.courseStartDate || !scheduleForm.courseEndDate) return ElMessage.error("Thiếu thời gian toàn khóa");
     const fullStartTimeStr = `${scheduleForm.courseStartDate}T${scheduleForm.courseStartHour}:00`;
     const fullEndTimeStr = `${scheduleForm.courseEndDate}T${scheduleForm.courseEndHour}:00`;
@@ -195,6 +187,11 @@ const handleScheduleSubmit = async () => {
         if (!slot.date || !slot.startHour || !slot.endHour) return null;
         return { startTime: `${slot.date}T${slot.startHour}:00`, endTime: `${slot.date}T${slot.endHour}:00`, topic: slot.topic, meetingLink: slot.meetingLink };
     }).filter(Boolean);
+
+    // 🔥 BẢO VỆ LỚP 2: Đề phòng các slot trống bị filter(Boolean) lọc mất sạch
+    if (payloadSlots.length === 0) {
+        return ElMessage.error("Vui lòng nhập đầy đủ ngày và giờ cho buổi học!");
+    }
 
     const success = await store.saveSchedule(scheduleForm.id, {
         startTime: fullStartTimeStr,
@@ -293,11 +290,6 @@ const handleScheduleSubmit = async () => {
                             </div>
 
                             <div class="flex gap-2 flex-wrap mt-3">
-                                <BaseButton size="sm" variant="outline" @click="handleConnectGoogle"
-                                    class="!border-blue-200 !text-blue-600 hover:!bg-blue-50">
-                                    <LinkIcon class="w-3.5 h-3.5 mr-1.5" /> Kết nối Google
-                                </BaseButton>
-
                                 <BaseButton size="sm" variant="default" @click="generateRealMeetLink"
                                     :loading="isGeneratingMeet" :disabled="isGeneratingMeet"
                                     title="Tạo Lịch trên Calendar & Mời Trợ giảng"

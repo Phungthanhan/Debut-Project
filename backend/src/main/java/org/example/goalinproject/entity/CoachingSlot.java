@@ -86,4 +86,7 @@ public class CoachingSlot {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(name = "google_event_id")
+    private String googleEventId;
 }

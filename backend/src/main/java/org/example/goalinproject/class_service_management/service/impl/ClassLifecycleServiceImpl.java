@@ -7,6 +7,7 @@ import org.example.goalinproject.class_service_management.dto.request.HandlePend
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.class_service_management.service.ClassLifecycleService;
 import org.example.goalinproject.class_service_management.service.NotificationService;
+import org.example.goalinproject.coaching_group.service.WalletService;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.*;
@@ -36,7 +37,8 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     private final ClassChangeLogRepository logRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
-
+    private final WalletService walletService;
+    private final StudentProfileRepository studentProfileRepository;
     private static final Logger logger = LoggerFactory.getLogger(ClassLifecycleServiceImpl.class);
     private final FeedbackFormRepository feedbackFormRepository;
 
@@ -79,7 +81,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     @Override
     @Transactional
     public ClassEntity createDraftClass(CreateClassRequest request) {
-        // Validate Giảng viên (Chỉ check tồn tại, không get Object để set)
+        // Validate Giảng viên
         if (request.getInstructorId() != null) {
             if (!instructorProfileRepository.existsById(request.getInstructorId())) {
                 throw new RuntimeException("Giảng viên không tồn tại ID: " + request.getInstructorId());
@@ -97,19 +99,23 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
             if (!userRepository.existsById(request.getOperatorId())) {
                 throw new RuntimeException("Operator không tồn tại ID: " + request.getOperatorId());
             }
-            operatorStatus = EOperatorStatus.PENDING;
+            // 🔥 NẾU TỪ FRONTEND TRUYỀN LÊN LÀ ACCEPTED THÌ LẤY LUÔN, NGƯỢC LẠI THÌ PENDING
+            if (request.getOperatorStatus() != null && request.getOperatorStatus().equals(EOperatorStatus.ACCEPTED.name())) {
+                operatorStatus = EOperatorStatus.ACCEPTED;
+            } else {
+                operatorStatus = EOperatorStatus.PENDING;
+            }
         }
 
-        // 🔥 THAY ĐỔI: Set ID trực tiếp
         ClassEntity newClass = ClassEntity.builder()
                 .title(request.getTitle())
-                .ownerId(currentUser.getId())          // ✅ Set ID
-                .operatorId(request.getOperatorId())   // ✅ Set ID
+                .ownerId(currentUser.getId())
+                .operatorId(request.getOperatorId())
                 .operatorStatus(operatorStatus)
                 .serviceId(request.getServiceId())
                 .price(request.getPrice())
                 .targetStudentCount(request.getTargetStudentCount())
-                .instructorId(request.getInstructorId()) // ✅ Set ID
+                .instructorId(request.getInstructorId())
                 .description(request.getDescription())
                 .registrationDeadline(request.getRegistrationDeadline())
                 .requiresPaymentBeforeConfirm(request.getRequiresPaymentBeforeConfirm())
@@ -123,9 +129,23 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         logChange(savedClass.getId(), currentUser.getId(), currentUser.getEmail(), "Trạng thái", "NULL", "DRAFT (Tạo mới)");
 
         if (request.getOperatorId() != null) {
-            // Muốn log tên Operator thì phải query thêm 1 cái (chấp nhận tốn 1 query để log đẹp)
             String opEmail = userRepository.findById(request.getOperatorId()).map(User::getEmail).orElse("Unknown");
-            logChange(savedClass.getId(), currentUser.getId(), currentUser.getEmail(), "Người phụ trách", "Chưa có", opEmail + " (PENDING)");
+            logChange(savedClass.getId(), currentUser.getId(), currentUser.getEmail(), "Người phụ trách", "Chưa có", opEmail + " (" + operatorStatus.name() + ")");
+
+            // 🔥 BỔ SUNG GỬI EMAIL: Gửi cho Trợ giảng khi tạo mới
+            userRepository.findById(request.getOperatorId()).ifPresent(operator -> {
+                notificationService.notifyOperatorAssigned(operator, savedClass);
+            });
+        }
+
+        // 🔥 BỔ SUNG GỬI EMAIL: Gửi cho Giảng viên khi tạo mới
+        if (request.getInstructorId() != null) {
+            instructorProfileRepository.findById(request.getInstructorId()).ifPresent(instructorProfile -> {
+                User instructorUser = instructorProfile.getUser();
+                if (instructorUser != null) {
+                    notificationService.notifyInstructorAssigned(instructorUser, savedClass);
+                }
+            });
         }
 
         return savedClass;
@@ -161,7 +181,6 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
             throw new RuntimeException("Chỉ có thể chỉnh sửa khi lớp ở trạng thái NHÁP (DRAFT).");
         }
 
-        // Lấy thông tin người sửa
         String currentEmail = SecurityUtils.getCurrentUserEmail();
         User currentUser = null;
         if (currentEmail != null) {
@@ -179,13 +198,11 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         logChange(id, editorId, editorName, "Mô tả", clazz.getDescription(), request.getDescription());
         logChange(id, editorId, editorName, "Ảnh", clazz.getThumbnail(), request.getThumbnail());
 
-
-        // --- 🔥 LOGIC UPDATE GIẢNG VIÊN (DÙNG ID) ---
+        // --- 🔥 LOGIC UPDATE GIẢNG VIÊN ---
         Long oldInstId = clazz.getInstructorId();
         Long newInstId = request.getInstructorId();
 
         if (!Objects.equals(oldInstId, newInstId)) {
-            // Query lấy tên để log cho đẹp
             String oldName = "Chưa có";
             if (oldInstId != null) {
                 oldName = instructorProfileRepository.findById(oldInstId)
@@ -195,15 +212,22 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
             String newName = "Đã gỡ GV";
             if (newInstId != null) {
                 if (!instructorProfileRepository.existsById(newInstId)) throw new RuntimeException("GV mới không tồn tại");
-                newName = instructorProfileRepository.findById(newInstId)
-                        .map(InstructorProfile::getFullName).orElse("ID: " + newInstId);
+                InstructorProfile newInstProfile = instructorProfileRepository.findById(newInstId)
+                        .orElseThrow(() -> new RuntimeException("GV mới không tồn tại"));
+                newName = newInstProfile.getFullName();
+
+                // 🔥 BỔ SUNG GỬI EMAIL: Gửi cho Giảng viên MỚI
+                User instructorUser = newInstProfile.getUser();
+                if (instructorUser != null) {
+                    notificationService.notifyInstructorAssigned(instructorUser, clazz);
+                }
             }
 
             logChange(id, editorId, editorName, "Giảng viên", oldName, newName);
-            clazz.setInstructorId(newInstId); // ✅ Update ID
+            clazz.setInstructorId(newInstId);
         }
 
-        // --- 🔥 LOGIC UPDATE OPERATOR (DÙNG ID) ---
+        // --- 🔥 LOGIC UPDATE OPERATOR ---
         Long oldOpId = clazz.getOperatorId();
         Long newOpId = request.getOperatorId();
 
@@ -217,9 +241,12 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
             if (newOpId != null) {
                 User newOp = userRepository.findById(newOpId)
                         .orElseThrow(() -> new RuntimeException("Operator không tồn tại"));
-                clazz.setOperatorId(newOpId);      // ✅ Update ID
+                clazz.setOperatorId(newOpId);
                 clazz.setOperatorStatus(EOperatorStatus.PENDING);
                 newName = newOp.getEmail() + " (PENDING)";
+
+                // 🔥 BỔ SUNG GỬI EMAIL: Gửi cho Trợ giảng MỚI
+                notificationService.notifyOperatorAssigned(newOp, clazz);
             } else {
                 clazz.setOperatorId(null);
                 clazz.setOperatorStatus(null);
@@ -356,9 +383,6 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     @Transactional
     public ClassEntity handlePendingDecision(Long classId, HandlePendingClassRequest request) {
         logger.info("--- DEBUG HANDLE PENDING DECISION ---");
-        logger.info("Class ID: {}", classId);
-        logger.info("Action Request: {}", request.getAction());
-        logger.info("New Deadline Request: {}", request.getNewDeadline());
 
         ClassEntity clazz = getClassDetail(classId);
         if (clazz.getStatus() != ClassStatus.PENDING_DECISION)
@@ -367,22 +391,47 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         switch (request.getAction().toUpperCase()) {
             case "FORCE_OPEN" -> clazz.setStatus(ClassStatus.CONFIRMED);
             case "EXTEND" -> {
-                logger.info("Logic EXTEND: Setting deadline from {} to {}",
-                        clazz.getRegistrationDeadline(), request.getNewDeadline());
                 clazz.setRegistrationDeadline(request.getNewDeadline());
                 clazz.setStatus(ClassStatus.OPEN);
             }
-            case "CANCEL" -> clazz.setStatus(ClassStatus.CANCELLED);
+            case "CANCEL" -> {
+                // 1. Đổi trạng thái lớp
+                clazz.setStatus(ClassStatus.CANCELLED);
+
+                // 🔥 2. LOGIC HOÀN TIỀN TỰ ĐỘNG
+                // Lấy danh sách học viên trong lớp
+                List<ClassParticipation> participations = participationRepository.findByClassEntityId(classId);
+
+                BigDecimal refundAmount = clazz.getPrice(); // Hoàn 100% học phí
+                String refundNote = "Hoàn tiền học phí do hủy lớp: " + clazz.getTitle() + ". Lý do: " + request.getCancelReason();
+
+                if (refundAmount != null && refundAmount.compareTo(BigDecimal.ZERO) > 0) {
+                    for (ClassParticipation p : participations) {
+                        Long studentProfileId = p.getStudentId();
+                        if (studentProfileId == null) continue;
+
+                        // Từ Profile ID -> Tìm ra User ID để cộng tiền vào Ví
+                        studentProfileRepository.findById(studentProfileId).ifPresent(sp -> {
+                            User studentUser = sp.getUser();
+                            if (studentUser != null) {
+                                // Gọi hàm cộng tiền ở Bước 1
+                                walletService.refundToWallet(studentUser.getId(), refundAmount, refundNote, classId);
+                            }
+                        });
+
+                        // Đổi trạng thái tham gia của học viên thành CANCELLED
+                        p.setStatus(ParticipationStatus.CANCELLED);
+                    }
+                    // Lưu lại toàn bộ trạng thái Participation mới
+                    participationRepository.saveAll(participations);
+                }
+            }
         }
 
-        // 🔥 Ép lưu xuống DB ngay lập tức
+        // Lưu lớp học
         ClassEntity savedClass = classRepository.saveAndFlush(clazz);
 
-        logger.info("Saved Class Info - ID: {}, Status: {}, Deadline: {}",
-                savedClass.getId(), savedClass.getStatus(), savedClass.getRegistrationDeadline());
-
-        // Gọi thông báo
-        logger.info("Calling notificationService.notifyStudentsClassDecision...");
+        // Gọi hàm gửi email thông báo (Hàm này bạn đã có sẵn)
         notificationService.notifyStudentsClassDecision(savedClass, request.getAction(), request.getCancelReason());
 
         return savedClass;

@@ -186,4 +186,31 @@ public class WalletServiceImpl implements WalletService {
         emailService.sendEmail(user.getEmail(), subject, content);
         // LƯU Ý: Chỗ này bác gọi cái hàm send mail có sẵn trong dự án của nhóm bác nhé!
     }
+    // ==========================================
+    // THÊM MỚI: HÀM HOÀN TIỀN VÀO VÍ (REFUND)
+    // ==========================================
+    @Override
+    @Transactional
+    public void refundToWallet(Long userId, BigDecimal amount, String note, Long referenceId) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) return;
+
+        // 1. Lấy ví của user (Dùng hàm có sẵn, nếu chưa có tự tạo)
+        UserWallet wallet = getOrCreateWallet(userId);
+
+        // 2. Cộng tiền vào số dư khả dụng
+        wallet.setAvailableCredit(wallet.getAvailableCredit().add(amount));
+        userWalletRepository.save(wallet);
+
+        // 3. Ghi log lịch sử biến động (Số DƯƠNG)
+        WalletTransaction tx = new WalletTransaction();
+        tx.setWalletId(wallet.getId());
+        tx.setAmount(amount); // Số tiền dương (+)
+        tx.setTransactionType(WalletTransactionType.REFUND); // Khớp với Frontend của bạn
+        tx.setReferenceId(referenceId); // Lưu ID của Lớp học để sau này dễ đối soát
+        tx.setNote(note);
+
+        walletTransactionRepository.save(tx);
+
+        log.info("Đã hoàn {} VNĐ vào ví của User ID {} (Reference ID: {})", amount, userId, referenceId);
+    }
 }

@@ -136,9 +136,8 @@ const props = defineProps({
   classId: { type: [Number, String], default: null },
   isReadOnly: { type: Boolean, default: false },
 });
-const emit = defineEmits(["update:operatorId", "refresh"]);
+const emit = defineEmits(["update:operatorId", "update:operatorStatus", "refresh"]); 
 const classStore = useClassStore();
-
 const currentUserId = computed(() => classStore.currentUserId);
 const apiError = ref("");
 const operatorOptions = ref<any[]>([]);
@@ -197,7 +196,17 @@ const loadInitialOperator = async () => {
 };
 
 const handleRespond = async (status: string) => {
-  if (!props.classId) return;
+  if (!props.classId) {
+    emit("update:operatorStatus", status); // Báo ra ngoài là trạng thái đã đổi
+    if (status === 'ACCEPTED') {
+      ElMessage.success("Đã ghi nhận Chấp nhận (Hãy bấm Lưu Tất Cả để hoàn tất)");
+    } else {
+      ElMessage.warning("Đã ghi nhận Từ chối (Hãy bấm Lưu Tất Cả để hoàn tất)");
+    }
+    return;
+  }
+
+  // 🔥 TRƯỜNG HỢP 2: Đang ở màn Cập Nhật (Đã có classId) -> Gọi API như cũ
   loadingAction.value = true;
   try {
     await request.post(

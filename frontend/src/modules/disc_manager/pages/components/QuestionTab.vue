@@ -207,7 +207,7 @@ const downloadTemplate = () => {
          />
 
          <el-button 
-            v-permission="'DISC_QUESTION_CREATE'"
+            v-permission="'DISC_QUESTION_MANAGE'"
             type="info" 
             plain 
             :icon="Download" 
@@ -217,7 +217,7 @@ const downloadTemplate = () => {
         </el-button>
          
          <el-button 
-            v-permission="'DISC_QUESTION_CREATE'"
+            v-permission="'DISC_QUESTION_IMPORT'"
             type="success" 
             plain 
             :icon="Upload" 
@@ -227,7 +227,7 @@ const downloadTemplate = () => {
             Import Excel
          </el-button>
          
-         <el-button v-permission="'DISC_QUESTION_CREATE'" type="primary" :icon="DocumentAdd" @click="addNewQuestion">
+         <el-button v-permission="'DISC_QUESTION_MANAGE'" type="primary" :icon="DocumentAdd" @click="addNewQuestion">
             Thêm câu hỏi mới
          </el-button>
        </div>
@@ -245,7 +245,7 @@ const downloadTemplate = () => {
         
         <div class="flex gap-2">
            <el-button 
-             v-if="(q.id && authStore.hasPermission('DISC_QUESTION_UPDATE')) || (!q.id && authStore.hasPermission('DISC_QUESTION_CREATE'))"
+             v-if="(q.id && authStore.hasPermission('DISC_QUESTION_MANAGE')) || (!q.id && authStore.hasPermission('DISC_QUESTION_MANAGE'))"
              type="primary" 
              size="small" 
              :icon="Check" 
@@ -255,7 +255,7 @@ const downloadTemplate = () => {
            </el-button>
 
            <el-button 
-             v-if="authStore.hasPermission('DISC_QUESTION_DELETE')"
+             v-if="authStore.hasPermission('DISC_QUESTION_MANAGE')"
              type="danger" 
              plain 
              size="small" 
@@ -302,7 +302,7 @@ const downloadTemplate = () => {
            />
 
            <el-button 
-              v-if="authStore.hasPermission('DISC_QUESTION_UPDATE')"
+              v-if="authStore.hasPermission('DISC_QUESTION_MANAGE')"
               type="danger" 
               link 
               :icon="Delete" 
@@ -311,7 +311,7 @@ const downloadTemplate = () => {
         </div>
         
         <el-button 
-            v-if="authStore.hasPermission('DISC_QUESTION_UPDATE')"
+            v-if="authStore.hasPermission('DISC_QUESTION_MANAGE')"
             link 
             type="primary" 
             size="small" 
@@ -325,7 +325,7 @@ const downloadTemplate = () => {
     </div>
     
     <div v-if="questions.length > 0" class="flex justify-center mt-4 pb-8">
-      <el-button v-permission="'DISC_QUESTION_CREATE'" round size="large" @click="addNewQuestion">
+      <el-button v-permission="'DISC_QUESTION_MANAGE'" round size="large" @click="addNewQuestion">
           <el-icon class="mr-1"><Plus /></el-icon> Thêm câu hỏi tiếp theo
       </el-button>
     </div>

@@ -203,7 +203,7 @@ const routes: RouteRecordRaw[] = [
       ...internalReferralRoutes,
       ...crmPortalRoutes,
       ...affiliateRoutes,
-      ...lmsAffiliateRoutes, // 🌟 VÀ THÊM DÒNG NÀY ĐỂ KÍCH HOẠT
+      ...lmsAffiliateRoutes, 
       ...mktAffiliateRoutes,
     ],
   },

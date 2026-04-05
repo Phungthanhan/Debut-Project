@@ -118,20 +118,17 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <el-form-item
-          label="Link Online (Zoom/Meet)"
-          class="font-bold text-slate-700"
-        >
-          <el-input
-            v-model="tempSchedule.meetingUrl"
-            class="premium-input"
-            size="large"
-            placeholder="https://..."
-          >
-            <template #prefix
-              ><el-icon class="text-indigo-400"><Link /></el-icon
-            ></template>
-          </el-input>
+        <el-form-item label="Link Online (Zoom/Meet/Tự động)" class="font-bold text-slate-700 mb-1">
+          <div class="flex flex-col gap-2 w-full">
+            <div class="flex gap-2 w-full">
+              <el-input v-model="tempSchedule.meetingUrl" class="premium-input flex-1" size="large" placeholder="Nhập link hoặc bấm tạo tự động...">
+                <template #prefix><el-icon class="text-indigo-400"><Link /></el-icon></template>
+              </el-input>
+              <el-button type="success" size="large" class="!rounded-xl !font-bold" :loading="isGeneratingMeet" @click="handleGenerateMeet">
+                Tạo Link Meet
+              </el-button>
+            </div>
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -401,6 +398,7 @@ import {
 } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import SubstituteRequestModal from "@/modules/class_service_management/pages/SubstituteRequestModal.vue";
+import { ClassService } from "@/modules/class_service_management/services/class.service"; // Hoặc đường dẫn tương ứng trong project của sếp
 
 const props = defineProps<{
   instructorId: number | null;
@@ -805,6 +803,61 @@ const calendarOptions = reactive({
     meridiem: "short",
   },
 });
+
+
+// Biến loading cho nút tạo Meet
+const isGeneratingMeet = ref(false);
+
+
+// 🔥 TẠO LINK GOOGLE MEET
+const handleGenerateMeet = async () => {
+  if (!tempSchedule.title) {
+    return ElMessage.warning("Vui lòng nhập tiêu đề buổi học trước khi tạo Link!");
+  }
+  isGeneratingMeet.value = true;
+  try {
+    const payload = {
+      title: tempSchedule.title,
+      startTime: moment(tempSchedule.startTime).format("YYYY-MM-DDTHH:mm:ss"),
+      endTime: moment(tempSchedule.endTime).format("YYYY-MM-DDTHH:mm:ss")
+    };
+    const res: any = await ClassService.generateMeetLink(payload);
+    if (res.code === 1000) {
+      tempSchedule.meetingUrl = res.result; 
+      ElMessage.success("Đã tạo link Google Meet thành công!");
+    }
+  } catch (e: any) {
+    // 👇 Đã đổi câu thông báo lỗi
+    ElMessage.error(e.response?.data?.message || "Lỗi tạo link Meet. Vui lòng thử lại sau!"); 
+  } finally {
+    isGeneratingMeet.value = false;
+  }
+};
+
+// 🔥 KẾT NỐI GOOGLE CALENDAR
+const handleConnectGoogle = async () => {
+  try {
+    const res: any = await request.get('/google/connect');
+    if (res.result) {
+      const width = 500;
+      const height = 600;
+      const left = (window.screen.width / 2) - (width / 2);
+      const top = (window.screen.height / 2) - (height / 2);
+      
+      window.open(res.result, 'GoogleAuth', `width=${width},height=${height},top=${top},left=${left}`);
+
+      const messageListener = (event: MessageEvent) => {
+        if (event.data === 'GOOGLE_CONNECT_SUCCESS') {
+          ElMessage.success("🎉 Kết nối Google Calendar thành công! Giờ sếp có thể tạo Link Meet thoải mái.");
+          window.removeEventListener('message', messageListener);
+        }
+      };
+      window.addEventListener('message', messageListener);
+    }
+  } catch (error) {
+    ElMessage.error("Lỗi khi mở liên kết Google. Vui lòng thử lại!");
+  }
+};
 </script>
 
 <style scoped>

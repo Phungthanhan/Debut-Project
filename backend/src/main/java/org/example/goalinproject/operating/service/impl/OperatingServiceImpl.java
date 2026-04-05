@@ -3,8 +3,10 @@ package org.example.goalinproject.operating.service.impl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
+import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.enrollment.enums.CheckInMethod;
+import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.operating.dto.ConflictWarning;
@@ -50,6 +52,7 @@ public class OperatingServiceImpl implements OperatingService {
     private final ClassScheduleIncidentRepository classScheduleIncidentRepository;
     private final EmailService emailService;
     private final CoachingScheduleIncidentRepository coachingIncidentRepository;
+    private final GoogleMeetService googleMeetService;
 
     // --- HELPER: CHỐT CHẶN BẢO MẬT (PERMISSION CHECK) ---
     private void checkPermission(Long assignedOperatorId, Long currentUserId, String actionName) {
@@ -307,22 +310,46 @@ public class OperatingServiceImpl implements OperatingService {
             ClassSchedule schedule = classScheduleRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy lịch học với ID: " + id));
 
-            // CHỐT CHẶN: Chỉ người được assign mới được Accept/Reject
+            ClassEntity classEntity = classRepository.findById(schedule.getClassId()).get();
             checkPermission(schedule.getOperatorId(), currentUserId, "HANDSHAKE_CLASS");
 
             schedule.setOperatorStatus(normalizedStatus);
+            EOperatorStatus operatorStatus = EOperatorStatus.valueOf(normalizedStatus);
+            classEntity.setOperatorStatus(operatorStatus);
+
+            classRepository.save(classEntity);
             classScheduleRepository.save(schedule);
+
+            // 🔥 LOGIC MỚI: ADD TRỢ GIẢNG VÀO CALENDAR ĐỂ VÀO THẲNG PHÒNG
+            if (normalizedStatus.equals("ACCEPTED") && schedule.getGoogleEventId() != null) {
+                try {
+                    String operatorEmail = userService.findById(currentUserId).getEmail();
+                    googleMeetService.addAttendeeToEvent(null, schedule.getGoogleEventId(), operatorEmail);
+                    log.info("Đã add Trợ giảng {} vào Calendar của ClassSchedule ID {}", operatorEmail, id);
+                } catch (Exception e) {
+                    log.error("Lỗi khi add Trợ giảng vào Calendar (Class): {}", e.getMessage());
+                }
+            }
 
         } else if ("COACHING".equalsIgnoreCase(type)) {
             CoachingSlot slot = coachingSlotRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy slot coaching với ID: " + id));
 
-            // CHỐT CHẶN
             checkPermission(slot.getOperatorId(), currentUserId, "HANDSHAKE_COACHING");
 
             slot.setOperatorStatus(normalizedStatus);
             coachingSlotRepository.save(slot);
 
+            // 🔥 LOGIC MỚI: ADD TRỢ GIẢNG VÀO CALENDAR
+            if (normalizedStatus.equals("ACCEPTED") && slot.getGoogleEventId() != null) {
+                try {
+                    String operatorEmail = userService.findById(currentUserId).getEmail();
+                    googleMeetService.addAttendeeToEvent(null, slot.getGoogleEventId(), operatorEmail);
+                    log.info("Đã add Trợ giảng {} vào Calendar của CoachingSlot ID {}", operatorEmail, id);
+                } catch (Exception e) {
+                    log.error("Lỗi khi add Trợ giảng vào Calendar (Coaching): {}", e.getMessage());
+                }
+            }
         } else {
             throw new IllegalArgumentException("Type phải là CLASS hoặc COACHING");
         }
@@ -1087,10 +1114,22 @@ public class OperatingServiceImpl implements OperatingService {
         session.setOperatorStatus(EOperatorStatus.ACCEPTED);
         coachingSessionRepository.save(session);
 
-        // B. Cập nhật đồng loạt các Slot con
+        // B. Cập nhật đồng loạt các Slot con VÀ Add vào Calendar
+        String operatorEmail = userService.findById(operatorId).getEmail(); // Lấy email Trợ giảng
+
         for (CoachingSlot slot : newSlots) {
             slot.setOperatorStatus("ACCEPTED");
-            slot.setOperatorId(operatorId); // Đã gán từ lúc tạo session rồi, nhưng gán lại cho chắc cũng được
+            slot.setOperatorId(operatorId);
+
+            // 🔥 LOGIC MỚI: ADD VÀO TỪNG LỊCH CALENDAR
+            if (slot.getGoogleEventId() != null) {
+                try {
+                    // Dùng null cho adminId vì Bot của chúng ta tự động hết rồi
+                    googleMeetService.addAttendeeToEvent(null, slot.getGoogleEventId(), operatorEmail);
+                } catch (Exception e) {
+                    log.error("Lỗi add Trợ giảng vào Slot ID {}: {}", slot.getId(), e.getMessage());
+                }
+            }
         }
         coachingSlotRepository.saveAll(newSlots);
 

@@ -26,6 +26,7 @@ export interface CoachingSession {
   isPaid?: boolean;
   operatorId?: number; 
   operatorStatus?: String;
+  isCohostGranted?: boolean;
 }
 
 export const CoachingService = {
@@ -74,6 +75,11 @@ export const CoachingService = {
   complete(id: number) {
     return request.post(`/admin/coaching-sessions/${id}/complete`);
   },
+  updateCohostStatus(id: number, status: boolean) {
+    return request.patch(`/admin/coaching-sessions/${id}/cohost-status`, null, { 
+      params: { status } 
+    });
+  }
 };
 
 export const CoachingOperatorService = {

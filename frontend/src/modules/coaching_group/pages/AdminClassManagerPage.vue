@@ -122,7 +122,13 @@
           <template #default="{ row }">
             <div class="flex justify-end gap-1.5">
               <el-tooltip content="Vào phòng học (Dự giờ)" placement="top">
-                <el-button type="success" plain circle size="small" :disabled="!row.startDate">
+                <el-button 
+                  type="success" 
+                  plain circle 
+                  size="small" 
+                  :disabled="!row.meetingUrl" 
+                  @click="handleJoinMeet(row.meetingUrl)"
+                >
                   <el-icon><VideoCamera /></el-icon>
                 </el-button>
               </el-tooltip>
@@ -275,12 +281,34 @@
             </el-form-item>
           </div>
 
+<div class="grid grid-cols-2 gap-4">
+            <el-form-item label="Link Google Meet">
+              <div class="flex flex-col w-full gap-1">
+                 <div class="flex justify-end">
+                    <button @click.prevent="generateRealMeetLink" :disabled="isGeneratingMeet"
+                            class="text-xs text-emerald-600 hover:text-emerald-800 flex items-center gap-1 font-medium transition disabled:opacity-50">
+                        <el-icon><MagicStick /></el-icon> {{ isGeneratingMeet ? 'Đang tạo...' : 'Tạo tự động' }}
+                    </button>
+                 </div>
+                 <el-input v-model="formData.meetingUrl" placeholder="Nhập thủ công hoặc tạo tự động..." size="large">
+                    <template #prefix><el-icon><VideoCamera /></el-icon></template>
+                 </el-input>
+              </div>
+            </el-form-item>
+          </div>
+
           <div class="grid grid-cols-2 gap-4">
             <el-form-item label="Sĩ số tối đa" required>
               <el-input-number v-model="formData.capacity" :min="1" :max="100" class="w-full" controls-position="right" size="large" />
             </el-form-item>
             <el-form-item label="Lịch khai giảng" required>
-              <el-input v-model="formData.timeSlot" type="datetime-local" class="w-full" size="large" />
+              <el-input 
+                v-model="formData.timeSlot" 
+                type="datetime-local" 
+                class="w-full" 
+                size="large" 
+                :min="currentDateTime" 
+              />
             </el-form-item>
           </div>
 
@@ -443,7 +471,9 @@ import { storeToRefs } from 'pinia';
 import { useAdminStore } from '../stores/admin.store';
 import { Plus, Edit, Delete, Calendar, Setting, VideoCamera, DataLine, Warning, UserFilled, Check, User, WarningFilled, Document, Promotion, RefreshLeft, Search } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
+import axios from 'axios';
 
+const isGeneratingMeet = ref(false);
 const adminStore = useAdminStore();
 const { 
   coachingClasses, loadingClasses, availableCoaches, draftStudents, 
@@ -459,6 +489,41 @@ const pageSize = ref(10);
 
 const isAddStudentModalVisible = ref(false);
 
+// Tính toán thời gian hiện tại để làm mốc chặn (Block ngày trong quá khứ)
+const currentDateTime = computed(() => {
+  const now = new Date();
+  const tzOffset = now.getTimezoneOffset() * 60000;
+  return new Date(now.getTime() - tzOffset).toISOString().slice(0, 16);
+});
+
+const generateRealMeetLink = async () => {
+    isGeneratingMeet.value = true;
+    try {
+        const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+        const BACKEND_URL = "http://localhost:8080/api/v1";
+
+        const payload = { title: formData.value.title || 'Coaching Group Goalin' };
+
+        const res = await axios.post(`${BACKEND_URL}/integrations/generate-meet`, payload, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+
+        if (res.data.code === 1000 && res.data.result) {
+            // Lưu link vào ô text để người dùng thấy
+            formData.value.meetingUrl = res.data.result.link; 
+            // LƯU Ý QUAN TRỌNG: Lưu ID sự kiện ngầm bên dưới
+            formData.value.googleEventId = res.data.result.googleEventId; 
+            ElMessage.success("Đã tạo phòng Google Meet thành công!");
+        } else {
+            ElMessage.error(res.data?.message || "Không lấy được link.");
+        }
+    } catch (e: any) {
+        ElMessage.error("Lỗi tạo Meet: " + (e.response?.data?.message || e.message));
+    } finally {
+        isGeneratingMeet.value = false;
+    }
+};
+
 // Drawer Form State
 const isDrawerVisible = ref(false);
 const formMode = ref<'CREATE' | 'EDIT'>('CREATE');
@@ -473,7 +538,9 @@ const formData = ref({
   operatorStatus: '',
   capacity: 10,
   timeSlot: '',
-  status: 'DRAFT'
+  status: 'DRAFT',
+  meetingUrl: '',
+  googleEventId: ''
 });
 
 // 🔥 COMPUTED CHO TÌM KIẾM (Client-side) 🔥
@@ -575,7 +642,8 @@ const formatStatus = (s: string) => ({ DRAFT: 'NHÁP (CẦN DUYỆT)', OPEN: 'M�
 // Actions
 const openCreateDrawer = () => {
   formMode.value = 'CREATE';
-  formData.value = { id: null, title: '', blueprintId: null, coachId: null, operatorId: null, operatorStatus: '', capacity: 10, timeSlot: '', status: 'DRAFT' };
+  formData.value = { id: null, title: '', blueprintId: null, coachId: null, operatorId: null, operatorStatus: '', capacity: 10, timeSlot: '', status: 'DRAFT',meetingUrl: '',
+  googleEventId: '' };
   isDrawerVisible.value = true;
 };
 
@@ -593,7 +661,9 @@ const openEditDrawer = async (row: any) => {
     operatorId: row.operatorId,
     operatorStatus: row.operatorStatus, 
     capacity: row.capacity || 10,
-    timeSlot: formattedTimeSlot, status: row.status
+    timeSlot: formattedTimeSlot, status: row.status,
+    meetingUrl: row.meetingUrl || '', 
+    googleEventId: row.googleEventId || ''
   };
   
   isDrawerVisible.value = true;
@@ -652,6 +722,16 @@ const submitForm = async (actionType: 'CREATE' | 'SAVE' | 'PUBLISH') => {
   } finally {
     isSubmitting.value = false;
   }
+};
+
+const handleJoinMeet = (url: string) => {
+  if (!url) {
+    ElMessage.warning('Lớp học này chưa có link Meet!');
+    return;
+  }
+  // Đảm bảo link luôn có http/https để trình duyệt mở đúng tab
+  const finalUrl = url.startsWith('http') ? url : `https://${url}`;
+  window.open(finalUrl, '_blank');
 };
 
 const handleCancelClass = async (id: number) => {

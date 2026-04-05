@@ -90,4 +90,8 @@ public class CoachingSession {
     // Thêm trường này vào file Entity CoachingSession.java
     @Column(name = "google_event_id")
     private String googleEventId;
+
+    //them
+    @Column(name = "is_cohost_granted")
+    private Boolean isCohostGranted;
 }

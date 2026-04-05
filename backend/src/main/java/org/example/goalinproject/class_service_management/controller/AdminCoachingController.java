@@ -9,6 +9,8 @@ import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
 import org.example.goalinproject.class_service_management.service.CoachingService;
 import org.example.goalinproject.common.constant.CoachingPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
+import org.example.goalinproject.entity.CoachingSession;
+import org.example.goalinproject.repository.CoachingRepository;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,6 +22,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AdminCoachingController {
     private final CoachingService coachingService;
+    private final CoachingRepository coachingRepo;
 
     @GetMapping
     @PreAuthorize("hasAuthority('" + CoachingPermissions.COACHING_VIEW + "')")
@@ -130,5 +133,16 @@ public class AdminCoachingController {
     public ApiResponse<Void> declineOperatorRole(@PathVariable Long id) {
         coachingService.handleOperatorDecision(id, false);
         return ApiResponse.<Void>builder().message("Bạn đã TỪ CHỐI phân công Trợ giảng.").build();
+    }
+
+    @PatchMapping("/{id}/cohost-status")
+    public ApiResponse<Void> updateCohostStatus(@PathVariable Long id, @RequestParam Boolean status) {
+        CoachingSession session = coachingRepo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy session"));
+
+        session.setIsCohostGranted(status);
+        coachingRepo.save(session);
+
+        return ApiResponse.<Void>builder().message("Cập nhật trạng thái thành công").build();
     }
 }
