@@ -13,8 +13,11 @@ import java.util.List;
 public interface FeedbackAnswerRepository extends JpaRepository<FeedbackAnswer, Long> {
     List<FeedbackAnswer> findByFeedbackResponseId(Long feedbackResponseId);
 
-    // Xóa tất cả câu trả lời (dùng khi cập nhật hoặc xóa feedback)
-    @Modifying
-    @Query("DELETE FROM FeedbackAnswer a WHERE a.feedbackResponseId = :responseId")
-    void deleteByResponseId(@Param("responseId") Long responseId);
+    // Tính điểm trung bình của toàn bộ Lớp học (targetId is null)
+    @Query("SELECT COALESCE(AVG(a.rating), 0.0) FROM FeedbackAnswer a WHERE a.rating > 0 AND a.targetId IS NULL")
+    Double getAverageClassRating();
+
+    // Tính điểm trung bình của toàn bộ Mentor (targetId is not null)
+    @Query("SELECT COALESCE(AVG(a.rating), 0.0) FROM FeedbackAnswer a WHERE a.rating > 0 AND a.targetId IS NOT NULL")
+    Double getAverageMentorRating();
 }

@@ -3,6 +3,7 @@ package org.example.goalinproject.class_service_management.service;
 import org.example.goalinproject.class_service_management.dto.request.FeedbackFormRequest;
 import org.example.goalinproject.class_service_management.dto.request.FeedbackQuestionRequest;
 import org.example.goalinproject.class_service_management.dto.request.SurveySubmitRequest;
+import org.example.goalinproject.class_service_management.dto.response.FeedbackDashboardResponse;
 import org.example.goalinproject.class_service_management.dto.response.PageResponse;
 import org.example.goalinproject.entity.FeedbackForm;
 import org.example.goalinproject.entity.FeedbackFormQuestion;
@@ -18,6 +19,8 @@ public interface FeedbackService {
     FeedbackForm updateForm(Long id, FeedbackFormRequest request);
     void publishForm(Long id);
     void archiveForm(Long id);
+    FeedbackForm cloneForm(Long formId);
+    FeedbackDashboardResponse getDashboardStats();
 
     // Question
     List<FeedbackFormQuestion> getQuestionsByForm(Long formId, Integer version);

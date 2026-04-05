@@ -44,6 +44,7 @@ export interface WorkshopClass {
   operatorId?: number;
   operatorStatus?: string;
   googleEventId?: string;
+  feedbackFormId?: number;
 }
 
 // 3. Rules (Quy tắc vận hành)

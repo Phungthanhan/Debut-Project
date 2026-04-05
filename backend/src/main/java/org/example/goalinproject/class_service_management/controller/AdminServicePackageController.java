@@ -9,7 +9,6 @@ import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.ClassType;
 import org.example.goalinproject.entity.ServiceEntity;
 import org.example.goalinproject.repository.ClassTypeRepository;
-import org.example.goalinproject.repository.ServiceEntityRepository;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
@@ -19,6 +18,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AdminServicePackageController {
     private final ServicePackageService servicePackageService;
+    private final ClassTypeRepository classTypeRepository;
 
     @GetMapping
     @PreAuthorize("hasAuthority('" + ServicePermissions.SERVICE_PACKAGE_VIEW + "')")

@@ -21,6 +21,9 @@ public class ServiceEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "feedback_form_id")
+    private Long feedbackFormId;
+
     @Column(unique = true)
     private String code;
 

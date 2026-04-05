@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, reactive, watch, onMounted, computed } from 'vue';
 import { ElDialog, ElMessage, ElSelect, ElOption } from 'element-plus';
-import { Edit, Plus, User, GraduationCap, FileText, AlignLeft, Headset } from "lucide-vue-next";
+import { Edit, Plus, User, GraduationCap, FileText, AlignLeft, Headset, ClipboardList } from "lucide-vue-next";
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 import BaseInput from "@/shared/components/base/BaseInput.vue";
 import BaseTextarea from "@/shared/components/base/BaseTextarea.vue";
 import { UserService, type UserShortInfo } from "@/modules/user/services/user.service";
 import { useCoachingStore, type CoachingSession, CoachingStatus } from "@/modules/class_service_management/stores/coaching.store";
+import axios from 'axios';
 
 const store = useCoachingStore();
 const props = defineProps<{ modelValue: boolean; sessionData?: CoachingSession; }>();
@@ -14,17 +15,24 @@ const emit = defineEmits<{ (e: 'update:modelValue', val: boolean): void; (e: 'su
 
 const students = ref<UserShortInfo[]>([]);
 const instructors = ref<UserShortInfo[]>([]);
-const operators = ref<UserShortInfo[]>([]); 
+const operators = ref<UserShortInfo[]>([]);
+const feedbackForms = ref<any[]>([]); 
 const isEdit = ref(false);
 const loading = ref(false);
 
-const form = reactive<CoachingSession & { operatorId?: number }>({
-  id: undefined, title: "", description: "", studentId: undefined as any, instructorId: undefined as any, operatorId: undefined, status: CoachingStatus.DRAFT
+const form = reactive<CoachingSession & { operatorId?: number, feedbackFormId?: number | null }>({
+  id: undefined, 
+  title: "", 
+  description: "", 
+  studentId: undefined as any, 
+  instructorId: undefined as any, 
+  operatorId: undefined, 
+  feedbackFormId: null, 
+  status: CoachingStatus.DRAFT
 });
 
 onMounted(async () => {
   try {
-    // 🛠️ SỬA: Tách riêng từng cục try/catch để đảm bảo không thằng nào cản đường thằng nào
     try {
       const resS: any = await UserService.getByRole('STUDENT');
       students.value = (resS.data && resS.data.result && resS.data.result.content) 
@@ -40,14 +48,33 @@ onMounted(async () => {
     } catch (e) { console.error("Lỗi lấy Instructor:", e); }
 
     try {
-      // 🛠️ ĐÂY LÀ PHẦN LẤY TRỢ GIẢNG
       const resO: any = await UserService.getAvailableOperators();
-      
-      // Axios luôn bọc response trong .data, nên phải ưu tiên lấy res.data.result
       operators.value = (resO.data && resO.data.result) ? resO.data.result : (resO.result || []);
       
       console.log("Danh sách Trợ giảng ở List:", operators.value); // Để kiểm tra Console
     } catch (e) { console.error("Lỗi lấy Operators:", e); }
+
+    // 🔥 THÊM: Gọi API lấy danh sách Feedback Forms (Đã lọc cho Coaching)
+    try {
+      const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+      
+      const resF = await axios.get('http://localhost:8080/api/v1/admin/feedback-forms', {
+        headers: { Authorization: `Bearer ${token}` },
+        params: { 
+            size: 100,
+            appliesTo: 'COACHING_1_1' // 🔥 THÊM DÒNG NÀY ĐỂ LỌC RIÊNG FORM COACHING
+        } 
+      });
+      
+      if (resF.data && resF.data.result && resF.data.result.content) {
+          feedbackForms.value = resF.data.result.content;
+      } else {
+          feedbackForms.value = [];
+      }
+      
+    } catch (e) {
+      console.error("Lỗi lấy danh sách Form đánh giá:", e);
+    }
 
   } catch (error) {
     console.error("Lỗi chung khi load users:", error);
@@ -64,12 +91,10 @@ watch(() => props.modelValue, (val) => {
 const handleClose = () => { if (!loading.value) emit('update:modelValue', false); };
 
 const handleSubmit = async () => {
-  // 🛠️ THÊM DÒNG NÀY ĐỂ CHECK TIÊU ĐỀ
   if (!form.title || form.title.trim() === "") {
     return ElMessage.warning("Vui lòng nhập tiêu đề coaching");
   }
 
-  // Check Học viên và Giảng viên (như cũ)
   if (!form.studentId || !form.instructorId) {
     return ElMessage.warning("Vui lòng chọn Học viên và Giảng viên");
   }
@@ -151,6 +176,31 @@ const dialogTitle = computed(() => isEdit.value ? 'Cập nhật thông tin' : 'T
           </ElSelect>
         </div>
       </div>
+      </div>
+
+      <div class="p-4 bg-teal-50/50 rounded-xl border border-teal-100">
+        <label class="text-sm font-semibold text-gray-700 flex items-center gap-1.5 mb-2">
+          <ClipboardList class="w-4 h-4 text-teal-600" /> Form đánh giá (Feedback)
+        </label>
+        <ElSelect 
+          v-model="form.feedbackFormId" 
+          placeholder="Chọn form đánh giá cho phiên Coaching này..." 
+          filterable 
+          clearable 
+          class="w-full" 
+          size="large"
+        >
+          <ElOption 
+            v-for="item in feedbackForms" 
+            :key="item.id" 
+            :label="item.name || item.title" 
+            :value="item.id" 
+          />
+        </ElSelect>
+        <p class="text-xs text-gray-500 mt-1.5">Học viên sẽ làm form này sau khi phiên Coaching chuyển sang trạng thái Hoàn thành.</p>
+      </div>
+
+      <div class="space-y-1.5">
 
       <div class="space-y-1.5">
         <label class="text-sm font-semibold text-gray-700 flex items-center gap-1.5">

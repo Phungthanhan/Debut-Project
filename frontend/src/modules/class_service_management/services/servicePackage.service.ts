@@ -12,6 +12,7 @@ export interface ServicePackage {
   isPublic: boolean;
   isActive?: boolean;
   classType?: any;
+  feedbackFormId?: number | null; 
 }
 
 export const ServicePackageService = {

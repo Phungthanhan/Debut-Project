@@ -7,11 +7,18 @@ import {
   Clock, User, PlayCircle, BookOpen, AlertCircle, Loader2, 
   CalendarDays, Video, MoreVertical, GraduationCap, Ticket,
   Mic, X, PlayCircle as PlayCircleIcon, CheckCircle2,
-  Users, ClipboardList, Search, CreditCard, Sparkles
+  Users, ClipboardList, Search, CreditCard, Sparkles,MessageSquare,Star
 } from 'lucide-vue-next';
 import PaymentForCoaching11 from '../components/PaymentForCoaching1-1.vue';
 import type { CoachingSession } from '../models'; 
+import { ElMessage } from 'element-plus';
 
+// --- LOGIC FEEDBACK LỚP HỌC ---
+const showFeedbackModal = ref(false);
+const feedbackClassId = ref<number | null>(null);
+const feedbackClassName = ref('');
+const isAlreadySubmitted = ref(false);
+const answerForm = ref<Record<string, any>>({});
 const store = useEnrollmentStore();
 const coachingStore = useCoachingGroupStore();
 const router = useRouter(); 
@@ -106,25 +113,261 @@ const handleJoinMeet = (link: string) => {
 const handleOpenPayment = (session: any) => {
   router.push({ name: 'PendingOrders' });
 };
-// 🔥 BỘ LỌC MỚI: Gộp cả lớp đã chốt và lớp đang chờ thanh toán
+// 🔥 BỘ LỌC MỚI: Hiển thị tất cả lịch Coaching (trừ lớp đã Hủy)
 const visibleCoachingSessions = computed(() => {
-  const allowedStatuses = ['SCHEDULED', 'CONFIRMED', 'ACTIVE', 'IN_PROGRESS', 'COMPLETED'];
-  
   // 1. Gộp 2 mảng dữ liệu lại với nhau
   const allCoaching = [
     ...store.myCoachingSessions, 
     ...store.pendingCoachingOrders
   ];
 
-  // 2. Lọc bỏ các phần tử trùng lặp (đề phòng Backend trả về trùng 1 lớp ở cả 2 API)
+  // 2. Lọc bỏ các phần tử trùng lặp theo ID
   const uniqueSessions = Array.from(new Map(allCoaching.map(item => [item.id, item])).values());
 
-  // 3. Lọc theo trạng thái cho phép hiển thị
+  // 3. Ẩn lớp đã Hủy, các trạng thái khác (DRAFT, PENDING, SCHEDULED...) đều cho hiển thị!
   return uniqueSessions.filter((session: any) => {
     if (!session.status) return true; 
-    return allowedStatuses.includes(session.status);
+    return !['CANCELED', 'CANCELLED'].includes(session.status.toUpperCase());
   });
 });
+const openFeedbackModal = async (classId: number, title: string, type: string = 'CLASS') => {
+  feedbackClassId.value = classId;
+  feedbackClassName.value = title;
+  isAlreadySubmitted.value = false;
+  answerForm.value = {};
+  showFeedbackModal.value = true;
+  
+  try {
+    // 1. Luôn tải danh sách câu hỏi về trước để lấy khung Form
+    await store.fetchFeedbackQuestions(classId, type);
+    
+    // 2. Tải bài làm cũ (nếu có)
+    const existing = await store.fetchMyFeedbackResponse(classId, type);
+    
+    if (existing && existing.answers && existing.answers.length > 0) {
+      isAlreadySubmitted.value = true;
+      
+     // 3. ĐỔ DỮ LIỆU CŨ VÀO FORM ĐỂ XEM LẠI
+      existing.answers.forEach((ans: any) => {
+        const targetSuffix = ans.targetId ? ans.targetId : 'null';
+        const key = `${ans.questionId}_${targetSuffix}`;
+        const q = store.feedbackQuestions.find((q:any) => q.id === ans.questionId);
+        
+        if (!q) return; // Bỏ qua nếu không tìm thấy câu hỏi
+
+        const qType = (q.questionType || '').toLowerCase();
+        const optionsArr = parseOptions(q.options);
+
+        if (qType === 'rating') {
+           answerForm.value[key] = ans.answerRating || 0;
+           // Đổ lại lý do (nếu có) cho đánh giá < 4 sao
+           if (ans.answerValue) {
+               answerForm.value[`reason_${key}`] = ans.answerValue;
+           }
+        } 
+        else if (qType === 'multiple_choice') {
+           if (ans.answerValue) {
+             // 1. Dò tìm vị trí chữ (dùng .trim() để cắt khoảng trắng dư thừa cho an toàn)
+             let foundIndex = optionsArr.findIndex((opt: string) => opt.trim() === ans.answerValue.trim());
+             
+             // 2. 🔥 LƯỚI AN TOÀN CHO DỮ LIỆU CŨ: Nếu DB đang lưu thẳng số 0, 1, 2 thay vì chữ
+             if (foundIndex === -1 && !isNaN(Number(ans.answerValue))) {
+                 foundIndex = Number(ans.answerValue);
+             }
+             
+             answerForm.value[key] = foundIndex !== -1 ? foundIndex : null;
+           }
+        }
+        else if (qType === 'checkbox') {
+           if (ans.answerValue) {
+             const textAnswers = ans.answerValue.split(',').map((s: string) => s.trim());
+             const indexAnswers = textAnswers
+                .map((text: string) => {
+                    let idx = optionsArr.findIndex((opt: string) => opt.trim() === text);
+                    // 🔥 Lưới an toàn cho dữ liệu cũ của Checkbox
+                    if (idx === -1 && !isNaN(Number(text))) idx = Number(text);
+                    return idx;
+                })
+                .filter((i: number) => i !== -1 && i < optionsArr.length); // Lọc bỏ index lỗi
+             answerForm.value[key] = indexAnswers;
+           } else {
+             answerForm.value[key] = [];
+           }
+        } 
+        else {
+           // Text thường thì giữ nguyên
+           answerForm.value[key] = ans.answerValue;
+        }
+      });
+    } else {
+      // 4. KHỞI TẠO FORM RỖNG (Nếu chưa làm bài)
+      if (store.feedbackQuestions) {
+        store.feedbackQuestions.forEach((q: any) => {
+            const qType = (q.questionType || '').toLowerCase();
+            if (qType === 'checkbox') answerForm.value[`${q.id}_null`] = [];
+            if (store.feedbackMentors && isMentorQuestion(q.content)) {
+                 store.feedbackMentors.forEach((m: any) => {
+                      if (qType === 'checkbox') answerForm.value[`${q.id}_${m.id}`] = [];
+                 });
+            }
+        });
+      }
+    }
+  } catch (error: any) {
+    ElMessage.error('Có lỗi xảy ra khi tải Form đánh giá');
+    showFeedbackModal.value = false;
+  }
+};
+
+const submitFeedbackForm = async () => {
+  if (!feedbackClassId.value) return;
+
+  // ==========================================
+  // 1. KIỂM TRA RÀNG BUỘC (Bắt buộc & Lý do dưới 4 sao)
+  // ==========================================
+  for (const q of store.feedbackQuestions) {
+    const qType = (q.questionType || '').toLowerCase();
+
+    const hasValue = (val: any) => {
+      if (qType === 'checkbox') return Array.isArray(val) && val.length > 0;
+      if (qType === 'rating') return typeof val === 'number' && val > 0;
+      return val !== null && val !== undefined && String(val).trim() !== '';
+    };
+
+    if (!isMentorQuestion(q.content)) {
+      // --- KIỂM TRA PHẦN 1 (CHUNG) ---
+      const val = answerForm.value[`${q.id}_null`];
+      
+      // Check câu hỏi bắt buộc
+      if (q.isRequired && !hasValue(val)) {
+        ElMessage.warning(`Vui lòng trả lời câu hỏi bắt buộc: "${q.content}"`);
+        return;
+      }
+      
+      // 🔥 Check bắt buộc nhập lý do nếu sao < 4
+      if (qType === 'rating' && val > 0 && val < 4) {
+        const reason = answerForm.value[`reason_${q.id}_null`];
+        if (!reason || String(reason).trim() === '') {
+          ElMessage.warning(`Vui lòng nhập lý do cho đánh giá dưới 4 sao ở câu: "${q.content}"`);
+          return;
+        }
+      }
+
+    } else {
+      // --- KIỂM TRA PHẦN 2 (MENTOR) ---
+      if (store.feedbackMentors && store.feedbackMentors.length > 0) {
+        for (const mentor of store.feedbackMentors) {
+          const val = answerForm.value[`${q.id}_${mentor.id}`];
+          
+          // Check câu hỏi bắt buộc
+          if (q.isRequired && !hasValue(val)) {
+            ElMessage.warning(`Vui lòng đánh giá Mentor ${mentor.fullName} ở câu: "${q.content}"`);
+            return;
+          }
+
+          // 🔥 Check bắt buộc nhập lý do nếu sao < 4
+          if (qType === 'rating' && val > 0 && val < 4) {
+            const reason = answerForm.value[`reason_${q.id}_${mentor.id}`];
+            if (!reason || String(reason).trim() === '') {
+              ElMessage.warning(`Vui lòng nhập lý do đánh giá dưới 4 sao cho Mentor ${mentor.fullName}`);
+              return;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // ==========================================
+  // 2. FORMAT DATA GỬI XUỐNG BACKEND
+  // ==========================================
+  const targetType = activeTab.value === 'coaching' ? 'COACHING' : 'CLASS';
+  
+  // Lọc bỏ các key bắt đầu bằng 'reason_' vì ta sẽ tự bốc nó ra khi map câu hỏi rating
+  const formattedAnswers = Object.keys(answerForm.value)
+    .filter(key => !key.startsWith('reason_')) 
+    .map(key => {
+      const [qIdStr, tIdStr] = key.split('_');
+      const questionId = Number(qIdStr);
+      const targetId = tIdStr === 'null' ? null : Number(tIdStr);
+      const value = answerForm.value[key];
+
+      const question = store.feedbackQuestions.find((q: any) => q.id === questionId);
+      if (!question) return null;
+
+      const qType = (question.questionType || '').toLowerCase();
+      const isRating = qType === 'rating';
+
+      let finalAnswerText = !isRating ? (value || '') : null;
+
+      if (isRating) {
+        // 🔥 Nếu là Rating, bốc thêm lý do (nếu có) nhét vào answerText
+        const reasonVal = answerForm.value[`reason_${qIdStr}_${tIdStr}`];
+        if (reasonVal) finalAnswerText = String(reasonVal).trim();
+      } 
+      else if (qType === 'checkbox' || qType === 'multiple_choice') {
+        const optionsArr = parseOptions(question.options);
+        if (Array.isArray(value)) {
+          finalAnswerText = value.map((i: number) => optionsArr[i]).join(', ');
+        } else if (value !== null && value !== undefined && value !== '') {
+          finalAnswerText = optionsArr[Number(value)];
+        } else {
+          finalAnswerText = '';
+        }
+      }
+
+      const hasAnyAnswer = (isRating && value > 0) || (!isRating && finalAnswerText !== '');
+      if (!hasAnyAnswer) return null;
+
+      return {
+        questionId: questionId,
+        targetId: targetId,
+        answerRating: isRating ? (value || 0) : null,
+        answerText: finalAnswerText // Chứa "Lý do" hoặc "Nội dung câu trả lời"
+      };
+    }).filter(item => item !== null);
+
+  if (formattedAnswers.length === 0) {
+    ElMessage.warning("Vui lòng trả lời ít nhất 1 câu hỏi!");
+    return;
+  }
+
+  // ==========================================
+  // 3. GỌI API NỘP BÀI
+  // ==========================================
+  try {
+    await store.submitClassFeedback({
+      classId: feedbackClassId.value,
+      targetType: targetType,
+      answers: formattedAnswers
+    });
+    ElMessage.success('Cảm ơn bạn đã gửi đánh giá!');
+    showFeedbackModal.value = false;
+    store.fetchMyClasses();
+  } catch (error: any) {
+    ElMessage.error(error.response?.data?.message || 'Không thể gửi đánh giá lúc này.');
+  }
+};
+// Hàm kiểm tra xem câu hỏi có phải dành cho Mentor không
+const isMentorQuestion = (content: string) => {
+  if (!content) return false;
+  const lower = content.toLowerCase();
+  return lower.includes('giảng viên') || lower.includes('mentor');
+};
+// Hàm thông minh để tự động chuyển đổi options từ Backend thành Mảng (Array) chuẩn
+const parseOptions = (options: any): string[] => {
+  if (!options) return [];
+  if (Array.isArray(options)) return options;
+  if (typeof options === 'string') {
+    try {
+      const parsed = JSON.parse(options);
+      if (Array.isArray(parsed)) return parsed;
+    } catch (e) {
+      return options.split(',').map(opt => opt.trim()).filter(opt => opt.length > 0);
+    }
+  }
+  return [];
+};
 </script>
 
 <template>
@@ -264,6 +507,12 @@ const visibleCoachingSessions = computed(() => {
                   <Video v-else class="w-4 h-4" />
                   Vào học
                 </button>
+                <button v-if="item.participationStatus === 'COMPLETED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-orange-100 hover:bg-orange-200 text-orange-600 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
+                  <Star class="w-4 h-4" /> Đánh giá
+                </button>
+                <button v-else-if="item.participationStatus === 'RATED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 border border-gray-200">
+                  <MessageSquare class="w-4 h-4" /> Xem đánh giá
+                </button>
               </div>
             </div>
           </div>
@@ -326,6 +575,38 @@ const visibleCoachingSessions = computed(() => {
           <button @click="$router.push({ name: 'WaitingPool' })" class="w-full md:w-auto bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-6 py-2.5 rounded-xl font-bold transition-all border border-indigo-200">
             Xem chi tiết Bể chờ
           </button>
+        </div>
+
+        <div v-if="journeyStatus?.currentStage === 'COMPLETED'" class="mb-6 bg-gradient-to-r from-orange-50 to-amber-50 rounded-2xl p-6 shadow-md border border-orange-200 flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
+          <div class="flex items-start gap-4 relative z-10">
+            <div class="w-14 h-14 bg-orange-100 rounded-full flex items-center justify-center shrink-0 border border-orange-200">
+              <GraduationCap class="w-8 h-8 text-orange-600" />
+            </div>
+            <div>
+              <h3 class="font-extrabold text-xl text-gray-900 mb-1">Chúc mừng bạn đã tốt nghiệp!</h3>
+              <p class="text-gray-600 text-sm leading-relaxed max-w-xl">
+                Bạn đã hoàn thành xuất sắc toàn bộ lộ trình <strong class="text-orange-600">"{{ journeyStatus.pathwayName }}"</strong>. 
+                Hãy dành 1 phút đánh giá tổng thể để nhận Chứng nhận và giúp hệ thống cải thiện tốt hơn nhé.
+              </p>
+            </div>
+          </div>
+          
+          <div class="flex flex-col gap-2 w-full md:w-auto relative z-10 shrink-0">
+            <button 
+              v-if="!journeyStatus.isRated"
+              @click="openFeedbackModal(journeyStatus.pathwayId!, journeyStatus.pathwayName!, 'PATHWAY')"
+              class="bg-orange-600 hover:bg-orange-700 text-white px-8 py-3 rounded-xl font-bold whitespace-nowrap shadow-md shadow-orange-200 transition-all flex items-center justify-center gap-2"
+            >
+              <Star class="w-5 h-5" /> Đánh giá Lộ trình
+            </button>
+            <button 
+              v-else
+              @click="openFeedbackModal(journeyStatus.pathwayId!, journeyStatus.pathwayName!, 'PATHWAY')" 
+              class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-8 py-3 rounded-xl font-bold whitespace-nowrap shadow-sm transition-all flex items-center justify-center gap-2"
+            >
+              <MessageSquare class="w-5 h-5" /> Xem lại Đánh giá
+            </button>
+          </div>
         </div>
 
         <div v-if="myGroupCoaching.length === 0 && (!journeyStatus || ['NO_PACKAGE', 'READY_TO_BOOK'].includes(journeyStatus.currentStage))" class="text-center py-24 bg-white rounded-3xl border border-dashed border-gray-300">
@@ -434,6 +715,12 @@ const visibleCoachingSessions = computed(() => {
                   <Video v-else class="w-4 h-4" />
                   Tham gia ngay
                 </button>
+                <button v-if="item.participationStatus === 'COMPLETED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-orange-100 hover:bg-orange-200 text-orange-600 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
+                  <Star class="w-4 h-4" /> Đánh giá
+                </button>
+                <button v-else-if="item.participationStatus === 'RATED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 border border-gray-200">
+                  <MessageSquare class="w-4 h-4" /> Xem đánh giá
+                </button>
               </div>
             </div>
 
@@ -528,6 +815,12 @@ const visibleCoachingSessions = computed(() => {
               >
                 <CreditCard class="w-4 h-4" /> Thanh toán
               </button>
+              <button v-if="session.status === 'COMPLETED'" @click.stop="openFeedbackModal(session.id, session.title, 'COACHING')" class="bg-orange-100 hover:bg-orange-200 text-orange-600 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
+                <Star class="w-4 h-4" /> Đánh giá
+              </button>
+              <button v-else-if="session.status === 'RATED'" @click.stop="openFeedbackModal(session.id, session.title, 'COACHING')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 border border-gray-200">
+                <MessageSquare class="w-4 h-4" /> Xem đánh giá
+              </button>
             </div>
           </div>
         </div>
@@ -613,9 +906,189 @@ const visibleCoachingSessions = computed(() => {
 
         </div>
       </div>
-    </div>
+    </div> 
+    
+    <el-dialog v-model="showFeedbackModal" :title="`Đánh giá: ${feedbackClassName}`" width="700px" destroy-on-close>
+      <div v-loading="store.isFetchingFeedback" class="min-h-[200px] max-h-[70vh] overflow-y-auto px-2 custom-scrollbar">
+        
+        <div v-if="isAlreadySubmitted" class="mb-6 bg-blue-50 text-blue-700 p-4 rounded-xl border border-blue-200 flex items-center gap-3 sticky top-0 z-10 shadow-sm">
+          <CheckCircle2 class="w-6 h-6 shrink-0" />
+          <span class="font-bold">Bạn đang xem lại bài đánh giá đã nộp. Hệ thống đã ghi nhận phản hồi của bạn!</span>
+        </div>
+
+        <div class="space-y-8 pb-4">
+          <div v-if="store.feedbackQuestions.length === 0" class="text-center py-10 bg-gray-50 rounded-xl border border-dashed border-gray-300 text-gray-500">
+            Lớp học này chưa được cài đặt Form đánh giá từ Admin.
+          </div>
+          
+          <div v-else>
+            <div class="mb-8">
+              <h3 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2 border-b pb-2">
+                <BookOpen class="w-5 h-5 text-blue-600" />
+                1. Đánh giá chung lộ trình học tập
+              </h3>
+              
+              <div class="space-y-4">
+                <template v-for="(question, index) in store.feedbackQuestions" :key="'gen_' + question.id">
+                  <div v-if="!isMentorQuestion(question.content)" class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+                    <div class="font-bold text-gray-800 mb-3 flex gap-2">
+                      <span class="text-blue-500">{{ index + 1 }}.</span> {{ question.content }}
+                      <span v-if="question.isRequired" class="text-red-500">*</span>
+                    </div>
+                    
+                    <div v-if="(question.questionType || '').toLowerCase() === 'rating'" class="flex flex-col gap-3">
+                      <div class="flex items-center gap-6">
+                        <el-rate v-model="answerForm[`${question.id}_null`]" :disabled="isAlreadySubmitted" size="large" allow-half />
+                        <el-input-number 
+                          v-model="answerForm[`${question.id}_null`]" 
+                          :disabled="isAlreadySubmitted"
+                          :min="0" :max="5" :step="0.5" 
+                          controls-position="right" class="!w-24" placeholder="0-5"
+                        />
+                      </div>
+                      
+                      <div v-if="answerForm[`${question.id}_null`] > 0 && answerForm[`${question.id}_null`] < 4" class="animate-fade-in">
+                        <el-input 
+                          v-model="answerForm[`reason_${question.id}_null`]" 
+                          :disabled="isAlreadySubmitted"
+                          type="textarea" :rows="2" 
+                          placeholder="Vui lòng chia sẻ lý do để chúng tôi cải thiện (Bắt buộc)..." 
+                        />
+                      </div>
+                    </div>
+
+                    <div v-else-if="(question.questionType || '').toLowerCase() === 'multiple_choice'">
+                      <el-radio-group v-model="answerForm[`${question.id}_null`]" :disabled="isAlreadySubmitted" class="flex flex-col items-start gap-2">
+                        <template v-if="parseOptions(question.options).length > 0">
+                          <el-radio v-for="(opt, idx) in parseOptions(question.options)" :key="idx" :value="idx" size="large">
+                             {{ opt }}
+                          </el-radio>
+                        </template>
+                        <div v-else class="text-sm text-gray-500 italic">Lỗi: Không tìm thấy danh sách đáp án.</div>
+                      </el-radio-group>
+                    </div>
+
+                    <div v-else-if="(question.questionType || '').toLowerCase() === 'checkbox'">
+                      <el-checkbox-group v-model="answerForm[`${question.id}_null`]" :disabled="isAlreadySubmitted" class="flex flex-col items-start gap-2">
+                        <template v-if="parseOptions(question.options).length > 0">
+                          <el-checkbox v-for="(opt, idx) in parseOptions(question.options)" :key="idx" :value="idx" size="large">
+                            {{ opt }}
+                          </el-checkbox>
+                        </template>
+                        <div v-else class="text-sm text-gray-500 italic">Lỗi: Không tìm thấy danh sách đáp án.</div>
+                      </el-checkbox-group>
+                    </div>
+
+                    <div v-else-if="(question.questionType || '').toLowerCase() === 'text'">
+                      <el-input v-model="answerForm[`${question.id}_null`]" :disabled="isAlreadySubmitted" type="textarea" :rows="3" placeholder="Nhập ý kiến của bạn..." />
+                    </div>
+
+                    <div v-else>
+                      <el-input v-model="answerForm[`${question.id}_null`]" :disabled="isAlreadySubmitted" placeholder="Nhập câu trả lời..." />
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+
+            <div v-if="store.feedbackMentors && store.feedbackMentors.length > 0">
+              <h3 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2 border-b pb-2">
+                <Users class="w-5 h-5 text-indigo-600" />
+                2. Đánh giá Mentor đồng hành
+              </h3>
+
+              <div v-for="mentor in store.feedbackMentors" :key="mentor.id" class="mb-6 bg-indigo-50/50 p-5 rounded-xl border border-indigo-100">
+                <div class="flex items-center gap-3 mb-4 bg-white p-3 rounded-lg shadow-sm border border-indigo-50">
+                  <div class="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center font-bold text-lg">
+                    {{ mentor.fullName.charAt(0) }}
+                  </div>
+                  <div>
+                    <h4 class="font-bold text-gray-900">{{ mentor.fullName }}</h4>
+                    <p class="text-xs text-gray-500">Mentor hướng dẫn lộ trình</p>
+                  </div>
+                </div>
+
+                <div class="space-y-4">
+                  <template v-for="question in store.feedbackQuestions" :key="`men_${mentor.id}_${question.id}`">
+                    <div v-if="isMentorQuestion(question.content)" class="bg-white p-4 rounded-lg border border-gray-100">
+                      <div class="font-bold text-gray-800 mb-2 text-sm">{{ question.content }}</div>
+                      
+                      <div v-if="(question.questionType || '').toLowerCase() === 'rating'" class="flex flex-col gap-3">
+                        <div class="flex items-center gap-6">
+                          <el-rate v-model="answerForm[`${question.id}_${mentor.id}`]" :disabled="isAlreadySubmitted" size="large" allow-half />
+                          <el-input-number 
+                            v-model="answerForm[`${question.id}_${mentor.id}`]" 
+                            :disabled="isAlreadySubmitted"
+                            :min="0" :max="5" :step="0.5" 
+                            controls-position="right" class="!w-24"
+                          />
+                        </div>
+
+                        <div v-if="answerForm[`${question.id}_${mentor.id}`] > 0 && answerForm[`${question.id}_${mentor.id}`] < 4" class="animate-fade-in">
+                          <el-input 
+                            v-model="answerForm[`reason_${question.id}_${mentor.id}`]" 
+                            :disabled="isAlreadySubmitted"
+                            type="textarea" :rows="2" 
+                            placeholder="Vui lòng nhận xét để Mentor cải thiện tốt hơn (Bắt buộc)..." 
+                          />
+                        </div>
+                      </div>
+
+                      <div v-else-if="(question.questionType || '').toLowerCase() === 'multiple_choice'">
+                        <el-radio-group v-model="answerForm[`${question.id}_${mentor.id}`]" :disabled="isAlreadySubmitted" class="flex flex-col items-start gap-2">
+                          <template v-if="parseOptions(question.options).length > 0">
+                            <el-radio v-for="(opt, idx) in parseOptions(question.options)" :key="idx" :value="idx" size="large">
+                              {{ opt }}
+                            </el-radio>
+                          </template>
+                          <div v-else class="text-sm text-gray-500 italic">Lỗi: Không tìm thấy danh sách đáp án.</div>
+                        </el-radio-group>
+                      </div>
+
+                      <div v-else-if="(question.questionType || '').toLowerCase() === 'checkbox'">
+                        <el-checkbox-group v-model="answerForm[`${question.id}_${mentor.id}`]" :disabled="isAlreadySubmitted" class="flex flex-col items-start gap-2">
+                          <template v-if="parseOptions(question.options).length > 0">
+                            <el-checkbox v-for="(opt, idx) in parseOptions(question.options)" :key="idx" :value="idx" size="large">
+                              {{ opt }}
+                            </el-checkbox>
+                          </template>
+                          <div v-else class="text-sm text-gray-500 italic">Lỗi: Không tìm thấy danh sách đáp án.</div>
+                        </el-checkbox-group>
+                      </div>
+
+                      <div v-else-if="(question.questionType || '').toLowerCase() === 'text'">
+                        <el-input v-model="answerForm[`${question.id}_${mentor.id}`]" :disabled="isAlreadySubmitted" type="textarea" :rows="2" placeholder="Nhận xét riêng về Mentor này..." />
+                      </div>
+                      
+                      <div v-else>
+                        <el-input v-model="answerForm[`${question.id}_${mentor.id}`]" :disabled="isAlreadySubmitted" placeholder="Nhập câu trả lời..." />
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+      
+      <template #footer>
+        <div class="flex justify-end gap-3 pt-4 border-t border-gray-100 mt-2">
+          <el-button @click="showFeedbackModal = false" class="!px-6">Đóng</el-button>
+          <el-button 
+            v-if="!isAlreadySubmitted && store.feedbackQuestions.length > 0" 
+            type="primary" 
+            @click="submitFeedbackForm" 
+            :loading="store.isLoading"
+            class="!px-6 shadow-md font-bold"
+          >
+            Hoàn tất & Gửi
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
-  
 </template>
 
 <style scoped>

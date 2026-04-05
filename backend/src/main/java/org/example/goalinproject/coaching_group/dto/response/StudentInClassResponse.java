@@ -25,4 +25,7 @@ public class StudentInClassResponse {
     // 🔥 2 TRƯỜNG MỚI ĐỂ HIỂN THỊ TIỀN NONG CHO ADMIN
     private BigDecimal depositAmount; // Tiền cọc (Thường là 30%)
     private BigDecimal totalPackagePrice; // Tổng tiền cả gói lộ trình
+    private boolean isRated;
+    private Long pathwayId;
+    private String pathwayName;
 }

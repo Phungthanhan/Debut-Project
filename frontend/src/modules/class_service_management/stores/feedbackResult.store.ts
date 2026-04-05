@@ -11,6 +11,7 @@ export const useFeedbackResultStore = defineStore("feedbackResult", {
     results: [] as FeedbackResult[],
     loading: false,
     detail: null as FeedbackDetail | null,
+    dashboardStats: null as any,
   }),
 
   actions: {
@@ -21,6 +22,7 @@ export const useFeedbackResultStore = defineStore("feedbackResult", {
         this.results = res.result || [];
       } catch (error) {
         this.results = [];
+        ElMessage.error("Không tải được danh sách đánh giá của lớp"); 
       } finally {
         this.loading = false;
       }
@@ -29,11 +31,11 @@ export const useFeedbackResultStore = defineStore("feedbackResult", {
     async fetchByInstructor(instructorId: number) {
       this.loading = true;
       try {
-        const res: any =
-          await FeedbackResultService.getByInstructor(instructorId);
+        const res: any = await FeedbackResultService.getByInstructor(instructorId);
         this.results = res.result || [];
       } catch (error) {
         this.results = [];
+        ElMessage.error("Không tải được danh sách đánh giá của Mentor"); 
       } finally {
         this.loading = false;
       }
@@ -51,5 +53,17 @@ export const useFeedbackResultStore = defineStore("feedbackResult", {
         this.loading = false;
       }
     },
+    async fetchDashboardStats() {
+      this.loading = true;
+      try {
+        const res: any = await FeedbackResultService.getDashboardStats();
+        this.dashboardStats = res.result;
+      } catch (error) {
+        this.dashboardStats = null;
+        ElMessage.error("Không tải được dữ liệu thống kê");
+      } finally {
+        this.loading = false;
+      }
+    }
   },
 });

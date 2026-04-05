@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, h } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ElMessageBox, ElTag, ElTooltip, ElButton, ElEmpty } from "element-plus";
+import { ElMessageBox, ElTag, ElTooltip, ElButton, ElEmpty, ElMessage } from "element-plus";
 import { ArrowLeft, Plus, Trash2, Edit } from "lucide-vue-next";
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 import BaseSwitch from "@/shared/components/base/BaseSwitch.vue";
@@ -22,6 +22,25 @@ const { currentForm: formDetail, instructorQuestion, customQuestions, loading } 
 const showQModal = ref(false);
 const editingQuestion = ref<FeedbackQuestion | null>(null);
 
+const checkFormUsageWarning = async (actionName: string) => {
+  try {
+    await ElMessageBox.confirm(
+      `CẢNH BÁO: Nếu Form này đã được gán cho lớp học và có học viên đánh giá, việc ${actionName} sẽ làm SAI LỆCH lịch sử dữ liệu của học viên cũ.<br><br>
+      Khuyến nghị: Thay vì sửa, hãy <b>Tạo bản sao (Clone)</b> Form này thành một Version mới. Bạn vẫn muốn tiếp tục ghi đè?`, 
+      "Nguy cơ sai lệch dữ liệu", 
+      { 
+        type: 'error', 
+        dangerouslyUseHTMLString: true,
+        confirmButtonText: 'Vẫn ghi đè', 
+        cancelButtonText: 'Hủy thao tác' 
+      }
+    );
+    return true; // Admin chấp nhận rủi ro
+  } catch {
+    return false; // Admin bấm Hủy
+  }
+};
+
 // --- LOAD DATA ---
 onMounted(() => {
   store.fetchFormFullDetail(formId);
@@ -40,10 +59,10 @@ const handleSaveInfo = async (newInfo: FeedbackForm) => {
 };
 
 const handleDeleteQuestion = async (id: number) => {
-  try {
-    await ElMessageBox.confirm("Bạn chắc chắn muốn xóa?", "Cảnh báo", { type: 'warning', confirmButtonText: 'Xóa', cancelButtonText: 'Hủy' });
-    await store.deleteQuestion(formId, id);
-  } catch { }
+  const isConfirmed = await checkFormUsageWarning('XÓA câu hỏi');
+  if (!isConfirmed) return;
+  
+  await store.deleteQuestion(formId, id);
 };
 
 const handleSaveQuestion = async (q: FeedbackQuestion) => {
@@ -52,7 +71,35 @@ const handleSaveQuestion = async (q: FeedbackQuestion) => {
 };
 
 const openAdd = () => { editingQuestion.value = null; showQModal.value = true; };
-const openEdit = (q: FeedbackQuestion) => { editingQuestion.value = q; showQModal.value = true; };
+const openEdit = async (q: FeedbackQuestion) => {
+  const isConfirmed = await checkFormUsageWarning('SỬA câu hỏi');
+  if (!isConfirmed) return;
+
+  editingQuestion.value = q; 
+  showQModal.value = true; 
+};
+
+// Thêm hàm Nhân bản (Clone)
+const handleCloneForm = async () => {
+  try {
+    await ElMessageBox.confirm(
+      "Tạo một bản sao mới của Form này (Bao gồm toàn bộ câu hỏi)?", 
+      "Nhân bản Form", 
+      { type: 'info', confirmButtonText: 'Tạo bản sao', cancelButtonText: 'Hủy' }
+    );
+    
+    // Gọi API BE (Bạn nhớ thêm hàm cloneForm vào file feedback.service.ts nhé)
+    const res = await store.cloneForm(formId); 
+    
+    if (res) {
+       ElMessage.success("Đã tạo bản sao! Đang chuyển hướng sang Form mới...");
+       // Chuyển hướng Admin sang trang chỉnh sửa của Form mới vừa tạo
+       router.push(`/admin/feedback-forms/${res.id}`);
+    }
+  } catch { 
+    // Admin bấm hủy, không làm gì cả
+  }
+};
 
 // --- CONFIG BẢNG CÂU HỎI ---
 const questionColumns = [
@@ -148,11 +195,20 @@ const questionColumns = [
                 <ElTag type="info" size="small">Mặc định</ElTag>
               </div>
 
-              <div class="p-3 bg-indigo-50 rounded-lg border border-indigo-100 flex justify-between items-center transition-colors"
+              <div class="p-3 rounded-lg border flex justify-between items-center transition-colors"
                 :class="instructorQuestion ? 'bg-indigo-50 border-indigo-200' : 'bg-white border-gray-200'">
-                <span class="text-sm font-medium" :class="instructorQuestion ? 'text-indigo-900' : 'text-gray-500'">
-                  2. Đánh giá giảng viên
-                </span>
+                
+                <div class="flex flex-col">
+                  <span class="text-sm font-medium" :class="instructorQuestion ? 'text-indigo-900' : 'text-gray-500'">
+                    {{ formDetail.appliesTo === 'GROUP_COACHING' ? '2. Đánh giá động các Mentor trong Lộ trình' : '2. Đánh giá giảng viên' }}
+                  </span>
+                  <span v-if="formDetail.appliesTo === 'GROUP_COACHING'" 
+                        class="text-[10px] mt-0.5" 
+                        :class="instructorQuestion ? 'text-indigo-600/70' : 'text-gray-400'">
+                    Hệ thống sẽ tự động tìm các Mentor đã dạy học viên này để hỏi.
+                  </span>
+                </div>
+
                 <div class="flex items-center gap-2">
                   <span class="text-xs font-bold" :class="instructorQuestion ? 'text-indigo-600' : 'text-gray-400'">
                     {{ instructorQuestion ? 'Đang bật' : 'Đang tắt' }}
@@ -171,11 +227,19 @@ const questionColumns = [
                 Danh sách câu hỏi
                 <span class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full">{{ customQuestions.length }}</span>
               </h2>
-              <BaseButton 
-                v-permission="'FEEDBACK_FORM_UPDATE'"
-                variant="primary" @click="openAdd" class="!rounded-full !px-5 shadow-lg shadow-blue-500/20">
-                <Plus class="w-4 h-4 mr-1" /> Thêm câu hỏi
-              </BaseButton>
+              <div class="flex gap-2">
+                <BaseButton 
+                  v-permission="'FEEDBACK_FORM_CREATE'"
+                  variant="outline" @click="handleCloneForm" class="!rounded-full !px-5">
+                  Tạo bản sao (Version mới)
+                </BaseButton>
+
+                <BaseButton 
+                  v-permission="'FEEDBACK_FORM_UPDATE'"
+                  variant="primary" @click="openAdd" class="!rounded-full !px-5 shadow-lg shadow-blue-500/20">
+                  <Plus class="w-4 h-4 mr-1" /> Thêm câu hỏi
+                </BaseButton>
+              </div>
             </div>
 
             <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">

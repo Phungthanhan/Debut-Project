@@ -38,6 +38,7 @@ public class ServicePackageServiceImpl implements ServicePackageService {
                 .minStudentCount(request.getMinStudentCount())
                 .isPublic(request.getIsPublic())
                 .isActive(true)
+                .feedbackFormId(request.getFeedbackFormId())
                 .images(request.getImages())
                 .build();
 
@@ -61,6 +62,7 @@ public class ServicePackageServiceImpl implements ServicePackageService {
         service.setTargetStudentCount(request.getTargetStudentCount());
         service.setMinStudentCount(request.getMinStudentCount());
         service.setIsPublic(request.getIsPublic());
+        service.setFeedbackFormId(request.getFeedbackFormId());
 
         if (request.getClassTypeId() != null) {
             ClassType classType = classTypeRepository.findById(request.getClassTypeId())

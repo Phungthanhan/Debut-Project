@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, watch } from 'vue';
+import { ref, reactive, watch, computed } from 'vue';
 import { ElDialog, ElMessage, ElTimePicker, ElInputNumber } from 'element-plus';
 import {
     Calendar as CalendarIcon, Trash2, Video, Clock, DollarSign, CalendarDays, Layers, Wand2, Copy, Link as LinkIcon
@@ -33,6 +33,9 @@ const isGeneratingMeet = ref(false);
 
 // --- API TẠO LỊCH & MEET ---
 const generateSlotMeetLink = async (index: number) => {
+    if (!canGenerateMeet.value) {
+        return ElMessage.warning("Cần có xác nhận từ Trợ giảng VÀ Học viên đã thanh toán mới có thể tạo link!");
+    }
     slotLoadingStates.value[index] = true;
     try {
         const payload = {
@@ -51,6 +54,9 @@ const generateSlotMeetLink = async (index: number) => {
 };
 
 const generateRealMeetLink = async () => {
+    if (!canGenerateMeet.value) {
+        return ElMessage.warning("Cần có xác nhận từ Trợ giảng VÀ Học viên đã thanh toán mới có thể tạo lịch!");
+    }
     isGeneratingMeet.value = true;
     try {
         const payload = {
@@ -71,6 +77,11 @@ const generateRealMeetLink = async () => {
     }
     finally { isGeneratingMeet.value = false; }
 };
+
+const canGenerateMeet = computed(() => {
+    if (!props.sessionData) return false;
+    return props.sessionData.operatorStatus === 'ACCEPTED' && props.sessionData.isPaid === true;
+});
 
 const syncLinkToSlots = () => {
     if (!scheduleForm.meetingLink?.trim() || scheduleForm.slots.length === 0) return;
@@ -290,13 +301,19 @@ const handleScheduleSubmit = async () => {
                             </div>
 
                             <div class="flex gap-2 flex-wrap mt-3">
-                                <BaseButton size="sm" variant="default" @click="generateRealMeetLink"
-                                    :loading="isGeneratingMeet" :disabled="isGeneratingMeet"
-                                    title="Tạo Lịch trên Calendar & Mời Trợ giảng"
-                                    class="!bg-emerald-600 hover:!bg-emerald-700 !text-white flex-1">
-                                    <Wand2 class="w-3.5 h-3.5 mr-1.5" />
-                                    {{ isGeneratingMeet ? 'Đang xử lý...' : 'Tạo Lịch & Mời Trợ Giảng' }}
-                                </BaseButton>
+                               <el-tooltip
+                                    :content="!canGenerateMeet ? 'Chờ Trợ giảng nhận và Học viên thanh toán' : 'Tạo Lịch trên Calendar & Mời Trợ giảng'"
+                                    placement="top"
+                                >
+                                    <span class="flex-1 flex">
+                                        <BaseButton size="sm" variant="default" @click.prevent="generateRealMeetLink"
+                                            :loading="isGeneratingMeet" :disabled="isGeneratingMeet || !canGenerateMeet"
+                                            :class="`flex-1 w-full ${canGenerateMeet ? '!bg-emerald-600 hover:!bg-emerald-700 !text-white' : '!bg-gray-300 !text-gray-500 cursor-not-allowed !border-transparent'}`">
+                                            <Wand2 class="w-3.5 h-3.5 mr-1.5" />
+                                            {{ isGeneratingMeet ? 'Đang xử lý...' : 'Tạo Lịch & Mời Trợ Giảng' }}
+                                        </BaseButton>
+                                    </span>
+                                </el-tooltip>
 
                                 <BaseButton size="sm" variant="outline" @click="syncLinkToSlots"
                                     class="!border-emerald-200 !text-emerald-700 hover:!bg-emerald-50">
@@ -394,14 +411,20 @@ const handleScheduleSubmit = async () => {
                                                 placeholder="Sẽ tự động điền link chung..."
                                                 class="w-full border border-gray-200 pl-10 p-2.5 rounded-lg text-sm outline-none focus:border-indigo-500 text-gray-700 bg-gray-50" />
                                         </div>
-                                        <BaseButton size="sm" variant="outline" @click="generateSlotMeetLink(index)"
-                                            :loading="slotLoadingStates[index]" :disabled="slotLoadingStates[index]"
-                                            title="Tạo link riêng chỉ cho buổi này"
-                                            class="!border-indigo-200 !text-indigo-600 hover:!bg-indigo-50 !px-3">
-                                            <span v-if="!slotLoadingStates[index]">
-                                                <Wand2 class="w-4 h-4" />
+                                        <el-tooltip
+                                            :content="!canGenerateMeet ? 'Chờ Trợ giảng nhận và Học viên thanh toán' : 'Tạo link riêng chỉ cho buổi này'"
+                                            placement="top"
+                                        >
+                                            <span>
+                                                <BaseButton size="sm" variant="outline" @click.prevent="generateSlotMeetLink(index)"
+                                                    :loading="slotLoadingStates[index]" :disabled="slotLoadingStates[index] || !canGenerateMeet"
+                                                    :class="`!px-3 ${canGenerateMeet ? '!border-indigo-200 !text-indigo-600 hover:!bg-indigo-50' : '!border-gray-200 !text-gray-400 !bg-gray-100 cursor-not-allowed'}`">
+                                                    <span v-if="!slotLoadingStates[index]">
+                                                        <Wand2 class="w-4 h-4" />
+                                                    </span>
+                                                </BaseButton>
                                             </span>
-                                        </BaseButton>
+                                        </el-tooltip>
                                     </div>
                                 </div>
                             </div>

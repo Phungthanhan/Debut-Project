@@ -4,7 +4,27 @@ import {
   type FeedbackForm,
   type FeedbackQuestion,
 } from "../services/feedback.service";
-import { ElMessage } from "element-plus";
+import { ElMessageBox, ElMessage } from "element-plus";
+
+// Hàm helper dùng chung để xử lý lỗi Khoá ngoại (đã có người trả lời)
+const handleConstraintError = (e: any, defaultMsg: string) => {
+  const errorMsg = e.response?.data?.message || e.message || "";
+  
+  if (errorMsg.includes("constraint") || errorMsg.includes("foreign key") || errorMsg.includes("feedback_answers")) {
+    ElMessageBox.alert(
+      `Hành động bị từ chối vì <b>đã có học viên nộp bài</b> cho Form này.<br><br>
+      💡 <b>Giải pháp:</b> Hãy dùng tính năng <b>Tạo bản sao (Version mới)</b> để tạo Form mới và chỉnh sửa trên Form đó nhằm bảo vệ dữ liệu lịch sử.`,
+      "Dữ liệu đã bị khóa",
+      { 
+        type: 'error', 
+        dangerouslyUseHTMLString: true,
+        confirmButtonText: 'Đã hiểu'
+      }
+    );
+  } else {
+    ElMessage.error(errorMsg || defaultMsg);
+  }
+};
 
 export const useFeedbackFormStore = defineStore("feedbackForm", {
   state: () => ({
@@ -39,8 +59,9 @@ export const useFeedbackFormStore = defineStore("feedbackForm", {
           this.forms = [];
           this.total = 0;
         }
-      } catch (error) {
+      } catch (error: any) {
         this.forms = [];
+        ElMessage.error(error.response?.data?.message || "Lỗi tải danh sách form");
       } finally {
         this.loading = false;
       }
@@ -52,7 +73,7 @@ export const useFeedbackFormStore = defineStore("feedbackForm", {
         ElMessage.success("Tạo form thành công!");
         return res?.result?.id || true;
       } catch (e: any) {
-        ElMessage.error(e.message || "Lỗi tạo form");
+        ElMessage.error(e.response?.data?.message || "Lỗi tạo form");
         return false;
       }
     },
@@ -61,10 +82,10 @@ export const useFeedbackFormStore = defineStore("feedbackForm", {
       try {
         await FeedbackService.update(id, data);
         ElMessage.success("Lưu thông tin thành công!");
-        if (this.currentForm) Object.assign(this.currentForm, data); // Update state local
+        if (this.currentForm) Object.assign(this.currentForm, data);
         return true;
       } catch (e: any) {
-        ElMessage.error("Lỗi lưu thông tin");
+        ElMessage.error(e.response?.data?.message || "Lỗi lưu thông tin form");
         return false;
       }
     },
@@ -79,15 +100,14 @@ export const useFeedbackFormStore = defineStore("feedbackForm", {
           ElMessage.warning(`Đã lưu trữ: ${row.code}`);
         }
         return true;
-      } catch (e) {
-        ElMessage.error("Lỗi cập nhật trạng thái");
+      } catch (e: any) {
+        ElMessage.error(e.response?.data?.message || "Lỗi cập nhật trạng thái");
         return false;
       }
     },
 
     // --- QUESTION ACTIONS & DETAIL ---
 
-    // Load chi tiết Form và danh sách câu hỏi cùng lúc
     async fetchFormFullDetail(formId: number) {
       this.loading = true;
       try {
@@ -96,11 +116,9 @@ export const useFeedbackFormStore = defineStore("feedbackForm", {
           FeedbackService.getQuestions(formId) as any,
         ]);
 
-        // 1. Set Form Detail
         const detailData = detailRes?.result || detailRes?.data || detailRes;
         this.currentForm = detailData;
 
-        // 2. Set Questions
         let rawList: any[] = [];
         if (questionsRes?.result) {
           rawList = Array.isArray(questionsRes.result)
@@ -112,8 +130,8 @@ export const useFeedbackFormStore = defineStore("feedbackForm", {
           rawList = questionsRes;
         }
         this.questions = rawList;
-      } catch (e) {
-        console.error(e);
+      } catch (e: any) {
+        ElMessage.error(e.response?.data?.message || "Không thể tải chi tiết Form");
       } finally {
         this.loading = false;
       }
@@ -128,11 +146,11 @@ export const useFeedbackFormStore = defineStore("feedbackForm", {
           await FeedbackService.addQuestion(formId, question);
           ElMessage.success("Thêm câu hỏi thành công");
         }
-        // Reload lại list câu hỏi để update UI
         await this.fetchFormFullDetail(formId);
         return true;
       } catch (e: any) {
-        ElMessage.error(e.response?.data?.message || "Lỗi lưu câu hỏi");
+        // 🔥 Gọi hàm xử lý lỗi thông minh
+        handleConstraintError(e, "Lỗi lưu câu hỏi");
         return false;
       }
     },
@@ -141,9 +159,11 @@ export const useFeedbackFormStore = defineStore("feedbackForm", {
       try {
         await FeedbackService.deleteQuestion(formId, questionId);
         ElMessage.success("Đã xóa câu hỏi");
-        this.questions = this.questions.filter((q) => q.id !== questionId); // Xóa trên UI luôn
+        this.questions = this.questions.filter((q) => q.id !== questionId);
         return true;
-      } catch (e) {
+      } catch (e: any) {
+        // 🔥 Gọi hàm xử lý lỗi thông minh
+        handleConstraintError(e, "Lỗi xóa câu hỏi");
         return false;
       }
     },
@@ -163,18 +183,30 @@ export const useFeedbackFormStore = defineStore("feedbackForm", {
           });
           ElMessage.success("Đã bật đánh giá giảng viên");
         } else {
-          // Tìm câu hỏi giảng viên hiện tại để xóa
-          const q = this.questions.find(
-            (x) => x.content === "Đánh giá giảng viên",
-          );
+          const q = this.questions.find((x) => x.content === "Đánh giá giảng viên");
           if (q && q.id) {
             await FeedbackService.deleteQuestion(formId, q.id);
             ElMessage.warning("Đã tắt đánh giá giảng viên");
           }
         }
         await this.fetchFormFullDetail(formId);
-      } catch (e) {
-        ElMessage.error("Lỗi cập nhật cấu hình");
+      } catch (e: any) {
+        // 🔥 Gọi hàm xử lý lỗi thông minh (Vì Tắt tương đương với Xóa)
+        handleConstraintError(e, "Lỗi cập nhật cấu hình giảng viên");
+      } finally {
+        this.loading = false;
+      }
+    },
+    
+    async cloneForm(formId: number) {
+      this.loading = true;
+      try {
+        const res: any = await FeedbackService.cloneForm(formId);
+        // Trả về dữ liệu Form mới (để component có ID chuyển trang)
+        return res?.result || res?.data?.result; 
+      } catch (error: any) {
+        ElMessage.error(error.response?.data?.message || "Lỗi khi nhân bản Form");
+        return null;
       } finally {
         this.loading = false;
       }

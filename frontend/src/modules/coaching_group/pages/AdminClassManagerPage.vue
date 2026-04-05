@@ -281,18 +281,13 @@
             </el-form-item>
           </div>
 
-<div class="grid grid-cols-2 gap-4">
+          <div class="grid grid-cols-2 gap-4" v-if="formMode === 'EDIT'">
             <el-form-item label="Link Google Meet">
               <div class="flex flex-col w-full gap-1">
-                 <div class="flex justify-end">
-                    <button @click.prevent="generateRealMeetLink" :disabled="isGeneratingMeet"
-                            class="text-xs text-emerald-600 hover:text-emerald-800 flex items-center gap-1 font-medium transition disabled:opacity-50">
-                        <el-icon><MagicStick /></el-icon> {{ isGeneratingMeet ? 'Đang tạo...' : 'Tạo tự động' }}
-                    </button>
-                 </div>
-                 <el-input v-model="formData.meetingUrl" placeholder="Nhập thủ công hoặc tạo tự động..." size="large">
+                 <el-input v-model="formData.meetingUrl" placeholder="Bỏ trống, hệ thống sẽ tự tạo khi Mở Lớp..." size="large">
                     <template #prefix><el-icon><VideoCamera /></el-icon></template>
                  </el-input>
+                 <p class="text-[11px] text-gray-500 italic mt-1">Nếu để trống, hệ thống sẽ tự động tạo Link Meet khi bạn bấm <b>"MỞ LỚP"</b>.</p>
               </div>
             </el-form-item>
           </div>
@@ -343,22 +338,26 @@
           <template v-if="formMode === 'EDIT'">
             <el-button size="large" type="info" plain @click="submitForm('SAVE')" class="flex-1">Lưu Nháp</el-button>
             <el-tooltip 
-              :content="formData.operatorStatus !== 'ACCEPTED' ? 'Operator chưa xác nhận nhận lớp này!' : 'Click để khai giảng'" 
+              :content="
+                formData.operatorStatus !== 'ACCEPTED' ? 'Trợ giảng chưa xác nhận nhận lớp!' :
+                formData.enrolledCount === 0 ? 'Lớp chưa có học viên nào (Sĩ số = 0)!' : 
+                'Click để khai giảng'
+              " 
               placement="top"
             >
-              <span class="flex-1">
-                <el-button 
-                v-permission="'COACHING_CLASS_APPROVE'"
-                  type="success" 
-                  size="large" 
-                  class="font-bold shadow-md w-full" 
-                  :disabled="formData.operatorStatus !== 'ACCEPTED' || formData.status === 'OPEN'"
-                  @click="submitForm('PUBLISH')"
-                >
-                  <el-icon class="mr-2"><Promotion /></el-icon> {{ formData.status === 'OPEN' ? 'ĐÃ MỞ' : 'MỞ LỚP' }}
-                </el-button>
-              </span>
-            </el-tooltip>
+                <span class="flex-1">
+                  <el-button 
+                    v-permission="'COACHING_CLASS_APPROVE'"
+                    type="success" 
+                    size="large" 
+                    class="font-bold shadow-md w-full" 
+                    :disabled="formData.operatorStatus !== 'ACCEPTED' || formData.enrolledCount === 0 || formData.status === 'OPEN'"
+                    @click="submitForm('PUBLISH')"
+                  >
+                    <el-icon class="mr-2"><Promotion /></el-icon> {{ formData.status === 'OPEN' ? 'ĐÃ MỞ' : 'MỞ LỚP' }}
+                  </el-button>
+                </span>
+              </el-tooltip>
           </template>
           
           <template v-else>
@@ -496,33 +495,6 @@ const currentDateTime = computed(() => {
   return new Date(now.getTime() - tzOffset).toISOString().slice(0, 16);
 });
 
-const generateRealMeetLink = async () => {
-    isGeneratingMeet.value = true;
-    try {
-        const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
-        const BACKEND_URL = "http://localhost:8080/api/v1";
-
-        const payload = { title: formData.value.title || 'Coaching Group Goalin' };
-
-        const res = await axios.post(`${BACKEND_URL}/integrations/generate-meet`, payload, {
-            headers: { Authorization: `Bearer ${token}` }
-        });
-
-        if (res.data.code === 1000 && res.data.result) {
-            // Lưu link vào ô text để người dùng thấy
-            formData.value.meetingUrl = res.data.result.link; 
-            // LƯU Ý QUAN TRỌNG: Lưu ID sự kiện ngầm bên dưới
-            formData.value.googleEventId = res.data.result.googleEventId; 
-            ElMessage.success("Đã tạo phòng Google Meet thành công!");
-        } else {
-            ElMessage.error(res.data?.message || "Không lấy được link.");
-        }
-    } catch (e: any) {
-        ElMessage.error("Lỗi tạo Meet: " + (e.response?.data?.message || e.message));
-    } finally {
-        isGeneratingMeet.value = false;
-    }
-};
 
 // Drawer Form State
 const isDrawerVisible = ref(false);
@@ -540,7 +512,8 @@ const formData = ref({
   timeSlot: '',
   status: 'DRAFT',
   meetingUrl: '',
-  googleEventId: ''
+  googleEventId: '',
+  enrolledCount: 0
 });
 
 // 🔥 COMPUTED CHO TÌM KIẾM (Client-side) 🔥
@@ -643,7 +616,7 @@ const formatStatus = (s: string) => ({ DRAFT: 'NHÁP (CẦN DUYỆT)', OPEN: 'M�
 const openCreateDrawer = () => {
   formMode.value = 'CREATE';
   formData.value = { id: null, title: '', blueprintId: null, coachId: null, operatorId: null, operatorStatus: '', capacity: 10, timeSlot: '', status: 'DRAFT',meetingUrl: '',
-  googleEventId: '' };
+  googleEventId: '',enrolledCount: 0 };
   isDrawerVisible.value = true;
 };
 
@@ -663,7 +636,8 @@ const openEditDrawer = async (row: any) => {
     capacity: row.capacity || 10,
     timeSlot: formattedTimeSlot, status: row.status,
     meetingUrl: row.meetingUrl || '', 
-    googleEventId: row.googleEventId || ''
+    googleEventId: row.googleEventId || '',
+    enrolledCount: row.enrolledCount || 0,
   };
   
   isDrawerVisible.value = true;
@@ -698,27 +672,60 @@ const submitForm = async (actionType: 'CREATE' | 'SAVE' | 'PUBLISH') => {
       const success = await adminStore.createManualClass({...formData.value});
       if (success) isDrawerVisible.value = false;
     } else {
-      if (!formData.value.id) return;
-      
-      if (actionType === 'PUBLISH') {
-        const success = await adminStore.approveDraftClass(formData.value.id, {
-          coachId: formData.value.coachId,
-          timeSlot: formData.value.timeSlot
-        });
-        
-        if (success) {
-          isDrawerVisible.value = false;
-          await adminStore.fetchCoachingClasses();
-          if(adminStore.fetchClassStatistics) adminStore.fetchClassStatistics();
-        }
-      } else {
-        const success = await adminStore.updateClass(formData.value.id, {...formData.value});
-        if (success) {
-          ElMessage.success('Đã lưu thay đổi');
-          isDrawerVisible.value = false;
+        if (!formData.value.id) return;
+
+        // 🔥 XỬ LÝ KHI BẤM "MỞ LỚP"
+        if (actionType === 'PUBLISH') {
+          // 1. Chặn nếu chưa có học viên
+          if (formData.value.enrolledCount === 0) {
+            return ElMessage.warning("Không thể mở lớp khi chưa có học viên nào!");
+          }
+
+          // 2. Nếu ô Link Meet trống -> Tự động gọi API tạo Link
+          if (!formData.value.meetingUrl || formData.value.meetingUrl.trim() === '') {
+            try {
+              const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+              const res = await axios.post(`http://localhost:8080/api/v1/integrations/generate-meet`, 
+                { title: formData.value.title }, 
+                { headers: { Authorization: `Bearer ${token}` } }
+              );
+              
+              if (res.data.code === 1000 && res.data.result) {
+                formData.value.meetingUrl = res.data.result.link;
+                formData.value.googleEventId = res.data.result.googleEventId;
+                ElMessage.success("Đã tự động tạo Link Meet!");
+              } else {
+                return ElMessage.error(res.data?.message || "Không thể tạo link Meet tự động. Vui lòng nhập thủ công.");
+              }
+            } catch (e: any) {
+              return ElMessage.error("Lỗi tạo Meet: " + (e.response?.data?.message || e.message));
+            }
+          }
+
+          // 3. Cập nhật Link Meet mới vào Database trước
+          await adminStore.updateClass(formData.value.id, {...formData.value});
+
+          // 4. Gọi API duyệt mở lớp
+          const success = await adminStore.approveDraftClass(formData.value.id, {
+            coachId: formData.value.coachId,
+            timeSlot: formData.value.timeSlot
+          });
+
+          if (success) {
+            isDrawerVisible.value = false;
+            await adminStore.fetchCoachingClasses();
+            if (adminStore.fetchClassStatistics) adminStore.fetchClassStatistics();
+          }
+
+        } else {
+          // Xử lý nút LƯU NHÁP
+          const success = await adminStore.updateClass(formData.value.id, {...formData.value});
+          if (success) {
+            ElMessage.success('Đã lưu thay đổi');
+            isDrawerVisible.value = false;
+          }
         }
       }
-    }
   } finally {
     isSubmitting.value = false;
   }

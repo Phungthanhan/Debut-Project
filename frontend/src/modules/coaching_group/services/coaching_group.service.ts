@@ -47,6 +47,7 @@ export interface JourneyStatusResponse {
   finalAmount?: number;      
   blueprintName?: string;
   currentSessionIndex?: number;
+  isRated: boolean;
 }
 
 export interface PayFinalRequest { useCredit: boolean; }

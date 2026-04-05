@@ -2,7 +2,7 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.example.goalinproject.interaction_feedback.enums.RefundType;
+import org.example.goalinproject.enrollment.enums.RefundType;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

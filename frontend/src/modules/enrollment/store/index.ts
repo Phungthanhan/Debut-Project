@@ -35,6 +35,11 @@ export const useEnrollmentStore = defineStore('enrollment', {
     pendingSurvey: null as any,
     isFetchingSurvey: false,
     isSubmittingSurvey: false,
+    feedbackQuestions: [] as any[],
+    feedbackMentors: [] as any[],
+    myFeedbackResponse: null as any,
+    isFetchingFeedback: false,
+
   }),
 
   getters: {
@@ -416,6 +421,62 @@ export const useEnrollmentStore = defineStore('enrollment', {
       } else {
         alert("Chưa có link phòng học hoặc chưa đến giờ.");
       }
-    }
+    },
+    // 🔥 ACTIONS CHO FEEDBACK
+    async fetchFeedbackQuestions(classId: number, type: string = 'CLASS') {
+      this.isFetchingFeedback = true;
+      try {
+        const res = await EnrollmentAPI.getFeedbackQuestions(classId, { type }); 
+    const data = res.data?.result || (res as any).result;
+
+        if (data) {
+          // Xử lý nếu Backend trả về cấu trúc Object mới (FeedbackDataResponse)
+          if (!Array.isArray(data) && data.questions) {
+             this.feedbackQuestions = data.questions || [];
+             this.feedbackMentors = data.mentorsToRate || [];
+          } 
+          // Tương thích ngược: Nếu Backend cũ vẫn trả về mảng thuần
+          else if (Array.isArray(data)) {
+             this.feedbackQuestions = data;
+             this.feedbackMentors = [];
+          }
+        } else {
+          this.feedbackQuestions = [];
+          this.feedbackMentors = [];
+        }
+        return data;
+      } catch (err: any) {
+        console.error("Lỗi lấy câu hỏi feedback:", err);
+        this.feedbackQuestions = [];
+        this.feedbackMentors = [];
+        throw err;
+      } finally {
+        this.isFetchingFeedback = false;
+      }
+    },
+
+    async submitClassFeedback(payload: any) {
+      this.isLoading = true;
+      try {
+        await EnrollmentAPI.submitClassFeedback(payload);
+        return true;
+      } catch (err: any) {
+        console.error("Lỗi gửi feedback:", err);
+        throw err;
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
+    async fetchMyFeedbackResponse(classId: number, type: string = 'CLASS') {
+      try {
+       const res = await EnrollmentAPI.getMyClassFeedback(classId, { type });
+        this.myFeedbackResponse = res.data?.result || (res as any).result;
+        return this.myFeedbackResponse;
+      } catch (err) {
+        this.myFeedbackResponse = null; // Chưa đánh giá
+        return null;
+      }
+    },
   }
 });

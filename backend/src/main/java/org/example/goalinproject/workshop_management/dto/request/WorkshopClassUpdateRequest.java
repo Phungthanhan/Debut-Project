@@ -23,4 +23,6 @@ public class WorkshopClassUpdateRequest {
 
     private String googleEventId;
 
+    private Long feedbackFormId;
+
 }

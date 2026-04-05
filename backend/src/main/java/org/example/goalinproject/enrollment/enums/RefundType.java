@@ -1,4 +1,4 @@
-package org.example.goalinproject.interaction_feedback.enums;
+package org.example.goalinproject.enrollment.enums;
 
 public enum RefundType {
     COMPLAINT_AFTER_CLASS,

@@ -13,7 +13,7 @@ const router = useRouter();
 const workshopId = Number(route.params.id);
 
 const store = useWorkshopStore();
-const { currentWorkshop: workshop, loading } = storeToRefs(store);
+const { currentWorkshop: workshop, loading, feedbackForms } = storeToRefs(store);
 
 const operators = ref<UserShortInfo[]>([]);
 
@@ -29,12 +29,17 @@ const calculateEndString = (startStr: string, durationHours: number) => {
 
 // Form Model (Local)
 const infoForm = reactive({
-    startDate: '', // Chuỗi YYYY-MM-DDTHH:mm:ss
+    startDate: '',
     duration: 2,
     price: 0,
     meetingUrl: '',
-    googleEventId: '', // 🛠️ Hứng ID của Google Calendar
-    operatorId: null as number | null // 🛠️ Hứng ID trợ giảng
+    googleEventId: '', 
+    operatorId: null as number | null ,
+    feedbackFormId: null as number | null
+});
+
+const workshopFeedbackForms = computed(() => {
+    return (feedbackForms.value || []).filter((f: any) => f.appliesTo === 'WORKSHOP' && f.isActive);
 });
 
 const rulesForm = reactive<WorkshopRules>({
@@ -60,6 +65,10 @@ const isInstructorConfirmed = computed(() => {
 
 // 🛠️ Điều kiện Mở Đăng Ký giờ bắt buộc phải có Trợ giảng
 const canPublish = computed(() => !!infoForm.startDate && infoForm.duration > 0 && infoForm.price !== null && !!infoForm.operatorId && isInstructorConfirmed.value);
+
+const canGenerateMeet = computed(() => {
+    return isInstructorConfirmed.value && workshop.value?.operatorStatus === 'ACCEPTED';
+});
 
 const handleDateChange = (val: any) => {
     infoForm.startDate = val || '';
@@ -103,22 +112,23 @@ const loadOperators = async () => {
 };
 
 const generateRealMeetLink = async () => {
+    if (!canGenerateMeet.value) {
+        return ElMessage.warning("Cần có xác nhận từ Giảng viên và Trợ giảng (Đã nhận) mới có thể tạo link tự động!");
+    }
     isGeneratingMeet.value = true;
     try {
         const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
         const BACKEND_URL = "http://localhost:8080/api/v1";
 
-        // Gửi tên lớp lên để Google Calendar tạo tiêu đề sự kiện
         const payload = { title: workshop.value?.title || 'Workshop Goalin' };
 
         const res = await axios.post(`${BACKEND_URL}/integrations/generate-meet`, payload, {
             headers: { Authorization: `Bearer ${token}` }
         });
 
-        // 🛠️ Hứng kiểu Object mới từ API
         if (res.data.code === 1000 && res.data.result) {
             infoForm.meetingUrl = res.data.result.link;
-            infoForm.googleEventId = res.data.result.googleEventId; // Nhớ check tên biến trong DTO trả về
+            infoForm.googleEventId = res.data.result.googleEventId; 
 
             ElMessage.success("Đã tạo phòng Google Meet thành công!");
         } else {
@@ -145,10 +155,9 @@ const fetchDetail = async () => {
         infoForm.startDate = (workshop.value.startDate && workshop.value.startDate.split('.')[0]) || '';
         infoForm.price = workshop.value.price || 0;
         infoForm.meetingUrl = workshop.value.meetingUrl || '';
-
-        // 🛠️ Load dữ liệu Trợ giảng từ Backend
         infoForm.operatorId = workshop.value.operatorId || null;
         infoForm.googleEventId = workshop.value.googleEventId || '';
+        infoForm.feedbackFormId = workshop.value.feedbackFormId || null;
 
         if (workshop.value.startDate && workshop.value.endDate) {
             const s = new Date(workshop.value.startDate.replace('T', ' ')).getTime();
@@ -180,8 +189,9 @@ const saveInfo = async () => {
         endDate: endStr,
         price: infoForm.price,
         meetingUrl: infoForm.meetingUrl,
-        operatorId: infoForm.operatorId, // 🛠️ Truyền lên Backend
-        googleEventId: infoForm.googleEventId // 🛠️ Truyền lên Backend
+        operatorId: infoForm.operatorId, 
+        googleEventId: infoForm.googleEventId, 
+        feedbackFormId: infoForm.feedbackFormId
     });
     if (success) {
         ElMessage.success("Lưu cấu hình thời gian và giá thành công!");
@@ -238,7 +248,8 @@ const handleExport = () => {
 
 onMounted(() => {
     fetchDetail();
-    loadOperators(); // 🛠️ Tải danh sách trợ giảng
+    loadOperators(); 
+    store.fetchActiveFeedbackForms();
 });
 </script>
 
@@ -362,10 +373,20 @@ onMounted(() => {
                         <div class="flex justify-between items-center mb-1">
                             <label class="block text-sm font-medium text-gray-700">Link Google Meet / Zoom</label>
                             <div v-if="isEditable" class="flex gap-2">
-                                <button @click="generateRealMeetLink" :disabled="isGeneratingMeet"
-                                    class="text-xs text-emerald-600 hover:text-emerald-800 flex items-center gap-1 font-medium transition disabled:opacity-50">
-                                    <Wand2 class="w-3 h-3" /> {{ isGeneratingMeet ? 'Đang tạo...' : 'Tạo tự động' }}
-                                </button>
+                                
+                                <el-tooltip
+                                    :content="!canGenerateMeet ? 'Chờ Giảng viên và Trợ giảng xác nhận để tạo link' : 'Tạo link Google Meet tự động'"
+                                    placement="top"
+                                >
+                                    <span>
+                                        <button @click.prevent="generateRealMeetLink" :disabled="isGeneratingMeet || !canGenerateMeet"
+                                            class="text-xs flex items-center gap-1 font-medium transition disabled:opacity-50"
+                                            :class="canGenerateMeet ? 'text-emerald-600 hover:text-emerald-800' : 'text-gray-400 cursor-not-allowed'">
+                                            <Wand2 class="w-3 h-3" /> {{ isGeneratingMeet ? 'Đang tạo...' : 'Tạo tự động' }}
+                                        </button>
+                                    </span>
+                                </el-tooltip>
+                                
                             </div>
                         </div>
                         <el-input v-model="infoForm.meetingUrl" size="large" :disabled="!isEditable"
@@ -378,6 +399,14 @@ onMounted(() => {
                         <label class="block text-sm font-medium text-gray-700 mb-1">Giá vé tham dự (VNĐ)</label>
                         <el-input-number v-model="infoForm.price" :min="0" :step="50000" class="!w-full" size="large"
                             :disabled="!isEditable" />
+                    </div>
+
+                    <div class="p-3 bg-indigo-50/50 rounded-lg border border-indigo-100">
+                        <label class="block text-sm font-medium text-indigo-700 mb-1">Form Đánh Giá Workshop</label>
+                        <el-select v-model="infoForm.feedbackFormId" placeholder="Chọn form đánh giá" class="!w-full"
+                            size="large" clearable :disabled="!isEditable">
+                            <el-option v-for="f in workshopFeedbackForms" :key="f.id" :label="f.name" :value="f.id" />
+                        </el-select>
                     </div>
 
                     <button v-permission="'WORKSHOP_MANAGE'" v-if="isEditable" @click="saveInfo"

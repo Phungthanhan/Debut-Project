@@ -1,4 +1,4 @@
-package org.example.goalinproject.interaction_feedback.dto.request;
+package org.example.goalinproject.enrollment.dto.request;
 
 import lombok.Data;
 

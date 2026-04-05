@@ -29,4 +29,7 @@ public class FeedbackAnswer {
 
     @Column(name = "rating")
     private Double rating;
+
+    @Column(name = "target_id")
+    private Long targetId; // Lưu ID của Mentor bị đánh giá
 }

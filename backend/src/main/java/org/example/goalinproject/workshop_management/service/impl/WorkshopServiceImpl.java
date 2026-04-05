@@ -329,6 +329,10 @@ public class WorkshopServiceImpl implements WorkshopService {
 
         if (req.getPrice() != null) clazz.setPrice(req.getPrice());
 
+        if (req.getFeedbackFormId() != null) {
+            clazz.setFeedbackFormId(req.getFeedbackFormId());
+        }
+
         // 🛠️ LẤY SCHEDULE RA TRƯỚC ĐỂ ĐỒNG BỘ
         ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(id)
                 .orElseGet(() -> {
@@ -344,8 +348,6 @@ public class WorkshopServiceImpl implements WorkshopService {
         if (newOperatorId != null && !newOperatorId.equals(oldOperatorId)) {
             clazz.setOperatorId(newOperatorId);
             clazz.setOperatorStatus(EOperatorStatus.PENDING);
-
-            // Đồng bộ xuống Schedule để màn hình Lịch Trực đọc được
             schedule.setOperatorId(newOperatorId);
             schedule.setOperatorStatus("PENDING");
 
@@ -370,8 +372,6 @@ public class WorkshopServiceImpl implements WorkshopService {
         } else if (newOperatorId == null && oldOperatorId != null) {
             clazz.setOperatorId(null);
             clazz.setOperatorStatus(null);
-
-            // Xóa Operator ở Schedule
             schedule.setOperatorId(null);
             schedule.setOperatorStatus(null);
         }
@@ -592,6 +592,7 @@ public class WorkshopServiceImpl implements WorkshopService {
                 .operatorId(clazz.getOperatorId())
                 .operatorStatus(clazz.getOperatorStatus() != null ? clazz.getOperatorStatus().name() : null)
                 .googleEventId(clazz.getGoogleEventId())
+                .feedbackFormId(clazz.getFeedbackFormId())
                 .build();
     }
 

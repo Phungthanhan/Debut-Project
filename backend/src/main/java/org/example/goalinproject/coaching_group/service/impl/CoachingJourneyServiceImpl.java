@@ -32,8 +32,7 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
     private final UserTagRepository userTagRepository;
     private final UserWalletRepository userWalletRepository;
     private final ClassBookingRepository classBookingRepository;
-
-    // === REPO MỚI THÊM VÀO ===
+    private final FeedbackResponseRepository feedbackResponseRepository;
     private final StudentJourneyRepository studentJourneyRepository;
     private final CoachingPathwayRepository coachingPathwayRepository;
     private final ClassRepository classRepository;
@@ -144,6 +143,7 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
 
         Integer daysWaiting = 0;
         List<String> selectedSlots = new ArrayList<>();
+        boolean isRated = false;
 
         // =================================================================
         // 1. QUÉT BỂ CHỜ (Class Booking) - ĐÂY LÀ CHÂN ÁI ĐỂ TÌM TIỀN!
@@ -254,34 +254,65 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
         // =================================================================
         // 2. KIỂM TRA HÀNH TRÌNH (Student Journey) ĐỂ XEM TIẾN ĐỘ
         // =================================================================
-        Optional<StudentJourney> activeJourney = studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS);
-        if (activeJourney.isPresent()) {
-            StudentJourney journey = activeJourney.get();
-            // Cập nhật lại số buổi đã học từ Hành trình (nếu có)
-            targetSessionIndex = journey.getCurrentSessionIndex();
-            totalSessions = journey.getTotalPurchasedSessions();
-            currentStage = "IN_CLASS"; // Ưu tiên trạng thái Hành trình nếu đã nộp full tiền
+
+        // 🔥 THÊM MỚI: Lấy cả hành trình IN_PROGRESS (Đang học) VÀ COMPLETED (Đã tốt nghiệp)
+        List<JourneyStatus> checkStatuses = Arrays.asList(JourneyStatus.IN_PROGRESS, JourneyStatus.COMPLETED);
+
+        // Giả sử repository của bạn có hàm findFirstByStudentIdAndStatusIn...
+        // NẾU KHÔNG CÓ HÀM NÀY, tôi viết logic lấy List rồi lấy phần tử đầu tiên để dễ chạy nhất:
+        List<StudentJourney> journeys = studentJourneyRepository.findAllByStudentId(userId); // Bạn cần có hàm này
+
+        StudentJourney activeJourney = journeys.stream()
+                .filter(j -> j.getStatus() == JourneyStatus.IN_PROGRESS || j.getStatus() == JourneyStatus.COMPLETED)
+                .findFirst()
+                .orElse(null);
+
+        if (activeJourney != null) {
+            targetSessionIndex = activeJourney.getCurrentSessionIndex();
+            totalSessions = activeJourney.getTotalPurchasedSessions();
+            currentPathwayId = activeJourney.getPathwayId();
+
+            // 🔥 SỬA LỖI Ở ĐÂY: Dùng pathwayId query sang bảng Pathway để lấy Tên
+            if (currentPathwayId != null) {
+                pathwayName = coachingPathwayRepository.findById(currentPathwayId)
+                        .map(CoachingPathway::getName)
+                        .orElse("Lộ trình Coaching chuyên sâu");
+            }
+
+            // Quyết định trạng thái trả về Frontend
+            if (activeJourney.getStatus() == JourneyStatus.COMPLETED) {
+                currentStage = "COMPLETED"; // 🔥 Đã tốt nghiệp
+            } else {
+                currentStage = "IN_CLASS"; // Đang học
+            }
+
+            // 🔥 KIỂM TRA ĐÁNH GIÁ (Chỉ khi đã có Pathway ID)
+            if (currentPathwayId != null) {
+                Optional<FeedbackResponse> fb = feedbackResponseRepository
+                        .findByStudentIdAndClassIdAndTargetType(userId, currentPathwayId, "PATHWAY");
+                isRated = fb.isPresent();
+            }
         }
 
         // =================================================================
         // 3. TRẢ VỀ FRONTEND
         // =================================================================
         return JourneyStatusResponse.builder()
-                .hasPackage(activeJourney.isPresent() || activeBooking.isPresent())
+                .hasPackage(activeJourney != null || activeBooking.isPresent())
                 .currentStage(currentStage)
                 .currentTags(currentTags)
-                .pathwayId(currentPathwayId)// 🔥 Bơm ID Gói vào
+                .pathwayId(currentPathwayId)
                 .pathwayName(pathwayName)
                 .targetSessionIndex(targetSessionIndex)
                 .totalSessions(totalSessions)
                 .daysWaiting(daysWaiting)
                 .selectedSlots(selectedSlots)
-
                 .matchedClassId(matchedClassId)
                 .className(className)
                 .totalPrice(totalPrice)
                 .depositAmount(depositAmount)
                 .finalAmount(finalAmount)
+                .isRated(isRated)
                 .build();
     }
 }

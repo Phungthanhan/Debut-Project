@@ -11,10 +11,9 @@ import {
   Expand, Fold, Moon, Sunny, Bell, UserFilled, Monitor, Setting, Document, 
   Trophy, ChatLineRound, HomeFilled, User, Reading, DataAnalysis, Key, 
   VideoPlay, Notebook, Money, Files, Calendar, Management, TrendCharts,
-  // Thêm các Icon bổ sung cho Menu Coaching Group
   Clock, CircleCheck, DataLine, Box, VideoCamera, Collection
 } from "@element-plus/icons-vue";
-
+import { Gift } from "lucide-vue-next"; 
 // --- Init ---
 const appStore = useAppStore();
 const authStore = useAuthStore();
@@ -202,6 +201,10 @@ onMounted(() => {
           <el-menu-item index="/admin/feedback-forms">
             <el-icon><Files /></el-icon>
             <span>Danh sách Form</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/feedback-dashboard">
+            <el-icon><DataLine /></el-icon>
+            <span>Thống kê Feedback</span>
           </el-menu-item>
         </el-sub-menu>
 

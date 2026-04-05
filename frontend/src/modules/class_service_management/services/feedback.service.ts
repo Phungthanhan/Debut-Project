@@ -59,4 +59,7 @@ export const FeedbackService = {
   deleteQuestion(formId: number, questionId: number) {
     return request.delete(`/admin/feedback-questions/${questionId}`);
   },
+  cloneForm(formId: number) {
+    return request.post(`/admin/feedback-forms/${formId}/clone`);
+  },
 };

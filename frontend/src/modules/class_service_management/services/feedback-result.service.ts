@@ -11,7 +11,10 @@ export interface FeedbackResult {
 export interface FeedbackDetail extends FeedbackResult {
   answers: {
     questionContent: string;
-    answerValue: string;
+    answerValue?: string;    
+    answerRating?: number;   
+    targetId?: number;      
+    targetName?: string;     
     note?: string;
   }[];
 }
@@ -26,4 +29,7 @@ export const FeedbackResultService = {
   getDetail(id: number) {
     return request.get(`/admin/feedbacks/${id}`);
   },
+  getDashboardStats() {
+    return request.get('/admin/feedback-dashboard');
+  }
 };

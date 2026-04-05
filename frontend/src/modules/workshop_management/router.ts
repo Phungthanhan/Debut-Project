@@ -36,17 +36,6 @@ const workshopRoutes: RouteRecordRaw[] = [
       permissions: ["WORKSHOP_MANAGE"], 
     },
   },
-  
-  // 4. WORKSHOP OPERATOR CONFIRM (Trợ giảng xác nhận)
-  {
-    path: "/workshop-operator-confirm",
-    name: "WorkshopOperatorConfirm",
-    component: () => import("./pages/instructor/WorkshopOperatorConfirm.vue"),
-    meta: {
-      title: "Xác nhận hỗ trợ Workshop",
-      requiresAuth: true,
-    },
-  },
 ];
 
 export default workshopRoutes;

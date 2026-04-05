@@ -8,4 +8,5 @@ import java.util.List;
 public class SurveySubmitRequest {
     private Long classId;
     private List<FeedbackAnswerReqeust> answers;
+    private String targetType;
 }

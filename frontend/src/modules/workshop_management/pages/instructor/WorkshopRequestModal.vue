@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, watch, computed } from 'vue';
+import { ref, reactive, watch, computed } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, AlertTriangle, Clock, Video, Link as LinkIcon, BookOpen, Calendar, Image as ImageIcon, Info } from 'lucide-vue-next';import { useWorkshopStore } from '@/modules/workshop_management/stores/workshop.store';
-import { storeToRefs } from 'pinia';
+import { AlertTriangle, Clock, Video, Link as LinkIcon, BookOpen, Image as ImageIcon, Info } from 'lucide-vue-next';
+import { useWorkshopStore } from '@/modules/workshop_management/stores/workshop.store';
 
 const store = useWorkshopStore();
-const { feedbackForms } = storeToRefs(store);
 
 const props = defineProps(['modelValue', 'proposal']);
 const emit = defineEmits(['update:modelValue', 'success']);
@@ -17,7 +16,6 @@ const form = reactive({
     thumbnailUrl: '',
     materialsUrl: '',
     contentDetail: '',
-    feedbackFormId: null as number | null,
 });
 
 // 2. State hiển thị Lịch do Admin xếp (Chỉ đọc)
@@ -61,20 +59,18 @@ const rejectionReason = computed(() => {
     return null;
 });
 
-const workshopFeedbackForms = computed(() => {
-    return feedbackForms.value.filter((f: any) => f.appliesTo === 'WORKSHOP' && f.isActive);
-});
 
 const resetForm = () => {
-    form.topic = ''; form.description = ''; form.thumbnailUrl = ''; form.materialsUrl = '';
-    form.contentDetail = ''; form.feedbackFormId = null;
-    adminSchedule.startDate = ''; adminSchedule.duration = 0; adminSchedule.meetingUrl = ''; adminSchedule.isConfirmed = false;
+    form.topic = ''; form.description = ''; 
+    form.thumbnailUrl = ''; 
+    form.materialsUrl = '';
+    form.contentDetail = ''; 
+    adminSchedule.startDate = '';
+    adminSchedule.duration = 0; 
+    adminSchedule.meetingUrl = ''; 
+    adminSchedule.isConfirmed = false;
     isEditMode.value = false;
 };
-
-onMounted(() => {
-    store.fetchActiveFeedbackForms();
-});
 
 // NẠP DỮ LIỆU KHI MỞ MODAL
 watch(() => props.modelValue, (val) => {
@@ -86,8 +82,6 @@ watch(() => props.modelValue, (val) => {
         form.thumbnailUrl = props.proposal.thumbnailUrl || '';
         form.materialsUrl = props.proposal.materialsUrl || '';
         form.contentDetail = props.proposal.outline || '';
-        form.feedbackFormId = props.proposal.feedbackFormId || props.proposal.feedbackForm?.id || null;
-
         // Nạp data lịch của Admin
         adminSchedule.startDate = props.proposal.startDate ? props.proposal.startDate.split('.')[0] : '';
         adminSchedule.meetingUrl = props.proposal.meetingUrl || '';
@@ -132,7 +126,6 @@ const getPayload = () => {
 
 const handleCreate = async () => {
     if (!form.topic || !form.description) return ElMessage.warning("Vui lòng nhập chủ đề và mô tả");
-    if (!form.feedbackFormId) return ElMessage.warning("Vui lòng chọn Form đánh giá");
 
     loading.value = true;
     const success = await store.createProposal(getPayload());
@@ -148,7 +141,6 @@ const handleUpdateDraft = async () => {
 };
 
 const handleSubmit = async () => {
-    if (!form.feedbackFormId) return ElMessage.warning("Vui lòng chọn Form Đánh Giá trước khi gửi!");
     if (!form.topic || !form.description) return ElMessage.warning("Vui lòng nhập đủ chủ đề và mô tả");
 
     try {
@@ -174,13 +166,12 @@ const handleSubmit = async () => {
     }
 };
 </script>
-
 <template>
     <el-dialog :model-value="modelValue" @update:model-value="handleClose"
         :title="isReadOnly ? 'Chi Tiết Đề Xuất' : (isEditMode ? 'Cập nhật Đề Xuất' : 'Tạo Đề Xuất Mới')" width="850px"
         top="5vh" destroy-on-close>
 
-        <div class="space-y-5 py-2" v-loading="loading">
+        <div class="space-y-6 py-2" v-loading="loading">
 
             <div v-if="rejectionReason" class="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
                 <AlertTriangle class="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
@@ -191,31 +182,29 @@ const handleSubmit = async () => {
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div class="space-y-4">
+                
+                <div class="space-y-5">
                     <div>
-                        <label class="block text-sm font-bold mb-1 text-gray-700">Chủ đề Workshop <span
-                                class="text-red-500">*</span></label>
-                        <el-input v-model="form.topic" placeholder="VD: Nhập môn AI..." :disabled="isReadOnly" />
+                        <label class="block text-sm font-bold mb-1.5 text-gray-700">Chủ đề Workshop <span class="text-red-500">*</span></label>
+                        <el-input v-model="form.topic" placeholder="VD: Nhập môn AI..." :disabled="isReadOnly" size="large" />
                     </div>
 
                     <div>
-                        <label class="block text-sm font-bold mb-1 text-gray-700">Mô tả ngắn <span
-                                class="text-red-500">*</span></label>
+                        <label class="block text-sm font-bold mb-1.5 text-gray-700">Mô tả ngắn <span class="text-red-500">*</span></label>
                         <el-input v-model="form.description" type="textarea" :rows="4"
                             placeholder="Mô tả mục tiêu, đối tượng..." :disabled="isReadOnly" />
                     </div>
 
                     <div>
-                        <label class="block text-sm font-bold mb-1 text-gray-700">Form Đánh Giá <span
-                                class="text-red-500">*</span></label>
-                        <el-select v-model="form.feedbackFormId" placeholder="Chọn form đánh giá" class="w-full"
-                            :disabled="isReadOnly">
-                            <el-option v-for="f in workshopFeedbackForms" :key="f.id" :label="f.name" :value="f.id" />
-                        </el-select>
+                        <label class="block text-sm font-bold mb-1.5 text-gray-700 flex items-center gap-1">
+                            <LinkIcon class="w-4 h-4 text-blue-500" /> Link Tài Liệu
+                        </label>
+                        <el-input v-model="form.materialsUrl" :disabled="isReadOnly" placeholder="Link drive tài liệu..." size="large" />
                     </div>
                 </div>
 
-                <div class="space-y-4">
+                <div class="space-y-5">
+                    
                     <div class="bg-blue-50 p-4 rounded-xl border border-blue-100 space-y-3 relative overflow-hidden">
                         <div class="flex justify-between items-center mb-1">
                             <h4 class="font-bold text-blue-700 flex items-center gap-2 text-sm">
@@ -237,8 +226,7 @@ const handleSubmit = async () => {
                                 <div>
                                     <span class="block text-xs font-bold text-gray-500 mb-1">Bắt đầu:</span>
                                     <div class="font-medium bg-white p-2 rounded border border-blue-100">
-                                        {{ new Date(adminSchedule.startDate.replace('T', ' ')).toLocaleString('vi-VN')
-                                        }}
+                                        {{ new Date(adminSchedule.startDate.replace('T', ' ')).toLocaleString('vi-VN') }}
                                     </div>
                                 </div>
                                 <div>
@@ -251,8 +239,7 @@ const handleSubmit = async () => {
 
                             <div>
                                 <span class="block text-xs font-bold text-gray-500 mb-1">Link Meeting:</span>
-                                <div
-                                    class="font-medium bg-white p-2 rounded border border-blue-100 flex items-center gap-2 break-all text-sm">
+                                <div class="font-medium bg-white p-2 rounded border border-blue-100 flex items-center gap-2 break-all text-sm">
                                     <Video class="w-4 h-4 text-blue-400 shrink-0" />
                                     {{ adminSchedule.meetingUrl || 'Chưa cập nhật' }}
                                 </div>
@@ -263,14 +250,13 @@ const handleSubmit = async () => {
                             Admin chưa xếp lịch cho Workshop này. Bạn chỉ cần gửi nội dung đề xuất.
                         </div>
                     </div>
-
                     <div>
-                        <label class="block text-sm font-bold mb-1 text-gray-700 flex items-center gap-1">
-                            <ImageIcon class="w-4 h-4" /> Link Ảnh bìa
+                        <label class="block text-sm font-bold mb-1.5 text-gray-700 flex items-center gap-1">
+                            <ImageIcon class="w-4 h-4 text-orange-500" /> Link Ảnh bìa
                         </label>
 
                         <el-input v-model="form.thumbnailUrl" placeholder="Dán link ảnh (VD: https://imgur.com/...)"
-                            :disabled="isReadOnly" class="mb-3" clearable />
+                            :disabled="isReadOnly" class="mb-3" size="large" clearable />
 
                         <div v-if="form.thumbnailUrl"
                             class="relative w-full h-32 rounded-lg overflow-hidden border shadow-sm group bg-gray-100">
@@ -290,30 +276,18 @@ const handleSubmit = async () => {
                             <ImageIcon class="w-6 h-6 mb-1 opacity-50" />
                             <span class="text-xs">Chưa có ảnh minh họa</span>
                         </div>
-
-                        <p class="text-xs text-gray-500 mt-2 flex items-center gap-1">
-                            <Info class="w-3 h-3 inline-block" /> Lưu ý: Nên up link ảnh Canva để có chất lượng tốt
-                            nhất.
-                        </p>
                     </div>
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-5">
-                <div class="col-span-2">
-                    <label class="block text-sm font-bold mb-1 text-gray-700 flex items-center gap-1">
-                        <LinkIcon class="w-4 h-4" /> Link Tài Liệu
-                    </label>
-                    <el-input v-model="form.materialsUrl" :disabled="isReadOnly" placeholder="Link drive tài liệu..." />
-                </div>
-                <div class="col-span-2">
-                    <label class="block text-sm font-bold mb-1 text-gray-700 flex items-center gap-1">
-                        <BookOpen class="w-4 h-4 text-emerald-500" /> Giáo trình chi tiết
-                    </label>
-                    <el-input v-model="form.contentDetail" type="textarea" :rows="6" :disabled="isReadOnly"
-                        placeholder="Nội dung chi tiết..." />
-                </div>
+            <div class="pt-2">
+                <label class="block text-sm font-bold mb-1.5 text-gray-700 flex items-center gap-1">
+                    <BookOpen class="w-4 h-4 text-emerald-500" /> Giáo trình chi tiết
+                </label>
+                <el-input v-model="form.contentDetail" type="textarea" :rows="6" :disabled="isReadOnly"
+                    placeholder="Nội dung chi tiết của buổi Workshop (Các phần mục, timeline dự kiến...)" />
             </div>
+
         </div>
 
         <template #footer>

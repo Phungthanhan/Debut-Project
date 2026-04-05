@@ -29,7 +29,7 @@ const isEdit = computed(() => !!props.editData);
 const qForm = reactive<ExtendedQuestion>({
   id: undefined,
   content: "",
-  questionType: "rating", // [QUAN TRỌNG] Mặc định chữ thường
+  questionType: "rating",
   orderIndex: 1,
   options: "",
   choiceOptions: ["", ""],
@@ -43,10 +43,12 @@ watch(() => props.modelValue, (val) => {
       // EDIT MODE
       Object.assign(qForm, props.editData);
       
+      // 🔥 XỬ LÝ LỖI F12: Đảm bảo isRequired luôn là Boolean (nếu DB trả null thì thành false)
+      qForm.isRequired = props.editData.isRequired ?? false;
+      
       qForm.choiceOptions = ["", ""];
       const editDataWithOptions = props.editData as ExtendedQuestion;
       
-      // [QUAN TRỌNG] Check chữ thường
       if (['multiple_choice', 'checkbox'].includes(editDataWithOptions.questionType) && editDataWithOptions.options) {
         try {
           const parsed = JSON.parse(editDataWithOptions.options);
@@ -57,9 +59,9 @@ watch(() => props.modelValue, (val) => {
       // CREATE MODE
       Object.assign(qForm, {
         id: undefined, content: "", 
-        questionType: "rating", // [QUAN TRỌNG] Mặc định chữ thường
+        questionType: "rating", 
         orderIndex: props.nextOrderIndex, options: "", choiceOptions: ["", ""],
-        isRequired: true, isActive: true
+        isRequired: true, isActive: true // Mặc định là true khi tạo mới
       });
     }
   }
@@ -73,17 +75,15 @@ const handleSubmit = () => {
   if (!qForm.content.trim()) return ElMessage.warning("Vui lòng nhập nội dung câu hỏi");
 
   let finalOptions = null;
-  // [QUAN TRỌNG] Check chữ thường
   if (['multiple_choice', 'checkbox'].includes(qForm.questionType)) {
     const validOptions = qForm.choiceOptions.filter(opt => opt.trim() !== "");
     if (validOptions.length < 2) return ElMessage.warning("Nhập ít nhất 2 lựa chọn");
     finalOptions = JSON.stringify(validOptions);
   }
 
-  // Payload sạch
   const payload: any = {
     content: qForm.content,
-    questionType: qForm.questionType, // Đã là chữ thường
+    questionType: qForm.questionType,
     orderIndex: qForm.orderIndex,
     isRequired: qForm.isRequired,
     isActive: true,

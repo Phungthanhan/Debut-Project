@@ -3,6 +3,7 @@ package org.example.goalinproject.class_service_management.controller;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.class_service_management.dto.request.FeedbackFormRequest;
 import org.example.goalinproject.class_service_management.dto.request.FeedbackQuestionRequest;
+import org.example.goalinproject.class_service_management.dto.response.FeedbackDashboardResponse;
 import org.example.goalinproject.class_service_management.dto.response.PageResponse;
 import org.example.goalinproject.class_service_management.service.FeedbackService;
 import org.example.goalinproject.common.constant.FeedbackPermissions;
@@ -105,5 +106,23 @@ public class AdminFeedbackController {
     public ApiResponse<Void> deleteQuestion(@PathVariable Long id) {
         feedbackService.deleteQuestion(id);
         return ApiResponse.<Void>builder().message("Đã xóa câu hỏi").build();
+    }
+
+    // --- API NHÂN BẢN FORM ---
+    @PostMapping("/feedback-forms/{id}/clone")
+    @PreAuthorize("hasAuthority('" + FeedbackPermissions.FEEDBACK_FORM_CREATE + "')")
+    public ApiResponse<FeedbackForm> cloneForm(@PathVariable Long id) {
+        return ApiResponse.<FeedbackForm>builder()
+                .result(feedbackService.cloneForm(id))
+                .message("Đã tạo bản sao Form thành công")
+                .build();
+    }
+
+    @GetMapping("/feedback-dashboard")
+    @PreAuthorize("hasAuthority('" + FeedbackPermissions.FEEDBACK_RESULT_VIEW + "')")
+    public ApiResponse<FeedbackDashboardResponse> getDashboardStats() {
+        return ApiResponse.<FeedbackDashboardResponse>builder()
+                .result(feedbackService.getDashboardStats())
+                .build();
     }
 }

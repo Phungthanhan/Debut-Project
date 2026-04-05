@@ -29,4 +29,5 @@ public class CoachingResponse {
     private String googleEventId;
     private List<CoachingSlot> slots;
     private Long createdBy;
+    private Long feedbackFormId;
 }

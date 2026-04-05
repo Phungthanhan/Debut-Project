@@ -15,4 +15,5 @@ public class ServicePackageRequest {
     private Integer minStudentCount;
     private Boolean isPublic;
     private List<String>images;
+    private Long feedbackFormId;
 }

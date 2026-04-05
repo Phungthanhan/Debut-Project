@@ -5,7 +5,6 @@ import { useWorkshopStore, type WorkshopProposal } from '@/modules/workshop_mana
 import { storeToRefs } from 'pinia';
 import { AlertTriangle, Info, Clock, Video, Link as LinkIcon, FileText, BookOpen, Image as ImageIcon } from 'lucide-vue-next';
 const store = useWorkshopStore();
-const { feedbackForms } = storeToRefs(store);
 
 const props = defineProps<{ modelValue: boolean; proposal: WorkshopProposal }>();
 const emit = defineEmits(['update:modelValue', 'success']);
@@ -15,7 +14,6 @@ const form = reactive({
     contentDetail: '',
     thumbnailUrl: '',
     materialsUrl: '',
-    feedbackFormId: null as number | null,
 });
 
 // 2. State lưu lịch học do Admin cài đặt (Chỉ để hiển thị)
@@ -28,14 +26,6 @@ const adminSchedule = reactive({
 
 const loading = ref(false);
 
-onMounted(() => {
-    store.fetchActiveFeedbackForms();
-});
-
-const workshopFeedbackForms = computed(() => {
-    return feedbackForms.value.filter((f: any) => f.appliesTo === 'WORKSHOP' && f.isActive);
-});
-
 // 🛠️ HÀM NẠP DỮ LIỆU TỪ PROPOSAL
 watch(() => props.proposal, (newVal) => {
     if (newVal) {
@@ -43,7 +33,6 @@ watch(() => props.proposal, (newVal) => {
         form.contentDetail = newVal.outline || '';
         form.thumbnailUrl = newVal.thumbnailUrl || '';
         form.materialsUrl = newVal.materialsUrl || '';
-        form.feedbackFormId = newVal.feedbackFormId || null;
 
         // Nạp dữ liệu thời gian (Do admin trả về từ DTO)
         adminSchedule.startDate = newVal.startDate || '';
@@ -63,7 +52,6 @@ const handleClose = () => emit('update:modelValue', false);
 
 // 🛠️ XỬ LÝ LƯU NỘI DUNG (KHÔNG GỬI THỜI GIAN LÊN)
 const handleSubmit = async () => {
-    if (!form.feedbackFormId) return ElMessage.warning("Vui lòng chọn Form đánh giá");
 
     loading.value = true;
     try {
@@ -71,7 +59,6 @@ const handleSubmit = async () => {
             contentDetail: form.contentDetail,
             thumbnailUrl: form.thumbnailUrl,
             materialsUrl: form.materialsUrl,
-            feedbackFormId: form.feedbackFormId,
         };
 
         await store.updateContent(props.proposal.id, payload);
@@ -200,14 +187,6 @@ const isReadOnly = computed(() => {
                             <ImageIcon class="w-6 h-6 mb-1 opacity-50" />
                             <span class="text-xs">Chưa có ảnh minh họa</span>
                         </div>
-
-                        <div class="bg-blue-50 p-2 rounded mt-2 border border-blue-100">
-                            <p class="text-[11px] text-gray-600 leading-relaxed">
-                                <Info class="w-3 h-3 inline-block text-blue-500 mb-0.5" /> 
-                                <b>Mẹo dán link ảnh:</b> Hệ thống không thể đọc link chia sẻ của Canva hay Google Drive. <br>
-                                👉 Hãy nhấp chuột phải vào bức ảnh trên web, chọn <b>"Sao chép địa chỉ hình ảnh"</b> (Copy image address) và dán vào đây.
-                            </p>
-                        </div>
                     </div>
                 </div>
                 <div class="space-y-4">
@@ -216,14 +195,6 @@ const isReadOnly = computed(() => {
                             <LinkIcon class="w-4 h-4" /> Link Tài Liệu
                         </label>
                         <el-input v-model="form.materialsUrl" placeholder="Link Google Drive..." />
-                    </div>
-                    <div>
-                        <label class="block text-sm font-bold text-gray-700 mb-1 flex items-center gap-1">
-                            <FileText class="w-4 h-4 text-indigo-500" /> Form Đánh Giá *
-                        </label>
-                        <el-select v-model="form.feedbackFormId" placeholder="Chọn form" class="w-full">
-                            <el-option v-for="f in workshopFeedbackForms" :key="f.id" :label="f.name" :value="f.id" />
-                        </el-select>
                     </div>
                 </div>
             </div>

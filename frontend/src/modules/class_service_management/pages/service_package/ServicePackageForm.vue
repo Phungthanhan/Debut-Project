@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { ref, reactive, watch, computed } from "vue";
+import { ref, reactive, watch, computed, onMounted } from "vue";
 import { ElDialog, ElMessage, ElUpload, type UploadProps, type UploadUserFile } from 'element-plus';
-import { Plus, Box, Edit, CloudUpload, DollarSign, Users, Info } from "lucide-vue-next";
+import { Plus, Box, Edit, CloudUpload, DollarSign, Users, Info, ClipboardList } from "lucide-vue-next";
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 import BaseInput from "@/shared/components/base/BaseInput.vue";
 import BaseSelect from "@/shared/components/base/BaseSelect.vue";
 import BaseTextarea from "@/shared/components/base/BaseTextarea.vue";
 import BaseSwitch from "@/shared/components/base/BaseSwitch.vue";
 import { useServicePackageStore, type ServicePackageExtended } from "@/modules/class_service_management/stores/servicePackage.store";
+import axios from 'axios';
 
 const store = useServicePackageStore();
 const props = defineProps<{ modelValue: boolean; editData: ServicePackageExtended | null; }>();
@@ -17,10 +18,13 @@ const loading = ref(false);
 const fileList = ref<UploadUserFile[]>([]);
 const uploadDialogVisible = ref(false);
 const dialogImageUrl = ref('');
+const classTypes = ref<any[]>([]);
+const feedbackForms = ref<any[]>([]);
 
-const form = reactive<ServicePackageExtended>({
+const form = reactive<ServicePackageExtended & { feedbackFormId?: number | null }>({
   code: "", name: "", description: "", classTypeId: 1, defaultPrice: 0,
-  targetStudentCount: 20, minStudentCount: 5, isPublic: true, isActive: true, images: []
+  targetStudentCount: 20, minStudentCount: 5, isPublic: true, isActive: true, images: [],
+  feedbackFormId: null
 });
 
 const errors = reactive({ code: "", name: "", classTypeId: "", defaultPrice: "", description: "", targetStudentCount: "", minStudentCount: "" });
@@ -30,13 +34,45 @@ watch(() => props.modelValue, (val) => {
   if (val) {
     if (props.editData) {
       Object.assign(form, props.editData);
+      form.feedbackFormId = (props.editData as any).feedbackFormId || null;
       fileList.value = (props.editData.images || []).map((url, index) => ({ name: `Image ${index + 1}`, url: url }));
     } else {
-      Object.assign(form, { id: undefined, code: "", name: "", description: "", classTypeId: 1, defaultPrice: 0, targetStudentCount: 20, minStudentCount: 5, isPublic: true, isActive: true, images: [] });
+      const defaultTypeId = classTypes.value.length > 0 ? classTypes.value[0].id : 1;
+      
+      Object.assign(form, { 
+        id: undefined, code: "", name: "", description: "", 
+        classTypeId: defaultTypeId, // Gán ngầm bên dưới, không cho user thấy
+        defaultPrice: 0, targetStudentCount: 20, minStudentCount: 5, isPublic: true, isActive: true, images: [], feedbackFormId: null 
+      });
       fileList.value = [];
     }
     Object.keys(errors).forEach(key => (errors as any)[key] = "");
   }
+});
+
+const loadReferenceData = async () => {
+  try {
+    const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+    const headers = { Authorization: `Bearer ${token}` };
+    
+    // 1. Lấy Class Types (🔥 ĐÃ THÊM /admin/ VÀO URL)
+    const resClass = await axios.get('http://localhost:8080/api/v1/admin/class-types', { headers });
+    classTypes.value = resClass.data?.result || resClass.data || [];
+
+    // 2. Lấy Feedback Forms
+    const resForms = await axios.get('http://localhost:8080/api/v1/admin/feedback-forms', { headers, params: { size: 100 } });
+    feedbackForms.value = resForms.data?.result?.content || [];
+  } catch (error) {
+    console.error("Lỗi tải dữ liệu tham chiếu:", error);
+  }
+};
+
+onMounted(() => {
+  loadReferenceData();
+}); 
+
+const filteredFeedbackForms = computed(() => {
+  return feedbackForms.value.filter(f => f.appliesTo === 'PUBLIC_CLASS' && f.isActive);
 });
 
 const generatePackageCode = () => `PKG_${Date.now().toString().slice(-6)}`;
@@ -198,40 +234,36 @@ const submitForm = async () => {
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div class="bg-emerald-50/30 p-5 rounded-xl border border-emerald-100 space-y-4">
+        <div class="bg-emerald-50/30 p-5 rounded-xl border border-emerald-100 space-y-4">
             <h3 class="text-sm font-bold text-emerald-800 flex items-center gap-2">
               <DollarSign class="w-4 h-4" /> Học phí & Loại lớp
             </h3>
-            <div class="space-y-1.5"><label class="text-sm font-semibold text-gray-700">Loại lớp <span
-                  class="text-red-500">*</span></label>
-              <BaseSelect v-model="form.classTypeId" :error="errors.classTypeId">
-                <option :value="1">Lớp tiêu chuẩn</option>
-                <option :value="2">Coaching 1:1</option>
-                <option :value="3">Workshop</option>
-              </BaseSelect>
-            </div>
-            <div class="space-y-1.5"><label class="text-sm font-semibold text-gray-700">Giá niêm yết (VNĐ) <span
-                  class="text-red-500">*</span></label>
-              <BaseInput v-model="form.defaultPrice" type="number" min="0" step="10000" :error="errors.defaultPrice"
-                class="!text-emerald-600 !font-bold" />
-            </div>
-          </div>
-
-          <div class="bg-blue-50/30 p-5 rounded-xl border border-blue-100 space-y-4">
-            <h3 class="text-sm font-bold text-blue-800 flex items-center gap-2">
-              <Users class="w-4 h-4" /> Quy mô lớp học
-            </h3>
+            
             <div class="grid grid-cols-2 gap-4">
-              <div class="space-y-1.5"><label class="text-sm font-semibold text-gray-700">Tối thiểu</label>
-                <BaseInput v-model="form.minStudentCount" type="number" />
+              <div class="space-y-1.5">
+                <label class="text-sm font-semibold text-gray-700">Loại lớp <span class="text-red-500">*</span></label>
+                
+                <div class="w-full border border-gray-200 bg-gray-100 p-2 rounded-lg text-sm font-black text-blue-700 cursor-not-allowed flex items-center h-10 px-3 uppercase tracking-widest shadow-inner">
+                  LỚP PUBLIC
+                </div>
               </div>
-              <div class="space-y-1.5"><label class="text-sm font-semibold text-gray-700">Mục tiêu (Max)</label>
-                <BaseInput v-model="form.targetStudentCount" type="number" />
+
+              <div class="space-y-1.5">
+                <label class="text-sm font-semibold text-gray-700">Giá niêm yết (VNĐ) <span class="text-red-500">*</span></label>
+                <BaseInput v-model="form.defaultPrice" type="number" min="0" step="10000" :error="errors.defaultPrice" class="!text-emerald-600 !font-bold" />
               </div>
             </div>
+
+            <div class="space-y-1.5 pt-2 border-t border-emerald-100/50">
+              <label class="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+                <ClipboardList class="w-4 h-4 text-emerald-600" /> Cài đặt Form Đánh giá
+              </label>
+              <el-select v-model="form.feedbackFormId" placeholder="Chọn form đánh giá Public..." class="!w-full" size="large" clearable>
+                <el-option v-for="f in filteredFeedbackForms" :key="f.id" :label="f.name" :value="f.id" />
+              </el-select>
+              <p class="text-[11px] text-gray-500 mt-1">Hệ thống chỉ hiển thị các Form Đánh Giá dành riêng cho Lớp Public.</p>
+            </div>
           </div>
-        </div>
 
         <div class="flex items-center gap-8 px-2">
           <div class="flex items-center gap-3 cursor-pointer group" @click="form.isPublic = !form.isPublic">

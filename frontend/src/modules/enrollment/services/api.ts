@@ -99,5 +99,32 @@ export const EnrollmentAPI = {
 
   submitCoachingSurvey(surveyId: number, payload: { answers: { questionId: number, selectedOptionId: string }[] }) {
     return request.post<ApiResponse<any>>(`/coaching-surveys/${surveyId}/submit`, payload);
-  }
+  },
+// ==========================================
+  // 🔥 API FEEDBACK LỚP HỌC (MỚI CHUYỂN SANG)
+  // ==========================================
+  
+  // 1. Lấy danh sách câu hỏi theo classId
+  getFeedbackQuestions(classId: number, params?: { type: string }) {
+  return request.get<ApiResponse<any>>(`/feedback-questions/class/${classId}`, { params });
+},
+
+  // 2. Gửi form đánh giá
+  submitClassFeedback(payload: { 
+  classId: number, 
+  targetType?: string, 
+  answers: { 
+    questionId: number, 
+    targetId?: number | null, // ID của Mentor cụ thể
+    answerRating?: number, 
+    answerText?: string 
+  }[] 
+}) {
+  return request.post<ApiResponse<any>>('/feedback-answers/submit', payload);
+},
+
+  // 3. Xem lại đánh giá đã gửi
+  getMyClassFeedback(classId: number, params?: { type: string }) {
+  return request.get<ApiResponse<any>>(`/feedback-answers/class/${classId}/my-response`, { params });
+}
 };

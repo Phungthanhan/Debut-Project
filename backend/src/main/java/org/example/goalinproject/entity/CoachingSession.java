@@ -24,6 +24,9 @@ public class CoachingSession {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "feedback_form_id")
+    private Long feedbackFormId;
+
     @Column(name = "title", length = 255)
     private String title;
 

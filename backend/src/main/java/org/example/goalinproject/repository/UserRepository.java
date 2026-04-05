@@ -92,4 +92,26 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "WHERE u.email = :identifier OR sp.phone = :identifier")
     Optional<User> findUserByEmailOrPhone(@Param("identifier") String identifier);
 
+    @Query("""
+        SELECT DISTINCT u 
+        FROM User u 
+        JOIN ClassEntity c ON c.instructorId = u.id 
+        JOIN ClassParticipation cp ON cp.classId = c.id 
+        WHERE cp.studentId = :studentId 
+          AND c.blueprintId IN (
+              SELECT ps.blueprintId 
+              FROM PathwaySession ps 
+              WHERE ps.pathwayId = (
+                  SELECT ps2.pathwayId 
+                  FROM PathwaySession ps2 
+                  JOIN ClassEntity c2 ON c2.blueprintId = ps2.blueprintId 
+                  WHERE c2.id = :currentClassId
+              )
+          )
+    """)
+    List<User> findInstructorsByStudentPathway(
+            @Param("studentId") Long studentId,
+            @Param("currentClassId") Long currentClassId
+    );
+
 }

@@ -10,7 +10,6 @@ import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.class_service_management.service.CoachingService;
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
-import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
@@ -18,7 +17,7 @@ import org.example.goalinproject.enrollment.dto.response.MyCoachingResponse;
 import org.example.goalinproject.enrollment.dto.response.MyCoachingSlotResponse;
 import org.example.goalinproject.enrollment.enums.TransactionType;
 import org.example.goalinproject.entity.*;
-import org.example.goalinproject.interaction_feedback.enums.RefundType;
+import org.example.goalinproject.enrollment.enums.RefundType;
 import org.example.goalinproject.promotion.enums.TransactionStatus;
 import org.example.goalinproject.repository.*;
 import org.example.goalinproject.user.enums.StudentStatus;
@@ -154,10 +153,6 @@ public class CoachingServiceImpl implements CoachingService {
         User currentUser = getCurrentUser();
         Long instructorIdToSave = req.getInstructorId();
 
-//        if (!isAdmin(currentUser)) {
-//            instructorIdToSave = currentUser.getId();
-//        }
-
         if (req.getOperatorId() != null) {
             User op = userRepo.findById(req.getOperatorId())
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy người phụ trách"));
@@ -177,6 +172,7 @@ public class CoachingServiceImpl implements CoachingService {
                 .instructorId(instructorIdToSave)
                 .operatorId(req.getOperatorId())
                 .operatorStatus(req.getOperatorId() != null ? EOperatorStatus.PENDING : null)
+                .feedbackFormId(req.getFeedbackFormId())
                 .createdBy(currentUser.getId())
                 .status(ECoachingStatus.DRAFT)
                 .isPaid(false)
@@ -341,6 +337,7 @@ public class CoachingServiceImpl implements CoachingService {
         session.setDescription(req.getDescription());
         session.setStudentId(req.getStudentId());
         session.setInstructorId(req.getInstructorId());
+        session.setFeedbackFormId(req.getFeedbackFormId());
 
         Long newOperatorId = req.getOperatorId();
         if (newOperatorId != null && !newOperatorId.equals(session.getOperatorId())) {
@@ -500,6 +497,7 @@ public class CoachingServiceImpl implements CoachingService {
                 .operatorId(session.getOperatorId())
                 .operatorStatus(session.getOperatorStatus())
                 .googleEventId(session.getGoogleEventId())
+                .feedbackFormId(session.getFeedbackFormId())
                 .createdAt(session.getCreatedAt())
                 .slots(sessionSlots)
                 .createdBy(session.getCreatedBy())
@@ -609,6 +607,7 @@ public class CoachingServiceImpl implements CoachingService {
                     .meetingLink(session.getMeetingLink())
                     .status(session.getStatus() != null ? session.getStatus().name() : "SCHEDULED")
                     .isPaid(session.getIsPaid())
+                    .feedbackFormId(session.getFeedbackFormId())
                     .slots(slotResponses)
                     .build();
         }).collect(Collectors.toList());

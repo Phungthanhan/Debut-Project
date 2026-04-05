@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, reactive, h, watch } from "vue";
+import { ref, onMounted, reactive, h, watch, computed } from "vue"; 
 import { useRouter } from "vue-router";
 import { ElDialog, ElPagination, ElTag, ElSelect, ElOption, ElButton } from "element-plus";
 import { Search, Plus, ClipboardList, LayoutTemplate } from "lucide-vue-next";
@@ -15,7 +15,9 @@ import { useFeedbackFormStore } from "@/modules/class_service_management/stores/
 import { storeToRefs } from "pinia";
 import type { FeedbackForm } from "../../services/feedback.service";
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
+import axios from 'axios';
 
+const classTypes = ref<any[]>([]);
 const authStore = useAuthStore();
 const router = useRouter();
 const store = useFeedbackFormStore();
@@ -42,6 +44,23 @@ const loadData = () => {
     });
 };
 
+const loadClassTypes = async () => {
+    try {
+        const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+        const res = await axios.get('http://localhost:8080/api/v1/admin/class-types', {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        classTypes.value = res.data?.result || [];
+        
+        // Gán giá trị mặc định cho form tạo mới
+        if (classTypes.value.length > 0) {
+            formModel.appliesTo = classTypes.value[0].code;
+        }
+    } catch (error) {
+        console.error("Lỗi tải loại lớp:", error);
+    }
+};
+
 watch([searchQuery, filterAppliesTo, filterStatus], () => { currentPage.value = 1; loadData(); });
 const handleSizeChange = (val: number) => { pageSize.value = val; currentPage.value = 1; loadData(); };
 const handleCurrentChange = (val: number) => { currentPage.value = val; loadData(); };
@@ -65,7 +84,9 @@ const handleCreate = async () => {
     submitting.value = false;
     if (result) {
         showModal.value = false;
-        formModel.code = ""; formModel.name = ""; formModel.appliesTo = "PUBLIC_CLASS";
+        formModel.code = "";
+        formModel.name = "";
+        formModel.appliesTo = classTypes.value.length > 0 ? classTypes.value[0].code : "";
 
         // Nếu trả về ID thì chuyển trang, không thì reload
         if (typeof result === 'number') {
@@ -89,18 +110,20 @@ const openDetail = (row: FeedbackForm) => {
     if (row.id) router.push({ name: 'admin-feedback-detail', params: { id: row.id } });
 };
 
-const columns = [
+// 🔥 SỬA MẢNG COLUMNS THÀNH COMPUTED
+const columns = computed(() => [
     { key: 'code', label: 'Mã Form', width: '150px', render: (val: string) => h('span', { class: 'font-mono text-xs font-bold text-gray-500 bg-gray-100 px-2 py-1 rounded border' }, val) },
     {
         key: 'name', label: 'Tên Form Đánh Giá', minWidth: '220px',
         render: (val: string, row: any) => h('span', { class: 'font-bold text-gray-800 hover:text-indigo-600 cursor-pointer transition-colors', onClick: () => openDetail(row) }, val)
     },
     {
-        key: 'appliesTo', label: 'Áp dụng cho', width: '150px', align: 'center',
+        key: 'appliesTo', label: 'Áp dụng cho', width: '220px', align: 'center',
         render: (val: string) => {
-            const map: any = { 'PUBLIC_CLASS': { t: 'info', l: 'Lớp đại trà' }, 'COACHING_1_1': { t: 'warning', l: 'Coaching 1:1' }, 'WORKSHOP': { t: 'success', l: 'Workshop' } };
-            const c = map[val] || { t: '', l: val };
-            return h(ElTag, { type: c.t, effect: 'plain', class: 'font-medium' }, () => c.l);
+            // Tự động tìm tên loại lớp từ DB
+            const matchedType = classTypes.value.find(c => c.code === val);
+            const label = matchedType ? matchedType.name : val;
+            return h(ElTag, { type: 'primary', effect: 'plain', class: 'font-medium' }, () => label);
         }
     },
     {
@@ -111,20 +134,21 @@ const columns = [
         key: 'actions', label: 'Thao tác', width: '180px', align: 'center', fixed: 'right',
         render: (_: any, row: any) => {
             const btns = [];
-            // 🛠️ CHECK QUYỀN PUBLISH CHO NÚT BẬT/TẮT FORM
             if (authStore.hasPermission('FEEDBACK_FORM_PUBLISH')) {
                 btns.push(h(LockSwitch, { modelValue: row.isActive, id: row.id, onChange: (val: boolean) => toggleStatus(row, val) }));
             }
-            // 🛠️ CHECK QUYỀN UPDATE CHO NÚT SỬA
             if (authStore.hasPermission('FEEDBACK_FORM_UPDATE')) {
                 btns.push(h(EditButton, { onClick: () => openDetail(row) }));
             }
             return h('div', { class: 'flex items-center justify-center gap-4' }, btns);
         }
     }
-];
+]);
 
-onMounted(loadData);
+onMounted(() => {
+    loadClassTypes();
+    loadData();
+});
 </script>
 
 <template>
@@ -159,9 +183,9 @@ onMounted(loadData);
                     <div class="md:col-span-4">
                         <BaseSelect v-model="filterAppliesTo" class="!h-10">
                             <option value="">Tất cả loại lớp</option>
-                            <option value="PUBLIC_CLASS">Lớp đại trà</option>
-                            <option value="COACHING_1_1">Coaching 1:1</option>
-                            <option value="WORKSHOP">Workshop</option>
+                            <option v-for="ct in classTypes" :key="ct.code" :value="ct.code">
+                                {{ ct.name }}
+                            </option>
                         </BaseSelect>
                     </div>
                     <div class="md:col-span-3">
@@ -204,9 +228,9 @@ onMounted(loadData);
                     <BaseInput v-model="formModel.name" label="Tên Form" placeholder="VD: Đánh giá cuối khóa"
                         :error="errors.name" />
                     <BaseSelect v-model="formModel.appliesTo" label="Áp dụng cho">
-                        <option value="PUBLIC_CLASS">Lớp đại trà</option>
-                        <option value="COACHING_1_1">Coaching 1:1</option>
-                        <option value="WORKSHOP">Workshop</option>
+                        <option v-for="ct in classTypes" :key="ct.code" :value="ct.code">
+                            {{ ct.name }} ({{ ct.code }})
+                        </option>
                     </BaseSelect>
                 </div>
 
