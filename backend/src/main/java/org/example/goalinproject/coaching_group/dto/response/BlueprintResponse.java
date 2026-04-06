@@ -12,7 +12,7 @@ public class BlueprintResponse {
     private Long id;
     private String name;
     private Boolean isActive;
-    // 🔥 Đã xóa defaultPrice
-    // 🔥 Thêm list này để nhả về cho Frontend
+    private String description;
+    private Long surveyId;
     private List<String> matchingTags;
 }

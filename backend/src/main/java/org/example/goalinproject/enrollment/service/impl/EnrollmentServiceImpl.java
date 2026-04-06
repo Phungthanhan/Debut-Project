@@ -109,9 +109,6 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .build();
     }
 
-    // ========================================================================
-    // 2. TẠO BOOKING (ĐÃ FIX ID REFERENCE)
-    // ========================================================================
     @Override
     @Transactional
     public BookingResponse createBooking(BookingRequest request, User currentUser, String clientIp) {

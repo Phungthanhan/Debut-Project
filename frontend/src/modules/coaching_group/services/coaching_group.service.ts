@@ -85,7 +85,7 @@ class CoachingGroupService {
   }
   
   saveAvailabilities(data: InstructorAvailabilityDto[]) { 
-    return request.post<any, ApiResponse<any>>('/coach/availability', { slots: data }); 
+    return request.post<any, ApiResponse<any>>('/coach/availability', data);
   }
 
   // 🔥 BỔ SUNG: API yêu cầu gửi OTP rút tiền

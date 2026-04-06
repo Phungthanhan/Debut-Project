@@ -4,7 +4,7 @@
     <div class="mb-8">
       <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
         <div>
-          <h1 class="text-2xl font-black text-gray-900 tracking-tight">Sở Chỉ Huy: Vận Hành Lớp Học 🚀</h1>
+          <h1 class="text-2xl font-black text-gray-900 tracking-tight">Sở Chỉ Huy: Vận Hành Lớp Học</h1>
           <p class="text-gray-500 text-sm mt-1">Điều phối Giáo trình, Mentor và giám sát chất lượng các chặng Coaching.</p>
         </div>
         <el-button v-permission="'COACHING_CLASS_CREATE'" type="primary" size="large" class="font-bold shadow-lg shadow-indigo-200 px-6 rounded-xl" @click="openCreateDrawer">

@@ -3,7 +3,7 @@
     <div class="mb-6 flex justify-between items-center">
       <div>
         <h1 class="text-2xl font-bold text-gray-800">
-          Quản lý Giáo Trình (Blueprints) 📚
+          Quản lý Giáo Trình (Blueprints)
         </h1>
         <p class="text-gray-500 text-sm mt-1">
           Định nghĩa nội dung từng buổi học, thẻ yêu cầu và bài khảo sát cuối
@@ -22,7 +22,7 @@
             <div class="flex justify-between items-center">
               <h3 class="font-bold text-gray-800">
                 {{
-                  isEditing ? "✏️ Cập nhật Giáo trình" : "✨ Tạo Giáo trình mới"
+                  isEditing ? "Cập nhật Giáo trình" : "Tạo Giáo trình mới"
                 }}
               </h3>
               <el-button
