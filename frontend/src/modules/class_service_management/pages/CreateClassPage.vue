@@ -210,6 +210,21 @@
                   />
                 </el-select>
               </el-form-item>
+              <el-form-item
+                label="Form Feedback (Mẫu đánh giá)"
+                class="font-bold text-slate-700 mt-2"
+              >
+                <div class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0 shadow-inner">
+                    <el-icon><Document /></el-icon>
+                  </div>
+                  <div class="flex flex-col">
+                    <span class="text-sm font-extrabold text-slate-800" :class="{'text-slate-400': !form.serviceId}">
+                      {{ selectedServiceFeedbackName }}
+                    </span>
+                  </div>
+                </div>
+              </el-form-item>
 
               <el-row :gutter="16">
                 <el-col :span="12">
@@ -269,55 +284,20 @@
                 </div>
               </el-form-item>
 
-              <el-form-item class="mb-6">
-                <div
-                  class="flex items-end gap-3 w-full bg-slate-50 p-4 rounded-2xl border border-slate-100"
+              <el-form-item label="Link Google Meet (Phòng học trực tuyến)" class="font-bold text-slate-700 mb-6">
+                <el-input 
+                  v-model="form.meetLink" 
+                  placeholder="Hệ thống sẽ tự động tạo khi Chốt lớp, hoặc bạn có thể nhập thủ công..."
+                  :disabled="!['CONFIRMED', 'IN_PROGRESS'].includes(form.status)"
+                  class="premium-input"
+                  size="large"
                 >
-                  <FeedbackFormSelect
-                    v-model="form.feedbackFormId"
-                    :disabled="isReadOnly && !isEditingFeedback"
-                    class="flex-1"
-                  />
-
-                  <el-button
-                    v-if="isReadOnly && !isEditingFeedback"
-                    type="primary"
-                    plain
-                    icon="Edit"
-                    size="large"
-                    @click="isEditingFeedback = true"
-                    class="!rounded-xl !font-bold bg-white"
-                  >
-                    Đổi
-                  </el-button>
-
-                  <template v-if="isEditingFeedback">
-                    <el-button
-                      type="success"
-                      icon="Check"
-                      size="large"
-                      class="!rounded-xl !px-5 shadow-emerald-glow border-none"
-                      style="
-                        background: linear-gradient(
-                          135deg,
-                          #10b981 0%,
-                          #059669 100%
-                        );
-                      "
-                      :loading="isSavingFeedback"
-                      @click="submitUpdateFeedback"
-                      >Lưu</el-button
-                    >
-                    <el-button
-                      type="info"
-                      plain
-                      size="large"
-                      class="!rounded-xl bg-white"
-                      @click="cancelEditFeedback"
-                      >Hủy</el-button
-                    >
+                  <template #append v-if="!['CONFIRMED', 'IN_PROGRESS'].includes(form.status)">
+                    <el-tooltip content="Chỉ được phép chỉnh sửa link khi lớp đã được Chốt (Confirmed)">
+                      <el-icon><Lock /></el-icon>
+                    </el-tooltip>
                   </template>
-                </div>
+                </el-input>
               </el-form-item>
 
               <div
@@ -575,10 +555,10 @@ import { ref, reactive, onMounted, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   Check,
-  Delete,
+  Lock,
   RefreshLeft,
   Clock,
-  Timer,
+  Document,
   InfoFilled,
   Platform,
   Edit,
@@ -593,37 +573,9 @@ import moment from "moment";
 import ClassScheduleTab from "@/modules/class_service_management/pages/ClassScheduleTab.vue";
 import ClassStudentList from "@/modules/class_service_management/pages/ClassStudentList.vue";
 import ClassOperatorSection from "@/modules/class_service_management/pages/ClassOperatorSection.vue";
-import FeedbackFormSelect from "@/modules/class_service_management/pages/FeedbackFormSelect.vue";
 import ClassWaitlistTab from "@/modules/class_service_management/pages/ClassWaitlistTab.vue";
 
 import { useClassStore } from "@/modules/class_service_management/stores/class.store";
-
-// --- Form Feedback Logic (100% giữ nguyên) ---
-const isEditingFeedback = ref(false);
-const isSavingFeedback = ref(false);
-const originalFeedbackId = ref(null);
-
-const cancelEditFeedback = () => {
-  form.feedbackFormId = originalFeedbackId.value;
-  isEditingFeedback.value = false;
-};
-const submitUpdateFeedback = async () => {
-  if (!form.feedbackFormId)
-    return ElMessage.warning("Vui lòng chọn 1 Form Feedback!");
-  isSavingFeedback.value = true;
-  try {
-    await request.patch(`/admin/classes/${classId.value}/feedback-form`, {
-      feedbackFormId: form.feedbackFormId,
-    });
-    ElMessage.success("Đã đổi Form Feedback thành công!");
-    originalFeedbackId.value = form.feedbackFormId;
-    isEditingFeedback.value = false;
-  } catch (e: any) {
-    ElMessage.error(e.response?.data?.message || "Lỗi khi đổi form feedback");
-  } finally {
-    isSavingFeedback.value = false;
-  }
-};
 
 // --- Setup ---
 const route = useRoute();
@@ -647,7 +599,7 @@ const form = reactive<any>({
   registrationDeadline: "",
   requiresPaymentBeforeConfirm: true,
   status: "DRAFT",
-  feedbackFormId: null,
+  meetLink: "",
 });
 
 const rules = reactive({
@@ -692,7 +644,6 @@ const initData = async () => {
       if (resDetail.result) {
         const data = resDetail.result;
         Object.assign(form, data);
-        originalFeedbackId.value = data.feedbackFormId;
         if (data.instructor) {
           form.instructorId = data.instructor.id;
           form.instructor = data.instructor;
@@ -713,6 +664,9 @@ const initData = async () => {
         }));
         initialSchedules.value = loadedSchedules;
         finalSchedules.value = [...loadedSchedules];
+        if (loadedSchedules.length > 0 && loadedSchedules[0].meetingUrl) {
+            form.meetLink = loadedSchedules[0].meetingUrl;
+        }
       }
     }
   } catch (e) {
@@ -864,17 +818,13 @@ const handleSaveAll = async () => {
           finalSchedules.value.map((s) => {
             const payload = {
               title: s.title,
-              startTime: moment(s.start || s.startTime).format(
-                "YYYY-MM-DDTHH:mm:ss",
-              ),
+              startTime: moment(s.start || s.startTime).format("YYYY-MM-DDTHH:mm:ss"),
               endTime: moment(s.end || s.endTime).format("YYYY-MM-DDTHH:mm:ss"),
-              meetingUrl: s.meetingUrl || "",
+              meetingUrl: form.meetLink ? form.meetLink : (s.meetingUrl || ""),
             };
+            
             if (String(s.id).includes("draft_"))
-              return request.post(
-                `/admin/classes/${targetId}/schedules`,
-                payload,
-              );
+              return request.post(`/admin/classes/${targetId}/schedules`, payload);
             else
               return request.put(`/admin/classes/schedules/${s.id}`, payload);
           }),
@@ -895,11 +845,27 @@ const formatDateTime = (d: any) => moment(d).format("DD/MM/YYYY HH:mm");
 const formatTime = (d: any) => moment(d).format("HH:mm");
 const isClassOpen = computed(() => form.status === "OPEN");
 const isReadOnly = computed(() =>
-  ["OPEN", "CLOSED", "CONFIRMED", "CANCELLED"].includes(form.status),
+  ["CLOSED", "CANCELLED"].includes(form.status)
 );
 const statusColor = computed(() =>
   form.status === "OPEN" ? "success" : "info",
 );
+
+const selectedServiceFeedbackName = computed(() => {
+  if (!form.serviceId) return "Chưa chọn Gói dịch vụ";
+  
+  const s = serviceOptions.value.find((i) => i.id === form.serviceId);
+  if (!s) return "Không tìm thấy thông tin";
+
+  // Nếu BE có trả về tên (Trường hợp 1 hoặc BE đã viết DTO)
+  if (s.feedbackFormName) return s.feedbackFormName;
+  if (s.feedbackForm && s.feedbackForm.name) return s.feedbackForm.name;
+
+  // Nếu BE chỉ trả về ID (Trường hợp 2)
+  if (s.feedbackFormId) return `Feedback (Mã ID: ${s.feedbackFormId})`;
+  if (s.feedbackFormName) return s.feedbackFormName;
+  return "Form Đánh giá Mặc định của Gói";
+});
 </script>
 
 <style scoped>

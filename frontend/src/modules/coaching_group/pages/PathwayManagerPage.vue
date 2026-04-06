@@ -46,6 +46,23 @@
                 />
               </el-form-item>
 
+              <el-form-item label="Form Feedback (Mẫu đánh giá)" class="col-span-2">
+                <el-select 
+                  v-model="form.feedbackFormId" 
+                  placeholder="Chọn form đánh giá (Chỉ hiển thị loại Group Coaching)..." 
+                  class="w-full" 
+                  clearable 
+                  filterable
+                >
+                  <el-option 
+                    v-for="f in feedbackForms" 
+                    :key="f.id" 
+                    :label="f.name" 
+                    :value="f.id" 
+                  />
+                </el-select>
+              </el-form-item>
+
               <el-form-item label="Đối tượng (Target)">
                 <el-select v-model="form.targetAgeGroup" class="w-full">
                   <el-option label="Lớp 9 - 11" value="TARGET_9_11" />
@@ -252,9 +269,10 @@ import AdminService, {
   type BlueprintResponse,
   type PathwayDetailResponse,
 } from "../services/admin.service";
-// 🛠️ ĐÃ THÊM: Import AuthStore
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
+import request from "@/shared/services/request"; 
 
+const feedbackForms = ref<any[]>([]);
 const authStore = useAuthStore();
 const store = useAdminStore();
 // ... (Phần logic script bên dưới giữ nguyên y hệt của bạn) ...
@@ -272,6 +290,7 @@ const form = ref({
   totalSessions: 3,
   minStudents: 6,
   maxStudents: 12,
+  feedbackFormId: undefined as number | undefined,
   sessions: [
     { sessionIndex: 1, blueprintId: undefined as number | undefined },
     { sessionIndex: 2, blueprintId: undefined as number | undefined },
@@ -329,6 +348,7 @@ const editPathway = (row: any) => {
     totalSessions: row.totalSessions,
     minStudents: row.minStudents,
     maxStudents: row.maxStudents,
+    feedbackFormId: row.feedbackFormId,
     sessions: row.sessions ? [...row.sessions] : [],
   };
 };
@@ -339,6 +359,7 @@ const cancelEdit = () => {
   form.value = {
     name: "",
     targetAgeGroup: "TARGET_9_11",
+    feedbackFormId: undefined,
     price: 1500000,
     totalSessions: 3,
     minStudents: 6,
@@ -402,8 +423,29 @@ const confirmTogglePathway = (row: any) => {
   });
 };
 
+// 🔥 HÀM TẢI DANH SÁCH FORM FEEDBACK (ĐÃ FIX 404)
+const loadFeedbackForms = async () => {
+  try {
+    const res: any = await request.get('/admin/feedback-forms', {
+      params: { 
+        appliesTo: 'GROUP_COACHING', 
+        isActive: true,
+        page: 1,
+        size: 100 
+      }
+    });
+    
+    if (res.code === 1000 || res.code === 200) {
+      feedbackForms.value = res.result?.content || res.result || [];
+    }
+  } catch (e) {
+    console.error("Lỗi tải form feedback", e);
+  }
+};
+
 onMounted(() => {
   loadBlueprints();
   loadPathways();
+  loadFeedbackForms();
 });
 </script>

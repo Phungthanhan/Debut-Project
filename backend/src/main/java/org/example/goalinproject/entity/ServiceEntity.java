@@ -69,4 +69,7 @@ public class ServiceEntity {
     @PreUpdate protected void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
+
+    @Transient
+    private String feedbackFormName;
 }

@@ -31,5 +31,8 @@ export const FeedbackResultService = {
   },
   getDashboardStats() {
     return request.get('/admin/feedback-dashboard');
+  },
+  getAppliesToOptions() {
+    return request.get('/admin/classes/applies-to-options'); 
   }
 };

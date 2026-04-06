@@ -131,9 +131,9 @@ onMounted(() => {
             <el-icon><Reading /></el-icon>
             <span>Danh sách Workshop</span>
           </el-menu-item>
-          <el-menu-item index="/classes">
+          <el-menu-item index="/admin/classes">
             <el-icon><Notebook /></el-icon>
-            <span>Danh sách lớp</span>
+            <span>Lớp public</span>
           </el-menu-item>
           <el-menu-item index="/admin/service-packages">
             <el-icon><Money /></el-icon>

@@ -121,12 +121,33 @@
         <el-form-item label="Link Online (Zoom/Meet/Tự động)" class="font-bold text-slate-700 mb-1">
           <div class="flex flex-col gap-2 w-full">
             <div class="flex gap-2 w-full">
-              <el-input v-model="tempSchedule.meetingUrl" class="premium-input flex-1" size="large" placeholder="Nhập link hoặc bấm tạo tự động...">
+              <el-input 
+                v-model="tempSchedule.meetingUrl" 
+                class="premium-input flex-1" 
+                size="large" 
+                placeholder="Nhập link hoặc bấm tạo tự động..."
+                :disabled="!canGenerateMeetLink"
+              >
                 <template #prefix><el-icon class="text-indigo-400"><Link /></el-icon></template>
               </el-input>
-              <el-button type="success" size="large" class="!rounded-xl !font-bold" :loading="isGeneratingMeet" @click="handleGenerateMeet">
-                Tạo Link Meet
-              </el-button>
+              
+              <el-tooltip
+                :content="meetLinkTooltipText"
+                placement="top"
+                :disabled="canGenerateMeetLink"
+              >
+                <span> <el-button 
+                    type="success" 
+                    size="large" 
+                    class="!rounded-xl !font-bold" 
+                    :loading="isGeneratingMeet" 
+                    @click="handleGenerateMeet"
+                    :disabled="!canGenerateMeetLink"
+                  >
+                    Tạo Link Meet
+                  </el-button>
+                </span>
+              </el-tooltip>
             </div>
           </div>
         </el-form-item>
@@ -380,7 +401,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch } from "vue";
+import { ref, reactive, watch, computed } from "vue";
 import FullCalendar from "@fullcalendar/vue3";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
@@ -439,7 +460,7 @@ const lockForm = reactive({
   reason: "",
 });
 
-const substituteModal = reactive({ visible: false, scheduleData: null });
+const substituteModal = reactive({ visible: false, scheduleData: undefined as any });
 const realInstructorName = ref("");
 
 const handleOpenSOS = () => {
@@ -709,7 +730,7 @@ const handleDelete = async () => {
     emit("update:schedules", localSchedules.value);
     loadData();
     showDialog.value = false;
-  } catch (e) {
+  } catch (e: any) {
     if (e !== "cancel") ElMessage.error("Lỗi khi xóa: " + (e.message || e));
   }
 };
@@ -744,6 +765,34 @@ const handleLockSchedule = async () => {
     isLocking.value = false;
   }
 };
+
+// 🔥 KIỂM TRA QUYỀN TẠO LINK MEET
+const canGenerateMeetLink = computed(() => {
+  // 1. Đang tạo mới lớp (chưa có ID) -> KHÓA
+  if (!props.classData || !props.classData.id) return false; 
+  
+  const status = props.classData.status;
+  // 2. Lớp đã chốt (CONFIRMED) hoặc Đang diễn ra -> MỞ CỬA
+  if (['CONFIRMED', 'IN_PROGRESS'].includes(status)) return true;
+
+  // 3. Lớp đang OPEN nhưng: Đủ học viên + Operator đã Accept -> MỞ CỬA
+  const operatorStatus = props.classData.operatorStatus;
+  const currentStudents = props.classData.currentStudents || 0;
+  const targetStudents = props.classData.targetStudentCount || 0;
+
+  if (status === 'OPEN' && operatorStatus === 'ACCEPTED' && currentStudents >= targetStudents && targetStudents > 0) {
+    return true;
+  }
+
+  // Còn lại -> KHÓA
+  return false;
+});
+
+// 🔥 TEXT HIỂN THỊ KHI TRỎ CHUỘT VÀO NÚT BỊ KHÓA
+const meetLinkTooltipText = computed(() => {
+  if (!props.classData || !props.classData.id) return "Vui lòng lưu lớp học lần đầu trước khi tạo Link Meet riêng.";
+  return "Chỉ được phép tạo link khi lớp đã Chốt, hoặc khi Operator đã xác nhận và đủ sĩ số.";
+});
 
 const validateScheduleOverlap = () => {
   for (const draft of localSchedules.value) {
@@ -801,7 +850,7 @@ const calendarOptions = reactive({
     minute: "2-digit",
     omitZeroMinute: false,
     meridiem: "short",
-  },
+  } as any,
 });
 
 

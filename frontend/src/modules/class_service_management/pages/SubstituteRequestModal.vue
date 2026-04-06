@@ -267,9 +267,9 @@ watch(
       form.adminNote = "";
       if (props.scheduleData)
         form.expiresAt = dayjs(props.scheduleData.startTime)
-          .subtract(30, "minute")
-          .toDate();
-      else form.expiresAt = dayjs().add(2, "hour").toDate();
+        .subtract(30, "minute")
+        .format("YYYY-MM-DD HH:mm:ss");
+      else form.expiresAt = dayjs().add(2, "hour").format("YYYY-MM-DD HH:mm:ss");
     }
   },
 );

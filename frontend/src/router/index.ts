@@ -35,7 +35,6 @@ import { crmAdminRoutes, crmPortalRoutes, crmPublicRoutes } from "@/modules/cust
 import { coachingAdminRoutes, coachingStudentRoutes } from "@/modules/coaching_group/router";
 import { enrollmentRoutes } from "@/modules/enrollment/router";
 import adminPromotionRoutes from "@/modules/promotion/router";
-import teachingRoutes from "@/modules/teaching_management/router";
 import workshopRoutes from "@/modules/workshop_management/router";
 import classServiceRoutes from "@/modules/class_service_management/router";
 import adminFinanceRoutes, { studentFinanceRoutes } from "@/modules/finance/router";
@@ -158,7 +157,6 @@ const routes: RouteRecordRaw[] = [
       ...lecturerRoutes,
       ...adminRoutes,
       ...adminPromotionRoutes,
-      ...teachingRoutes,
       ...workshopRoutes,
       ...adminFinanceRoutes,
       

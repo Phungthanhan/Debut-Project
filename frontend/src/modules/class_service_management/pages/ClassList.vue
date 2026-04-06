@@ -428,14 +428,6 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import {
   Plus,
   Search,
-  UserFilled,
-  Edit,
-  VideoPlay,
-  CircleClose,
-  Finished,
-  Delete,
-  CircleCheck,
-  Warning,
   Switch, // Vẫn giữ import
   Calendar,
   Platform,
@@ -453,12 +445,12 @@ const tableData = ref([]);
 const total = ref(0);
 const filter = reactive({ page: 1, limit: 10, keyword: "", status: "" });
 
-const decisionModal = reactive({ visible: false, data: null });
-const transferModal = reactive({ visible: false, data: null });
+const decisionModal = reactive({ visible: false, data: undefined as any });
+const transferModal = reactive({ visible: false, data: undefined as any });
 const substituteModal = reactive({
   visible: false,
-  classData: null,
-  scheduleData: null,
+  classData: undefined as any,
+  scheduleData: undefined as any,
 });
 
 const openSubstituteModal = (row: any) => {

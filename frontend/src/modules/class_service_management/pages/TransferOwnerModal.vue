@@ -123,7 +123,7 @@ const emit = defineEmits(["update:visible", "success"]);
 
 const visible = ref(false);
 const newOwnerId = ref<number | null>(null);
-const userOptions = ref([]);
+const userOptions = ref<any[]>([]);
 const searching = ref(false);
 const submitting = ref(false);
 
@@ -167,7 +167,7 @@ const handleSubmit = async () => {
   try {
     // 🔥 BƯỚC XÁC NHẬN (Confirm)
     await ElMessageBox.confirm(
-      `Bạn có chắc chắn muốn chuyển quyền sở hữu lớp học "${props.classData.title}" sang cho <b>${newOwnerName}</b> không? <br/><br/><small style="color: red">* Hành động này không thể hoàn tác sau khi thực hiện.</small>`,
+      `Bạn có chắc chắn muốn chuyển quyền sở hữu lớp học "${props.classData?.title}" sang cho <b>${newOwnerName}</b> không? <br/><br/><small style="color: red">* Hành động này không thể hoàn tác sau khi thực hiện.</small>`,
       "Xác nhận chuyển quyền",
       {
         confirmButtonText: "Xác nhận chuyển",
@@ -181,7 +181,7 @@ const handleSubmit = async () => {
     // Nếu bấm OK thì mới chạy xuống dưới
     submitting.value = true;
     const res: any = await ClassService.transferOwner(
-      props.classData.id,
+      props.classData?.id,
       newOwnerId.value,
     );
 

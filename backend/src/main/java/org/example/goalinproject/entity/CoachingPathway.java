@@ -52,4 +52,7 @@ public class CoachingPathway {
     @LastModifiedDate
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(name = "feedback_form_id")
+    private Long feedbackFormId;
 }

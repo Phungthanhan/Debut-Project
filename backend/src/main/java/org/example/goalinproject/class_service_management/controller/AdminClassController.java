@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.class_service_management.dto.request.*;
 import org.example.goalinproject.class_service_management.dto.response.ClassResponseDTO;
 import org.example.goalinproject.class_service_management.dto.response.InstructorProfileDTO;
+import org.example.goalinproject.class_service_management.enums.EClassType;
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.class_service_management.service.ClassLifecycleService;
 import org.example.goalinproject.class_service_management.service.ClassRegistrationService;
@@ -43,8 +44,9 @@ public class AdminClassController {
     private final ScheduleService scheduleService;
     private final ClassRegistrationService registrationService;
     private final SmartBookingService smartBookingService;
-
+    private final ClassTypeRepository classTypeRepository;
     // Repositories
+    private final FeedbackFormRepository feedbackFormRepository;
     private final ServiceEntityRepository serviceRepository;
     private final InstructorProfileRepository instructorProfileRepository;
     private final InstructorAvailabilityRepository availabilityRepository;
@@ -407,7 +409,21 @@ public class AdminClassController {
     @GetMapping("/services")
     @PreAuthorize("hasAuthority('" + ClassPermissions.CLASS_VIEW + "')")
     public ResponseEntity<ApiResponse> getServicePackages() {
-        return ResponseEntity.ok(ApiResponse.builder().result(serviceRepository.findByIsActiveTrue()).build());
+        // 1. Lấy dữ liệu bằng code cũ chạy chuẩn của bạn
+        List<ServiceEntity> services = serviceRepository.findByIsActiveTrue();
+
+        // 2. Chạy vòng lặp để "lén" nhét thêm tên Form vào trường ảo @Transient
+        for (ServiceEntity s : services) {
+            if (s.getFeedbackFormId() != null) {
+                String formName = feedbackFormRepository.findById(s.getFeedbackFormId())
+                        .map(FeedbackForm::getName)
+                        .orElse("Form Mặc định");
+                s.setFeedbackFormName(formName);
+            }
+        }
+
+        // 3. Trả về đúng code cũ của bạn
+        return ResponseEntity.ok(ApiResponse.builder().result(services).build());
     }
 
     // ==========================================
@@ -593,5 +609,25 @@ public class AdminClassController {
                 .code(1000)
                 .result(meetInfo.getLink())
                 .build());
+    }
+
+    @GetMapping("/applies-to-options")
+    @PreAuthorize("hasAuthority('" + ClassPermissions.CLASS_VIEW + "')") // Điều chỉnh quyền cho phù hợp với hệ thống của bạn
+    public ResponseEntity<ApiResponse> getAppliesToOptions() {
+
+        // Lấy tất cả dữ liệu từ bảng class_types
+        List<ClassType> classTypes = classTypeRepository.findAll();
+
+        List<Map<String, String>> options = new ArrayList<>();
+
+        for (ClassType type : classTypes) {
+            Map<String, String> map = new HashMap<>();
+            map.put("value", type.getCode() != null ? type.getCode().name() : "");
+            map.put("label", type.getName());
+
+            options.add(map);
+        }
+
+        return ResponseEntity.ok(ApiResponse.builder().code(1000).result(options).build());
     }
 }

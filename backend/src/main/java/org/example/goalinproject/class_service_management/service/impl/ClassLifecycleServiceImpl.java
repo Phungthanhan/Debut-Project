@@ -4,10 +4,12 @@ import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.auth.security.SecurityUtils;
 import org.example.goalinproject.class_service_management.dto.request.CreateClassRequest;
 import org.example.goalinproject.class_service_management.dto.request.HandlePendingClassRequest;
+import org.example.goalinproject.class_service_management.dto.request.MeetingInfoRequest;
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.class_service_management.service.ClassLifecycleService;
 import org.example.goalinproject.class_service_management.service.NotificationService;
 import org.example.goalinproject.coaching_group.service.WalletService;
+import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.*;
@@ -41,6 +43,8 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     private final StudentProfileRepository studentProfileRepository;
     private static final Logger logger = LoggerFactory.getLogger(ClassLifecycleServiceImpl.class);
     private final FeedbackFormRepository feedbackFormRepository;
+    private final ServiceRepository serviceRepository;
+    private final GoogleMeetService googleMeetService;
 
     // --- HELPER LOGGING ---
     private void logChange(Long classId, Long editorId, String editorName, String field, Object oldValObj, Object newValObj) {
@@ -93,6 +97,13 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         User currentUser = userRepository.findByEmail(currentEmail)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng hiện tại"));
 
+        Long inheritedFeedbackFormId = null;
+        if (request.getServiceId() != null) {
+            ServiceEntity service = serviceRepository.findById(request.getServiceId())
+                    .orElseThrow(() -> new RuntimeException("Gói Service không tồn tại"));
+            inheritedFeedbackFormId = service.getFeedbackFormId();
+        }
+
         // Validate Operator
         EOperatorStatus operatorStatus = null;
         if (request.getOperatorId() != null) {
@@ -120,7 +131,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
                 .registrationDeadline(request.getRegistrationDeadline())
                 .requiresPaymentBeforeConfirm(request.getRequiresPaymentBeforeConfirm())
                 .status(ClassStatus.DRAFT)
-                .feedbackFormId(request.getFeedbackFormId())
+                .feedbackFormId(inheritedFeedbackFormId) // 🔥 DÙNG BIẾN VỪA LẤY ĐƯỢC
                 .build();
 
         ClassEntity savedClass = classRepository.save(newClass);
@@ -162,6 +173,9 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     public ClassEntity publishClass(Long classId) {
         ClassEntity clazz = getClassDetail(classId);
         if (clazz.getPrice() == null) throw new RuntimeException("Cần thiết lập học phí trước khi mở lớp.");
+        if (clazz.getOperatorId() == null) {
+            throw new RuntimeException("Vui lòng phân công Người phụ trách (Operator) trước khi mở tuyển sinh!");
+        }
         clazz.setStatus(ClassStatus.OPEN);
         return classRepository.save(clazz);
     }
@@ -177,9 +191,13 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     public ClassEntity updateClass(Long id, CreateClassRequest request) {
         ClassEntity clazz = getClassDetail(id);
 
-        if (clazz.getStatus() != ClassStatus.DRAFT) {
-            throw new RuntimeException("Chỉ có thể chỉnh sửa khi lớp ở trạng thái NHÁP (DRAFT).");
+        if (clazz.getStatus() == ClassStatus.CLOSED || clazz.getStatus() == ClassStatus.CANCELLED) {
+            throw new RuntimeException("Không thể chỉnh sửa lớp đã kết thúc hoặc bị hủy.");
         }
+
+//        if (clazz.getStatus() != ClassStatus.DRAFT) {
+//            throw new RuntimeException("Chỉ có thể chỉnh sửa khi lớp ở trạng thái NHÁP (DRAFT).");
+//        }
 
         String currentEmail = SecurityUtils.getCurrentUserEmail();
         User currentUser = null;
@@ -316,11 +334,11 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     }
 
     @Override
+    @Transactional
     public ClassEntity confirmClass(Long id) {
         ClassEntity clazz = getClassDetail(id);
         if (clazz.getStatus() != ClassStatus.OPEN) throw new RuntimeException("Phải MỞ lớp trước khi chốt.");
 
-        // 🔥 CHECK OPERATOR BẰNG ID
         if (clazz.getOperatorId() == null) {
             throw new RuntimeException("Lớp chưa có Operator!");
         }
@@ -328,8 +346,43 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
             throw new RuntimeException("Operator chưa Accept lớp này.");
         }
 
+        int current = clazz.getCurrentStudents() != null ? clazz.getCurrentStudents() : 0;
+        int target = clazz.getTargetStudentCount() != null ? clazz.getTargetStudentCount() : 0;
+
+        if (current < target) {
+            throw new RuntimeException("Lớp chưa đủ học viên (" + current + "/" + target + "). Không thể chốt lớp bình thường. Hãy đợi hết hạn đăng ký và dùng tính năng 'Mở Ép' (Force Open) nếu muốn!");
+        }
+
         logChange(id, 1L, "System", "Trạng thái", clazz.getStatus(), "CONFIRMED");
         clazz.setStatus(ClassStatus.CONFIRMED);
+
+        // 🔥 LOGIC TỰ ĐỘNG TẠO GOOGLE MEET CHO CÁC BUỔI HỌC
+        List<ClassSchedule> schedules = scheduleRepository.findByClassId(id);
+        boolean needsMeetLink = schedules.stream()
+                .anyMatch(s -> s.getMeetingUrl() == null || s.getMeetingUrl().trim().isEmpty());
+
+        if (needsMeetLink && !schedules.isEmpty()) {
+            try {
+                // 1. Tạo 1 link Meet dùng chung cho cả lớp
+                MeetingInfoRequest meetInfo = googleMeetService.createMeetingForAdmin(
+                        clazz.getOwnerId(),
+                        clazz.getTitle() + " - Lớp Public"
+                );
+                String newMeetLink = meetInfo.getLink();
+
+                // 2. Gắn link này vào tất cả các buổi học chưa có link
+                for (ClassSchedule schedule : schedules) {
+                    if (schedule.getMeetingUrl() == null || schedule.getMeetingUrl().trim().isEmpty()) {
+                        schedule.setMeetingUrl(newMeetLink);
+                    }
+                }
+                scheduleRepository.saveAll(schedules);
+
+            } catch (Exception e) {
+                logger.error("Lỗi tự động tạo Meet Link khi chốt lớp: ", e);
+            }
+        }
+
         return classRepository.save(clazz);
     }
 
@@ -389,7 +442,38 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
             throw new RuntimeException("Lớp không phải Pending Decision");
 
         switch (request.getAction().toUpperCase()) {
-            case "FORCE_OPEN" -> clazz.setStatus(ClassStatus.CONFIRMED);
+            case "FORCE_OPEN" -> {
+                if (clazz.getOperatorId() == null) {
+                    throw new RuntimeException("Lớp chưa có Operator! Không thể Force Open.");
+                }
+                if (clazz.getOperatorStatus() != EOperatorStatus.ACCEPTED) {
+                    throw new RuntimeException("Operator chưa Accept lớp này! Không thể Force Open.");
+                }
+
+                clazz.setStatus(ClassStatus.CONFIRMED);
+
+                List<ClassSchedule> schedules = scheduleRepository.findByClassId(classId);
+                boolean needsMeetLink = schedules.stream()
+                        .anyMatch(s -> s.getMeetingUrl() == null || s.getMeetingUrl().trim().isEmpty());
+
+                if (needsMeetLink && !schedules.isEmpty()) {
+                    try {
+                        MeetingInfoRequest meetInfo = googleMeetService.createMeetingForAdmin(
+                                clazz.getOwnerId(),
+                                clazz.getTitle() + " - Lớp Public"
+                        );
+                        String newMeetLink = meetInfo.getLink();
+                        for (ClassSchedule schedule : schedules) {
+                            if (schedule.getMeetingUrl() == null || schedule.getMeetingUrl().trim().isEmpty()) {
+                                schedule.setMeetingUrl(newMeetLink);
+                            }
+                        }
+                        scheduleRepository.saveAll(schedules);
+                    } catch (Exception e) {
+                        logger.error("Lỗi tự động tạo Meet Link khi Force Open: ", e);
+                    }
+                }
+            }
             case "EXTEND" -> {
                 clazz.setRegistrationDeadline(request.getNewDeadline());
                 clazz.setStatus(ClassStatus.OPEN);
