@@ -97,7 +97,7 @@ onMounted(async () => {
 });
 
 const goHome = () => {
-  router.push('/enrollment/dashboard'); // Đổi thành URL Dashboard học sinh của bạn
+  router.push('/enrollment/my-learning');
 };
 </script>
 
