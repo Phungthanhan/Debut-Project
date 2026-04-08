@@ -340,7 +340,6 @@
             <el-tooltip 
               :content="
                 formData.operatorStatus !== 'ACCEPTED' ? 'Trợ giảng chưa xác nhận nhận lớp!' :
-                formData.enrolledCount === 0 ? 'Lớp chưa có học viên nào (Sĩ số = 0)!' : 
                 'Click để khai giảng'
               " 
               placement="top"
@@ -351,7 +350,7 @@
                     type="success" 
                     size="large" 
                     class="font-bold shadow-md w-full" 
-                    :disabled="formData.operatorStatus !== 'ACCEPTED' || formData.enrolledCount === 0 || formData.status === 'OPEN'"
+                    :disabled="formData.operatorStatus !== 'ACCEPTED' || formData.status === 'OPEN'"
                     @click="submitForm('PUBLISH')"
                   >
                     <el-icon class="mr-2"><Promotion /></el-icon> {{ formData.status === 'OPEN' ? 'ĐÃ MỞ' : 'MỞ LỚP' }}
@@ -676,11 +675,6 @@ const submitForm = async (actionType: 'CREATE' | 'SAVE' | 'PUBLISH') => {
 
         // 🔥 XỬ LÝ KHI BẤM "MỞ LỚP"
         if (actionType === 'PUBLISH') {
-          // 1. Chặn nếu chưa có học viên
-          if (formData.value.enrolledCount === 0) {
-            return ElMessage.warning("Không thể mở lớp khi chưa có học viên nào!");
-          }
-
           // 2. Nếu ô Link Meet trống -> Tự động gọi API tạo Link
           if (!formData.value.meetingUrl || formData.value.meetingUrl.trim() === '') {
             try {
