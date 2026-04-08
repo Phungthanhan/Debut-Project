@@ -240,59 +240,60 @@ onMounted(async () => {
           </el-table-column>
 
           <el-table-column label="Hành động" width="220" align="right" fixed="right">
-            <template #default="{ row }">
-              <div class="flex justify-end items-center gap-2">
-                
-                <el-tooltip v-if="!isOfficeAdmin && row.status === DiscStatus.DRAFT" content="Gửi duyệt">
-                    <el-button v-permission="'DISC_TEMPLATE_UPDATE'" type="success" plain size="small" @click="handleSubmitReview(row)">
-                        <el-icon class="mr-1"><Promotion /></el-icon> Gửi
-                    </el-button>
-                </el-tooltip>
+          <template #default="{ row }">
+            <div class="flex justify-end items-center gap-2">
+              
+              <el-tooltip v-if="!isOfficeAdmin && row.status === DiscStatus.DRAFT" content="Gửi duyệt">
+                  <el-button v-permission="'DISC_TEMPLATE_UPDATE'" type="success" plain size="small" @click="handleSubmitReview(row)">
+                      <el-icon class="mr-1"><Promotion /></el-icon> Gửi
+                  </el-button>
+              </el-tooltip>
 
-                <div v-if="isOfficeAdmin && row.status === DiscStatus.PENDING_REVIEW" v-permission="'DISC_TEMPLATE_PUBLISH'" class="flex bg-orange-50 px-2 py-1 rounded border border-orange-200">
-                    <el-tooltip content="Duyệt & Xuất bản">
-                        <el-button type="success" size="small" circle @click="handleApprove(row, true)">
-                             <el-icon><Check /></el-icon>
-                        </el-button>
-                    </el-tooltip>
-                    <el-tooltip content="Từ chối / Trả về">
-                        <el-button type="danger" size="small" circle @click="handleApprove(row, false)">
-                             <el-icon><Close /></el-icon>
-                        </el-button>
-                    </el-tooltip>
-                </div>
-
-                <template v-else>
-                    <el-tooltip content="Chỉnh sửa">
-                      <el-button 
-                        v-if="((row.createdBy === currentUserId && row.status !== DiscStatus.PUBLISHED) || !isOfficeAdmin)"
-                        v-permission="'DISC_TEMPLATE_UPDATE'"
-                        type="primary" link 
-                        @click="goToEdit(row.id)"
-                      >
-                        <el-icon size="18"><Edit /></el-icon>
+              <div v-if="isOfficeAdmin && (row.status === DiscStatus.PENDING_REVIEW || row.status === DiscStatus.DRAFT)" 
+                   v-permission="'DISC_TEMPLATE_PUBLISH'" 
+                   class="flex bg-orange-50 px-2 py-1 rounded border border-orange-200">
+                  
+                  <el-tooltip :content="row.status === DiscStatus.DRAFT ? 'Xuất bản ngay' : 'Duyệt & Xuất bản'">
+                      <el-button type="success" size="small" circle @click="handleApprove(row, true)">
+                          <el-icon><Check /></el-icon>
                       </el-button>
-                    </el-tooltip>
-
-                    <el-button v-permission="'DISC_TEMPLATE_CLONE'" type="warning" link @click="handleClone(row)">
-                        <el-icon size="18"><CopyDocument /></el-icon>
-                    </el-button>
-
-                    <el-dropdown trigger="click">
-                        <el-button link><el-icon size="18" class="rotate-90"><MoreFilled /></el-icon></el-button>
-                        <template #dropdown>
-                            <el-dropdown-menu>
-                                <el-dropdown-item v-permission="'DISC_TEMPLATE_VIEW'" :icon="View">Xem trước</el-dropdown-item>
-                                
-                                <el-dropdown-item v-permission="'DISC_TEMPLATE_DELETE'" :icon="Delete" class="!text-red-500" @click="handleDelete(row)">Xóa</el-dropdown-item>
-                            </el-dropdown-menu>
-                        </template>
-                    </el-dropdown>
-                </template>
-
+                  </el-tooltip>
+                  
+                  <el-tooltip v-if="row.status === DiscStatus.PENDING_REVIEW" content="Từ chối / Trả về">
+                      <el-button type="danger" size="small" circle @click="handleApprove(row, false)">
+                          <el-icon><Close /></el-icon>
+                      </el-button>
+                  </el-tooltip>
               </div>
-            </template>
-          </el-table-column>
+
+              <el-tooltip content="Chỉnh sửa">
+                <el-button 
+                  v-if="row.status !== DiscStatus.PUBLISHED"
+                  v-permission="'DISC_TEMPLATE_UPDATE'"
+                  type="primary" link 
+                  @click="goToEdit(row.id)"
+                >
+                  <el-icon size="18"><Edit /></el-icon>
+                </el-button>
+              </el-tooltip>
+
+              <el-button v-permission="'DISC_TEMPLATE_CLONE'" type="warning" link @click="handleClone(row)">
+                  <el-icon size="18"><CopyDocument /></el-icon>
+              </el-button>
+
+              <el-dropdown trigger="click">
+                  <el-button link><el-icon size="18" class="rotate-90"><MoreFilled /></el-icon></el-button>
+                  <template #dropdown>
+                      <el-dropdown-menu>
+                          <el-dropdown-item v-permission="'DISC_TEMPLATE_VIEW'" :icon="View">Xem trước</el-dropdown-item>
+                          <el-dropdown-item v-permission="'DISC_TEMPLATE_DELETE'" :icon="Delete" class="!text-red-500" @click="handleDelete(row)">Xóa</el-dropdown-item>
+                      </el-dropdown-menu>
+                  </template>
+              </el-dropdown>
+
+            </div>
+          </template>
+        </el-table-column>
 
       </el-table>
       

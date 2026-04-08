@@ -535,16 +535,17 @@ public class DiscTestServiceImpl implements DiscTestService {
         DiscTest discTest = discTestRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
-        // 2. Validate: Chỉ được duyệt bài đang chờ
-        if (discTest.getStatus() != DiscTestStatus.PENDING_REVIEW) {
-            throw new AppException(ErrorCode.DISC_TEST_NOT_PENDING); // Bạn cần thêm mã lỗi này
+        // 2. Validate: ĐÃ SỬA - Cho phép duyệt bài đang CHỜ DUYỆT (PENDING_REVIEW) hoặc BẢN NHÁP (DRAFT)
+        if (discTest.getStatus() != DiscTestStatus.PENDING_REVIEW && discTest.getStatus() != DiscTestStatus.DRAFT) {
+            throw new AppException(ErrorCode.DISC_TEST_NOT_PENDING); // Lưu ý: Lỗi này báo "Không tìm thấy bài test pending"
         }
 
         // --- TRƯỜNG HỢP TỪ CHỐI ---
         if (!request.isApproved()) {
+            DiscTestStatus oldStatus = discTest.getStatus();
             discTest.setStatus(DiscTestStatus.DRAFT);
             // Có thể lưu rejectReason vào log hoặc gửi email thông báo cho người tạo
-            auditlogService.logAction(null, "REJECT_TEMPLATE", "DiscTest", templateId, "pending_review", "draft");
+            auditlogService.logAction(null, "REJECT_TEMPLATE", "DiscTest", templateId, oldStatus.name(), "draft");
             discTestRepository.save(discTest);
             return;
         }
@@ -562,7 +563,7 @@ public class DiscTestServiceImpl implements DiscTestService {
 
         discTestRepository.save(discTest);
 
-        auditlogService.logAction(null, "APPROVE_TEMPLATE", "DiscTest", templateId, oldStatus, "published");
+        auditlogService.logAction(null, "APPROVE_TEMPLATE", "DiscTest", templateId, oldStatus.name(), "published");
     }
 
     /**
