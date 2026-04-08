@@ -9,6 +9,7 @@ export enum CoachingStatus {
   CANCELED = "CANCELED",
   IN_PROGRESS = "IN_PROGRESS",
   ACTIVE = "ACTIVE",
+  RATED = "RATED",
 }
 
 export interface CoachingSession {

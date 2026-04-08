@@ -10,12 +10,28 @@
         <p class="text-gray-500 text-sm mt-1">
           Chủ đề: {{ store.insights?.class_info?.session_topic }}
         </p>
+        <p v-if="meetingLink" class="text-blue-600 text-sm mt-1.5 flex items-center gap-1.5 font-medium">
+          <el-icon><Link /></el-icon>
+          <a :href="meetingLink" target="_blank" class="hover:underline truncate max-w-md" title="Nhấn để mở">
+            {{ meetingLink }}
+          </a>
+        </p>
       </div>
 
       <div class="flex gap-2 flex-wrap">
-        <el-button @click="loadData(true)" :icon="Refresh"
-          >Làm mới dữ liệu</el-button
+        <el-button @click="loadData(true)" :icon="Refresh">
+          Làm mới dữ liệu
+        </el-button>
+
+        <el-button
+          v-if="meetingLink"
+          type="success"
+          @click="openMeetLink"
+          class="font-bold shadow-lg shadow-green-200"
         >
+          <el-icon class="mr-2"><VideoCamera /></el-icon> Vào phòng học
+        </el-button>
+
         <el-button
           v-permission="'COACHING_PREP_ACTION'"
           type="danger"
@@ -222,6 +238,8 @@ import {
   Refresh,
   Check,
   Close,
+  VideoCamera, 
+  Link,
   CircleCheckFilled,
 } from "@element-plus/icons-vue";
 import { ElMessageBox, ElMessage } from "element-plus";
@@ -242,6 +260,21 @@ const store = useClassPrepStore();
 
 const sessionId = Number(route.params.id);
 const scheduleId = Number(route.query.scheduleId); // Lấy scheduleId từ query param
+
+const meetingLink = computed(() => {
+  const info = store.insights?.class_info;
+  if (!info) return '';
+  return info.meeting_url || info.meetingUrl || '';
+});
+
+// 🌟 HÀM MỞ LINK MEET TRONG TAB MỚI
+const openMeetLink = () => {
+  if (meetingLink.value) {
+    window.open(meetingLink.value, '_blank');
+  } else {
+    ElMessage.warning('Chưa có link phòng học cho phiên này!');
+  }
+};
 
 // State
 const showProfileDrawer = ref(false);

@@ -17,6 +17,22 @@ const { currentWorkshop: workshop, loading, feedbackForms } = storeToRefs(store)
 
 const operators = ref<UserShortInfo[]>([]);
 
+const statusDisplay = computed(() => {
+    if (!workshop.value?.status) return { type: 'info', label: 'UNKNOWN' };
+    
+    const status = workshop.value.status.toLowerCase();
+    const map: Record<string, { type: string, label: string }> = {
+        'draft': { type: 'info', label: 'Bản nháp' },
+        'open': { type: 'success', label: 'Đang mở đăng ký' },
+        'in_progress': { type: 'warning', label: 'Đang diễn ra' },
+        'completed': { type: 'primary', label: 'Đã hoàn thành' },
+        'rated': { type: 'success', label: 'Đã đánh giá' },
+        'cancelled': { type: 'danger', label: 'Đã hủy' }
+    };
+    
+    return map[status] || { type: 'info', label: status.toUpperCase() };
+});
+
 // 🛠️ HÀM TÍNH TOÁN LOGIC LOCAL TIME ĐỂ LƯU
 const calculateEndString = (startStr: string, durationHours: number) => {
     if (!startStr) return null;
@@ -264,10 +280,9 @@ onMounted(() => {
                 </button>
 
                 <div>
-                    <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                        {{ workshop.title }}
-                        <Lock v-if="!isEditable" class="w-5 h-5 text-gray-400" />
-                    </h1>
+                    <el-tag :type="statusDisplay.type" effect="dark" class="font-bold uppercase tracking-wide">
+                        {{ statusDisplay.label }}
+                    </el-tag>
                     <div class="flex gap-3 mt-2 items-center">
                         <el-tag
                             :type="workshop.status === 'open' ? 'success' : (workshop.status === 'cancelled' ? 'danger' : 'info')"
@@ -291,10 +306,20 @@ onMounted(() => {
                     <Download class="w-4 h-4" /> Xuất DS
                 </button>
 
-                <button v-permission="'WORKSHOP_MANAGE'" v-if="workshop.status !== 'cancelled'" @click="handleCancel"
+                <button v-permission="'WORKSHOP_MANAGE'" 
+                    v-if="['draft', 'open'].includes(workshop.status?.toLowerCase())" 
+                    @click="handleCancel"
                     class="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded hover:bg-red-100 transition font-medium">
                     <Ban class="w-4 h-4" /> Hủy Workshop
                 </button>
+
+                <div v-if="!isEditable && workshop" class="mb-6 p-4 rounded-lg flex items-center gap-3 border"
+                    :class="workshop.status?.toLowerCase() === 'cancelled' ? 'bg-red-50 border-red-100 text-red-700' : 'bg-blue-50 border-blue-100 text-blue-700'">
+                    <Lock class="w-5 h-5" />
+                    <span class="font-medium">
+                        Workshop đang ở trạng thái <b>{{ statusDisplay.label }}</b>. Thông tin đã bị khóa và không thể chỉnh sửa.
+                    </span>
+                </div>
 
                 <button v-permission="'WORKSHOP_MANAGE'" v-if="isEditable" @click="handlePublish" :disabled="!canPublish" :class="[
                     'flex items-center gap-2 px-6 py-2 rounded text-white font-bold shadow-lg transition',

@@ -14,6 +14,8 @@ export interface ClassInsightResponse {
     type: string;
     session_topic: string;
     current_session: number;
+    meeting_url?: string;
+    meetingUrl?: string;
     total_sessions: number;
   };
   demographics: {

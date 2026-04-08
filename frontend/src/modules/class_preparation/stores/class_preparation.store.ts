@@ -1,6 +1,6 @@
 // frontend/src/modules/class_preparation/stores/class_preparation.store.ts
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { ElMessage } from 'element-plus';
 import ClassPrepService, {
   type ClassInsightResponse,
@@ -30,6 +30,12 @@ export const useClassPrepStore = defineStore('class-preparation', () => {
   // ==========================================
   // LOCAL STORAGE UTILS (Updated for Single Result)
   // ==========================================
+  const meetingLink = computed(() => {
+    const info = insights.value?.class_info as any;
+    if (!info) return '';
+    return info.meeting_url || info.meetingUrl || '';
+  });
+
   const getStorageKey = (classId: number) => `ai_analysis_${classId}`;
 
   const saveToStorage = (classId: number) => {
@@ -204,6 +210,7 @@ const completeClassSchedule = async (scheduleId: number) => {
     selectedStudentProfile,
     profileLoading,
     noteSubmitting,
+    meetingLink,
     completingSchedule, // <--- THÊM
   completeClassSchedule, // <--- THÊM
     
