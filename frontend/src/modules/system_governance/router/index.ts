@@ -12,17 +12,17 @@ const AuditLogView = () =>
   import("@/modules/system_governance/pages/AuditLogView.vue");
 const SystemConfigView = () =>
   import("@/modules/system_governance/pages/SystemConfigView.vue");
-const ReferralView = () =>
-  import("@/modules/system_governance/pages/ReferralView.vue");
 const MasterRecoveryView = () =>
   import("@/modules/system_governance/pages/MasterRecoveryView.vue");
+const ReferralCampaign =() =>
+  import("@/modules/referral/pages/ReferralCampaignManager.vue");
 
 // 2. Định nghĩa mảng Routes
 const superAdminRoutes: RouteRecordRaw[] = [
   {
     path: 'dashboard', // 🌟 Đã xóa dấu "/"
     name: 'AdminDashboard',
-    component: () => import("@/modules/dashboard/pages/StaffDashboard.vue"), 
+    component: () => import("@/modules/dashboard/pages/SuperAdminDashboard.vue"), 
     meta: { title: 'Dashboard Quản trị' }
   },
   {
@@ -52,7 +52,7 @@ const superAdminRoutes: RouteRecordRaw[] = [
   {
     path: "referrals", // 🌟 Đã xóa dấu "/"
     name: "AdminReferrals",
-    component: ReferralView,
+    component: ReferralCampaign,
     meta: { title: "Quản lý giới thiệu" },
   },
   {

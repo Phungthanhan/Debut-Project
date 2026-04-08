@@ -6,6 +6,7 @@ import org.example.goalinproject.common.response.ResponseObject;
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.system_governance.dto.request.*;
 import org.example.goalinproject.system_governance.service.*;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -162,5 +163,38 @@ public class SuperAdminController {
     public ResponseEntity<?> getConversionRate(@RequestParam(required = false) String from,
                                                @RequestParam(required = false) String to) {
         return ResponseEntity.ok(referralService.getConversionRate(from, to));
+    }
+
+    @PostMapping("/referral-reward-rules")
+    public ResponseEntity<?> createRewardRule(@RequestBody RewardRuleRequest req) {
+        return ResponseEntity.ok(referralService.createRewardRule(req));
+    }
+
+    @PatchMapping("/referral-reward-rules/{id}")
+    public ResponseEntity<?> updateRewardRule(@PathVariable Long id, @RequestBody RewardRuleRequest req) {
+        return ResponseEntity.ok(referralService.updateRewardRule(id, req));
+    }
+
+    @DeleteMapping("/referral-reward-rules/{id}")
+    public ResponseEntity<?> deleteRewardRule(@PathVariable Long id) {
+        return ResponseEntity.ok(referralService.deleteRewardRule(id));
+    }
+    @GetMapping("/referral/export-csv")
+    public ResponseEntity<byte[]> exportReferralData(
+            @RequestParam(required = false) String campaignId,
+            @RequestParam(required = false) String fromDate,
+            @RequestParam(required = false) String toDate) {
+
+        // Gọi service tạo file CSV (trả về mảng byte)
+        byte[] csvData = referralService.exportReferralCsv(campaignId, fromDate, toDate);
+
+        HttpHeaders headers = new HttpHeaders();
+        // Định dạng file tải về là CSV
+        headers.set(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=referral_report.csv");
+        headers.set(HttpHeaders.CONTENT_TYPE, "text/csv; charset=UTF-8");
+
+        return ResponseEntity.ok()
+                .headers(headers)
+                .body(csvData);
     }
 }

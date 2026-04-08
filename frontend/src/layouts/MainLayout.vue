@@ -14,6 +14,9 @@ import {
   Clock, CircleCheck, DataLine, Box, VideoCamera, Collection
 } from "@element-plus/icons-vue";
 import { Gift } from "lucide-vue-next"; 
+// 🔥 IMPORT UserDropdown
+import UserDropdown from "@/shared/components/UserDropdown.vue";
+
 // --- Init ---
 const appStore = useAppStore();
 const authStore = useAuthStore();
@@ -46,11 +49,6 @@ const activeMenu = computed<string>(() => {
 
 const currentUser = computed(() => authStore.user);
 const userRoles = computed(() => authStore.user?.roles || []);
-
-const handleLogout = async () => {
-  await authStore.logout();
-  router.push("/auth/login");
-};
 
 onMounted(() => {
   notificationStore.fetchNotifications(true);
@@ -228,16 +226,10 @@ onMounted(() => {
           <template #title>Hệ thống</template>
         </el-menu-item>
 
-        <el-sub-menu index="/referral">
-          <template #title>
-            <el-icon><Gift /></el-icon>
-            <span>Chiến dịch Referral</span>
-          </template>
-          <el-menu-item index="/referral/campaigns">
-            <el-icon><Setting /></el-icon>
-            <span>Cấu hình chiến dịch</span>
-          </el-menu-item>
-        </el-sub-menu>
+        <el-menu-item index="/admin/manage-referrals">
+          <el-icon><Gift /></el-icon>
+          <span>Quản lý Referral người dùng</span>
+        </el-menu-item>
 
         <el-menu-item index="/settings">
           <el-icon><Setting /></el-icon>
@@ -278,27 +270,7 @@ onMounted(() => {
             <NotificationPopup />
           </el-popover>
 
-          <el-dropdown trigger="click" class="cursor-pointer">
-            <div class="flex items-center gap-2 outline-none">
-              <el-avatar :size="32" :src="currentUser?.profile?.avatar" />
-              <div class="flex flex-col text-right">
-                <span class="text-sm font-medium">{{ currentUser?.fullName }}</span>
-                <span class="text-[10px] text-gray-500">Quản trị viên</span>
-              </div>
-            </div>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item>Hồ sơ cá nhân</el-dropdown-item>
-                <el-dropdown-item 
-                  v-if="userRoles.includes('INSTRUCTOR') || userRoles.includes('SUPER_ADMIN')" 
-                  @click="router.push('/instructor/dashboard')"
-                >
-                  <el-icon><Monitor /></el-icon> Chế độ Giảng viên
-                </el-dropdown-item>
-                <el-dropdown-item divided @click="handleLogout">Đăng xuất</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+          <UserDropdown />
         </div>
       </el-header>
 
@@ -324,4 +296,8 @@ onMounted(() => {
 .header-left, .header-right { display: flex; align-items: center; gap: 20px; }
 .toggle-btn { cursor: pointer; font-size: 20px; color: var(--el-text-color-regular); }
 .content-body { background: var(--el-bg-color-page); padding: 24px; overflow-y: auto; }
+
+.fade-transform-enter-active, .fade-transform-leave-active { transition: all 0.3s; }
+.fade-transform-enter-from { opacity: 0; transform: translateX(-20px); }
+.fade-transform-leave-to { opacity: 0; transform: translateX(20px); }
 </style>

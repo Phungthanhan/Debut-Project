@@ -22,5 +22,6 @@ public interface ReferralGovernanceService {
     ResponseObject<?> getConversionRate(String from, String to);
     ResponseObject<?> deleteRewardRule(Long id);
     ResponseObject<?> createRewardRule(RewardRuleRequest request);
+    byte[] exportReferralCsv(String campaignId, String fromDate, String toDate);
 
 }
