@@ -580,11 +580,31 @@ public class WorkshopServiceImpl implements WorkshopService {
         ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(clazz.getId())
                 .orElse(null);
 
+        // 🌟 TÍNH TOÁN TRẠNG THÁI REAL-TIME DỰA VÀO THỜI GIAN 🌟
+        String finalStatus = clazz.getStatus() != null ? clazz.getStatus().name() : "DRAFT";
+
+        // Nếu lớp đang ở trạng thái OPEN, hệ thống sẽ tự kiểm tra xem đã đến giờ học chưa
+        if ("OPEN".equals(finalStatus) && schedule != null && schedule.getStartTime() != null) {
+            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime start = schedule.getStartTime();
+            LocalDateTime end = schedule.getEndTime(); // Giả định có EndTime
+
+            if (now.isAfter(start) && (end == null || now.isBefore(end))) {
+                finalStatus = "IN_PROGRESS"; // Đang diễn ra
+            } else if (end != null && now.isAfter(end)) {
+                finalStatus = "COMPLETED"; // Đã kết thúc
+            }
+        }
+
+        // TÙY CHỌN: Nếu bạn muốn hiển thị RATED khi có ít nhất 1 học viên đã RATE
+        // Bạn có thể check trong bảng Feedback, nếu có bài nộp của lớp này thì gán:
+        // finalStatus = "RATED";
+
         return WorkshopResponse.builder()
                 .id(clazz.getId())
                 .title(clazz.getTitle())
                 .price(clazz.getPrice())
-                .status(clazz.getStatus() != null ? clazz.getStatus().name() : null)
+                .status(finalStatus)
                 .startDate(schedule != null ? schedule.getStartTime() : null)
                 .endDate(schedule != null ? schedule.getEndTime() : null)
                 .meetingUrl(schedule != null ? schedule.getMeetingUrl() : null)

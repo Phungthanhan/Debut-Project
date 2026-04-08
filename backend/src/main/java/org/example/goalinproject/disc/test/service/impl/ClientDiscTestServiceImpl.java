@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
+import org.example.goalinproject.common.media.service.FileStorageService;
 import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
@@ -64,6 +65,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
     private final DiscTestMapper discTestMapper;
     private final TemplateEngine templateEngine;
     private final StudentProfileRepository studentProfileRepository;
+    private final FileStorageService fileStorageService;
 
 
     @Override
@@ -665,7 +667,6 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
         // 1. Fetch Attempt and Validate Access
         DiscTestAttempt attempt = discTestAttemptRepository.findByIdAndUserId(resultId, userId);
         if (attempt == null) {
-            // Fallback nếu method findByIdAndUserId chưa có
             attempt = discTestAttemptRepository.findById(resultId)
                     .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
             if (!attempt.getUserId().equals(userId)) {
@@ -673,21 +674,27 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
             }
         }
 
-        // A. CACHE HIT
-        if (attempt.getReportPdfPath() != null) {
-            Path path = Paths.get(attempt.getReportPdfPath());
-            if (Files.exists(path)) {
-                try {
-                    return Files.readAllBytes(path);
-                } catch (IOException e) {
-                    log.error("Error reading cached PDF: {}", e.getMessage());
+        // ==========================================
+        // A. CACHE HIT (Đọc từ Cloudinary)
+        // ==========================================
+        if (attempt.getReportPdfPath() != null && attempt.getReportPdfPath().startsWith("http")) {
+            try {
+                // Tải mảng byte trực tiếp từ URL Cloudinary
+                java.net.URL url = new java.net.URL(attempt.getReportPdfPath());
+                try (java.io.InputStream in = url.openStream()) {
+                    return in.readAllBytes();
                 }
+            } catch (Exception e) {
+                log.error("Lỗi khi tải file PDF từ Cloudinary: {}", e.getMessage());
+                // Nếu lỗi mạng không tải được cache, cứ chạy tiếp xuống dưới để tạo lại
             }
         }
 
+        // ==========================================
         // B. CACHE MISS: Generate New PDF
+        // ==========================================
 
-        // 1. Get detailed data (Trả về Object chứa POJO)
+        // 1. Get detailed data
         DiscResultDetailResponse data = this.getResultDetail(userId, resultId);
         if (data == null || data.getDetailedReport() == null) {
             throw new AppException(ErrorCode.REPORT_NOT_READY);
@@ -707,26 +714,14 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
 
         // 3. Prepare Thymeleaf Context
         Context context = new Context();
-
-        // =========================================================================
-        // [FIX LỖI] VỪA FIX THYMELEAF LOOP, VỪA FIX LỖI DATE FORMAT
-        // =========================================================================
         try {
-            // Bước 1: Tạo một Map thủ công để chứa dữ liệu cho Template
             Map<String, Object> dataWrapper = new HashMap<>();
-
-            // Bước 2: Copy các trường cơ bản từ DTO gốc sang Map
             dataWrapper.put("id", data.getId());
             dataWrapper.put("dominantType", data.getDominantType());
             dataWrapper.put("hasHollandTest", data.getHasHollandTest());
             dataWrapper.put("chartData", data.getChartData());
-
-            // [QUAN TRỌNG] Giữ nguyên object LocalDateTime gốc, KHÔNG qua Jackson convert
-            // Để hàm #temporals.format trong HTML hoạt động được
             dataWrapper.put("createdAt", data.getCreatedAt());
 
-            // Bước 3: Convert riêng cục 'detailedReport' sang Map
-            // Để vòng lặp th:each="entry : ..." hoạt động được với Student/Undergraduate/Indi
             ObjectMapper mapper = new ObjectMapper();
             Map<String, Object> reportContentMap = mapper.convertValue(
                     reportContent,
@@ -734,18 +729,13 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
             );
             dataWrapper.put("detailedReport", reportContentMap);
 
-            // Bước 4: Đẩy Map Wrapper vào context
             context.setVariable("data", dataWrapper);
-
         } catch (Exception e) {
             log.error("Lỗi xử lý dữ liệu PDF Attempt {}: {}", resultId, e.getMessage());
-            // Fallback: Nếu lỗi thì dùng object gốc (chấp nhận có thể lỗi template ở phần loop map)
             context.setVariable("data", data);
         }
-        // =========================================================================
 
         context.setVariable("targetType", targetType);
-
         String userName = "Bạn";
         try {
             var user = userService.getUserDetail(userId);
@@ -761,19 +751,22 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
         // 5. Generate PDF bytes
         byte[] pdfBytes = pdfGenerationService.generatePdfFromHtml(htmlContent);
 
-        // 6. Save to Cache
+        // ==========================================
+        // 6. SAVE TO CLOUDINARY (Thay vì lưu ổ cứng)
+        // ==========================================
         try {
-            Path storagePath = Paths.get(STORAGE_DIR);
-            if (!Files.exists(storagePath)) Files.createDirectories(storagePath);
+            String fileName = "DISC_" + attempt.getId() + "_" + System.currentTimeMillis();
 
-            String fileName = "DISC_" + attempt.getId() + "_" + System.currentTimeMillis() + ".pdf";
-            Path filePath = storagePath.resolve(fileName);
-            Files.write(filePath, pdfBytes);
+            // Gọi hàm uploadFile của bạn đã định nghĩa trong FileStorageService
+            String cloudUrl = fileStorageService.uploadFile(pdfBytes, "goalin_reports", fileName);
 
-            attempt.setReportPdfPath(filePath.toString());
+            // Lưu link Cloudinary vào database
+            attempt.setReportPdfPath(cloudUrl);
             discTestAttemptRepository.save(attempt);
-        } catch (IOException e) {
-            log.error("Failed to cache generated PDF: {}", e.getMessage());
+
+            log.info("Đã upload PDF thành công lên Cloudinary: {}", cloudUrl);
+        } catch (Exception e) {
+            log.error("Lỗi khi upload PDF lên Cloudinary: {}", e.getMessage());
         }
 
         return pdfBytes;

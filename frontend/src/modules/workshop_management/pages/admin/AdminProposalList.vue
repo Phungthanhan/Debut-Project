@@ -127,37 +127,42 @@ const columns = [
         }
     },
     {
-        key: 'status', label: 'Trạng thái', width: '120px', align: 'center',
-        render: (val: string, row: any) => {
-            if (!val) return h('span', { class: 'text-gray-400' }, '-');
-            const map: any = {
-                'pending': { type: 'warning', label: 'Chờ duyệt' },
-                'approved': { type: 'success', label: 'Đã duyệt' },
-                'rejected': { type: 'danger', label: 'Từ chối' },
-                'cancelled': { type: 'info', label: 'Đã hủy' }
-            };
-            const s = map[val.toLowerCase()] || { type: 'info', label: val };
+    key: 'status', label: 'Trạng thái', width: '120px', align: 'center',
+    render: (val: string, row: any) => {
+        if (!val) return h('span', { class: 'text-gray-400' }, '-');
+        
+        // BỔ SUNG COMPLETED VÀ RATED VÀO ĐÂY
+        const map: any = {
+            'pending': { type: 'warning', label: 'Chờ duyệt' },
+            'approved': { type: 'success', label: 'Đã duyệt' },
+            'rejected': { type: 'danger', label: 'Từ chối' },
+            'cancelled': { type: 'info', label: 'Đã hủy' },
+            'completed': { type: 'success', label: 'Hoàn thành' },
+            'rated': { type: 'info', label: 'Đã đánh giá' } 
+        };
+        const s = map[val.toLowerCase()] || { type: 'info', label: val };
 
-            // 🛠️ THÊM HIỂN THỊ TRẠNG THÁI XÁC NHẬN CHO ADMIN THẤY
-            if (val.toLowerCase() === 'approved') {
-                if (row.isInstructorConfirmed) {
-                    return h('div', { class: 'flex flex-col items-center gap-1' }, [
-                        h(ElTag, { type: s.type }, () => s.label),
-                        h('span', { class: 'text-[10px] text-green-600 font-bold flex items-center gap-1 leading-none', title: 'Giảng viên đã xác nhận lịch' }, [
-                            h(CheckSquare, { size: 12 }), 'GV Đã xác nhận'
-                        ])
-                    ]);
-                } else if (row.startDate) {
-                    return h('div', { class: 'flex flex-col items-center gap-1' }, [
-                        h(ElTag, { type: s.type }, () => s.label),
-                        h('span', { class: 'text-[10px] text-orange-500 font-bold flex items-center gap-1 leading-none', title: 'Đang chờ giảng viên xác nhận lịch' }, [
-                            h(Clock, { size: 12 }), 'Chờ xác nhận'
-                        ])
-                    ]);
-                }
+        // Hiển thị tiến độ xác nhận của GV (Chỉ áp dụng khi đang ở trạng thái approved)
+        if (val.toLowerCase() === 'approved') {
+            if (row.isInstructorConfirmed) {
+                return h('div', { class: 'flex flex-col items-center gap-1' }, [
+                    h(ElTag, { type: s.type }, () => s.label),
+                    h('span', { class: 'text-[10px] text-green-600 font-bold flex items-center gap-1 leading-none', title: 'Giảng viên đã xác nhận lịch' }, [
+                        h(CheckSquare, { size: 12 }), 'GV Đã xác nhận'
+                    ])
+                ]);
+            } else if (row.startDate) {
+                return h('div', { class: 'flex flex-col items-center gap-1' }, [
+                    h(ElTag, { type: s.type }, () => s.label),
+                    h('span', { class: 'text-[10px] text-orange-500 font-bold flex items-center gap-1 leading-none', title: 'Đang chờ giảng viên xác nhận lịch' }, [
+                        h(Clock, { size: 12 }), 'Chờ xác nhận'
+                    ])
+                ]);
             }
+        }
 
-            return h(ElTag, { type: s.type }, () => s.label);
+        // Với completed, rated, pending, cancelled, rejected -> Chỉ hiện Tag
+        return h(ElTag, { type: s.type }, () => s.label);
         }
     },
     {
@@ -173,7 +178,7 @@ const columns = [
                 onClick: () => openDetail(row)
             }, { default: () => [h(Eye, { size: 14, class: 'mr-1' }), 'Xem'] }));
 
-            if (row.status?.toLowerCase() === 'approved' && row.approvedClassId) {
+            if (['approved', 'completed', 'rated'].includes(row.status?.toLowerCase()) && row.approvedClassId) {
                 if (authStore.hasPermission('WORKSHOP_MANAGE')) {
                     buttons.push(h(ElButton, {
                         type: 'warning', plain: true, size: 'small', class: 'ml-2',
@@ -217,7 +222,9 @@ onActivated(() => { fetchData(); });
                                 size="small">GV
                                 Đã Xác Nhận</el-tag>
                             <el-tag size="large" effect="dark"
-                                :type="selectedProposal.status?.toLowerCase() === 'pending' ? 'warning' : (selectedProposal.status?.toLowerCase() === 'approved' ? 'success' : 'danger')">
+                                :type="['approved', 'completed'].includes(selectedProposal.status?.toLowerCase()) ? 'success' : 
+                                    ['pending'].includes(selectedProposal.status?.toLowerCase()) ? 'warning' : 
+                                    ['rated', 'cancelled'].includes(selectedProposal.status?.toLowerCase()) ? 'info' : 'danger'">
                                 {{ selectedProposal.status?.toUpperCase() }}
                             </el-tag>
                         </div>

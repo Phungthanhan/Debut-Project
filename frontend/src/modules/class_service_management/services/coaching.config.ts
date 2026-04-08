@@ -56,6 +56,7 @@ export const statusMap: Record<string, any> = {
     label: "Đang hoạt động",
     effect: "light",
   },
+  [CoachingStatus.RATED]: { type: "info", label: "RATED", effect: "plain" },
 };
 
 const getUserDisplay = (id: number, list: UserShortInfo[]) => {
@@ -330,7 +331,7 @@ export const useCoachingColumns = (
           hasPermission("COACHING_UPDATE") &&
           isAdmin &&
           (row.operatorId == null || row.operatorStatus === "DECLINED") &&
-          ![CoachingStatus.COMPLETED, CoachingStatus.CANCELED].includes(status)
+          ![CoachingStatus.COMPLETED, CoachingStatus.CANCELED, CoachingStatus.RATED].includes(status)
         ) {
           btns.push(
             createIconBtn(
@@ -341,12 +342,12 @@ export const useCoachingColumns = (
         }
 
         if (
-          [CoachingStatus.CONFIRMED, CoachingStatus.COMPLETED, CoachingStatus.IN_PROGRESS, CoachingStatus.ACTIVE, CoachingStatus.CANCELED].includes(status)
+          [CoachingStatus.CONFIRMED, CoachingStatus.COMPLETED, CoachingStatus.IN_PROGRESS, CoachingStatus.ACTIVE, CoachingStatus.CANCELED, CoachingStatus.RATED].includes(status)
         ) {
           btns.push(createIconBtn("Xem chi tiết", Eye, "primary", () => actions.onViewDetail(row), "!bg-blue-50 !text-blue-600 hover:!bg-blue-100"));
         }
 
-        if (hasPermission("COACHING_UPDATE") && ![CoachingStatus.COMPLETED, CoachingStatus.CANCELED].includes(status)) {
+        if (hasPermission("COACHING_UPDATE") && ![CoachingStatus.COMPLETED, CoachingStatus.CANCELED, CoachingStatus.RATED].includes(status)) {
           btns.push(createIconBtn("Chỉnh sửa", Edit, "info", () => actions.onEdit(row), "!text-gray-500 hover:!text-blue-500"));
         }
 

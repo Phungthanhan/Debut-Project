@@ -8,6 +8,7 @@ import DiscService, { DiscAccessLevel } from '../../services/disc.service';
 const discStore = useDiscStore();
 const loading = ref(false);
 const shareInfo = ref({ url: '', token: '', qrCode: '' });
+const isPublished = computed(() => discStore.currentTemplate?.status === 'PUBLISHED');
 
 // Form Config
 const configForm = reactive({
@@ -95,6 +96,7 @@ const copyToClipboard = () => {
   navigator.clipboard.writeText(shareInfo.value.url);
   ElMessage.success('Đã sao chép link vào bộ nhớ tạm');
 };
+
 </script>
 
 <template>
@@ -103,23 +105,33 @@ const copyToClipboard = () => {
     <div class="ui-card">
       <h3 class="font-bold text-lg mb-4">Cấu hình Truy cập & Giá</h3>
       
+      <el-alert
+        v-if="isPublished"
+        title="Không thể chỉnh sửa"
+        type="warning"
+        description="Bài test này đã được xuất bản không thể chỉnh sửa cấu hình!"
+        show-icon
+        class="mb-4"
+        :closable="false"
+      />
+
       <el-form label-position="top">
         <el-form-item label="Loại truy cập (Access Level)">
-          <el-select v-model="configForm.accessLevel" class="w-full">
+          <el-select v-model="configForm.accessLevel" class="w-full" :disabled="isPublished">
             <el-option label="Công khai (Free/Open)" :value="DiscAccessLevel.OPEN" />
             <el-option label="Nội bộ (Internal - Staff Only)" :value="DiscAccessLevel.INTERNAL" />
             <el-option label="Link riêng tư (Private Link)" :value="DiscAccessLevel.PRIVATE_LINK" />
-            </el-select>
+          </el-select>
           <p class="text-xs text-gray-400 mt-2" v-if="configForm.accessLevel === DiscAccessLevel.PRIVATE_LINK">
             * Bài test sẽ bị ẩn khỏi danh sách công khai. Chỉ người có Link/QR Code mới truy cập được.
           </p>
         </el-form-item>
 
         <el-form-item label="Giá tiền (VNĐ)" v-if="configForm.accessLevel === 'OPEN'">
-          <el-input-number v-model="configForm.price" :min="0" :step="10000" class="w-full" />
+          <el-input-number v-model="configForm.price" :min="0" :step="10000" class="w-full" :disabled="isPublished" />
         </el-form-item>
 
-        <el-button v-permission="'DISC_TEMPLATE_MANAGE_PRICING'" type="primary" @click="handleSaveConfig" :loading="loading" class="w-full mt-4">
+        <el-button v-permission="'DISC_TEMPLATE_MANAGE_PRICING'" type="primary" @click="handleSaveConfig" :loading="loading" class="w-full mt-4" :disabled="isPublished">
           Lưu cấu hình
         </el-button>
       </el-form>
