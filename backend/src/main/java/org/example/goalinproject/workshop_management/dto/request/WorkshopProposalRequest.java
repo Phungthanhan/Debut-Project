@@ -12,4 +12,5 @@ public class WorkshopProposalRequest {
     private String materialsUrl;
     private String contentDetail;
     private Long feedbackFormId;
+    private Long instructorId;
 }

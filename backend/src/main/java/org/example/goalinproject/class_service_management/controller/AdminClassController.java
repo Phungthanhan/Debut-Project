@@ -66,11 +66,12 @@ public class AdminClassController {
     public ApiResponse<Object> getClasses(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) ClassStatus status,
+            @RequestParam(required = false, name = "class_type_id") Long classTypeId, // 🌟 NHẬN PARAM TỪ VUE
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int limit
     ) {
-        // 1. Lấy danh sách Entity
-        Page<ClassEntity> entityPage = classService.getClasses(keyword, status, page, limit);
+        // 🌟 TRUYỀN classTypeId XUỐNG SERVICE
+        Page<ClassEntity> entityPage = classService.getClasses(keyword, classTypeId, status, page, limit);
         List<ClassEntity> entities = entityPage.getContent();
 
         // 2. Gom ID: Instructor + Owner (Batch Fetching)

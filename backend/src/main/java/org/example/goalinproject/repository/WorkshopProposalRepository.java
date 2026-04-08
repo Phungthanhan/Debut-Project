@@ -8,5 +8,5 @@ import java.util.List;
 
 @Repository
 public interface WorkshopProposalRepository extends JpaRepository<WorkshopProposal, Long> {
-    List<WorkshopProposal> findByInstructorId_UserId(Long userId);
+    List<WorkshopProposal> findByInstructorId(Long userId);
 }

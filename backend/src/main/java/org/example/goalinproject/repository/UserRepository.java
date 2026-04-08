@@ -28,7 +28,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query(value = "SELECT DISTINCT u.* FROM users u " +
             "JOIN user_roles ur ON u.id = ur.user_id " +
             "JOIN roles r ON ur.role_id = r.id " +
-            "WHERE r.is_system_role = true", nativeQuery = true)
+            "WHERE r.name = 'OFFICE_STAFF'", nativeQuery = true)
     List<User> findAvailableOperators();
 
     @Query(value = "SELECT u.* FROM users u " +
@@ -77,7 +77,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("SELECT DISTINCT u FROM User u " +
             "JOIN u.roles r " +
-            "WHERE r.isSystemRole = true " +
+            "WHERE r.name = 'OFFICE_STAFF' " +
             "AND u.status = org.example.goalinproject.user.enums.UserStatus.ACTIVE " +
             "AND (:keyword = '' " +
             "     OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')))")

@@ -13,7 +13,7 @@ public interface ClassLifecycleService {
     // Đổi kiểu trả về thành ClassEntity
     ClassEntity createDraftClass(CreateClassRequest request);
     ClassEntity publishClass(Long classId);
-    Page<ClassEntity> getClasses(String keyword, ClassStatus status, int page, int limit);
+    Page<ClassEntity> getClasses(String keyword,Long classTypeId, ClassStatus status, int page, int limit);
     ClassEntity getClassDetail(Long id);
     ClassEntity updateClass(Long id, CreateClassRequest request);
     ClassEntity cancelClass(Long id, String reason);

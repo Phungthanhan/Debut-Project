@@ -11,5 +11,5 @@ public interface ServicePackageService {
     ServiceEntity updateService(Long id, ServicePackageRequest request);
     void activateService(Long id);
     void deactivateService(Long id);
-    PageResponse<ServiceEntity> getAllPackages(int page, int size, String search);
+    PageResponse<ServiceEntity> getAllPackages(int page, int size, String search, Long classTypeId);
 }

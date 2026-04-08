@@ -443,7 +443,7 @@ const router = useRouter();
 const loading = ref(false);
 const tableData = ref([]);
 const total = ref(0);
-const filter = reactive({ page: 1, limit: 10, keyword: "", status: "" });
+const filter = reactive({ page: 1, limit: 10, keyword: "", status: "", class_type_id: 1 });
 
 const decisionModal = reactive({ visible: false, data: undefined as any });
 const transferModal = reactive({ visible: false, data: undefined as any });

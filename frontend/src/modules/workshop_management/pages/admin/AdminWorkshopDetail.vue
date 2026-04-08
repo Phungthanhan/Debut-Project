@@ -80,8 +80,15 @@ const isInstructorConfirmed = computed(() => {
 });
 
 // 🛠️ Điều kiện Mở Đăng Ký giờ bắt buộc phải có Trợ giảng
-const canPublish = computed(() => !!infoForm.startDate && infoForm.duration > 0 && infoForm.price !== null && !!infoForm.operatorId && isInstructorConfirmed.value);
-
+// 🌟 SỬA ĐIỀU KIỆN MỞ ĐĂNG KÝ
+const canPublish = computed(() => {
+    const hasStartTime = !!infoForm.startDate && infoForm.duration > 0;
+    const hasPrice = infoForm.price !== null;
+    const instructorReady = isInstructorConfirmed.value;
+    const operatorReady = !!infoForm.operatorId && workshop.value?.operatorStatus === 'ACCEPTED';
+    
+    return hasStartTime && hasPrice && instructorReady && operatorReady;
+});
 const canGenerateMeet = computed(() => {
     return isInstructorConfirmed.value && workshop.value?.operatorStatus === 'ACCEPTED';
 });
@@ -292,8 +299,9 @@ onMounted(() => {
                         <span class="text-gray-500 text-sm">ID: #{{ workshop.id }}</span>
 
                         <template v-if="isEditable">
-                            <el-tag v-if="isInstructorConfirmed" type="success" size="small" plain>✅ GV Đã Xác
-                                Nhận</el-tag>
+                            <el-tag v-if="isInstructorConfirmed" type="success" size="small" plain>
+                                ✅ GV Đã Xác Nhận
+                            </el-tag>
                             <el-tag v-else type="warning" size="small" plain>⏳ Chờ GV Xác Nhận</el-tag>
                         </template>
                     </div>

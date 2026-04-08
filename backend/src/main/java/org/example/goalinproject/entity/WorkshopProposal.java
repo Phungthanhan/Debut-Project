@@ -27,10 +27,8 @@ public class WorkshopProposal {
     @Enumerated(EnumType.STRING) // Bắt buộc để lưu chữ HOA vào DB
     private WorkshopProposalStatus status;
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "instructor_id")
-    @JsonIgnore
-    private InstructorProfile instructorId;
+    @Column(name = "instructor_id")
+    private Long instructorId;
 
     @Column(name = "topic", length = Integer.MAX_VALUE)
     private String topic;
@@ -67,9 +65,10 @@ public class WorkshopProposal {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = true)
-    @JoinColumn(name = "feedback_form_id", nullable = false)
-    @JsonIgnore
-    private FeedbackForm feedbackForm;
+    @Column(name = "feedback_form_id")
+    private Long feedbackFormId;
+
+    @Column(name = "class_type_id")
+    private Long classTypeId;
 
 }
