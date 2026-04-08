@@ -43,7 +43,7 @@ public class DiscAdminController {
     // SỬ DỤNG PERMISSION CONSTANT TẠI ĐÂY
     // Spring sẽ check: Trong list authority của user có chuỗi "DISC_TEMPLATE_CREATE" không?
     @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_CREATE + "')")
-    public ApiResponse<Map<String, Object>> createTemplate(@CurrentUser User user,@RequestBody @Valid CreateDiscTestRequest request) {
+    public ApiResponse<Map<String, Object>> createTemplate(@CurrentUser User user, @RequestBody @Valid CreateDiscTestRequest request) {
 
         DiscTest newTest = discTestService.createTemplate(user.getId(), request);
 
@@ -85,21 +85,21 @@ public class DiscAdminController {
 
     @PostMapping("/templates/{templateId}/clone")
     @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_CLONE + "')")
-        public ApiResponse<Map<String, Object>> cloneTemplate(
-                // 2. Phải có ("id") ở đây và khớp tên với bên trên
-                @PathVariable("templateId") Long id,
-                @CurrentUser User user,
-                @RequestBody(required = false) CloneDiscTestRequest request
-        ) {
-            String customCode = (request != null) ? request.getNewCode() : null;
-            Map<String, Object> result = discTestService.cloneTemplate(user.getId(), id, customCode);
+    public ApiResponse<Map<String, Object>> cloneTemplate(
+            // 2. Phải có ("id") ở đây và khớp tên với bên trên
+            @PathVariable("templateId") Long id,
+            @CurrentUser User user,
+            @RequestBody(required = false) CloneDiscTestRequest request
+    ) {
+        String customCode = (request != null) ? request.getNewCode() : null;
+        Map<String, Object> result = discTestService.cloneTemplate(user.getId(), id, customCode);
 
-            return ApiResponse.<Map<String, Object>>builder()
-                    .code(1000)
-                    .result(result)
-                    .message("Nhân bản thành công")
-                    .build();
-        }
+        return ApiResponse.<Map<String, Object>>builder()
+                .code(1000)
+                .result(result)
+                .message("Nhân bản thành công")
+                .build();
+    }
 
     @PatchMapping("/templates/{templateId}/status")
     @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_PUBLISH + "')")
@@ -288,13 +288,16 @@ public class DiscAdminController {
     @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_SHARE + "')")
     public ApiResponse<Map<String, String>> getShareLink(@PathVariable Long id) {
         // 1. Cấu hình Domain Frontend (Nên lấy từ application.properties)
-        String frontendBaseUrl = "https://goalin.com/disc/invite";
+//        // 1. Cấu hình Frontend URL (Lấy từ properties)
+//        String frontendBaseUrl = "https://goalin.com/disc/invite";
+        String frontendBaseUrl = "http://localhost:5173/disc/invite";
 
         // 2. Lấy token từ Service
         String token = discTestService.getShareToken(id);
 
-        // 3. Tạo Full URL
-        String fullUrl = frontendBaseUrl + "?token=" + token;
+        // 3. Tạo Full URL mới
+//        String newFullUrl = frontendBaseUrl + "?token=" + newToken;
+        String fullUrl = frontendBaseUrl + "/" + token;
 
         // 4. Tạo QR Code (Size 300x300)
         String qrBase64 = qrCodeService.generateQRCode(fullUrl, 300, 300);
@@ -315,13 +318,17 @@ public class DiscAdminController {
     @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_SHARE + "')") // Cần quyền UPDATE thay vì VIEW
     public ApiResponse<Map<String, String>> regenerateToken(@PathVariable Long id) {
         // 1. Cấu hình Frontend URL (Lấy từ properties)
-        String frontendBaseUrl = "https://goalin.com/disc/invite";
+//        String frontendBaseUrl = "https://goalin.com/disc/invite";
+        String frontendBaseUrl = "http://localhost:5173/disc/invite";
+
 
         // 2. Gọi Service làm mới token
         String newToken = discTestService.regenerateShareToken(id);
 
         // 3. Tạo Full URL mới
-        String newFullUrl = frontendBaseUrl + "?token=" + newToken;
+//        String newFullUrl = frontendBaseUrl + "?token=" + newToken;
+        String newFullUrl = frontendBaseUrl + "/" + newToken;
+
 
         // 4. Tạo QR Code mới cho link mới
         String qrBase64 = qrCodeService.generateQRCode(newFullUrl, 300, 300);
