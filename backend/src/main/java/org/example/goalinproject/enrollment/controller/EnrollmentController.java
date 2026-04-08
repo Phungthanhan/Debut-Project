@@ -148,4 +148,18 @@ public class EnrollmentController {
                 .result(enrollmentService.getWorkshopDetailForEnrollment(packageId))
                 .build());
     }
+
+    // API MỚI: Đăng ký tham gia lớp học trực tiếp (Dành cho Workshop Miễn phí)
+    @PostMapping("/classes/{classId}/register")
+    public ResponseEntity<?> registerFreeClass(
+            @PathVariable Long classId,
+            @CurrentUser User currentUser // 🔥 Bắt buộc phải có User đăng nhập
+    ) {
+        // Gọi xuống Service để xử lý ghi danh (Enrollment) cho User vào Class này
+        return ResponseEntity.ok(ApiResponse.builder()
+                .code(200)
+                .message("Đăng ký thành công")
+                .result(enrollmentService.registerFreeClass(classId, currentUser))
+                .build());
+    }
 }
