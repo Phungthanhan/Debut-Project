@@ -144,7 +144,10 @@ const columns = [
 
         // Hiển thị tiến độ xác nhận của GV (Chỉ áp dụng khi đang ở trạng thái approved)
         if (val.toLowerCase() === 'approved') {
-            if (row.isInstructorConfirmed) {
+            // 🌟 SỬA Ở ĐÂY: Thêm toán tử || để bắt cả 2 trường hợp tên biến
+            const isConfirmed = row.isInstructorConfirmed || row.instructorConfirmed;
+
+            if (isConfirmed) {
                 return h('div', { class: 'flex flex-col items-center gap-1' }, [
                     h(ElTag, { type: s.type }, () => s.label),
                     h('span', { class: 'text-[10px] text-green-600 font-bold flex items-center gap-1 leading-none', title: 'Giảng viên đã xác nhận lịch' }, [
@@ -218,9 +221,8 @@ onActivated(() => { fetchData(); });
                     <div class="flex justify-between items-start mb-2">
                         <h2 class="text-xl font-bold text-gray-800 flex-1 mr-4">{{ selectedProposal.topic }}</h2>
                         <div class="flex items-center gap-2">
-                            <el-tag v-if="selectedProposal.isInstructorConfirmed" type="success" effect="dark"
-                                size="small">GV
-                                Đã Xác Nhận</el-tag>
+                            <el-tag v-if="selectedProposal.isInstructorConfirmed || selectedProposal.instructorConfirmed" type="success" effect="dark"
+                                size="small">GV Đã Xác Nhận</el-tag>
                             <el-tag size="large" effect="dark"
                                 :type="['approved', 'completed'].includes(selectedProposal.status?.toLowerCase()) ? 'success' : 
                                     ['pending'].includes(selectedProposal.status?.toLowerCase()) ? 'warning' : 

@@ -18,17 +18,17 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AdminServicePackageController {
     private final ServicePackageService servicePackageService;
-    private final ClassTypeRepository classTypeRepository;
 
     @GetMapping
     @PreAuthorize("hasAuthority('" + ServicePermissions.SERVICE_PACKAGE_VIEW + "')")
     public ApiResponse<PageResponse<ServiceEntity>> getAll(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "5") int size,
-            @RequestParam(required = false) String search
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false, name = "class_type_id") Long classTypeId // 🌟 Bổ sung nhận ID từ Frontend
     ) {
         return ApiResponse.<PageResponse<ServiceEntity>>builder()
-                .result(servicePackageService.getAllPackages(page, size, search))
+                .result(servicePackageService.getAllPackages(page, size, search, classTypeId)) // 🌟 Truyền xuống Service
                 .build();
     }
 

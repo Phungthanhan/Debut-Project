@@ -97,4 +97,7 @@ public class CoachingSession {
     //them
     @Column(name = "is_cohost_granted")
     private Boolean isCohostGranted;
+
+    @Column(name = "class_type_id")
+    private Long classTypeId;
 }

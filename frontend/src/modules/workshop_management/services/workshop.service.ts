@@ -25,6 +25,7 @@ export interface WorkshopProposal {
   instructorName?: string;
   feedbackFormName?: string;
   confirmedBy?: string;
+  instructorConfirmed?: boolean;
 }
 
 // 2. Class Entity (Lớp học/Workshop thực tế)

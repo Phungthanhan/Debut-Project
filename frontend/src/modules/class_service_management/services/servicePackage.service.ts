@@ -16,7 +16,7 @@ export interface ServicePackage {
 }
 
 export const ServicePackageService = {
-  getAll(params: any & { page: number; size: number; search: string; priceRange: string; studentSize: string; }) {
+  getAll(params: any) { 
     return request.get("/admin/service-packages", { params });
   },
   create(data: ServicePackage) {

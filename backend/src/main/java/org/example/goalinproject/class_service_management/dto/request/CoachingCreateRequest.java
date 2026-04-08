@@ -16,4 +16,5 @@ public class CoachingCreateRequest {
     private Long instructorId;
     private Long OperatorId;
     private Long feedbackFormId;
+    private Long classTypeId;
 }

@@ -59,7 +59,7 @@ public class InteractionServiceImpl implements InteractionService {
 
             if (tempFormId[0] == null && classEntity.getWorkshopProposalId() != null) {
                 tempFormId[0] = workshopRepository.findById(classEntity.getWorkshopProposalId())
-                        .map(w -> (w.getFeedbackForm() != null) ? w.getFeedbackForm().getId() : null)
+                        .map(w -> (w.getFeedbackFormId() != null) ? w.getFeedbackFormId() : null)
                         .orElse(null);
             }
 
@@ -109,7 +109,7 @@ public class InteractionServiceImpl implements InteractionService {
             finalFormId = classEntity.getFeedbackFormId();
             if (finalFormId == null && classEntity.getWorkshopProposalId() != null) {
                 finalFormId = workshopRepository.findById(classEntity.getWorkshopProposalId())
-                        .map(w -> (w.getFeedbackForm() != null) ? w.getFeedbackForm().getId() : null)
+                        .map(w -> (w.getFeedbackFormId() != null) ? w.getFeedbackFormId() : null)
                         .orElse(null);
             }
         }

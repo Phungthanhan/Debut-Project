@@ -11,6 +11,7 @@ import org.example.goalinproject.class_service_management.service.NotificationSe
 import org.example.goalinproject.coaching_group.service.WalletService;
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
+import org.example.goalinproject.enrollment.enums.EClassType;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
@@ -32,6 +33,7 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class ClassLifecycleServiceImpl implements ClassLifecycleService {
 
+    private final ClassTypeRepository classTypeRepository;
     private final ClassRepository classRepository;
     private final ClassParticipationRepository participationRepository;
     private final ClassScheduleRepository scheduleRepository;
@@ -104,6 +106,8 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
             inheritedFeedbackFormId = service.getFeedbackFormId();
         }
 
+        Long classTypeId = classTypeRepository.findByCode(EClassType.CLASS).get().getId();
+
         // Validate Operator
         EOperatorStatus operatorStatus = null;
         if (request.getOperatorId() != null) {
@@ -128,6 +132,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
                 .targetStudentCount(request.getTargetStudentCount())
                 .instructorId(request.getInstructorId())
                 .description(request.getDescription())
+                .classTypeId(classTypeId)
                 .registrationDeadline(request.getRegistrationDeadline())
                 .requiresPaymentBeforeConfirm(request.getRequiresPaymentBeforeConfirm())
                 .status(ClassStatus.DRAFT)
@@ -181,9 +186,9 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     }
 
     @Override
-    public Page<ClassEntity> getClasses(String keyword, ClassStatus status, int page, int limit) {
+    public Page<ClassEntity> getClasses(String keyword, Long classTypeId, ClassStatus status, int page, int limit) {
         PageRequest pageable = PageRequest.of(page - 1, limit, Sort.by("createdAt").descending());
-        return classRepository.searchClasses(keyword, status, pageable);
+        return classRepository.searchClasses(keyword, status, classTypeId, pageable);
     }
     // --- 2. CẬP NHẬT LỚP ---
     @Override

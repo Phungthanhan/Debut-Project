@@ -13,9 +13,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.awt.print.Pageable;
-import java.util.List;
-
 @Service
 @RequiredArgsConstructor
 public class ServicePackageServiceImpl implements ServicePackageService {
@@ -89,15 +86,9 @@ public class ServicePackageServiceImpl implements ServicePackageService {
         serviceRepository.save(service);
     }
     @Override
-    public PageResponse<ServiceEntity> getAllPackages(int page, int size, String search) {
-        // Lưu ý: Page trong Spring bắt đầu từ 0, nhưng FE thường gửi từ 1
+    public PageResponse<ServiceEntity> getAllPackages(int page, int size, String search, Long classTypeId) {
         PageRequest pageable = PageRequest.of(page - 1, size);
-        Page<ServiceEntity> pageData;
-        if (search != null && !search.isEmpty()) {
-            pageData = serviceRepository.findByNameContainingOrCodeContaining(search, search, pageable);
-        } else {
-            pageData = serviceRepository.findAll(pageable);
-        }
+        Page<ServiceEntity> pageData = serviceRepository.findByClassTypeIdAndSearch(classTypeId, search, pageable);
 
         return PageResponse.<ServiceEntity>builder()
                 .content(pageData.getContent())

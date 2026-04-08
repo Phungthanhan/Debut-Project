@@ -115,20 +115,8 @@ const handleOpenPayment = (session: any) => {
 };
 // 🔥 BỘ LỌC MỚI: Hiển thị tất cả lịch Coaching (trừ lớp đã Hủy)
 const visibleCoachingSessions = computed(() => {
-  // 1. Gộp 2 mảng dữ liệu lại với nhau
-  const allCoaching = [
-    ...store.myCoachingSessions, 
-    ...store.pendingCoachingOrders
-  ];
-
-  // 2. Lọc bỏ các phần tử trùng lặp theo ID
-  const uniqueSessions = Array.from(new Map(allCoaching.map(item => [item.id, item])).values());
-
-  // 3. Ẩn lớp đã Hủy, các trạng thái khác (DRAFT, PENDING, SCHEDULED...) đều cho hiển thị!
-  return uniqueSessions.filter((session: any) => {
-    if (!session.status) return true; 
-    return !['CANCELED', 'CANCELLED'].includes(session.status.toUpperCase());
-  });
+  const allCoaching = [...store.myCoachingSessions, ...store.pendingCoachingOrders];
+  return Array.from(new Map(allCoaching.map(item => [item.id, item])).values());
 });
 const openFeedbackModal = async (classId: number, title: string, type: string = 'CLASS') => {
   feedbackClassId.value = classId;
@@ -472,22 +460,16 @@ const parseOptions = (options: any): string[] => {
                   <span class="flex items-center gap-1.5 bg-gray-100 px-2 py-1 rounded text-gray-600">
                     <User class="w-4 h-4" /> GV: {{ item.instructorName }}
                   </span>
-                  <span 
-                    class="flex items-center gap-1.5 px-2 py-1 rounded font-medium"
-                    :class="item.participationStatus === 'STUDYING' ? 'text-green-600 bg-green-50' : 'text-gray-500 bg-gray-100'"
-                  >
-                    {{ item.participationStatus === 'STUDYING' ? 'Đang học' : 'Sắp khai giảng' }}
+                  <span v-if="['CANCELED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())" 
+                        class="flex items-center gap-1.5 px-2 py-1 rounded font-medium text-red-600 bg-red-50">
+                      <AlertCircle class="w-4 h-4" /> Đã hủy
                   </span>
-                </div>
-
-                <div class="mb-2">
-                  <div class="flex justify-between text-xs mb-1.5">
-                    <span class="font-bold text-gray-700">Tiến độ học tập</span>
-                    <span class="font-bold text-blue-600">{{ item.progressPercent }}%</span>
-                  </div>
-                  <div class="h-2.5 w-full bg-gray-100 rounded-full overflow-hidden">
-                    <div class="h-full bg-blue-500 rounded-full transition-all duration-1000" :style="{ width: item.progressPercent + '%' }"></div>
-                  </div>
+                  <span v-else 
+                        class="flex items-center gap-1.5 px-2 py-1 rounded font-medium"
+                        :class="item.participationStatus === 'STUDYING' ? 'text-green-600 bg-green-50' : 'text-gray-500 bg-gray-100'"
+                  >
+                      {{ item.participationStatus === 'STUDYING' ? 'Đang học' : 'Sắp khai giảng' }}
+                  </span>
                 </div>
               </div>
 
@@ -497,8 +479,8 @@ const parseOptions = (options: any): string[] => {
                   <span class="text-gray-600">Buổi tiếp: </span>
                   <span class="font-bold text-gray-900">{{ item.nextSession ? formatDateTime(item.nextSession) : 'Chưa có lịch' }}</span>
                 </div>
-
                 <button 
+                  v-if="!['COMPLETED', 'RATED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())"
                   @click="handleJoinClass(item.classId)"
                   :disabled="joiningClassId === item.classId"
                   class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg font-bold text-sm shadow-md shadow-blue-200 transition-all flex items-center gap-2 disabled:opacity-70"
@@ -507,10 +489,12 @@ const parseOptions = (options: any): string[] => {
                   <Video v-else class="w-4 h-4" />
                   Vào học
                 </button>
-                <button v-if="item.participationStatus === 'COMPLETED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-orange-100 hover:bg-orange-200 text-orange-600 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
+
+                <button v-if="item.participationStatus?.toUpperCase() === 'COMPLETED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-orange-100 hover:bg-orange-200 text-orange-600 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
                   <Star class="w-4 h-4" /> Đánh giá
                 </button>
-                <button v-else-if="item.participationStatus === 'RATED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 border border-gray-200">
+                
+                <button v-else-if="item.participationStatus?.toUpperCase() === 'RATED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 border border-gray-200">
                   <MessageSquare class="w-4 h-4" /> Xem đánh giá
                 </button>
               </div>
@@ -635,13 +619,17 @@ const parseOptions = (options: any): string[] => {
                   <span class="flex items-center gap-1.5 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100">
                     <User class="w-4 h-4 text-indigo-500" /> Mentor: <strong class="text-gray-800">{{ item.instructorName || 'Đang cập nhật' }}</strong>
                   </span>
-                  <span 
+                  <span v-if="['CANCELED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())" 
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium border text-red-600 bg-red-50 border-red-100">
+                  <X class="w-4 h-4" /> Đã hủy
+              </span>
+              <span v-else 
                     class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium border"
                     :class="item.participationStatus === 'STUDYING' ? 'text-green-600 bg-green-50 border-green-100' : 'text-gray-600 bg-gray-50 border-gray-200'"
-                  >
-                    <CheckCircle2 class="w-4 h-4" v-if="item.participationStatus === 'STUDYING'" />
-                    {{ item.participationStatus === 'STUDYING' ? 'Đang tham gia' : 'Chờ khai giảng' }}
-                  </span>
+              >
+                  <CheckCircle2 class="w-4 h-4" v-if="item.participationStatus === 'STUDYING'" />
+                  {{ item.participationStatus === 'STUDYING' ? 'Đang tham gia' : 'Chờ khai giảng' }}
+              </span>
                 </div>
               </div>
 
@@ -652,7 +640,8 @@ const parseOptions = (options: any): string[] => {
                   <span class="font-bold text-gray-900 bg-indigo-50 px-2 py-0.5 rounded">{{ item.nextSession ? formatDateTime(item.nextSession) : 'Đang sắp xếp' }}</span>
                 </div>
 
-                <button 
+               <button 
+                  v-if="!['COMPLETED', 'RATED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())"
                   @click="handleJoinClass(item.classId)"
                   :disabled="joiningClassId === item.classId || !item.nextSession"
                   class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg font-bold text-sm shadow-md shadow-indigo-200 transition-all flex items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
@@ -691,8 +680,12 @@ const parseOptions = (options: any): string[] => {
             <div class="flex-1 p-5 flex flex-col">
               <div class="flex justify-between items-start mb-2">
                 <span class="bg-gray-900 text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase">Workshop</span>
-                <span class="text-xs text-green-600 font-bold flex items-center gap-1">
-                  <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> Sắp diễn ra
+                <span v-if="['CANCELED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())" 
+                      class="text-xs text-red-600 font-bold flex items-center gap-1">
+                    <span class="w-2 h-2 rounded-full bg-red-500"></span> Đã hủy
+                </span>
+                <span v-else class="text-xs text-green-600 font-bold flex items-center gap-1">
+                    <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> Sắp diễn ra
                 </span>
               </div>
 
@@ -706,19 +699,21 @@ const parseOptions = (options: any): string[] => {
               </div>
 
               <div class="mt-auto pt-4 border-t border-gray-100 flex justify-end">
-                <button 
+               <button 
+                  v-if="!['COMPLETED', 'RATED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())"
                   @click="handleJoinClass(item.classId)"
                   :disabled="joiningClassId === item.classId"
                   class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded-lg font-bold text-sm shadow-md shadow-orange-200 transition-all flex items-center gap-2 disabled:opacity-70"
                 >
                   <Loader2 v-if="joiningClassId === item.classId" class="w-4 h-4 animate-spin" />
-                  <Video v-else class="w-4 h-4" />
-                  Tham gia ngay
+                  <Video v-else class="w-4 h-4" /> Tham gia ngay
                 </button>
-                <button v-if="item.participationStatus === 'COMPLETED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-orange-100 hover:bg-orange-200 text-orange-600 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
+
+                <button v-if="item.participationStatus?.toUpperCase() === 'COMPLETED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-orange-100 hover:bg-orange-200 text-orange-600 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
                   <Star class="w-4 h-4" /> Đánh giá
                 </button>
-                <button v-else-if="item.participationStatus === 'RATED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 border border-gray-200">
+
+                <button v-else-if="item.participationStatus?.toUpperCase() === 'RATED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 border border-gray-200">
                   <MessageSquare class="w-4 h-4" /> Xem đánh giá
                 </button>
               </div>
@@ -753,16 +748,18 @@ const parseOptions = (options: any): string[] => {
                   Coaching 1-1
                 </span>
                 
-                <span 
-                  v-if="session.paymentStatus === 'PENDING' || !session.isPaid" 
-                  class="bg-orange-100 text-orange-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase flex items-center gap-1"
-                >
+                <span v-if="['CANCELED', 'CANCELLED'].includes(session.status?.toUpperCase())" 
+                      class="bg-red-100 text-red-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase flex items-center gap-1">
+                  <X class="w-3 h-3" /> Đã hủy
+                </span>
+
+                <span v-else-if="session.paymentStatus === 'PENDING' || !session.isPaid" 
+                      class="bg-orange-100 text-orange-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase flex items-center gap-1">
                   <AlertCircle class="w-3 h-3" /> Chờ thanh toán
                 </span>
-                <span 
-                  v-else 
-                  class="bg-green-100 text-green-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase flex items-center gap-1"
-                >
+
+                <span v-else 
+                      class="bg-green-100 text-green-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase flex items-center gap-1">
                   <CheckCircle2 class="w-3 h-3" /> Đã thanh toán
                 </span>
               </div>

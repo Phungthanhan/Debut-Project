@@ -45,6 +45,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Slf4j
 public class CoachingServiceImpl implements CoachingService {
+    private final ClassTypeRepository classTypeRepo;
     private final CoachingSessionRepository coachingRepo;
     private final UserRepository userRepo;
     private final PaymentTransactionRepository paymentRepo;
@@ -163,7 +164,6 @@ public class CoachingServiceImpl implements CoachingService {
                 throw new RuntimeException("Người được chọn không hợp lệ để làm Trợ giảng!");
             }
         }
-
         // 1. Khởi tạo thông tin Lớp học
         CoachingSession session = CoachingSession.builder()
                 .title(req.getTitle())
@@ -176,6 +176,7 @@ public class CoachingServiceImpl implements CoachingService {
                 .createdBy(currentUser.getId())
                 .status(ECoachingStatus.DRAFT)
                 .isPaid(false)
+                .classTypeId(req.getClassTypeId())
                 .createdAt(LocalDateTime.now())
                 .build();
 
