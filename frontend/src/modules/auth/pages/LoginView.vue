@@ -76,7 +76,7 @@
 
     <p class="register-text">
       Bạn chưa có tài khoản?
-      <router-link to="/register" class="register-link">
+      <router-link to="/auth/register/student" class="register-link">
         Đăng ký ngay
       </router-link>
     </p>
