@@ -112,7 +112,9 @@ public class AdminWalletController {
     public ResponseEntity<Resource> exportToExcel(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end) {
-
+        if (start.isAfter(end)) {
+            return ResponseEntity.badRequest().build(); // Trả về 400 nếu ngày sai
+        }
         ByteArrayInputStream in = adminWalletService.exportWithdrawalsToExcel(start, end);
         InputStreamResource file = new InputStreamResource(in);
 
