@@ -6,7 +6,7 @@ const baseURL = 'http://localhost:8080/api/v1';
 
 const request: AxiosInstance = axios.create({
     baseURL,
-    timeout: 30000, 
+    timeout: 60000, 
     headers: {
         'Content-Type': 'application/json'
     }
