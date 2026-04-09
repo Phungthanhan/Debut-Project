@@ -126,5 +126,9 @@ export const EnrollmentAPI = {
   // 3. Xem lại đánh giá đã gửi
   getMyClassFeedback(classId: number, params?: { type: string }) {
   return request.get<ApiResponse<any>>(`/feedback-answers/class/${classId}/my-response`, { params });
-}
+},
+registerFreeClass(classId: number) {
+    // Ép kiểu generic nếu cấu trúc bạn muốn là ApiResponse cơ bản
+    return request.post<ApiResponse<any>>(`/enrollment/classes/${classId}/register`);
+  },
 };
