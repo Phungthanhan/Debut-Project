@@ -2,10 +2,10 @@
 import { ref, onMounted, computed, defineAsyncComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useEnrollmentStore } from '../store';
-import { ElMessageBox } from 'element-plus';
+import { ElMessageBox, ElMessage } from 'element-plus';
 import { 
   Calendar, Clock, MapPin, Users, CheckCircle2, 
-  ArrowRight, Mic2, PlayCircle, Share2, AlertCircle, Zap
+  ArrowRight, Mic2, PlayCircle, Share2, AlertCircle, ShieldCheck 
 } from 'lucide-vue-next';
 
 // Import Wizard để xử lý thanh toán (nếu có phí)
@@ -18,11 +18,28 @@ const store = useEnrollmentStore();
 const packageId = Number(route.params.id);
 const showBookingWizard = ref(false);
 
+const handleBookingSuccess = async () => {
+  showBookingWizard.value = false; // Đóng popup thanh toán
+  await ElMessageBox.alert(
+    'Chúc mừng! Bạn đã đăng ký giữ chỗ thành công.',
+    'Đăng ký thành công',
+    { confirmButtonText: 'Vào không gian học tập', type: 'success', center: true }
+  );
+  // Chuyển hướng đến màn hình My Learning
+  router.push('/enrollment/my-learning');
+};
+
 // Workshop thường chỉ có 1 lớp duy nhất đang mở (Active)
 const targetClass = computed(() => {
   const classes = store.currentPackage?.availableClasses || [];
   // Lấy lớp đầu tiên đang mở
   return classes.find(c => c.status === 'OPEN') || classes[0];
+});
+
+const isAlreadyRegistered = computed(() => {
+  if (!targetClass.value) return false;
+  const pStatus = (targetClass.value as any).participationStatus;
+    return !!pStatus && pStatus.toUpperCase() !== 'CANCELLED';
 });
 
 // Kiểm tra trạng thái lớp
@@ -59,20 +76,21 @@ const handleRegister = async () => {
       // Gọi API đăng ký
       const result = await store.registerClass(targetClass.value.id);
       
-      // Nếu API trả về thành công (URL null)
-      if (result && result.status === 'SUCCESS') {
+      // Bỏ check "result.status === 'SUCCESS'" khắt khe, chỉ cần API không văng lỗi (catch) là thành công
+      if (result) {
          await ElMessageBox.alert(
             'Chúc mừng! Bạn đã đăng ký thành công. Thông tin lớp học và link Google Meet đã được gửi vào email.',
             'Đăng ký thành công',
             { confirmButtonText: 'Vào lớp học ngay', type: 'success', center: true }
          );
-         // Chuyển hướng về trang "Lớp của tôi"
-         router.push({ name: 'MyLearning' });
+         // Chuyển hướng chính xác về đường dẫn bạn yêu cầu
+         router.push('/enrollment/my-learning');
       }
 
     } catch (e: any) {
        if (e !== 'cancel') {
           console.error(e);
+          ElMessage.error('Đăng ký thất bại, vui lòng thử lại!');
        }
     }
     return;
@@ -171,11 +189,11 @@ const formatTime = (dateStr: string) => {
               <div class="flex items-center gap-4 pt-4">
                 <button 
                   @click="handleRegister"
-                  :disabled="classStatus !== 'open'"
+                  :disabled="classStatus !== 'open' || isAlreadyRegistered"
                   class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 px-8 rounded-xl shadow-lg shadow-orange-500/30 transition-all transform hover:-translate-y-1 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {{ classStatus === 'open' ? 'Đăng ký giữ chỗ ngay' : 'Đã hết chỗ' }}
-                  <ArrowRight class="w-5 h-5" />
+                  {{ isAlreadyRegistered ? 'Bạn đã đăng ký' : (classStatus === 'open' ? 'Đăng ký giữ chỗ ngay' : 'Đã hết chỗ') }}
+                  <ArrowRight v-if="!isAlreadyRegistered" class="w-5 h-5" />
                 </button>
                 <button class="bg-white/10 hover:bg-white/20 text-white font-bold py-4 px-6 rounded-xl backdrop-blur-md transition flex items-center gap-2">
                   <Share2 class="w-5 h-5" /> Chia sẻ
@@ -188,8 +206,8 @@ const formatTime = (dateStr: string) => {
               
               <div class="relative bg-gray-900 rounded-2xl overflow-hidden aspect-video shadow-2xl border border-white/10">
                 <img 
-                  :src="store.currentPackage.image || targetClass.thumbnail || 'https://images.unsplash.com/photo-1544531586-fde5298cdd40?q=80&w=800'" 
-                  class="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-700"
+                    :src="(store.currentPackage as any).image || targetClass.thumbnail || 'https://images.unsplash.com/photo-1544531586-fde5298cdd40?q=80&w=800'" 
+                    class="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-700"
                 />
                 <div class="absolute inset-0 flex items-center justify-center">
                   <div class="w-16 h-16 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center border border-white/30 text-white group-hover:scale-110 transition-transform">
@@ -301,11 +319,11 @@ const formatTime = (dateStr: string) => {
 
                 <button 
                   @click="handleRegister"
-                  :disabled="classStatus !== 'open'"
+                  :disabled="classStatus !== 'open' || isAlreadyRegistered"
                   class="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold py-4 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 group disabled:opacity-70 disabled:cursor-not-allowed"
                 >
-                  {{ classStatus === 'open' ? 'Đăng ký tham gia ngay' : 'Đã đóng đăng ký' }}
-                  <ArrowRight v-if="classStatus === 'open'" class="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  {{ isAlreadyRegistered ? 'Đã đăng ký tham gia' : (classStatus === 'open' ? 'Đăng ký tham gia ngay' : 'Đã đóng đăng ký') }}
+                  <ArrowRight v-if="classStatus === 'open' && !isAlreadyRegistered" class="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </button>
 
                 <p class="text-xs text-center text-gray-400 mt-4">
@@ -342,9 +360,10 @@ const formatTime = (dateStr: string) => {
     <BookingWizard 
       v-if="showBookingWizard"
       :isOpen="showBookingWizard"
-      :pkg="store.currentPackage"
+      :pkg="(store.currentPackage as any)"
       :preSelectedClassId="targetClass?.id" 
       @close="showBookingWizard = false"
+      @success="handleBookingSuccess" 
     />
 
   </div>

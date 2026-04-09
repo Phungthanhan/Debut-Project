@@ -856,4 +856,88 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .paymentUrl(paymentUrl)
                 .build();
     }
+
+    // ========================================================================
+    // ĐĂNG KÝ TRỰC TIẾP LỚP HỌC MIỄN PHÍ (WORKSHOP)
+    // ========================================================================
+    @Override
+    @Transactional
+    public Map<String, Object> registerFreeClass(Long classId, User currentUser) {
+        // 1. Kiểm tra User đăng nhập
+        if (currentUser == null) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        Long userId = currentUser.getId();
+
+        StudentProfiles student = studentRepository.findByUserId(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        // 2. Tìm lớp học
+        ClassEntity clazz = classRepository.findById(classId)
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        if (clazz.getStatus() != ClassStatus.OPEN) {
+            throw new AppException(ErrorCode.INVALID_REQUEST); // Lớp không mở
+        }
+
+        // 3. ĐẢM BẢO LỚP NÀY MIỄN PHÍ 100% (Chống hack gọi API này cho lớp có phí)
+        BigDecimal originalPrice = clazz.getPrice();
+        if (originalPrice == null && clazz.getServiceId() != null) {
+            ServiceEntity parentPackage = serviceRepository.findById(clazz.getServiceId()).orElse(null);
+            if (parentPackage != null) {
+                originalPrice = parentPackage.getDefaultPrice();
+            }
+        }
+        if (originalPrice == null) originalPrice = BigDecimal.ZERO;
+
+        if (originalPrice.compareTo(BigDecimal.ZERO) > 0) {
+            throw new AppException(ErrorCode.INVALID_REQUEST); // Lớp có phí phải qua API Booking/VNPAY
+        }
+
+        // 4. Kiểm tra sĩ số (Slots)
+        long confirmed = classParticipationRepository.countByClassIdAndStatus(clazz.getId(), ParticipationStatus.REGISTERED);
+        long locked = slotLockRepository.countByTeachingClassIdAndExpiredAtAfter(clazz.getId(), LocalDateTime.now());
+        int targetCount = clazz.getTargetStudentCount() != null ? clazz.getTargetStudentCount() : 50;
+
+        if (confirmed + locked >= targetCount) {
+            throw new AppException(ErrorCode.CLASS_IS_FULL); // Đã hết chỗ
+        }
+
+        // 5. Kiểm tra xem đã đăng ký chưa (Chống spam)
+        if (classParticipationRepository.existsByStudentIdAndClassId(student.getId(), clazz.getId())) {
+            throw new AppException(ErrorCode.ALREADY_ENROLLED); // Bạn đã đăng ký rồi
+        }
+
+        // 6. LƯU VÀO DATABASE (Ghi danh thành công)
+        ClassParticipation participation = new ClassParticipation();
+        participation.setStudentId(student.getId());
+        participation.setClassId(clazz.getId());
+        participation.setStatus(ParticipationStatus.REGISTERED); // Trạng thái Đã Đăng Ký
+        participation.setCreatedAt(LocalDateTime.now());
+        classParticipationRepository.save(participation);
+
+        // 7. (Tùy chọn) Lưu một Transaction 0đ để lưu vết kế toán cho đồng bộ dữ liệu hệ thống
+        String txnRef = "FREE-" + System.currentTimeMillis() + "-" + userId;
+        PaymentTransaction txn = PaymentTransaction.builder()
+                .userId(userId)
+                .studentId(student.getId())
+                .classId(clazz.getId())
+                .txnRef(txnRef)
+                .amount(BigDecimal.ZERO)
+                .originalAmount(BigDecimal.ZERO)
+                .transactionType(TransactionType.CLASS)
+                .status(TransactionStatus.PAID)
+                .provider("SYSTEM_FREE")
+                .currency("VND")
+                .paymentTime(LocalDateTime.now())
+                .build();
+        transactionRepository.save(txn);
+
+        // Trả về JSON thông báo thành công cho Frontend
+        return Map.of(
+                "status", "SUCCESS",
+                "message", "Đăng ký lớp học miễn phí thành công",
+                "classId", clazz.getId()
+        );
+    }
 }

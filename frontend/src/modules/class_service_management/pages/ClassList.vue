@@ -299,24 +299,20 @@
                   placement="top"
                   v-if="row.status === 'OPEN'"
                 >
-                  <el-popconfirm
-                    title="Chốt lớp này?"
-                    @confirm="handleConfirm(row.id)"
-                    width="200"
-                    confirm-button-text="Chốt"
-                    cancel-button-text="Hủy"
-                    confirm-button-type="warning"
-                  >
-                    <template #reference>
-                      <el-button
-                        type="warning"
-                        plain
-                        circle
-                        icon="CircleCheck"
-                        size="small"
-                      />
-                    </template>
-                  </el-popconfirm>
+                  <div class="inline-block mx-0.5"> 
+                    <el-popconfirm
+                      title="Chốt lớp này?"
+                      @confirm="handleConfirm(row.id)"
+                      width="200"
+                      confirm-button-text="Chốt"
+                      cancel-button-text="Hủy"
+                      confirm-button-type="warning"
+                    >
+                      <template #reference>
+                        <el-button type="warning" plain circle icon="CircleCheck" size="small" />
+                      </template>
+                    </el-popconfirm>
+                  </div>
                 </el-tooltip>
 
                 <el-tooltip
@@ -349,22 +345,18 @@
                 </el-tooltip>
 
                 <el-tooltip content="Xóa" v-if="row.status === 'DRAFT'">
-                  <el-popconfirm
-                    title="Xóa vĩnh viễn?"
-                    @confirm="handleDelete(row.id)"
-                    width="200"
-                    confirm-button-type="danger"
-                  >
-                    <template #reference>
-                      <el-button
-                        type="danger"
-                        plain
-                        circle
-                        icon="Delete"
-                        size="small"
-                      />
-                    </template>
-                  </el-popconfirm>
+                  <div class="inline-block mx-0.5">
+                    <el-popconfirm
+                      title="Xóa vĩnh viễn?"
+                      @confirm="handleDelete(row.id)"
+                      width="200"
+                      confirm-button-type="danger"
+                    >
+                      <template #reference>
+                        <el-button type="danger" plain circle icon="Delete" size="small" />
+                      </template>
+                    </el-popconfirm>
+                  </div>
                 </el-tooltip>
 
                 <el-tooltip
@@ -396,6 +388,9 @@
             layout="prev, pager, next"
             :total="total"
             :page-size="filter.limit"
+            :current-page="filter.page"
+            @update:page-size="filter.limit = $event"
+            @update:current-page="filter.page = $event"
             @current-change="handlePageChange"
           />
         </div>
