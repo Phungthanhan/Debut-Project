@@ -1,5 +1,7 @@
 package org.example.goalinproject.referral.service.impl;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.commission.service.CommissionEngineService;
@@ -18,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Random;
@@ -27,7 +30,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class ReferralServiceImpl implements ReferralService {
-
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final ReferralCodeRepository referralCodeRepo;
     private final ReferralEventRepository eventRepo;
     private final PaymentTransactionRepository transactionRepo;
@@ -180,7 +183,7 @@ public class ReferralServiceImpl implements ReferralService {
         ReferralCode referral = referralCodeRepo.findById(txn.getReferralCodeId()).orElse(null);
         if (referral == null) return;
 
-        // 1. Tạo Event gốc
+        // 1. Tạo Event gốc lưu vết hệ thống
         ReferralEvent event = ReferralEvent.builder()
                 .referralCodeId(referral.getId())
                 .referrerId(referral.getOwnerId())
@@ -189,71 +192,117 @@ public class ReferralServiceImpl implements ReferralService {
                 .eventType(ReferralEventType.PURCHASE)
                 .createdAt(LocalDateTime.now())
                 .build();
-        event = eventRepo.save(event); // Cần gán lại để lấy ID
+        event = eventRepo.save(event); // Lưu và lấy ID
 
-        // 2. Update Usage Count
+        // 2. Tăng biến đếm số lượt sử dụng của Mã giới thiệu
         referral.setUsageCount((referral.getUsageCount() == null ? 0 : referral.getUsageCount()) + 1);
         referralCodeRepo.save(referral);
 
-        // =========================================================
-        // 3. 🔥 ĐÃ FIX: TRẢ THƯỞNG LINH HOẠT THEO RULE CỦA CAMPAIGN
-        // =========================================================
-
-        // Tìm Campaign đang Active
+        // 3. XỬ LÝ PHẦN THƯỞNG DỰA THEO CHIẾN DỊCH
         ReferralCampaign activeCampaign = campaignRepo.findActiveCampaign(LocalDateTime.now()).orElse(null);
 
         if (activeCampaign != null) {
-            // Lấy tất cả các Rule của Campaign này
             List<ReferralRewardRule> rules = rewardRuleRepo.findByCampaignId(activeCampaign.getId());
-
             for (ReferralRewardRule rule : rules) {
-                // Chỉ duyệt các Rule đang Active
                 if (Boolean.TRUE.equals(rule.getIsActive())) {
-                    applyRewardRule(event, rule, referral);
+                    // Truyền thêm 'txn' vào để hàm dưới có thể lấy txn.getAmount() tính phần trăm
+                    applyRewardRule(event, rule, referral, txn);
                 }
             }
         } else {
-            // DỰ PHÒNG: Nếu không có Campaign nào chạy, nhưng code vẫn được xài
-            // Có thể bỏ qua không thưởng, hoặc gọi hàm trả thưởng Instructor như code cũ
-            if ("INSTRUCTOR".equals(referral.getOwnerRole())) {
-                processInstructorReward(referral.getOwnerId(), event);
-            }
+            log.warn("Đơn hàng {} nhập mã {} nhưng không có Campaign nào đang chạy để trả thưởng.",
+                    txn.getTxnRef(), referral.getCode());
         }
     }
-    // Hàm áp dụng từng Rule một
-    private void applyRewardRule(ReferralEvent event, ReferralRewardRule rule, ReferralCode referral) {
-        // A. Nếu Rule bảo thưởng cho Người Giới Thiệu (Referrer)
+    // ========================================================================
+    // HÀM LÕI: TÍNH TOÁN VÀ ÁP DỤNG QUY TẮC THƯỞNG
+    // ========================================================================
+    private void applyRewardRule(ReferralEvent event, ReferralRewardRule rule, ReferralCode referral, PaymentTransaction txn) {
+
+        // Khởi tạo giá trị thưởng mặc định lấy từ Rule (Trường hợp FIXED)
+        BigDecimal finalRewardValue = rule.getRewardValue();
+
+        // 1. ĐỌC JSON ĐIỀU KIỆN (NẾU CÓ)
+        if (rule.getConditionJson() != null && !rule.getConditionJson().isBlank()) {
+            try {
+                JsonNode condition = objectMapper.readTree(rule.getConditionJson());
+
+                // --- A. BỘ LỌC ROLE: Ai được phép nhận thưởng từ Rule này? ---
+                if (condition.has("owner_role")) {
+                    String requiredRole = condition.get("owner_role").asText();
+
+                    // Nếu Super Admin chọn "ALL" thì ai cũng được nhận, nếu không thì phải khớp với Role của chủ mã
+                    if (!"ALL".equalsIgnoreCase(requiredRole) && !requiredRole.equalsIgnoreCase(referral.getOwnerRole())) {
+                        log.info("Rule ID {} chỉ dành cho {}, bỏ qua vì người giới thiệu là {}",
+                                rule.getId(), requiredRole, referral.getOwnerRole());
+                        return; // ⛔ Chặn đứng, không phát thưởng
+                    }
+                }
+
+                // --- B. CÁCH TÍNH THƯỞNG: FIXED (Cố định) hay PERCENTAGE (Phần trăm)? ---
+                if (condition.has("calc_method") && "PERCENTAGE".equalsIgnoreCase(condition.get("calc_method").asText())) {
+                    BigDecimal orderAmount = txn.getAmount(); // Tiền khách thanh toán thực tế
+                    BigDecimal percent = rule.getRewardValue(); // Tỉ lệ % (Ví dụ: 5, 10, 15)
+
+                    // Công thức: (orderAmount * percent) / 100
+                    finalRewardValue = orderAmount.multiply(percent)
+                            .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+
+                    log.info("Tính thưởng %: Đơn {} VNĐ, Tỉ lệ {}% -> Thưởng: {}", orderAmount, percent, finalRewardValue);
+                }
+
+            } catch (Exception e) {
+                log.error("Lỗi parse conditionJson của Rule ID {}. Bỏ qua JSON này. Lỗi: {}", rule.getId(), e.getMessage());
+                // Nếu JSON cấu hình lỗi do Admin nhập bậy, hệ thống vẫn chạy tiếp với giá trị FIXED mặc định để không sập luồng.
+            }
+        }
+
+        // 2. PHÁT THƯỞNG CHO NGƯỜI GIỚI THIỆU (REFERRER)
         if (rule.getBeneficiaryType() == BeneficiaryType.REFERRER) {
             ReferralReward reward = ReferralReward.builder()
                     .referralEventId(event.getId())
-                    .rewardType(rule.getRewardType()) // Động theo Rule (CASH, POINT...)
-                    .rewardValue(rule.getRewardValue()) // Động theo Rule (VD: 1.000.000)
+                    .rewardType(rule.getRewardType()) // CASH, VOUCHER, POINT, REPUTATION_SCORE
+                    .rewardValue(finalRewardValue)    // Giá trị đã được tính ở trên
                     .beneficiaryId(event.getReferrerId())
                     .beneficiaryRole(referral.getOwnerRole())
-                    // Tiền mặt thì is_settled = false để Kế toán duyệt. Còn lại thì true luôn.
+                    // TIỀN MẶT (CASH): false (Chờ 7 ngày đối soát / kế toán duyệt)
+                    // CÁC LOẠI KHÁC: true (Nhận luôn)
                     .isSettled(rule.getRewardType() != RewardType.CASH)
                     .grantedAt(LocalDateTime.now())
                     .settledAt(rule.getRewardType() != RewardType.CASH ? LocalDateTime.now() : null)
                     .build();
             rewardRepo.save(reward);
+
+            // Nếu là POINT (Điểm uy tín của Giảng viên), có thể gọi ngay hàm Update Profile để cộng điểm thật
+            if (rule.getRewardType() == RewardType.REPUTATION_SCORE) {
+                updateInstructorReputation(event.getReferrerId(), finalRewardValue);
+            }
         }
 
-        // B. Nếu Rule bảo thưởng cho Người Mới (Referee)
-        // Lưu ý: Người mới thường đã được giảm giá trực tiếp vào lúc Booking (Voucher).
-        // Nếu bạn muốn lưu vết một record vào bảng ReferralReward để làm Báo cáo Kế toán thì xử lý ở đây.
+        // 3. PHÁT THƯỞNG CHO NGƯỜI NHẬP MÁ (REFEREE) - NẾU CÓ
         else if (rule.getBeneficiaryType() == BeneficiaryType.REFEREE) {
             ReferralReward reward = ReferralReward.builder()
                     .referralEventId(event.getId())
                     .rewardType(rule.getRewardType())
-                    .rewardValue(rule.getRewardValue())
+                    .rewardValue(finalRewardValue)
                     .beneficiaryId(event.getRefereeId())
-                    .beneficiaryRole("STUDENT")
-                    .isSettled(true) // Vì người mới hưởng luôn lúc mua hàng
+                    .beneficiaryRole("STUDENT") // Người mua luôn là học viên
+                    .isSettled(true) // Người mua được hưởng ngay lúc thanh toán (đã giảm giá) nên chốt luôn
                     .grantedAt(LocalDateTime.now())
                     .settledAt(LocalDateTime.now())
                     .build();
             rewardRepo.save(reward);
         }
+    }
+
+    // Hàm phụ trợ cập nhật thẳng điểm uy tín cho Giảng viên
+    private void updateInstructorReputation(Long instructorId, BigDecimal pointsToAdd) {
+        instructorProfileRepo.findByUserId(instructorId).ifPresent(profile -> {
+            BigDecimal currentScore = profile.getInternalRatingScore() != null ? profile.getInternalRatingScore() : BigDecimal.ZERO;
+            profile.setInternalRatingScore(currentScore.add(pointsToAdd));
+            instructorProfileRepo.save(profile);
+            log.info("Đã cộng trực tiếp {} điểm uy tín cho Giảng viên ID {}", pointsToAdd, instructorId);
+        });
     }
 
     // ========================================================================
@@ -502,4 +551,5 @@ public class ReferralServiceImpl implements ReferralService {
             log.info("Student ID: {} đã có mã Referral từ trước. Bỏ qua việc tạo mã và gửi mail.", studentId);
         }
     }
+
 }

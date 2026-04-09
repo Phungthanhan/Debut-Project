@@ -7,25 +7,25 @@ import type { RouteRecordRaw } from 'vue-router';
 // ==========================================
 export const coachingStudentRoutes: RouteRecordRaw[] = [
   {
-    path: 'coaching-group/orientation',
+    path: 'coaching-group/orientation',//ok
     name: 'CoachingOrientation',
     component: () => import('./pages/OrientationSurveyPage.vue'),
     meta: { title: 'Khảo sát định hướng', requiresAuth: true }
   },
   {
-    path: 'coaching-group/suggested-pathway',
+    path: 'coaching-group/suggested-pathway',//ok
     name: 'SuggestedPathway',
     component: () => import('./pages/SuggestedPathwayPage.vue'),
     meta: { title: 'Lộ trình đề xuất', requiresAuth: true }
   },
   {
-    path: 'coaching-group/booking/:id',
+    path: 'coaching-group/booking/:id',//ok
     name: 'BlueprintBooking',
     component: () => import('./pages/PathwayBookingPage.vue'),
     meta: { title: 'Đăng ký & Chọn giờ', requiresAuth: true }
   },
   {
-    path: 'coaching-group/payment-result', 
+    path: 'coaching-group/payment-result', //ok
     name: 'CoachingPaymentResult',
     component: () => import('./pages/PaymentResultPage.vue'),
     meta: { title: 'Kết quả thanh toán', requiresAuth: true }
@@ -37,19 +37,19 @@ export const coachingStudentRoutes: RouteRecordRaw[] = [
     meta: { title: 'Trạng thái bể chờ', requiresAuth: true }
   },
   {
-    path: 'coaching-group/matched/:id',
+    path: 'coaching-group/matched/:id',//ok
     name: 'MatchedCheckout',
     component: () => import('./pages/MatchedCheckoutPage.vue'),
     meta: { title: 'Xác nhận vào lớp', requiresAuth: true }
   },
   {
-    path: 'coaching-group/wallet',
+    path: 'coaching-group/wallet',//ok
     name: 'MyCreditWallet',
     component: () => import('./pages/WalletPage.vue'),
     meta: { title: 'Ví tín dụng', requiresAuth: true }
   },
   {
-    path: 'coaching-group/refund-request/:id',
+    path: 'coaching-group/refund-request/:id',//ok
     name: 'RefundRequest',
     component: () => import('./pages/RefundRequestPage.vue'),
     meta: { title: 'Yêu cầu hoàn tiền', requiresAuth: true }
@@ -62,7 +62,7 @@ export const coachingStudentRoutes: RouteRecordRaw[] = [
 // ==========================================
 export const coachingAdminRoutes: RouteRecordRaw[] = [
   {
-    path: 'coaching-group/tags',
+    path: 'coaching-group/tags',//ok
     name: 'AdminTagManager',
     component: () => import('./pages/TagManagerPage.vue'),
     meta: { 
@@ -73,7 +73,7 @@ export const coachingAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-    path: 'coaching-group/blueprints',
+    path: 'coaching-group/blueprints',//ok
     name: 'AdminBlueprintBuilder',
     component: () => import('./pages/BlueprintBuilderPage.vue'),
     meta: { 
@@ -84,7 +84,7 @@ export const coachingAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-    path: 'coaching-group/pathways',
+    path: 'coaching-group/pathways',//ok
     name: 'AdminPathwayManager',
     component: () => import('./pages/PathwayManagerPage.vue'),
     meta: { 
@@ -95,7 +95,7 @@ export const coachingAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-    path: 'coaching-group/pool-heatmap',
+    path: 'coaching-group/pool-heatmap',//ok
     name: 'AdminPoolHeatmap',
     component: () => import('./pages/PoolHeatmapPages.vue'),
     meta: { 
@@ -106,7 +106,7 @@ export const coachingAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-    path: 'coaching-group/withdrawals',
+    path: 'coaching-group/withdrawals',//ok
     name: 'AdminWithdrawalManager',
     component: () => import('./pages/WithdrawalManagerPage.vue'),
     meta: { 
@@ -117,7 +117,7 @@ export const coachingAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-    path: 'coaching-group/surveys',
+    path: 'coaching-group/surveys',//ok
     name: 'AdminSurveyManager',
     component: () => import('./pages/SurveyManagerPage.vue'),
     meta: { 
@@ -128,7 +128,7 @@ export const coachingAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-    path: 'coaching-group/surveys/builder/:id?', 
+    path: 'coaching-group/surveys/builder/:id?',//ok
     name: 'AdminSurveyBuilder',
     component: () => import('./pages/SurveyBuilderPage.vue'),
     meta: { 
@@ -139,7 +139,7 @@ export const coachingAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-    path: 'coaching-group/class-manager',
+    path: 'coaching-group/class-manager',//ok
     name: 'AdminCoachingClassManager',
     component: () => import('./pages/AdminClassManagerPage.vue'),
     meta: { 
@@ -150,7 +150,7 @@ export const coachingAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-    path: 'coaching-group/refund-rules',
+    path: 'coaching-group/refund-rules',//ok
     name: 'AdminRefundRuleManager',
     component: () => import('./pages/RefundRuleManagerPage.vue'),
     meta: { 
@@ -161,7 +161,7 @@ export const coachingAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
-    path: 'coaching-group/availability',
+    path: 'coaching-group/availability',//ok
     name: 'AdminAvailabilityManager',
     component: () => import('./pages/AvailabilityManagerPage.vue'),
     meta: { 

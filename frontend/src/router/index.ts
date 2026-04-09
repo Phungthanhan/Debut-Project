@@ -38,9 +38,13 @@ import adminPromotionRoutes from "@/modules/promotion/router";
 import workshopRoutes from "@/modules/workshop_management/router";
 import classServiceRoutes from "@/modules/class_service_management/router";
 import adminFinanceRoutes, { studentFinanceRoutes } from "@/modules/finance/router";
-
-// Import các Module CRM & Referral
-import { userReferralRoutes, internalReferralRoutes } from "@/modules/referral/router";
+import { 
+  studentReferralRoutes, 
+  instructorReferralRoutes, 
+  staffReferralRoutes, 
+  adminReferralRoutes, 
+  superAdminReferralRoutes 
+} from "@/modules/referral/router";
 
 // 🔥 IMPORT MẢNG ADMIN DASHBOARD MỚI
 import { adminDashboardRoutes } from "@/modules/admin_dashboard/router"; 
@@ -84,6 +88,7 @@ const instructorRoutes: RouteRecordRaw = {
       component: () => import("@/modules/class_service_management/pages/feedback/check_feedback/ClassFeedbackList.vue"),
       meta: { title: "Đánh giá từ học viên" },
     },
+    ...instructorReferralRoutes,
   ],
 };
 
@@ -166,7 +171,8 @@ const routes: RouteRecordRaw[] = [
       ...lmsAdminRoutes,
       ...mktAdminRoutes,
       ...analyticsRoutes,
-      ...adminCertificationRoutes
+      ...adminCertificationRoutes,
+      ...adminReferralRoutes,
     ],
   },
 
@@ -179,7 +185,8 @@ const routes: RouteRecordRaw[] = [
     component: AdminLayout,
     meta: { requiresAuth: true, roles: ["SUPER_ADMIN"] },
     children: [
-      ...superAdminRoutes.filter(route => !route.path.startsWith('/')) 
+      ...superAdminRoutes.filter(route => !route.path.startsWith('/')),
+      ...superAdminReferralRoutes
     ],
   },
   
@@ -196,11 +203,11 @@ const routes: RouteRecordRaw[] = [
         name: "PortalDashboard",
         component: () => import("@/modules/dashboard/pages/StaffDashboard.vue"),
       },
-      ...internalReferralRoutes,
       ...crmPortalRoutes,
       ...affiliateRoutes,
       ...lmsAffiliateRoutes, 
       ...mktAffiliateRoutes,
+      ...staffReferralRoutes,
     ],
   },
 
@@ -213,7 +220,8 @@ const routes: RouteRecordRaw[] = [
       ...enrollmentRoutes,
       ...coachingStudentRoutes,
       ...studentFinanceRoutes,
-      ...studentCertificationRoutes
+      ...studentCertificationRoutes,
+      ...studentReferralRoutes
     ],
   },
   {

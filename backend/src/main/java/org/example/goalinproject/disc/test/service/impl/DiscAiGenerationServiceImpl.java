@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -35,6 +36,105 @@ public class DiscAiGenerationServiceImpl implements DiscAiGenerationService {
     private final HollandResultRepository hollandResultRepository;
     private final SurveyResponseRepository surveyResponseRepository;
 
+    private Map<String, Object> getHumanEditTemplate(DiscTargetType type) {
+        Map<String, Object> template = new LinkedHashMap<>();
+        template.put("executiveSummary", "");
+
+        Map<String, Object> surveyContextAnalysis = new LinkedHashMap<>();
+        surveyContextAnalysis.put("coreProblem", "");
+        surveyContextAnalysis.put("expertPerspective", "");
+        template.put("surveyContextAnalysis", surveyContextAnalysis);
+
+        if (type == DiscTargetType.STUDENT) {
+            Map<String, Object> academic = new LinkedHashMap<>();
+            academic.put("learningStyle", "");
+            academic.put("examPressure", "");
+            academic.put("strengthsInSchool", "");
+            template.put("academicAndLearning", academic);
+
+            Map<String, Object> social = new LinkedHashMap<>();
+            social.put("peerInteraction", "");
+            social.put("conflictResolution", "");
+            template.put("socialAndCommunication", social);
+
+            Map<String, Object> holland = new LinkedHashMap<>();
+            holland.put("hollandAnalysis", "");
+            holland.put("topMajors", "");
+            holland.put("idealEnvironment", "");
+            template.put("hollandCareerMatrix", holland);
+
+            Map<String, Object> parental = new LinkedHashMap<>();
+            parental.put("howToUnderstand", "");
+            parental.put("howToMotivate", "");
+            template.put("parentalGuide", parental);
+
+            Map<String, Object> roadmap = new LinkedHashMap<>();
+            roadmap.put("skillsToTrain", "");
+            roadmap.put("suggestedActivities", "");
+            template.put("actionableRoadmap", roadmap);
+
+        } else if (type == DiscTargetType.UNDERGRADUATE) {
+            Map<String, Object> academic = new LinkedHashMap<>();
+            academic.put("learningStyle", "");
+            academic.put("majorCompatibility", "");
+            academic.put("examAndThesisStrategy", "");
+            template.put("academicAndMajorFit", academic);
+
+            Map<String, Object> career = new LinkedHashMap<>();
+            career.put("internshipFocus", "");
+            career.put("idealWorkEnvironment", "");
+            career.put("interviewStrengths", "");
+            template.put("careerReadiness", career);
+
+            Map<String, Object> social = new LinkedHashMap<>();
+            social.put("roleInTeam", "");
+            social.put("networkingStyle", "");
+            social.put("conflictResolution", "");
+            template.put("socialAndTeamwork", social);
+
+            Map<String, Object> personal = new LinkedHashMap<>();
+            personal.put("softSkillsToImprove", "");
+            personal.put("selfLeadership", "");
+            template.put("personalDevelopment", personal);
+
+            Map<String, Object> roadmap = new LinkedHashMap<>();
+            roadmap.put("year1_2_Focus", "");
+            roadmap.put("year3_4_Focus", "");
+            template.put("actionableRoadmap", roadmap);
+
+        } else {
+            // PROFESSIONAL
+            Map<String, Object> behavioral = new LinkedHashMap<>();
+            behavioral.put("workStyle", "");
+            behavioral.put("intrinsicMotivation", "");
+            template.put("behavioralProfile", behavioral);
+
+            Map<String, Object> leadership = new LinkedHashMap<>();
+            leadership.put("leadershipStyle", "");
+            leadership.put("influenceAndSales", "");
+            leadership.put("officeCommunication", "");
+            template.put("leadershipAndCommunication", leadership);
+
+            Map<String, Object> holland = new LinkedHashMap<>();
+            holland.put("hollandAnalysis", "");
+            holland.put("idealCulture", "");
+            holland.put("topRoles", "");
+            template.put("hollandCareerMatrix", holland);
+
+            Map<String, Object> blindSpots = new LinkedHashMap<>();
+            blindSpots.put("careerBlindSpots", "");
+            blindSpots.put("stressTriggers", "");
+            template.put("blindSpotsAndRisks", blindSpots);
+
+            Map<String, Object> roadmap = new LinkedHashMap<>();
+            roadmap.put("shortTerm30Days", "");
+            roadmap.put("longTermGrowth", "");
+            template.put("actionableRoadmap", roadmap);
+        }
+
+        return template;
+    }
+
     @Override
     @Async
     @Transactional
@@ -42,11 +142,12 @@ public class DiscAiGenerationServiceImpl implements DiscAiGenerationService {
         log.info(">>> BẮT ĐẦU tạo báo cáo AI cho Attempt ID: {}", attemptId);
 
         DiscDetailedReport report = null;
+        DiscTargetType type = null;
 
         try {
             // 1. Lấy thông tin bài DISC
             DiscTestAttempt attempt = attemptRepository.findById(attemptId).orElseThrow();
-            DiscTargetType type = attempt.getDiscTest().getTargetType();
+            type = attempt.getDiscTest().getTargetType();
 
             report = reportRepository.findByDiscTestAttemptId(attemptId)
                     .orElseGet(() -> {
@@ -57,6 +158,7 @@ public class DiscAiGenerationServiceImpl implements DiscAiGenerationService {
 
             report.setStatus(ReportStatus.GENERATING);
             report.setErrorLog(null);
+            report.setHumanEditedContent(getHumanEditTemplate(type));
             reportRepository.save(report);
 
             String hollandCode = null;
@@ -104,7 +206,13 @@ public class DiscAiGenerationServiceImpl implements DiscAiGenerationService {
             }
 
             // 4. Lưu kết quả
-            report.setAiGeneratedContent(objectMapper.convertValue(contentObject, Map.class));
+            // 4. Lưu kết quả
+            Map<String, Object> finalContent = objectMapper.convertValue(contentObject, Map.class);
+
+            report.setAiGeneratedContent(finalContent);
+// THÊM DÒNG NÀY: Ghi đè luôn cái khung rỗng bằng dữ liệu thật của AI
+            report.setHumanEditedContent(finalContent);
+
             report.setCreatedAt(LocalDateTime.now());
             report.setStatus(ReportStatus.PENDING_REVIEW);
             reportRepository.save(report);

@@ -200,4 +200,43 @@ public class ReferralGovernanceServiceImpl implements ReferralGovernanceService 
 
         return new ResponseObject<>(Map.of("clicks", clicks, "orders", orders, "rate", rate), HttpStatus.OK, "Success");
     }
+    @Override
+    public byte[] exportReferralCsv(String campaignId, String fromDate, String toDate) {
+        StringBuilder csvBuilder = new StringBuilder();
+
+        // Thêm BOM (Byte Order Mark) để Excel đọc tiếng Việt không bị lỗi font
+        csvBuilder.append("\uFEFF");
+
+        // Header của file CSV
+        csvBuilder.append("Mã Giới Thiệu,Người Sở Hữu,Loại Tài Khoản (Role),Số Lượt Dùng,Tổng Hoa Hồng (VNĐ)\n");
+
+        // Lấy danh sách mã (Ở đây đang lấy All, bạn có thể custom thêm filter ngày tháng theo fromDate/toDate nếu cần)
+        List<ReferralCode> codes = referralCodeRepository.findAll();
+
+        for (ReferralCode code : codes) {
+            // Tìm thông tin User sở hữu mã
+            User owner = userRepository.findById(code.getOwnerId()).orElse(null);
+            String ownerName = (owner != null && owner.getFullName() != null) ? owner.getFullName() : "Unknown";
+
+            // Tính tổng tiền hoa hồng mã này kiếm được
+            BigDecimal commission = referralCodeRepository.sumCommissionByCode(code.getId());
+            if (commission == null) {
+                commission = BigDecimal.ZERO;
+            }
+
+            int usageCount = code.getUsageCount() != null ? code.getUsageCount() : 0;
+
+            // Append từng dòng data
+            csvBuilder.append(String.format("%s,%s,%s,%d,%s\n",
+                    code.getCode(),
+                    ownerName,
+                    code.getOwnerRole(),
+                    usageCount,
+                    commission.toPlainString()
+            ));
+        }
+
+        // Convert sang mảng byte chuẩn UTF-8 để Controller trả về
+        return csvBuilder.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
 }

@@ -6,6 +6,7 @@ import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.AuditlogService;
+import org.example.goalinproject.common.media.service.FileStorageService;
 import org.example.goalinproject.disc.admin.dto.request.*;
 import org.example.goalinproject.disc.admin.dto.response.*;
 import org.example.goalinproject.disc.admin.service.DiscTestService;
@@ -68,6 +69,7 @@ public class DiscTestServiceImpl implements DiscTestService {
      private final SurveyResponseRepository surveyResponseRepository;
      private final ObjectMapper objectMapper;
      private final SurveyQuestionRepository surveyQuestionRepository;
+    private final FileStorageService fileStorageService;
 
     @Override
     @Transactional
@@ -535,16 +537,17 @@ public class DiscTestServiceImpl implements DiscTestService {
         DiscTest discTest = discTestRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
-        // 2. Validate: Chỉ được duyệt bài đang chờ
-        if (discTest.getStatus() != DiscTestStatus.PENDING_REVIEW) {
-            throw new AppException(ErrorCode.DISC_TEST_NOT_PENDING); // Bạn cần thêm mã lỗi này
+        // 2. Validate: ĐÃ SỬA - Cho phép duyệt bài đang CHỜ DUYỆT (PENDING_REVIEW) hoặc BẢN NHÁP (DRAFT)
+        if (discTest.getStatus() != DiscTestStatus.PENDING_REVIEW && discTest.getStatus() != DiscTestStatus.DRAFT) {
+            throw new AppException(ErrorCode.DISC_TEST_NOT_PENDING); // Lưu ý: Lỗi này báo "Không tìm thấy bài test pending"
         }
 
         // --- TRƯỜNG HỢP TỪ CHỐI ---
         if (!request.isApproved()) {
+            DiscTestStatus oldStatus = discTest.getStatus();
             discTest.setStatus(DiscTestStatus.DRAFT);
             // Có thể lưu rejectReason vào log hoặc gửi email thông báo cho người tạo
-            auditlogService.logAction(null, "REJECT_TEMPLATE", "DiscTest", templateId, "pending_review", "draft");
+            auditlogService.logAction(null, "REJECT_TEMPLATE", "DiscTest", templateId, oldStatus.name(), "draft");
             discTestRepository.save(discTest);
             return;
         }
@@ -562,7 +565,7 @@ public class DiscTestServiceImpl implements DiscTestService {
 
         discTestRepository.save(discTest);
 
-        auditlogService.logAction(null, "APPROVE_TEMPLATE", "DiscTest", templateId, oldStatus, "published");
+        auditlogService.logAction(null, "APPROVE_TEMPLATE", "DiscTest", templateId, oldStatus.name(), "published");
     }
 
     /**
@@ -1585,24 +1588,21 @@ public class DiscTestServiceImpl implements DiscTestService {
             detailedReportRepository.save(report);
 
 
-            // --- B. INVALIDATE CACHE (QUAN TRỌNG NHẤT) ---
+            // --- B. INVALIDATE CACHE CLOUD (QUAN TRỌNG NHẤT) ---
             // Lấy Attempt liên quan
             var attempt = discTestAttemptRepository.findById(report.getDiscTestAttemptId())
                     .orElseThrow(() -> new RuntimeException("Data integrity error: Attempt not found"));
 
-            // Kiểm tra và xóa file cũ
+            // Kiểm tra và xóa file cũ (Đã sửa logic cho Cloud)
             if (attempt.getReportPdfPath() != null) {
-                try {
-                    Path path = Paths.get(attempt.getReportPdfPath());
-                    // 1. Xóa file vật lý trên ổ cứng server
-                    Files.deleteIfExists(path);
-                    log.info("Admin updated report -> Deleted old PDF cache: " + path);
-                } catch (IOException e) {
-                    // Chỉ log lỗi, không throw exception để tránh rollback transaction Publish
-                    log.error("Failed to delete old PDF: " + e.getMessage());
-                }
+                // Đường dẫn lúc này là URL Cloudinary (http...), nên không dùng java.nio.file.Paths nữa
+                log.info("Admin updated report -> Removing old PDF cloud URL cache: " + attempt.getReportPdfPath());
 
-                // 2. Xóa đường dẫn trong Database để lần sau ClientService tự tạo lại
+                // Ghi chú: Nếu sau này Interface FileStorageService của bạn viết thêm hàm xóa file (deleteFile),
+                // bạn có thể gọi ở đây để dọn rác trên Cloudinary:
+                // fileStorageService.deleteFile(attempt.getReportPdfPath());
+
+                // Xóa đường dẫn trong Database để lần sau ClientService tự tạo lại bản mới nhất
                 attempt.setReportPdfPath(null);
                 discTestAttemptRepository.save(attempt);
             }

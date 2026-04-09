@@ -5,22 +5,17 @@ import { useAppStore } from '@/stores/app.store';
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
 import {
   Calendar, Notebook, VideoPlay, ChatLineRound, HomeFilled, 
-  Expand, Fold, Moon, Sunny, Bell, ArrowRight, Setting, SwitchButton,
-  User
+  Expand, Fold, Moon, Sunny, Bell, SwitchButton
 } from '@element-plus/icons-vue';
+// 🔥 IMPORT UserDropdown
+import UserDropdown from '@/shared/components/UserDropdown.vue';
 
 const appStore = useAppStore();
 const authStore = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 
-const currentUser = computed(() => authStore.user);
 const pageTitle = computed(() => route.meta.title || 'Instructor Hub');
-
-const handleLogout = async () => {
-  await authStore.logout();
-  router.push('/auth/login');
-};
 </script>
 
 <template>
@@ -101,24 +96,8 @@ const handleLogout = async () => {
 
           <el-divider direction="vertical" class="mx-4" />
 
-          <el-dropdown trigger="click">
-            <div class="is-user-dropdown">
-              <div class="user-text">
-                <span class="user-name">{{ currentUser?.fullName }}</span>
-                <span class="user-status">Online</span>
-              </div>
-              <el-avatar :size="38" :src="currentUser?.profile?.avatar" class="user-avatar" />
-            </div>
-            <template #dropdown>
-              <el-dropdown-menu class="is-dropdown-list">
-                <el-dropdown-item :icon="User">Hồ sơ của tôi</el-dropdown-item>
-                <el-dropdown-item :icon="Setting">Cài đặt tài khoản</el-dropdown-item>
-                <el-dropdown-item divided @click="handleLogout" class="logout-btn">
-                  Đăng xuất
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+          <UserDropdown />
+
         </div>
       </el-header>
 
@@ -136,7 +115,7 @@ const handleLogout = async () => {
 </template>
 
 <style scoped>
-/* 🌟 TOÀN BỘ CSS ĐƯỢC THIẾT KẾ LẠI THEO PHONG CÁCH PREMIUM */
+/* 🌟 TOÀN BỘ CSS ĐƯỢC GIỮ NGUYÊN NHƯ FILE GỐC CỦA BẠN */
 .is-layout { height: 100vh; background-color: #f8fafc; font-family: 'Inter', sans-serif; }
 
 /* Sidebar */
@@ -195,12 +174,6 @@ const handleLogout = async () => {
   box-shadow: 0 2px 5px rgba(0,0,0,0.05);
 }
 .icon-circle:hover { background: #f1f5f9; color: #4f46e5; transform: translateY(-2px); }
-
-.is-user-dropdown { display: flex; align-items: center; gap: 12px; cursor: pointer; }
-.user-text { text-align: right; }
-.user-name { display: block; font-weight: 700; color: #1e293b; font-size: 15px; }
-.user-status { font-size: 12px; color: #10b981; font-weight: 600; }
-.user-avatar { border: 2px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
 
 /* Main Content Area */
 .is-content { padding: 0 40px 40px; }

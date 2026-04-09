@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
-// Thêm icon History và GraduationCap từ Lucide cho menu học viên
-import { BookOpen, Gift, History, GraduationCap } from "lucide-vue-next"; 
+import { BookOpen, History, GraduationCap } from "lucide-vue-next"; 
 import AppFooter from "@/layouts/AppFooter.vue";
+// 🔥 IMPORT UserDropdown
 import UserDropdown from "@/shared/components/UserDropdown.vue";
 
 const authStore = useAuthStore();

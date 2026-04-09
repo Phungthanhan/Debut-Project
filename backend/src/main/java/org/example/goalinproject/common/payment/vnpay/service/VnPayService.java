@@ -2,7 +2,7 @@ package org.example.goalinproject.common.payment.vnpay.service;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.example.goalinproject.common.payment.vnpay.config.VnPayConfig; // Import config từ common
+import org.example.goalinproject.common.payment.vnpay.config.VnPayConfig;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.Mac;
@@ -19,11 +19,7 @@ public class VnPayService {
     private final VnPayConfig vnPayConfig;
 
     public String createPaymentUrl(long amount, String txnRef, String ipAddress, String specificReturnUrl) {
-        String vnp_Version = "2.1.0";
-        String vnp_Command = "pay";
-        String orderType = "other";
-
-        long amountInCents = amount * 100; // VNPAY yêu cầu nhân 100
+        long amountInCents = amount * 100; // VNPAY BẮT BUỘC nhân 100, gửi 3000000 cho 30k là ĐÚNG
 
         Map<String, String> vnp_Params = vnPayConfig.getVnPayConfig();
 
@@ -36,16 +32,25 @@ public class VnPayService {
 
         vnp_Params.put("vnp_Amount", String.valueOf(amountInCents));
         vnp_Params.put("vnp_TxnRef", txnRef);
-        vnp_Params.put("vnp_OrderInfo", "Thanh toan don hang:" + txnRef);
 
-        // 2. Xử lý IP Localhost
+        // Làm sạch OrderInfo, chỉ giữ lại chữ và số (Tránh triệt để lỗi URL Encode của VNPAY)
+        String safeTxnRef = txnRef.replaceAll("[^a-zA-Z0-9]", "");
+        vnp_Params.put("vnp_OrderInfo", "ThanhToanGoalin" + safeTxnRef);
+
+        // 2. Xử lý IP Localhost và Proxy (Rất hay gây lỗi chữ ký)
         if (ipAddress == null || ipAddress.isEmpty() || ipAddress.equals("0:0:0:0:0:0:0:1")) {
             ipAddress = "127.0.0.1";
         }
+        // Nếu qua proxy/load balancer có nhiều IP, chỉ lấy IP đầu tiên
+        if (ipAddress.contains(",")) {
+            ipAddress = ipAddress.split(",")[0].trim();
+        }
         vnp_Params.put("vnp_IpAddr", ipAddress);
 
-        Calendar cld = Calendar.getInstance(TimeZone.getTimeZone("Etc/GMT+7"));
+        // 3. Múi giờ chuẩn Việt Nam
+        Calendar cld = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
         SimpleDateFormat formatter = new SimpleDateFormat("yyyyMMddHHmmss");
+
         String vnp_CreateDate = formatter.format(cld.getTime());
         vnp_Params.put("vnp_CreateDate", vnp_CreateDate);
 
@@ -53,7 +58,7 @@ public class VnPayService {
         String vnp_ExpireDate = formatter.format(cld.getTime());
         vnp_Params.put("vnp_ExpireDate", vnp_ExpireDate);
 
-        // Build URL
+        // 4. Build URL và Hash Data
         List<String> fieldNames = new ArrayList<>(vnp_Params.keySet());
         Collections.sort(fieldNames);
         StringBuilder hashData = new StringBuilder();
@@ -65,14 +70,21 @@ public class VnPayService {
                 String fieldName = itr.next();
                 String fieldValue = vnp_Params.get(fieldName);
                 if ((fieldValue != null) && (fieldValue.length() > 0)) {
+
+                    // BẮT BUỘC: Encode bằng UTF-8 và đổi khoảng trắng thành %20
+                    String encodedFieldName = URLEncoder.encode(fieldName, StandardCharsets.UTF_8.toString());
+                    String encodedFieldValue = URLEncoder.encode(fieldValue, StandardCharsets.UTF_8.toString()).replace("+", "%20");
+
                     // Build hash data
-                    hashData.append(fieldName);
+                    hashData.append(encodedFieldName);
                     hashData.append('=');
-                    hashData.append(URLEncoder.encode(fieldValue, StandardCharsets.US_ASCII.toString()));
+                    hashData.append(encodedFieldValue);
+
                     // Build query
-                    query.append(URLEncoder.encode(fieldName, StandardCharsets.US_ASCII.toString()));
+                    query.append(encodedFieldName);
                     query.append('=');
-                    query.append(URLEncoder.encode(fieldValue, StandardCharsets.US_ASCII.toString()));
+                    query.append(encodedFieldValue);
+
                     if (itr.hasNext()) {
                         query.append('&');
                         hashData.append('&');
@@ -82,6 +94,10 @@ public class VnPayService {
             String queryUrl = query.toString();
             String vnp_SecureHash = hmacSHA512(vnPayConfig.getSecretKey(), hashData.toString());
             queryUrl += "&vnp_SecureHash=" + vnp_SecureHash;
+
+            System.out.println("========== VNPAY RAW HASH DATA ==========");
+            System.out.println(hashData.toString());
+            System.out.println("=========================================");
 
             return vnPayConfig.getVnp_PayUrl() + "?" + queryUrl;
 
@@ -124,10 +140,14 @@ public class VnPayService {
             String fieldName = itr.next();
             String fieldValue = fields.get(fieldName);
             if ((fieldValue != null) && (fieldValue.length() > 0)) {
-                sb.append(fieldName);
-                sb.append("=");
+
                 try {
-                    sb.append(URLEncoder.encode(fieldValue, StandardCharsets.US_ASCII.toString()));
+                    String encodedFieldName = URLEncoder.encode(fieldName, StandardCharsets.UTF_8.toString());
+                    String encodedFieldValue = URLEncoder.encode(fieldValue, StandardCharsets.UTF_8.toString()).replace("+", "%20");
+
+                    sb.append(encodedFieldName);
+                    sb.append("=");
+                    sb.append(encodedFieldValue);
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
@@ -147,8 +167,10 @@ public class VnPayService {
             hmac512.init(secretKey);
             byte[] bytes = hmac512.doFinal(data.getBytes(StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder();
+
             for (byte b : bytes) {
-                sb.append(String.format("%02x", b));
+                // CHÚ Ý: Ép byte không dấu để tránh lỗi ffffff
+                sb.append(String.format("%02x", b & 0xff));
             }
             return sb.toString();
         } catch (Exception ex) {

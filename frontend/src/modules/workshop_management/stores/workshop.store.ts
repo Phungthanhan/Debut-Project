@@ -6,6 +6,7 @@ import WorkshopService, {
 } from "../services/workshop.service";
 import { ElMessage } from "element-plus";
 import request from "@/shared/services/request";
+import { EnrollmentAPI } from "@/modules/enrollment/services/api";
 
 // Re-export Types để component dùng
 export type { WorkshopProposal, WorkshopClass, WorkshopRules };
@@ -18,7 +19,12 @@ export const useWorkshopStore = defineStore("workshop", {
     adminProposals: [] as WorkshopProposal[],
     currentWorkshop: null as WorkshopClass | null,
 
-    loading: false,
+    // --- CÁC BIẾN CẦN THÊM VÀO ĐỂ HẾT LỖI ---
+    loading: false,       // Thay vì dùng 'loading', dùng 'isLoading' cho khớp với action
+    error: null as string | null,
+    currentPackage: null as any, 
+    voucherCode: "",
+    referralCode: "",
   }),
 
   actions: {
@@ -248,6 +254,63 @@ export const useWorkshopStore = defineStore("workshop", {
           error.response?.data?.message || "Lỗi khi xác nhận lịch dạy.",
         );
         throw error;
+      } finally {
+        this.loading = false;
+      }
+    },
+   async registerClass(classId: number) {
+      this.loading = true; // Đã hết lỗi vì đã khai báo ở state
+      this.error = null;     // Đã hết lỗi
+      
+      try {
+        // 🔥 KIỂM TRA: NẾU GÓI HIỆN TẠI MIỄN PHÍ
+        if (this.currentPackage && this.currentPackage.price === 0) {
+          // Lưu ý: Đảm bảo bạn đã import EnrollmentAPI ở đầu file
+          const res = await EnrollmentAPI.registerFreeClass(classId);
+          const result = (res as any).result || (res as any).data?.result;
+          
+          if (result && result.status === 'SUCCESS') {
+            return true;
+          }
+          throw new Error("Không nhận được trạng thái thành công từ server");
+        }
+
+        const payload = {
+          classId: classId,
+          voucherCode: this.voucherCode || undefined,
+          referralCode: this.referralCode || undefined
+        };
+        
+        const res = await EnrollmentAPI.createBooking(payload);
+        const responseData = res as any;
+        const result = responseData.result || responseData.data?.result;
+
+        if (!result) {
+            throw new Error("Không nhận được kết quả từ server");
+        }
+        const url = result.payment_url || result.paymentUrl;
+
+        if (url) {
+          return url; 
+        }
+        
+        if (result.finalAmount === 0 || result.final_amount === 0) {
+            return true; 
+        }
+
+        throw new Error("Không tìm thấy link thanh toán!");
+
+      } catch (err: any) {
+        console.error("Lỗi Booking/Register:", err);
+        const msg = err.response?.data?.message || err.message;
+        
+        // Gán message lỗi vào state để hiển thị lên UI
+        if (msg.includes('User not existed')) this.error = 'Lỗi tài khoản: Chưa có hồ sơ học viên.';
+        else if (msg.includes('full')) this.error = 'Lớp đã hết chỗ.';
+        else if (msg.includes('already enrolled')) this.error = 'Bạn đã đăng ký lớp này rồi.';
+        else this.error = msg || 'Có lỗi xảy ra.';
+        
+        throw err;
       } finally {
         this.loading = false;
       }
