@@ -303,8 +303,8 @@ public class CoachingServiceImpl implements CoachingService {
             var studentProfile = studentProfileRepo.findByUserId(session.getStudentId())
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy profile học viên"));
 
-            PaymentTransaction transaction = paymentRepo.findFirstByClassIdAndStudentIdAndStatusOrderByCreatedAtDesc(
-                    session.getId(), studentProfile.getId(), "PAID"
+            PaymentTransaction transaction = paymentRepo.findFirstByCoachingSessionIdAndStudentIdAndStatusOrderByCreatedAtDesc(
+                    session.getId(), studentProfile.getId(), TransactionStatus.PAID
             ).orElse(null);
 
             if (transaction != null) {
@@ -385,6 +385,31 @@ public class CoachingServiceImpl implements CoachingService {
                         log.error("❌ Lỗi khi add Operator vào Calendar lúc Xếp lịch: ", e);
                     }
                 });
+            }
+        }
+        
+        if (request.getSlots() != null && !request.getSlots().isEmpty()) {
+            for (var slotReq : request.getSlots()) {
+                LocalDateTime sStart = slotReq.getStartTime();
+                LocalDateTime sEnd = slotReq.getEndTime();
+
+                // 1. Kiểm tra Giảng viên
+                if (session.getInstructorId() != null) {
+                    boolean instructorBusy = coachingSlotRepo.isInstructorBusy(session.getInstructorId(), sStart, sEnd, id);
+                    if (instructorBusy) {
+                        throw new RuntimeException("Giảng viên đã có lịch dạy trùng vào lúc " +
+                                sStart.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")) + ". Không thể xếp lịch!");
+                    }
+                }
+
+                // 2. Kiểm tra Trợ giảng
+                if (session.getOperatorId() != null) {
+                    boolean operatorBusy = coachingSlotRepo.isOperatorBusy(session.getOperatorId(), sStart, sEnd, id);
+                    if (operatorBusy) {
+                        throw new RuntimeException("Trợ giảng đã có lịch hỗ trợ trùng vào lúc " +
+                                sStart.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")) + ". Không thể xếp lịch!");
+                    }
+                }
             }
         }
 

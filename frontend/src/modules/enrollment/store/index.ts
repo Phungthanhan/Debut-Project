@@ -258,10 +258,8 @@ export const useEnrollmentStore = defineStore('enrollment', {
         const url = result.payment_url || result.paymentUrl;
 
         if (url) {
-          return url; // Trả về URL để Component tự chuyển hướng sang trang thanh toán
+          return url; 
         }
-        
-        // Trường hợp dùng voucher 100% (giá trị đơn về 0đ) -> Backend VNPAY trả về transactionId thay vì URL
         if (result.finalAmount === 0 || result.final_amount === 0) {
            return true; 
         }

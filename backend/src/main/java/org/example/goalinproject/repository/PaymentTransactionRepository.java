@@ -64,6 +64,12 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
 
     @Query("SELECT p FROM PaymentTransaction p WHERE p.txnRef = :code OR p.transactionNo = :code")
     Optional<PaymentTransaction> findByTxnRefOrTransactionNo(@Param("code") String code);
+    // 🔥 HÀM MỚI: Dành cho việc Hủy / Hoàn tiền Coaching 1-1 (Tìm giao dịch PAID mới nhất)
+    Optional<PaymentTransaction> findFirstByCoachingSessionIdAndStudentIdAndStatusOrderByCreatedAtDesc(
+            Long coachingSessionId,
+            Long studentId,
+            TransactionStatus status
+    );
 }
 
 

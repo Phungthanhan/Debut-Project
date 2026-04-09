@@ -129,6 +129,6 @@ export const EnrollmentAPI = {
 },
 registerFreeClass(classId: number) {
     // Ép kiểu generic nếu cấu trúc bạn muốn là ApiResponse cơ bản
-    return request.post<ApiResponse<any>>(`/classes/${classId}/register`);
+    return request.post<ApiResponse<any>>(`/enrollment/classes/${classId}/register`);
   },
 };
