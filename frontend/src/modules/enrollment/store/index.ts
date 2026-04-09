@@ -14,7 +14,6 @@ export const useEnrollmentStore = defineStore('enrollment', {
     isLoading: false,
     error: null as string | null,
     activeFilter: 'all' as 'all' | 'popular' | 'student' | 'professional', 
-    
     // Promo State
     voucherCode: '' as string,
     referralCode: '' as string,
@@ -39,7 +38,7 @@ export const useEnrollmentStore = defineStore('enrollment', {
     feedbackMentors: [] as any[],
     myFeedbackResponse: null as any,
     isFetchingFeedback: false,
-
+ 
   }),
 
   getters: {
@@ -226,17 +225,29 @@ export const useEnrollmentStore = defineStore('enrollment', {
       this.promoSuccess = null;
     },
 
-    async registerClass(classId: number) {
+  async registerClass(classId: number) {
       this.isLoading = true;
       this.error = null;
       try {
+        // 🔥 KIỂM TRA: NẾU GÓI HIỆN TẠI MIỄN PHÍ (GIÁ = 0)
+        if (this.currentPackage && this.currentPackage.price === 0) {
+          const res = await EnrollmentAPI.registerFreeClass(classId);
+          const result = (res as any).result || (res as any).data?.result;
+          
+          if (result && result.status === 'SUCCESS') {
+            return true; // Trả về true để Component biết là đã đăng ký xong
+          }
+          throw new Error("Không nhận được trạng thái thành công từ server");
+        }
+
+        // 🔥 TRƯỜNG HỢP: CÓ PHÍ (CHẠY QUA VNPAY)
         const payload = {
           classId: classId,
           voucherCode: this.voucherCode || undefined,
           referralCode: this.referralCode || undefined
         };
         
-        console.log("Payload gửi đi:", payload);
+        console.log("Payload gửi đi VNPAY:", payload);
         const res = await EnrollmentAPI.createBooking(payload);
         const responseData = res as any;
         const result = responseData.result || responseData.data?.result;
@@ -247,12 +258,18 @@ export const useEnrollmentStore = defineStore('enrollment', {
         const url = result.payment_url || result.paymentUrl;
 
         if (url) {
-          return url;
+          return url; // Trả về URL để Component tự chuyển hướng sang trang thanh toán
         }
+        
+        // Trường hợp dùng voucher 100% (giá trị đơn về 0đ) -> Backend VNPAY trả về transactionId thay vì URL
+        if (result.finalAmount === 0 || result.final_amount === 0) {
+           return true; 
+        }
+
         throw new Error("Không tìm thấy link thanh toán (payment_url) trong phản hồi!");
 
       } catch (err: any) {
-        console.error("Lỗi Booking:", err);
+        console.error("Lỗi Booking/Register:", err);
         const msg = err.response?.data?.message || err.message;
         
         if (msg.includes('User not existed')) this.error = 'Lỗi tài khoản: Chưa có hồ sơ học viên.';

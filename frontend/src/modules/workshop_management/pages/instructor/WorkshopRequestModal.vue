@@ -29,6 +29,27 @@ const adminSchedule = reactive({
 const loading = ref(false);
 const uploadLoading = ref(false);
 const isEditMode = ref(false);
+const formRef = ref(); 
+
+const rules = reactive({
+  topic: [ // 🌟 Đổi từ title -> topic
+    { required: true, message: "Vui lòng nhập tên Workshop", trigger: "blur" },
+    { max: 150, message: "Tên Workshop không được quá 150 ký tự", trigger: "blur" }
+  ],
+  description: [
+    { required: true, message: "Vui lòng nhập mô tả", trigger: "blur" },
+    { max: 1000, message: "Mô tả không được vượt quá 1000 ký tự", trigger: "blur" }
+  ],
+  contentDetail: [ // 🌟 Đổi từ outline -> contentDetail
+    { max: 2000, message: "Nội dung không được vượt quá 2000 ký tự", trigger: "blur" }
+  ],
+  materialsUrl: [
+    { max: 1000, message: "Đường dẫn tài liệu không được vượt quá 1000 ký tự", trigger: "blur" }
+  ],
+  thumbnailUrl: [
+    { max: 1000, message: "Đường dẫn ảnh bìa không được vượt quá 1000 ký tự", trigger: "blur" }
+  ]
+});
 
 // 🛠️ HÀM TÍNH TOÁN NGÀY KẾT THÚC ĐỂ HIỂN THỊ
 const calculateEndString = (startStr: string, durationHours: number) => {
@@ -125,45 +146,54 @@ const getPayload = () => {
 };
 
 const handleCreate = async () => {
-    if (!form.topic || !form.description) return ElMessage.warning("Vui lòng nhập chủ đề và mô tả");
-
-    loading.value = true;
-    const success = await store.createProposal(getPayload());
-    loading.value = false;
-    if (success) { emit('success'); handleClose(); }
+    if (!formRef.value) return;
+    await formRef.value.validate(async (valid: boolean) => {
+        if (valid) {
+            loading.value = true;
+            const success = await store.createProposal(getPayload());
+            loading.value = false;
+            if (success) { emit('success'); handleClose(); }
+        }
+    });
 };
-
 const handleUpdateDraft = async () => {
-    loading.value = true;
-    const success = await store.updateProposal(props.proposal.id, getPayload());
-    loading.value = false;
-    if (success) { emit('success'); handleClose(); }
+    if (!formRef.value) return;
+    await formRef.value.validate(async (valid: boolean) => {
+        if (valid) {
+            loading.value = true;
+            const success = await store.updateProposal(props.proposal.id, getPayload());
+            loading.value = false;
+            if (success) { emit('success'); handleClose(); }
+        }
+    });
 };
 
 const handleSubmit = async () => {
-    if (!form.topic || !form.description) return ElMessage.warning("Vui lòng nhập đủ chủ đề và mô tả");
+    if (!formRef.value) return;
+    await formRef.value.validate(async (valid: boolean) => {
+        if (valid) {
+            try {
+                await ElMessageBox.confirm('Gửi duyệt đề xuất này? Bạn sẽ không thể chỉnh sửa trong lúc chờ duyệt.', 'Xác nhận', { confirmButtonText: 'Gửi Duyệt', type: 'info' });
+                
+                loading.value = true;
+                const updateSuccess = await store.updateProposal(props.proposal.id, getPayload());
+                if (!updateSuccess) {
+                    loading.value = false;
+                    return;
+                }
 
-    try {
-        await ElMessageBox.confirm('Gửi duyệt đề xuất này? Bạn sẽ không thể chỉnh sửa trong lúc chờ duyệt.', 'Xác nhận', { confirmButtonText: 'Gửi Duyệt', type: 'info' });
+                const submitSuccess = await store.submitProposal(props.proposal.id);
+                loading.value = false;
 
-        loading.value = true;
-        const updateSuccess = await store.updateProposal(props.proposal.id, getPayload());
-
-        if (!updateSuccess) {
-            loading.value = false;
-            return;
+                if (submitSuccess) {
+                    emit('success');
+                    handleClose();
+                }
+            } catch (e) {
+                loading.value = false;
+            }
         }
-
-        const submitSuccess = await store.submitProposal(props.proposal.id);
-        loading.value = false;
-
-        if (submitSuccess) {
-            emit('success');
-            handleClose();
-        }
-    } catch (e) {
-        loading.value = false;
-    }
+    });
 };
 </script>
 <template>
@@ -171,7 +201,7 @@ const handleSubmit = async () => {
         :title="isReadOnly ? 'Chi Tiết Đề Xuất' : (isEditMode ? 'Cập nhật Đề Xuất' : 'Tạo Đề Xuất Mới')" width="850px"
         top="5vh" destroy-on-close>
 
-        <div class="space-y-6 py-2" v-loading="loading">
+        <el-form ref="formRef" :model="form" :rules="rules" label-position="top" class="space-y-6 py-2" v-loading="loading">
 
             <div v-if="rejectionReason" class="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
                 <AlertTriangle class="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
@@ -184,23 +214,29 @@ const handleSubmit = async () => {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
                 <div class="space-y-5">
-                    <div>
-                        <label class="block text-sm font-bold mb-1.5 text-gray-700">Chủ đề Workshop <span class="text-red-500">*</span></label>
-                        <el-input v-model="form.topic" placeholder="VD: Nhập môn AI..." :disabled="isReadOnly" size="large" />
-                    </div>
+                    <el-form-item label="Chủ đề Workshop " prop="topic" class="!mb-0">
+                        <template #label>
+                            <span class="text-sm font-bold text-gray-700">Chủ đề Workshop </span>
+                        </template>
+                        <el-input v-model="form.topic" placeholder="VD: Nhập môn AI..." :disabled="isReadOnly" size="large" maxlength="150" show-word-limit />
+                    </el-form-item>
 
-                    <div>
-                        <label class="block text-sm font-bold mb-1.5 text-gray-700">Mô tả ngắn <span class="text-red-500">*</span></label>
+                    <el-form-item label="Mô tả ngắn " prop="description" class="!mb-0">
+                        <template #label>
+                            <span class="text-sm font-bold text-gray-700">Mô tả ngắn </span>
+                        </template>
                         <el-input v-model="form.description" type="textarea" :rows="4"
-                            placeholder="Mô tả mục tiêu, đối tượng..." :disabled="isReadOnly" />
-                    </div>
+                            placeholder="Mô tả mục tiêu, đối tượng..." :disabled="isReadOnly" maxlength="1000" show-word-limit />
+                    </el-form-item>
 
-                    <div>
-                        <label class="block text-sm font-bold mb-1.5 text-gray-700 flex items-center gap-1">
-                            <LinkIcon class="w-4 h-4 text-blue-500" /> Link Tài Liệu
-                        </label>
-                        <el-input v-model="form.materialsUrl" :disabled="isReadOnly" placeholder="Link drive tài liệu..." size="large" />
-                    </div>
+                    <el-form-item prop="materialsUrl" class="!mb-0">
+                        <template #label>
+                            <span class="flex items-center gap-1 text-sm font-bold text-gray-700">
+                                <LinkIcon class="w-4 h-4 text-blue-500" /> Link Tài Liệu
+                            </span>
+                        </template>
+                        <el-input v-model="form.materialsUrl" :disabled="isReadOnly" placeholder="Link drive tài liệu..." size="large" maxlength="500" />
+                    </el-form-item>
                 </div>
 
                 <div class="space-y-5">
@@ -250,7 +286,8 @@ const handleSubmit = async () => {
                             Admin chưa xếp lịch cho Workshop này. Bạn chỉ cần gửi nội dung đề xuất.
                         </div>
                     </div>
-                    <div>
+                    
+                   <div>
                         <label class="block text-sm font-bold mb-1.5 text-gray-700 flex items-center gap-1">
                             <ImageIcon class="w-4 h-4 text-orange-500" /> Link Ảnh bìa
                         </label>
@@ -281,14 +318,18 @@ const handleSubmit = async () => {
             </div>
 
             <div class="pt-2">
-                <label class="block text-sm font-bold mb-1.5 text-gray-700 flex items-center gap-1">
-                    <BookOpen class="w-4 h-4 text-emerald-500" /> Giáo trình chi tiết
-                </label>
-                <el-input v-model="form.contentDetail" type="textarea" :rows="6" :disabled="isReadOnly"
-                    placeholder="Nội dung chi tiết của buổi Workshop (Các phần mục, timeline dự kiến...)" />
+                <el-form-item prop="contentDetail" class="!mb-0">
+                    <template #label>
+                        <span class="flex items-center gap-1 text-sm font-bold text-gray-700">
+                            <BookOpen class="w-4 h-4 text-emerald-500" /> Giáo trình chi tiết
+                        </span>
+                    </template>
+                    <el-input v-model="form.contentDetail" type="textarea" :rows="6" :disabled="isReadOnly"
+                        placeholder="Nội dung chi tiết của buổi Workshop (Các phần mục, timeline dự kiến...)" maxlength="2000" show-word-limit />
+                </el-form-item>
             </div>
 
-        </div>
+        </el-form>
 
         <template #footer>
             <div class="flex justify-end gap-3 pt-4 border-t">

@@ -1,5 +1,6 @@
 package org.example.goalinproject.workshop_management.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.auth.security.SecurityUtils;
 import org.example.goalinproject.common.constant.WorkshopPermissions;
@@ -23,7 +24,7 @@ public class WorkshopController {
     // Gửi yêu cầu mở Workshop mới
     @PostMapping("/request")
     @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_CREATE + "')")
-    public ApiResponse<WorkshopProposal> requestWorkshop(@RequestBody WorkshopProposalRequest req) {
+    public ApiResponse<WorkshopProposal> requestWorkshop(@Valid @RequestBody WorkshopProposalRequest req) {
         return ApiResponse.<WorkshopProposal>builder()
                 .result(service.createProposal(req))
                 .build();
@@ -32,7 +33,7 @@ public class WorkshopController {
     // Soạn/Cập nhật nội dung chi tiết
     @PutMapping("/{workshop_id}/content")
     @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_CREATE + "')")
-    public ApiResponse<WorkshopProposal> updateContent(@PathVariable Long workshop_id,
+    public ApiResponse<WorkshopProposal> updateContent(@Valid @PathVariable Long workshop_id,
                                                        @RequestBody WorkshopContentRequest req) {
         return ApiResponse.<WorkshopProposal>builder()
                 .result(service.updateContent(workshop_id, req))
