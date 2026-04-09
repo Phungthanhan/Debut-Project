@@ -206,7 +206,13 @@ public class DiscAiGenerationServiceImpl implements DiscAiGenerationService {
             }
 
             // 4. Lưu kết quả
-            report.setAiGeneratedContent(objectMapper.convertValue(contentObject, Map.class));
+            // 4. Lưu kết quả
+            Map<String, Object> finalContent = objectMapper.convertValue(contentObject, Map.class);
+
+            report.setAiGeneratedContent(finalContent);
+// THÊM DÒNG NÀY: Ghi đè luôn cái khung rỗng bằng dữ liệu thật của AI
+            report.setHumanEditedContent(finalContent);
+
             report.setCreatedAt(LocalDateTime.now());
             report.setStatus(ReportStatus.PENDING_REVIEW);
             reportRepository.save(report);
