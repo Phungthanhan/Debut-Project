@@ -1,3 +1,4 @@
+// src/layouts/MainLayout.vue
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
 import { useRoute, useRouter, type RouteLocationMatched } from "vue-router";
@@ -11,7 +12,7 @@ import {
   Expand, Fold, Moon, Sunny, Bell, UserFilled, Monitor, Setting, Document, 
   Trophy, ChatLineRound, HomeFilled, User, Reading, DataAnalysis, Key, 
   VideoPlay, Notebook, Money, Files, Calendar, Management, TrendCharts,
-  Clock, CircleCheck, DataLine, Box, VideoCamera, Collection
+  Clock, CircleCheck, DataLine, Box, VideoCamera, Collection, Grid
 } from "@element-plus/icons-vue";
 import { Gift } from "lucide-vue-next"; 
 // 🔥 IMPORT UserDropdown
@@ -86,7 +87,19 @@ onMounted(() => {
           </el-menu-item>
           <el-menu-item index="/admin/disc/queue">
             <el-icon><CircleCheck /></el-icon>
-            <span>Kết quả chi tiết</span>
+            <span>Duyệt báo cáo AI</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/disc/holland-matrix">
+            <el-icon><Grid /></el-icon>
+            <span>Ma trận DISC x Holland</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/disc/surveys">
+            <el-icon><Files /></el-icon>
+            <span>Quản lý Form khảo sát</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/disc/holland-questions">
+            <el-icon><Collection /></el-icon>
+            <span>Kho câu hỏi Holland</span>
           </el-menu-item>
         </el-sub-menu>
 
@@ -109,10 +122,6 @@ onMounted(() => {
           <el-menu-item index="/admin/users">
             <el-icon><User /></el-icon>
             <span>Danh sách người dùng</span>
-          </el-menu-item>
-          <el-menu-item index="/admin/roles">
-            <el-icon><Key /></el-icon>
-            <span>Phân quyền</span>
           </el-menu-item>
         </el-sub-menu>
 
