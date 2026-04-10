@@ -1,3 +1,4 @@
+// src/layouts/MainLayout.vue
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
 import { useRoute, useRouter, type RouteLocationMatched } from "vue-router";
@@ -13,7 +14,7 @@ import {
   Trophy, ChatLineRound, HomeFilled, User, Reading, DataAnalysis, Key, 
   VideoPlay, Notebook, Money, Files, Calendar, Management, TrendCharts,
   Clock, CircleCheck, DataLine, Box, VideoCamera, Collection, Suitcase,
-  Ticket, DataBoard, Service, Connection, Goods, Promotion
+  Ticket, DataBoard, Service, Connection, Goods, Promotion, Grid
 } from "@element-plus/icons-vue";
 
 // --- IMPORT ICONS TỪ LUCIDE ---
@@ -86,6 +87,59 @@ onMounted(() => {
           <el-menu-item index="/admin/classes">
             <el-icon><Notebook /></el-icon>Lớp học Public
           </el-menu-item>
+          <el-menu-item index="/admin/disc/templates">
+            <el-icon><Document /></el-icon>
+            <span>Danh sách Đề thi</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/disc/results">
+            <el-icon><Trophy /></el-icon>
+            <span>Kết quả thi</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/disc/queue">
+            <el-icon><CircleCheck /></el-icon>
+            <span>Duyệt báo cáo AI</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/disc/holland-matrix">
+            <el-icon><Grid /></el-icon>
+            <span>Ma trận DISC x Holland</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/disc/surveys">
+            <el-icon><Files /></el-icon>
+            <span>Quản lý Form khảo sát</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/disc/holland-questions">
+            <el-icon><Collection /></el-icon>
+            <span>Kho câu hỏi Holland</span>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <el-sub-menu index="/class-preparation">
+          <template #title>
+            <el-icon><Calendar /></el-icon>
+            <span>Quản lý lịch training</span>
+          </template>
+          <el-menu-item index="/class-preparation/schedule">
+            <el-icon><Clock /></el-icon>
+            <span>Lịch training của tôi</span>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <el-sub-menu index="/users">
+          <template #title>
+            <el-icon><UserFilled /></el-icon>
+            <span>Quản lý người dùng</span>
+          </template>
+          <el-menu-item index="/admin/users">
+            <el-icon><User /></el-icon>
+            <span>Danh sách người dùng</span>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <el-sub-menu index="/education">
+          <template #title>
+            <el-icon><Management /></el-icon>
+            <span>Quản lý lớp học</span>
+          </template>
           <el-menu-item index="/admin/coaching-sessions">
             <el-icon><VideoPlay /></el-icon>Lớp Coaching 1:1
           </el-menu-item>
