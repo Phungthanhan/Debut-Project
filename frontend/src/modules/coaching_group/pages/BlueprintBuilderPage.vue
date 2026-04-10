@@ -6,13 +6,12 @@
           Quản lý Giáo Trình (Blueprints)
         </h1>
         <p class="text-gray-500 text-sm mt-1">
-          Định nghĩa nội dung từng buổi học, thẻ yêu cầu và bài khảo sát cuối
-          buổi.
+          Định nghĩa nội dung từng buổi học, thẻ yêu cầu và bài khảo sát cuối buổi.
         </p>
       </div>
-      <el-button @click="loadBlueprints" :loading="loadingList" icon="Refresh"
-        >Làm mới danh sách</el-button
-      >
+      <BaseButton variant="outline" @click="loadBlueprints" :loading="loadingList">
+        <el-icon class="mr-2"><Refresh /></el-icon> Làm mới danh sách
+      </BaseButton>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -21,34 +20,28 @@
           <template #header>
             <div class="flex justify-between items-center">
               <h3 class="font-bold text-gray-800">
-                {{
-                  isEditing ? "Cập nhật Giáo trình" : "Tạo Giáo trình mới"
-                }}
+                {{ isEditing ? "Cập nhật Giáo trình" : "Tạo Giáo trình mới" }}
               </h3>
-              <el-button
-                v-if="isEditing"
-                type="info"
-                link
-                size="small"
-                @click="cancelEdit"
-                >Hủy sửa</el-button
-              >
+              <BaseButton v-if="isEditing" variant="ghost" size="sm" @click="cancelEdit">
+                Hủy sửa
+              </BaseButton>
             </div>
           </template>
 
-          <el-form label-position="top" @submit.prevent>
-            <el-form-item label="Tên Giáo trình / Buổi học" required>
+          <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent>
+            <el-form-item label="Tên Giáo trình / Buổi học" prop="name">
               <el-input
                 v-model="form.name"
                 placeholder="VD: Buổi 1: Khám phá bản thân"
+                clearable
               />
             </el-form-item>
 
-            <el-form-item label="Mô tả chi tiết">
+            <el-form-item label="Mô tả chi tiết" prop="description">
               <el-input
                 v-model="form.description"
                 type="textarea"
-                :rows="2"
+                :rows="3"
                 placeholder="Nội dung sẽ giảng dạy..."
               />
             </el-form-item>
@@ -56,7 +49,7 @@
             <el-form-item label="Bài Khảo sát cuối buổi (Tùy chọn)">
               <el-select
                 v-model="form.surveyId"
-                placeholder="🔍 Tìm và chọn bài khảo sát..."
+                placeholder="Tìm và chọn bài khảo sát..."
                 class="w-full"
                 filterable
                 clearable
@@ -68,12 +61,8 @@
                   :label="survey.title"
                   :value="survey.id"
                 >
-                  <span class="float-left font-bold text-gray-700">{{
-                    survey.title
-                  }}</span>
-                  <span class="float-right text-gray-400 text-xs"
-                    >ID: {{ survey.id }}</span
-                  >
+                  <span class="float-left font-bold text-gray-700">{{ survey.title }}</span>
+                  <span class="float-right text-gray-400 text-xs">ID: {{ survey.id }}</span>
                 </el-option>
               </el-select>
               <div class="text-xs text-gray-400 mt-1">
@@ -98,9 +87,7 @@
               </el-select>
             </el-form-item>
 
-            <div
-              class="bg-indigo-50 text-indigo-700 p-3 rounded-lg text-xs mb-4 border border-indigo-100 flex gap-2 items-start"
-            >
+            <div class="bg-indigo-50 text-indigo-700 p-3 rounded-lg text-xs mb-4 border border-indigo-100 flex gap-2 items-start">
               <el-icon class="text-lg mt-0.5"><InfoFilled /></el-icon>
               <div>
                 <strong>Lưu ý về Thuật toán:</strong> Hệ thống sẽ KHÔNG chặn học
@@ -110,16 +97,15 @@
               </div>
             </div>
 
-            <el-button
-              :type="isEditing ? 'warning' : 'primary'"
-              size="large"
-              class="w-full font-bold"
+            <BaseButton
+              :variant="isEditing ? 'warning' : 'primary'"
+              class="w-full h-11 font-bold mt-2"
               :loading="isSubmitting"
               @click="submitBlueprint"
             >
               <el-icon class="mr-2"><Monitor /></el-icon>
               {{ isEditing ? "Lưu Thay Đổi" : "Lưu Giáo Trình" }}
-            </el-button>
+            </BaseButton>
           </el-form>
         </el-card>
       </div>
@@ -139,11 +125,7 @@
               <template #default="{ row }">
                 <div
                   class="font-bold"
-                  :class="
-                    row.isActive
-                      ? 'text-gray-800'
-                      : 'text-gray-400 line-through'
-                  "
+                  :class="row.isActive ? 'text-gray-800' : 'text-gray-400 line-through'"
                 >
                   {{ row.name }}
                 </div>
@@ -160,9 +142,7 @@
                   inline-prompt
                   active-text="Mở"
                   inactive-text="Khóa"
-                  :disabled="
-                    !authStore.hasPermission('COACHING_PRODUCT_MANAGE')
-                  "
+                  :disabled="!authStore.hasPermission('COACHING_PRODUCT_MANAGE')"
                   :before-change="() => confirmToggleBlueprint(row)"
                 />
               </template>
@@ -170,14 +150,15 @@
 
             <el-table-column label="Thao tác" width="80" align="center">
               <template #default="{ row }">
-                <el-button
+                <BaseButton
                   v-permission="'COACHING_PRODUCT_MANAGE'"
-                  type="primary"
-                  link
-                  size="small"
+                  variant="ghost"
+                  size="sm"
+                  class="text-indigo-600"
                   @click="editBlueprint(row)"
-                  >Sửa</el-button
                 >
+                  Sửa
+                </BaseButton>
               </template>
             </el-table-column>
           </el-table>
@@ -188,16 +169,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, reactive, onMounted } from "vue";
+import type { FormInstance, FormRules } from "element-plus";
 import { Monitor, Refresh, InfoFilled } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useAdminStore } from "../stores/admin.store";
 import AdminService, {
   type TagResponse,
-  type BlueprintResponse,
   type SurveyResponse,
 } from "../services/admin.service";
-import { useAuthStore } from '@/modules/auth/stores/auth.store'; // Điều chỉnh đường dẫn
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
+import BaseButton from '@/shared/components/base/BaseButton.vue';
 
 const authStore = useAuthStore();
 const store = useAdminStore();
@@ -208,18 +190,43 @@ const loadingList = ref(false);
 const loadingSurveys = ref(false);
 
 const availableTags = ref<TagResponse[]>([]);
-const blueprints = ref<any[]>([]); // Sửa thành any[] tạm thời vì DTO có thay đổi
+const blueprints = ref<any[]>([]);
 const availableSurveys = ref<SurveyResponse[]>([]);
 
-// Cờ Sửa
 const isEditing = ref(false);
 const editingId = ref<number | null>(null);
 
+const formRef = ref<FormInstance>();
 const form = ref({
   name: "",
   description: "",
   surveyId: undefined as number | undefined,
   matchingTags: [] as string[],
+});
+
+// ==========================================
+// BỘ RULES VALIDATE CHỐNG XSS
+// ==========================================
+const rules = reactive<FormRules>({
+  name: [
+    { required: true, message: 'Vui lòng nhập tên giáo trình', trigger: 'blur' },
+    { min: 3, max: 150, message: 'Độ dài tên từ 3 đến 150 ký tự', trigger: 'blur' },
+    { 
+      // Chỉ cho phép chữ, số, khoảng trắng và các dấu cơ bản (- _ . , : ( ) &)
+      pattern: /^[\p{L}\p{N}\s\-_.,:()&]+$/u, 
+      message: 'Tên chứa ký tự không hợp lệ. Vui lòng không dùng ký tự đặc biệt.', 
+      trigger: 'blur' 
+    }
+  ],
+  description: [
+    { max: 1000, message: 'Mô tả không được vượt quá 1000 ký tự', trigger: 'blur' },
+    { 
+      // Chặn triệt để các thẻ HTML để chống XSS
+      pattern: /^[^<>]*$/, 
+      message: 'Mô tả không được chứa ký tự < hoặc >', 
+      trigger: 'blur' 
+    }
+  ]
 });
 
 const loadTags = async () => {
@@ -258,7 +265,6 @@ const loadSurveys = async () => {
   }
 };
 
-// Mới: Gán data lên Form để sửa
 const editBlueprint = (row: any) => {
   isEditing.value = true;
   editingId.value = row.id;
@@ -270,7 +276,6 @@ const editBlueprint = (row: any) => {
   };
 };
 
-// Mới: Hủy sửa
 const cancelEdit = () => {
   isEditing.value = false;
   editingId.value = null;
@@ -280,35 +285,39 @@ const cancelEdit = () => {
     surveyId: undefined,
     matchingTags: [],
   };
+  if (formRef.value) formRef.value.clearValidate();
 };
 
 const submitBlueprint = async () => {
-  if (!form.value.name)
-    return ElMessage.warning("Vui lòng nhập tên Giáo trình");
+  if (!formRef.value) return;
 
-  isSubmitting.value = true;
-  try {
-    let success = false;
-    if (isEditing.value && editingId.value) {
-      success = await store.updateBlueprint(editingId.value, form.value);
-    } else {
-      const res = await AdminService.createBlueprint(form.value);
-      if (res.code === 1000) success = true;
-    }
+  // GỌI VALIDATE TRƯỚC KHI LƯU
+  await formRef.value.validate(async (valid) => {
+    if (!valid) return;
 
-    if (success) {
-      if (!isEditing.value) ElMessage.success("Đã tạo Giáo trình thành công!");
-      cancelEdit();
-      loadBlueprints();
+    isSubmitting.value = true;
+    try {
+      let success = false;
+      if (isEditing.value && editingId.value) {
+        success = await store.updateBlueprint(editingId.value, form.value);
+      } else {
+        const res = await AdminService.createBlueprint(form.value);
+        if (res.code === 1000) success = true;
+      }
+
+      if (success) {
+        if (!isEditing.value) ElMessage.success("Đã tạo Giáo trình thành công!");
+        cancelEdit();
+        loadBlueprints();
+      }
+    } catch (e: any) {
+      ElMessage.error(e.response?.data?.message || "Lỗi khi lưu Giáo trình");
+    } finally {
+      isSubmitting.value = false;
     }
-  } catch (e: any) {
-    ElMessage.error(e.response?.data?.message || "Lỗi khi lưu Giáo trình");
-  } finally {
-    isSubmitting.value = false;
-  }
+  });
 };
 
-// Mới: Bật Tắt
 const confirmToggleBlueprint = (row: any) => {
   const actionName = row.isActive ? "KHÓA" : "MỞ";
   return new Promise<boolean>((resolve, reject) => {
@@ -322,16 +331,14 @@ const confirmToggleBlueprint = (row: any) => {
       },
     )
       .then(async () => {
-        // Bấm Đồng ý -> Gọi API
         const success = await store.toggleBlueprintStatus(row.id);
         if (success) {
-          resolve(true); // Công tắc tự lật màu êm ái
+          resolve(true); 
         } else {
-          reject(new Error("Lỗi API")); // Lỗi thì công tắc giật về chỗ cũ
+          reject(new Error("Lỗi API")); 
         }
       })
       .catch(() => {
-        // Bấm Hủy -> Giữ nguyên công tắc
         reject(new Error("Đã hủy thao tác"));
       });
   });

@@ -1,14 +1,28 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { useAppStore } from "@/stores/app.store";
+
+// --- IMPORT ICONS TỪ ELEMENT PLUS ---
 import { 
-  Odometer, User, Monitor, Expand, Fold, Bell, Share
+  Odometer, UserFilled, Monitor, Expand, Fold, Bell, Share
 } from "@element-plus/icons-vue";
+
+// --- IMPORT COMPONENT ---
 import ThemePicker from "@/shared/components/ThemePicker.vue";
 import UserDropdown from "@/shared/components/UserDropdown.vue";
 
 const route = useRoute();
 const appStore = useAppStore();
+
+// --- LOGIC ACTIVE MENU CHO CÁC TRANG CON ---
+const activeMenu = computed<string>(() => {
+  const { meta, path } = route;
+  if (meta.activeMenu) {
+    return meta.activeMenu as string;
+  }
+  return path;
+});
 </script>
 
 <template>
@@ -17,35 +31,55 @@ const appStore = useAppStore();
     <el-aside :width="appStore.isCollapse ? '64px' : '260px'" class="bg-[#001529] z-50 transition-all duration-300 flex flex-col shadow-lg">
       
       <div class="h-16 flex items-center px-5 bg-[#002140] gap-3 border-b border-[#001529] overflow-hidden">
-        <div class="min-w-[32px] h-8 bg-red-400 rounded-lg text-white flex items-center justify-center font-bold text-base">
-          S
+        <div class="min-w-[32px] h-8 bg-red-500 rounded-lg text-white flex items-center justify-center font-black text-base shadow-sm">
+          SA
         </div>
-        <span class="text-white font-bold text-base whitespace-nowrap transition-opacity duration-200" v-show="!appStore.isCollapse">
+        <span class="text-white font-bold text-base whitespace-nowrap transition-opacity duration-200 tracking-wide" v-show="!appStore.isCollapse">
           Super Admin
         </span>
       </div>
 
-      <el-menu :default-active="route.path" :collapse="appStore.isCollapse" background-color="#001529" 
-        text-color="#bfcbd9" active-text-color="#fff" router class="border-r-0 flex-1 overflow-x-hidden">
+      <el-menu 
+        :default-active="activeMenu" 
+        :collapse="appStore.isCollapse" 
+        background-color="#001529" 
+        text-color="#bfcbd9" 
+        active-text-color="#fff" 
+        router 
+        unique-opened
+        class="border-r-0 flex-1 overflow-x-hidden custom-menu"
+      >
         
         <el-menu-item index="/super-admin/dashboard">
           <el-icon><Odometer /></el-icon>
-          <template #title>Dashboard</template>
+          <template #title>Dashboard Tổng quan</template>
         </el-menu-item>
+
+        <el-sub-menu index="system-management">
+          <template #title>
+            <el-icon><Monitor /></el-icon>
+            <span>Cấu hình Hệ thống</span>
+          </template>
+          <el-menu-item index="/super-admin/system-config">Cấu hình tham số</el-menu-item>
+          <el-menu-item index="/super-admin/audit-logs">Nhật ký Hoạt động (Logs)</el-menu-item>
+        </el-sub-menu>
         
-        <el-sub-menu index="/super-admin/admins">
-          <template #title><el-icon><User /></el-icon><span>Danh sách Admin</span></template>
-          <el-menu-item index="/super-admin/roles">Phân quyền</el-menu-item>
+        <el-sub-menu index="user-management">
+          <template #title>
+            <el-icon><UserFilled /></el-icon>
+            <span>Quản trị Người dùng</span>
+          </template>
+          <el-menu-item index="/super-admin/admins">Danh sách Quản trị viên</el-menu-item>
+          <el-menu-item index="/super-admin/roles">Phân quyền & Vai trò (Roles)</el-menu-item>
         </el-sub-menu>
 
-        <el-menu-item index="/super-admin/referral-campaigns">
-          <el-icon><Share /></el-icon>
-          <template #title>Cấu hình Referral</template>
-        </el-menu-item>
-
-        <el-sub-menu index="/super-admin/system-config">
-          <template #title><el-icon><Monitor /></el-icon><span>Cấu hình Hệ thống</span></template>
-          <el-menu-item index="/super-admin/audit-logs">Nhật ký Logs</el-menu-item>
+        <el-sub-menu index="referral-management">
+          <template #title>
+            <el-icon><Share /></el-icon>
+            <span>Chiến dịch Referral</span>
+          </template>
+          <el-menu-item index="/super-admin/referral-campaigns">Cấu hình Chiến dịch</el-menu-item>
+          <el-menu-item index="/super-admin/referrals">Dữ liệu Giới thiệu (Master)</el-menu-item>
         </el-sub-menu>
 
       </el-menu>
@@ -60,13 +94,13 @@ const appStore = useAppStore();
           </el-icon>
           <el-breadcrumb separator="/" class="hidden sm:block">
             <el-breadcrumb-item>Super Admin</el-breadcrumb-item>
-            <el-breadcrumb-item>{{ route.meta.title }}</el-breadcrumb-item>
+            <el-breadcrumb-item class="font-bold">{{ route.meta.title }}</el-breadcrumb-item>
           </el-breadcrumb>
         </div>
 
         <div class="flex items-center gap-5">
           <ThemePicker />
-          <el-badge :value="5" is-dot>
+          <el-badge :value="0" :hidden="true" is-dot>
             <el-icon :size="20" class="cursor-pointer text-gray-500 hover:text-gray-900 transition-colors"><Bell /></el-icon>
           </el-badge>
           <el-divider direction="vertical" />
@@ -87,8 +121,19 @@ const appStore = useAppStore();
 </template>
 
 <style scoped>
-/* CHỈ GIỮ LẠI STYLE CHO TRANSITION ANIMATION ĐỂ MƯỢT MÀ */
-.fade-transform-enter-active, .fade-transform-leave-active { transition: all 0.3s; }
+/* Custom CSS cho Menu Super Admin (Màu đỏ làm điểm nhấn thay vì xanh blue) */
+.custom-menu :deep(.el-menu-item.is-active) {
+  background-color: #002140 !important;
+  color: #f87171 !important; /* Màu đỏ nhạt đặc trưng của Super Admin */
+  border-right: 3px solid #f87171;
+}
+.custom-menu :deep(.el-sub-menu__title:hover),
+.custom-menu :deep(.el-menu-item:hover) {
+  background-color: #002140 !important;
+}
+
+/* ANIMATION CHUYỂN TRANG MƯỢT MÀ */
+.fade-transform-enter-active, .fade-transform-leave-active { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
 .fade-transform-enter-from { opacity: 0; transform: translateX(-20px); }
 .fade-transform-leave-to { opacity: 0; transform: translateX(20px); }
 </style>

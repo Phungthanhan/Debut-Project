@@ -3,18 +3,18 @@
     <div class="max-w-5xl mx-auto pb-24">
       <div class="mb-6 flex justify-between items-end">
         <div>
-          <h1 class="text-2xl font-bold text-gray-800">Soạn Bài Khảo Sát (Survey Builder) 📝</h1>
-          <p class="text-gray-500 text-sm mt-1">Thiết kế câu hỏi, đáp án và cấu hình luôn luật rẽ nhánh (Tag) trong 1 màn hình.</p>
+          <h1 class="text-2xl font-bold text-gray-800">Soạn Bài Khảo Sát (Survey Builder)</h1>
+          <p class="text-gray-500 text-sm mt-1">Thiết kế câu hỏi, đáp án và cấu hình luật rẽ nhánh (Tag) trong 1 màn hình.</p>
         </div>
       </div>
 
-      <el-form label-position="top">
+      <el-form ref="formRef" :model="survey" :rules="rules" label-position="top">
         <el-card shadow="never" class="rounded-xl border-gray-200 mb-6">
           <h3 class="font-bold text-gray-800 mb-4 border-b pb-2">Thông tin bài Khảo sát</h3>
-          <el-form-item label="Tiêu đề khảo sát" required>
-            <el-input v-model="survey.title" placeholder="VD: Bài test phân loại tính cách DISC..." size="large" />
+          <el-form-item label="Tiêu đề khảo sát" prop="title">
+            <el-input v-model="survey.title" placeholder="VD: Bài test phân loại tính cách DISC..." size="large" clearable />
           </el-form-item>
-          <el-form-item label="Mô tả / Hướng dẫn">
+          <el-form-item label="Mô tả / Hướng dẫn" prop="description">
             <el-input v-model="survey.description" type="textarea" :rows="2" placeholder="Nhập hướng dẫn cho học sinh làm bài..." />
           </el-form-item>
         </el-card>
@@ -22,50 +22,52 @@
         <div v-for="(question, qIndex) in survey.questions" :key="qIndex" class="mb-6 relative">
           <el-card shadow="hover" class="rounded-xl border-indigo-100 overflow-visible relative">
             
-            <el-button type="danger" circle class="absolute -top-3 -right-3 z-10 shadow-md" @click="removeQuestion(qIndex)">
+            <BaseButton variant="destructive" size="icon" class="absolute -top-3 -right-3 z-10 shadow-md rounded-full w-8 h-8" @click="removeQuestion(qIndex)">
               <el-icon><Delete /></el-icon>
-            </el-button>
+            </BaseButton>
 
             <div class="flex gap-4 mb-4">
               <div class="bg-indigo-600 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold flex-shrink-0">
                 {{ qIndex + 1 }}
               </div>
               <div class="flex-1">
-                <el-input v-model="question.questionText" placeholder="Nhập nội dung câu hỏi..." size="large" />
+                <el-form-item :prop="`questions.${qIndex}.questionText`" :rules="questionRules" class="">
+                  <el-input v-model="question.questionText" placeholder="Nhập nội dung câu hỏi..." size="large" clearable />
+                </el-form-item>
               </div>
             </div>
 
             <div class="pl-12 space-y-3">
               <div class="text-xs font-bold text-gray-500 mb-2 uppercase tracking-wider">Các đáp án lựa chọn:</div>
               
-              <div v-for="(option, oIndex) in question.options" :key="oIndex" class="flex items-center gap-3 bg-gray-50 p-2 rounded-lg border border-gray-200">
+              <div v-for="(option, oIndex) in question.options" :key="oIndex" class="flex items-start gap-3 bg-gray-50 p-2 rounded-lg border border-gray-200">
+                <el-icon class="text-gray-400 cursor-move mt-3"><Grid /></el-icon>
                 
-                <el-icon class="text-gray-400 cursor-move"><Grid /></el-icon>
+                <el-form-item :prop="`questions.${qIndex}.options.${oIndex}.id`" :rules="optionIdRules" class="w-24">
+                  <el-input v-model="option.id" placeholder="Mã (A,B)" class="font-bold text-center" />
+                </el-form-item>
                 
-                <el-input v-model="option.id" placeholder="Mã (VD: A, B..)" class="w-32 font-bold" />
+                <el-form-item :prop="`questions.${qIndex}.options.${oIndex}.content`" :rules="optionContentRules" class="flex-1">
+                  <el-input v-model="option.content" placeholder="Nội dung đáp án..." clearable />
+                </el-form-item>
                 
-                <el-input v-model="option.content" placeholder="Nội dung đáp án..." class="flex-1" />
-                
-                <div class="text-gray-400 hidden md:block"><el-icon><ArrowRightBold /></el-icon></div>
+                <div class="text-gray-400 hidden md:block mt-2"><el-icon><ArrowRightBold /></el-icon></div>
 
-                <el-select v-model="option.assignTagId" filterable clearable placeholder="Gán Thẻ (Nếu có)" class="w-48" :loading="loadingTags">
-                  <el-option 
-                    v-for="tag in availableTags" 
-                    :key="tag.id" 
-                    :label="tag.tagName" 
-                    :value="tag.id" 
-                  >
+                <el-select v-model="option.assignTagId" filterable clearable placeholder="Gán Thẻ (Nếu có)" class="w-48 mt-1" :loading="loadingTags">
+                  <el-option v-for="tag in availableTags" :key="tag.id" :label="tag.tagName" :value="tag.id">
                     <span style="float: left">{{ tag.tagName }}</span>
                     <span style="float: right; color: #8492a6; font-size: 13px">{{ tag.tagKey }}</span>
                   </el-option>
                 </el-select>
 
-                <el-button type="danger" link @click="removeOption(qIndex, oIndex)"><el-icon><Close /></el-icon></el-button>
+                <BaseButton variant="ghost" class="text-rose-500 hover:text-rose-700 hover:bg-rose-50 mt-1" size="icon" @click="removeOption(qIndex, oIndex)">
+                  <el-icon><Close /></el-icon>
+                </BaseButton>
               </div>
 
-              <el-button type="primary" plain size="small" class="mt-3" @click="addOption(qIndex)">
+              <BaseButton variant="secondary" size="sm" class="mt-3" @click="addOption(qIndex)">
                 <el-icon class="mr-1"><Plus /></el-icon> Thêm đáp án
-              </el-button>
+              </BaseButton>
             </div>
 
           </el-card>
@@ -77,12 +79,11 @@
         </div>
 
         <div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-50 flex justify-end gap-4 pr-10">
-  <el-button size="large" @click="$router.back()">Hủy bỏ</el-button>
-  
-  <el-button v-permission="'COACHING_SURVEY_MANAGE'" type="primary" size="large" class="w-48 font-bold" :loading="isSubmitting" @click="saveSurvey">
-    <el-icon class="mr-2"><DocumentChecked /></el-icon> Xuất bản Khảo sát
-  </el-button>
-</div>
+          <BaseButton variant="secondary" size="lg" @click="$router.back()">Hủy bỏ</BaseButton>
+          <BaseButton v-permission="'COACHING_SURVEY_MANAGE'" variant="primary" size="lg" class="w-48 font-bold" :loading="isSubmitting" @click="saveSurvey">
+            <el-icon class="mr-2"><DocumentChecked /></el-icon> Xuất bản Khảo sát
+          </BaseButton>
+        </div>
 
       </el-form>
     </div>
@@ -90,39 +91,65 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, reactive, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import type { FormInstance, FormRules } from 'element-plus';
 import { Plus, Delete, Close, Grid, ArrowRightBold, CirclePlusFilled, DocumentChecked } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import AdminService, { type TagResponse } from '../services/admin.service';
 import { useAdminStore } from '../stores/admin.store';
+import BaseButton from '@/shared/components/base/BaseButton.vue';
 
 const route = useRoute();
 const router = useRouter();
 const adminStore = useAdminStore();
 
-// Lấy ID từ URL nếu đang ở chế độ Edit (Sửa)
 const surveyId = Number(route.params.id) || null;
-
 const isSubmitting = ref(false);
 const loadingTags = ref(false);
 const availableTags = ref<TagResponse[]>([]);
+const formRef = ref<FormInstance>();
 
-// Khởi tạo Data Model gốc
 const survey = ref({
   title: '',
   description: '',
   questions: [
     {
       questionText: '',
-      questionType: 'SINGLE_CHOICE', // Tạm mặc định là trắc nghiệm 1 đáp án
+      questionType: 'SINGLE_CHOICE', 
       orderIndex: 1,
-      options: [
-        { id: 'A', content: '', assignTagId: undefined }
-      ]
+      options: [ { id: 'A', content: '', assignTagId: undefined } ]
     }
   ]
 });
+
+// --- LUẬT VALIDATION CHỐNG XSS CHO FORM TỔNG ---
+const rules = reactive<FormRules>({
+  title: [
+    { required: true, message: 'Bắt buộc nhập tiêu đề', trigger: 'blur' },
+    { min: 5, max: 200, message: 'Tiêu đề từ 5 - 200 ký tự', trigger: 'blur' },
+    { pattern: /^[^<>]*$/, message: 'Không được chứa ký tự < hoặc >', trigger: 'blur' }
+  ],
+  description: [
+    { pattern: /^[^<>]*$/, message: 'Không được chứa ký tự < hoặc >', trigger: 'blur' }
+  ]
+});
+
+// --- LUẬT VALIDATION ĐỘNG CHO CÂU HỎI & ĐÁP ÁN ---
+const questionRules = [
+  { required: true, message: 'Không được để trống câu hỏi', trigger: 'blur' },
+  { pattern: /^[^<>]*$/, message: 'Không chứa ký tự < >', trigger: 'blur' }
+];
+
+const optionIdRules = [
+  { required: true, message: 'Bắt buộc', trigger: 'blur' },
+  { pattern: /^[A-Za-z0-9]+$/, message: 'Chỉ nhập Chữ/Số', trigger: 'blur' }
+];
+
+const optionContentRules = [
+  { required: true, message: 'Không được để trống', trigger: 'blur' },
+  { pattern: /^[^<>]*$/, message: 'Không chứa < >', trigger: 'blur' }
+];
 
 // --- LOAD DATA TỪ API ---
 const loadTags = async () => {
@@ -138,8 +165,7 @@ const loadTags = async () => {
 };
 
 const loadSurveyDetail = async () => {
-  if (!surveyId) return; // Nếu không có ID thì đang ở chế độ Tạo Mới
-  
+  if (!surveyId) return; 
   try {
     const res = await AdminService.getSurveyDetail(surveyId);
     if (res.code === 1000 && res.result) {
@@ -157,52 +183,44 @@ const loadSurveyDetail = async () => {
 // --- LOGIC THÊM/XÓA CÂU HỎI VÀ ĐÁP ÁN ---
 const addQuestion = () => {
   survey.value.questions.push({
-    questionText: '',
-    questionType: 'SINGLE_CHOICE',
-    orderIndex: survey.value.questions.length + 1,
+    questionText: '', questionType: 'SINGLE_CHOICE', orderIndex: survey.value.questions.length + 1,
     options: [{ id: 'A', content: '', assignTagId: undefined }]
   });
 };
 
-const removeQuestion = (qIndex: number) => {
-  survey.value.questions.splice(qIndex, 1);
-};
+const removeQuestion = (qIndex: number) => { survey.value.questions.splice(qIndex, 1); };
 
 const addOption = (qIndex: number) => {
-  // Tự động sinh mã B, C, D... dựa trên độ dài mảng
   const nextChar = String.fromCharCode(65 + survey.value.questions[qIndex]!.options.length);
-  survey.value.questions[qIndex]!.options.push({ 
-    id: nextChar, 
-    content: '', 
-    assignTagId: undefined 
-  });
+  survey.value.questions[qIndex]!.options.push({ id: nextChar, content: '', assignTagId: undefined });
 };
 
-const removeOption = (qIndex: number, oIndex: number) => {
-  survey.value.questions[qIndex]!.options.splice(oIndex, 1);
-};
+const removeOption = (qIndex: number, oIndex: number) => { survey.value.questions[qIndex]!.options.splice(oIndex, 1); };
 
-// --- SUBMIT DỮ LIỆU ---
-// --- SUBMIT DỮ LIỆU ---
+// --- SUBMIT DỮ LIỆU CÓ VALIDATE ---
 const saveSurvey = async () => {
-  if (!survey.value.title) return ElMessage.warning('Vui lòng nhập Tiêu đề khảo sát');
-  if (survey.value.questions.length === 0) return ElMessage.warning('Phải có ít nhất 1 câu hỏi');
+  if (!formRef.value) return;
 
-  isSubmitting.value = true;
   try {
+    const valid = await formRef.value.validate();
+    if (!valid) {
+      ElMessage.error('Vui lòng kiểm tra lại các trường bị lỗi màu đỏ!');
+      return;
+    }
+    if (survey.value.questions.length === 0) {
+      ElMessage.warning('Phải có ít nhất 1 câu hỏi');
+      return;
+    }
+
+    isSubmitting.value = true;
     let success = false;
-    
-    // KIỂM TRA ĐIỀU KIỆN RẼ NHÁNH: Tạo mới hay Sửa?
     if (surveyId) {
-      // Đã có ID trên URL -> Gọi API Sửa (Update)
       success = await adminStore.updateSurvey(surveyId, survey.value);
     } else {
-      // Chưa có ID -> Gọi API Tạo mới (Create)
       success = await adminStore.createSurvey(survey.value);
     }
-    
     if (success) {
-      router.push('/admin/coaching-group/surveys'); // Đá về trang danh sách
+      router.push('/admin/coaching-group/surveys'); 
     }
   } catch (e: any) {
     // Store đã handle error message
@@ -213,6 +231,6 @@ const saveSurvey = async () => {
 
 onMounted(() => {
   loadTags();
-  loadSurveyDetail(); // Gọi API lấy chi tiết nếu đang chế độ Sửa
+  loadSurveyDetail(); 
 });
 </script>

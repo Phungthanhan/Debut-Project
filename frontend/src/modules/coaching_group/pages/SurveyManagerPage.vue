@@ -1,35 +1,30 @@
 <template>
   <div class="p-6 bg-gray-50 min-h-screen">
-    <div
-      class="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
-    >
+    <div class="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
       <div>
         <h1 class="text-2xl font-bold text-gray-800">
-          Quản lý Khảo sát (Surveys) 📋
+          Quản lý Khảo sát (Surveys)
         </h1>
         <p class="text-gray-500 text-sm mt-1">
-          Danh sách các bài kiểm tra, đánh giá tính cách có gắn luật rẽ nhánh
-          (Tag).
+          Danh sách các bài kiểm tra, đánh giá tính cách có gắn luật rẽ nhánh (Tag).
         </p>
       </div>
 
-      <el-button
+      <BaseButton
         v-permission="'COACHING_SURVEY_MANAGE'"
-        type="primary"
+        variant="primary"
+        size="lg"
         @click="goToBuilder()"
-        size="large"
-        class="font-bold shadow-md"
       >
         <el-icon class="mr-2"><Plus /></el-icon> Tạo Khảo Sát Mới
-      </el-button>
+      </BaseButton>
     </div>
 
-    <el-card shadow="never" class="rounded-xl border-gray-200">
+    <BaseCard class="p-0 border-gray-200 shadow-never rounded-xl overflow-hidden">
       <el-table
         :data="surveys"
         v-loading="loadingSurveys"
         stripe
-        border
         style="width: 100%"
       >
         <el-table-column label="ID" prop="id" width="80" align="center">
@@ -49,61 +44,54 @@
           </template>
         </el-table-column>
 
-        <el-table-column
-          label="Ngày tạo"
-          prop="createdAt"
-          width="180"
-          align="center"
-        >
+        <el-table-column label="Ngày tạo" prop="createdAt" width="180" align="center">
           <template #default="{ row }">
-            <span class="text-sm text-gray-600">{{
-              formatDate(row.createdAt)
-            }}</span>
+            <span class="text-sm text-gray-600">{{ formatDate(row.createdAt) }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column
-          label="Hành động"
-          width="150"
-          align="center"
-          fixed="right"
-        >
+        <el-table-column label="Hành động" width="150" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button
-              v-permission="'COACHING_SURVEY_MANAGE'"
-              type="primary"
-              plain
-              size="small"
-              @click="goToBuilder(row.id)"
-            >
-              <el-icon><Edit /></el-icon>
-            </el-button>
+            <div class="flex items-center justify-center gap-2">
+              <BaseButton
+                v-permission="'COACHING_SURVEY_MANAGE'"
+                variant="outline"
+                size="sm"
+                @click="goToBuilder(row.id)"
+              >
+                <el-icon><Edit /></el-icon>
+              </BaseButton>
 
-            <el-popconfirm
-              title="Bạn có chắc muốn xóa khảo sát này?"
-              confirm-button-text="Xóa"
-              cancel-button-text="Hủy"
-              @confirm="handleDelete(row.id)"
-            >
-              <template #reference>
-                <el-button
-                  v-permission="'COACHING_SURVEY_MANAGE'"
-                  type="danger"
-                  plain
-                  size="small"
-                >
-                  <el-icon><Delete /></el-icon>
-                </el-button>
-              </template>
-            </el-popconfirm>
+              <el-popconfirm
+                title="Bạn có chắc muốn xóa khảo sát này?"
+                confirm-button-text="Xóa"
+                cancel-button-text="Hủy"
+                @confirm="handleDelete(row.id)"
+              >
+                <template #reference>
+                  <span>
+                    <BaseButton
+                      v-permission="'COACHING_SURVEY_MANAGE'"
+                      variant="destructive"
+                      size="sm"
+                    >
+                      <el-icon><Delete /></el-icon>
+                    </BaseButton>
+                  </span>
+                </template>
+              </el-popconfirm>
+            </div>
           </template>
         </el-table-column>
+
+        <template #empty>
+          <div class="py-10 text-gray-400 flex flex-col items-center">
+            <el-icon class="text-4xl mb-2"><Document /></el-icon>
+            <p>Chưa có bài khảo sát nào.</p>
+          </div>
+        </template>
       </el-table>
-
-      <template #empty>
-        <el-empty description="Chưa có bài khảo sát nào." />
-      </template>
-    </el-card>
+    </BaseCard>
   </div>
 </template>
 
@@ -112,7 +100,9 @@ import { onMounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 import { useAdminStore } from "../stores/admin.store";
-import { Plus, Edit, Delete } from "@element-plus/icons-vue";
+import { Plus, Edit, Delete, Document } from "@element-plus/icons-vue";
+import BaseButton from '@/shared/components/base/BaseButton.vue';
+import BaseCard from '@/shared/components/base/BaseCard.vue';
 
 const router = useRouter();
 const adminStore = useAdminStore();
