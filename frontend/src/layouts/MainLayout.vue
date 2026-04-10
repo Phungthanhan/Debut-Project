@@ -156,7 +156,7 @@ onMounted(() => {
             <el-icon><Monitor /></el-icon>
             <span>Coaching Group</span>
           </template>
-          <el-menu-item index="/admin/coaching-group/class-manager">Quản lý Lớp học</el-menu-item>
+          <el-menu-item index="/admin/coaching-group/class-manager">Quản lý Lớp học Coaching group</el-menu-item>
           <el-menu-item index="/admin/coaching-group/pool-heatmap">Biểu đồ Bể chờ (Pool)</el-menu-item>
           <el-menu-item index="/admin/coaching-group/pathways">Gói Lộ trình (Pathways)</el-menu-item>
           <el-menu-item index="/admin/coaching-group/blueprints">Giáo trình (Blueprints)</el-menu-item>
@@ -164,16 +164,6 @@ onMounted(() => {
           <el-menu-item index="/admin/coaching-group/tags">Quản lý Thẻ (Tags)</el-menu-item>
           <el-menu-item index="/admin/coaching-group/withdrawals">Duyệt Rút tiền</el-menu-item>
           <el-menu-item index="/admin/coaching-group/refund-rules">Luật Hoàn tiền</el-menu-item>
-        </el-sub-menu>
-
-        <el-sub-menu index="/admin/disc">
-          <template #title>
-            <el-icon><Target class="w-5 h-5" /></el-icon>
-            <span>Đánh giá DISC</span>
-          </template>
-          <el-menu-item index="/admin/disc/templates">Danh sách Đề thi</el-menu-item>
-          <el-menu-item index="/admin/disc/results">Kết quả thi</el-menu-item>
-          <el-menu-item index="/admin/disc/queue">Chi tiết Hàng đợi</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="/feedback">
@@ -194,13 +184,6 @@ onMounted(() => {
           <el-menu-item index="/admin/finance/settlement">Đối soát Hoa hồng</el-menu-item>
         </el-sub-menu>
 
-        <el-sub-menu index="system-users">
-          <template #title>
-            <el-icon><Setting /></el-icon>
-            <span>Hệ thống & Phân quyền</span>
-          </template>
-          <el-menu-item index="/admin/users">Danh sách Người dùng</el-menu-item>
-          </el-sub-menu>
       </el-menu>
     </el-aside>
 
