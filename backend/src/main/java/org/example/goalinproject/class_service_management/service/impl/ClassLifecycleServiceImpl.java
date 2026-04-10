@@ -583,8 +583,4 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         classEntity.setFeedbackFormId(newFeedbackFormId);
         classRepository.save(classEntity);
     }
-
-
-
-
 }

@@ -63,11 +63,13 @@ export const EnrollmentAPI = {
   },
 
   getJoinInfo(classId: number) {
-    return request.post<ApiResponse<JoinInfo>>(`/classes/${classId}/join`);
+    // Đổi thành GET và thêm /enrollment/.../join-info cho khớp BE
+    return request.get<ApiResponse<JoinInfo>>(`/enrollment/classes/${classId}/join-info`);
   },
 
   getClassDetail(classId: number) {
-    return request.get<ApiResponse<ClassDetail>>(`/classes/${classId}`);
+    // Thêm /enrollment
+    return request.get<ApiResponse<ClassDetail>>(`/enrollment/classes/${classId}`);
   },
 
   verifyPayment: async (queryParams: any) => {
@@ -129,6 +131,6 @@ export const EnrollmentAPI = {
 },
 registerFreeClass(classId: number) {
     // Ép kiểu generic nếu cấu trúc bạn muốn là ApiResponse cơ bản
-    return request.post<ApiResponse<any>>(`/classes/${classId}/register`);
+    return request.post<ApiResponse<any>>(`/enrollment/classes/${classId}/register`);
   },
 };
