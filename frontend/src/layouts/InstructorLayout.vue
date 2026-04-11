@@ -5,7 +5,7 @@ import { useAppStore } from '@/stores/app.store';
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
 import {
   Calendar, Notebook, VideoPlay, ChatLineRound, HomeFilled, 
-  Expand, Fold, Moon, Sunny, Bell, SwitchButton
+  Expand, Fold, Moon, Sunny, Bell, SwitchButton, Clock
 } from '@element-plus/icons-vue';
 // 🔥 IMPORT UserDropdown
 import UserDropdown from '@/shared/components/UserDropdown.vue';
@@ -43,6 +43,11 @@ const pageTitle = computed(() => route.meta.title || 'Instructor Hub');
             <template #title>Lịch dạy hôm nay</template>
           </el-menu-item>
 
+          <el-menu-item index="/instructor/coaching-group/availability">
+            <el-icon><Clock /></el-icon>
+            <template #title>Khai báo Lịch rảnh</template>
+          </el-menu-item>
+
           <el-menu-item index="/instructor/classes">
             <el-icon><Notebook /></el-icon>
             <template #title>Lớp học phụ trách</template>
@@ -64,7 +69,7 @@ const pageTitle = computed(() => route.meta.title || 'Instructor Hub');
         <div class="is-sidebar-footer">
           <div class="switch-portal-btn" @click="router.push('/')">
              <el-icon><SwitchButton /></el-icon>
-             <span v-show="!appStore.isCollapse">Quay lại Admin</span>
+             <span v-show="!appStore.isCollapse">Về trang chủ</span>
           </div>
         </div>
       </div>
@@ -162,7 +167,8 @@ const pageTitle = computed(() => route.meta.title || 'Instructor Hub');
   height: 80px !important; display: flex; align-items: center; justify-content: space-between;
   padding: 0 40px; background: transparent;
 }
-.toggle-icon { font-size: 24px; color: #64748b; cursor: pointer; margin-right: 20px; }
+.header-left { display: flex; align-items: center; }
+.toggle-icon { font-size: 24px; color: #64748b; cursor: pointer; margin-right: 20px; display: flex; align-items: center;}
 .is-page-title { font-size: 24px; font-weight: 800; color: #1e293b; margin: 0; }
 
 .header-right { display: flex; align-items: center; }

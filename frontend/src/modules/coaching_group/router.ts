@@ -160,15 +160,17 @@ export const coachingAdminRoutes: RouteRecordRaw[] = [
       permissions: ['COACHING_REFUND_RULE_VIEW']
     }
   },
+];
+
+export const coachingInstructorRoutes: RouteRecordRaw[] = [
   {
-    path: 'coaching-group/availability',//ok
-    name: 'AdminAvailabilityManager',
+    path: 'coaching-group/availability',
+    name: 'InstructorAvailabilityManager',
     component: () => import('./pages/AvailabilityManagerPage.vue'),
     meta: { 
       title: 'Quản lý Lịch Rảnh', 
       requiresAuth: true, 
-      requiresAdmin: true,
-      permissions: ['COACHING_CLASS_VIEW']
+      requiresInstructor: true // Bắt buộc user role là Giảng viên
     }
   }
 ];

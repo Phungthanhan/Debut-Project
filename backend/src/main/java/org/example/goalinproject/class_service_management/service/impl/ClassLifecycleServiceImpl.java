@@ -532,7 +532,6 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         ClassEntity clazz = getClassDetail(classId);
 
         // ... Logic check Admin (Giữ nguyên) ...
-
         if (!userRepository.existsById(newOwnerId)) throw new RuntimeException("User mới không tồn tại");
 
         // 🔥 Update ID

@@ -77,7 +77,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("SELECT DISTINCT u FROM User u " +
             "JOIN u.roles r " +
-            "WHERE r.name = 'OFFICE_STAFF' " +
+            "WHERE r.isSystemRole = true " +
             "AND u.status = org.example.goalinproject.user.enums.UserStatus.ACTIVE " +
             "AND (:keyword = '' " +
             "     OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')))")

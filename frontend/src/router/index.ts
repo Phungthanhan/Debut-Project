@@ -32,7 +32,7 @@ import {lmsAdminRoutes} from "@/modules/lms_admin/router";
 // Trong file router tổng của bạn
 import { crmAdminRoutes, crmPortalRoutes, crmPublicRoutes } from "@/modules/customer_relationship_management/router";
 
-import { coachingAdminRoutes, coachingStudentRoutes } from "@/modules/coaching_group/router";
+import { coachingAdminRoutes, coachingInstructorRoutes, coachingStudentRoutes } from "@/modules/coaching_group/router";
 import { enrollmentRoutes } from "@/modules/enrollment/router";
 import adminPromotionRoutes from "@/modules/promotion/router";
 import workshopRoutes from "@/modules/workshop_management/router";
@@ -89,6 +89,7 @@ const instructorRoutes: RouteRecordRaw = {
       meta: { title: "Đánh giá từ học viên" },
     },
     ...instructorReferralRoutes,
+    ...coachingInstructorRoutes
   ],
 };
 
@@ -130,10 +131,10 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, requiresStaff: true }, 
     children: [
       {
-        path: "dashboard",
-        name: "dashboard",
-        component: () => import("@/modules/DashboardView.vue"),
-        meta: { title: "Tổng quan" },
+        path: 'dashboard',
+        name: 'admin_dashboard',
+        component: () => import('@/modules/dashboard/pages/AdminDashboard.vue'),
+        meta: { title: 'Tổng quan' }
       },
       {
         path: 'notifications',

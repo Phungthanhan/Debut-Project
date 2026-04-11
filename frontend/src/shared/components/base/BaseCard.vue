@@ -4,9 +4,9 @@ import {
     Clock, Users, ChevronLeft, ChevronRight,
     ChevronDown, ChevronUp, Star
 } from 'lucide-vue-next';
+import Badge from './BaseBadge.vue';
+import CustomAvatar from './BaseAvatar.vue';
 
-// --- PHẦN 1: ĐỊNH NGHĨA CARD UI COMPONENTS (NỘI BỘ) ---
-// Giữ nguyên logic render card kiểu Shadcn/Tailwind này vì nó rất linh hoạt
 const renderCard = (tag, dataSlot, defaultClass, props, slots) => {
     return h(
         tag,
@@ -24,11 +24,14 @@ const CardHeader = (props, { slots }) => renderCard('div', 'card-header', '@cont
 const CardContent = (props, { slots }) => renderCard('div', 'card-content', 'px-6 [&:last-child]:pb-6', props, slots)
 const CardFooter = (props, { slots }) => renderCard('div', 'card-footer', 'flex items-center px-6 pb-6 [.border-t]:pt-6', props, slots)
 
-// --- PHẦN 2: LOGIC COURSE CARD ---
-import Badge from './BaseBadge.vue';
-import CustomAvatar from './BaseAvatar.vue';
-
+// --- PHẦN 2: LOGIC CARD ---
 const props = defineProps({
+    // THÊM PROP NÀY ĐỂ PHÂN LOẠI CARD
+    type: { type: String, default: 'default' }, 
+    variant: { type: String, default: 'shadow' },
+    class: { type: String, default: '' },
+    
+    // Các props của Course
     title: String,
     description: String,
     image: [String, Array],
@@ -52,9 +55,8 @@ defineEmits(['click']);
 const currentImageIndex = ref(0);
 const isExpanded = ref(false);
 
-// [FIX 3] Check an toàn cho ảnh để tránh lỗi undefined
 const images = computed(() => {
-    if (!props.image) return ['/placeholder-image.jpg']; // Ảnh mặc định nếu không có ảnh
+    if (!props.image) return ['/placeholder-image.jpg'];
     return Array.isArray(props.image) ? props.image : [props.image];
 });
 
@@ -63,7 +65,6 @@ const discountPercent = computed(() => hasDiscount.value
     ? Math.round(((props.originalPrice - props.price) / props.originalPrice) * 100)
     : 0);
 
-// Auto-slide logic
 let interval;
 onMounted(() => {
     if (images.value.length > 1) {
@@ -81,7 +82,6 @@ const handleNextImage = () => {
     currentImageIndex.value = (currentImageIndex.value + 1) % images.value.length;
 };
 
-// [FIX 2] Sửa lỗi NaN đ
 const formatPrice = (amount) => {
     if (amount === undefined || amount === null || isNaN(amount)) return '0 ₫';
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
@@ -94,8 +94,20 @@ const formatNumber = (num) => {
 </script>
 
 <template>
-    <Card class="group cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-[var(--shadow-lg)]"
+    <div v-if="type === 'default'" 
+        :class="[
+            'bg-[var(--bg-surface)] text-[var(--text-primary)] rounded-[var(--radius-lg)] overflow-hidden',
+            variant === 'shadow' ? 'border border-[var(--border-color)] shadow-sm' : 'border-2 shadow-none transition-all',
+            props.class
+        ]" 
         @click="$emit('click')">
+        <slot />
+    </div>
+
+    <Card v-else-if="type === 'course'" 
+        class="group cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-[var(--shadow-lg)]"
+        @click="$emit('click')">
+        
         <CardHeader class="p-0 relative">
             <div class="relative aspect-video overflow-hidden bg-[var(--bg-hover)]">
                 <img :src="images[currentImageIndex]" :alt="title"
@@ -130,8 +142,7 @@ const formatNumber = (num) => {
 
         <CardContent class="p-4 space-y-3">
             <div>
-                <h3
-                    class="line-clamp-2 min-h-[3rem] font-[var(--fw-bold)] text-[var(--text-primary)] group-hover:text-[var(--color-primary)] transition-colors">
+                <h3 class="line-clamp-2 min-h-[3rem] font-[var(--fw-bold)] text-[var(--text-primary)] group-hover:text-[var(--color-primary)] transition-colors">
                     {{ title }}
                 </h3>
                 <div v-if="description" class="mt-1">

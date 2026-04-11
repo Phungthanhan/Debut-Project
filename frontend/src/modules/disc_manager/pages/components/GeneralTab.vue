@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, reactive, watch, onMounted } from 'vue';
-import { ElMessage, type FormInstance } from 'element-plus';
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { useDiscStore } from '../../stores/disc.store';
 import DiscService from '../../services/disc.service';
 
@@ -11,7 +11,7 @@ const discStore = useDiscStore();
 const formRef = ref<FormInstance>();
 const loading = ref(false);
 
-// [MỚI] Danh sách Survey để đổ vào Dropdown
+// Danh sách Survey để đổ vào Dropdown
 const surveyOptions = ref<any[]>([]); 
 
 const form = reactive({
@@ -25,12 +25,56 @@ const form = reactive({
   linkedSurveyId: null as number | null
 });
 
-// [MỚI] Hàm lấy danh sách Survey từ Backend
+// ==========================================
+// THÊM MỚI 1: CÁC HÀM CHẶN KÝ TỰ BẬY BẠ
+// ==========================================
+const handleCodeInput = (val: string) => {
+  // Chặn khoảng trắng ở đầu
+  let s = val.replace(/^\s+/, '');
+  // Ép viết hoa, cho phép chữ, số, dấu gạch ngang (-) và gạch dưới (_)
+  s = s.toUpperCase().replace(/[^A-Z0-9_\-]/g, '');
+  form.code = s;
+};
+
+const handleTitleInput = (val: string) => {
+  let s = val.replace(/^\s+/, ''); // Chặn khoảng trắng đầu câu
+  s = s.replace(/<[^>]*>?/gm, ''); // Chặn hoàn toàn thẻ HTML
+  form.title = s;
+};
+
+const handleDescInput = (val: string) => {
+  let s = val.replace(/^\s+/, '');
+  s = s.replace(/<[^>]*>?/gm, ''); // Chặn hoàn toàn thẻ HTML
+  form.description = s;
+};
+
+// ==========================================
+// THÊM MỚI 2: OBJECT RULES ĐỂ BÁO LỖI ĐỎ
+// ==========================================
+const rules = reactive<FormRules>({
+  code: [
+    { required: true, message: 'Vui lòng nhập mã đề thi', trigger: 'blur' },
+    { whitespace: true, message: 'Không được để trống', trigger: 'blur' }
+  ],
+  title: [
+    { required: true, message: 'Tiêu đề là bắt buộc', trigger: 'blur' },
+    { whitespace: true, message: 'Không được để trống', trigger: 'blur' },
+    { pattern: /^[^@#$%^*{}\[\]\\]+$/, message: 'Không chứa ký tự đặc biệt (@, #, $, %...)', trigger: 'blur' }
+  ],
+  accessLevel: [
+    { required: true, message: 'Bắt buộc chọn', trigger: 'change' }
+  ]
+});
+
+// ==========================================
+// LOGIC GỐC CỦA BẠN (GIỮ NGUYÊN 100%)
+// ==========================================
+
+// Hàm lấy danh sách Survey từ Backend
 const fetchSurveyOptions = async () => {
   try {
     const res = await DiscService.getSurveys();
     if (res.code === 1000) {
-      // Giả sử API trả về mảng các survey { id, title, ... }
       surveyOptions.value = res.result; 
     }
   } catch (e) {
@@ -38,12 +82,10 @@ const fetchSurveyOptions = async () => {
   }
 };
 
-// Gọi API khi trang vừa load
 onMounted(() => {
   fetchSurveyOptions();
 });
 
-// Sync data từ Store vào Form khi Store thay đổi (lúc Edit)
 watch(() => discStore.currentTemplate, (newVal) => {
   if (newVal && !props.isCreate) {
     form.code = newVal.code;
@@ -66,6 +108,9 @@ const handleSave = async (formEl: FormInstance | undefined) => {
       try {
         const payload = {
             ...form,
+            title: form.title.trim(), // Xóa nốt khoảng trắng dư thừa lúc submit
+            code: form.code.trim(),
+            description: form.description.trim(),
             targetType: form.targetType, 
             accessLevel: form.accessLevel 
         };
@@ -90,6 +135,9 @@ const handleSave = async (formEl: FormInstance | undefined) => {
       } finally {
         loading.value = false;
       }
+    } else {
+      // Báo lỗi toast nếu form bị đỏ
+      ElMessage.warning('Vui lòng kiểm tra lại các trường bị lỗi!');
     }
   });
 };
@@ -97,16 +145,18 @@ const handleSave = async (formEl: FormInstance | undefined) => {
 
 <template>
   <div class="max-w-3xl mx-auto py-4">
-    <el-form ref="formRef" :model="form" label-position="top" :disabled="loading">
+    <el-form ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="loading">
       
       <el-row :gutter="20">
         <el-col :span="12">
-          <el-form-item 
-            label="Mã đề thi (Code)" 
-            prop="code"
-            :rules="{ required: true, message: 'Vui lòng nhập mã', trigger: 'blur' }"
-          >
-            <el-input v-model="form.code" placeholder="VD: DISC-STD-01" />
+          <el-form-item label="Mã đề thi (Code)" prop="code">
+            <el-input 
+              v-model="form.code" 
+              placeholder="VD: DISC-STD-01" 
+              maxlength="50" 
+              show-word-limit
+              @input="handleCodeInput"
+            />
           </el-form-item>
         </el-col>
         
@@ -124,11 +174,7 @@ const handleSave = async (formEl: FormInstance | undefined) => {
 
       <el-row :gutter="20">
         <el-col :span="12">
-          <el-form-item 
-            label="Quyền truy cập (Access Level)" 
-            prop="accessLevel"
-            :rules="{ required: true, message: 'Bắt buộc chọn', trigger: 'change' }"
-          >
+          <el-form-item label="Quyền truy cập (Access Level)" prop="accessLevel">
             <el-select v-model="form.accessLevel" class="w-full" :disabled="!props.isCreate" 
               placeholder="Chỉ có thể sửa ở tab Cài đặt">
               <el-option label="Công khai (Open)" value="OPEN" />
@@ -170,7 +216,6 @@ const handleSave = async (formEl: FormInstance | undefined) => {
 
           <el-col :span="12">
             <el-form-item label="Chọn Form Khảo sát (Intake Survey)">
-              
               <el-select 
                 v-model="form.linkedSurveyId" 
                 placeholder="Chọn bài khảo sát..." 
@@ -179,7 +224,6 @@ const handleSave = async (formEl: FormInstance | undefined) => {
                 filterable
               >
                 <el-option label="-- Không sử dụng --" :value="null" />
-                
                 <el-option
                   v-for="item in surveyOptions"
                   :key="item.id"
@@ -196,20 +240,26 @@ const handleSave = async (formEl: FormInstance | undefined) => {
         </el-row>
       </div>
 
-      <el-form-item 
-        label="Tiêu đề bài Test" 
-        prop="title"
-        :rules="{ required: true, message: 'Tiêu đề là bắt buộc', trigger: 'blur' }"
-      >
-        <el-input v-model="form.title" placeholder="Nhập tên bài kiểm tra..." size="large" />
+      <el-form-item label="Tiêu đề bài Test" prop="title">
+        <el-input 
+          v-model="form.title" 
+          placeholder="Nhập tên bài kiểm tra..." 
+          size="large" 
+          maxlength="100"
+          show-word-limit
+          @input="handleTitleInput"
+        />
       </el-form-item>
 
-      <el-form-item label="Mô tả / Hướng dẫn">
+      <el-form-item label="Mô tả / Hướng dẫn" prop="description">
         <el-input 
           v-model="form.description" 
           type="textarea" 
           :rows="6" 
+          maxlength="500"
+          show-word-limit
           placeholder="Mô tả về bài test này..." 
+          @input="handleDescInput"
         />
       </el-form-item>
 
