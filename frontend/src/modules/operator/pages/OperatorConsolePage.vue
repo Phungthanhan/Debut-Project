@@ -34,6 +34,14 @@
               <el-icon class="mr-1"><UserFilled /></el-icon> 
               Sĩ số: {{ store.currentSchedule.total_students }}
             </span>
+
+            <span class="flex items-center border-l pl-4 border-gray-300" v-if="store.currentSchedule.start_time && store.currentSchedule.end_time">
+              <el-icon class="mr-1 text-blue-500"><Clock /></el-icon> 
+              <strong class="text-gray-700 mr-1">
+                {{ formatTime(store.currentSchedule.start_time) }} - {{ formatTime(store.currentSchedule.end_time) }}
+              </strong>
+              <span>({{ formatDate(store.currentSchedule.start_time) }})</span>
+            </span>
           </div>
         </div>
       </div>
@@ -113,13 +121,25 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useOperatingStore } from '../stores/operating.store';
-import { ArrowLeft, User, UserFilled, Link } from '@element-plus/icons-vue';
 import type { ScheduleType } from '../services/operating.service';
+import { ArrowLeft, User, UserFilled, Link, VideoCamera, Clock } from '@element-plus/icons-vue'; // Bổ sung Clock
+import dayjs from 'dayjs'; // Bổ sung dayjs
 
 // Import các Tab con
 import ConsoleAttendanceTab from './components/ConsoleAttendanceTab.vue';
 import ConsoleIncidentTab from './components/ConsoleIncidentTab.vue';
 import ConsoleRecapTab from './components/ConsoleRecapTab.vue';
+
+// --- FORMATTERS ---
+const formatTime = (isoString?: string) => {
+  if (!isoString) return '--:--';
+  return dayjs(isoString).format('HH:mm');
+};
+
+const formatDate = (isoString?: string) => {
+  if (!isoString) return '';
+  return dayjs(isoString).format('DD/MM/YYYY');
+};
 
 const route = useRoute();
 const router = useRouter();
