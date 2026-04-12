@@ -30,9 +30,6 @@ public class PromotionServiceImpl implements PromotionService {
     private final VoucherIssuanceRepository issuanceRepo;
     private final StudentProfileRepository studentRepo;
 
-    // ... (Giữ nguyên các hàm validateVoucher, validateReferral, getAvailableVouchers) ...
-    // Copy lại toàn bộ hàm logic validate từ file cũ, KHÔNG CẦN SỬA vì chúng không dùng relation object nhiều.
-
     // ========================================================================
     // 1. VALIDATE VOUCHER
     // ========================================================================
@@ -109,7 +106,6 @@ public class PromotionServiceImpl implements PromotionService {
             Voucher voucher = voucherOpt.get();
             if (Boolean.TRUE.equals(voucher.getIsVisible())) throw new RuntimeException("Mã công khai, chọn trong list.");
             if (voucher.getStatus() != VoucherStatus.ACTIVE) throw new RuntimeException("Mã không khả dụng.");
-            // Basic Checks...
             return new ReferralValidateResult(true, BigDecimal.ZERO, "Mã ưu đãi hợp lệ", voucher.getId(), "VOUCHER");
         }
 
@@ -144,10 +140,6 @@ public class PromotionServiceImpl implements PromotionService {
                 })
                 .collect(Collectors.toList());
     }
-
-    // ========================================================================
-    // 🔥 4. GET MY VOUCHERS (FIX LOGIC ID REFERENCE)
-    // ========================================================================
     @Override
     public List<VoucherResponse> getMyVouchers(Long userId) {
         // 1. Lấy Voucher Công khai

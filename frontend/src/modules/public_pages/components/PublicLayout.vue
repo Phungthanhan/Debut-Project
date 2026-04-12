@@ -1,172 +1,151 @@
+// frontend/src/modules/public_pages/components/PublicLayout.vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { RouterView, RouterLink } from 'vue-router';
+import { RouterView, RouterLink, useRouter } from 'vue-router';
 import { ElDrawer, ElIcon } from 'element-plus';
 import { Menu, Close, Location, Timer, Message } from '@element-plus/icons-vue';
 
-// Import Logo thật của dự án
+// 🔥 IMPORT AUTH STORE ĐỂ KIỂM TRA TRẠNG THÁI ĐĂNG NHẬP
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 import imgLogo from '@/assets/images/about/Logo.png';
 
 const isMobileMenuOpen = ref(false);
+const authStore = useAuthStore();
+const router = useRouter();
 
+// Tự động điều hướng đến đúng Dashboard của từng Role
+const goToDashboard = () => {
+  const roles = authStore.user?.roles || [];
+  if (roles.includes("SUPER_ADMIN")) router.push("/super-admin/dashboard");
+  else if (roles.includes("INSTRUCTOR")) router.push("/instructor/dashboard");
+  else if (roles.includes("STUDENT") && roles.length === 1) router.push("/enrollment/my-learning");
+  else router.push("/portal/dashboard");
+};
+
+// Đăng xuất từ Mobile Menu
+const handleLogout = async () => {
+  isMobileMenuOpen.value = false;
+  await authStore.logout();
+  router.push('/auth/login');
+};
 </script>
 
 <template>
-  <div class="public-layout flex flex-col min-h-screen relative font-sans">
-    
-    <header class="h-[70px] md:h-[80px] bg-white border-b border-slate-200 sticky top-0 z-50 px-4 md:px-8 shadow-[0_2px_10px_rgba(0,0,0,0.02)] backdrop-blur-md bg-white/95 flex items-center">
-      <div class="container mx-auto flex justify-between items-center h-full max-w-[1400px] gap-8">
-        
-        <router-link to="/" class="flex items-center cursor-pointer shrink-0">
-          <img :src="imgLogo" alt="Goalin Logo" class="h-10 md:h-14 w-auto">
+  <div class="public-layout flex flex-col min-h-screen bg-white font-sans">
+    <header class="fixed top-0 left-0 right-0 bg-white/90 backdrop-blur-md z-50 border-b border-[var(--border-color)] shadow-sm">
+      <div class="container mx-auto px-4 h-20 flex items-center justify-between">
+        <router-link to="/" class="flex items-center gap-2 z-50">
+          <img :src="imgLogo" alt="GoalIn Logo" class="h-10 w-auto" />
+          <span class="text-2xl font-black text-[var(--color-primary)] tracking-tight">GoalIn Edu</span>
         </router-link>
 
-        <nav class="hidden md:flex flex-1 justify-center items-center gap-10 font-bold text-slate-700 text-base">
-          <router-link to="/about-us" class="nav-link hover:text-[#0047AB] transition-colors">Về chúng tôi</router-link>
-          <router-link to="/disc-method" class="nav-link hover:text-[#0047AB] transition-colors">Phương pháp DISC</router-link>
-          <router-link to="/lecturer-hiring" class="nav-link hover:text-[#0047AB] transition-colors">Tuyển dụng</router-link>
-          <router-link to="/contact" class="nav-link text-[#0047AB]">Liên hệ</router-link>
+        <nav class="hidden lg:flex items-center gap-8">
+          <router-link to="/" class="nav-link">Trang chủ</router-link>
+          <router-link to="/about-us" class="nav-link">Về chúng tôi</router-link>
+          <router-link to="/disc-method" class="nav-link">DISC Test</router-link>
+          <router-link to="/enrollment/packages" class="nav-link">Khóa học</router-link>
+          <router-link to="/contact" class="nav-link">Liên hệ</router-link>
         </nav>
 
-        <div class="hidden md:flex items-center gap-3 shrink-0">
-          <router-link 
-            to="/auth/login" 
-            class="px-5 py-2.5 text-sm md:text-base font-bold text-slate-600 bg-transparent hover:text-[#0047AB] hover:bg-blue-50 rounded-full transition-colors duration-300"
-          >
-            Đăng nhập
-          </router-link>
-          
-          <router-link 
-            to="/auth/login" 
-            class="px-6 py-2.5 text-sm md:text-base font-bold text-white bg-[#0047AB] hover:bg-[#003380] rounded-full shadow-[0_4px_14px_rgba(0,71,171,0.25)] hover:shadow-[0_6px_20px_rgba(0,71,171,0.4)] hover:-translate-y-0.5 transition-all duration-300"
-          >
-            Đăng ký ngay
-          </router-link>
+        <div class="hidden lg:flex items-center gap-4">
+          <template v-if="authStore.isAuthenticated">
+            <div class="flex items-center gap-3">
+              <span class="text-sm font-medium text-[var(--text-secondary)]">
+                Xin chào, <strong class="text-[var(--color-primary)]">{{ authStore.user?.fullName || 'bạn' }}</strong>
+              </span>
+              <button @click="goToDashboard" class="bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] text-white px-5 py-2.5 rounded-full font-bold transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5">
+                Vào Không gian làm việc
+              </button>
+            </div>
+          </template>
+
+          <template v-else>
+            <router-link to="/auth/login" class="text-[var(--text-secondary)] hover:text-[var(--color-primary)] font-semibold transition-colors">
+              Đăng nhập
+            </router-link>
+            <router-link to="/auth/register">
+              <button class="bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] text-white px-6 py-2.5 rounded-full font-bold transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5">
+                Đăng ký ngay
+              </button>
+            </router-link>
+          </template>
         </div>
 
-        <button class="md:hidden p-2 text-slate-700 shrink-0" @click="isMobileMenuOpen = true">
-          <el-icon :size="28"><Menu /></el-icon>
+        <button class="lg:hidden p-2 text-[var(--text-primary)] hover:text-[var(--color-primary)] transition-colors z-50" @click="isMobileMenuOpen = !isMobileMenuOpen">
+          <el-icon :size="28">
+            <Menu v-if="!isMobileMenuOpen" />
+            <Close v-else />
+          </el-icon>
         </button>
       </div>
     </header>
 
-    <main class="flex-grow bg-[#F8FAFC]">
-      <router-view />
-    </main>
-
-    <footer class="bg-white pt-16 pb-8 border-t border-slate-200 z-30 relative">
-      <div class="container mx-auto px-4 md:px-6 max-w-[1400px]">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12 lg:gap-8 mb-12 text-center sm:text-left">
-          
-          <div class="flex flex-col items-center sm:items-start lg:col-span-2 lg:pr-12">
-            <img :src="imgLogo" alt="Goalin Logo" class="h-24 md:h-32 w-auto mb-6">
-            
-            <p class="text-slate-600 font-medium leading-relaxed mb-6 text-sm lg:text-base">
-              Nền tảng đánh giá năng lực và kết nối định hướng nghề nghiệp hàng đầu dành cho học sinh Việt Nam.
-            </p>
-            <div class="space-y-3 text-slate-700 text-sm font-bold">
-              <p class="flex items-start gap-3 justify-center sm:justify-start">
-                <el-icon class="mt-0.5 text-[#0047AB] text-lg"><Location/></el-icon> Tầng 5, Tòa nhà Innovation, HN
-              </p>
-              <p class="flex items-center gap-3 justify-center sm:justify-start">
-                <el-icon class="text-[#0047AB] text-lg"><Timer/></el-icon> Hotline: 1900 9999
-              </p>
-              <p class="flex items-center gap-3 justify-center sm:justify-start hover:text-[#0047AB] transition-colors">
-                <el-icon class="text-[#0047AB] text-lg"><Message/></el-icon> <a href="mailto:support@goalin.vn">support@goalin.vn</a>
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <h4 class="font-black text-slate-900 text-lg mb-6">Về chúng tôi</h4>
-            <ul class="space-y-4 font-bold text-slate-500 text-base">
-              <li><router-link to="/about-us" class="hover:text-[#0047AB] transition-colors">Câu chuyện Goalin</router-link></li>
-              <li><router-link to="/disc-method" class="hover:text-[#0047AB] transition-colors">Phương pháp DISC</router-link></li>
-              <li><router-link to="/lecturer-hiring" class="hover:text-[#0047AB] transition-colors">Tuyển dụng Giảng viên</router-link></li>
-              <li><router-link to="/contact" class="hover:text-[#0047AB] transition-colors">Liên hệ</router-link></li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 class="font-black text-slate-900 text-lg mb-6">Hỗ trợ khách hàng</h4>
-            <ul class="space-y-4 font-bold text-slate-500 text-base">
-              <li><router-link to="/faq" class="hover:text-[#0047AB] transition-colors">Câu hỏi thường gặp</router-link></li>
-              <li><router-link to="/terms-of-service" class="hover:text-[#0047AB] transition-colors">Điều khoản sử dụng</router-link></li>
-              <li><router-link to="/privacy-policy" class="hover:text-[#0047AB] transition-colors">Chính sách bảo mật</router-link></li>
-              <li><router-link to="/payment-policy" class="hover:text-[#0047AB] transition-colors">Chính sách thanh toán</router-link></li>
-            </ul>
-          </div>
-
-          <div class="flex flex-col items-center sm:items-start">
-             <h4 class="font-black text-slate-900 text-lg mb-6">Kết nối với chúng tôi</h4>
-             <div class="flex gap-4 justify-center sm:justify-start">
-                <a href="#" class="w-12 h-12 rounded-full bg-slate-50 text-[#0047AB] flex items-center justify-center hover:bg-[#0047AB] hover:text-white transition-all duration-300">
-                  <span class="font-black text-sm">FB</span>
-                </a>
-                <a href="#" class="w-12 h-12 rounded-full bg-slate-50 text-[#0047AB] flex items-center justify-center hover:bg-[#0047AB] hover:text-white transition-all duration-300">
-                  <span class="font-black text-sm">IN</span>
-                </a>
-                <a href="#" class="w-12 h-12 rounded-full bg-slate-50 text-[#0047AB] flex items-center justify-center hover:bg-[#0047AB] hover:text-white transition-all duration-300">
-                  <span class="font-black text-sm">ZL</span>
-                </a>
-             </div>
-          </div>
-
-        </div>
-        <div class="pt-8 border-t border-slate-200 text-center text-sm md:text-base text-slate-400 font-bold">
-          © 2026 Goalin Education. All rights reserved.
-        </div>
-      </div>
-    </footer>
-
-    <el-drawer v-model="isMobileMenuOpen" direction="rtl" size="80%" :with-header="false">
-      <div class="flex flex-col h-full p-4">
-        <div class="flex justify-between items-center mb-8">
-           <img :src="imgLogo" alt="Goalin Logo" class="h-10 w-auto">
-           <el-icon :size="28" @click="isMobileMenuOpen = false" class="text-slate-500"><Close /></el-icon>
-        </div>
-        <nav class="flex flex-col gap-6 text-xl font-bold text-slate-700">
-           <router-link to="/about-us" @click="isMobileMenuOpen = false">Về chúng tôi</router-link>
-           <router-link to="/disc-method" @click="isMobileMenuOpen = false">Phương pháp DISC</router-link>
-           <router-link to="/lecturer-hiring" @click="isMobileMenuOpen = false">Tuyển dụng</router-link>
-           <router-link to="/contact" @click="isMobileMenuOpen = false" class="text-[#0047AB]">Liên hệ</router-link>
+    <div v-show="isMobileMenuOpen" class="fixed inset-0 bg-black/20 z-40 lg:hidden backdrop-blur-sm" @click="isMobileMenuOpen = false"></div>
+    
+    <div class="fixed top-0 right-0 bottom-0 w-[280px] bg-white z-40 lg:hidden transform transition-transform duration-300 ease-in-out shadow-2xl flex flex-col" :class="isMobileMenuOpen ? 'translate-x-0' : 'translate-x-full'">
+      <div class="p-6 pt-24 flex-1 overflow-y-auto">
+        <nav class="flex flex-col gap-6">
+          <router-link to="/" class="mobile-nav-link" @click="isMobileMenuOpen = false">Trang chủ</router-link>
+          <router-link to="/about-us" class="mobile-nav-link" @click="isMobileMenuOpen = false">Về chúng tôi</router-link>
+          <router-link to="/disc-method" class="mobile-nav-link" @click="isMobileMenuOpen = false">DISC Test</router-link>
+          <router-link to="/enrollment/packages" class="mobile-nav-link" @click="isMobileMenuOpen = false">Khóa học</router-link>
+          <router-link to="/contact" class="mobile-nav-link" @click="isMobileMenuOpen = false">Liên hệ</router-link>
         </nav>
-        
-        <div class="mt-auto flex flex-col gap-4 border-t border-slate-200 pt-6">
-           <router-link to="/auth/login" @click="isMobileMenuOpen = false">
-             <button class="w-full py-3.5 text-center text-base font-bold text-[#0047AB] bg-blue-50 hover:bg-blue-100 rounded-full transition-colors duration-300">Đăng nhập</button>
-           </router-link>
-           <router-link to="/auth/login" @click="isMobileMenuOpen = false">
-             <button class="w-full py-3.5 text-center text-base font-bold text-white bg-[#0047AB] hover:bg-[#003380] rounded-full shadow-md transition-colors duration-300">Đăng ký ngay</button>
-           </router-link>
+
+        <div class="flex flex-col gap-3 mt-8 pt-6 border-t border-[var(--border-color)]">
+          <template v-if="authStore.isAuthenticated">
+            <button @click="() => { isMobileMenuOpen = false; goToDashboard(); }" class="w-full text-center py-3 rounded-xl bg-[var(--color-primary)] text-white font-bold">
+              Vào Không gian làm việc
+            </button>
+            <button @click="handleLogout" class="w-full text-center py-3 rounded-xl border-2 border-red-500 text-red-500 font-bold">
+              Đăng xuất
+            </button>
+          </template>
+          <template v-else>
+            <router-link to="/auth/login" @click="isMobileMenuOpen = false" class="w-full text-center py-3 rounded-xl border-2 border-[var(--color-primary)] text-[var(--color-primary)] font-bold">
+              Đăng nhập
+            </router-link>
+            <router-link to="/auth/register" @click="isMobileMenuOpen = false" class="w-full text-center py-3 rounded-xl bg-[var(--color-primary)] text-white font-bold">
+              Đăng ký ngay
+            </router-link>
+          </template>
         </div>
       </div>
-    </el-drawer>
+    </div>
+
+    <main class="flex-1 pt-20">
+      <router-view v-slot="{ Component }">
+        <transition name="fade" mode="out-in">
+          <component :is="Component" />
+        </transition>
+      </router-view>
+    </main>
 
   </div>
 </template>
 
 <style scoped>
-/* Hiệu ứng gạch dưới cho Menu Link */
 .nav-link {
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: all 0.2s ease;
   position: relative;
-  padding-bottom: 0.25rem;
 }
+.nav-link:hover { color: var(--color-primary); }
+.nav-link.router-link-active { color: var(--color-primary); }
 .nav-link::after {
-  content: '';
-  position: absolute;
-  width: 0;
-  height: 2.5px;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  background-color: #0047AB;
-  transition: width 0.3s ease-in-out;
-  border-radius: 2px;
+  content: ''; position: absolute; bottom: -4px; left: 0; width: 0; height: 2px;
+  background-color: var(--color-primary); transition: width 0.3s ease; border-radius: 2px;
 }
-/* Hiển thị gạch dưới khi Hover hoặc đang ở trang đó (Active) */
-.nav-link:hover::after, 
-.nav-link.router-link-active::after {
-  width: 100%;
+.nav-link.router-link-active::after { width: 100%; }
+
+.mobile-nav-link {
+  font-size: 1.1rem; font-weight: 700; color: var(--text-primary); transition: color 0.2s ease;
 }
+.mobile-nav-link:hover { color: var(--color-primary); }
+.mobile-nav-link.router-link-active { color: var(--color-primary); }
+
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

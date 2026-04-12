@@ -27,4 +27,5 @@ public interface EnrollmentService {
     WorkshopEnrollmentResponse getWorkshopDetailForEnrollment(Long packageId);
     BookingResponse createCoachingPayment(Long sessionId, User currentUser, String clientIp);
     Map<String, Object> registerFreeClass(Long classId, User currentUser);
+    void registerWaitlist(Long classId, User currentUser);
 }

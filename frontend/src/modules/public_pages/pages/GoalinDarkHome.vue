@@ -5,8 +5,9 @@ import { ElIcon } from 'element-plus';
 import { 
   Promotion, Compass, DataLine, Lock, UserFilled, CirclePlus, Right
 } from '@element-plus/icons-vue';
-
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 const router = useRouter();
+const authStore = useAuthStore();
 
 // --- 0. Intro Animation State ---
 const showIntro = ref(false); 
@@ -127,6 +128,18 @@ const baseInstructors = [
   { name: 'Sarah Jin', role: 'Chuyên Gia Đào Tạo DISC', img: 'https://i.pravatar.cc/300?img=5', quote: '"Thấu hiểu bản thân là bước đầu tiên để làm chủ mọi kỹ năng giao tiếp và lãnh đạo đội nhóm."' },
   { name: 'Marcus Cole', role: 'Cố Vấn Cấp Cao', img: 'https://i.pravatar.cc/300?img=8', quote: '"Sự nghiệp của bạn là một cuộc chạy marathon. Hãy trang bị đúng hướng để không bị kiệt sức."' },
 ];
+
+const handleStartJourney = () => {
+  if (authStore.isAuthenticated) {
+    const roles = authStore.user?.roles || [];
+    if (roles.includes("SUPER_ADMIN")) router.push("/super-admin/dashboard");
+    else if (roles.includes("INSTRUCTOR")) router.push("/instructor/dashboard");
+    else if (roles.includes("STUDENT") && roles.length === 1) router.push("/enrollment/my-learning");
+    else router.push("/portal/dashboard");
+  } else {
+    router.push('/auth/register');
+  }
+};
 
 const marqueeInstructors = [...baseInstructors, ...baseInstructors, ...baseInstructors];
 </script>

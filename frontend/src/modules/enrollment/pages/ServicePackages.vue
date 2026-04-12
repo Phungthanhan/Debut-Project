@@ -1,3 +1,4 @@
+// frontend/src/modules/enrollment/pages/ServicePackages.vue
 <script setup lang="ts">
 import { onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
@@ -13,32 +14,64 @@ onMounted(() => {
   store.fetchPackages();
 });
 
-// Logic phân loại (Giữ nguyên)
+// 🔥 HÀM CHUẨN HÓA DATA: Map chuỗi tiếng Việt về 4 ENUM chuẩn
+const getNormalizedType = (pkg: any) => {
+  const typeName = (pkg.classTypeName || pkg.class_type_name || '').toUpperCase();
+  if (typeName.includes('WORKSHOP') || typeName.includes('SỰ KIỆN')) return 'WORKSHOP';
+  if (typeName.includes('NHÓM') || typeName.includes('GROUP')) return 'GROUP_COACHING';
+  if (typeName.includes('1-1') || typeName.includes('1:1') || typeName.includes('1_1')) return 'COACHING_1_1';
+  if (typeName === 'N/A' || typeName === '') return 'UNKNOWN';
+  return 'CLASS'; // Mặc định nếu không thuộc 3 cái trên
+};
+
+// 1. VALIDATE: Lọc bỏ các data rác, data null
+const validPackages = computed(() => {
+  return store.packages.filter(pkg => 
+    pkg.id && 
+    pkg.name && 
+    pkg.name.trim() !== '' && 
+    pkg.name.toLowerCase() !== 'test' &&
+    getNormalizedType(pkg) !== 'UNKNOWN'
+  );
+});
+
+// 2. PHÂN LOẠI
 const workshopPackages = computed(() => {
-  return store.packages.filter(pkg => {
-    const typeName = pkg.classTypeName || (pkg as any).class_type_name;
-    return typeName === 'WORKSHOP' || typeName === 'Workshop';
-  });
+  return validPackages.value.filter(pkg => getNormalizedType(pkg) === 'WORKSHOP');
 });
 
 const standardPackages = computed(() => {
-  return store.packages.filter(pkg => {
-    const typeName = pkg.classTypeName || (pkg as any).class_type_name;
-    return typeName !== 'WORKSHOP' && typeName !== 'Workshop';
-  });
+  return validPackages.value.filter(pkg => getNormalizedType(pkg) !== 'WORKSHOP');
 });
 
-// Trong ServicePackages.vue
-const goToDetail = (id: number) => {
-  // Tìm gói trong store để check loại
-  const pkg = store.packages.find(p => p.id === id);
-  const typeName = pkg?.classTypeName || (pkg as any)?.class_type_name;
+// 3. GIỚI HẠN HIỂN THỊ (SHOWCASE)
+const featuredWorkshops = computed(() => workshopPackages.value.slice(0, 3));
+const featuredStandard = computed(() => standardPackages.value.slice(0, 4));
 
-  if (typeName === 'WORKSHOP' || typeName === 'Workshop') {
+// --- ACTIONS ---
+const goToDetail = (id: number) => {
+  // 1. Tìm gói học trong danh sách
+  const pkg = store.packages.find(p => p.id === id);
+  if (!pkg) return;
+
+  // 2. Lấy tên loại (Xử lý an toàn: cover cả camelCase, snake_case, xóa khoảng trắng, in hoa)
+  const typeName = (pkg.classTypeName || (pkg as any).class_type_name || '').toString().trim().toUpperCase();
+  const pkgName = (pkg.name || '').toString().trim().toUpperCase();
+
+  // 3. Logic check Workshop "bất tử": 
+  // Nếu type là WORKSHOP, HOẶC trong tên gói có chứa chữ WORKSHOP -> Chắc chắn là Workshop
+  const isWorkshop = typeName.includes('WORKSHOP') || pkgName.includes('WORKSHOP');
+
+  // 4. Điều hướng
+  if (isWorkshop) {
     router.push({ name: 'WorkshopDetail', params: { id } });
   } else {
     router.push({ name: 'PackageDetail', params: { id } });
   }
+};
+
+const goToAllPackages = (filterType: string) => {
+  router.push({ name: 'AllPackages', query: { filter: filterType } });
 };
 </script>
 
@@ -68,14 +101,17 @@ const goToDetail = (id: number) => {
             </p>
           </div>
           
-          <button class="group flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-6 py-3 rounded-full font-bold transition-all border border-white/20 backdrop-blur-md">
-            Xem tất cả sự kiện <ArrowRight class="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+          <button 
+            @click="goToAllPackages('WORKSHOP')"
+            class="group flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-6 py-3 rounded-full font-bold transition-all border border-white/20 backdrop-blur-md"
+          >
+            Xem tất cả sự kiện ({{ workshopPackages.length }}) <ArrowRight class="w-5 h-5 group-hover:translate-x-1 transition-transform" />
           </button>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           <ServiceCard 
-            v-for="pkg in workshopPackages" 
+            v-for="pkg in featuredWorkshops" 
             :key="pkg.id" 
             :pkg="pkg"
             variant="workshop" 
@@ -88,14 +124,24 @@ const goToDetail = (id: number) => {
     <div class="py-20 bg-gray-50 relative z-20">
       <div class="container mx-auto px-4">
         
-        <div class="flex items-center gap-5 mb-12">
-          <div class="w-14 h-14 bg-blue-600 rounded-2xl shadow-lg shadow-blue-600/20 flex items-center justify-center transform -rotate-6">
-            <GraduationCap class="w-8 h-8 text-white" />
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between mb-12 gap-6 border-b border-gray-200 pb-6">
+          <div class="flex items-center gap-5">
+            <div class="w-14 h-14 bg-blue-600 rounded-2xl shadow-lg shadow-blue-600/20 flex items-center justify-center transform -rotate-6 shrink-0">
+              <GraduationCap class="w-8 h-8 text-white" />
+            </div>
+            <div>
+              <h2 class="text-3xl md:text-4xl font-bold text-gray-900">Lộ trình đào tạo chuyên sâu</h2>
+              <p class="text-gray-600 mt-2 text-lg">Các khóa học được thiết kế bài bản giúp bạn làm chủ kỹ năng.</p>
+            </div>
           </div>
-          <div>
-            <h2 class="text-3xl md:text-4xl font-bold text-gray-900">Lộ trình đào tạo chuyên sâu</h2>
-            <p class="text-gray-600 mt-2 text-lg">Các khóa học được thiết kế bài bản giúp bạn làm chủ kỹ năng.</p>
-          </div>
+
+          <button 
+            v-if="standardPackages.length > 4"
+            @click="goToAllPackages('CLASS')"
+            class="group flex items-center gap-2 bg-white hover:bg-blue-50 text-blue-600 px-6 py-3 rounded-full font-bold transition-all border border-blue-200 shadow-sm"
+          >
+            Xem tất cả khóa học ({{ standardPackages.length }}) <ArrowRight class="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+          </button>
         </div>
 
         <div v-if="store.isLoading" class="flex flex-col items-center justify-center py-28">
@@ -113,7 +159,7 @@ const goToDetail = (id: number) => {
 
         <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
           <ServiceCard 
-            v-for="pkg in standardPackages" 
+            v-for="pkg in featuredStandard" 
             :key="pkg.id" 
             :pkg="pkg"
             variant="course"
