@@ -1,4 +1,4 @@
-package org.example.goalinproject.lecturer_profiles.dto.request;
+package org.example.goalinproject.profiles_roles.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -13,7 +13,7 @@ import java.util.Map;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class LecturerUpdateRequest {
+public class InstructorUpdateRequest {
     private String avatar;
 
     @NotBlank(message = "Họ tên không được để trống")

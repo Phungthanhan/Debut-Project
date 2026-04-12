@@ -1,11 +1,11 @@
-package org.example.goalinproject.lecturer_profiles.service;
+package org.example.goalinproject.profiles_roles.service;
 
 import org.example.goalinproject.entity.InstructorProfile;
-import org.example.goalinproject.lecturer_profiles.dto.request.LecturerUpdateRequest;
-import org.example.goalinproject.lecturer_profiles.dto.response.InstructorProfileResponse;
+import org.example.goalinproject.profiles_roles.dto.request.InstructorUpdateRequest;
+import org.example.goalinproject.profiles_roles.dto.response.InstructorProfileResponse;
 
-public interface LecturerService {
+public interface InstructorService {
     InstructorProfileResponse getCurrentLecturerProfile();
-    InstructorProfile updateProfile(LecturerUpdateRequest request);
+    InstructorProfile updateProfile(InstructorUpdateRequest request);
 
 }

@@ -22,7 +22,6 @@ import java.util.Map;
 public class ReminderJobServiceImpl implements ReminderJobService {
 
     private final ClassScheduleRepository classScheduleRepository;
-    private final NotificationRepository notificationRepository;
     private final NotificationQueueRepository notificationQueueRepository;
     private final NotificationDispatchServiceImpl notificationDispatchService;
     private final NotificationConfigRepository notificationConfigRepository;

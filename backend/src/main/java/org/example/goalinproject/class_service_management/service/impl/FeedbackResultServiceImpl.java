@@ -3,9 +3,14 @@ package org.example.goalinproject.class_service_management.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.class_service_management.dto.response.FeedbackDetailResponse;
 import org.example.goalinproject.class_service_management.dto.response.FeedbackResultResponse;
+import org.example.goalinproject.class_service_management.dto.response.PageResponse;
 import org.example.goalinproject.class_service_management.service.FeedbackResultService;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -23,18 +28,55 @@ public class FeedbackResultServiceImpl implements FeedbackResultService {
     private final FeedbackAnswerRepository answerRepo;
 
     @Override
-    public List<FeedbackResultResponse> getFeedbacksByClass(Long classId) {
-        return responseRepo.findByClassId(classId).stream()
+    public PageResponse<FeedbackResultResponse> getFeedbacksByClass(Long classId, int page, int size, String sortDir, String searchStudent) {
+
+        Sort sort = "asc".equalsIgnoreCase(sortDir) ? Sort.by("createdAt").ascending() : Sort.by("createdAt").descending();
+        Pageable pageable = PageRequest.of(page - 1, size, sort);
+
+        // Xử lý search pattern cho JPA (Dùng % hoặc %% thay vì null)
+        String searchPattern = (searchStudent != null && !searchStudent.trim().isEmpty())
+                ? "%" + searchStudent.trim().toLowerCase() + "%"
+                : "%%";
+
+        Page<FeedbackResponse> pageData = responseRepo.findByClassAndFilters(classId, searchPattern, pageable);
+
+        List<FeedbackResultResponse> dtoList = pageData.getContent().stream()
                 .map(this::mapToSummaryDTO)
                 .collect(Collectors.toList());
+
+        return PageResponse.<FeedbackResultResponse>builder()
+                .content(dtoList)
+                .pageNo(page)
+                .pageSize(size)
+                .totalElements(pageData.getTotalElements())
+                .totalPages(pageData.getTotalPages())
+                .build();
     }
 
-    // 2. Lấy danh sách tóm tắt theo giảng viên
+    // 2. Lấy danh sách tóm tắt theo giảng viên (Tương tự, cũng nên chuyển sang PageResponse)
     @Override
-    public List<FeedbackResultResponse> getFeedbacksByInstructor(Long instructorId) {
-        return responseRepo.findByInstructorId(instructorId).stream()
+    public PageResponse<FeedbackResultResponse> getFeedbacksByInstructor(Long instructorId, int page, int size, String sortDir, String searchStudent) {
+
+        Sort sort = "asc".equalsIgnoreCase(sortDir) ? Sort.by("createdAt").ascending() : Sort.by("createdAt").descending();
+        Pageable pageable = PageRequest.of(page - 1, size, sort);
+
+        String searchPattern = (searchStudent != null && !searchStudent.trim().isEmpty())
+                ? "%" + searchStudent.trim().toLowerCase() + "%"
+                : "%%";
+
+        Page<FeedbackResponse> pageData = responseRepo.findByInstructorAndFilters(instructorId, searchPattern, pageable);
+
+        List<FeedbackResultResponse> dtoList = pageData.getContent().stream()
                 .map(this::mapToSummaryDTO)
                 .collect(Collectors.toList());
+
+        return PageResponse.<FeedbackResultResponse>builder()
+                .content(dtoList)
+                .pageNo(page)
+                .pageSize(size)
+                .totalElements(pageData.getTotalElements())
+                .totalPages(pageData.getTotalPages())
+                .build();
     }
 
     // 3. Xem chi tiết 1 bài đánh giá

@@ -1,26 +1,26 @@
-package org.example.goalinproject.lecturer_profiles.controller;
+package org.example.goalinproject.profiles_roles.controller;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.example.goalinproject.common.response.ApiResponse;
-import org.example.goalinproject.lecturer_profiles.dto.request.LecturerUpdateRequest;
-import org.example.goalinproject.lecturer_profiles.dto.response.InstructorProfileResponse;
-import org.example.goalinproject.lecturer_profiles.service.LecturerService;
+import org.example.goalinproject.profiles_roles.dto.request.InstructorUpdateRequest;
+import org.example.goalinproject.profiles_roles.dto.response.InstructorProfileResponse;
+import org.example.goalinproject.profiles_roles.service.InstructorService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/lecturer")
-public class LecturerController {
+public class InstructorProfileController {
     @Autowired
-    private LecturerService lecturerService;
+    private InstructorService instructorService;
 
     // 1. API Lấy thông tin (GET)
     @GetMapping("/profile")
     public ResponseEntity<?> getProfile() {
         try {
-            InstructorProfileResponse response = lecturerService.getCurrentLecturerProfile();
+            InstructorProfileResponse response = instructorService.getCurrentLecturerProfile();
             return ResponseEntity.ok(new DataWrapper<>(response));
         } catch (Exception e) {
             e.printStackTrace();
@@ -30,9 +30,9 @@ public class LecturerController {
 
     // 2. API Cập nhật thông tin (PUT)
     @PutMapping("/profile")
-    public ApiResponse<InstructorProfileResponse> updateProfile(@RequestBody LecturerUpdateRequest request) {
-        lecturerService.updateProfile(request);
-        InstructorProfileResponse response = lecturerService.getCurrentLecturerProfile();
+    public ApiResponse<InstructorProfileResponse> updateProfile(@RequestBody InstructorUpdateRequest request) {
+        instructorService.updateProfile(request);
+        InstructorProfileResponse response = instructorService.getCurrentLecturerProfile();
 
         return ApiResponse.<InstructorProfileResponse>builder()
                 .code(1000)

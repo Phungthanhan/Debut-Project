@@ -25,10 +25,13 @@ public class AdminServicePackageController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "5") int size,
             @RequestParam(required = false) String search,
-            @RequestParam(required = false, name = "class_type_id") Long classTypeId // 🌟 Bổ sung nhận ID từ Frontend
+            @RequestParam(required = false, name = "class_type_id") Long classTypeId,
+            @RequestParam(required = false) String priceRange,
+            @RequestParam(required = false) String studentSize,
+            @RequestParam(defaultValue = "createdAt,desc") String sortStr
     ) {
         return ApiResponse.<PageResponse<ServiceEntity>>builder()
-                .result(servicePackageService.getAllPackages(page, size, search, classTypeId)) // 🌟 Truyền xuống Service
+                .result(servicePackageService.getAllPackages(page, size, search, classTypeId, priceRange, studentSize, sortStr))
                 .build();
     }
 

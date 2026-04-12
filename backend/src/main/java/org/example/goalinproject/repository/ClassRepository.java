@@ -24,7 +24,24 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
             @Param("status") ClassStatus status,
             @Param("now") LocalDateTime now
     );
-
+    long countByInstructorId(Long instructorId);
+    @Query("SELECT c FROM ClassEntity c WHERE " +
+            "(:classTypeId IS NULL OR c.classTypeId = :classTypeId) AND " +
+            "(:#{#status == null ? 1 : 0} = 1 OR c.status = :status) AND " +
+            "(LOWER(c.title) LIKE :keyword) AND " +
+            "(:#{#instructorId == null ? 1 : 0} = 1 OR c.instructorId = :instructorId) AND " +
+            "(:#{#ownerId == null ? 1 : 0} = 1 OR c.ownerId = :ownerId) AND " +
+            "(:#{#startDate == null ? 1 : 0} = 1 OR c.createdAt >= :startDate) AND " +
+            "(:#{#endDate == null ? 1 : 0} = 1 OR c.createdAt <= :endDate)")
+    Page<ClassEntity> searchClasses(
+            @Param("keyword") String keyword,
+            @Param("status") ClassStatus status,
+            @Param("classTypeId") Long classTypeId,
+            @Param("instructorId") Long instructorId,
+            @Param("ownerId") Long ownerId,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate,
+            Pageable pageable);
 
     @Query("SELECT c FROM ClassEntity c WHERE " +
             "(LOWER(c.title) LIKE LOWER(CONCAT('%', COALESCE(:keyword, ''), '%'))) " +

@@ -30,6 +30,19 @@ public interface CoachingSlotRepository extends JpaRepository<CoachingSlot, Long
             LocalDateTime endOfDay
     );
 
+    @Query("SELECT CASE WHEN COUNT(s) > 0 THEN true ELSE false END FROM CoachingSlot s " +
+            "JOIN CoachingSession c ON s.sessionId = c.id " +
+            "WHERE (c.instructorId = :userId OR s.operatorId = :userId OR c.studentId = :userId) " +
+            "AND (:excludeSessionId IS NULL OR s.sessionId != :excludeSessionId) " +
+            "AND s.startTime < :newEnd AND s.endTime > :newStart " +
+            "AND c.status != 'CANCELED'") // Bỏ qua các lớp đã bị hủy
+    boolean isUserBusyInCoaching(
+            @Param("userId") Long userId,
+            @Param("newStart") LocalDateTime newStart,
+            @Param("newEnd") LocalDateTime newEnd,
+            @Param("excludeSessionId") Long excludeSessionId
+    );
+
     List<CoachingSlot> findBySessionId(Long sessionId);
 
     List<CoachingSlot> findByStatusAndEndTimeBefore(String status, LocalDateTime endTime);

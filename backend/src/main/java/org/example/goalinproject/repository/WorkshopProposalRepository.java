@@ -9,4 +9,5 @@ import java.util.List;
 @Repository
 public interface WorkshopProposalRepository extends JpaRepository<WorkshopProposal, Long> {
     List<WorkshopProposal> findByInstructorId(Long userId);
+    List<WorkshopProposal> findTop5ByInstructorIdOrderByCreatedAtDesc(Long instructorId);
 }

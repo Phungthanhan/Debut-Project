@@ -1,4 +1,7 @@
 package org.example.goalinproject.class_service_management.service;
 
-public interface FeedbackDashboardServiceImpl {
+import java.util.Map;
+
+public interface FeedbackDashboardService {
+    Map<String, Object> getDashboardStats();
 }

@@ -9,6 +9,7 @@ import org.example.goalinproject.class_service_management.dto.response.PageRespo
 import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.class_service_management.service.CoachingService;
+import org.example.goalinproject.class_service_management.service.ScheduleValidationService;
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
@@ -45,7 +46,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Slf4j
 public class CoachingServiceImpl implements CoachingService {
-    private final ClassTypeRepository classTypeRepo;
+    private final ScheduleValidationService scheduleValidator;
     private final CoachingSessionRepository coachingRepo;
     private final UserRepository userRepo;
     private final PaymentTransactionRepository paymentRepo;
@@ -81,20 +82,45 @@ public class CoachingServiceImpl implements CoachingService {
     }
 
     @Override
-    public PageResponse<CoachingResponse> getAllSessions(int page, int size, String search, String statusStr, String priceRange, List<String> dateRange) {
-        PageRequest pageable = PageRequest.of(page - 1, size, Sort.by("createdAt").descending());
+    public PageResponse<CoachingResponse> getAllSessions(
+            int page, int size, String search, String statusStr, String priceRange, List<String> dateRange,
+            Long studentIdFilter, Long instructorIdFilter, Long operatorIdFilter, String sortStr
+    ) {
+        // 🌟 2. XỬ LÝ LOGIC SORTING TỪ VUE.JS GỬI LÊN
+        String sortBy = "createdAt";
+        Sort.Direction sortDirection = Sort.Direction.DESC;
 
-        // 1. Search
-        if (search != null && !search.isEmpty()) {
-            search = "%" + search.toLowerCase() + "%";
-        } else {
-            search = "";
+        if (sortStr != null && sortStr.contains(",")) {
+            String[] sortParams = sortStr.split(",");
+            sortBy = sortParams[0];
+            if (sortParams.length > 1 && sortParams[1].equalsIgnoreCase("asc")) {
+                sortDirection = Sort.Direction.ASC;
+            }
         }
 
-        // 2. Status
-        String finalStatus = (statusStr != null && !statusStr.isEmpty()) ? statusStr : "";
+        int validPage = (page < 1) ? 1 : page;
+        int validSize = (size < 1) ? 5 : size;
+        // Tạo PageRequest với Sort động
+        PageRequest pageable = PageRequest.of(validPage - 1, validSize, Sort.by(sortDirection, sortBy));
 
-        // 3. Price Logic
+        if (search != null && !search.trim().isEmpty()) {
+            search = "%" + search.trim().toLowerCase() + "%";
+        } else {
+            search = "%%"; // 🌟 QUAN TRỌNG: "%%" trong SQL có nghĩa là lấy TẤT CẢ
+        }
+
+        // 2. Status (Vẫn giữ nguyên dùng null và Enum như đã sửa ở bước trước)
+        ECoachingStatus finalStatus = null;
+        if (statusStr != null && !statusStr.trim().isEmpty()) {
+            try {
+                finalStatus = ECoachingStatus.valueOf(statusStr.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                log.warn("Trạng thái không hợp lệ để lọc: " + statusStr);
+            }
+        }
+
+
+        // 3. Price Logic (Giữ nguyên của bạn)
         Double minPrice = null;
         Double maxPrice = null;
         if (priceRange != null) {
@@ -126,13 +152,17 @@ public class CoachingServiceImpl implements CoachingService {
         }
 
         User currentUser = getCurrentUser();
-        Long instructorIdFilter = null;
+
+        // 🌟 3. XỬ LÝ LỌC INSTRUCTOR (Gộp logic phân quyền và bộ lọc)
         if (!isAdmin(currentUser)) {
+            // Nếu không phải Admin, ép buộc chỉ xem lớp của chính mình
             instructorIdFilter = currentUser.getId();
         }
 
+        // 🌟 4. TRUYỀN TẤT CẢ BIẾN XUỐNG REPOSITORY
         Page<CoachingSession> pageData = coachingRepo.findWithFilters(
-                search, finalStatus, minPrice, maxPrice, startDate, endDate, instructorIdFilter, pageable
+                search, finalStatus, minPrice, maxPrice, startDate, endDate,
+                studentIdFilter, instructorIdFilter, operatorIdFilter, pageable
         );
 
         // Convert List<Entity> -> List<DTO>
@@ -333,7 +363,31 @@ public class CoachingServiceImpl implements CoachingService {
     @Override
     public CoachingResponse updateSession(Long id, CoachingCreateRequest req) {
         CoachingSession session = getSessionEntity(id);
+        User currentUser = getCurrentUser();
 
+        // 🌟 1. THÊM BẢO MẬT: Kiểm tra quyền sở hữu (Nếu không phải là Admin cấp cao)
+        if (!isAdmin(currentUser) && !session.getCreatedBy().equals(currentUser.getId())) {
+            throw new RuntimeException("Bạn không có quyền chỉnh sửa phiên Coaching do người khác tạo!");
+        }
+        if (session.getStartTime() != null) {
+            // Lấy mốc thời gian trước giờ học 2 tiếng
+            LocalDateTime deadline = session.getStartTime().minusHours(2);
+
+            // Nếu bây giờ (now) đã vượt qua cái mốc deadline đó
+            if (LocalDateTime.now().isAfter(deadline)) {
+                // Kiểm tra xem có đang cố tình đổi Giảng viên không?
+                if (req.getInstructorId() != null && !req.getInstructorId().equals(session.getInstructorId())) {
+                    throw new RuntimeException("Không thể thay đổi Giảng viên khi phiên Coaching sắp diễn ra (dưới 2 giờ) hoặc đã bắt đầu!");
+                }
+
+                // Kiểm tra xem có đang cố tình đổi hoặc xóa Trợ giảng không?
+                Long newOpId = req.getOperatorId();
+                Long oldOpId = session.getOperatorId();
+                if ((newOpId != null && !newOpId.equals(oldOpId)) || (newOpId == null && oldOpId != null)) {
+                    throw new RuntimeException("Không thể thay đổi Trợ giảng khi phiên Coaching sắp diễn ra (dưới 2 giờ) hoặc đã bắt đầu!");
+                }
+            }
+        }
         session.setTitle(req.getTitle());
         session.setDescription(req.getDescription());
         session.setStudentId(req.getStudentId());
@@ -369,6 +423,12 @@ public class CoachingServiceImpl implements CoachingService {
     @Transactional
     public CoachingResponse scheduleSession(Long id, CoachingScheduleRequest request) {
         CoachingSession session = getSessionEntity(id);
+        User currentUser = getCurrentUser();
+
+        // 🌟 2. THÊM BẢO MẬT: Kiểm tra quyền sở hữu khi Xếp lịch
+        if (!isAdmin(currentUser) && !session.getCreatedBy().equals(currentUser.getId())) {
+            throw new RuntimeException("Bạn không có quyền xếp lịch cho phiên Coaching do người khác tạo!");
+        }
         session.setStartTime(request.getStartTime());
         session.setEndTime(request.getEndTime());
         session.setMeetingLink(request.getMeetingLink());
@@ -387,28 +447,35 @@ public class CoachingServiceImpl implements CoachingService {
                 });
             }
         }
-        
+
         if (request.getSlots() != null && !request.getSlots().isEmpty()) {
             for (var slotReq : request.getSlots()) {
                 LocalDateTime sStart = slotReq.getStartTime();
                 LocalDateTime sEnd = slotReq.getEndTime();
 
-                // 1. Kiểm tra Giảng viên
-                if (session.getInstructorId() != null) {
-                    boolean instructorBusy = coachingSlotRepo.isInstructorBusy(session.getInstructorId(), sStart, sEnd, id);
-                    if (instructorBusy) {
-                        throw new RuntimeException("Giảng viên đã có lịch dạy trùng vào lúc " +
-                                sStart.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")) + ". Không thể xếp lịch!");
-                    }
+                if (sStart.isBefore(request.getStartTime()) || sEnd.isAfter(request.getEndTime())) {
+                    throw new RuntimeException("Lỗi: Có buổi học được xếp lịch nằm ngoài khoảng thời gian dự kiến của cả khóa Coaching!");
                 }
 
-                // 2. Kiểm tra Trợ giảng
+                // 1. Kiểm tra Giảng viên (Instructor)
+                if (session.getInstructorId() != null) {
+                    scheduleValidator.validateUserAvailability(
+                            session.getInstructorId(), sStart, sEnd, "Giảng viên", id, null
+                    );
+                }
+
+                // 2. Kiểm tra Trợ giảng (Operator)
                 if (session.getOperatorId() != null) {
-                    boolean operatorBusy = coachingSlotRepo.isOperatorBusy(session.getOperatorId(), sStart, sEnd, id);
-                    if (operatorBusy) {
-                        throw new RuntimeException("Trợ giảng đã có lịch hỗ trợ trùng vào lúc " +
-                                sStart.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")) + ". Không thể xếp lịch!");
-                    }
+                    scheduleValidator.validateUserAvailability(
+                            session.getOperatorId(), sStart, sEnd, "Trợ giảng", id, null
+                    );
+                }
+
+                // 3. Kiểm tra Học viên (Student)
+                if (session.getStudentId() != null) {
+                    scheduleValidator.validateUserAvailability(
+                            session.getStudentId(), sStart, sEnd, "Học viên", id, null
+                    );
                 }
             }
         }
@@ -501,6 +568,15 @@ public class CoachingServiceImpl implements CoachingService {
                 throw new RuntimeException("Sinh viên chưa thanh toán học phí!");
             }
             session.setIsPaid(true);
+        }else if (status == ECoachingStatus.COMPLETED) {
+            if (session.getStatus() != ECoachingStatus.CONFIRMED) {
+                throw new RuntimeException("Chỉ có thể hoàn thành phiên Coaching khi nó đang ở trạng thái ĐÃ XÁC NHẬN (CONFIRMED)!");
+            }
+        }
+        else if (status == ECoachingStatus.CANCELED) {
+            if (session.getStatus() == ECoachingStatus.COMPLETED) {
+                throw new RuntimeException("Không thể hủy một phiên Coaching đã hoàn thành!");
+            }
         }
         session.setStatus(status);
         coachingRepo.save(session);

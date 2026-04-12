@@ -6,6 +6,7 @@ import org.example.goalinproject.auth.security.SecurityUtils;
 import org.example.goalinproject.common.constant.WorkshopPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.WorkshopProposal;
+import org.example.goalinproject.profiles_roles.dto.response.InstructorDashboardResponse;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopContentRequest;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopProposalRequest;
 import org.example.goalinproject.workshop_management.dto.response.WorkshopProposalResponse;
@@ -86,5 +87,12 @@ public class WorkshopController {
     public ApiResponse<Void> declineOperatorRole(@PathVariable Long id) {
         service.handleOperatorDecision(id, false);
         return ApiResponse.<Void>builder().message("Bạn đã TỪ CHỐI hỗ trợ Workshop.").build();
+    }
+    @GetMapping("/dashboard/stats")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_CREATE + "')")
+    public ApiResponse<InstructorDashboardResponse> getDashboardStats() {
+        return ApiResponse.<InstructorDashboardResponse>builder()
+                .result(service.getInstructorDashboardStats())
+                .build();
     }
 }

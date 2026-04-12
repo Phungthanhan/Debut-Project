@@ -13,8 +13,8 @@ import java.util.List;
 
 public interface FeedbackService {
     //Form
-    PageResponse<FeedbackForm> getAllForms(int page, int size, String search, Boolean isActive, String appliesTo);
-    FeedbackForm createForm(FeedbackFormRequest request);
+// Thêm tham số String sort vào cuối
+    PageResponse<FeedbackForm> getAllForms(int page, int size, String search, Boolean isActive, String appliesTo, String sort);    FeedbackForm createForm(FeedbackFormRequest request);
     FeedbackForm getFormDetail(Long id);
     FeedbackForm updateForm(Long id, FeedbackFormRequest request);
     void publishForm(Long id);

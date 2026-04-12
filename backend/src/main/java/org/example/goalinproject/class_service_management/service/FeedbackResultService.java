@@ -2,13 +2,14 @@ package org.example.goalinproject.class_service_management.service;
 
 import org.example.goalinproject.class_service_management.dto.response.FeedbackDetailResponse;
 import org.example.goalinproject.class_service_management.dto.response.FeedbackResultResponse;
+import org.example.goalinproject.class_service_management.dto.response.PageResponse;
 
 import java.util.List;
 
 public interface FeedbackResultService {
-    List<FeedbackResultResponse> getFeedbacksByClass(Long classId);
+    PageResponse<FeedbackResultResponse> getFeedbacksByClass(Long classId, int page, int size, String sortDir, String searchStudent);
 
-    List<FeedbackResultResponse> getFeedbacksByInstructor(Long instructorId);
+    PageResponse<FeedbackResultResponse> getFeedbacksByInstructor(Long instructorId, int page, int size, String sortDir, String searchStudent);
 
     FeedbackDetailResponse getFeedbackDetail(Long id);
 }
