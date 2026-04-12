@@ -87,7 +87,7 @@ const handleInput = (event: Event) => {
 
     <span
       v-if="error"
-      class="text-[var(--text-xs)] text-red-500 font-[var(--fw-medium)] mt-1"
+class="text-[var(--text-xs)] text-red-500 font-[var(--fw-medium)] mt-1"
     >
       {{ error }}
     </span>

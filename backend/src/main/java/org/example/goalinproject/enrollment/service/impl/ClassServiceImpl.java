@@ -86,7 +86,7 @@ public class ClassServiceImpl {
                             .note("Checked in via Web Portal")
                             .build();
                     attendanceRepository.save(attendance);
-                    System.out.println("✅ ĐIỂM DANH THÀNH CÔNG: SV " + studentId + " - Session " + sessionIdForAttendance);
+                    System.out.println("ĐIỂM DANH THÀNH CÔNG: SV " + studentId + " - Session " + sessionIdForAttendance);
                 }
             }
         } else {
