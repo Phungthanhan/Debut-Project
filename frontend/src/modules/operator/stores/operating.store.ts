@@ -47,15 +47,21 @@ export const useOperatingStore = defineStore('operating', () => {
   const fetchSchedules = async () => {
     loading.value = true;
     try {
-      // 1. Trả lại logic gọi 2 lần: Gọi lớp Đã nhận và Yêu cầu mới riêng biệt
+      // 1. Params cho Lịch đã nhận
+      // 🔥 FIX LỖI NGÀY: Ép to_date bằng luôn from_date để luôn tìm kiếm trọn vẹn trong 1 ngày được chọn
       const paramsAccepted: any = {
         from_date: filters.value.fromDate,
-        to_date: filters.value.toDate,
-        status: 'ACCEPTED' // Bắt buộc gửi ACCEPTED để DB hiểu
+        to_date: filters.value.fromDate, 
+        status: 'ACCEPTED' 
       };
 
+      // 2. Params cho Yêu cầu mới 
+      // 🔥 FIX LỖI TÀNG HÌNH: Luôn lấy từ 00:00 sáng hôm nay đến 3 tháng sau.
+      // Dù bây giờ là 9h tối, hệ thống vẫn sẽ vét sạch các lớp chờ nhận từ sáng nay!
       const paramsPending: any = {
-        status: 'PENDING' // Bắt buộc gửi PENDING để DB hiểu
+        from_date: dayjs().format('YYYY-MM-DD'),
+        to_date: dayjs().add(3, 'month').format('YYYY-MM-DD'),
+        status: 'PENDING'
       };
 
       if (filters.value.keyword && filters.value.keyword.trim() !== '') {
@@ -63,7 +69,7 @@ export const useOperatingStore = defineStore('operating', () => {
         paramsPending.keyword = filters.value.keyword.trim();
       }
 
-      // Gọi 2 API song song cho nhanh
+      // Gọi 2 API song song
       const [resAccepted, resPending] = await Promise.all([
         OperatingService.getMySchedules(paramsAccepted),
         OperatingService.getMySchedules(paramsPending)
@@ -73,19 +79,16 @@ export const useOperatingStore = defineStore('operating', () => {
       let pendingList = resPending.code === 1000 ? resPending.result : [];
 
       // ==================================================
-      // 🔥 XỬ LÝ LỌC & SẮP XẾP TRÊN FRONTEND (SIÊU NHANH)
+      // XỬ LÝ LỌC & SẮP XẾP TRÊN FRONTEND
       // ==================================================
 
-      // 1. Lọc theo trạng thái (LIVE, UPCOMING, COMPLETED)
+      // Lọc theo trạng thái (LIVE, UPCOMING, COMPLETED)
       if (filters.value.status !== 'ALL') {
         acceptedList = acceptedList.filter((item: any) => item.schedule_status === filters.value.status);
       }
 
-      // 2. Sắp xếp: Ưu tiên Trạng thái -> Mới tương tác -> Giờ học
+      // Sắp xếp: Ưu tiên Trạng thái -> Mới tương tác -> Giờ học
       acceptedList.sort((a: any, b: any) => {
-        
-        // --- ƯU TIÊN 1: XẾP THEO TRẠNG THÁI ---
-        // Gán trọng số: LIVE (1) -> UPCOMING (2) -> COMPLETED (3)
         const getStatusWeight = (status: string) => {
           if (status === 'LIVE') return 1;
           if (status === 'UPCOMING') return 2;
@@ -97,24 +100,21 @@ export const useOperatingStore = defineStore('operating', () => {
         const weightB = getStatusWeight(b.schedule_status);
 
         if (weightA !== weightB) {
-          return weightA - weightB; // Trọng số nhỏ (LIVE) sẽ nổi lên trên
+          return weightA - weightB; 
         }
 
-        // --- ƯU TIÊN 2: NẾU CÙNG TRẠNG THÁI -> XẾP THEO LẦN TƯƠNG TÁC CUỐI ---
         const timeA = a.updated_at ? new Date(a.updated_at).getTime() : 0;
         const timeB = b.updated_at ? new Date(b.updated_at).getTime() : 0;
         
         if (timeA !== timeB) {
-          return timeB - timeA; // Sắp xếp giảm dần (DESC - Mới nhất lên trên)
+          return timeB - timeA; 
         }
         
-        // --- ƯU TIÊN 3: NẾU VẪN GIỐNG NHAU -> XẾP THEO GIỜ BẮT ĐẦU HỌC ---
         const startA = a.start_time ? new Date(a.start_time).getTime() : 0;
         const startB = b.start_time ? new Date(b.start_time).getTime() : 0;
-        return startA - startB; // Sắp xếp tăng dần (ASC - Học sớm xếp trên)
+        return startA - startB; 
       });
 
-      // Gán lại vào State để render ra màn hình
       acceptedSchedules.value = acceptedList;
       pendingSchedules.value = pendingList;
 
