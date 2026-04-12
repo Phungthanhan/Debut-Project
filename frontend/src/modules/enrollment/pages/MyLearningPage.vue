@@ -26,6 +26,7 @@ const router = useRouter();
 const activeTab = ref<'courses' | 'workshops' | 'group-coaching' | 'coaching'>('courses'); 
 
 const journeyStatus = computed(() => coachingStore.journeyStatus);
+const localFeedbackTargets = ref<Array<{id: number, fullName: string, role: string}>>([]);
 
 onMounted(() => {
   store.fetchMyClasses();
@@ -123,78 +124,106 @@ const openFeedbackModal = async (classId: number, title: string, type: string = 
   feedbackClassName.value = title;
   isAlreadySubmitted.value = false;
   answerForm.value = {};
+  localFeedbackTargets.value = []; // Reset mảng
+
+  // 🔥 1. TÌM THÔNG TIN LỚP ĐỂ LẤY CẢ GIẢNG VIÊN VÀ TRỢ GIẢNG
+  let targetObj: any = null;
+  if (type === 'CLASS' || type === 'PATHWAY') {
+    targetObj = store.myClasses.find(c => c.classId === classId);
+  } else if (type === 'COACHING') {
+    targetObj = visibleCoachingSessions.value.find(c => c.id === classId);
+  }
+
+  if (targetObj) {
+    // Thêm Giảng viên (Instructor)
+    if (targetObj.instructorId && targetObj.instructorName) {
+      localFeedbackTargets.value.push({
+        id: targetObj.instructorId,
+        fullName: targetObj.instructorName,
+        role: 'Giảng viên chính'
+      });
+    }
+    // Thêm Trợ giảng / Mentor (Operator) nếu có và khác Giảng viên
+    const opId = targetObj.operatorId || targetObj.teachingAssistantId;
+    const opName = targetObj.operatorName || targetObj.teachingAssistantName;
+    if (opId && opName && opId !== targetObj.instructorId) {
+      localFeedbackTargets.value.push({
+        id: opId,
+        fullName: opName,
+        role: 'Trợ giảng / Mentor đồng hành'
+      });
+    }
+  }
+
   showFeedbackModal.value = true;
-  
   try {
-    // 1. Luôn tải danh sách câu hỏi về trước để lấy khung Form
     await store.fetchFeedbackQuestions(classId, type);
-    
-    // 2. Tải bài làm cũ (nếu có)
     const existing = await store.fetchMyFeedbackResponse(classId, type);
-    
+
+    // 🔥 2. GỘP THÊM DATA TỪ BACKEND (Đề phòng có người khác Backend tự trả về)
+    if (store.feedbackMentors && store.feedbackMentors.length > 0) {
+      store.feedbackMentors.forEach((m: any) => {
+        if (!localFeedbackTargets.value.find(t => t.id === m.id)) {
+          localFeedbackTargets.value.push({
+            id: m.id,
+            fullName: m.fullName || m.name || 'Nhân sự',
+            role: 'Mentor đồng hành'
+          });
+        }
+      });
+    }
+
+    // 3. Đổ dữ liệu cũ (Giữ nguyên logic của bạn)
     if (existing && existing.answers && existing.answers.length > 0) {
       isAlreadySubmitted.value = true;
-      
-     // 3. ĐỔ DỮ LIỆU CŨ VÀO FORM ĐỂ XEM LẠI
       existing.answers.forEach((ans: any) => {
         const targetSuffix = ans.targetId ? ans.targetId : 'null';
         const key = `${ans.questionId}_${targetSuffix}`;
         const q = store.feedbackQuestions.find((q:any) => q.id === ans.questionId);
         
-        if (!q) return; // Bỏ qua nếu không tìm thấy câu hỏi
+        if (!q) return;
 
         const qType = (q.questionType || '').toLowerCase();
         const optionsArr = parseOptions(q.options);
 
         if (qType === 'rating') {
            answerForm.value[key] = ans.answerRating || 0;
-           // Đổ lại lý do (nếu có) cho đánh giá < 4 sao
-           if (ans.answerValue) {
-               answerForm.value[`reason_${key}`] = ans.answerValue;
-           }
+           if (ans.answerValue) answerForm.value[`reason_${key}`] = ans.answerValue;
         } 
         else if (qType === 'multiple_choice') {
            if (ans.answerValue) {
-             // 1. Dò tìm vị trí chữ (dùng .trim() để cắt khoảng trắng dư thừa cho an toàn)
              let foundIndex = optionsArr.findIndex((opt: string) => opt.trim() === ans.answerValue.trim());
-             
-             // 2. 🔥 LƯỚI AN TOÀN CHO DỮ LIỆU CŨ: Nếu DB đang lưu thẳng số 0, 1, 2 thay vì chữ
-             if (foundIndex === -1 && !isNaN(Number(ans.answerValue))) {
-                 foundIndex = Number(ans.answerValue);
-             }
-             
+             if (foundIndex === -1 && !isNaN(Number(ans.answerValue))) foundIndex = Number(ans.answerValue);
              answerForm.value[key] = foundIndex !== -1 ? foundIndex : null;
            }
         }
         else if (qType === 'checkbox') {
            if (ans.answerValue) {
              const textAnswers = ans.answerValue.split(',').map((s: string) => s.trim());
-             const indexAnswers = textAnswers
-                .map((text: string) => {
+             const indexAnswers = textAnswers.map((text: string) => {
                     let idx = optionsArr.findIndex((opt: string) => opt.trim() === text);
-                    // 🔥 Lưới an toàn cho dữ liệu cũ của Checkbox
                     if (idx === -1 && !isNaN(Number(text))) idx = Number(text);
                     return idx;
-                })
-                .filter((i: number) => i !== -1 && i < optionsArr.length); // Lọc bỏ index lỗi
+                }).filter((i: number) => i !== -1 && i < optionsArr.length);
              answerForm.value[key] = indexAnswers;
            } else {
              answerForm.value[key] = [];
            }
         } 
         else {
-           // Text thường thì giữ nguyên
            answerForm.value[key] = ans.answerValue;
         }
       });
     } else {
-      // 4. KHỞI TẠO FORM RỖNG (Nếu chưa làm bài)
+      // 4. Khởi tạo Form Rỗng
       if (store.feedbackQuestions) {
         store.feedbackQuestions.forEach((q: any) => {
             const qType = (q.questionType || '').toLowerCase();
             if (qType === 'checkbox') answerForm.value[`${q.id}_null`] = [];
-            if (store.feedbackMentors && isMentorQuestion(q.content)) {
-                 store.feedbackMentors.forEach((m: any) => {
+            
+            // 🔥 DÙNG localFeedbackTargets ĐỂ KHỞI TẠO CHO CẢ 2 NGƯỜI
+            if (localFeedbackTargets.value.length > 0 && isMentorQuestion(q.content)) {
+                 localFeedbackTargets.value.forEach((m: any) => {
                       if (qType === 'checkbox') answerForm.value[`${q.id}_${m.id}`] = [];
                  });
             }
@@ -242,22 +271,22 @@ const submitFeedbackForm = async () => {
       }
 
     } else {
-      // --- KIỂM TRA PHẦN 2 (MENTOR) ---
-      if (store.feedbackMentors && store.feedbackMentors.length > 0) {
-        for (const mentor of store.feedbackMentors) {
+      // --- KIỂM TRA PHẦN 2 (NHÂN SỰ GIẢNG DẠY) ---
+      // 🔥 SỬA DÒNG NÀY ĐỂ KIỂM TRA CẢ 2 NGƯỜI
+      if (localFeedbackTargets.value && localFeedbackTargets.value.length > 0) {
+        for (const mentor of localFeedbackTargets.value) {
           const val = answerForm.value[`${q.id}_${mentor.id}`];
-          
-          // Check câu hỏi bắt buộc
+          // Check bắt buộc
           if (q.isRequired && !hasValue(val)) {
-            ElMessage.warning(`Vui lòng đánh giá Mentor ${mentor.fullName} ở câu: "${q.content}"`);
+            ElMessage.warning(`Vui lòng đánh giá ${mentor.role} ${mentor.fullName} ở câu: "${q.content}"`);
             return;
           }
 
-          // 🔥 Check bắt buộc nhập lý do nếu sao < 4
+          // Check lý do dưới 4 sao
           if (qType === 'rating' && val > 0 && val < 4) {
             const reason = answerForm.value[`reason_${q.id}_${mentor.id}`];
             if (!reason || String(reason).trim() === '') {
-              ElMessage.warning(`Vui lòng nhập lý do đánh giá dưới 4 sao cho Mentor ${mentor.fullName}`);
+              ElMessage.warning(`Vui lòng nhập lý do đánh giá dưới 4 sao cho ${mentor.role} ${mentor.fullName}`);
               return;
             }
           }
@@ -988,20 +1017,20 @@ const parseOptions = (options: any): string[] => {
               </div>
             </div>
 
-            <div v-if="store.feedbackMentors && store.feedbackMentors.length > 0">
+            <div v-if="localFeedbackTargets && localFeedbackTargets.length > 0">
               <h3 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2 border-b pb-2">
                 <Users class="w-5 h-5 text-indigo-600" />
-                2. Đánh giá Mentor đồng hành
+                2. Đánh giá Nhân sự giảng dạy
               </h3>
 
-              <div v-for="mentor in store.feedbackMentors" :key="mentor.id" class="mb-6 bg-indigo-50/50 p-5 rounded-xl border border-indigo-100">
+              <div v-for="mentor in localFeedbackTargets" :key="mentor.id" class="mb-6 bg-indigo-50/50 p-5 rounded-xl border border-indigo-100">
                 <div class="flex items-center gap-3 mb-4 bg-white p-3 rounded-lg shadow-sm border border-indigo-50">
                   <div class="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center font-bold text-lg">
-                    {{ mentor.fullName.charAt(0) }}
+                    {{ mentor.fullName.charAt(0).toUpperCase() }}
                   </div>
                   <div>
                     <h4 class="font-bold text-gray-900">{{ mentor.fullName }}</h4>
-                    <p class="text-xs text-gray-500">Mentor hướng dẫn lộ trình</p>
+                    <p class="text-xs text-gray-500">{{ mentor.role }}</p>
                   </div>
                 </div>
 
@@ -1026,7 +1055,7 @@ const parseOptions = (options: any): string[] => {
                             v-model="answerForm[`reason_${question.id}_${mentor.id}`]" 
                             :disabled="isAlreadySubmitted"
                             type="textarea" :rows="2" 
-                            placeholder="Vui lòng nhận xét để Mentor cải thiện tốt hơn (Bắt buộc)..." 
+                            placeholder="Vui lòng nhận xét để nhân sự cải thiện tốt hơn (Bắt buộc)..." 
                           />
                         </div>
                       </div>
@@ -1054,7 +1083,7 @@ const parseOptions = (options: any): string[] => {
                       </div>
 
                       <div v-else-if="(question.questionType || '').toLowerCase() === 'text'">
-                        <el-input v-model="answerForm[`${question.id}_${mentor.id}`]" :disabled="isAlreadySubmitted" type="textarea" :rows="2" placeholder="Nhận xét riêng về Mentor này..." />
+                        <el-input v-model="answerForm[`${question.id}_${mentor.id}`]" :disabled="isAlreadySubmitted" type="textarea" :rows="2" placeholder="Nhận xét riêng về nhân sự này..." />
                       </div>
                       
                       <div v-else>

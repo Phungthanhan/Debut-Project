@@ -33,54 +33,69 @@
         </el-button>
       </div>
 
-      <div
-        class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-wrap gap-4 items-center"
-      >
-        <el-input
-          v-model="filter.keyword"
-          placeholder="Tìm kiếm theo tên lớp..."
-          class="w-full md:w-80 custom-radius"
-          size="large"
-          clearable
-          @clear="fetchData"
-          @keyup.enter="fetchData"
-        >
-          <template #prefix>
-            <el-icon class="text-slate-400"><Search /></el-icon>
-          </template>
-        </el-input>
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <div class="flex flex-wrap gap-4 items-center">
+            <el-input
+              v-model="filter.keyword"
+              placeholder="Tìm kiếm theo tên lớp..."
+              class="w-full md:flex-1 custom-radius"
+              size="large"
+              clearable
+            >
+              <template #prefix><el-icon class="text-slate-400"><Search /></el-icon></template>
+            </el-input>
+            <el-select
+              v-model="filter.status"
+              placeholder="Tất cả trạng thái"
+              clearable
+              size="large"
+              class="w-full md:w-64 custom-radius"
+            >
+                <el-option label="Tất cả trạng thái" value="" />
+                <el-option label="⚠️ Chờ duyệt (Pending)" value="PENDING_DECISION" />
+                <el-option label="📝 Nháp (Draft)" value="DRAFT" />
+                <el-option label="🟢 Đang mở (Open)" value="OPEN" />
+                <el-option label="🔒 Đã chốt (Confirmed)" value="CONFIRMED" />
+                <el-option label="🏁 Đã đóng (Closed)" value="CLOSED" />
+                <el-option label="❌ Đã hủy (Cancelled)" value="CANCELLED" />
+            </el-select>
+        </div>
 
-        <el-select
-          v-model="filter.status"
-          placeholder="Tất cả trạng thái"
-          clearable
-          size="large"
-          @change="fetchData"
-          class="w-full md:w-64 custom-radius"
-        >
-          <el-option label="Tất cả" value="" />
-          <el-option
-            label="⚠️ Chờ duyệt (Pending Decision)"
-            value="PENDING_DECISION"
-          />
-          <el-option label="📝 Nháp (Draft)" value="DRAFT" />
-          <el-option label="🟢 Đang mở (Open)" value="OPEN" />
-          <el-option label="🔒 Đã chốt (Confirmed)" value="CONFIRMED" />
-          <el-option label="🏁 Đã đóng (Closed)" value="CLOSED" />
-          <el-option label="❌ Đã hủy (Cancelled)" value="CANCELLED" />
-        </el-select>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4 border-t border-slate-100">
+    <el-select v-model="filter.sortDir" placeholder="Sắp xếp" class="w-full custom-radius">
+        <el-option label="Mới nhất trước" value="desc" />
+        <el-option label="Cũ nhất trước" value="asc" />
+    </el-select>
+            <el-select
+                v-model="filter.instructorId"
+                placeholder="Lọc theo Giảng viên"
+                clearable filterable
+                class="w-full custom-radius"
+            >
+                <el-option v-for="inst in instructorOptions" :key="inst.id" :label="inst.fullName || inst.email" :value="inst.id" />
+            </el-select>
 
-        <el-button
-          size="large"
-          type="primary"
-          plain
-          class="!rounded-lg !px-6"
-          @click="fetchData"
-        >
-          Áp dụng
-        </el-button>
+            <el-select
+                v-model="filter.ownerId"
+                placeholder="Lọc theo Owner (Người tạo)"
+                clearable filterable
+                class="w-full custom-radius"
+            >
+                <el-option v-for="owner in ownerOptions" :key="owner.id" :label="owner.fullName || owner.email" :value="owner.id" />
+            </el-select>
+
+            <el-date-picker
+                v-model="filter.dateRange"
+                type="daterange"
+                range-separator="-"
+                start-placeholder="Từ ngày tạo"
+                end-placeholder="Đến ngày tạo"
+                format="DD/MM/YYYY"
+                value-format="YYYY-MM-DD"
+                class="!w-full custom-radius"
+            />
+        </div>
       </div>
-
       <div
         class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden"
       >
@@ -346,16 +361,7 @@
 
                 <el-tooltip content="Xóa" v-if="row.status === 'DRAFT'">
                   <div class="inline-block mx-0.5">
-                    <el-popconfirm
-                      title="Xóa vĩnh viễn?"
-                      @confirm="handleDelete(row.id)"
-                      width="200"
-                      confirm-button-type="danger"
-                    >
-                      <template #reference>
-                        <el-button type="danger" plain circle icon="Delete" size="small" />
-                      </template>
-                    </el-popconfirm>
+                    <el-button type="danger" plain circle icon="Delete" size="small" @click="handleDelete(row.id)" />
                   </div>
                 </el-tooltip>
 
@@ -417,28 +423,46 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, computed, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage, ElMessageBox, ElDatePicker, ElSelect, ElOption } from "element-plus";
 import {
   Plus,
   Search,
-  Switch, // Vẫn giữ import
+  Switch, 
   Calendar,
   Platform,
 } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 
 import { ClassService } from "../services/class.service";
+import { useClassStore } from "@/modules/class_service_management/stores/class.store"; 
 import ClassDecisionModal from "@/modules/class_service_management/pages/ClassDecisionModal.vue";
 import TransferOwnerModal from "@/modules/class_service_management/pages/TransferOwnerModal.vue";
 import SubstituteRequestModal from "@/modules/class_service_management/pages/SubstituteRequestModal.vue";
 
+const classStore = useClassStore();
 const router = useRouter();
 const loading = ref(false);
 const tableData = ref([]);
 const total = ref(0);
-const filter = reactive({ page: 1, limit: 10, keyword: "", status: "", class_type_id: 1 });
+const filter = reactive({ 
+  page: 1, limit: 10, keyword: "", status: "", class_type_id: 1,
+  instructorId: null as number | null, ownerId: null as number | null,
+  dateRange: null as any,
+  sortDir: "desc" 
+});
+
+const instructorOptions = computed(() => classStore.instructors);
+const ownerOptions = ref<any[]>([]);
+
+const loadFilterOptions = async () => {
+  await classStore.fetchInstructors(); // Lấy GV từ store
+  try {
+    const res: any = await ClassService.searchOperators(""); // Lấy Admin/Operator làm Owner
+    if (res.result) ownerOptions.value = res.result;
+  } catch (e) {}
+};
 
 const decisionModal = reactive({ visible: false, data: undefined as any });
 const transferModal = reactive({ visible: false, data: undefined as any });
@@ -457,15 +481,19 @@ const openSubstituteModal = (row: any) => {
 const fetchData = async () => {
   loading.value = true;
   try {
-    const res: any = await ClassService.getClasses(filter);
+    const apiParams: any = { ...filter };
+    if (apiParams.dateRange && apiParams.dateRange.length === 2) {
+      apiParams.startDate = apiParams.dateRange[0] + "T00:00:00";
+      apiParams.endDate = apiParams.dateRange[1] + "T23:59:59";
+    }
+    delete apiParams.dateRange;
+    apiParams.sort = "createdAt," + apiParams.sortDir; 
+    delete apiParams.sortDir; 
+
+    const res: any = await ClassService.getClasses(apiParams);
     if (res.code === 1000 || res.code === 200) {
-      if (res.result && res.result.content) {
-        tableData.value = res.result.content;
-        total.value = res.result.totalElements;
-      } else if (Array.isArray(res.result)) {
-        tableData.value = res.result;
-        total.value = res.result.length;
-      }
+      tableData.value = res.result?.content || res.result || [];
+      total.value = res.result?.totalElements || res.result?.length || 0;
     }
   } catch (error) {
     ElMessage.error("Không thể tải danh sách lớp học");
@@ -473,6 +501,15 @@ const fetchData = async () => {
     loading.value = false;
   }
 };
+
+watch(
+  () => [filter.keyword, filter.status, filter.instructorId, filter.ownerId, filter.dateRange, filter.sortDir],
+  () => {
+    filter.page = 1; 
+    fetchData();
+  },
+  { deep: true }
+);
 
 const openDecisionModal = (row: any) => {
   decisionModal.data = row;
@@ -501,11 +538,27 @@ const handlePublish = async (id: number) => {
 
 const handleDelete = async (id: number) => {
   try {
-    await ClassService.deleteClass(id);
+    const { value: reason } = await ElMessageBox.prompt(
+      "Vui lòng nhập lý do xóa bản nháp này:",
+      "Xác nhận xóa vĩnh viễn",
+      { 
+        confirmButtonText: "Xóa Lớp", 
+        cancelButtonText: "Đóng",
+        confirmButtonClass: "el-button--danger",
+        inputValidator: (value) => {
+          if (!value || value.trim() === '') return 'Lý do hủy không được để trống!';
+          if (value.length < 5) return 'Lý do phải có ít nhất 5 ký tự!';
+          if (value.length > 255) return 'Lý do không được vượt quá 255 ký tự!';
+          if (/[<>]/.test(value)) return 'Lý do không được chứa ký tự đặc biệt (<, >)!';
+          return true; 
+        }
+      }
+    );
+    await ClassService.deleteClass(id); 
     ElMessage.success("Đã xóa lớp nháp");
     fetchData();
-  } catch (e) {
-    ElMessage.error("Lỗi xóa");
+  } catch (e: any) {
+    if (e !== "cancel") ElMessage.error("Lỗi xóa lớp");
   }
 };
 
@@ -514,7 +567,19 @@ const handleCancel = async (id: number) => {
     const { value: reason } = await ElMessageBox.prompt(
       "Nhập lý do hủy lớp",
       "Xác nhận hủy",
-      { confirmButtonText: "Hủy Lớp", confirmButtonClass: "el-button--danger" },
+      { 
+        confirmButtonText: "Hủy Lớp", 
+        cancelButtonText: "Đóng",
+        confirmButtonClass: "el-button--danger",
+        // 🌟 BỘ VALIDATE HOÀN CHỈNH CHO POPUP (Chống trống + Chống dài)
+        inputValidator: (value) => {
+          if (!value || value.trim() === '') return 'Lý do hủy không được để trống!';
+          if (value.length < 5) return 'Lý do phải có ít nhất 5 ký tự!';
+          if (value.length > 255) return 'Lý do không được vượt quá 255 ký tự!';
+          if (/[<>]/.test(value)) return 'Lý do không được chứa ký tự đặc biệt (<, >)!';
+          return true; 
+        }
+      }
     );
     await ClassService.cancelClass(id, reason);
     ElMessage.success("Đã hủy lớp");
@@ -606,6 +671,7 @@ const getStatusLabel = (status: string) => {
 };
 
 onMounted(() => {
+  loadFilterOptions(); 
   fetchData();
 });
 </script>

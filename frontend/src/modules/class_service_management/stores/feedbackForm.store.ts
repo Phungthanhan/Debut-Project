@@ -50,7 +50,20 @@ export const useFeedbackFormStore = defineStore("feedbackForm", {
     async fetchForms(page: number, size: number, filters: any) {
       this.loading = true;
       try {
-        const params = { page, size, ...filters };
+        // 🌟 CHUYỂN ĐỔI sortDir THÀNH CHUẨN MÀ SPRING BOOT HIỂU (sort=createdAt,desc)
+        const sortParam = filters.sortDir ? `createdAt,${filters.sortDir}` : `createdAt,desc`;
+
+        const params: Record<string, any> = { 
+            page, 
+            size, 
+            sort: sortParam 
+        };
+
+        // Lọc bỏ chuỗi rỗng
+        if (filters.search?.trim()) params.search = filters.search.trim();
+        if (filters.appliesTo) params.appliesTo = filters.appliesTo;
+        if (filters.isActive !== undefined) params.isActive = filters.isActive;
+
         const res: any = await FeedbackService.getAll(params);
         if (res && res.result) {
           this.forms = res.result.content || [];
@@ -69,6 +82,16 @@ export const useFeedbackFormStore = defineStore("feedbackForm", {
 
     async createForm(data: any) {
       try {
+        const codeRegex = /^[a-zA-Z0-9_]+$/; 
+        if (!codeRegex.test(data.code)) {
+            ElMessage.error("Mã Form không được chứa ký tự đặc biệt hay khoảng trắng!");
+            return false;
+        }
+        if (data.name.length > 150) {
+            ElMessage.error("Tên Form không được vượt quá 150 ký tự!");
+            return false;
+        }
+
         const res: any = await FeedbackService.create(data);
         ElMessage.success("Tạo form thành công!");
         return res?.result?.id || true;
@@ -77,7 +100,6 @@ export const useFeedbackFormStore = defineStore("feedbackForm", {
         return false;
       }
     },
-
     async updateFormInfo(id: number, data: FeedbackForm) {
       try {
         await FeedbackService.update(id, data);

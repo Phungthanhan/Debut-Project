@@ -4,6 +4,7 @@ import { ElSelect, ElOption, ElDatePicker } from 'element-plus';
 import { X, ListFilter } from "lucide-vue-next";
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 import { CoachingStatus } from "@/modules/class_service_management/stores/coaching.store";
+import type { UserShortInfo } from "@/modules/user/services/user.service";
 
 // Props & Emits
 const props = defineProps<{
@@ -11,6 +12,13 @@ const props = defineProps<{
   status: string;
   priceRange: string;
   dateRange: any;
+  studentId: number | null;
+  instructorId: number | null;
+  operatorId: number | null;
+  sortBy: string;
+  students: UserShortInfo[];
+  instructors: UserShortInfo[];
+  operators: UserShortInfo[];
 }>();
 
 const emit = defineEmits<{
@@ -19,6 +27,10 @@ const emit = defineEmits<{
   (e: 'update:priceRange', val: string): void;
   (e: 'update:dateRange', val: any): void;
   (e: 'create'): void;
+  (e: 'update:studentId', val: number | null): void;
+  (e: 'update:instructorId', val: number | null): void;
+  (e: 'update:operatorId', val: number | null): void;
+  (e: 'update:sortBy', val: string): void;
 }>();
 
 // State
@@ -26,12 +38,27 @@ const localSearch = ref(props.search);
 const localStatus = ref(props.status);
 const localPrice = ref(props.priceRange);
 const localDate = ref(props.dateRange);
+const localStudent = ref(props.studentId);
+const localInstructor = ref(props.instructorId);
+const localOperator = ref(props.operatorId);
+const localSort = ref(props.sortBy);
 
 // Watchers
 watch(localSearch, (val) => emit('update:search', val));
 watch(localStatus, (val) => emit('update:status', val));
 watch(localPrice, (val) => emit('update:priceRange', val));
 watch(localDate, (val) => emit('update:dateRange', val));
+watch(localStudent, (val) => emit('update:studentId', val));
+watch(localInstructor, (val) => emit('update:instructorId', val));
+watch(localOperator, (val) => emit('update:operatorId', val));
+watch(localSort, (val) => emit('update:sortBy', val));
+
+const sortOptions = [
+  { label: 'Mới nhất', value: 'createdAt' },
+  { label: 'Cũ nhất', value: 'createdAt_asc' }, // Bạn có thể handle ở store để tách asc/desc
+  { label: 'Học phí tăng dần', value: 'cost_asc' },
+  { label: 'Học phí giảm dần', value: 'cost_desc' },
+];
 
 // Options
 const statusOptions = [
@@ -56,6 +83,10 @@ const resetFilter = () => {
   localStatus.value = "";
   localPrice.value = "";
   localDate.value = null;
+  localStudent.value = null;
+  localInstructor.value = null;
+  localOperator.value = null;
+  localSort.value = 'createdAt';
 };
 
 const clearSearchInput = () => {
@@ -121,6 +152,28 @@ const clearSearchInput = () => {
         <ElSelect v-model="localStatus" placeholder="Trạng thái" clearable filterable class="w-full" size="large">
           <ElOption v-for="opt in statusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
         </ElSelect>
+      </div>
+      <div class="lg:col-span-12 grid grid-cols-1 sm:grid-cols-4 gap-4 items-center mt-4 pt-4 border-t border-gray-100">
+    <div>
+        <ElSelect v-model="localStudent" placeholder="Lọc Học viên" clearable filterable class="w-full">
+            <ElOption v-for="user in students" :key="user.id" :label="user.fullName || user.email" :value="user.id" />
+          </ElSelect>
+        </div>
+        <div>
+          <ElSelect v-model="localInstructor" placeholder="Lọc Giảng viên" clearable filterable class="w-full">
+            <ElOption v-for="user in instructors" :key="user.id" :label="user.fullName || user.email" :value="user.id" />
+          </ElSelect>
+        </div>
+        <div>
+          <ElSelect v-model="localOperator" placeholder="Lọc Trợ giảng" clearable filterable class="w-full">
+            <ElOption v-for="user in operators" :key="user.id" :label="user.fullName || user.email" :value="user.id" />
+          </ElSelect>
+        </div>
+        <div>
+          <ElSelect v-model="localSort" placeholder="Sắp xếp" class="w-full">
+            <ElOption v-for="opt in sortOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </ElSelect>
+        </div>
       </div>
     </div>
   </div>

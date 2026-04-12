@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted, h, watch, onActivated } from 'vue';
+import { ref, onMounted, h, watch, onActivated, computed, reactive } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { ElMessage, ElTag, ElButton, ElMessageBox, ElTooltip } from 'element-plus';
+import { Search } from 'lucide-vue-next';
+import { ElMessage, ElTag, ElButton, ElMessageBox, ElDatePicker, ElSelect, ElOption, ElInput } from 'element-plus';
 import {
     FileText, CheckCircle, XCircle, Eye, Settings,
     User, Calendar, Link as LinkIcon, Image as ImageIcon, BookOpen, RefreshCcw, Info,
@@ -22,6 +23,62 @@ const { adminProposals: proposals, loading } = storeToRefs(store);
 const showDetailModal = ref(false);
 const selectedProposal = ref<WorkshopProposal | null>(null);
 const processing = ref(false);
+
+const filter = reactive({
+    keyword: '',
+    status: '',
+    instructorName: '',
+    dateRange: null as any,
+    sortDir: 'desc',
+    page: 1,
+    limit: 10
+});
+
+const processedProposals = computed(() => {
+    let result = proposals.value || [];
+
+    if (filter.keyword.trim()) {
+        const kw = filter.keyword.toLowerCase();
+        result = result.filter(p => p.topic?.toLowerCase().includes(kw));
+    }
+
+    if (filter.status) {
+        result = result.filter(p => p.status?.toLowerCase() === filter.status.toLowerCase());
+    }
+
+    if (filter.instructorName.trim()) {
+        const instKw = filter.instructorName.toLowerCase();
+        result = result.filter(p => p.instructorName?.toLowerCase().includes(instKw));
+    }
+
+    if (filter.dateRange && filter.dateRange.length === 2) {
+        const start = new Date(filter.dateRange[0]).getTime();
+        const end = new Date(filter.dateRange[1]).getTime() + 86399999; 
+        result = result.filter(p => {
+            if (!p.createdAt) return false;
+            const time = new Date(p.createdAt).getTime();
+            return time >= start && time <= end;
+        });
+    }
+    result = result.sort((a, b) => {
+        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        
+        if (filter.sortDir === 'asc') {
+            return timeA - timeB;
+        } else {
+            return timeB - timeA; 
+        }
+    });
+
+    return result;
+});
+
+const paginatedProposals = computed(() => {
+    const start = (filter.page - 1) * filter.limit;
+    const end = start + filter.limit;
+    return processedProposals.value.slice(start, end);
+});
 
 const goToSetup = (classId: number) => {
     router.push({ name: 'admin-workshop-detail', params: { id: classId } });
@@ -142,7 +199,6 @@ const columns = [
         };
         const s = map[val.toLowerCase()] || { type: 'info', label: val };
 
-        // Hiển thị tiến độ xác nhận của GV (Chỉ áp dụng khi đang ở trạng thái approved)
         if (val.toLowerCase() === 'approved') {
             // 🌟 SỬA Ở ĐÂY: Thêm toán tử || để bắt cả 2 trường hợp tên biến
             const isConfirmed = row.isInstructorConfirmed || row.instructorConfirmed;
@@ -194,6 +250,9 @@ const columns = [
     }
 ];
 
+watch(() => [filter.keyword, filter.status, filter.instructorName, filter.dateRange, filter.sortDir], () => {
+    filter.page = 1;
+});
 onMounted(fetchData);
 watch(() => route.path, () => { fetchData(); });
 onActivated(() => { fetchData(); });
@@ -205,14 +264,66 @@ onActivated(() => { fetchData(); });
             <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
                 <FileText class="w-6 h-6 text-purple-600" /> Quản Lý Đề Xuất
             </h1>
-            <el-button @click="fetchData" :loading="loading" circle>
-                <template #icon>
-                    <RefreshCcw class="w-4 h-4" />
-                </template>
-            </el-button>
+            <div class="flex items-center gap-3">
+                <el-select v-model="filter.sortDir" class="w-48" size="large">
+                    <el-option label="Mới nhất trước" value="desc" />
+                    <el-option label="Cũ nhất trước" value="asc" />
+                </el-select>
+
+                <el-button @click="fetchData" :loading="loading" circle>
+                    <template #icon><RefreshCcw class="w-4 h-4" /></template>
+                </el-button>
+            </div>
         </div>
 
-        <DataTable :data="proposals" :columns="columns" v-loading="loading" />
+        <div class="bg-gray-50 rounded-xl border border-gray-200 p-4 mb-6 space-y-4">
+            <div class="flex flex-wrap gap-4 items-center">
+                <el-input v-model="filter.keyword" placeholder="Tìm kiếm tên Workshop..." class="w-full md:flex-1" size="large" clearable>
+                    <template #prefix><Search class="w-4 h-4 text-gray-400" /></template>
+                </el-input>
+
+                <el-select v-model="filter.status" placeholder="Trạng thái" clearable size="large" class="w-full md:w-48">
+                    <el-option label="Chờ duyệt" value="pending" />
+                    <el-option label="Đã duyệt" value="approved" />
+                    <el-option label="Hoàn thành" value="completed" />
+                    <el-option label="Đã đánh giá" value="rated" />
+                    <el-option label="Từ chối" value="rejected" />
+                    <el-option label="Đã hủy" value="cancelled" />
+                </el-select>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-gray-200">
+                <el-input v-model="filter.instructorName" placeholder="Tìm tên Giảng viên..." size="large" clearable />
+                <el-date-picker
+                    v-model="filter.dateRange"
+                    type="daterange"
+                    range-separator="-"
+                    start-placeholder="Từ ngày gửi"
+                    end-placeholder="Đến ngày gửi"
+                    format="DD/MM/YYYY"
+                    value-format="YYYY-MM-DD"
+                    class="!w-full"
+                    size="large"
+                />
+            </div>
+        </div>
+
+        <DataTable :data="paginatedProposals" :columns="columns" v-loading="loading" />
+            <div class="px-6 py-3 border-t border-gray-100 bg-gray-50/40 flex justify-between items-center">
+                <span class="text-xs text-gray-400">
+                    Hiển thị {{ paginatedProposals.length }} / {{ processedProposals.length }} đề xuất
+                </span>
+                
+                <el-pagination
+                    v-if="processedProposals.length > 0"
+                    v-model:current-page="filter.page"
+                    v-model:page-size="filter.limit"
+                    :page-sizes="[5, 10, 20, 50]"
+                    background
+                    layout="sizes, prev, pager, next"
+                    :total="processedProposals.length"
+                />
+            </div>
 
         <el-dialog v-model="showDetailModal" title="Chi Tiết Đề Xuất Workshop" width="800px" top="5vh">
             <div v-if="selectedProposal" class="space-y-6 pb-4">

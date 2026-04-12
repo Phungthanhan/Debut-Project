@@ -18,7 +18,7 @@ import { affiliateRoutes } from "@/modules/affiliate/router";
 import { lmsAffiliateRoutes } from '@/modules/lms_affiliate/router'; // 🌟 THÊM DÒNG NÀY
 import authRoutes from "@/modules/auth/router";
 import userRoutes from "@/modules/user/router";
-import lecturerRoutes from "@/modules/lecturer_profiles/router";
+import { adminProfileRoute, instructorProfileRoute, studentProfileRoute } from "@/modules/Profiles_roles/router";
 import adminRoutes from "@/modules/user_management/router";
 import superAdminRoutes from "@/modules/system_governance/router";
 import publicRoutes from "@/modules/public_pages/router";
@@ -33,6 +33,7 @@ import {lmsAdminRoutes} from "@/modules/lms_admin/router";
 import { crmAdminRoutes, crmPortalRoutes, crmPublicRoutes } from "@/modules/customer_relationship_management/router";
 
 import { coachingAdminRoutes, coachingInstructorRoutes, coachingStudentRoutes } from "@/modules/coaching_group/router";
+import { instructorWorkshop } from "@/modules/workshop_management/router";
 import { enrollmentRoutes } from "@/modules/enrollment/router";
 import adminPromotionRoutes from "@/modules/promotion/router";
 import workshopRoutes from "@/modules/workshop_management/router";
@@ -40,13 +41,10 @@ import classServiceRoutes from "@/modules/class_service_management/router";
 import adminFinanceRoutes, { studentFinanceRoutes } from "@/modules/finance/router";
 import { 
   studentReferralRoutes, 
-  instructorReferralRoutes, 
   staffReferralRoutes, 
   adminReferralRoutes, 
   superAdminReferralRoutes 
 } from "@/modules/referral/router";
-
-// 🔥 IMPORT MẢNG ADMIN DASHBOARD MỚI
 import { adminDashboardRoutes } from "@/modules/admin_dashboard/router"; 
 import NotFoundView from "@/modules/NotFoundView.vue";
 import { mktAdminRoutes, mktAffiliateRoutes } from "@/modules/mkt_materials/router";
@@ -64,7 +62,7 @@ const instructorRoutes: RouteRecordRaw = {
     {
       path: "dashboard",
       name: "InstructorDashboard",
-      component: () => import("@/modules/dashboard/pages/StaffDashboard.vue"),
+      component: () => import("@/modules/dashboard/pages/InstructorDashboard.vue"),
       meta: { title: "Tổng quan Giảng viên" },
     },
     {
@@ -74,22 +72,32 @@ const instructorRoutes: RouteRecordRaw = {
       meta: { title: "Lịch giảng dạy" },
     },
     {
-      path: "classes",
-      component: () => import("@/modules/class_service_management/pages/ClassList.vue"),
-      meta: { title: "Lớp học phụ trách" },
+      path: "notifications",
+      name: "InstructorNotifications",
+      component: () => import("@/modules/notification/pages/NotificationPage.vue"),
+      meta: { title: "Thông báo của tôi" },
     },
     {
-      path: "coaching",
-      component: () => import("@/modules/class_service_management/pages/coaching_1_1/CoachingList.vue"),
-      meta: { title: "Phiên Coaching 1:1" },
+      path: "workshops/proposals",
+      component: () => import("@/modules/workshop_management/pages/instructor/WorkshopProposalList.vue"),
+      meta: { title: "Đề xuất Workshop" },
     },
+
     {
-      path: "feedbacks",
+      // 🌟 Màn hình danh sách (Đã thêm từ câu trước)
+      path: "feedbacks/instructor/:id", 
       component: () => import("@/modules/class_service_management/pages/feedback/check_feedback/ClassFeedbackList.vue"),
       meta: { title: "Đánh giá từ học viên" },
     },
-    ...instructorReferralRoutes,
-    ...coachingInstructorRoutes
+    {
+      // 🌟 MÀN HÌNH CHI TIẾT (THÊM VÀO ĐÂY)
+      path: "feedback-results/:id", 
+      component: () => import("@/modules/class_service_management/pages/feedback/check_feedback/FeedbackResultDetail.vue"),
+      meta: { title: "Chi tiết bài đánh giá" },
+    },
+    ...coachingInstructorRoutes,
+    ...instructorWorkshop,
+    ...instructorProfileRoute,
   ],
 };
 
@@ -160,7 +168,7 @@ const routes: RouteRecordRaw[] = [
       ...discManagerRoutes,
       ...operatingRoutes,
       ...classPrepRoutes,
-      ...lecturerRoutes,
+      ...adminProfileRoute,
       ...adminRoutes,
       ...adminPromotionRoutes,
       ...workshopRoutes,
@@ -222,7 +230,8 @@ const routes: RouteRecordRaw[] = [
       ...coachingStudentRoutes,
       ...studentFinanceRoutes,
       ...studentCertificationRoutes,
-      ...studentReferralRoutes
+      ...studentReferralRoutes,
+      ...studentProfileRoute,
     ],
   },
   {

@@ -4,14 +4,21 @@ import { ElInput, ElSelect, ElOption } from 'element-plus';
 import { Search, Filter, X, ListFilter } from "lucide-vue-next";
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 
-const props = defineProps<{ searchQuery: string; priceFilter: string; studentFilter: string; }>();
+const props = defineProps<{ 
+  searchQuery: string; 
+  priceFilter: string; 
+  studentFilter: string;
+  sortDir: string; 
+}>();
 const emit = defineEmits<{
   (e: 'update:searchQuery', val: string): void;
   (e: 'update:priceFilter', val: string): void;
   (e: 'update:studentFilter', val: string): void;
   (e: 'create'): void;
+  (e: 'update:sortDir', val: string): void;
 }>();
 
+const localSort = ref(props.sortDir);
 const localSearch = ref(props.searchQuery);
 const localPrice = ref(props.priceFilter);
 const localStudent = ref(props.studentFilter);
@@ -19,6 +26,7 @@ const localStudent = ref(props.studentFilter);
 watch(localSearch, (val) => emit('update:searchQuery', val));
 watch(localPrice, (val) => emit('update:priceFilter', val));
 watch(localStudent, (val) => emit('update:studentFilter', val));
+watch(localSort, (val) => emit('update:sortDir', val));
 
 const reset = () => { localSearch.value = ""; localPrice.value = ""; localStudent.value = ""; };
 </script>

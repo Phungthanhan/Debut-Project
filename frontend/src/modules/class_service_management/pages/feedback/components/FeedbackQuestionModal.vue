@@ -67,17 +67,31 @@ watch(() => props.modelValue, (val) => {
   }
 });
 
-const addOption = () => qForm.choiceOptions.push("");
+const addOption = () => {
+    if (qForm.choiceOptions.length >= 10) {
+        return ElMessage.warning("Một câu hỏi trắc nghiệm chỉ được có tối đa 10 lựa chọn!");
+    }
+    qForm.choiceOptions.push("");
+}
 const removeOption = (index: number) => qForm.choiceOptions.splice(index, 1);
 const getOptionLabel = (index: number) => String.fromCharCode(65 + index);
 
 const handleSubmit = () => {
   if (!qForm.content.trim()) return ElMessage.warning("Vui lòng nhập nội dung câu hỏi");
-
+  if (/[<>]/.test(qForm.content)) {
+      return ElMessage.warning("Nội dung câu hỏi không được chứa ký tự < hoặc >");
+  }
   let finalOptions = null;
   if (['multiple_choice', 'checkbox'].includes(qForm.questionType)) {
-    const validOptions = qForm.choiceOptions.filter(opt => opt.trim() !== "");
-    if (validOptions.length < 2) return ElMessage.warning("Nhập ít nhất 2 lựa chọn");
+    const validOptions = qForm.choiceOptions.map(opt => opt.trim()).filter(opt => opt !== "");
+    
+    // Kiểm tra trùng lặp
+    const uniqueOptions = new Set(validOptions);
+    if (uniqueOptions.size !== validOptions.length) {
+        return ElMessage.error("Các lựa chọn đáp án không được trùng lặp nội dung!");
+    }
+    
+    if (validOptions.length < 2) return ElMessage.warning("Nhập ít nhất 2 lựa chọn khác nhau");
     finalOptions = JSON.stringify(validOptions);
   }
 

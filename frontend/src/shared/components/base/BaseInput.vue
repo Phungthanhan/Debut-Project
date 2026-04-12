@@ -22,6 +22,7 @@ const props = withDefaults(defineProps<InputProps>(), {
 
 const emit = defineEmits<{
   (e: "update:modelValue", value: string | number | null | undefined): void;
+  (e: "blur", event: FocusEvent): void;
 }>();
 
 const handleInput = (event: Event) => {
@@ -70,6 +71,7 @@ const handleInput = (event: Event) => {
         :min="type === 'number' && preventNegative ? (min !== undefined ? min : 0) : min"
         :max="max"
         @input="handleInput"
+        @blur="emit('blur', $event)"
         class="flex h-10 w-full rounded-[var(--radius-md)] border bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-sm)] ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-[var(--text-disabled)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-200"
         :class="[
           error

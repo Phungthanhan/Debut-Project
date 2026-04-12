@@ -6,7 +6,6 @@ import { Search, Plus, ClipboardList, LayoutTemplate } from "lucide-vue-next";
 
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 import BaseInput from "@/shared/components/base/BaseInput.vue";
-import BaseSelect from "@/shared/components/base/BaseSelect.vue";
 import DataTable from "@/shared/components/base/BaseTable.vue";
 import LockSwitch from "@/shared/components/base/LockSwitch.vue";
 import EditButton from "@/shared/components/EditButton.vue";
@@ -27,20 +26,22 @@ const showModal = ref(false);
 const submitting = ref(false);
 
 // Form Model & Filter
-const formModel = reactive({ code: "", name: "", appliesTo: "PUBLIC_CLASS", version: 1 });
+const formModel = reactive({ code: "", name: "", appliesTo: "CLASS", version: 1 });
 const errors = reactive({ code: "", name: "" });
 const searchQuery = ref("");
 const filterAppliesTo = ref("");
 const filterStatus = ref("");
 const currentPage = ref(1);
 const pageSize = ref(10);
+const sortDir = ref("desc");
 
 // --- LOAD DATA ---
 const loadData = () => {
     store.fetchForms(currentPage.value, pageSize.value, {
         search: searchQuery.value,
         appliesTo: filterAppliesTo.value || undefined,
-        isActive: filterStatus.value === "" ? undefined : (filterStatus.value === "true")
+        isActive: filterStatus.value === "" ? undefined : (filterStatus.value === "true"),
+        sortDir: sortDir.value // 🌟 TRUYỀN THÊM BIẾN SORT XUỐNG STORE
     });
 };
 
@@ -48,11 +49,13 @@ const loadClassTypes = async () => {
     try {
         const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
         const res = await axios.get('http://localhost:8080/api/v1/admin/class-types', {
-            headers: { Authorization: `Bearer ${token}` }
+            headers: { Authorization: `Bearer ${token}` },
+            params: { page: 1, size: 100 } 
         });
-        classTypes.value = res.data?.result || [];
+        // 🌟 FIX LỖI DROPDOWN TRỐNG: Lấy đúng mảng dữ liệu dù có phân trang hay không
+        const rawData = res.data?.result?.content || res.data?.result || res.data || [];
+        classTypes.value = Array.isArray(rawData) ? rawData : [];
         
-        // Gán giá trị mặc định cho form tạo mới
         if (classTypes.value.length > 0) {
             formModel.appliesTo = classTypes.value[0].code;
         }
@@ -61,24 +64,51 @@ const loadClassTypes = async () => {
     }
 };
 
-watch([searchQuery, filterAppliesTo, filterStatus], () => { currentPage.value = 1; loadData(); });
+// 🌟 FIX LỖI SORT: Thêm sortDir vào mảng theo dõi (watch)
+watch([searchQuery, filterAppliesTo, filterStatus, sortDir], () => { 
+    currentPage.value = 1; 
+    loadData(); 
+});
+
 const handleSizeChange = (val: number) => { pageSize.value = val; currentPage.value = 1; loadData(); };
 const handleCurrentChange = (val: number) => { currentPage.value = val; loadData(); };
 
-// --- ACTIONS ---
 const validate = () => {
     let isValid = true;
-    errors.code = ""; errors.name = "";
-    if (!formModel.code.trim()) { errors.code = "Mã Form không được để trống"; isValid = false; }
-    if (!formModel.name.trim()) { errors.name = "Tên Form không được để trống"; isValid = false; }
-    return isValid;
+    errors.code = ""; 
+    errors.name = "";
+    
+    // Biểu thức kiểm tra mã độc (chứa dấu < hoặc >)
+    const xssRegex = /[<>]/;
+
+    // 1. Validate Mã Form
+    if (!formModel.code.trim()) { 
+        errors.code = "Mã Form không được để trống"; 
+        isValid = false; 
+    } else if (xssRegex.test(formModel.code)) {
+        errors.code = "Mã Form không được chứa ký tự < hoặc > (Chống mã độc)";
+        isValid = false;
+    }
+    
+    // 2. Validate Tên Form
+    if (!formModel.name.trim()) { 
+        errors.name = "Tên Form không được để trống"; 
+        isValid = false; 
+    } else if (xssRegex.test(formModel.name)) {
+        errors.name = "Tên Form không được chứa ký tự < hoặc > (Chống mã độc)";
+        isValid = false;
+    } else if (/\d/.test(formModel.name)) { 
+        errors.name = "Tên Form chỉ được nhập chữ, không được chứa số!"; 
+        isValid = false;
+    }
+    
+    return isValid; 
 };
 
 const handleCreate = async () => {
     if (!validate()) return;
     submitting.value = true;
 
-    // Gọi Store Action
     const result = await store.createForm(formModel);
 
     submitting.value = false;
@@ -88,7 +118,6 @@ const handleCreate = async () => {
         formModel.name = "";
         formModel.appliesTo = classTypes.value.length > 0 ? classTypes.value[0].code : "";
 
-        // Nếu trả về ID thì chuyển trang, không thì reload
         if (typeof result === 'number') {
             router.push({ name: 'admin-feedback-detail', params: { id: result } });
         } else {
@@ -100,17 +129,16 @@ const handleCreate = async () => {
 const toggleStatus = async (row: FeedbackForm, newValue: boolean) => {
     if (!row.id) return;
     const oldVal = row.isActive;
-    row.isActive = newValue; // Optimistic UI
+    row.isActive = newValue; 
 
     const success = await store.toggleFormStatus(row, newValue);
-    if (!success) row.isActive = oldVal; // Revert nếu lỗi
+    if (!success) row.isActive = oldVal; 
 };
 
 const openDetail = (row: FeedbackForm) => {
     if (row.id) router.push({ name: 'admin-feedback-detail', params: { id: row.id } });
 };
 
-// 🔥 SỬA MẢNG COLUMNS THÀNH COMPUTED
 const columns = computed(() => [
     { key: 'code', label: 'Mã Form', width: '150px', render: (val: string) => h('span', { class: 'font-mono text-xs font-bold text-gray-500 bg-gray-100 px-2 py-1 rounded border' }, val) },
     {
@@ -120,7 +148,6 @@ const columns = computed(() => [
     {
         key: 'appliesTo', label: 'Áp dụng cho', width: '220px', align: 'center',
         render: (val: string) => {
-            // Tự động tìm tên loại lớp từ DB
             const matchedType = classTypes.value.find(c => c.code === val);
             const label = matchedType ? matchedType.name : val;
             return h(ElTag, { type: 'primary', effect: 'plain', class: 'font-medium' }, () => label);
@@ -160,8 +187,7 @@ onMounted(() => {
                         class="text-3xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600 flex items-center gap-3">
                         <ClipboardList class="w-8 h-8 text-blue-600" /> Quản Lý Feedback
                     </h1>
-                    <p class="text-gray-500 mt-2 text-base font-medium">Thiết lập các mẫu đánh giá chất lượng đào tạo.
-                    </p>
+                    <p class="text-gray-500 mt-2 text-base font-medium">Thiết lập các mẫu đánh giá chất lượng đào tạo.</p>
                 </div>
                 <ElButton 
                     v-permission="'FEEDBACK_FORM_CREATE'"
@@ -181,23 +207,27 @@ onMounted(() => {
                         </BaseInput>
                     </div>
                     <div class="md:col-span-4">
-                        <BaseSelect v-model="filterAppliesTo" class="!h-10">
-                            <option value="">Tất cả loại lớp</option>
-                            <option v-for="ct in classTypes" :key="ct.code" :value="ct.code">
-                                {{ ct.name }}
-                            </option>
-                        </BaseSelect>
+                        <ElSelect v-model="filterAppliesTo" placeholder="Tất cả loại hình áp dụng" clearable class="w-full !h-10" size="large">
+                            <ElOption v-for="ct in classTypes" :key="ct.code" :label="ct.name" :value="ct.code" />
+                        </ElSelect>
                     </div>
                     <div class="md:col-span-3">
-                        <ElSelect v-model="filterStatus" placeholder="Trạng thái" clearable class="w-full !h-10"
-                            size="large">
+                        <ElSelect v-model="filterStatus" placeholder="Trạng thái" clearable class="w-full !h-10" size="large">
                             <ElOption label="Tất cả trạng thái" value="" />
                             <ElOption label="Đang hoạt động" value="true" />
                             <ElOption label="Đã lưu trữ" value="false" />
                         </ElSelect>
                     </div>
                 </div>
-
+                <div class="bg-gray-50 p-4 rounded-t-lg border-b border-gray-100 flex flex-wrap gap-4 items-center justify-between">
+                    <div class="flex gap-4 w-full md:w-auto">
+                        <ElSelect v-model="sortDir" class="!h-9 w-40">
+                            <ElOption label="Mới nhất trước" value="desc" />
+                            <ElOption label="Cũ nhất trước" value="asc" />
+                        </ElSelect>
+                    </div>
+                    <BaseButton variant="default" size="sm" @click="loadData">Làm mới</BaseButton>
+                </div>
                 <div class="p-5" v-loading="loading">
                     <DataTable :data="forms" :columns="columns"
                         header-cell-class-name="!bg-gray-50 !text-gray-700 !font-bold !uppercase !text-xs !py-4"
@@ -223,15 +253,15 @@ onMounted(() => {
                 </template>
 
                 <div class="py-6 space-y-5 px-4">
-                    <BaseInput v-model="formModel.code" label="Mã Form (Unique)" placeholder="VD: FB_END_COURSE"
-                        :error="errors.code" />
-                    <BaseInput v-model="formModel.name" label="Tên Form" placeholder="VD: Đánh giá cuối khóa"
-                        :error="errors.name" />
-                    <BaseSelect v-model="formModel.appliesTo" label="Áp dụng cho">
-                        <option v-for="ct in classTypes" :key="ct.code" :value="ct.code">
-                            {{ ct.name }} ({{ ct.code }})
-                        </option>
-                    </BaseSelect>
+                    <BaseInput v-model="formModel.code" label="Mã Form (Unique)" placeholder="VD: FB_END_COURSE" :error="errors.code" />
+                    <BaseInput v-model="formModel.name" label="Tên Form" placeholder="VD: Đánh giá cuối khóa" :error="errors.name" />
+                    
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1">Áp dụng cho</label>
+                        <ElSelect v-model="formModel.appliesTo" placeholder="Chọn loại hình" class="w-full" size="large">
+                            <ElOption v-for="ct in classTypes" :key="ct.code" :label="`${ct.name} (${ct.code})`" :value="ct.code" />
+                        </ElSelect>
+                    </div>
                 </div>
 
                 <template #footer>

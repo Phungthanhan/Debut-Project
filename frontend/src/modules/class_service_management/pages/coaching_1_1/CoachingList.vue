@@ -11,7 +11,7 @@ import { useCoachingColumns } from "../../services/coaching.config";
 import { UserService, type UserShortInfo } from "@/modules/user/services/user.service";
 import { useCoachingStore } from "@/modules/class_service_management/stores/coaching.store";
 import { storeToRefs } from "pinia";
-import { CoachingService, type CoachingSession } from "../../services/coaching.service";
+import { type CoachingSession } from "../../services/coaching.service";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 
 const authStore = useAuthStore();
@@ -104,7 +104,18 @@ const changeStatus = async (row: any, action: 'confirm' | 'cancel' | 'complete')
       await ElMessageBox.confirm(`Duyệt và mở lịch cho phiên này?`, "Duyệt Phiên", { confirmButtonText: 'Duyệt', type: 'info' });
       success = await store.changeStatus(row.id, 'confirm');
     } else if (action === 'cancel') {
-      const { value } = await ElMessageBox.prompt('Nhập lý do hủy', 'Xác nhận hủy', { confirmButtonText: 'Hủy lịch', inputPattern: /\S+/, inputErrorMessage: 'Lý do không được để trống' });
+      const { value } = await ElMessageBox.prompt('Nhập lý do hủy phiên coaching này', 'Xác nhận hủy', { 
+        confirmButtonText: 'Hủy lịch', 
+        cancelButtonText: 'Đóng',
+        // 🌟 BỘ VALIDATOR CHO POPUP HỦY
+        inputValidator: (val) => {
+            if (!val || val.trim() === '') return 'Lý do không được để trống!';
+            if (val.length < 5) return 'Lý do phải có ít nhất 5 ký tự!';
+            if (val.length > 255) return 'Lý do không được vượt quá 255 ký tự!';
+            if (/[<>]/.test(val)) return 'Lý do không được chứa ký tự đặc biệt (<, >)!';
+            return true;
+        }
+      });
       success = await store.changeStatus(row.id, 'cancel', value);
     } else if (action === 'complete') {
       await ElMessageBox.confirm(`Xác nhận hoàn thành?`, "Hoàn thành", { confirmButtonText: 'Xác nhận', type: 'success' });
@@ -167,8 +178,19 @@ onMounted(() => { loadData(); loadUsers(); fetchCurrentUser(); });
 
       <div class="ui-card bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden min-h-[600px]">
         <div class="p-1">
-          <CoachingFilter v-model:search="filters.search" v-model:status="filters.status"
-            v-model:priceRange="filters.priceRange" v-model:dateRange="filters.dateRange" />
+          <CoachingFilter 
+            v-model:search="filters.search" 
+            v-model:status="filters.status"
+            v-model:priceRange="filters.priceRange" 
+            v-model:dateRange="filters.dateRange" 
+            v-model:studentId="filters.studentId"
+            v-model:instructorId="filters.instructorId"
+            v-model:operatorId="filters.operatorId"
+            v-model:sortBy="filters.sortBy"
+            :students="students"
+            :instructors="instructors"
+            :operators="operators"
+          />
         </div>
 
         <div v-loading="loading" element-loading-text="Đang tải dữ liệu..." class="px-5 pb-5 min-h-[300px]">

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { ref, reactive, watch, computed, onMounted } from "vue";
 import { ElDialog, ElMessage, ElUpload, type UploadProps, type UploadUserFile } from 'element-plus';
-import { Plus, Box, Edit, CloudUpload, DollarSign, Users, Info, ClipboardList } from "lucide-vue-next";
+import { Plus, Box, Edit, CloudUpload, DollarSign,  Info, ClipboardList } from "lucide-vue-next";
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 import BaseInput from "@/shared/components/base/BaseInput.vue";
-import BaseSelect from "@/shared/components/base/BaseSelect.vue";
 import BaseTextarea from "@/shared/components/base/BaseTextarea.vue";
 import BaseSwitch from "@/shared/components/base/BaseSwitch.vue";
 import { useServicePackageStore, type ServicePackageExtended } from "@/modules/class_service_management/stores/servicePackage.store";
@@ -27,7 +26,11 @@ const form = reactive<ServicePackageExtended & { feedbackFormId?: number | null 
   feedbackFormId: null
 });
 
-const errors = reactive({ code: "", name: "", classTypeId: "", defaultPrice: "", description: "", targetStudentCount: "", minStudentCount: "" });
+const errors = reactive({ 
+  code: "", name: "", classTypeId: "", defaultPrice: "", 
+  description: "", targetStudentCount: "", minStudentCount: "", 
+  feedbackFormId: "", images: "" 
+});
 const isEdit = computed(() => !!props.editData);
 
 watch(() => props.modelValue, (val) => {
@@ -41,7 +44,7 @@ watch(() => props.modelValue, (val) => {
       
       Object.assign(form, { 
         id: undefined, code: "", name: "", description: "", 
-        classTypeId: defaultTypeId, // Gán ngầm bên dưới, không cho user thấy
+        classTypeId: defaultTypeId, 
         defaultPrice: 0, targetStudentCount: 20, minStudentCount: 5, isPublic: true, isActive: true, images: [], feedbackFormId: null 
       });
       fileList.value = [];
@@ -55,11 +58,9 @@ const loadReferenceData = async () => {
     const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
     const headers = { Authorization: `Bearer ${token}` };
     
-    // 1. Lấy Class Types (🔥 ĐÃ THÊM /admin/ VÀO URL)
     const resClass = await axios.get('http://localhost:8080/api/v1/admin/class-types', { headers });
     classTypes.value = resClass.data?.result || resClass.data || [];
 
-    // 2. Lấy Feedback Forms
     const resForms = await axios.get('http://localhost:8080/api/v1/admin/feedback-forms', { headers, params: { size: 100 } });
     feedbackForms.value = resForms.data?.result?.content || [];
   } catch (error) {
@@ -72,69 +73,84 @@ onMounted(() => {
 }); 
 
 const filteredFeedbackForms = computed(() => {
-  return feedbackForms.value.filter(f => f.appliesTo === 'PUBLIC_CLASS' && f.isActive);
+  return feedbackForms.value.filter(f => f.appliesTo === 'CLASS' && f.isActive);
 });
 
 const generatePackageCode = () => `PKG_${Date.now().toString().slice(-6)}`;
 
 const normalizeText = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
 
-const validateForm = () => {
+const validateField = (field: string) => {
+  (errors as any)[field] = ""; 
   let isValid = true;
-  Object.keys(errors).forEach(key => (errors as any)[key] = "");
 
-  // 1. Kiểm tra Hình ảnh
-  if (fileList.value.length === 0) { 
-    ElMessage.error("Vui lòng tải lên ít nhất 1 hình ảnh!"); 
-    isValid = false; 
+  if (field === 'name' || field === 'all') {
+    if (!form.name?.trim()) {
+      errors.name = "Vui lòng nhập tên gói dịch vụ!";
+      isValid = false;
+    } else {
+      const nameRegex = /^[\p{L}0-9\s]+$/u; 
+      if (!nameRegex.test(form.name)) {
+        errors.name = "Tên gói không được chứa ký tự đặc biệt!";
+        isValid = false;
+      } else {
+        const normalizedNewName = normalizeText(form.name);
+        const isDuplicate = store.services.some(pkg => normalizeText(pkg.name) === normalizedNewName && pkg.id !== form.id);
+        if (isDuplicate) {
+          errors.name = "Tên gói dịch vụ này đã tồn tại trong hệ thống!";
+          isValid = false;
+        }
+      }
+    }
   }
 
-  // 2. Kiểm tra Mã gói (Chỉ validate khi Edit)
-  if (isEdit.value && !form.code?.trim()) { 
-    errors.code = "Mã gói không được để trống"; 
-    isValid = false; 
-  }
-
-  // 3. Kiểm tra Tên gói (Không rỗng và Không trùng lặp)
-  if (!form.name?.trim()) { 
-    errors.name = "Tên gói không được để trống"; 
-    isValid = false; 
-  } else {
-    // Check trùng tên với các gói đang hiển thị trên bảng (Ngoại trừ chính nó đang Edit)
-    const normalizedNewName = normalizeText(form.name);
-    const isDuplicateName = store.services.some(pkg => 
-      normalizeText(pkg.name) === normalizedNewName && pkg.id !== form.id
-    );
-    if (isDuplicateName) {
-      errors.name = "Tên gói dịch vụ này đã tồn tại!";
+  if (field === 'code' || field === 'all') {
+    if (form.code?.trim()) {
+      form.code = form.code.toUpperCase().replace(/\s+/g, '_');
+      
+      const codeRegex = /^[A-Z0-9_]+$/;
+      if (!codeRegex.test(form.code)) {
+        errors.code = "Mã gói chỉ được chứa CHỮ IN HOA, số và dấu '_'!";
+        isValid = false;
+      } else {
+        const isDuplicate = store.services.some(pkg => pkg.code === form.code && pkg.id !== form.id);
+        if (isDuplicate) {
+          errors.code = "Mã gói này đã bị trùng, vui lòng chọn mã khác!";
+          isValid = false;
+        }
+      }
+    } else if (isEdit.value) { 
+      errors.code = "Vui lòng nhập mã gói dịch vụ!";
       isValid = false;
     }
   }
 
-  // 4. Kiểm tra Giá tiền
-  if (form.defaultPrice == null || String(form.defaultPrice).trim() === '' || form.defaultPrice <= 0) { 
-    errors.defaultPrice = "Học phí phải là số dương"; 
-    isValid = false; 
-}
-
-  // 5. Kiểm tra logic Sĩ số (Min - Max)
-  const minCount = Number(form.minStudentCount) || 0;
-  const targetCount = Number(form.targetStudentCount) || 0;
-
-  if (minCount < 0) {
-    errors.minStudentCount = "Không được là số âm";
-    isValid = false;
+  if (field === 'feedbackFormId' || field === 'all') {
+    if (!form.feedbackFormId) {
+      errors.feedbackFormId = "Vui lòng chọn Form Đánh giá!";
+      isValid = false;
+    }
   }
-  if (targetCount < 0) {
-    errors.targetStudentCount = "Không được là số âm";
-    isValid = false;
+
+  if (field === 'defaultPrice' || field === 'all') {
+    if (form.defaultPrice == null || String(form.defaultPrice).trim() === '' || form.defaultPrice <= 0) {
+      errors.defaultPrice = "Học phí phải là số dương và lớn hơn 0!";
+      isValid = false;
+    }
   }
-  if (targetCount < minCount) {
-    errors.targetStudentCount = "Mục tiêu (Max) phải lớn hơn hoặc bằng Tối thiểu (Min)";
-    isValid = false;
+
+  if (field === 'images' || field === 'all') {
+    if (fileList.value.length === 0) {
+      errors.images = "Vui lòng tải lên ít nhất 1 hình ảnh mô tả!";
+      isValid = false;
+    }
   }
 
   return isValid;
+};
+
+const validateForm = () => {
+  return validateField('all');
 };
 
 const beforeAvatarUpload: UploadProps['beforeUpload'] = (rawFile) => {
@@ -145,9 +161,8 @@ const beforeAvatarUpload: UploadProps['beforeUpload'] = (rawFile) => {
 
 const uploadFilesToServer = async () => {
   const promises = fileList.value.map(async (file) => {
-    if (file.url && !file.raw) return file.url; // File cũ
+    if (file.url && !file.raw) return file.url; 
     if (file.raw) {
-      // Dùng Store action để upload
       return await store.uploadImage(file.raw);
     }
     return null;
@@ -156,7 +171,7 @@ const uploadFilesToServer = async () => {
 };
 
 const submitForm = async () => {
-  if (!validateForm()) return; // Nếu form không hợp lệ, dừng ngay lập tức
+  if (!validateForm()) return; 
   
   loading.value = true;
   try {
@@ -204,15 +219,17 @@ const submitForm = async () => {
           <label class="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-2">
             <CloudUpload class="w-4 h-4" /> Hình ảnh mô tả (Tối đa 5)
           </label>
-          <div class="bg-gray-50 p-4 rounded-xl border border-dashed border-gray-300">
+          <div class="bg-gray-50 p-4 rounded-xl border border-dashed" :class="errors.images ? 'border-red-400 bg-red-50' : 'border-gray-300'">
             <ElUpload v-model:file-list="fileList" action="#" list-type="picture-card" :auto-upload="false" :limit="5"
               :before-upload="beforeAvatarUpload"
+              @change="validateField('images')"
               :on-preview="(f) => { dialogImageUrl = f.url!; uploadDialogVisible = true; }" accept="image/*">
               <div class="flex flex-col items-center justify-center text-gray-400">
                 <Plus class="w-6 h-6" /><span class="text-xs mt-1">Thêm ảnh</span>
               </div>
             </ElUpload>
           </div>
+          <span v-if="errors.images" class="text-[var(--text-xs)] text-red-500 font-bold mt-1 block">{{ errors.images }}</span>
         </div>
 
         <div class="bg-indigo-50/30 p-5 rounded-xl border border-indigo-100 space-y-4">
@@ -220,13 +237,13 @@ const submitForm = async () => {
             <Info class="w-4 h-4" /> Thông tin cơ bản
           </h3>
           <div class="grid grid-cols-2 gap-5">
-            <div class="space-y-1.5"><label class="text-sm font-semibold text-gray-700">Mã gói <span v-if="isEdit"
-                  class="text-red-500">*</span></label>
-              <BaseInput v-model="form.code" placeholder="Tự động nếu để trống" :error="errors.code" />
+            <div class="space-y-1.5">
+              <label class="text-sm font-semibold text-gray-700">Mã gói <span v-if="isEdit" class="text-red-500">*</span></label>
+              <BaseInput v-model="form.code" @blur="validateField('code')" placeholder="Tự động nếu để trống" :error="errors.code" />
             </div>
-            <div class="space-y-1.5"><label class="text-sm font-semibold text-gray-700">Tên gói <span
-                  class="text-red-500">*</span></label>
-              <BaseInput v-model="form.name" placeholder="VD: Khóa học Java Spring Boot" :error="errors.name" />
+            <div class="space-y-1.5">
+              <label class="text-sm font-semibold text-gray-700">Tên gói <span class="text-red-500">*</span></label>
+              <BaseInput v-model="form.name" @blur="validateField('name')" placeholder="VD: Khóa học Java Spring Boot" :error="errors.name" />
             </div>
           </div>
           <div class="space-y-1.5"><label class="text-sm font-semibold text-gray-700">Mô tả chi tiết</label>
@@ -250,17 +267,18 @@ const submitForm = async () => {
 
               <div class="space-y-1.5">
                 <label class="text-sm font-semibold text-gray-700">Giá niêm yết (VNĐ) <span class="text-red-500">*</span></label>
-                <BaseInput v-model="form.defaultPrice" type="number" min="0" step="10000" :error="errors.defaultPrice" class="!text-emerald-600 !font-bold" />
+                <BaseInput v-model="form.defaultPrice" @blur="validateField('defaultPrice')" type="number" min="0" step="10000" :error="errors.defaultPrice" class="!text-emerald-600 !font-bold" />
               </div>
             </div>
 
             <div class="space-y-1.5 pt-2 border-t border-emerald-100/50">
               <label class="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
-                <ClipboardList class="w-4 h-4 text-emerald-600" /> Cài đặt Form Đánh giá
+                <ClipboardList class="w-4 h-4 text-emerald-600" /> Cài đặt Form Đánh giá <span class="text-red-500">*</span>
               </label>
-              <el-select v-model="form.feedbackFormId" placeholder="Chọn form đánh giá Public..." class="!w-full" size="large" clearable>
+              <el-select v-model="form.feedbackFormId" @change="validateField('feedbackFormId')" placeholder="Chọn form đánh giá Public..." class="!w-full" :class="{'!border-red-500 rounded-md': errors.feedbackFormId}" size="large" clearable>
                 <el-option v-for="f in filteredFeedbackForms" :key="f.id" :label="f.name" :value="f.id" />
               </el-select>
+              <span v-if="errors.feedbackFormId" class="text-[var(--text-xs)] text-red-500 font-bold block mt-1">{{ errors.feedbackFormId }}</span>
               <p class="text-[11px] text-gray-500 mt-1">Hệ thống chỉ hiển thị các Form Đánh Giá dành riêng cho Lớp Public.</p>
             </div>
           </div>
@@ -269,25 +287,24 @@ const submitForm = async () => {
           <div class="flex items-center gap-3 cursor-pointer group" @click="form.isPublic = !form.isPublic">
             <BaseSwitch v-model="form.isPublic" size="sm" />
             <div class="flex flex-col">
-              <span class="text-sm font-bold text-gray-800 group-hover:text-blue-600 transition-colors">Công khai
-                gói</span>
+              <span class="text-sm font-bold text-gray-800 group-hover:text-blue-600 transition-colors">Công khai gói</span>
               <span class="text-[10px] text-gray-400">Hiển thị trên trang chủ</span>
             </div>
           </div>
-          <div class="p-4 bg-gray-50 rounded-lg border border-gray-100 flex items-center justify-between">
-          <div class="flex items-center gap-2 text-gray-700 font-medium">
-            <el-icon class="text-indigo-500"><Info /></el-icon> Trạng thái hiển thị
-          </div>
-          <div v-permission="'SERVICE_PACKAGE_ACTIVATE'" class="flex items-center gap-3 cursor-pointer group" @click="form.isActive = !form.isActive">
-            <BaseSwitch :modelValue="form.isActive ?? false" size="sm" />
-            <div class="flex flex-col">
-              <span class="text-sm font-bold text-gray-800 group-hover:text-green-600 transition-colors">Đang hoạt động</span>
-              <span class="text-[10px] text-gray-400">Cho phép đăng ký</span>
+          <div class="p-4 bg-gray-50 rounded-lg border border-gray-100 flex items-center justify-between flex-1">
+            <div class="flex items-center gap-2 text-gray-700 font-medium">
+              <el-icon class="text-indigo-500"><Info /></el-icon> Trạng thái hiển thị
+            </div>
+            <div v-permission="'SERVICE_PACKAGE_ACTIVATE'" class="flex items-center gap-3 cursor-pointer group" @click="form.isActive = !form.isActive">
+              <BaseSwitch :modelValue="form.isActive ?? false" size="sm" />
+              <div class="flex flex-col">
+                <span class="text-sm font-bold text-gray-800 group-hover:text-green-600 transition-colors">Đang hoạt động</span>
+                <span class="text-[10px] text-gray-400">Cho phép đăng ký</span>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
 
       <template #footer>
         <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">

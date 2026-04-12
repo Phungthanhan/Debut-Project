@@ -84,9 +84,6 @@ onMounted(() => {
             <el-icon><Reading /></el-icon>
             <span>Đào tạo</span>
           </template>
-          <el-menu-item index="/admin/classes">
-            <el-icon><Notebook /></el-icon>Lớp học Public
-          </el-menu-item>
           <el-menu-item index="/admin/disc/templates">
             <el-icon><Document /></el-icon>
             <span>Danh sách Đề thi</span>
@@ -140,11 +137,17 @@ onMounted(() => {
             <el-icon><Management /></el-icon>
             <span>Quản lý lớp học</span>
           </template>
+          <el-menu-item index="/admin/classes">
+            <el-icon><Notebook /></el-icon>Lớp học Public
+          </el-menu-item>
           <el-menu-item index="/admin/coaching-sessions">
             <el-icon><VideoPlay /></el-icon>Lớp Coaching 1:1
           </el-menu-item>
           <el-menu-item index="/admin/workshop-proposals">
             <el-icon><Connection /></el-icon>Workshop & Sự kiện
+          </el-menu-item>
+          <el-menu-item index="/admin/service-packages">
+            <el-icon><DataAnalysis /></el-icon>Gói dịch vụ
           </el-menu-item>
           <el-menu-item index="/admin/analytics">
             <el-icon><DataAnalysis /></el-icon>Báo cáo & Phân tích
