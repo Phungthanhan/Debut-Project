@@ -24,11 +24,13 @@ export const useOperatingStore = defineStore('operating', () => {
   const pendingSchedules = ref<MyScheduleResponse[]>([]);
   const incidents = ref<IncidentResponse[]>([]);
   
-  const filters = ref({
+ const filters = ref({
     fromDate: dayjs().format('YYYY-MM-DD'),
     toDate: dayjs().format('YYYY-MM-DD'),
-    keyword: ''
+    keyword: '',
+    status: 'ALL' // 🔥 Bổ sung thêm dòng này
   });
+
   
   const currentSchedule = ref<ScheduleDetailResponse | null>(null);
   const participants = ref<ParticipantResponse[]>([]);
@@ -41,28 +43,81 @@ export const useOperatingStore = defineStore('operating', () => {
   // ACTIONS - DASHBOARD
   // ==========================================
 
+
   const fetchSchedules = async () => {
     loading.value = true;
     try {
-      const params = {
+      // 1. Trả lại logic gọi 2 lần: Gọi lớp Đã nhận và Yêu cầu mới riêng biệt
+      const paramsAccepted: any = {
         from_date: filters.value.fromDate,
         to_date: filters.value.toDate,
-        keyword: filters.value.keyword
+        status: 'ACCEPTED' // Bắt buộc gửi ACCEPTED để DB hiểu
       };
 
+      const paramsPending: any = {
+        status: 'PENDING' // Bắt buộc gửi PENDING để DB hiểu
+      };
+
+      if (filters.value.keyword && filters.value.keyword.trim() !== '') {
+        paramsAccepted.keyword = filters.value.keyword.trim();
+        paramsPending.keyword = filters.value.keyword.trim();
+      }
+
+      // Gọi 2 API song song cho nhanh
       const [resAccepted, resPending] = await Promise.all([
-        OperatingService.getMySchedules({ 
-          status: 'ACCEPTED', 
-          ...params 
-        }),
-        OperatingService.getMySchedules({ 
-          status: 'PENDING', 
-          ...params 
-        })
+        OperatingService.getMySchedules(paramsAccepted),
+        OperatingService.getMySchedules(paramsPending)
       ]);
 
-      if (resAccepted.code === 1000) acceptedSchedules.value = resAccepted.result || [];
-      if (resPending.code === 1000) pendingSchedules.value = resPending.result || [];
+      let acceptedList = resAccepted.code === 1000 ? resAccepted.result : [];
+      let pendingList = resPending.code === 1000 ? resPending.result : [];
+
+      // ==================================================
+      // 🔥 XỬ LÝ LỌC & SẮP XẾP TRÊN FRONTEND (SIÊU NHANH)
+      // ==================================================
+
+      // 1. Lọc theo trạng thái (LIVE, UPCOMING, COMPLETED)
+      if (filters.value.status !== 'ALL') {
+        acceptedList = acceptedList.filter((item: any) => item.schedule_status === filters.value.status);
+      }
+
+      // 2. Sắp xếp: Ưu tiên Trạng thái -> Mới tương tác -> Giờ học
+      acceptedList.sort((a: any, b: any) => {
+        
+        // --- ƯU TIÊN 1: XẾP THEO TRẠNG THÁI ---
+        // Gán trọng số: LIVE (1) -> UPCOMING (2) -> COMPLETED (3)
+        const getStatusWeight = (status: string) => {
+          if (status === 'LIVE') return 1;
+          if (status === 'UPCOMING') return 2;
+          if (status === 'COMPLETED') return 3;
+          return 4; 
+        };
+
+        const weightA = getStatusWeight(a.schedule_status);
+        const weightB = getStatusWeight(b.schedule_status);
+
+        if (weightA !== weightB) {
+          return weightA - weightB; // Trọng số nhỏ (LIVE) sẽ nổi lên trên
+        }
+
+        // --- ƯU TIÊN 2: NẾU CÙNG TRẠNG THÁI -> XẾP THEO LẦN TƯƠNG TÁC CUỐI ---
+        const timeA = a.updated_at ? new Date(a.updated_at).getTime() : 0;
+        const timeB = b.updated_at ? new Date(b.updated_at).getTime() : 0;
+        
+        if (timeA !== timeB) {
+          return timeB - timeA; // Sắp xếp giảm dần (DESC - Mới nhất lên trên)
+        }
+        
+        // --- ƯU TIÊN 3: NẾU VẪN GIỐNG NHAU -> XẾP THEO GIỜ BẮT ĐẦU HỌC ---
+        const startA = a.start_time ? new Date(a.start_time).getTime() : 0;
+        const startB = b.start_time ? new Date(b.start_time).getTime() : 0;
+        return startA - startB; // Sắp xếp tăng dần (ASC - Học sớm xếp trên)
+      });
+
+      // Gán lại vào State để render ra màn hình
+      acceptedSchedules.value = acceptedList;
+      pendingSchedules.value = pendingList;
+
     } catch (error) {
       console.error('Lỗi tải lịch trực:', error);
       ElMessage.error('Không thể tải dữ liệu lịch trực.');
@@ -71,7 +126,7 @@ export const useOperatingStore = defineStore('operating', () => {
     }
   };
 
-  const setFilters = async (newFilters: { fromDate: string; toDate: string; keyword: string }) => {
+  const setFilters = async (newFilters: { fromDate: string; toDate: string; keyword: string; status: string }) => {
     filters.value = newFilters;
     await fetchSchedules(); 
   };
@@ -305,6 +360,38 @@ export const useOperatingStore = defineStore('operating', () => {
     }
   };
 
+  const generateMeetingLink = async (id: number, type: ScheduleType) => {
+  processing.value = true;
+  try {
+    const res: any = await OperatingService.generateMeetingLink(id, type);
+    
+    // BE của bạn trả link về ở trường message
+    const link = res.result || res.message;
+
+    if (res.code === 1000 && link && link.startsWith('http')) {
+      // 🔥 SỬA: Cập nhật state bằng cách thay thế Object để ép Vue render lại
+      if (currentSchedule.value) {
+        currentSchedule.value = {
+          ...currentSchedule.value,
+          meeting_link: link, // Đảm bảo trùng với tên trường ở giao diện
+          is_custom_meeting_link: false
+        };
+      }
+      
+      ElMessage.success('Đã khởi tạo link Google Meet tự động.');
+      return link; 
+    }
+  } catch (error: any) {
+    ElMessage.error(error.response?.data?.message || 'Lỗi khi tạo link tự động.');
+  } finally {
+    processing.value = false;
+  }
+  return null;
+};
+
+  // NHỚ EXPORT HÀM NÀY Ở RETURN CUỐI FILE NHÉ:
+  // generateMeetingLink,
+
   return {
     acceptedSchedules,
     pendingSchedules,
@@ -330,6 +417,7 @@ export const useOperatingStore = defineStore('operating', () => {
     fetchRecap,
     saveRecordingLink,
     saveDraftRecap,
-    publishRecap
+    publishRecap,
+    generateMeetingLink
   };
 });

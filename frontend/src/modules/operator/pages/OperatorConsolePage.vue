@@ -67,18 +67,44 @@
       </div>
     </div>
 
-    <el-dialog v-model="showLinkModal" title="Cập nhật Link Meet (Khẩn cấp)" width="400px">
-      <p class="text-sm text-gray-500 mb-2">Chỉ dùng khi link cũ bị lỗi hoặc hết hạn.</p>
-      <el-input v-model="newMeetingLink" placeholder="https://meet.google.com/..." />
-      <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="showLinkModal = false">Hủy</el-button>
-          <el-button type="primary" :loading="store.processing" @click="handleUpdateLink">
-            Cập nhật
-          </el-button>
-        </span>
-      </template>
-    </el-dialog>
+    <el-dialog v-model="showLinkModal" title="Quản lý Link Meet" width="450px">
+  <p class="text-sm text-gray-500 mb-4">Bạn có thể tạo link tự động có Bot hỗ trợ Record, hoặc dán link thủ công.</p>
+  
+  <div class="mb-4">
+    <el-button 
+      type="success" 
+      plain 
+      class="w-full font-bold h-12" 
+      :loading="store.processing" 
+      @click="handleAutoGenerate"
+    >
+      <el-icon class="mr-2 text-lg"><VideoCamera /></el-icon> TẠO LINK MEET TỰ ĐỘNG
+    </el-button>
+    <p class="text-xs text-center text-green-600 mt-2">* Khuyên dùng: Hệ thống tự động ghi hình & gửi Recap.</p>
+  </div>
+
+  <div class="flex items-center my-5">
+    <div class="flex-1 border-t border-gray-200"></div>
+    <span class="px-3 text-xs text-gray-400 font-medium uppercase">Hoặc dán link thủ công</span>
+    <div class="flex-1 border-t border-gray-200"></div>
+  </div>
+
+  <el-input v-model="newMeetingLink" placeholder="https://meet.google.com/..." clearable />
+  
+  <template #footer>
+    <span class="dialog-footer">
+      <el-button @click="showLinkModal = false">Đóng</el-button>
+      <el-button 
+        type="primary" 
+        :loading="store.processing" 
+        :disabled="!newMeetingLink" 
+        @click="handleUpdateLink"
+      >
+        Lưu link thủ công
+      </el-button>
+    </span>
+  </template>
+</el-dialog>
 
   </div>
 </template>
@@ -117,6 +143,17 @@ const openLinkModal = () => {
     newMeetingLink.value = store.currentSchedule.meeting_link || '';
   }
   showLinkModal.value = true;
+};
+
+
+const handleAutoGenerate = async () => {
+  // 1. Gọi store tạo link
+  const newLink = await store.generateMeetingLink(scheduleId, scheduleType);
+  
+  if (newLink) {
+    // 2. Gán vào biến local để ô input trong modal hiện link mới
+    newMeetingLink.value = newLink;
+  }
 };
 
 const handleUpdateLink = async () => {

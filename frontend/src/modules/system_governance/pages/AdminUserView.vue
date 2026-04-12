@@ -1,338 +1,415 @@
-<!-- frontend/src/modules/system_governance/pages/AdminUserView.vue -->
 <template>
-  <div class="page-container">
-    <div class="page-header">
+  <div class="page-container bg-slate-50 min-h-screen p-8">
+    <div class="page-header flex justify-between items-center mb-6">
       <div>
-        <h1 class="page-title">Quản trị viên & Nhân sự</h1>
-        <p class="page-subtitle">
+        <h1 class="text-2xl font-bold text-slate-800">
+          Quản trị viên & Nhân sự
+        </h1>
+        <p class="text-slate-500 text-sm mt-1">
           Quản lý danh sách và quyền truy cập hệ thống.
         </p>
       </div>
-      <!-- <el-button type="primary" size="large" @click="openInviteModal">
-        <el-icon class="mr-2"><Plus /></el-icon> Mời Nhân sự
-      </el-button> -->
+      <BaseButton
+        @click="refreshData"
+        variant="outline"
+        size="sm"
+        :loading="store.isLoading"
+      >
+        <RefreshCw class="w-4 h-4 mr-2" /> Làm mới
+      </BaseButton>
     </div>
 
-    <el-card shadow="never" class="table-card">
-      <div class="filter-bar">
-        <el-input
-          v-model="searchKeyword"
-          placeholder="Tìm kiếm theo tên hoặc email..."
-          prefix-icon="Search"
-          style="width: 300px"
-          @keyup.enter="handleSearch"
-          clearable
-          @clear="handleSearch"
-        />
+    <BaseCard class="mb-6 border-none shadow-sm p-6">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
+        <div class="md:col-span-7">
+          <label
+            class="text-[11px] font-bold text-slate-400 uppercase mb-2 block ml-1"
+          >
+            Tìm kiếm
+          </label>
+          <BaseInput
+            v-model="filters.keyword"
+            placeholder="Tìm kiếm theo email..."
+            @input="onInputSearch"
+            clearable
+          >
+            <template #prefix
+              ><Search class="w-4 h-4 text-slate-400"
+            /></template>
+          </BaseInput>
+        </div>
+
+        <div class="md:col-span-5">
+          <label
+            class="text-[11px] font-bold text-slate-400 uppercase mb-2 block ml-1"
+          >
+            Lọc theo vai trò
+          </label>
+          <BaseSelect v-model="filters.role" @change="handleSearch">
+            <option value="">Tất cả vai trò</option>
+            <option
+              v-for="role in availableRoles"
+              :key="role.value"
+              :value="role.value"
+            >
+              {{ role.label }}
+            </option>
+          </BaseSelect>
+        </div>
+      </div>
+    </BaseCard>
+
+    <BaseCard class="p-0 border-none shadow-sm overflow-hidden bg-white">
+      <div class="w-full overflow-x-auto">
+        <div class="min-w-[1000px]">
+          <template
+            v-if="
+              store.isLoading || (paginatedAdmins && paginatedAdmins.length > 0)
+            "
+          >
+            <BaseTable
+              :data="paginatedAdmins"
+              :columns="adminColumns"
+              :loading="store.isLoading"
+            />
+          </template>
+
+          <div v-else class="py-16 flex justify-center">
+            <BaseEmptyState
+              variant="search"
+              title="Không tìm thấy kết quả"
+              description="Không có quản trị viên nào khớp với bộ lọc tìm kiếm của bạn."
+            />
+          </div>
+        </div>
       </div>
 
-      <el-table
-        :data="store.adminUsers"
-        style="width: 100%"
-        v-loading="store.isLoading"
-        :header-cell-style="{ background: '#f8fafc', color: '#64748b' }"
-      >
-        <el-table-column label="Thông tin Admin" min-width="250">
-          <template #default="{ row }">
-            <div class="user-info-col">
-              <el-avatar 
-                :size="36" 
-                :style="{ background: stringToColor(row.email) }"
-                class="mr-3"
-              >
-                {{ row.email?.charAt(0).toUpperCase() }}
-              </el-avatar>
-              
-              <div class="info-text">
-                <span class="email-text">{{ row.email }}</span>
-              </div>
-            </div>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="Vai trò" min-width="200">
-          <template #default="{ row }">
-            <div class="role-tags">
-              <el-tag
-                v-for="role in row.roles"
-                :key="role"
-                size="small"
-                :type="getRoleType(role)"
-                class="mr-1"
-                effect="plain"
-              >
-                {{ role }}
-              </el-tag>
-            </div>
-          </template>
-        </el-table-column>
-
-       <el-table-column label="Trạng thái" width="150" align="center">
-          <template #default="{ row }">
-            <el-tag
-              :type="row.status === 'active' ? 'success' : 'danger'"
-              effect="light"
-              round
-            >
-              <span class="dot" :class="row.status === 'active' ? 'bg-green' : 'bg-red'"></span>
-              {{ row.status === 'active' ? 'Hoạt động' : 'Đã khóa' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="Đăng nhập cuối" width="180">
-          <template #default="{ row }">
-            <span class="text-secondary text-sm">
-              {{ row.lastLogin ? formatDate(row.lastLogin) : "Chưa đăng nhập" }}
-            </span>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="Thao tác" width="100" align="right">
-          <template #default="{ row }">
-            <el-popconfirm
-              title="Bạn chắc chắn muốn thu hồi quyền?"
-              @confirm="handleRevoke(row.id)"
-            >
-              <template #reference>
-                <el-button
-                  type="danger"
-                  link
-                  size="small"
-                  :disabled="isSelf(row.email)"
-                >
-                  <el-icon :size="18"><Delete /></el-icon>
-                </el-button>
-              </template>
-            </el-popconfirm>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <div class="pagination-wrapper">
+      <div class="p-4 flex justify-between items-center border-t bg-white">
+        <span class="text-xs text-slate-400 ml-4">
+          Tổng số: {{ filteredAdmins.length }} bản ghi
+        </span>
         <el-pagination
           background
-          layout="total, prev, pager, next"
-          :total="store.totalAdmins"
+          layout="prev, pager, next"
+          :total="filteredAdmins.length"
           :page-size="pageSize"
           :current-page="currentPage"
           @current-change="handlePageChange"
         />
       </div>
-    </el-card>
+    </BaseCard>
 
-    <!-- <el-dialog v-model="showInviteModal" title="Mời Cộng sự mới" width="500px">
-      <el-form label-position="top">
-        <el-form-item label="Email">
-          <el-input v-model="inviteForm.email" placeholder="admin@goalin.com" />
-        </el-form-item>
-        <el-form-item label="Vai trò">
-          <el-select
-            v-model="inviteForm.roleIds"
-            multiple
-            placeholder="Chọn role"
-            style="width: 100%"
-          >
-            <el-option
-              v-for="role in store.roles"
-              :key="role.id"
-              :label="role.name"
-              :value="role.id"
-            />
-          </el-select>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="showInviteModal = false">Hủy</el-button>
-        <el-button type="primary" @click="submitInvite" :loading="isSubmitting"
-          >Gửi lời mời</el-button
-        >
-      </template>
-    </el-dialog> -->
+    <BaseDialog
+      :isOpen="showConfirmRevoke"
+      title="Cảnh báo thu hồi quyền"
+      :description="`Bạn có chắc chắn muốn thu hồi toàn bộ quyền của tài khoản [${selectedAdmin?.email}]? Thao tác này không thể hoàn tác.`"
+      confirmText="Đồng ý thu hồi"
+      cancelText="Hủy bỏ"
+      @confirm="executeRevoke"
+      @cancel="showConfirmRevoke = false"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, reactive } from "vue";
-import { useSuperAdminStore } from '@/modules/system_governance/stores/super-admin.store';
-import { useAuthStore } from '@/modules/system_governance/stores/auth';
-import { Plus, Delete, Search } from "@element-plus/icons-vue";
+import { onMounted, ref, reactive, h, computed } from "vue";
+import { useSuperAdminStore } from "@/modules/system_governance/stores/super-admin.store";
+import { useAuthStore } from "@/modules/system_governance/stores/auth";
+import { Search, RefreshCw, Trash2 } from "lucide-vue-next";
+import { debounce } from "lodash-es";
 import { ElMessage } from "element-plus";
+
+// Base Components
+import BaseCard from "@/shared/components/base/BaseCard.vue";
+import BaseTable from "@/shared/components/base/BaseTable.vue";
+import BaseButton from "@/shared/components/base/BaseButton.vue";
+import BaseBadge from "@/shared/components/base/BaseBadge.vue";
+import BaseAvatar from "@/shared/components/base/BaseAvatar.vue";
+import BaseInput from "@/shared/components/base/BaseInput.vue";
+import BaseSelect from "@/shared/components/base/BaseSelect.vue";
+import BaseDialog from "@/shared/components/base/BaseDialog.vue";
+import BaseEmptyState from "@/shared/components/base/BaseEmptyState.vue";
+
+// FIX TYPESCRIPT 1: TẠO INTERFACE RÕ RÀNG, BỎ 'any'
+interface AdminUser {
+  id: number;
+  email: string;
+  roles?: string[];
+  status?: string;
+  lastLogin?: string;
+}
 
 const store = useSuperAdminStore();
 const authStore = useAuthStore();
-// const showInviteModal = ref(false);
-const isSubmitting = ref(false);
-const searchKeyword = ref("");
-const inviteForm = reactive({ email: "", roleIds: [] as number[] });
 
-// Pagination State
 const currentPage = ref(1);
 const pageSize = ref(20);
 
+const filters = reactive({
+  keyword: "",
+  role: "",
+});
+
+const showConfirmRevoke = ref(false);
+const selectedAdmin = ref<AdminUser | null>(null);
+
+// FIX LOGIC ROLE: Hardcode tránh mất option khi phân trang + Thêm TODO nợ kỹ thuật
+// TODO: Chờ Backend bổ sung API GET /roles để render động. Tạm thời hardcode để Client-side Filter hoạt động đủ.
+const availableRoles = [
+  { label: "Super Admin", value: "SUPER_ADMIN" },
+  { label: "Office Admin", value: "OFFICE_ADMIN" },
+  { label: "Office Staff", value: "OFFICE_STAFF" },
+  { label: "Instructor", value: "INSTRUCTOR" },
+  { label: "Student", value: "STUDENT" },
+  { label: "Affiliate", value: "AFFILIATE" }, // Đã sửa lỗi đánh máy (affiliate1 -> AFFILIATE)
+  { label: "Nhân viên 1", value: "NHAN_VIEN_1" }, // Cân nhắc xóa nếu là mock data
+];
+
+// --- CÁCH B: LOGIC LỌC VÀ PHÂN TRANG 100% TRÊN CLIENT ---
+
+// Lọc Data
+const filteredAdmins = computed(() => {
+  let list = store.adminUsers || [];
+
+  if (filters.role) {
+    list = list.filter(
+      (user: AdminUser) => user.roles && user.roles.includes(filters.role),
+    );
+  }
+
+  if (filters.keyword.trim()) {
+    const kw = filters.keyword.trim().toLowerCase();
+    list = list.filter(
+      (user: AdminUser) => user.email && user.email.toLowerCase().includes(kw),
+    );
+  }
+
+  return list;
+});
+
+// Cắt Data cho trang hiện tại
+const paginatedAdmins = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value;
+  const end = start + pageSize.value;
+  return filteredAdmins.value.slice(start, end);
+});
+
 onMounted(async () => {
   await loadData();
-  await store.fetchRoles();
 });
 
 const loadData = async () => {
-  await store.fetchAdmins(
-    currentPage.value,
-    pageSize.value,
-    searchKeyword.value,
-  );
+  // Lấy tối đa 1000 bản ghi về 1 lần để giao diện tự Lọc & Phân trang (Vì Backend chưa hỗ trợ lọc)
+  await store.fetchAdmins(1, 1000, undefined, undefined);
 };
 
 const handleSearch = () => {
   currentPage.value = 1;
-  loadData();
 };
+
+// FIX UX DEBOUNCE: Không gọi API lại, chỉ set trang 1, Computed sẽ lo phần còn lại
+const onInputSearch = debounce(() => {
+  currentPage.value = 1;
+}, 300);
 
 const handlePageChange = (page: number) => {
   currentPage.value = page;
+};
+
+const refreshData = () => {
+  filters.keyword = "";
+  filters.role = "";
+  currentPage.value = 1;
   loadData();
 };
 
-// const openInviteModal = () => {
-//   inviteForm.email = "";
-//   inviteForm.roleIds = [];
-//   showInviteModal.value = true;
-// };
+const adminColumns = [
+  {
+    key: "info",
+    label: "Thông tin Admin",
+    render: (_: unknown, row: AdminUser) =>
+      h("div", { class: "min-w-[250px] px-6 py-4 flex items-center gap-3" }, [
+        h(BaseAvatar, {
+          name: row.email,
+          size: "sm",
+          class: "shrink-0 shadow-sm",
+        }),
+        h(
+          "span",
+          { class: "text-[13px] font-semibold text-slate-700 truncate block" },
+          row.email,
+        ),
+      ]),
+  },
+  {
+    key: "roles",
+    label: "Vai trò",
+    render: (roles: string[]) =>
+      h(
+        "div",
+        { class: "min-w-[200px] px-6 py-4 flex flex-wrap gap-2" },
+        (roles || []).map((r) => {
+          // FIX LOGIC MÀU BADGE: Không dẫm chân lên nhau
+          const isSuper = r.includes("SUPER_ADMIN");
+          const isOffice = r.includes("ADMIN") && !r.includes("SUPER_ADMIN");
+          const isAffiliate = r.toLowerCase().includes("affiliate");
 
-// const submitInvite = async () => {
-//   if (!inviteForm.email || inviteForm.roleIds.length === 0) {
-//     ElMessage.warning("Vui lòng nhập đủ thông tin");
-//     return;
-//   }
-//   isSubmitting.value = true;
-//   try {
-//     await store.inviteAdmin(inviteForm.email, inviteForm.roleIds);
-//     ElMessage.success("Đã gửi lời mời thành công");
-//     showInviteModal.value = false;
-//     // Reload lại trang 1
-//     currentPage.value = 1;
-//     loadData();
-//   } catch (e: any) {
-//     ElMessage.error(e.response?.data?.message || "Gửi lời mời thất bại");
-//   } finally {
-//     isSubmitting.value = false;
-//   }
-// };
+          return h(
+            BaseBadge,
+            {
+              variant: isSuper
+                ? "destructive"
+                : isOffice
+                  ? "warning"
+                  : isAffiliate
+                    ? "secondary"
+                    : "primary",
+              class:
+                "text-[10px] font-bold px-2.5 py-1 uppercase tracking-wider border",
+            },
+            () => r,
+          );
+        }),
+      ),
+  },
+  {
+    key: "status",
+    label: "Trạng thái",
+    render: (_: unknown, row: AdminUser) => {
+      const currentStatus = (row.status || "").toLowerCase();
+      const isActive =
+        currentStatus === "active" || currentStatus === "hoạt động";
 
-const handleRevoke = async (userId: number) => {
+      return h(
+        "div",
+        { class: "w-[140px] px-6 py-4 flex items-center gap-2" },
+        [
+          h("span", {
+            class: `w-2.5 h-2.5 rounded-full shrink-0 shadow-sm ${isActive ? "bg-emerald-500" : "bg-red-500"}`,
+          }),
+          h(
+            "span",
+            { class: "text-[12px] text-slate-600 font-medium" },
+            isActive ? "Hoạt động" : "Đã khóa",
+          ),
+        ],
+      );
+    },
+  },
+  {
+    key: "lastLogin",
+    label: "Đăng nhập cuối",
+    render: (_: unknown, row: AdminUser) =>
+      h(
+        "div",
+        { class: "w-[160px] px-6 py-4 text-[12px]" },
+        row.lastLogin
+          ? h("span", { class: "text-slate-600" }, formatDate(row.lastLogin))
+          : h("span", { class: "text-slate-400 italic" }, "Chưa đăng nhập"),
+      ),
+  },
+  {
+    key: "actions",
+    label: "Thao tác",
+    render: (_: unknown, row: AdminUser) => {
+      const isSuper = row.roles?.some((r: string) => r.includes("SUPER_ADMIN"));
+      const isMe = isSelf(row.email);
+      const isProtected = isSuper || isMe;
+
+      return h("div", { class: "w-[80px] px-6 py-4 flex justify-center" }, [
+        h(
+          BaseButton,
+          {
+            variant: "ghost",
+            size: "sm",
+            disabled: isProtected,
+            class: isProtected
+              ? "text-slate-300 cursor-not-allowed opacity-50"
+              : "text-red-400 hover:text-red-600 hover:bg-red-50 transition-all rounded-full p-2",
+            onClick: () => {
+              if (!isProtected) handleRevokeClick(row);
+            },
+          },
+          () => h(Trash2, { class: "w-4.5 h-4.5" }),
+        ),
+      ]);
+    },
+  },
+];
+
+const handleRevokeClick = (row: AdminUser) => {
+  if (row.roles?.some((r: string) => r.includes("SUPER_ADMIN"))) {
+    ElMessage.error(
+      "Từ chối truy cập: Không thể thu hồi quyền của Super Admin khác!",
+    );
+    return;
+  }
+  if (isSelf(row.email)) {
+    ElMessage.error(
+      "Từ chối truy cập: Bạn không thể tự thu hồi quyền của chính mình!",
+    );
+    return;
+  }
+
+  selectedAdmin.value = row;
+  showConfirmRevoke.value = true;
+};
+
+const executeRevoke = async () => {
+  if (!selectedAdmin.value) return;
   try {
-    await store.revokeAdmin(userId);
-    ElMessage.success("Đã thu hồi quyền");
+    await store.revokeAdmin(selectedAdmin.value.id);
+    ElMessage.success(
+      `Đã thu hồi thành công quyền của ${selectedAdmin.value.email}`,
+    );
+    showConfirmRevoke.value = false;
+
+    // FIX LỖI PHÂN TRANG: Lùi 1 trang nếu xóa item cuối cùng của trang hiện tại
+    if (paginatedAdmins.value.length === 1 && currentPage.value > 1) {
+      currentPage.value--;
+    }
+
+    loadData();
   } catch (e) {
-    ElMessage.error("Lỗi khi thu hồi quyền");
+    ElMessage.error("Lỗi khi thu hồi quyền. Vui lòng thử lại.");
   }
 };
 
-// Helpers
 const isSelf = (email: string) => authStore.user?.email === email;
-const formatDate = (str: string) => new Date(str).toLocaleDateString("vi-VN");
-const getRoleType = (role: string) =>
-  role.includes("SUPER") ? "danger" : "primary";
-const stringToColor = (str: string) => {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++)
-    hash = str.charCodeAt(i) + ((hash << 5) - hash);
-  const c = (hash & 0x00ffffff).toString(16).toUpperCase();
-  return "#" + "00000".substring(0, 6 - c.length) + c;
+const formatDate = (isoStr: string) => {
+  if (!isoStr) return "";
+  if (isoStr.includes("/")) return isoStr;
+  const d = new Date(isoStr);
+  return d.toLocaleDateString("vi-VN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 };
 </script>
 
 <style scoped>
-.page-container {
-  padding: 24px;
+:deep(.base-table) {
+  width: 100%;
+  table-layout: auto;
 }
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 24px;
-  align-items: center;
+:deep(.base-table th) {
+  padding: 14px 24px !important;
+  background-color: #f8fafc !important;
+  color: #64748b !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  text-transform: uppercase;
+  border-bottom: 2px solid #f1f5f9;
+  text-align: left !important;
 }
-.page-title {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  color: #1e293b;
+:deep(.base-table td) {
+  padding: 0 !important;
+  border-bottom: 1px solid #f8fafc;
 }
-.page-subtitle {
-  margin: 5px 0 0;
-  color: #64748b;
-  font-size: 14px;
+:deep(.base-table tr:hover) {
+  background-color: #fcfdfe;
 }
-.filter-bar {
-  margin-bottom: 20px;
-}
-.user-cell {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.avatar-box {
-  color: #fff;
-  font-weight: 600;
-  font-size: 16px;
-}
-.user-info .name {
-  font-weight: 600;
-  color: #334155;
-}
-.user-info .email {
-  font-size: 12px;
-  color: #64748b;
-}
-.dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  margin-right: 6px;
-}
-.bg-success {
-  background: #10b981;
-}
-.bg-gray {
-  background: #94a3b8;
-}
-.mr-1 {
-  margin-right: 4px;
-}
-.mr-2 {
-  margin-right: 8px;
-}
-.pagination-wrapper {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 20px;
-}
-
-.user-info-col {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.email-text {
-  font-weight: 600; /* In đậm Email */
-  color: #1e293b;
-  font-size: 14px;
-}
-
-/* Style cho chấm tròn trạng thái */
-.dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  margin-right: 6px;
-  margin-bottom: 2px;
-}
-
-.bg-green { background-color: #10b981; } /* Màu xanh lá */
-.bg-red { background-color: #ef4444; }   /* Màu đỏ */
-
-.mr-3 { margin-right: 12px; }
 </style>

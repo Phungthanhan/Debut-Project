@@ -104,7 +104,7 @@
             label="Có mặt" 
             size="large" 
             border 
-            :disabled="!isInputEnabled" 
+            :disabled="!isInputEnabled || isLockedOut(scope.row)" 
           />
         </template>
       </el-table-column>
@@ -179,6 +179,19 @@ const isInputEnabled = computed(() => {
   return authStore.hasPermission('OPERATING_ACTION_EXECUTE') && canEditAttendance.value;
 });
 
+// 🔥 BỔ SUNG: Hàm kiểm tra xem có khóa checkbox do quá 15 phút hay không
+const isLockedOut = (row: any) => {
+  if (!store.currentSchedule) return false;
+  
+  const startStr = (store.currentSchedule as any).start_time;
+  if (!startStr) return false;
+
+  const start = dayjs(startStr);
+  const isPast15Mins = dayjs().isAfter(start.add(15, 'minute'));
+  
+  return isPast15Mins && !row.has_check_in_history;
+};
+
 // --- ACTIONS ---
 const copyLink = () => {
   if (meetingLink.value) {
@@ -189,6 +202,7 @@ const copyLink = () => {
 
 const saveAttendance = async () => {
   await store.saveAttendance(props.scheduleId, props.type);
+  await store.fetchParticipants(props.scheduleId, props.type);
 };
 
 const copyToClipboard = (text: string) => {

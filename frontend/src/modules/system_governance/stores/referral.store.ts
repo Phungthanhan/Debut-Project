@@ -68,25 +68,34 @@ export const useReferralStore = defineStore('referral-governance', {
     },
 
     // --- Reports ---
-    async fetchDashboardStats() {
-      try {
-        const [resRev, resConv, resTop] = await Promise.all([
-          superAdminService.getRevenueSummary({}),
-          superAdminService.getConversionRate({}),
-          superAdminService.getTopReferrers({ limit: 10 })
-        ]);
+    // --- Reports ---
+async fetchDashboardStats() {
+  this.isLoading = true;
+  try {
+    // 1. Gọi riêng API Doanh thu (Nếu lỗi thì tự trả về null, không kéo sập hệ thống)
+    superAdminService.getRevenueSummary({}).then(resRev => {
+      const revData = this.unwrap(resRev);
+      this.revenueStats.totalRevenue = revData?.revenue || 0;
+      this.revenueStats.totalCommission = revData?.commission || 0;
+    }).catch(err => console.warn("Lỗi API Doanh thu:", err));
 
-        const revData = this.unwrap(resRev);
-        const convData = this.unwrap(resConv);
-        const topData = this.unwrap(resTop);
+    // 2. Gọi riêng API Chuyển đổi
+    superAdminService.getConversionRate({}).then(resConv => {
+      const convData = this.unwrap(resConv);
+      this.revenueStats.conversionRate = convData?.conversionRate || convData?.conversion_rate || 0;
+    }).catch(err => console.warn("Lỗi API Chuyển đổi:", err));
 
-        this.revenueStats = {
-          totalRevenue: revData?.total_revenue || 0,
-          totalCommission: revData?.total_commission || 0,
-          conversionRate: convData?.conversion_rate || 0
-        };
-        this.topReferrers = topData || [];
-      } catch (e) { console.error(e); }
-    }
+    // 3. Gọi riêng API Top Đối tác (Cái này khả năng cao backend không lỗi, sẽ hiện được data)
+superAdminService.getTopReferrers({ limit: 10, period: 'ALL' }).then(resTop => {
+  const topData = this.unwrap(resTop);
+  this.topReferrers = topData?.content || topData || [];
+}).catch(err => console.warn("Lỗi API Top Referrers:", err));
+
+  } catch (e) {
+    console.error("Lỗi fetchDashboardStats:", e);
+  } finally {
+    this.isLoading = false;
+  }
+}
   }
 });

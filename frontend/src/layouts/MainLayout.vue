@@ -4,21 +4,61 @@ import { computed, onMounted } from "vue";
 import { useRoute, useRouter, type RouteLocationMatched } from "vue-router";
 import { useAppStore } from "@/stores/app.store";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
-import { useNotificationStore } from '@/modules/notification/stores/notification.store';
-import NotificationPopup from '@/modules/notification/components/NotificationPopup.vue';
-import { storeToRefs } from 'pinia';
+import { useNotificationStore } from "@/modules/notification/stores/notification.store";
+import NotificationPopup from "@/modules/notification/components/NotificationPopup.vue";
+import { storeToRefs } from "pinia";
 
 // --- IMPORT ICONS TỪ ELEMENT PLUS ---
 import {
-  Expand, Fold, Moon, Sunny, Bell, UserFilled, Monitor, Setting, Document, 
-  Trophy, ChatLineRound, HomeFilled, User, Reading, DataAnalysis, Key, 
-  VideoPlay, Notebook, Money, Files, Calendar, Management, TrendCharts,
-  Clock, CircleCheck, DataLine, Box, VideoCamera, Collection, Suitcase,
-  Ticket, DataBoard, Service, Connection, Goods, Promotion, Grid
+  Expand,
+  Fold,
+  Moon,
+  Sunny,
+  Bell,
+  UserFilled,
+  Monitor,
+  Setting,
+  Document,
+  Trophy,
+  ChatLineRound,
+  HomeFilled,
+  User,
+  Reading,
+  DataAnalysis,
+  Key,
+  VideoPlay,
+  Notebook,
+  Money,
+  Files,
+  Calendar,
+  Management,
+  TrendCharts,
+  Clock,
+  CircleCheck,
+  DataLine,
+  Box,
+  VideoCamera,
+  Collection,
+  Suitcase,
+  Ticket,
+  DataBoard,
+  Service,
+  Connection,
+  Goods,
+  Promotion,
+  Grid,
 } from "@element-plus/icons-vue";
 
 // --- IMPORT ICONS TỪ LUCIDE ---
-import { Gift, Briefcase, FileSignature, Target, Megaphone, Users, Award } from "lucide-vue-next"; 
+import {
+  Gift,
+  Briefcase,
+  FileSignature,
+  Target,
+  Megaphone,
+  Users,
+  Award,
+} from "lucide-vue-next";
 
 // --- IMPORT COMPONENT ---
 import UserDropdown from "@/shared/components/UserDropdown.vue";
@@ -55,25 +95,28 @@ onMounted(() => {
 
 <template>
   <el-container class="layout-container">
-    <el-aside :width="appStore.isCollapse ? '64px' : '260px'" class="aside-menu transition-width duration-300">
-      
+    <el-aside
+      :width="appStore.isCollapse ? '64px' : '260px'"
+      class="aside-menu transition-width duration-300"
+    >
       <div class="logo-area">
         <div class="logo-icon">G</div>
-        <span v-show="!appStore.isCollapse" class="logo-text">Goalin Admin</span>
+        <span v-show="!appStore.isCollapse" class="logo-text"
+          >Goalin Admin</span
+        >
       </div>
 
-      <el-menu 
-        :default-active="activeMenu" 
-        class="el-menu-vertical border-r-0 pb-20" 
+      <el-menu
+        :default-active="activeMenu"
+        class="el-menu-vertical border-r-0 pb-20"
         :collapse="appStore.isCollapse"
-        background-color="#001529" 
-        text-color="#bfcbd9" 
-        active-text-color="#409EFF" 
-        :collapse-transition="false" 
+        background-color="#001529"
+        text-color="#bfcbd9"
+        active-text-color="#409EFF"
+        :collapse-transition="false"
         router
         unique-opened
       >
-        
         <el-menu-item index="/admin/dashboard">
           <el-icon><HomeFilled /></el-icon>
           <template #title>Dashboard Tổng quan</template>
@@ -156,14 +199,30 @@ onMounted(() => {
             <el-icon><Monitor /></el-icon>
             <span>Coaching Group</span>
           </template>
-          <el-menu-item index="/admin/coaching-group/class-manager">Quản lý Lớp học Coaching group</el-menu-item>
-          <el-menu-item index="/admin/coaching-group/pool-heatmap">Biểu đồ Bể chờ (Pool)</el-menu-item>
-          <el-menu-item index="/admin/coaching-group/pathways">Gói Lộ trình (Pathways)</el-menu-item>
-          <el-menu-item index="/admin/coaching-group/blueprints">Giáo trình (Blueprints)</el-menu-item>
-          <el-menu-item index="/admin/coaching-group/surveys">Bài Khảo sát Nhóm</el-menu-item>
-          <el-menu-item index="/admin/coaching-group/tags">Quản lý Thẻ (Tags)</el-menu-item>
-          <el-menu-item index="/admin/coaching-group/withdrawals">Duyệt Rút tiền</el-menu-item>
-          <el-menu-item index="/admin/coaching-group/refund-rules">Luật Hoàn tiền</el-menu-item>
+          <el-menu-item index="/admin/coaching-group/class-manager"
+            >Quản lý Lớp học Coaching group</el-menu-item
+          >
+          <el-menu-item index="/admin/coaching-group/pool-heatmap"
+            >Biểu đồ Bể chờ (Pool)</el-menu-item
+          >
+          <el-menu-item index="/admin/coaching-group/pathways"
+            >Gói Lộ trình (Pathways)</el-menu-item
+          >
+          <el-menu-item index="/admin/coaching-group/blueprints"
+            >Giáo trình (Blueprints)</el-menu-item
+          >
+          <el-menu-item index="/admin/coaching-group/surveys"
+            >Bài Khảo sát Nhóm</el-menu-item
+          >
+          <el-menu-item index="/admin/coaching-group/tags"
+            >Quản lý Thẻ (Tags)</el-menu-item
+          >
+          <el-menu-item index="/admin/coaching-group/withdrawals"
+            >Duyệt Rút tiền</el-menu-item
+          >
+          <el-menu-item index="/admin/coaching-group/refund-rules"
+            >Luật Hoàn tiền</el-menu-item
+          >
         </el-sub-menu>
 
         <el-sub-menu index="/feedback">
@@ -171,8 +230,12 @@ onMounted(() => {
             <el-icon><ChatLineRound /></el-icon>
             <span>Quản lý Feedback</span>
           </template>
-          <el-menu-item index="/admin/feedback-forms">Danh sách Form</el-menu-item>
-          <el-menu-item index="/admin/feedback-dashboard">Thống kê Feedback</el-menu-item>
+          <el-menu-item index="/admin/feedback-forms"
+            >Danh sách Form</el-menu-item
+          >
+          <el-menu-item index="/admin/feedback-dashboard"
+            >Thống kê Feedback</el-menu-item
+          >
         </el-sub-menu>
 
         <el-sub-menu index="/finance" v-if="hasPermission('FINANCE_VIEW')">
@@ -180,10 +243,25 @@ onMounted(() => {
             <el-icon><TrendCharts /></el-icon>
             <span>Quản lý Tài chính</span>
           </template>
-          <el-menu-item index="/admin/finance/dashboard">Dashboard Tài chính</el-menu-item>
-          <el-menu-item index="/admin/finance/settlement">Đối soát Hoa hồng</el-menu-item>
+          <el-menu-item index="/admin/finance/dashboard"
+            >Dashboard Tài chính</el-menu-item
+          >
+          <el-menu-item index="/admin/finance/settlement"
+            >Đối soát Hoa hồng</el-menu-item
+          >
         </el-sub-menu>
-
+        <el-sub-menu
+          index="/operator"
+          v-if="hasPermission('OPERATING_ACTION_EXECUTE')"
+        >
+          <template #title>
+            <el-icon><VideoCamera /></el-icon>
+            <span>Vận hành Lớp học</span>
+          </template>
+          <el-menu-item index="/operator/dashboard">
+            <el-icon><VideoPlay /></el-icon>Lịch trực của tôi
+          </el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </el-aside>
 
@@ -204,9 +282,18 @@ onMounted(() => {
             </el-button>
           </el-tooltip>
 
-          <el-popover placement="bottom-end" :width="350" trigger="click" popper-style="padding: 0;">
+          <el-popover
+            placement="bottom-end"
+            :width="350"
+            trigger="click"
+            popper-style="padding: 0;"
+          >
             <template #reference>
-              <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="mt-1 cursor-pointer">
+              <el-badge
+                :value="unreadCount"
+                :hidden="unreadCount === 0"
+                class="mt-1 cursor-pointer"
+              >
                 <el-button circle text>
                   <el-icon :size="20"><Bell /></el-icon>
                 </el-button>
@@ -231,27 +318,92 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.layout-container { height: 100vh; background-color: var(--el-bg-color-page); }
+.layout-container {
+  height: 100vh;
+  background-color: var(--el-bg-color-page);
+}
 
 /* Đã chỉnh màu Aside tối hơn cho giống Ant Design / Pro Layout */
-.aside-menu { background: #001529; }
-.aside-menu :deep(.el-menu) { border-right: none; }
+.aside-menu {
+  background: #001529;
+}
+.aside-menu :deep(.el-menu) {
+  border-right: none;
+}
 .aside-menu :deep(.el-sub-menu__title:hover),
 .aside-menu :deep(.el-menu-item:hover) {
   background-color: #002140 !important;
 }
 
-.logo-area { height: 64px; display: flex; align-items: center; justify-content: center; background: #002140; box-shadow: 0 1px 2px 0 rgba(0,0,0,0.15); z-index: 10;}
-.logo-icon { width: 32px; height: 32px; background: #409EFF; border-radius: 8px; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px;}
-.logo-text { color: #fff; margin-left: 12px; font-weight: 700; font-size: 16px; letter-spacing: 0.5px;}
+.logo-area {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #002140;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.15);
+  z-index: 10;
+}
+.logo-icon {
+  width: 32px;
+  height: 32px;
+  background: #409eff;
+  border-radius: 8px;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 18px;
+}
+.logo-text {
+  color: #fff;
+  margin-left: 12px;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.5px;
+}
 
-.main-header { height: 64px; display: flex; align-items: center; justify-content: space-between; background: var(--el-bg-color); padding: 0 24px; box-shadow: 0 1px 4px rgba(0,21,41,0.08); z-index: 9;}
-.header-left { display: flex; align-items: center; gap: 20px; }
-.toggle-btn { cursor: pointer; font-size: 20px; color: var(--el-text-color-regular); transition: color 0.3s; }
-.toggle-btn:hover { color: #409EFF; }
-.content-body { background: var(--el-bg-color-page); padding: 24px; overflow-y: auto; }
+.main-header {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--el-bg-color);
+  padding: 0 24px;
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+  z-index: 9;
+}
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.toggle-btn {
+  cursor: pointer;
+  font-size: 20px;
+  color: var(--el-text-color-regular);
+  transition: color 0.3s;
+}
+.toggle-btn:hover {
+  color: #409eff;
+}
+.content-body {
+  background: var(--el-bg-color-page);
+  padding: 24px;
+  overflow-y: auto;
+}
 
-.fade-transform-enter-active, .fade-transform-leave-active { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
-.fade-transform-enter-from { opacity: 0; transform: translateX(-20px); }
-.fade-transform-leave-to { opacity: 0; transform: translateX(20px); }
+.fade-transform-enter-active,
+.fade-transform-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.fade-transform-enter-from {
+  opacity: 0;
+  transform: translateX(-20px);
+}
+.fade-transform-leave-to {
+  opacity: 0;
+  transform: translateX(20px);
+}
 </style>

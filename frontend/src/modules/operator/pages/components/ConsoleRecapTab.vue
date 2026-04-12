@@ -96,22 +96,29 @@
                 placeholder="Tên hiển thị (Vd: Slide bài 1)" 
                 class="w-full md:w-1/3"
               >
-                 <template #prefix>
-<el-icon>
-    <Document/>
-</el-icon></template>
+                 <template #prefix><el-icon><Document/></el-icon></template>
               </el-input>
 
-              <el-input 
-                v-model="file.url" 
-                placeholder="Dán link Drive/PDF..." 
-                class="w-full md:w-2/3"
-              >
-                 <template #prefix>
-<el-icon>
-    <Link/>
-</el-icon></template>
-              </el-input>
+              <div class="flex items-center gap-2 w-full md:w-2/3">
+                <el-input 
+                  v-model="file.url" 
+                  placeholder="Dán link Drive hoặc Upload file..." 
+                  class="flex-1"
+                >
+                  <template #prefix><el-icon><Link/></el-icon></template>
+                </el-input>
+                
+                <el-upload
+                  action=""
+                  :http-request="(opts) => handleUploadFile(opts, index)"
+                  :show-file-list="false"
+                  accept=".jpg,.jpeg,.png,.webp,.pdf"
+                >
+                  <el-button type="primary" plain :loading="uploadingIndex === index">
+                    <el-icon class="mr-1"><Upload /></el-icon> Tải lên
+                  </el-button>
+                </el-upload>
+              </div>
               
               <el-button type="danger" circle plain @click="removeAttachment(index)">
                 <el-icon><Minus /></el-icon>
@@ -122,20 +129,7 @@
               <el-icon class="mr-1"><Plus /></el-icon> Thêm tài liệu
             </el-button>
           </div>
-          <p class="text-xs text-gray-400 mt-1">* Nhập tên file để học viên dễ nhận biết.</p>
-        </el-form-item>
-
-        <el-form-item label="Nội dung tổng kết">
-           <el-input 
-             v-model="recapForm.content_html" 
-             type="textarea" 
-             :rows="8" 
-             placeholder="Nhập nội dung bài học, nhận xét, bài tập về nhà..." 
-           />
-           <div class="text-xs text-gray-400 mt-1 flex justify-between">
-             <span>Hỗ trợ định dạng HTML cơ bản.</span>
-             <span class="text-red-400 font-medium">* Link record sẽ KHÔNG được đính kèm vào email này.</span>
-           </div>
+          <p class="text-xs text-gray-400 mt-1">* Có thể dán link URL bên ngoài hoặc tải file trực tiếp lên hệ thống (Tối đa 10MB/file).</p>
         </el-form-item>
       </el-form>
     </section>
@@ -191,9 +185,10 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import { useOperatingStore } from '../../stores/operating.store';
 import { ElMessageBox, ElMessage } from 'element-plus';
-import { Promotion, Check, Link, EditPen, VideoCameraFilled, VideoPlay, Plus, Minus, Document } from '@element-plus/icons-vue';
+import { Promotion, Check, Link, EditPen, VideoCameraFilled, VideoPlay, Plus, Minus, Document, Upload } from '@element-plus/icons-vue';
 import type { ScheduleType, SaveRecapRequest, RecapAttachment } from '../../services/operating.service';
 import dayjs from 'dayjs';
+import request from '@/shared/services/request';
 
 const props = defineProps<{
   scheduleId: number;
@@ -211,6 +206,59 @@ const historyEmails = ref<string[]>([]);
 
 // Computed
 const currentRecordingUrl = computed(() => store.currentSchedule?.recording_url);
+
+// State quản lý trạng thái loading của từng nút upload
+const uploadingIndex = ref<number | null>(null);
+
+/// Hàm xử lý Upload File lên hệ thống (Cloudinary)
+// Hàm xử lý Upload File lên hệ thống (Cloudinary)
+const handleUploadFile = async (options: any, index: number) => {
+  const file = options.file;
+  
+  if (file.size > 10 * 1024 * 1024) {
+    ElMessage.error('File quá lớn, vui lòng chọn file dưới 10MB!');
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('folder', 'goalin_recap');
+
+  uploadingIndex.value = index;
+  
+  try {
+    const res: any = await request.post('/files/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+    
+    // Bóc tách URL dựa theo đúng cấu trúc BE của bạn trả về
+    let fileUrl = '';
+    if (res.result && res.result.startsWith('http')) fileUrl = res.result;
+    // 🔥 ĐÂY LÀ DÒNG FIX LỖI: Lấy URL từ trường message nếu nó là link
+    else if (res.message && res.message.startsWith('http')) fileUrl = res.message; 
+    else if (res.data?.result && res.data.result.startsWith('http')) fileUrl = res.data.result;
+    else if (res.data?.message && res.data.message.startsWith('http')) fileUrl = res.data.message;
+
+    // Nếu bóc tách được URL thành công
+    if (fileUrl) {
+      const targetAttachment = recapForm.value.attachments[index];
+      if (targetAttachment) {
+        targetAttachment.url = fileUrl; // Đổ link vào input URL
+        
+        if (!targetAttachment.name) {
+          targetAttachment.name = file.name; // Đổ tên vào input Name
+        }
+      }
+      ElMessage.success('Tải file lên thành công!');
+    } else {
+      ElMessage.warning('Không lấy được link từ server. Vui lòng thử lại!');
+    }
+  } catch (error: any) {
+    ElMessage.error(error.response?.data?.message || 'Có lỗi xảy ra khi tải file lên hệ thống.');
+  } finally {
+    uploadingIndex.value = null;
+  }
+};
 
 // --- INIT DATA ---
 onMounted(async () => {

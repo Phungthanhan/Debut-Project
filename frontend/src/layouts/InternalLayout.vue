@@ -84,7 +84,8 @@ import {
   KanbanSquare, 
   Search,
   Megaphone,
-  BookOpenCheck
+  BookOpenCheck,
+  Camera
 } from 'lucide-vue-next';
 
 const authStore = useAuthStore();
@@ -128,15 +129,29 @@ const menuItems = [
     path: '/portal/staff-profile', 
     icon: Users, 
     roles: ['ALL'] 
+  },
+  { 
+    title: 'Trực vận hành', 
+    path: '/operator/dashboard', 
+    icon: Camera, 
+    roles: ['ALL'],
+    permission: 'OPERATING_ACTION_EXECUTE' // Thêm field permission
   }
 ];
 
 // Lọc menu theo Roles thực tế của user
 const filteredMenu = computed(() => {
   const userRoles = authStore.user?.roles || [];
-  return menuItems.filter(item => 
-    item.roles.includes('ALL') || item.roles.some(r => userRoles.includes(r))
-  );
+  const userPermissions = authStore.user?.permissions || [];
+  
+  return menuItems.filter(item => {
+    // Check Role
+    const matchRole = item.roles.includes('ALL') || item.roles.some(r => userRoles.includes(r));
+    // Check Permission (nếu menu có yêu cầu quyền riêng)
+    const matchPermission = !item.permission || userPermissions.includes(item.permission);
+    
+    return matchRole && matchPermission;
+  });
 });
 </script>
 

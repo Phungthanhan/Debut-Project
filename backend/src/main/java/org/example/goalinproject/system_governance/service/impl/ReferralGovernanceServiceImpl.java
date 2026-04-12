@@ -175,19 +175,30 @@ public class ReferralGovernanceServiceImpl implements ReferralGovernanceService 
 
     @Override
     public ResponseObject<?> getTopReferrers(int limit, String period) {
-        Pageable pageable = PageRequest.of(0, limit);
-        List<Long> topIds = referralCodeRepository.findTopReferrerIds(pageable);
+        // 1. Lấy data từ DB (Đã sửa SQL an toàn)
+        List<Map<String, Object>> stats = referralCodeRepository.getTopReferrersStatsNative(limit);
 
-        List<Map<String, Object>> result = topIds.stream().map(id -> {
-            ReferralCode rc = referralCodeRepository.findById(id).orElse(null);
-            if(rc == null) return null;
+        // 2. Chuyển đổi dữ liệu cho Frontend
+        List<Map<String, Object>> result = new ArrayList<>();
+        int rank = 1;
 
-            Map<String, Object> map = new HashMap<>();
-            map.put("code", rc.getCode());
-            map.put("totalTransactions", referralCodeRepository.countTransactionsByCode(rc.getId())); // Dùng ID ref code
-            map.put("commission", referralCodeRepository.sumCommissionByCode(rc.getId()));
-            return map;
-        }).filter(Objects::nonNull).collect(Collectors.toList());
+        for (Map<String, Object> stat : stats) {
+            Map<String, Object> map = new HashMap<>(stat);
+
+            map.put("rank", rank++);
+
+            // Trích xuất email
+            String email = (String) stat.get("email");
+            map.put("email", email);
+
+            // Vì bảng users không có tên, ta lấy tạm phần đầu của email làm Tên hiển thị
+            String displayName = (email != null && email.contains("@"))
+                    ? email.substring(0, email.indexOf("@"))
+                    : "Khách ẩn danh";
+            map.put("fullName", displayName);
+
+            result.add(map);
+        }
 
         return new ResponseObject<>(result, HttpStatus.OK, "Success");
     }

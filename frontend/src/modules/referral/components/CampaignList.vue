@@ -1,125 +1,325 @@
 <template>
-  <div class="bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col h-[800px]">
-    <div class="p-4 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
-      <h2 class="font-bold text-gray-700 uppercase tracking-wide text-sm">Danh sách Chiến dịch</h2>
-      <el-button type="primary" size="small" @click="openModal(null)">+ Tạo mới</el-button>
+  <BaseCard class="h-[800px] flex flex-col p-0 border-none shadow-sm">
+    <div
+      class="p-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center"
+    >
+      <h2 class="font-bold text-slate-700 uppercase tracking-wide text-sm">
+        Danh sách Chiến dịch
+      </h2>
+      <BaseButton variant="primary" size="sm" @click="openModal(null)">
+        + Tạo mới
+      </BaseButton>
     </div>
-    
+
     <div class="flex-1 overflow-y-auto p-3 space-y-3" v-loading="loading">
-      <div v-if="campaigns.length === 0" class="text-center py-10 text-gray-400">
-        <el-icon class="text-4xl mb-2 text-gray-300"><Calendar /></el-icon>
+      <div
+        v-if="campaigns.length === 0"
+        class="text-center py-10 text-slate-400"
+      >
         <p class="text-sm">Chưa có chiến dịch nào.</p>
       </div>
 
-      <div 
-        v-for="camp in campaigns" :key="camp.id"
+      <div
+        v-for="camp in campaigns"
+        :key="camp.id"
         @click="selectCamp(camp)"
         class="p-4 rounded-xl border cursor-pointer transition-all duration-200 relative group"
-        :class="activeId === camp.id ? 'bg-blue-50 border-blue-400 shadow-md' : 'bg-white border-gray-100 hover:border-blue-200 hover:bg-gray-50'"
+        :class="
+          activeId === camp.id
+            ? 'bg-blue-50 border-blue-400 shadow-md'
+            : 'bg-white border-slate-100 hover:border-blue-200 hover:bg-slate-50'
+        "
       >
-        <div class="absolute top-4 right-4">
-          <span class="flex items-center gap-1 text-[10px] font-bold uppercase" :class="camp.isActive ? 'text-green-600' : 'text-gray-400'">
-            <span class="w-2 h-2 rounded-full" :class="camp.isActive ? 'bg-green-500 animate-pulse' : 'bg-gray-300'"></span>
-            {{ camp.isActive ? 'Đang chạy' : 'Đã tắt' }}
-          </span>
+        <div
+          class="absolute top-4 right-4 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
+        >
+          <BaseButton
+            variant="ghost"
+            size="sm"
+            class="p-1 text-slate-400 hover:text-blue-600"
+            @click.stop="openModal(camp)"
+          >
+            Sửa
+          </BaseButton>
+          <BaseButton
+            variant="ghost"
+            size="sm"
+            class="p-1 text-slate-400 hover:text-red-600"
+            @click.stop="handleDelete(camp.id)"
+          >
+            Xóa
+          </BaseButton>
         </div>
 
-        <h3 class="font-bold text-gray-800 mb-1 pr-20 truncate">{{ camp.name }}</h3>
-        <div class="text-xs text-gray-500 mt-2">
-          📅 {{ formatDate(camp.startAt) }} - {{ formatDate(camp.endAt) }}
-        </div>
-        
-        <div class="mt-3 pt-3 border-t border-gray-100 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity" v-if="activeId === camp.id">
-           <el-button size="small" type="primary" plain @click.stop="openModal(camp)">Sửa</el-button>
-           <el-button size="small" type="danger" plain @click.stop="handleDelete(camp.id)">Xóa</el-button>
+        <h3
+          class="font-bold text-slate-800 pr-16 truncate"
+          :class="activeId === camp.id ? 'text-blue-700' : ''"
+        >
+          {{ camp.name }}
+        </h3>
+        <p class="text-[11px] text-slate-500 mt-1 font-mono">
+          {{ formatDate(camp.startAt) }} - {{ formatDate(camp.endAt) }}
+        </p>
+
+        <div class="mt-3">
+          <BaseBadge
+            :variant="camp.isActive ? 'success' : 'secondary'"
+            class="text-[10px]"
+          >
+            {{ camp.isActive ? "ĐANG CHẠY" : "ĐÃ TẮT" }}
+          </BaseBadge>
         </div>
       </div>
     </div>
 
-    <el-dialog v-model="showModal" :title="form.id ? 'Sửa Chiến Dịch' : 'Tạo Chiến Dịch'" width="500px">
-      <el-form :model="form" label-position="top">
-        <el-form-item label="Tên chiến dịch" required>
-          <el-input v-model="form.name" />
-        </el-form-item>
-        <el-form-item label="Thời gian áp dụng" required>
-          <el-date-picker v-model="form.dateRange" type="datetimerange" value-format="YYYY-MM-DDTHH:mm:ss" class="!w-full" />
-        </el-form-item>
-        <el-form-item label="Trạng thái">
-          <el-switch v-model="form.isActive" active-text="Bật" inactive-text="Tắt" />
-        </el-form-item>
-      </el-form>
+    <el-dialog
+      v-model="showModal"
+      :title="form.id ? 'Sửa chiến dịch' : 'Tạo chiến dịch mới'"
+      width="500px"
+      :close-on-click-modal="false"
+    >
+      <div class="space-y-4 pt-2">
+        <div>
+          <label class="block text-[13px] font-semibold text-slate-600 mb-1.5">
+            Tên chiến dịch <span class="text-red-500">*</span>
+          </label>
+          <BaseInput
+            v-model="form.name"
+            placeholder="Ví dụ: Giới thiệu bạn bè 2026..."
+            :error="formErrors.name"
+            @input="clearError('name')"
+          />
+        </div>
+
+        <div>
+          <label class="block text-[13px] font-semibold text-slate-600 mb-1.5">
+            Thời gian áp dụng <span class="text-red-500">*</span>
+          </label>
+          <el-date-picker
+            v-model="form.dateRange"
+            type="daterange"
+            range-separator="→"
+            start-placeholder="Bắt đầu"
+            end-placeholder="Kết thúc"
+            value-format="YYYY-MM-DD"
+            style="width: 100%"
+            :disabled-date="disabledPastDates"
+            :class="formErrors.dateRange ? 'border-red-500' : ''"
+            @change="clearError('dateRange')"
+          />
+          <span
+            v-if="formErrors.dateRange"
+            class="text-xs text-red-500 mt-1 block"
+            >{{ formErrors.dateRange }}</span
+          >
+        </div>
+
+        <div class="flex items-center gap-3 mt-4">
+          <label class="text-[13px] font-semibold text-slate-600"
+            >Trạng thái:</label
+          >
+          <el-switch
+            v-model="form.isActive"
+            active-text="Bật"
+            inactive-text="Tắt"
+          />
+        </div>
+      </div>
+
       <template #footer>
-        <el-button @click="showModal = false">Hủy</el-button>
-        <el-button type="primary" @click="save" :loading="isSubmitting">Lưu</el-button>
+        <div class="flex justify-end gap-3 mt-4">
+          <BaseButton variant="outline" @click="showModal = false"
+            >Hủy</BaseButton
+          >
+          <BaseButton variant="primary" @click="save" :loading="isSubmitting"
+            >Lưu chiến dịch</BaseButton
+          >
+        </div>
       </template>
     </el-dialog>
-  </div>
+  </BaseCard>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
-import request from '@/modules/auth/utils/request';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Calendar } from '@element-plus/icons-vue';
+import { ref, reactive, onMounted } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { formatDate } from "@/shared/utils/format";
+import request from "@/shared/services/request";
 
-const emit = defineEmits(['select']);
+// Base Components
+import BaseCard from "@/shared/components/base/BaseCard.vue";
+import BaseButton from "@/shared/components/base/BaseButton.vue";
+import BaseInput from "@/shared/components/base/BaseInput.vue";
+import BaseBadge from "@/shared/components/base/BaseBadge.vue";
 
-const campaigns = ref<any[]>([]);
+const emit = defineEmits(["select"]);
+
 const loading = ref(false);
+const campaigns = ref<any[]>([]);
 const activeId = ref<number | null>(null);
 
 const showModal = ref(false);
 const isSubmitting = ref(false);
-const form = reactive({ id: 0, name: '', isActive: true, dateRange: [] as string[] });
 
-onMounted(() => fetchCamps());
+const form = reactive({
+  id: 0,
+  name: "",
+  isActive: true,
+  dateRange: [] as any[],
+});
+const formErrors = reactive({ name: "", dateRange: "" });
+
+onMounted(() => {
+  fetchCamps();
+});
 
 const fetchCamps = async () => {
   loading.value = true;
   try {
-    const res: any = await request.get('/super-admin/referral-campaigns');
-    let payload = res.data || res.result || res;
-    campaigns.value = Array.isArray(payload?.content) ? payload.content : (Array.isArray(payload) ? payload : []);
-  } catch (e) { ElMessage.error('Lỗi lấy chiến dịch'); } 
-  finally { loading.value = false; }
+    const res = await request.get("/super-admin/referral-campaigns?limit=100");
+    const payload = res.data?.data || res.data?.result || res.data;
+    campaigns.value =
+      payload.content || (Array.isArray(payload) ? payload : []);
+  } catch (e) {
+    ElMessage.error("Lỗi lấy danh sách chiến dịch");
+  } finally {
+    loading.value = false;
+  }
 };
 
 const selectCamp = (camp: any) => {
   activeId.value = camp.id;
-  emit('select', camp); // Báo cho cha biết
+  emit("select", camp);
+};
+
+const clearError = (field: "name" | "dateRange") => {
+  formErrors[field] = "";
+};
+
+// FIX: Logic chặn ngày trong quá khứ
+const disabledPastDates = (time: Date) => {
+  // Chặn chọn các ngày trước ngày hôm nay (00:00:00 của ngày hiện tại)
+  // Chỉ áp dụng chặn khi tạo mới. Nếu đang edit, cho phép giữ ngày cũ
+  if (form.id === 0) {
+    return time.getTime() < new Date().setHours(0, 0, 0, 0);
+  }
+  return false;
+};
+
+// ==========================================
+// HÀM VALIDATE
+// ==========================================
+const validateForm = (): boolean => {
+  let isValid = true;
+  formErrors.name = "";
+  formErrors.dateRange = "";
+
+  const nameVal = form.name.trim();
+
+  // 1. Check rỗng & độ dài
+  if (!nameVal) {
+    formErrors.name = "Tên chiến dịch không được để trống";
+    isValid = false;
+  } else if (nameVal.length < 5) {
+    formErrors.name = "Tên chiến dịch phải có ít nhất 5 ký tự";
+    isValid = false;
+  } else if (/[<>{}\[\]\\/|~@#$%^&*!=]/.test(nameVal)) {
+    formErrors.name = "Tên chiến dịch không được chứa ký tự đặc biệt nguy hiểm";
+    isValid = false;
+  }
+
+  // 2. Check Date
+  if (!form.dateRange || form.dateRange.length !== 2) {
+    formErrors.dateRange = "Vui lòng chọn khoảng thời gian áp dụng";
+    isValid = false;
+  }
+
+  return isValid;
 };
 
 const openModal = (camp: any) => {
+  clearError("name");
+  clearError("dateRange");
+
   if (camp) {
-    form.id = camp.id; form.name = camp.name; form.isActive = camp.isActive;
-    form.dateRange = [camp.startAt, camp.endAt];
+    form.id = camp.id;
+    form.name = camp.name;
+    form.isActive = camp.isActive;
+    form.dateRange = [camp.startAt?.split("T")[0], camp.endAt?.split("T")[0]];
   } else {
-    form.id = 0; form.name = ''; form.isActive = true; form.dateRange = [];
+    form.id = 0;
+    form.name = "";
+    form.isActive = true;
+    form.dateRange = [];
   }
   showModal.value = true;
 };
 
 const save = async () => {
+  if (!validateForm()) return;
+
   isSubmitting.value = true;
-  const payload = { name: form.name, startAt: form.dateRange[0], endAt: form.dateRange[1], isActive: form.isActive };
+  const payload = {
+    name: form.name.trim(),
+    startAt: `${form.dateRange[0]}T00:00:00`,
+    endAt: `${form.dateRange[1]}T23:59:59`,
+    isActive: form.isActive,
+  };
+
   try {
-    if (form.id) await request.patch(`/super-admin/referral-campaigns/${form.id}`, payload);
-    else await request.post('/super-admin/referral-campaigns', payload);
+    if (form.id)
+      await request.patch(
+        `/super-admin/referral-campaigns/${form.id}`,
+        payload,
+      );
+    else await request.post("/super-admin/referral-campaigns", payload);
+
     showModal.value = false;
-    ElMessage.success('Lưu thành công');
+    ElMessage.success("Lưu thành công");
     await fetchCamps();
-  } catch (e) {} finally { isSubmitting.value = false; }
+  } catch (e) {
+    ElMessage.error("Lỗi khi lưu chiến dịch");
+  } finally {
+    isSubmitting.value = false;
+  }
 };
 
+// FIX: Bắt lỗi Khóa Ngoại khi xóa
 const handleDelete = async (id: number) => {
   try {
-    await ElMessageBox.confirm('Xóa chiến dịch này?', 'Cảnh báo', { type: 'error' });
+    await ElMessageBox.confirm(
+      "Bạn có chắc chắn muốn xóa chiến dịch này không?",
+      "Cảnh báo",
+      { type: "warning", confirmButtonText: "Xóa", cancelButtonText: "Hủy" },
+    );
     await request.delete(`/super-admin/referral-campaigns/${id}`);
-    ElMessage.success('Đã xóa');
-    if (activeId.value === id) { activeId.value = null; emit('select', null); }
-    fetchCamps();
-  } catch (e) {}
-};
+    ElMessage.success("Đã xóa chiến dịch thành công");
 
-const formatDate = (d: string) => d ? new Date(d).toLocaleDateString('vi-VN') : '---';
+    // Nếu đang chọn chiến dịch bị xóa, reset lại khu vực bên phải
+    if (activeId.value === id) {
+      activeId.value = null;
+      emit("select", null);
+    }
+
+    fetchCamps();
+  } catch (e: any) {
+    if (e !== "cancel") {
+      // Bỏ qua nếu user bấm nút Hủy
+      const errMsg = e.response?.data?.message || "";
+      // Nếu là lỗi Khóa ngoại (violates foreign key constraint)
+      if (
+        errMsg.includes("constraint") ||
+        errMsg.includes("referral_reward_rules")
+      ) {
+        ElMessage.error({
+          message:
+            "Không thể xóa! Chiến dịch này đang có Quy tắc thưởng. Vui lòng xóa hết các quy tắc trước.",
+          duration: 5000, // Hiện 5 giây cho Admin đọc
+        });
+      } else {
+        ElMessage.error("Xóa thất bại. Vui lòng thử lại sau.");
+      }
+    }
+  }
+};
 </script>
