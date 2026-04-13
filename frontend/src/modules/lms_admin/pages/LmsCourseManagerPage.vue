@@ -1111,7 +1111,6 @@ const handleDeleteLesson = async (lesson: any) => {
 const handleSaveLesson = async () => {
   if (!lessonForm.title) return ElMessage.warning("Nhập tiêu đề!");
   
-  // 1. SỬA LỖI VALIDATE TẠI ĐÂY (Phân biệt rõ Video và PDF)
   if (lessonForm.content_type === "VIDEO" && !lessonForm.video_url)
     return ElMessage.warning("Nhập Link Video!");
     
@@ -1121,15 +1120,22 @@ const handleSaveLesson = async () => {
   if (lessonForm.content_type === "ARTICLE" && !lessonForm.content)
     return ElMessage.warning("Nhập nội dung bài đọc!");
 
-  // 2. CHUẨN HÓA DATA TRƯỚC KHI GỬI (FIX TRIỆT ĐỂ LỖI NULL)
+  // 🔥 SỬA LẠI ĐOẠN NÀY: Chia rõ logic gán Link
+  let finalVideoUrl = "";
+  if (lessonForm.content_type === "VIDEO") {
+      finalVideoUrl = lessonForm.video_url;
+  } else if (lessonForm.content_type === "PDF") {
+      // SỬA LỖI INCEPTION: Copy link PDF cho Iframe đọc để trình chiếu
+      finalVideoUrl = lessonForm.attachment_url; 
+  }
+
   const payloadToSave = {
     course_id: selectedCourse.value.id,
     title: lessonForm.title,
     content_type: lessonForm.content_type,
-    video_url: lessonForm.content_type === 'VIDEO' ? lessonForm.video_url : "",
+    video_url: finalVideoUrl, // Iframe sẽ đọc từ đây để chiếu lên màn hình
     content: lessonForm.content,
-    // 🔥 Đổi tên biến từ attachment_url (Vue) sang attachmentUrl (Backend)
-    attachmentUrl: lessonForm.attachment_url 
+    attachmentUrl: lessonForm.attachment_url // Nút tải xuống sẽ đọc từ đây
   };
 
   if (isEditLessonMode.value && editingLessonId.value) {
@@ -1145,7 +1151,6 @@ const handleSaveLesson = async () => {
       }
     } catch (e) {}
   } else {
-    // Gọi API lưu bài mới với cục payload đã chuẩn hóa
     const success = await store.createLesson(payloadToSave);
     if (success) {
       ElMessage.success("Thêm bài giảng thành công!");
