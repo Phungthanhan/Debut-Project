@@ -1,0 +1,1781 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Diagram>
+  <ID>DATABASE</ID>
+  <OriginalElement>44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.admin_wallet_logs</OriginalElement>
+  <nodes>
+    <node x="10497.5" y="7932.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_payouts</node>
+    <node x="4756.0" y="4788.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_schedules</node>
+    <node x="10611.5" y="2540.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.survey_tag_rules</node>
+    <node x="4864.0" y="2540.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.password_reset_tokens</node>
+    <node x="8626.5" y="2540.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_groups</node>
+    <node x="2844.5" y="2504.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.system_rules</node>
+    <node x="3046.5" y="3276.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_availabilities</node>
+    <node x="6584.5" y="2492.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.document_templates</node>
+    <node x="11047.0" y="7700.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_essay_answers</node>
+    <node x="10847.5" y="3784.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_leads</node>
+    <node x="5199.0" y="6348.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_feedbacks</node>
+    <node x="9704.5" y="2504.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_codes</node>
+    <node x="1342.5" y="2540.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_roles</node>
+    <node x="7884.5" y="3976.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_evaluations</node>
+    <node x="5569.0" y="3904.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles</node>
+    <node x="6393.5" y="3012.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes</node>
+    <node x="10920.0" y="7980.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.notification_configs</node>
+    <node x="5424.5" y="2040.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.social_accounts</node>
+    <node x="1423.0" y="728.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_topics</node>
+    <node x="126.5" y="2504.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_question_import_logs</node>
+    <node x="3382.5" y="2028.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_kpi_records</node>
+    <node x="7083.5" y="4908.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.complaints</node>
+    <node x="10068.5" y="2324.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_profiles</node>
+    <node x="1429.0" y="232.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_programs</node>
+    <node x="10024.5" y="6920.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_requests</node>
+    <node x="7884.5" y="2028.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_applications</node>
+    <node x="7404.5" y="4932.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_journeys</node>
+    <node x="2604.5" y="3288.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_internal_ratings</node>
+    <node x="4539.5" y="4496.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_form_questions</node>
+    <node x="5086.5" y="2016.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_forms</node>
+    <node x="3212.5" y="3952.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_rating_alerts</node>
+    <node x="4266.5" y="6360.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.substitute_requests</node>
+    <node x="344.5" y="1980.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_profile_definitions</node>
+    <node x="2444.5" y="3976.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_test_attempts</node>
+    <node x="10831.5" y="728.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.survey_questions</node>
+    <node x="10724.5" y="7676.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_refund_rules</node>
+    <node x="8263.5" y="6432.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.booking_time_slots</node>
+    <node x="4508.0" y="2528.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_sale_profiles</node>
+    <node x="9004.5" y="7688.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_transactions</node>
+    <node x="7065.5" y="-368.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_categories</node>
+    <node x="5844.5" y="4496.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.slot_locks</node>
+    <node x="10284.5" y="7676.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feature_flags</node>
+    <node x="2063.5" y="6932.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_schedule_incident</node>
+    <node x="10167.0" y="7956.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_audit_logs</node>
+    <node x="8664.5" y="3940.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_pathways</node>
+    <node x="919.0" y="3988.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.survey_responses</node>
+    <node x="6944.5" y="2480.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_sales_kpis</node>
+    <node x="9966.5" y="7700.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.recruitment_criteria</node>
+    <node x="4938.5" y="5808.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_preparation_logs</node>
+    <node x="7638.0" y="2480.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_attempts</node>
+    <node x="8144.5" y="2492.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.session_blueprints</node>
+    <node x="5624.5" y="4908.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_participations</node>
+    <node x="9964.5" y="1180.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_ranks</node>
+    <node x="8324.5" y="6908.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.commission_transactions</node>
+    <node x="4183.0" y="6980.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_feedback_answers</node>
+    <node x="7014.5" y="716.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_path_courses</node>
+    <node x="7164.5" y="1944.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.services</node>
+    <node x="1885.5" y="4932.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.holland_results</node>
+    <node x="7347.0" y="692.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users</node>
+    <node x="12177.0" y="7992.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_user_badges</node>
+    <node x="1104.0" y="2040.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.internal_test_banks</node>
+    <node x="11825.0" y="7956.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_group_activity_logs</node>
+    <node x="7044.5" y="124.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_courses</node>
+    <node x="1566.5" y="-100.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.surveys</node>
+    <node x="8668.5" y="4992.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.pathway_sessions</node>
+    <node x="10624.5" y="1156.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_surveys</node>
+    <node x="5259.0" y="4968.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_responses</node>
+    <node x="9506.5" y="3976.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_events</node>
+    <node x="5786.5" y="3276.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.wallet_transactions</node>
+    <node x="9806.5" y="7932.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_workflows</node>
+    <node x="3326.5" y="1180.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.kpi_definitions</node>
+    <node x="11744.5" y="2468.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_stages</node>
+    <node x="3982.0" y="2528.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.wallet_otps</node>
+    <node x="3578.0" y="2480.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.notifications</node>
+    <node x="1146.5" y="3300.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.holland_questions</node>
+    <node x="3768.5" y="4788.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_sessions</node>
+    <node x="7144.0" y="1168.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_types</node>
+    <node x="5946.5" y="2004.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_payout_batches</node>
+    <node x="5464.5" y="5748.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_class_notes</node>
+    <node x="9343.0" y="2468.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.admin_wallet_logs</node>
+    <node x="10425.5" y="-136.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_learning_paths</node>
+    <node x="7004.5" y="3904.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.signed_documents</node>
+    <node x="11506.5" y="3288.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_tags</node>
+    <node x="7324.5" y="3868.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.vouchers</node>
+    <node x="9643.0" y="7700.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.assessment_matrix_mappings</node>
+    <node x="-186.5" y="3988.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_options</node>
+    <node x="11255.0" y="2052.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_question_mapping</node>
+    <node x="7635.5" y="4472.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_change_logs</node>
+    <node x="10346.5" y="2052.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_lost_reasons</node>
+    <node x="288.5" y="4000.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.internal_questions</node>
+    <node x="5307.5" y="2492.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.notification_queue</node>
+    <node x="11432.0" y="2528.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_survey_questions</node>
+    <node x="1924.5" y="1968.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_test_attempts</node>
+    <node x="9484.0" y="8016.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.invalidated_tokens</node>
+    <node x="8984.5" y="2480.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.audit_logs</node>
+    <node x="9360.5" y="7700.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.system_configs</node>
+    <node x="1956.0" y="5628.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_slots</node>
+    <node x="-143.0" y="4980.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_answers</node>
+    <node x="9164.0" y="7944.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.verification_codes</node>
+    <node x="3702.0" y="2040.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_google_tokens</node>
+    <node x="406.5" y="3204.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_results</node>
+    <node x="11684.0" y="7736.5">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.blueprint_matching_tags</node>
+    <node x="8844.5" y="7956.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.ai_prompt_templates</node>
+    <node x="1917.5" y="3988.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.holland_test_attempts</node>
+    <node x="8224.5" y="4920.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_bookings</node>
+    <node x="922.0" y="6312.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_detailed_reports</node>
+    <node x="5944.5" y="3916.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.withdrawal_requests</node>
+    <node x="2524.5" y="1992.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_sessions</node>
+    <node x="2283.5" y="6372.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_schedule_incident</node>
+    <node x="4531.5" y="5808.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_answers</node>
+    <node x="8684.5" y="7688.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.marketing_budgets</node>
+    <node x="1661.5" y="2492.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_invitations</node>
+    <node x="6724.5" y="4956.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.voucher_issuances</node>
+    <node x="6264.5" y="2480.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.marketing_materials</node>
+    <node x="11572.5" y="7980.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_exp_logs</node>
+    <node x="5784.5" y="2540.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_wallets</node>
+    <node x="9744.5" y="716.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.tags</node>
+    <node x="8348.5" y="3940.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.recruitment_sessions</node>
+    <node x="11356.0" y="7700.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_survey_tag_mappings</node>
+    <node x="1606.0" y="3288.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.internal_test_attempts</node>
+    <node x="484.5" y="1156.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.permissions</node>
+    <node x="10425.5" y="7324.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_decisions</node>
+    <node x="7506.5" y="5772.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.complaint_resolutions</node>
+    <node x="10944.5" y="1168.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_pipelines</node>
+    <node x="1457.5" y="3988.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_result_payments</node>
+    <node x="7224.5" y="6204.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.payment_transactions</node>
+    <node x="6452.5" y="4448.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.consultation_requests</node>
+    <node x="4024.5" y="4496.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_assignments</node>
+    <node x="11304.0" y="4556.5">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_lead_tags</node>
+    <node x="1224.5" y="1168.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.roles</node>
+    <node x="4273.0" y="4860.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.workshop_proposals</node>
+    <node x="564.5" y="2552.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.role_permissions</node>
+    <node x="11984.5" y="7652.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_reward_rules</node>
+    <node x="4532.5" y="4036.5">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_sale_allowed_pipelines</node>
+    <node x="9506.0" y="6360.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_rewards</node>
+    <node x="8524.5" y="7956.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_scoring_rules</node>
+    <node x="877.5" y="2504.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_course_progress</node>
+    <node x="2517.0" y="6968.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.substitute_invitations</node>
+    <node x="11086.5" y="4956.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_activities</node>
+    <node x="12104.5" y="7324.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_campaigns</node>
+    <node x="806.5" y="1144.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_lessons</node>
+    <node x="8353.5" y="7664.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_templates</node>
+    <node x="8250.0" y="7968.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_lead_sources</node>
+    <node x="-235.5" y="2492.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_questions</node>
+    <node x="4695.5" y="6372.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_schedule_attendances</node>
+    <node x="8302.5" y="2064.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_tags</node>
+    <node x="11228.5" y="7968.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.lms_certificates</node>
+    <node x="7931.5" y="7968.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_badges</node>
+    <node x="2824.5" y="3988.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_attendances</node>
+    <node x="11466.5" y="680.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_questions</node>
+    <node x="8906.5" y="1108.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quizzes</node>
+    <node x="1000.0" y="572.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_tests</node>
+    <node x="10779.0" y="2040.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_survey_responses</node>
+    <node x="11706.5" y="4956.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_lead_histories</node>
+    <node x="11106.5" y="2540.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_options</node>
+    <node x="8044.5" y="7336.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.commission_policies</node>
+    <node x="8046.5" y="7700.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.commission_policy_tiers</node>
+    <node x="6167.5" y="4932.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_waitlists</node>
+    <node x="3166.5" y="2480.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_scoring_rules</node>
+    <node x="1234.5" y="4992.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.holland_answers</node>
+    <node x="9924.5" y="4920.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_tasks</node>
+    <node x="2244.5" y="2408.0">44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles</node>
+  </nodes>
+  <notes />
+  <edges>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_result_payments" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_test_attempts" relationship="REFERENCES">
+      <point x="0.0" y="-92.0" />
+      <point x="1578.0" y="2940.0" />
+      <point x="1758.0" y="2940.0" />
+      <point x="1758.0" y="2760.0" />
+      <point x="1969.0" y="2760.0" />
+      <point x="-89.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_responses" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="74.25" y="-92.0" />
+      <point x="5432.25" y="4420.0" />
+      <point x="6518.0" y="4420.0" />
+      <point x="6518.0" y="3780.0" />
+      <point x="6516.875" y="3780.0" />
+      <point x="-41.125" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_profiles" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_learning_paths" relationship="REFERENCES">
+      <point x="112.125" y="-296.0" />
+      <point x="10330.125" y="1860.0" />
+      <point x="10598.0" y="1860.0" />
+      <point x="10598.0" y="520.0" />
+      <point x="10594.25" y="520.0" />
+      <point x="56.25" y="116.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.marketing_materials" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-140.0" />
+      <point x="6398.0" y="1860.0" />
+      <point x="6518.0" y="1860.0" />
+      <point x="6518.0" y="1420.0" />
+      <point x="7461.393939393939" y="1420.0" />
+      <point x="-36.606060606060566" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.holland_answers" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.holland_questions" relationship="REFERENCES">
+      <point x="-41.75" y="-68.0" />
+      <point x="1276.25" y="4960.0" />
+      <point x="1278.0" y="4960.0" />
+      <point x="0.0" y="80.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_schedule_attendances" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_schedules" relationship="REFERENCES">
+      <point x="-71.25" y="-128.0" />
+      <point x="4766.75" y="5780.0" />
+      <point x="4758.0" y="5780.0" />
+      <point x="4758.0" y="5360.0" />
+      <point x="4898.0" y="5360.0" />
+      <point x="0.0" y="272.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_journeys" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles" relationship="REFERENCES">
+      <point x="-66.75" y="-128.0" />
+      <point x="7471.25" y="4400.0" />
+      <point x="5718.0" y="4400.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_feedbacks" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles" relationship="REFERENCES">
+      <point x="34.75" y="-152.0" />
+      <point x="5372.75" y="5460.0" />
+      <point x="5518.0" y="5460.0" />
+      <point x="5518.0" y="4400.0" />
+      <point x="5718.0" y="4400.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_sale_allowed_pipelines" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_sale_profiles" relationship="REFERENCES">
+      <point x="0.0" y="-43.5" />
+      <point x="0.0" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_events" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="-87.66666666666666" y="-104.0" />
+      <point x="9550.333333333334" y="2960.0" />
+      <point x="9598.0" y="2960.0" />
+      <point x="9598.0" y="1700.0" />
+      <point x="7571.212121212121" y="1700.0" />
+      <point x="73.2121212121213" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_schedules" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles" relationship="REFERENCES">
+      <point x="-94.66666666666666" y="-272.0" />
+      <point x="4803.333333333333" y="4300.0" />
+      <point x="3578.0" y="4300.0" />
+      <point x="3578.0" y="2960.0" />
+      <point x="2498.0" y="2960.0" />
+      <point x="2498.0" y="2860.0" />
+      <point x="2467.0" y="2860.0" />
+      <point x="89.0" y="212.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_feedbacks" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="104.25" y="-152.0" />
+      <point x="5442.25" y="5500.0" />
+      <point x="6698.0" y="5500.0" />
+      <point x="6698.0" y="4420.0" />
+      <point x="6518.0" y="4420.0" />
+      <point x="6518.0" y="3780.0" />
+      <point x="6516.875" y="3780.0" />
+      <point x="-41.125" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_invitations" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.roles" relationship="REFERENCES">
+      <point x="-68.25" y="-128.0" />
+      <point x="1729.75" y="1820.0" />
+      <point x="1424.75" y="1820.0" />
+      <point x="66.75" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_evaluations" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_applications" relationship="REFERENCES">
+      <point x="-66.75" y="-104.0" />
+      <point x="-66.75" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.substitute_requests" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_schedules" relationship="REFERENCES">
+      <point x="32.875" y="-140.0" />
+      <point x="4430.875" y="5780.0" />
+      <point x="4758.0" y="5780.0" />
+      <point x="4758.0" y="5360.0" />
+      <point x="4898.0" y="5360.0" />
+      <point x="0.0" y="272.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_feedbacks" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_forms" relationship="REFERENCES">
+      <point x="-34.75" y="-152.0" />
+      <point x="5303.25" y="5760.0" />
+      <point x="5158.0" y="5760.0" />
+      <point x="5158.0" y="2260.0" />
+      <point x="5152.25" y="2260.0" />
+      <point x="-65.75" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_change_logs" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="-51.25" y="-128.0" />
+      <point x="7686.75" y="4420.0" />
+      <point x="6518.0" y="4420.0" />
+      <point x="6518.0" y="3780.0" />
+      <point x="6516.875" y="3780.0" />
+      <point x="-41.125" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_feedback_answers" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_feedbacks" relationship="REFERENCES">
+      <point x="57.5" y="-80.0" />
+      <point x="4355.5" y="6960.0" />
+      <point x="5338.0" y="6960.0" />
+      <point x="0.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_events" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_codes" relationship="REFERENCES">
+      <point x="87.66666666666666" y="-104.0" />
+      <point x="9725.666666666666" y="2940.0" />
+      <point x="9838.0" y="2940.0" />
+      <point x="0.0" y="116.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_class_notes" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_sessions" relationship="REFERENCES">
+      <point x="-100.125" y="-152.0" />
+      <point x="5497.875" y="5420.0" />
+      <point x="3958.0" y="5420.0" />
+      <point x="3958.0" y="5360.0" />
+      <point x="3962.75" y="5360.0" />
+      <point x="64.75" y="272.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.payment_transactions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="16.6875" y="-296.0" />
+      <point x="7374.6875" y="6180.0" />
+      <point x="7378.0" y="6180.0" />
+      <point x="7378.0" y="4420.0" />
+      <point x="6518.0" y="4420.0" />
+      <point x="6518.0" y="3780.0" />
+      <point x="6516.875" y="3780.0" />
+      <point x="-41.125" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.survey_tag_rules" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.survey_questions" relationship="REFERENCES">
+      <point x="57.66666666666667" y="-80.0" />
+      <point x="10755.666666666666" y="1860.0" />
+      <point x="10918.0" y="1860.0" />
+      <point x="0.0" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.payment_transactions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_test_attempts" relationship="REFERENCES">
+      <point x="-116.8125" y="-296.0" />
+      <point x="7241.1875" y="5520.0" />
+      <point x="1858.0" y="5520.0" />
+      <point x="1858.0" y="4920.0" />
+      <point x="1898.0" y="4920.0" />
+      <point x="1898.0" y="2940.0" />
+      <point x="1758.0" y="2940.0" />
+      <point x="1758.0" y="2760.0" />
+      <point x="1969.0" y="2760.0" />
+      <point x="-89.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_answers" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_test_attempts" relationship="REFERENCES">
+      <point x="75.75" y="-80.0" />
+      <point x="33.75" y="4940.0" />
+      <point x="898.0" y="4940.0" />
+      <point x="898.0" y="2940.0" />
+      <point x="1758.0" y="2940.0" />
+      <point x="1758.0" y="2760.0" />
+      <point x="1969.0" y="2760.0" />
+      <point x="-89.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.services" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_types" relationship="REFERENCES">
+      <point x="0.0" y="-176.0" />
+      <point x="7298.0" y="1820.0" />
+      <point x="6558.0" y="1820.0" />
+      <point x="6558.0" y="1380.0" />
+      <point x="7238.0" y="1380.0" />
+      <point x="0.0" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_bookings" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.session_blueprints" relationship="REFERENCES">
+      <point x="-33.375" y="-140.0" />
+      <point x="8324.625" y="4380.0" />
+      <point x="8318.0" y="4380.0" />
+      <point x="8318.0" y="2780.0" />
+      <point x="8344.75" y="2780.0" />
+      <point x="66.75" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_journeys" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_pathways" relationship="REFERENCES">
+      <point x="66.75" y="-128.0" />
+      <point x="7604.75" y="4400.0" />
+      <point x="8798.0" y="4400.0" />
+      <point x="0.0" y="140.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.role_permissions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.permissions" relationship="REFERENCES">
+      <point x="-66.75" y="-68.0" />
+      <point x="631.25" y="1900.0" />
+      <point x="618.0" y="1900.0" />
+      <point x="0.0" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_responses" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_forms" relationship="REFERENCES">
+      <point x="-74.25" y="-92.0" />
+      <point x="5283.75" y="4380.0" />
+      <point x="5278.0" y="4380.0" />
+      <point x="5278.0" y="2940.0" />
+      <point x="5283.75" y="2940.0" />
+      <point x="65.75" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.holland_test_attempts" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_test_attempts" relationship="REFERENCES">
+      <point x="0.0" y="-92.0" />
+      <point x="0.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_options" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_questions" relationship="REFERENCES">
+      <point x="0.0" y="-80.0" />
+      <point x="11238.0" y="1860.0" />
+      <point x="11598.0" y="1860.0" />
+      <point x="0.0" y="140.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_feedback_answers" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_form_questions" relationship="REFERENCES">
+      <point x="-57.5" y="-80.0" />
+      <point x="4240.5" y="6960.0" />
+      <point x="4238.0" y="6960.0" />
+      <point x="4238.0" y="5280.0" />
+      <point x="4638.0" y="5280.0" />
+      <point x="4638.0" y="4740.0" />
+      <point x="4658.0" y="4740.0" />
+      <point x="0.0" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_answers" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_questions" relationship="REFERENCES">
+      <point x="25.25" y="-80.0" />
+      <point x="-16.75" y="4960.0" />
+      <point x="-2.0" y="4960.0" />
+      <point x="-2.0" y="3960.0" />
+      <point x="-102.0" y="3960.0" />
+      <point x="0.0" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.commission_transactions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="66.75" y="-152.0" />
+      <point x="8524.75" y="6880.0" />
+      <point x="8518.0" y="6880.0" />
+      <point x="8518.0" y="4340.0" />
+      <point x="8638.0" y="4340.0" />
+      <point x="8638.0" y="2960.0" />
+      <point x="8918.0" y="2960.0" />
+      <point x="8918.0" y="1440.0" />
+      <point x="7589.515151515152" y="1440.0" />
+      <point x="91.51515151515162" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_attendances" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles" relationship="REFERENCES">
+      <point x="-66.75" y="-92.0" />
+      <point x="2891.25" y="2960.0" />
+      <point x="2498.0" y="2960.0" />
+      <point x="2498.0" y="2860.0" />
+      <point x="2467.0" y="2860.0" />
+      <point x="89.0" y="212.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_participations" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="66.75" y="-152.0" />
+      <point x="5824.75" y="4420.0" />
+      <point x="6518.0" y="4420.0" />
+      <point x="6518.0" y="3780.0" />
+      <point x="6516.875" y="3780.0" />
+      <point x="-41.125" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_leads" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_stages" relationship="REFERENCES">
+      <point x="136.4" y="-296.0" />
+      <point x="11154.4" y="3240.0" />
+      <point x="11789.0" y="3240.0" />
+      <point x="-89.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_lead_histories" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_stages" relationship="REFERENCES">
+      <point x="98.625" y="-104.0" />
+      <point x="11936.625" y="4920.0" />
+      <point x="11938.0" y="4920.0" />
+      <point x="11938.0" y="4060.0" />
+      <point x="11967.0" y="4060.0" />
+      <point x="89.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_survey_responses" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_surveys" relationship="REFERENCES">
+      <point x="0.0" y="-80.0" />
+      <point x="10918.0" y="1880.0" />
+      <point x="10758.0" y="1880.0" />
+      <point x="0.0" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_forms" relationship="REFERENCES">
+      <point x="-109.66666666666663" y="-368.0" />
+      <point x="6448.333333333333" y="2980.0" />
+      <point x="5158.0" y="2980.0" />
+      <point x="5158.0" y="2260.0" />
+      <point x="5152.25" y="2260.0" />
+      <point x="-65.75" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_detailed_reports" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.survey_responses" relationship="REFERENCES">
+      <point x="0.0" y="-188.0" />
+      <point x="0.0" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_groups" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-80.0" />
+      <point x="8758.0" y="1620.0" />
+      <point x="7778.0" y="1620.0" />
+      <point x="7778.0" y="1460.0" />
+      <point x="7562.060606060606" y="1460.0" />
+      <point x="64.06060606060615" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_course_progress" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_lessons" relationship="REFERENCES">
+      <point x="-70.25" y="-116.0" />
+      <point x="947.75" y="1900.0" />
+      <point x="938.0" y="1900.0" />
+      <point x="0.0" y="116.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_rewards" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_events" relationship="REFERENCES">
+      <point x="0.0" y="-140.0" />
+      <point x="0.0" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_schedule_incident" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_slots" relationship="REFERENCES">
+      <point x="-67.25" y="-128.0" />
+      <point x="2130.75" y="6900.0" />
+      <point x="2098.0" y="6900.0" />
+      <point x="0.0" y="272.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.recruitment_sessions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="64.75" y="-140.0" />
+      <point x="8542.75" y="2940.0" />
+      <point x="9278.0" y="2940.0" />
+      <point x="9278.0" y="1740.0" />
+      <point x="7543.757575757576" y="1740.0" />
+      <point x="45.757575757575836" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.payment_transactions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="50.0625" y="-296.0" />
+      <point x="7408.0625" y="5680.0" />
+      <point x="7898.0" y="5680.0" />
+      <point x="7898.0" y="4200.0" />
+      <point x="7858.0" y="4200.0" />
+      <point x="7858.0" y="2780.0" />
+      <point x="7618.0" y="2780.0" />
+      <point x="7618.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.substitute_requests" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles" relationship="REFERENCES">
+      <point x="-32.875" y="-140.0" />
+      <point x="4365.125" y="5440.0" />
+      <point x="2338.0" y="5440.0" />
+      <point x="2338.0" y="2940.0" />
+      <point x="2378.0" y="2940.0" />
+      <point x="0.0" y="212.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.payment_transactions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_codes" relationship="REFERENCES">
+      <point x="83.4375" y="-296.0" />
+      <point x="7441.4375" y="5700.0" />
+      <point x="9838.0" y="5700.0" />
+      <point x="0.0" y="116.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.workshop_proposals" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_forms" relationship="REFERENCES">
+      <point x="0.0" y="-200.0" />
+      <point x="4418.0" y="4140.0" />
+      <point x="4878.0" y="4140.0" />
+      <point x="4878.0" y="2980.0" />
+      <point x="5158.0" y="2980.0" />
+      <point x="5158.0" y="2260.0" />
+      <point x="5152.25" y="2260.0" />
+      <point x="-65.75" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_bookings" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="100.125" y="-140.0" />
+      <point x="8458.125" y="4380.0" />
+      <point x="8958.0" y="4380.0" />
+      <point x="8958.0" y="1920.0" />
+      <point x="6438.0" y="1920.0" />
+      <point x="6438.0" y="1400.0" />
+      <point x="7443.090909090909" y="1400.0" />
+      <point x="-54.90909090909088" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_internal_ratings" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles" relationship="REFERENCES">
+      <point x="0.0" y="-92.0" />
+      <point x="2738.0" y="2960.0" />
+      <point x="2498.0" y="2960.0" />
+      <point x="2498.0" y="2860.0" />
+      <point x="2467.0" y="2860.0" />
+      <point x="89.0" y="212.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_courses" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_categories" relationship="REFERENCES">
+      <point x="0.0" y="-176.0" />
+      <point x="0.0" y="68.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.substitute_invitations" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.substitute_requests" relationship="REFERENCES">
+      <point x="70.5" y="-92.0" />
+      <point x="2728.5" y="6940.0" />
+      <point x="4398.0" y="6940.0" />
+      <point x="0.0" y="140.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_requests" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="66.75" y="-140.0" />
+      <point x="10224.75" y="6900.0" />
+      <point x="10218.0" y="6900.0" />
+      <point x="10218.0" y="2960.0" />
+      <point x="10038.0" y="2960.0" />
+      <point x="10038.0" y="1600.0" />
+      <point x="7607.818181818182" y="1600.0" />
+      <point x="109.81818181818193" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_assignments" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles" relationship="REFERENCES">
+      <point x="89.0" y="-104.0" />
+      <point x="4247.0" y="4400.0" />
+      <point x="5718.0" y="4400.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_profiles" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_ranks" relationship="REFERENCES">
+      <point x="-112.125" y="-296.0" />
+      <point x="10105.875" y="1820.0" />
+      <point x="10098.0" y="1820.0" />
+      <point x="0.0" y="80.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.survey_questions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.surveys" relationship="REFERENCES">
+      <point x="0.0" y="-92.0" />
+      <point x="10918.0" y="540.0" />
+      <point x="10558.0" y="540.0" />
+      <point x="10558.0" y="500.0" />
+      <point x="1763.75" y="500.0" />
+      <point x="65.75" y="80.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.audit_logs" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-140.0" />
+      <point x="9118.0" y="1760.0" />
+      <point x="7534.606060606061" y="1760.0" />
+      <point x="36.60606060606068" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.role_permissions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.roles" relationship="REFERENCES">
+      <point x="66.75" y="-68.0" />
+      <point x="764.75" y="2020.0" />
+      <point x="1158.0" y="2020.0" />
+      <point x="1158.0" y="1380.0" />
+      <point x="1291.25" y="1380.0" />
+      <point x="-66.75" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_sessions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_test_attempts" relationship="REFERENCES">
+      <point x="-64.75" y="-272.0" />
+      <point x="3833.25" y="4740.0" />
+      <point x="2218.0" y="4740.0" />
+      <point x="2218.0" y="2940.0" />
+      <point x="2147.0" y="2940.0" />
+      <point x="89.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_change_logs" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="51.25" y="-128.0" />
+      <point x="7789.25" y="4380.0" />
+      <point x="7658.0" y="4380.0" />
+      <point x="7658.0" y="2840.0" />
+      <point x="7538.0" y="2840.0" />
+      <point x="7538.0" y="1820.0" />
+      <point x="7507.151515151515" y="1820.0" />
+      <point x="9.151515151515213" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_evaluations" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="66.75" y="-104.0" />
+      <point x="8084.75" y="2840.0" />
+      <point x="8598.0" y="2840.0" />
+      <point x="8598.0" y="1780.0" />
+      <point x="7525.454545454546" y="1780.0" />
+      <point x="27.454545454545524" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_tasks" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="-66.75" y="-140.0" />
+      <point x="9991.25" y="4900.0" />
+      <point x="9998.0" y="4900.0" />
+      <point x="9998.0" y="1660.0" />
+      <point x="7598.666666666667" y="1660.0" />
+      <point x="100.66666666666677" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_leads" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.services" relationship="REFERENCES">
+      <point x="-136.39999999999998" y="-296.0" />
+      <point x="10881.6" y="2980.0" />
+      <point x="7298.0" y="2980.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_results" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_profile_definitions" relationship="REFERENCES">
+      <point x="-65.75" y="-176.0" />
+      <point x="472.25" y="3160.0" />
+      <point x="478.0" y="3160.0" />
+      <point x="0.0" y="140.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_tags" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.tags" relationship="REFERENCES">
+      <point x="67.75" y="-56.0" />
+      <point x="8505.75" y="1820.0" />
+      <point x="9811.25" y="1820.0" />
+      <point x="-66.75" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_codes" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-116.0" />
+      <point x="9838.0" y="1620.0" />
+      <point x="7778.0" y="1620.0" />
+      <point x="7778.0" y="1460.0" />
+      <point x="7562.060606060606" y="1460.0" />
+      <point x="64.06060606060615" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.voucher_issuances" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.vouchers" relationship="REFERENCES">
+      <point x="66.75" y="-104.0" />
+      <point x="6924.75" y="4320.0" />
+      <point x="7458.0" y="4320.0" />
+      <point x="0.0" y="212.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_test_attempts" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_tests" relationship="REFERENCES">
+      <point x="-66.75" y="-152.0" />
+      <point x="1991.25" y="1920.0" />
+      <point x="1198.0" y="1920.0" />
+      <point x="1198.0" y="1100.0" />
+      <point x="1207.0" y="1100.0" />
+      <point x="69.0" y="248.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_participations" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles" relationship="REFERENCES">
+      <point x="-66.75" y="-152.0" />
+      <point x="5691.25" y="4400.0" />
+      <point x="5718.0" y="4400.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_stages" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_pipelines" relationship="REFERENCES">
+      <point x="0.0" y="-152.0" />
+      <point x="11878.0" y="1520.0" />
+      <point x="11078.0" y="1520.0" />
+      <point x="0.0" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.document_templates" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-128.0" />
+      <point x="6718.0" y="1860.0" />
+      <point x="6518.0" y="1860.0" />
+      <point x="6518.0" y="1420.0" />
+      <point x="7461.393939393939" y="1420.0" />
+      <point x="-36.606060606060566" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_tests" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_tests" relationship="REFERENCES">
+      <point x="-138.0" y="-0.0" />
+      <point x="958.0" y="820.0" />
+      <point x="958.0" y="1100.0" />
+      <point x="1069.0" y="1100.0" />
+      <point x="-69.0" y="248.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.commission_policy_tiers" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.commission_policies" relationship="REFERENCES">
+      <point x="0.0" y="-80.0" />
+      <point x="0.0" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_rating_alerts" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles" relationship="REFERENCES">
+      <point x="0.0" y="-128.0" />
+      <point x="3358.0" y="2960.0" />
+      <point x="2498.0" y="2960.0" />
+      <point x="2498.0" y="2860.0" />
+      <point x="2467.0" y="2860.0" />
+      <point x="89.0" y="212.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.wallet_otps" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-92.0" />
+      <point x="4218.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_question_import_logs" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="-65.75" y="-116.0" />
+      <point x="192.25" y="1560.0" />
+      <point x="7369.878787878788" y="1560.0" />
+      <point x="-128.12121212121212" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_payouts" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="70.25" y="-128.0" />
+      <point x="10708.25" y="7640.0" />
+      <point x="12078.0" y="7640.0" />
+      <point x="12078.0" y="1480.0" />
+      <point x="7644.424242424242" y="1480.0" />
+      <point x="146.42424242424244" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quizzes" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_courses" relationship="REFERENCES">
+      <point x="0.0" y="-152.0" />
+      <point x="9038.0" y="560.0" />
+      <point x="7178.0" y="560.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_detailed_reports" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_test_attempts" relationship="REFERENCES">
+      <point x="54.400000000000006" y="-188.0" />
+      <point x="1112.4" y="6280.0" />
+      <point x="1118.0" y="6280.0" />
+      <point x="1118.0" y="4880.0" />
+      <point x="1438.0" y="4880.0" />
+      <point x="1438.0" y="2940.0" />
+      <point x="1758.0" y="2940.0" />
+      <point x="1758.0" y="2760.0" />
+      <point x="1969.0" y="2760.0" />
+      <point x="-89.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_tasks" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_leads" relationship="REFERENCES">
+      <point x="66.75" y="-140.0" />
+      <point x="10124.75" y="4520.0" />
+      <point x="11018.0" y="4520.0" />
+      <point x="0.0" y="296.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_roles" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="67.75" y="-80.0" />
+      <point x="1545.75" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_leads" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_profiles" relationship="REFERENCES">
+      <point x="-68.19999999999999" y="-296.0" />
+      <point x="10949.8" y="2940.0" />
+      <point x="10218.0" y="2940.0" />
+      <point x="0.0" y="296.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_path_courses" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_learning_paths" relationship="REFERENCES">
+      <point x="-51.75" y="-104.0" />
+      <point x="7066.25" y="520.0" />
+      <point x="10481.75" y="520.0" />
+      <point x="-56.25" y="116.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-212.0" />
+      <point x="2378.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_question_mapping" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_questions" relationship="REFERENCES">
+      <point x="71.5" y="-68.0" />
+      <point x="11469.5" y="1860.0" />
+      <point x="11598.0" y="1860.0" />
+      <point x="0.0" y="140.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_results" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_test_attempts" relationship="REFERENCES">
+      <point x="65.75" y="-176.0" />
+      <point x="603.75" y="2940.0" />
+      <point x="1758.0" y="2940.0" />
+      <point x="1758.0" y="2760.0" />
+      <point x="1969.0" y="2760.0" />
+      <point x="-89.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_schedule_incident" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="67.25" y="-128.0" />
+      <point x="2265.25" y="6900.0" />
+      <point x="2258.0" y="6900.0" />
+      <point x="2258.0" y="2860.0" />
+      <point x="2218.0" y="2860.0" />
+      <point x="2218.0" y="1460.0" />
+      <point x="7379.030303030303" y="1460.0" />
+      <point x="-118.96969696969697" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_questions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_tests" relationship="REFERENCES">
+      <point x="0.0" y="-128.0" />
+      <point x="-102.0" y="1920.0" />
+      <point x="1198.0" y="1920.0" />
+      <point x="1198.0" y="1100.0" />
+      <point x="1207.0" y="1100.0" />
+      <point x="69.0" y="248.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_google_tokens" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-80.0" />
+      <point x="3798.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.workshop_proposals" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles" relationship="REFERENCES">
+      <point x="-96.66666666666666" y="-200.0" />
+      <point x="4321.333333333333" y="4320.0" />
+      <point x="3538.0" y="4320.0" />
+      <point x="3538.0" y="2960.0" />
+      <point x="2498.0" y="2960.0" />
+      <point x="2498.0" y="2860.0" />
+      <point x="2467.0" y="2860.0" />
+      <point x="89.0" y="212.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_class_notes" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="100.125" y="-152.0" />
+      <point x="5698.125" y="5560.0" />
+      <point x="7858.0" y="5560.0" />
+      <point x="7858.0" y="4220.0" />
+      <point x="7698.0" y="4220.0" />
+      <point x="7698.0" y="2820.0" />
+      <point x="7578.0" y="2820.0" />
+      <point x="7578.0" y="1800.0" />
+      <point x="7516.30303030303" y="1800.0" />
+      <point x="18.30303030303037" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_wallets" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-80.0" />
+      <point x="5918.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_test_attempts" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles" relationship="REFERENCES">
+      <point x="0.0" y="-104.0" />
+      <point x="2578.0" y="2960.0" />
+      <point x="2498.0" y="2960.0" />
+      <point x="2498.0" y="2860.0" />
+      <point x="2467.0" y="2860.0" />
+      <point x="89.0" y="212.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_leads" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_lost_reasons" relationship="REFERENCES">
+      <point x="0.0" y="-296.0" />
+      <point x="11018.0" y="2720.0" />
+      <point x="10478.0" y="2720.0" />
+      <point x="0.0" y="68.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_answers" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_options" relationship="REFERENCES">
+      <point x="-25.25" y="-80.0" />
+      <point x="-67.25" y="4960.0" />
+      <point x="-59.75" y="4960.0" />
+      <point x="42.25" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.withdrawal_requests" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_wallets" relationship="REFERENCES">
+      <point x="0.0" y="-164.0" />
+      <point x="6078.0" y="2940.0" />
+      <point x="5918.0" y="2940.0" />
+      <point x="0.0" y="80.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.substitute_requests" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="98.625" y="-140.0" />
+      <point x="4496.625" y="5440.0" />
+      <point x="6138.0" y="5440.0" />
+      <point x="6138.0" y="4420.0" />
+      <point x="6518.0" y="4420.0" />
+      <point x="6518.0" y="3780.0" />
+      <point x="6516.875" y="3780.0" />
+      <point x="-41.125" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.complaints" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="89.66666666666666" y="-152.0" />
+      <point x="7307.666666666667" y="4340.0" />
+      <point x="7618.0" y="4340.0" />
+      <point x="7618.0" y="2960.0" />
+      <point x="7498.0" y="2960.0" />
+      <point x="5.684341886080802E-14" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_scoring_rules" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="65.75" y="-140.0" />
+      <point x="3363.75" y="1860.0" />
+      <point x="6518.0" y="1860.0" />
+      <point x="6518.0" y="1420.0" />
+      <point x="7461.393939393939" y="1420.0" />
+      <point x="-36.606060606060566" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_sessions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.holland_test_attempts" relationship="REFERENCES">
+      <point x="-107.91666666666669" y="-272.0" />
+      <point x="3790.0833333333335" y="4760.0" />
+      <point x="2128.25" y="4760.0" />
+      <point x="70.25" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.survey_responses" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.surveys" relationship="REFERENCES">
+      <point x="-69.5" y="-92.0" />
+      <point x="988.5" y="2780.0" />
+      <point x="858.0" y="2780.0" />
+      <point x="858.0" y="1900.0" />
+      <point x="778.0" y="1900.0" />
+      <point x="778.0" y="540.0" />
+      <point x="10558.0" y="540.0" />
+      <point x="10558.0" y="500.0" />
+      <point x="1763.75" y="500.0" />
+      <point x="65.75" y="80.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.payment_transactions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles" relationship="REFERENCES">
+      <point x="-50.0625" y="-296.0" />
+      <point x="7307.9375" y="5280.0" />
+      <point x="5598.0" y="5280.0" />
+      <point x="5598.0" y="4400.0" />
+      <point x="5718.0" y="4400.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_applications" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-92.0" />
+      <point x="8018.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles" relationship="REFERENCES">
+      <point x="-146.22222222222217" y="-368.0" />
+      <point x="6411.777777777777" y="2960.0" />
+      <point x="2498.0" y="2960.0" />
+      <point x="2498.0" y="2860.0" />
+      <point x="2467.0" y="2860.0" />
+      <point x="89.0" y="212.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.commission_transactions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.payment_transactions" relationship="REFERENCES">
+      <point x="-66.75" y="-152.0" />
+      <point x="8391.25" y="6880.0" />
+      <point x="7291.25" y="6880.0" />
+      <point x="-66.75" y="296.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_question_mapping" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quizzes" relationship="REFERENCES">
+      <point x="-71.5" y="-68.0" />
+      <point x="11326.5" y="1900.0" />
+      <point x="9038.0" y="1900.0" />
+      <point x="0.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_feedbacks" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_schedules" relationship="REFERENCES">
+      <point x="-104.25" y="-152.0" />
+      <point x="5233.75" y="5780.0" />
+      <point x="4758.0" y="5780.0" />
+      <point x="4758.0" y="5360.0" />
+      <point x="4898.0" y="5360.0" />
+      <point x="0.0" y="272.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.payment_transactions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_sessions" relationship="REFERENCES">
+      <point x="-83.4375" y="-296.0" />
+      <point x="7274.5625" y="5420.0" />
+      <point x="3958.0" y="5420.0" />
+      <point x="3958.0" y="5360.0" />
+      <point x="3962.75" y="5360.0" />
+      <point x="64.75" y="272.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_answers" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_responses" relationship="REFERENCES">
+      <point x="53.25" y="-92.0" />
+      <point x="4691.25" y="5380.0" />
+      <point x="5358.0" y="5380.0" />
+      <point x="0.0" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_sales_kpis" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="66.75" y="-140.0" />
+      <point x="7144.75" y="1800.0" />
+      <point x="7488.848484848485" y="1800.0" />
+      <point x="-9.151515151515099" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_schedule_incident" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="-67.25" y="-128.0" />
+      <point x="2350.75" y="5560.0" />
+      <point x="858.0" y="5560.0" />
+      <point x="858.0" y="2800.0" />
+      <point x="1638.0" y="2800.0" />
+      <point x="1638.0" y="1600.0" />
+      <point x="2218.0" y="1600.0" />
+      <point x="2218.0" y="1460.0" />
+      <point x="7379.030303030303" y="1460.0" />
+      <point x="-118.96969696969697" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.recruitment_sessions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_applications" relationship="REFERENCES">
+      <point x="-64.75" y="-140.0" />
+      <point x="8413.25" y="2820.0" />
+      <point x="8084.75" y="2820.0" />
+      <point x="66.75" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_class_notes" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="33.375" y="-152.0" />
+      <point x="5631.375" y="5540.0" />
+      <point x="7058.0" y="5540.0" />
+      <point x="7058.0" y="4420.0" />
+      <point x="6518.0" y="4420.0" />
+      <point x="6518.0" y="3780.0" />
+      <point x="6516.875" y="3780.0" />
+      <point x="-41.125" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_schedule_attendances" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles" relationship="REFERENCES">
+      <point x="71.25" y="-128.0" />
+      <point x="4909.25" y="5400.0" />
+      <point x="5478.0" y="5400.0" />
+      <point x="5478.0" y="4400.0" />
+      <point x="5718.0" y="4400.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_payouts" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_decisions" relationship="REFERENCES">
+      <point x="-70.25" y="-128.0" />
+      <point x="10567.75" y="7660.0" />
+      <point x="10558.0" y="7660.0" />
+      <point x="0.0" y="116.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.slot_locks" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles" relationship="REFERENCES">
+      <point x="-66.75" y="-104.0" />
+      <point x="5911.25" y="4400.0" />
+      <point x="5718.0" y="4400.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.pathway_sessions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_pathways" relationship="REFERENCES">
+      <point x="44.75" y="-68.0" />
+      <point x="8802.75" y="4400.0" />
+      <point x="8798.0" y="4400.0" />
+      <point x="0.0" y="140.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_profiles" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="37.375" y="-296.0" />
+      <point x="10255.375" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_invitations" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="68.25" y="-128.0" />
+      <point x="1866.25" y="1620.0" />
+      <point x="7388.181818181818" y="1620.0" />
+      <point x="-109.81818181818181" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.wallet_transactions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_wallets" relationship="REFERENCES">
+      <point x="0.0" y="-104.0" />
+      <point x="0.0" y="80.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_rewards" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.voucher_issuances" relationship="REFERENCES">
+      <point x="-88.0" y="-140.0" />
+      <point x="9550.0" y="5240.0" />
+      <point x="6938.0" y="5240.0" />
+      <point x="6938.0" y="5200.0" />
+      <point x="6858.0" y="5200.0" />
+      <point x="0.0" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_leads" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_pipelines" relationship="REFERENCES">
+      <point x="68.19999999999999" y="-296.0" />
+      <point x="11086.2" y="3760.0" />
+      <point x="11078.0" y="3760.0" />
+      <point x="0.0" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_path_courses" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_courses" relationship="REFERENCES">
+      <point x="51.75" y="-104.0" />
+      <point x="7169.75" y="560.0" />
+      <point x="7178.0" y="560.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_payout_batches" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-116.0" />
+      <point x="6078.0" y="1860.0" />
+      <point x="6518.0" y="1860.0" />
+      <point x="6518.0" y="1420.0" />
+      <point x="7461.393939393939" y="1420.0" />
+      <point x="-36.606060606060566" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.notifications" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-140.0" />
+      <point x="3678.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_tests" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.surveys" relationship="REFERENCES">
+      <point x="0.0" y="-248.0" />
+      <point x="1138.0" y="520.0" />
+      <point x="1632.25" y="520.0" />
+      <point x="-65.75" y="80.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.internal_test_banks" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_topics" relationship="REFERENCES">
+      <point x="0.0" y="-80.0" />
+      <point x="1198.0" y="1940.0" />
+      <point x="1518.0" y="1940.0" />
+      <point x="0.0" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_schedules" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="94.66666666666666" y="-272.0" />
+      <point x="4992.666666666667" y="4420.0" />
+      <point x="6518.0" y="4420.0" />
+      <point x="6518.0" y="3780.0" />
+      <point x="6516.875" y="3780.0" />
+      <point x="-41.125" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_reward_rules" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_campaigns" relationship="REFERENCES">
+      <point x="0.0" y="-128.0" />
+      <point x="12118.0" y="7620.0" />
+      <point x="12238.0" y="7620.0" />
+      <point x="0.0" y="116.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.internal_test_attempts" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.internal_test_banks" relationship="REFERENCES">
+      <point x="-66.0" y="-92.0" />
+      <point x="1672.0" y="3180.0" />
+      <point x="1198.0" y="3180.0" />
+      <point x="0.0" y="80.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.social_accounts" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-80.0" />
+      <point x="5518.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.session_blueprints" relationship="REFERENCES">
+      <point x="146.22222222222223" y="-368.0" />
+      <point x="6704.222222222223" y="2800.0" />
+      <point x="8318.0" y="2800.0" />
+      <point x="8318.0" y="2780.0" />
+      <point x="8344.75" y="2780.0" />
+      <point x="66.75" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.internal_test_attempts" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles" relationship="REFERENCES">
+      <point x="66.0" y="-92.0" />
+      <point x="1804.0" y="2960.0" />
+      <point x="2498.0" y="2960.0" />
+      <point x="2498.0" y="2860.0" />
+      <point x="2467.0" y="2860.0" />
+      <point x="89.0" y="212.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.holland_results" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.holland_test_attempts" relationship="REFERENCES">
+      <point x="0.0" y="-128.0" />
+      <point x="1978.0" y="4200.0" />
+      <point x="1987.75" y="4200.0" />
+      <point x="-70.25" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_schedule_incident" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_schedules" relationship="REFERENCES">
+      <point x="67.25" y="-128.0" />
+      <point x="2485.25" y="5780.0" />
+      <point x="4758.0" y="5780.0" />
+      <point x="4758.0" y="5360.0" />
+      <point x="4898.0" y="5360.0" />
+      <point x="0.0" y="272.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.complaint_resolutions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.complaints" relationship="REFERENCES">
+      <point x="-65.75" y="-128.0" />
+      <point x="7572.25" y="5260.0" />
+      <point x="7218.0" y="5260.0" />
+      <point x="0.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_preparation_logs" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="69.75" y="-92.0" />
+      <point x="5147.75" y="5480.0" />
+      <point x="7018.0" y="5480.0" />
+      <point x="7018.0" y="4420.0" />
+      <point x="6518.0" y="4420.0" />
+      <point x="6518.0" y="3780.0" />
+      <point x="6516.875" y="3780.0" />
+      <point x="-41.125" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_responses" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="-24.75" y="-92.0" />
+      <point x="5333.25" y="4380.0" />
+      <point x="5358.0" y="4380.0" />
+      <point x="5358.0" y="2760.0" />
+      <point x="5638.0" y="2760.0" />
+      <point x="5638.0" y="1920.0" />
+      <point x="6438.0" y="1920.0" />
+      <point x="6438.0" y="1400.0" />
+      <point x="7443.090909090909" y="1400.0" />
+      <point x="-54.90909090909088" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_attempts" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="-70.0" y="-140.0" />
+      <point x="7708.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.workshop_proposals" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="96.66666666666666" y="-200.0" />
+      <point x="4514.666666666667" y="4280.0" />
+      <point x="6434.625" y="4280.0" />
+      <point x="-123.375" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.internal_questions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.internal_test_banks" relationship="REFERENCES">
+      <point x="0.0" y="-80.0" />
+      <point x="378.0" y="3180.0" />
+      <point x="1198.0" y="3180.0" />
+      <point x="0.0" y="80.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_decisions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_requests" relationship="REFERENCES">
+      <point x="-66.25" y="-116.0" />
+      <point x="10491.75" y="7300.0" />
+      <point x="10158.0" y="7300.0" />
+      <point x="0.0" y="140.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_assignments" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles" relationship="REFERENCES">
+      <point x="-89.0" y="-104.0" />
+      <point x="4069.0" y="4360.0" />
+      <point x="2418.0" y="4360.0" />
+      <point x="2418.0" y="2960.0" />
+      <point x="2498.0" y="2960.0" />
+      <point x="2498.0" y="2860.0" />
+      <point x="2467.0" y="2860.0" />
+      <point x="89.0" y="212.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_class_notes" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles" relationship="REFERENCES">
+      <point x="-33.375" y="-152.0" />
+      <point x="5564.625" y="5720.0" />
+      <point x="5558.0" y="5720.0" />
+      <point x="5558.0" y="4400.0" />
+      <point x="5718.0" y="4400.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_lead_tags" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_leads" relationship="REFERENCES">
+      <point x="-37.0" y="-43.5" />
+      <point x="11341.0" y="4520.0" />
+      <point x="11018.0" y="4520.0" />
+      <point x="0.0" y="296.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="-73.11111111111109" y="-368.0" />
+      <point x="6484.888888888889" y="2920.0" />
+      <point x="5758.0" y="2920.0" />
+      <point x="5758.0" y="1580.0" />
+      <point x="6318.0" y="1580.0" />
+      <point x="6318.0" y="1440.0" />
+      <point x="7415.636363636364" y="1440.0" />
+      <point x="-82.36363636363635" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_test_attempts" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="66.75" y="-152.0" />
+      <point x="2124.75" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_slots" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_sessions" relationship="REFERENCES">
+      <point x="71.0" y="-272.0" />
+      <point x="2169.0" y="5600.0" />
+      <point x="3833.25" y="5600.0" />
+      <point x="-64.75" y="272.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_types" relationship="REFERENCES">
+      <point x="0.0" y="-368.0" />
+      <point x="6558.0" y="1380.0" />
+      <point x="7238.0" y="1380.0" />
+      <point x="0.0" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.voucher_issuances" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles" relationship="REFERENCES">
+      <point x="-66.75" y="-104.0" />
+      <point x="6791.25" y="4400.0" />
+      <point x="5718.0" y="4400.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_roles" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.roles" relationship="REFERENCES">
+      <point x="-67.75" y="-80.0" />
+      <point x="1410.25" y="2020.0" />
+      <point x="1158.0" y="2020.0" />
+      <point x="1158.0" y="1380.0" />
+      <point x="1291.25" y="1380.0" />
+      <point x="-66.75" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.slot_locks" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="66.75" y="-104.0" />
+      <point x="6044.75" y="4420.0" />
+      <point x="6518.0" y="4420.0" />
+      <point x="6518.0" y="3780.0" />
+      <point x="6516.875" y="3780.0" />
+      <point x="-41.125" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_questions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_categories" relationship="REFERENCES">
+      <point x="0.0" y="-140.0" />
+      <point x="11598.0" y="-160.0" />
+      <point x="7178.0" y="-160.0" />
+      <point x="0.0" y="68.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_lead_histories" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_leads" relationship="REFERENCES">
+      <point x="-98.625" y="-104.0" />
+      <point x="11739.375" y="4520.0" />
+      <point x="11018.0" y="4520.0" />
+      <point x="0.0" y="296.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_waitlists" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="0.0" y="-128.0" />
+      <point x="6318.0" y="4420.0" />
+      <point x="6518.0" y="4420.0" />
+      <point x="6518.0" y="3780.0" />
+      <point x="6516.875" y="3780.0" />
+      <point x="-41.125" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.user_tags" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="-67.75" y="-56.0" />
+      <point x="8370.25" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.admin_wallet_logs" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-152.0" />
+      <point x="9458.0" y="1720.0" />
+      <point x="7552.909090909091" y="1720.0" />
+      <point x="54.90909090909099" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.system_rules" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-116.0" />
+      <point x="2978.0" y="1660.0" />
+      <point x="7406.484848484848" y="1660.0" />
+      <point x="-91.5151515151515" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.complaints" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles" relationship="REFERENCES">
+      <point x="-89.66666666666666" y="-152.0" />
+      <point x="7128.333333333333" y="4400.0" />
+      <point x="5718.0" y="4400.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_bookings" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_pathways" relationship="REFERENCES">
+      <point x="33.375" y="-140.0" />
+      <point x="8391.375" y="4400.0" />
+      <point x="8798.0" y="4400.0" />
+      <point x="0.0" y="140.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.consultation_requests" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles" relationship="REFERENCES">
+      <point x="-52.75" y="-152.0" />
+      <point x="6505.25" y="4400.0" />
+      <point x="5718.0" y="4400.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_lessons" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_courses" relationship="REFERENCES">
+      <point x="0.0" y="-116.0" />
+      <point x="938.0" y="560.0" />
+      <point x="7178.0" y="560.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.services" relationship="REFERENCES">
+      <point x="109.66666666666666" y="-368.0" />
+      <point x="6667.666666666667" y="2980.0" />
+      <point x="7298.0" y="2980.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_preparation_logs" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_sessions" relationship="REFERENCES">
+      <point x="-69.75" y="-92.0" />
+      <point x="5008.25" y="5420.0" />
+      <point x="3958.0" y="5420.0" />
+      <point x="3958.0" y="5360.0" />
+      <point x="3962.75" y="5360.0" />
+      <point x="64.75" y="272.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_detailed_reports" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="-54.400000000000006" y="-188.0" />
+      <point x="1003.5999999999999" y="6260.0" />
+      <point x="118.0" y="6260.0" />
+      <point x="118.0" y="4920.0" />
+      <point x="98.0" y="4920.0" />
+      <point x="98.0" y="1540.0" />
+      <point x="7360.727272727273" y="1540.0" />
+      <point x="-137.27272727272728" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_attendances" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_sessions" relationship="REFERENCES">
+      <point x="66.75" y="-92.0" />
+      <point x="3024.75" y="2940.0" />
+      <point x="2658.0" y="2940.0" />
+      <point x="0.0" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_kpi_records" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="67.75" y="-92.0" />
+      <point x="3585.75" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_form_questions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_forms" relationship="REFERENCES">
+      <point x="0.0" y="-104.0" />
+      <point x="4658.0" y="4360.0" />
+      <point x="4918.0" y="4360.0" />
+      <point x="4918.0" y="2980.0" />
+      <point x="5158.0" y="2980.0" />
+      <point x="5158.0" y="2260.0" />
+      <point x="5152.25" y="2260.0" />
+      <point x="-65.75" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.survey_tag_rules" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.surveys" relationship="REFERENCES">
+      <point x="-57.666666666666686" y="-80.0" />
+      <point x="10640.333333333334" y="1840.0" />
+      <point x="10558.0" y="1840.0" />
+      <point x="10558.0" y="500.0" />
+      <point x="1763.75" y="500.0" />
+      <point x="65.75" y="80.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.complaint_resolutions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="65.75" y="-128.0" />
+      <point x="7703.75" y="5740.0" />
+      <point x="9318.0" y="5740.0" />
+      <point x="9318.0" y="1860.0" />
+      <point x="6518.0" y="1860.0" />
+      <point x="6518.0" y="1420.0" />
+      <point x="7461.393939393939" y="1420.0" />
+      <point x="-36.606060606060566" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_lead_tags" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_tags" relationship="REFERENCES">
+      <point x="37.0" y="-43.5" />
+      <point x="11415.0" y="4500.0" />
+      <point x="11638.0" y="4500.0" />
+      <point x="0.0" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.survey_tag_rules" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.tags" relationship="REFERENCES">
+      <point x="0.0" y="-80.0" />
+      <point x="10698.0" y="1560.0" />
+      <point x="9944.75" y="1560.0" />
+      <point x="66.75" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_scoring_rules" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_tests" relationship="REFERENCES">
+      <point x="-65.75" y="-140.0" />
+      <point x="3232.25" y="1920.0" />
+      <point x="1198.0" y="1920.0" />
+      <point x="1198.0" y="1100.0" />
+      <point x="1207.0" y="1100.0" />
+      <point x="69.0" y="248.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_topics" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_programs" relationship="REFERENCES">
+      <point x="0.0" y="-92.0" />
+      <point x="0.0" y="68.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.holland_answers" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.holland_test_attempts" relationship="REFERENCES">
+      <point x="41.75" y="-68.0" />
+      <point x="1359.75" y="4900.0" />
+      <point x="1978.0" y="4900.0" />
+      <point x="1978.0" y="4200.0" />
+      <point x="1987.75" y="4200.0" />
+      <point x="-70.25" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.signed_documents" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="66.75" y="-176.0" />
+      <point x="7204.75" y="2960.0" />
+      <point x="7458.0" y="2960.0" />
+      <point x="7458.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.substitute_invitations" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles" relationship="REFERENCES">
+      <point x="-70.5" y="-92.0" />
+      <point x="2587.5" y="6940.0" />
+      <point x="2578.0" y="6940.0" />
+      <point x="2578.0" y="5580.0" />
+      <point x="2378.0" y="5580.0" />
+      <point x="2378.0" y="2960.0" />
+      <point x="2498.0" y="2960.0" />
+      <point x="2498.0" y="2860.0" />
+      <point x="2467.0" y="2860.0" />
+      <point x="89.0" y="212.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_sessions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.training_topics" relationship="REFERENCES">
+      <point x="0.0" y="-128.0" />
+      <point x="2658.0" y="1940.0" />
+      <point x="1518.0" y="1940.0" />
+      <point x="0.0" y="92.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.signed_documents" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.document_templates" relationship="REFERENCES">
+      <point x="-66.75" y="-176.0" />
+      <point x="7071.25" y="2960.0" />
+      <point x="6718.0" y="2960.0" />
+      <point x="0.0" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_kpi_records" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.kpi_definitions" relationship="REFERENCES">
+      <point x="-67.75" y="-92.0" />
+      <point x="3450.25" y="1820.0" />
+      <point x="3458.0" y="1820.0" />
+      <point x="0.0" y="80.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.booking_time_slots" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_bookings" relationship="REFERENCES">
+      <point x="0.0" y="-68.0" />
+      <point x="0.0" y="140.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_slots" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="-71.0" y="-272.0" />
+      <point x="2027.0" y="5580.0" />
+      <point x="818.0" y="5580.0" />
+      <point x="818.0" y="2760.0" />
+      <point x="1318.0" y="2760.0" />
+      <point x="1318.0" y="1580.0" />
+      <point x="6318.0" y="1580.0" />
+      <point x="6318.0" y="1440.0" />
+      <point x="7415.636363636364" y="1440.0" />
+      <point x="-82.36363636363635" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_course_progress" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="70.25" y="-116.0" />
+      <point x="1088.25" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_schedules" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-272.0" />
+      <point x="4898.0" y="4380.0" />
+      <point x="4838.0" y="4380.0" />
+      <point x="4838.0" y="1580.0" />
+      <point x="6318.0" y="1580.0" />
+      <point x="6318.0" y="1440.0" />
+      <point x="7415.636363636364" y="1440.0" />
+      <point x="-82.36363636363635" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_transactions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_decisions" relationship="REFERENCES">
+      <point x="0.0" y="-92.0" />
+      <point x="9138.0" y="7660.0" />
+      <point x="10558.0" y="7660.0" />
+      <point x="0.0" y="116.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_assignments" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-104.0" />
+      <point x="4158.0" y="4340.0" />
+      <point x="3618.0" y="4340.0" />
+      <point x="3618.0" y="2800.0" />
+      <point x="2818.0" y="2800.0" />
+      <point x="2818.0" y="1640.0" />
+      <point x="7397.333333333333" y="1640.0" />
+      <point x="-100.66666666666666" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_bookings" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="-100.125" y="-140.0" />
+      <point x="8257.875" y="4360.0" />
+      <point x="6681.375" y="4360.0" />
+      <point x="123.375" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.payment_transactions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_leads" relationship="REFERENCES">
+      <point x="116.8125" y="-296.0" />
+      <point x="7474.8125" y="5720.0" />
+      <point x="11058.0" y="5720.0" />
+      <point x="11058.0" y="4520.0" />
+      <point x="11018.0" y="4520.0" />
+      <point x="0.0" y="296.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.pathway_sessions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.session_blueprints" relationship="REFERENCES">
+      <point x="-44.75" y="-68.0" />
+      <point x="8713.25" y="4360.0" />
+      <point x="8278.0" y="4360.0" />
+      <point x="8278.0" y="2800.0" />
+      <point x="8318.0" y="2800.0" />
+      <point x="8318.0" y="2780.0" />
+      <point x="8344.75" y="2780.0" />
+      <point x="66.75" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_survey_questions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_surveys" relationship="REFERENCES">
+      <point x="0.0" y="-92.0" />
+      <point x="11558.0" y="1880.0" />
+      <point x="10758.0" y="1880.0" />
+      <point x="0.0" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.payment_transactions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.voucher_issuances" relationship="REFERENCES">
+      <point x="-16.6875" y="-296.0" />
+      <point x="7341.3125" y="5240.0" />
+      <point x="6938.0" y="5240.0" />
+      <point x="6938.0" y="5200.0" />
+      <point x="6858.0" y="5200.0" />
+      <point x="0.0" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.class_waitlists" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles" relationship="REFERENCES">
+      <point x="-100.33333333333334" y="-128.0" />
+      <point x="6217.666666666667" y="4400.0" />
+      <point x="5718.0" y="4400.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.referral_rewards" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="88.0" y="-140.0" />
+      <point x="9726.0" y="6340.0" />
+      <point x="9798.0" y="6340.0" />
+      <point x="9798.0" y="2960.0" />
+      <point x="9678.0" y="2960.0" />
+      <point x="9678.0" y="1640.0" />
+      <point x="8918.0" y="1640.0" />
+      <point x="8918.0" y="1440.0" />
+      <point x="7589.515151515152" y="1440.0" />
+      <point x="91.51515151515162" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.session_blueprints" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_surveys" relationship="REFERENCES">
+      <point x="0.0" y="-128.0" />
+      <point x="8278.0" y="1880.0" />
+      <point x="10758.0" y="1880.0" />
+      <point x="0.0" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_answers" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.feedback_form_questions" relationship="REFERENCES">
+      <point x="-53.25" y="-92.0" />
+      <point x="4584.75" y="5280.0" />
+      <point x="4638.0" y="5280.0" />
+      <point x="4638.0" y="4740.0" />
+      <point x="4658.0" y="4740.0" />
+      <point x="0.0" y="104.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.notification_queue" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-128.0" />
+      <point x="5398.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_options" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_questions" relationship="REFERENCES">
+      <point x="0.0" y="-92.0" />
+      <point x="0.0" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.student_profiles" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-176.0" />
+      <point x="5718.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quiz_attempts" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.affiliate_quizzes" relationship="REFERENCES">
+      <point x="70.0" y="-140.0" />
+      <point x="7848.0" y="1900.0" />
+      <point x="9038.0" y="1900.0" />
+      <point x="0.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.password_reset_tokens" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-80.0" />
+      <point x="4998.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_question_import_logs" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_tests" relationship="REFERENCES">
+      <point x="65.75" y="-116.0" />
+      <point x="323.75" y="1920.0" />
+      <point x="1198.0" y="1920.0" />
+      <point x="1198.0" y="1100.0" />
+      <point x="1207.0" y="1100.0" />
+      <point x="69.0" y="248.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_activities" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_leads" relationship="REFERENCES">
+      <point x="0.0" y="-104.0" />
+      <point x="11218.0" y="4520.0" />
+      <point x="11018.0" y="4520.0" />
+      <point x="0.0" y="296.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_requests" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.payment_transactions" relationship="REFERENCES">
+      <point x="-66.75" y="-140.0" />
+      <point x="10091.25" y="6860.0" />
+      <point x="7424.75" y="6860.0" />
+      <point x="66.75" y="296.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.coaching_sessions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="64.75" y="-272.0" />
+      <point x="3962.75" y="4760.0" />
+      <point x="3958.0" y="4760.0" />
+      <point x="3958.0" y="1720.0" />
+      <point x="6358.0" y="1720.0" />
+      <point x="6358.0" y="1500.0" />
+      <point x="7424.787878787879" y="1500.0" />
+      <point x="-73.21212121212119" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.survey_responses" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_test_attempts" relationship="REFERENCES">
+      <point x="69.5" y="-92.0" />
+      <point x="1127.5" y="2820.0" />
+      <point x="2058.0" y="2820.0" />
+      <point x="0.0" y="152.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_availabilities" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.instructor_profiles" relationship="REFERENCES">
+      <point x="0.0" y="-104.0" />
+      <point x="3178.0" y="2960.0" />
+      <point x="2498.0" y="2960.0" />
+      <point x="2498.0" y="2860.0" />
+      <point x="2467.0" y="2860.0" />
+      <point x="89.0" y="212.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.complaints" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.classes" relationship="REFERENCES">
+      <point x="0.0" y="-152.0" />
+      <point x="7218.0" y="4420.0" />
+      <point x="6518.0" y="4420.0" />
+      <point x="6518.0" y="3780.0" />
+      <point x="6516.875" y="3780.0" />
+      <point x="-41.125" y="368.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.consultation_requests" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.services" relationship="REFERENCES">
+      <point x="52.75" y="-152.0" />
+      <point x="6610.75" y="4280.0" />
+      <point x="7298.0" y="4280.0" />
+      <point x="0.0" y="176.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.session_blueprints" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.session_blueprints" relationship="REFERENCES">
+      <point x="-133.5" y="-0.0" />
+      <point x="8098.0" y="2620.0" />
+      <point x="8098.0" y="2780.0" />
+      <point x="8211.25" y="2780.0" />
+      <point x="-66.75" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_sale_profiles" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="0.0" y="-92.0" />
+      <point x="4658.0" y="1840.0" />
+      <point x="6398.0" y="1840.0" />
+      <point x="6398.0" y="1480.0" />
+      <point x="7433.939393939394" y="1480.0" />
+      <point x="-64.06060606060603" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.refund_decisions" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="66.25" y="-116.0" />
+      <point x="10624.25" y="7300.0" />
+      <point x="12038.0" y="7300.0" />
+      <point x="12038.0" y="1500.0" />
+      <point x="7635.272727272727" y="1500.0" />
+      <point x="137.2727272727273" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.crm_lead_histories" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.users" relationship="REFERENCES">
+      <point x="-32.875" y="-104.0" />
+      <point x="11805.125" y="4920.0" />
+      <point x="11798.0" y="4920.0" />
+      <point x="11798.0" y="3260.0" />
+      <point x="11718.0" y="3260.0" />
+      <point x="11718.0" y="1540.0" />
+      <point x="7626.121212121212" y="1540.0" />
+      <point x="128.12121212121218" y="128.0" />
+    </edge>
+    <edge source="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.disc_detailed_reports" target="44f6b298-ddfa-42ae-a355-8f182d855bd9.TABLE:goalin_db.public.holland_results" relationship="REFERENCES">
+      <point x="108.8" y="-188.0" />
+      <point x="1166.8" y="5600.0" />
+      <point x="1978.0" y="5600.0" />
+      <point x="0.0" y="128.0" />
+    </edge>
+  </edges>
+  <settings layout="Hierarchic Compact" zoom="0.6394723486876255" showDependencies="false" x="6399.446604857241" y="3585.3717077687684" />
+  <SelectedNodes />
+  <Categories>
+    <Category>Columns</Category>
+    <Category>Key columns</Category>
+  </Categories>
+</Diagram>
+

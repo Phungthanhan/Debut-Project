@@ -7,31 +7,12 @@ import { useRouter } from 'vue-router';
 import imgLogo from '@/assets/images/about/Logo.png';
 
 const router = useRouter();
-//=============== Holland ======================
-// State theo dõi Holland Type đang active
-const activeHollandCode = ref<string | null>(null);
-// Data Holland RIASEC (Đã xóa Icon, thêm các class màu sắc cho UI tương tác)
-const riasecTypes = [
-  { code: 'R', name: 'Thực tế (Realistic)', desc: 'Làm việc với công cụ, máy móc. Chú trọng thực hành và kết quả cụ thể.', color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200', activeBg: 'bg-emerald-600', shadow: 'shadow-emerald-500/30' },
-  { code: 'I', name: 'Nghiên cứu (Investigative)', desc: 'Tìm tòi, phân tích. Đam mê khoa học, giải quyết vấn đề logic và học thuật.', color: 'text-cyan-600', bg: 'bg-cyan-50', border: 'border-cyan-200', activeBg: 'bg-cyan-600', shadow: 'shadow-cyan-500/30' },
-  { code: 'A', name: 'Nghệ thuật (Artistic)', desc: 'Sáng tạo, tự do, không khuôn mẫu. Thể hiện bản thân qua các hình thức nghệ thuật.', color: 'text-fuchsia-600', bg: 'bg-fuchsia-50', border: 'border-fuchsia-200', activeBg: 'bg-fuchsia-600', shadow: 'shadow-fuchsia-500/30' },
-  { code: 'S', name: 'Xã hội (Social)', desc: 'Giúp đỡ, huấn luyện, chăm sóc. Giao tiếp tốt, thân thiện và thấu cảm với con người.', color: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-200', activeBg: 'bg-rose-600', shadow: 'shadow-rose-500/30' },
-  { code: 'E', name: 'Thuyết phục (Enterprising)', desc: 'Lãnh đạo, kinh doanh. Tham vọng, tự tin, định hướng mục tiêu và gây ảnh hưởng.', color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200', activeBg: 'bg-amber-600', shadow: 'shadow-amber-500/30' },
-  { code: 'C', name: 'Tổ chức (Conventional)', desc: 'Làm việc với dữ liệu, quy trình. Cẩn thận, tỉ mỉ, chi tiết, thích sự ngăn nắp.', color: 'text-violet-600', bg: 'bg-violet-50', border: 'border-violet-200', activeBg: 'bg-violet-600', shadow: 'shadow-violet-500/30' },
-];
-
-// Chia mảng làm 2 cho 2 bên trái phải
-const leftHollandButtons = riasecTypes.slice(0, 3); // R, I, A
-const rightHollandButtons = riasecTypes.slice(3, 6); // S, E, C
-// Tính toán item đang được chọn
-const activeHolland = computed(() => riasecTypes.find(t => t.code === activeHollandCode.value));
-//=====================================
 
 // State quản lý hiệu ứng Intro
 const introCompleted = ref(false);
 const showLogo = ref(true);
 
-// State theo dõi card đang active
+// State theo dõi card DISC đang active
 const activeCode = ref<string | null>(null);
 
 const discTypes = [
@@ -89,22 +70,102 @@ const discTypes = [
   },
 ];
 
+//=============== DISC Benefits (Đã làm lại logic animation) ======================
+const activeBenefit = ref(0);
+const displayBenefit = ref(0); // State dùng để show text sau khi bi chạy xong
+const isBenefitMoving = ref(false);
+const iconSize = computed(() => typeof window !== 'undefined' && window.innerWidth < 768 ? '56px' : '80px');
 
+const benefits = [
+  { icon: '🔍', title: 'Hiểu rõ bản thân', desc: 'Khám phá điểm mạnh, điểm yếu cốt lõi mà chính bạn có thể chưa nhận ra.', color: 'text-blue-600', bg: 'bg-blue-600' },
+  { icon: '🎯', title: 'Chọn đúng nghề', desc: 'Đối chiếu tính cách với các nhóm ngành nghề phù hợp nhất.', color: 'text-orange-600', bg: 'bg-orange-500' },
+  { icon: '🤝', title: 'Cải thiện giao tiếp', desc: 'Học cách làm việc hiệu quả với những người có tính cách khác biệt.', color: 'text-indigo-600', bg: 'bg-indigo-600' }
+];
+
+const handleBenefitClick = (index: number) => {
+  if (activeBenefit.value === index || isBenefitMoving.value) return;
+
+  isBenefitMoving.value = true;
+  displayBenefit.value = -1; // Ẩn text ngay lập tức
+  activeBenefit.value = index; // Bắt đầu di chuyển bi
+
+  // Đợi bi trượt xong (500ms) rồi mới hiện text
+  setTimeout(() => {
+    displayBenefit.value = index;
+    isBenefitMoving.value = false;
+  }, 500);
+};
+
+//=============== Holland (Đã làm lại logic Fly-in) ======================
+const riasecTypes = [
+  { code: 'R', name: 'Thực tế (Realistic)', desc: 'Làm việc với công cụ, máy móc. Chú trọng thực hành và kết quả cụ thể.', color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200', activeBg: 'bg-emerald-600', shadow: 'shadow-emerald-500/30' },
+  { code: 'I', name: 'Nghiên cứu (Investigative)', desc: 'Tìm tòi, phân tích. Đam mê khoa học, giải quyết vấn đề logic và học thuật.', color: 'text-cyan-600', bg: 'bg-cyan-50', border: 'border-cyan-200', activeBg: 'bg-cyan-600', shadow: 'shadow-cyan-500/30' },
+  { code: 'A', name: 'Nghệ thuật (Artistic)', desc: 'Sáng tạo, tự do, không khuôn mẫu. Thể hiện bản thân qua các hình thức nghệ thuật.', color: 'text-fuchsia-600', bg: 'bg-fuchsia-50', border: 'border-fuchsia-200', activeBg: 'bg-fuchsia-600', shadow: 'shadow-fuchsia-500/30' },
+  { code: 'S', name: 'Xã hội (Social)', desc: 'Giúp đỡ, huấn luyện, chăm sóc. Giao tiếp tốt, thân thiện và thấu cảm với con người.', color: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-200', activeBg: 'bg-rose-600', shadow: 'shadow-rose-500/30' },
+  { code: 'E', name: 'Thuyết phục (Enterprising)', desc: 'Lãnh đạo, kinh doanh. Tham vọng, tự tin, định hướng mục tiêu và gây ảnh hưởng.', color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200', activeBg: 'bg-amber-600', shadow: 'shadow-amber-500/30' },
+  { code: 'C', name: 'Tổ chức (Conventional)', desc: 'Làm việc với dữ liệu, quy trình. Cẩn thận, tỉ mỉ, chi tiết, thích sự ngăn nắp.', color: 'text-violet-600', bg: 'bg-violet-50', border: 'border-violet-200', activeBg: 'bg-violet-600', shadow: 'shadow-violet-500/30' },
+];
+
+const leftHollandButtons = riasecTypes.slice(0, 3);
+const rightHollandButtons = riasecTypes.slice(3, 6);
+
+// Các state cho hiệu ứng bay
+const selectedHollandBtn = ref<string | null>(null); // Nút đang được chọn
+const displayHollandData = ref<any>(null); // Dữ liệu hiển thị ở giữa
+const flyingCode = ref<string | null>(null); // Chữ cái đang bay
+const flyDirection = ref<'left' | 'right'>('left'); // Hướng bay
+
+const handleHollandSelect = (type: any, side: 'left' | 'right') => {
+  if (selectedHollandBtn.value === type.code || flyingCode.value !== null) return;
+
+  // Set trạng thái nút được chọn
+  selectedHollandBtn.value = type.code;
+  // Xóa nội dung ở giữa ngay lập tức
+  displayHollandData.value = null;
+
+  // Kích hoạt hiệu ứng bay
+  flyingCode.value = type.code;
+  flyDirection.value = side;
+
+  // Đợi hiệu ứng bay và mờ đi kết thúc (800ms)
+  setTimeout(() => {
+    flyingCode.value = null;
+    displayHollandData.value = type; // Bật nội dung lên
+  }, 800);
+};
+
+const getFlyingColor = (code: string) => {
+  const type = riasecTypes.find(t => t.code === code);
+  return type ? type.color : 'text-slate-500';
+};
+//=====================================
+
+const mouseX = ref(0);
+const mouseY = ref(0);
+const isHoveringTimeline = ref(false);
+
+const updateTooltip = (e: MouseEvent) => {
+  mouseX.value = e.clientX;
+  mouseY.value = e.clientY;
+};
 
 onMounted(() => {
 
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  setTimeout(() => { showLogo.value = false; }, 600);
+  setTimeout(() => { introCompleted.value = true; }, 1400);
 
-
+  // Cuộn lên đầu trang ngay lập tức
+  window.scrollTo(0, 0);
+  
+  // Hoặc dùng cái này để xử lý triệt để trên một số trình duyệt mobile
   setTimeout(() => {
-    showLogo.value = false;
-  }, 600);
-
-
-  setTimeout(() => {
-    introCompleted.value = true;
-  }, 1400);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, 0);
 });
+
+
+
 </script>
 
 <template>
@@ -164,7 +225,9 @@ onMounted(() => {
               backgroundColor: activeCode === type.code ? 'white' : type.bg,
               borderColor: type.color,
               boxShadow: activeCode === type.code ? `0 15px 35px -10px ${type.color}40` : 'none'
-            }" @mouseenter="activeCode = type.code" @click="activeCode = activeCode === type.code ? null : type.code">
+            }" @mouseenter="activeCode = type.code"
+            @click="activeCode = activeCode === type.code ? null : type.code">
+
             <div
               class="absolute -right-5 -bottom-5 md:-right-10 md:-bottom-10 opacity-5 font-black text-[8rem] md:text-[12rem] leading-none transition-transform duration-700 select-none pointer-events-none"
               :class="activeCode === type.code ? 'translate-x-10 translate-y-10 md:translate-x-20 md:translate-y-20' : 'translate-x-0'"
@@ -173,7 +236,6 @@ onMounted(() => {
             </div>
 
             <div class="relative h-full w-full p-4 md:p-8 flex flex-col transition-all duration-500">
-
               <div
                 class="absolute inset-0 flex flex-row md:flex-col items-center justify-center transition-all duration-500 transform"
                 :class="activeCode === type.code ? 'opacity-0 scale-75 pointer-events-none' : 'opacity-100 scale-100'">
@@ -186,7 +248,6 @@ onMounted(() => {
                   :style="{ color: type.color }">
                   {{ type.name.split(' (')[0] }}
                 </p>
-
                 <p class="text-sm font-bold uppercase tracking-wider md:hidden ml-3" :style="{ color: type.color }">
                   {{ type.name.split(' (')[1]?.replace(')', '') || type.name }}
                 </p>
@@ -208,25 +269,21 @@ onMounted(() => {
                 </div>
 
                 <div class="space-y-4 md:space-y-6 text-sm md:text-lg text-slate-700 leading-relaxed font-medium pb-2">
-
                   <div>
                     <span class="block text-base md:text-xl font-black mb-1 uppercase tracking-wide"
                       :style="{ color: type.color }">Đặc tính:</span>
                     <span>{{ type.dacTinh }}</span>
                   </div>
-
                   <div>
                     <span class="block text-base md:text-xl font-black mb-1 uppercase tracking-wide"
                       :style="{ color: type.color }">Bản chất:</span>
                     <span>{{ type.banChat }}</span>
                   </div>
-
                   <div>
                     <span class="block text-base md:text-xl font-black mb-1 uppercase tracking-wide"
                       :style="{ color: type.color }">Dấu hiệu nhận biết:</span>
                     <span>{{ type.dauHieu }}</span>
                   </div>
-
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                     <div>
                       <span class="block text-base md:text-xl font-black mb-1 uppercase tracking-wide"
@@ -239,23 +296,20 @@ onMounted(() => {
                       <span>{{ type.noiSo }}</span>
                     </div>
                   </div>
-
-
                   <div class="pt-3 border-t" :style="{ borderColor: `${type.color}20` }">
                     <span class="block text-base md:text-xl font-black mb-1 uppercase tracking-wide"
                       :style="{ color: type.color }">Góc độ chuyên gia:</span>
                     <span class="italic text-slate-800 font-semibold">{{ type.chuyenGia }}</span>
                   </div>
-
                 </div>
               </div>
-
             </div>
           </div>
         </div>
 
         <div
           class="bg-white p-8 md:p-14 rounded-[2rem] md:rounded-[2.5rem] shadow-2xl border border-slate-100 text-center relative overflow-hidden group/cta">
+          
           <div
             class="absolute top-0 left-0 w-64 h-64 md:w-80 md:h-80 bg-blue-100 rounded-full mix-blend-multiply filter blur-3xl opacity-60 -translate-x-1/2 -translate-y-1/2 animate-pulse">
           </div>
@@ -263,90 +317,85 @@ onMounted(() => {
             class="absolute bottom-0 right-0 w-64 h-64 md:w-80 md:h-80 bg-purple-100 rounded-full mix-blend-multiply filter blur-3xl opacity-60 translate-x-1/2 translate-y-1/2 animate-pulse"
             style="animation-delay: 1s;"></div>
 
-          <div class="relative z-10 flex flex-col items-center pb-8 md:pb-12">
-            <div class="text-center mb-8 md:mb-12 reveal-on-scroll">
+          <div class="relative z-10 flex flex-col items-center pb-4 md:pb-8">
+            <div class="text-center mb-10 md:mb-16">
               <h2
                 class="text-3xl md:text-4xl lg:text-5xl font-black mb-4 md:mb-6 text-slate-900 tracking-tight leading-tight uppercase">
-                Tại sao bạn nên làm bài test DISC?</h2>
-              <p class="text-slate-500 text-lg md:text-xl font-medium max-w-2xl mx-auto">Hiểu mình là bước đầu tiên để
-                chinh phục thành công. Khám phá 3 giá trị cốt lõi bạn sẽ nhận được.</p>
+                Tại sao bạn nên làm bài test DISC?
+              </h2>
+              <p class="text-slate-500 text-lg md:text-xl font-medium max-w-2xl mx-auto">
+                Hiểu mình là bước đầu tiên để chinh phục thành công. Khám phá 3 giá trị cốt lõi bạn sẽ nhận được.
+              </p>
             </div>
 
-            <div class="relative w-full max-w-[550px] h-[320px] mx-auto mb-8 md:mb-10 reveal-on-scroll">
-              <svg class="absolute inset-0 w-full h-full pointer-events-none z-0 hidden md:block" viewBox="0 0 100 100"
-                preserveAspectRatio="none">
-                <polygon points="50,15 15,85 85,85" fill="none" stroke="#e2e8f0" stroke-width="0.5"
-                  stroke-dasharray="2 2" class="opacity-70" vector-effect="non-scaling-stroke" />
-              </svg>
-
-              <div
-                class="absolute top-[0%] left-1/2 -translate-x-1/2 z-10 group w-full md:w-auto flex justify-center cursor-pointer">
-                <div
-                  class="relative w-16 h-16 md:w-20 md:h-20 bg-white rounded-full border-4 border-blue-100 shadow-[0_10px_25px_rgba(37,99,235,0.25)] flex items-center justify-center text-3xl md:text-4xl group-hover:opacity-0 transition-opacity duration-300 animate-float-super-slow">
-                  🔍
+            <div class="w-full max-w-3xl mx-auto mb-10">
+              <div class="relative flex justify-between items-center px-4 md:px-10" 
+                   @mousemove="updateTooltip" 
+                   @mouseenter="isHoveringTimeline = true" 
+                   @mouseleave="isHoveringTimeline = false">
+                
+                <div v-if="isHoveringTimeline"
+                     class="fixed pointer-events-none z-[100] bg-slate-900/90 text-white text-xs md:text-sm py-2 px-4 rounded-full backdrop-blur-md shadow-2xl transition-opacity duration-300 whitespace-nowrap flex items-center gap-2"
+                     :style="{ left: mouseX + 15 + 'px', top: mouseY + 15 + 'px' }">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 15 7-7 7 7"/></svg>
+                  <span>Click để xem nội dung</span>
                 </div>
-                <div
-                  class="absolute top-0 left-1/2 -translate-x-1/2 w-[90%] md:w-[300px] bg-white p-5 md:p-6 rounded-[2rem] border border-blue-100 shadow-2xl opacity-0 scale-50 group-hover:opacity-100 group-hover:scale-100 transition-all duration-500 origin-top z-30">
-                  <div class="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-2xl mx-auto mb-3">
-                    🔍</div>
-                  <h3 class="mb-2 font-black text-blue-600 text-lg md:text-xl text-center">Hiểu rõ bản thân</h3>
-                  <p class="text-sm md:text-base text-slate-600 font-medium text-center leading-relaxed">Khám phá điểm
-                    mạnh, điểm yếu cốt lõi mà chính bạn có thể chưa nhận ra.</p>
+
+                <div class="absolute top-1/2 left-4 right-4 h-1 md:h-1.5 bg-slate-100 -translate-y-1/2 rounded-full z-0"></div>
+                
+                <div class="absolute top-1/2 h-20 w-20 md:h-32 md:w-32 rounded-full transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)] z-10 -translate-y-1/2 blur-[40px] opacity-40 pointer-events-none"
+                     :class="benefits[activeBenefit]?.bg" 
+                     :style="{
+                       left: activeBenefit === 0 ? '40px' : activeBenefit === 1 ? '50%' : 'calc(100% - 40px)',
+                       transform: 'translate(-50%, -50%) scale(1.2)'
+                     }">
+                </div>
+
+                <div v-for="(item, index) in benefits" :key="'timeline-btn-' + index" 
+                  @click="handleBenefitClick(index)"
+                  class="relative z-20 w-14 h-14 md:w-20 md:h-20 rounded-full flex items-center justify-center cursor-pointer transition-all duration-300 border-4 bg-white overflow-hidden group/icon"
+                  :class="[
+                    activeBenefit === index ? 'border-blue-500/20 shadow-2xl scale-110' : 'border-slate-100 hover:border-slate-200'
+                  ]">
+                  
+                  <div class="relative z-30 w-7 h-7 md:w-10 md:h-10 transition-all duration-500"
+                       :class="{ 'scale-110 rotate-[360deg]': activeBenefit === index, 'grayscale opacity-40 group-hover/icon:opacity-80': activeBenefit !== index }">
+                    
+                    <svg v-if="index === 0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-blue-600">
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>
+                    </svg>
+                    
+                    <svg v-if="index === 1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-purple-600">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h6"/>
+                    </svg>
+
+                    <svg v-if="index === 2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500">
+                      <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-5c1.62-2.2 5-3 5-3"/><path d="M15 15v5s3.03-.55 5-2c2.2-1.62 3-5 3-5"/>
+                    </svg>
+                  </div>
                 </div>
               </div>
+            </div>
 
-              <div
-                class="absolute top-[45%] md:top-[65%] left-1/2 md:left-[5%] -translate-x-1/2 md:-translate-x-0 z-10 group w-full md:w-auto flex justify-center cursor-pointer">
-                <div
-                  class="relative w-16 h-16 md:w-20 md:h-20 bg-white rounded-full border-4 border-orange-100 shadow-[0_10px_25px_rgba(249,115,22,0.25)] flex items-center justify-center text-3xl md:text-4xl group-hover:opacity-0 transition-opacity duration-300 animate-float-super-slow"
-                  style="animation-delay: 1.5s;">
-                  🎯
-                </div>
-                <div
-                  class="absolute bottom-0 md:top-auto left-1/2 md:left-0 -translate-x-1/2 md:translate-x-0 w-[90%] md:w-[300px] bg-white p-5 md:p-6 rounded-[2rem] border border-orange-100 shadow-2xl opacity-0 scale-50 group-hover:opacity-100 group-hover:scale-100 transition-all duration-500 origin-bottom md:origin-bottom-left z-30">
-                  <div
-                    class="w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center text-2xl mb-3 md:mx-0 mx-auto">
-                    🎯</div>
-                  <h3 class="mb-2 font-black text-orange-600 text-lg md:text-xl text-center md:text-left">Chọn đúng nghề
+            <div
+              class="w-full max-w-2xl mx-auto min-h-[140px] md:min-h-[160px] flex items-center justify-center relative">
+              <transition name="fade-content" mode="out-in">
+                <div v-if="displayBenefit !== -1 && displayBenefit < benefits.length && benefits[displayBenefit]"
+                  :key="'content-' + displayBenefit" class="text-center px-4">
+                  <h3 class="mb-3 font-black text-2xl md:text-3xl" :class="benefits[displayBenefit]!.color">
+                    {{ benefits[displayBenefit]!.title }}
                   </h3>
-                  <p class="text-sm md:text-base text-slate-600 font-medium text-center md:text-left leading-relaxed">
-                    Đối chiếu tính cách với các nhóm ngành nghề phù hợp nhất.</p>
+                  <p class="text-base md:text-xl text-slate-600 font-medium leading-relaxed">
+                    {{ benefits[displayBenefit]!.desc }}
+                  </p>
                 </div>
-              </div>
-
-              <div
-                class="absolute top-[85%] md:top-[65%] left-1/2 md:left-[95%] -translate-x-1/2 md:-translate-x-full z-10 group w-full md:w-auto flex justify-center cursor-pointer">
-                <div
-                  class="relative w-16 h-16 md:w-20 md:h-20 bg-white rounded-full border-4 border-indigo-100 shadow-[0_10px_25px_rgba(79,70,229,0.25)] flex items-center justify-center text-3xl md:text-4xl group-hover:opacity-0 transition-opacity duration-300 animate-float-super-slow"
-                  style="animation-delay: 3s;">
-                  🤝
-                </div>
-                <div
-                  class="absolute bottom-0 md:top-auto left-1/2 md:right-0 md:left-auto -translate-x-1/2 md:translate-x-0 w-[90%] md:w-[300px] bg-white p-5 md:p-6 rounded-[2rem] border border-indigo-100 shadow-2xl opacity-0 scale-50 group-hover:opacity-100 group-hover:scale-100 transition-all duration-500 origin-bottom md:origin-bottom-right z-30">
-                  <div
-                    class="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-2xl mb-3 md:mx-0 mx-auto md:ml-auto">
-                    🤝</div>
-                  <h3 class="mb-2 font-black text-indigo-600 text-lg md:text-xl text-center md:text-right">Cải thiện
-                    giao tiếp</h3>
-                  <p class="text-sm md:text-base text-slate-600 font-medium text-center md:text-right leading-relaxed">
-                    Học cách làm việc hiệu quả với những người có tính cách khác biệt.</p>
-                </div>
-              </div>
-
-              <div
-                class="absolute top-[45%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-0 hidden md:flex flex-col items-center justify-center opacity-20 hover:opacity-100 transition-opacity duration-500">
-                <div
-                  class="w-24 h-24 rounded-full border border-dashed border-slate-300 animate-[spin_12s_linear_infinite] absolute">
-                </div>
-                <span class="font-black text-slate-300 text-lg tracking-widest uppercase">Goalin</span>
-              </div>
+              </transition>
             </div>
 
-            <div class="relative inline-block w-full sm:w-auto mt-2 reveal-on-scroll z-0">
+            <div class="relative inline-block w-full sm:w-auto mt-10 z-0">
               <div
                 class="absolute -inset-1 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full blur opacity-25 hover:opacity-50 transition duration-300">
               </div>
-
               <button @click="router.push('/auth/register')"
                 class="relative w-full sm:w-auto px-8 md:px-12 py-4 md:py-4 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full text-white text-lg font-black tracking-wide shadow-xl hover:-translate-y-1 hover:shadow-2xl hover:brightness-110 transition-all duration-300 flex items-center justify-center gap-3">
                 <span>Làm bài Test ngay</span>
@@ -356,13 +405,11 @@ onMounted(() => {
                 </svg>
               </button>
             </div>
-
           </div>
         </div>
 
         <div class="mt-20 md:mt-28 mb-10 relative">
-
-          <div class="text-center mb-10 md:mb-16 reveal-on-scroll relative z-10">
+          <div class="text-center mb-10 md:mb-16 relative z-10">
             <h2
               class="text-3xl md:text-4xl lg:text-5xl font-black mb-4 md:mb-6 text-slate-900 tracking-tight leading-tight uppercase">
               Khám phá Thiên hướng nghề nghiệp với Holland
@@ -376,31 +423,31 @@ onMounted(() => {
           <div
             class="flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-12 relative z-10 w-full max-w-6xl mx-auto">
 
-            <div
-              class="flex flex-row lg:flex-col flex-wrap justify-center gap-4 w-full lg:w-[30%] order-2 lg:order-1 reveal-on-scroll">
-              <button v-for="item in leftHollandButtons" :key="item.code" @click="activeHollandCode = item.code"
+            <div class="flex flex-row lg:flex-col flex-wrap justify-center gap-4 w-full lg:w-[30%] order-2 lg:order-1">
+              <button v-for="item in leftHollandButtons" :key="item.code" @click="handleHollandSelect(item, 'left')"
                 class="w-full sm:w-[calc(50%-0.5rem)] lg:w-full text-left px-5 py-4 rounded-2xl border-2 font-bold transition-all duration-300 flex items-center justify-between group outline-none"
-                :class="activeHollandCode === item.code ? [item.activeBg, 'text-white', 'border-transparent', 'shadow-lg', item.shadow, 'scale-[1.02]'] : ['bg-white text-slate-700 hover:bg-slate-50', item.border]">
+                :class="selectedHollandBtn === item.code ? [item.activeBg, 'text-white', 'border-transparent', 'shadow-lg', item.shadow, 'scale-[1.02]'] : ['bg-white text-slate-700 hover:bg-slate-50', item.border]">
                 <span class="text-base md:text-lg">{{ item.name }}</span>
                 <div
                   class="w-10 h-10 rounded-full flex items-center justify-center font-black text-xl bg-white shrink-0 transition-transform duration-300"
-                  :class="[activeHollandCode === item.code ? item.color : [item.bg, item.color], activeHollandCode === item.code ? 'rotate-[360deg]' : '']">
+                  :class="[selectedHollandBtn === item.code ? item.color : [item.bg, item.color], selectedHollandBtn === item.code ? 'rotate-[360deg]' : '']">
                   {{ item.code }}
                 </div>
               </button>
             </div>
 
             <div
-              class="relative w-[320px] h-[320px] md:w-[460px] md:h-[460px] flex shrink-0 items-center justify-center order-1 lg:order-2 reveal-on-scroll">
+              class="relative w-[320px] h-[320px] md:w-[460px] md:h-[460px] flex shrink-0 items-center justify-center order-1 lg:order-2 overflow-visible">
 
               <div
-                class="absolute inset-0 rounded-full border-2 border-dashed border-slate-300 animate-spin-super-slow z-0">
-
+                class="absolute inset-0 rounded-full border-2 border-dashed border-slate-300 animate-spin-super-slow z-0 pointer-events-none">
                 <div v-for="(item, index) in riasecTypes" :key="item.code"
-                  class="orbit-item absolute top-1/2 left-1/2 w-14 h-14 md:w-16 md:h-16 -ml-7 -mt-7 md:-ml-8 md:-mt-8 rounded-full border-4 flex items-center justify-center font-black text-2xl md:text-3xl transition-all duration-700 shadow-md bg-white cursor-pointer z-10"
-                  :style="{ '--angle': `${index * 60}deg` }"
-                  :class="[item.color, item.border, activeHollandCode === item.code ? 'opacity-0 scale-0 pointer-events-none' : 'opacity-100 scale-100 hover:scale-110']"
-                  @click="activeHollandCode = item.code">
+                  class="orbit-item absolute top-1/2 left-1/2 w-14 h-14 md:w-16 md:h-16 -ml-7 -mt-7 md:-ml-8 md:-mt-8 rounded-full border-4 flex items-center justify-center font-black text-2xl md:text-3xl transition-all duration-500 shadow-md bg-white z-10"
+                  :style="{ '--angle': `${index * 60}deg` }" :class="[
+                    item.color,
+                    item.border,
+                    (selectedHollandBtn === item.code || flyingCode === item.code) ? 'opacity-0 scale-0' : 'opacity-60 scale-100'
+                  ]">
                   <div
                     class="animate-reverse-spin-super-slow w-full h-full flex items-center justify-center rounded-full">
                     {{ item.code }}
@@ -410,44 +457,50 @@ onMounted(() => {
 
               <div
                 class="absolute inset-8 md:inset-10 bg-white rounded-full shadow-[0_20px_50px_rgba(0,0,0,0.1)] border-4 border-slate-50 flex flex-col items-center justify-center p-6 md:p-12 text-center transition-all duration-500 z-20 overflow-hidden"
-                :class="activeHolland ? `shadow-2xl ${activeHolland.shadow}` : ''">
-                <div v-if="activeHolland" class="absolute inset-0 opacity-30 transition-colors duration-500"
-                  :class="activeHolland.bg"></div>
+                :class="displayHollandData ? `shadow-2xl ${displayHollandData.shadow}` : ''">
 
-                <div v-if="!activeHolland" class="relative z-10 flex flex-col items-center animate-pulse">
-                  
-                  <p class="font-black text-slate-400 text-base md:text-xl uppercase tracking-widest">Chọn chữ cái<br>để
-                    khám phá</p>
+                <div v-if="displayHollandData" class="absolute inset-0 opacity-30 transition-colors duration-500"
+                  :class="displayHollandData.bg"></div>
+
+                <div v-if="flyingCode" class="absolute z-50 font-black text-6xl md:text-8xl drop-shadow-xl"
+                  :class="[getFlyingColor(flyingCode), flyDirection === 'left' ? 'animate-fly-in-left' : 'animate-fly-in-right']">
+                  {{ flyingCode }}
                 </div>
 
-                <transition name="zoom-fall">
-                  <div v-if="activeHolland" :key="activeHolland.code"
+                <div v-if="!displayHollandData && !flyingCode"
+                  class="relative z-10 flex flex-col items-center animate-pulse">
+                  <p class="font-black text-slate-400 text-base md:text-xl uppercase tracking-widest leading-relaxed">
+                    Chọn chữ cái<br>từ hai bên</p>
+                </div>
+
+                <transition name="fade-content">
+                  <div v-if="displayHollandData && !flyingCode" :key="displayHollandData.code"
                     class="relative z-10 flex flex-col items-center w-full">
                     <div
                       class="w-16 h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center text-4xl md:text-5xl font-black text-white shadow-lg mb-3 md:mb-5"
-                      :class="activeHolland.activeBg">
-                      {{ activeHolland.code }}
+                      :class="displayHollandData.activeBg">
+                      {{ displayHollandData.code }}
                     </div>
-                    <h3 class="text-xl md:text-2xl font-black mb-2 md:mb-3 leading-tight" :class="activeHolland.color">
-                      {{ activeHolland.name }}
+                    <h3 class="text-xl md:text-2xl font-black mb-2 md:mb-3 leading-tight"
+                      :class="displayHollandData.color">
+                      {{ displayHollandData.name }}
                     </h3>
                     <p class="text-sm md:text-base text-slate-700 font-medium leading-relaxed">
-                      {{ activeHolland.desc }}
+                      {{ displayHollandData.desc }}
                     </p>
                   </div>
                 </transition>
               </div>
             </div>
 
-            <div
-              class="flex flex-row lg:flex-col flex-wrap justify-center gap-4 w-full lg:w-[30%] order-3 reveal-on-scroll">
-              <button v-for="item in rightHollandButtons" :key="item.code" @click="activeHollandCode = item.code"
+            <div class="flex flex-row lg:flex-col flex-wrap justify-center gap-4 w-full lg:w-[30%] order-3">
+              <button v-for="item in rightHollandButtons" :key="item.code" @click="handleHollandSelect(item, 'right')"
                 class="w-full sm:w-[calc(50%-0.5rem)] lg:w-full text-left px-5 py-4 rounded-2xl border-2 font-bold transition-all duration-300 flex items-center justify-between group outline-none"
-                :class="activeHollandCode === item.code ? [item.activeBg, 'text-white', 'border-transparent', 'shadow-lg', item.shadow, 'scale-[1.02]'] : ['bg-white text-slate-700 hover:bg-slate-50', item.border]">
+                :class="selectedHollandBtn === item.code ? [item.activeBg, 'text-white', 'border-transparent', 'shadow-lg', item.shadow, 'scale-[1.02]'] : ['bg-white text-slate-700 hover:bg-slate-50', item.border]">
                 <span class="text-base md:text-lg">{{ item.name }}</span>
                 <div
                   class="w-10 h-10 rounded-full flex items-center justify-center font-black text-xl bg-white shrink-0 transition-transform duration-300"
-                  :class="[activeHollandCode === item.code ? item.color : [item.bg, item.color], activeHollandCode === item.code ? 'rotate-[360deg]' : '']">
+                  :class="[selectedHollandBtn === item.code ? item.color : [item.bg, item.color], selectedHollandBtn === item.code ? 'rotate-[360deg]' : '']">
                   {{ item.code }}
                 </div>
               </button>
@@ -456,7 +509,7 @@ onMounted(() => {
           </div>
 
           <div
-            class="mt-16 bg-amber-50 border-l-4 border-amber-500 p-6 md:p-8 rounded-r-2xl shadow-sm reveal-on-scroll max-w-4xl mx-auto flex items-start gap-4 relative z-10 hover:shadow-md transition-shadow">
+            class="mt-16 bg-amber-50 border-l-4 border-amber-500 p-6 md:p-8 rounded-r-2xl shadow-sm max-w-4xl mx-auto flex items-start gap-4 relative z-10 hover:shadow-md transition-shadow">
             <div class="text-amber-500 text-2xl md:text-3xl shrink-0 mt-1 font-black">!</div>
             <div>
               <h4 class="text-amber-800 font-bold text-lg md:text-xl mb-2">Lưu ý quan trọng:</h4>
@@ -467,7 +520,6 @@ onMounted(() => {
               </p>
             </div>
           </div>
-
         </div>
 
       </div>
@@ -494,7 +546,7 @@ onMounted(() => {
   background-color: #94a3b8;
 }
 
-/* Hiệu ứng Transition lúc nạp trang */
+/* Transitions chung */
 .fade-fast-enter-active,
 .fade-fast-leave-active {
   transition: opacity 0.3s ease, transform 0.3s ease;
@@ -506,27 +558,18 @@ onMounted(() => {
   transform: scale(0.95);
 }
 
-/* ĐÃ SỬA: Hiệu ứng nổi siêu chậm (8 Giây), khoảng cách di chuyển cực ngắn (6px) để tránh nhức mắt */
-@keyframes float-super-slow {
-  0% {
-    transform: translateY(0px);
-  }
-
-  50% {
-    transform: translateY(-6px);
-  }
-
-  100% {
-    transform: translateY(0px);
-  }
+.fade-content-enter-active,
+.fade-content-leave-active {
+  transition: opacity 0.4s ease, transform 0.4s ease;
 }
 
-.animate-float-super-slow {
-  animation: float-super-slow 8s ease-in-out infinite;
+.fade-content-enter-from,
+.fade-content-leave-to {
+  opacity: 0;
+  transform: translateY(10px);
 }
 
-/* Holland */
-/* CSS cho quỹ đạo xoay siêu chậm (40 giây 1 vòng) */
+/* Orbit Animation */
 @keyframes spin-super-slow {
   from {
     transform: rotate(0deg);
@@ -555,35 +598,122 @@ onMounted(() => {
   animation: reverse-spin-super-slow 40s linear infinite;
 }
 
-/* Tính toán vị trí các hành tinh trên quỹ đạo bằng biến CSS --angle */
 .orbit-item {
-  /* Mặc định trên Mobile (Bán kính nhỏ hơn) */
   transform: rotate(var(--angle)) translateY(-160px) rotate(calc(-1 * var(--angle)));
 }
 
 @media (min-width: 768px) {
   .orbit-item {
-    /* Trên Desktop (Bán kính quỹ đạo lớn hơn) */
     transform: rotate(var(--angle)) translateY(-230px) rotate(calc(-1 * var(--angle)));
   }
 }
 
-/* Hiệu ứng Rơi xuống tâm (Morphing) khi bấm vào nút */
-.zoom-fall-enter-active,
-.zoom-fall-leave-active {
-  transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
-  /* Cảm giác nảy nẩy vật lý */
+/* ==============================================================
+   Animation: Bay chữ vào tâm Holland (Fly-in)
+   ============================================================== */
+@keyframes flyInLeft {
+  0% {
+    transform: translate(-150px, 0) scale(0.5);
+    opacity: 0;
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  60% {
+    transform: translate(0, 0) scale(1.5);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(0, 0) scale(2.5);
+    opacity: 0;
+  }
 }
 
-.zoom-fall-enter-from {
-  opacity: 0;
-  transform: scale(2) translateY(-20px);
-  /* Từ trên cao to rơi xuống */
+@keyframes flyInRight {
+  0% {
+    transform: translate(150px, 0) scale(0.5);
+    opacity: 0;
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  60% {
+    transform: translate(0, 0) scale(1.5);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(0, 0) scale(2.5);
+    opacity: 0;
+  }
 }
 
-.zoom-fall-leave-to {
-  opacity: 0;
-  transform: scale(0.5);
-  /* Thu nhỏ dần và biến mất */
+.animate-fly-in-left {
+  animation: flyInLeft 0.8s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+}
+
+.animate-fly-in-right {
+  animation: flyInRight 0.8s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+}
+
+/* Sửa lỗi UI Timeline trên Desktop/Mobile */
+@media (min-width: 768px) {
+  div[style*="calc(50% - 28px)"] {
+    left: calc(50% - 40px) !important;
+  }
+
+  div[style*="calc(100% - 72px)"] {
+    left: calc(100% - 96px) !important;
+  }
+}
+
+/* Tạo hiệu ứng mạch đập nhẹ cho quầng sáng đang active */
+.blur-xl {
+  animation: pulse-glow 2s infinite ease-in-out;
+}
+
+@keyframes pulse-glow {
+
+  0%,
+  100% {
+    transform: translate(var(--tw-translate-x), -50%) scale(1);
+    opacity: 0.4;
+  }
+
+  50% {
+    transform: translate(var(--tw-translate-x), -50%) scale(1.15);
+    opacity: 0.6;
+  }
+}
+
+/* Quầng sáng lan tỏa mượt mà */
+.blur-3xl {
+  filter: blur(40px);
+  /* Tạo hiệu ứng hơi thở nhẹ cho quầng sáng */
+  animation: glow-pulse 3s infinite ease-in-out;
+}
+
+@keyframes glow-pulse {
+
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.4;
+  }
+
+  50% {
+    transform: translate(-50%, -50%) scale(1.2);
+    opacity: 0.6;
+  }
+}
+
+/* Đảm bảo icon nổi bật trên quầng sáng */
+.grayscale {
+  filter: grayscale(1) opacity(0.4);
 }
 </style>

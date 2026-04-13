@@ -17,12 +17,14 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class LecturerServiceImpl implements LecturerService {
     private final InstructorProfileRepository instructorProfileRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
+
 
     @Override
     public InstructorProfileResponse getCurrentLecturerProfile() {
@@ -83,4 +85,23 @@ public class LecturerServiceImpl implements LecturerService {
         }
         return instructorProfileRepository.save(profile);
     }
+
+    @Override
+    public List<InstructorProfileResponse> getAllActiveLecturers() {
+        // Sử dụng hàm đã sửa ở Repository
+        return instructorProfileRepository.findAllActiveLecturers().stream()
+                .map(lecturer -> InstructorProfileResponse.builder()
+                        .id(lecturer.getId())
+                        .fullName(lecturer.getFullName())
+                        // Entity dùng 'expertise', map vào 'title' của DTO nếu cần
+                        .title(lecturer.getExpertise())
+                        // Entity dùng 'avatar', map vào 'avatarUrl' của DTO
+                        .avatar(lecturer.getAvatar())
+                        .bio(lecturer.getBio())
+                        .rating(BigDecimal.valueOf(lecturer.getInternalRatingScore() != null ?
+                                lecturer.getInternalRatingScore().doubleValue() : 0.0))
+                        .build())
+                .collect(Collectors.toList());
+    }
+
 }

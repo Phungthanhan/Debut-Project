@@ -1,6 +1,7 @@
 package org.example.goalinproject.repository;
 
 import org.example.goalinproject.entity.InstructorProfile;
+import org.example.goalinproject.user.enums.TeachingStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -17,6 +18,9 @@ public interface InstructorProfileRepository extends JpaRepository<InstructorPro
     Optional<InstructorProfile> findByUserId(Long userId);
     List<InstructorProfile> findByUserIdIn(Collection<Long> userIds);
     Optional<InstructorProfile> findByUser_Email(String email);
+
+    @Query("SELECT i FROM InstructorProfile i WHERE i.teachingStatus = org.example.goalinproject.user.enums.TeachingStatus.ACTIVE")
+    List<InstructorProfile> findAllActiveLecturers();
 
     @Query(value = """
         SELECT i.id FROM instructor_profiles i

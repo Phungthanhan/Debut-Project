@@ -63,6 +63,7 @@ public class EmailServiceImpl implements EmailService {
         sendEmailSync(to, subject, body);
     }
 
+
     @Override
     @Async
     public void sendEmailWithAttachment(String to, String subject, String body, String fileName, byte[] fileData) {

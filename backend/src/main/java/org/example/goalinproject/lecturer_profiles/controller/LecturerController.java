@@ -10,11 +10,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/lecturer")
+@CrossOrigin(origins = "http://localhost:5173")
 public class LecturerController {
     @Autowired
     private LecturerService lecturerService;
+    
 
     // 1. API Lấy thông tin (GET)
     @GetMapping("/profile")
@@ -46,4 +50,15 @@ public class LecturerController {
     @Data
     @AllArgsConstructor
     static class ErrorResponse { private String message; }
+
+    @GetMapping("/all")
+    public ResponseEntity<?> getAllLecturers() {
+        try {
+            List<InstructorProfileResponse> responses = lecturerService.getAllActiveLecturers();
+            // Sử dụng DataWrapper giống như hàm getProfile bạn đã viết
+            return ResponseEntity.ok(new DataWrapper<>(responses));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(new ErrorResponse("Lỗi server: " + e.getMessage()));
+        }
+    }
 }
