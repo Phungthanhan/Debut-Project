@@ -206,6 +206,20 @@ const handleSubmit = async () => {
 const dialogTitle = computed(() =>
   isEdit.value ? "Cập nhật thông tin" : "Tạo phiên Coaching mới",
 );
+
+const isFullyLocked = computed(() => {
+  if (!isEdit.value || !props.sessionData) return false;
+    const hasSchedule = !!props.sessionData.startTime || props.sessionData.status !== CoachingStatus.DRAFT;
+  const isPaid = props.sessionData.isPaid === true;
+  
+  return hasSchedule && isPaid;
+});
+
+const isOperatorLocked = computed(() => {
+  if (!isEdit.value || !props.sessionData) return false;
+  const isOperatorAccepted = props.sessionData.operatorStatus === 'ACCEPTED';
+  return isOperatorAccepted || isFullyLocked.value;
+});
 </script>
 
 <template>
@@ -270,12 +284,8 @@ const dialogTitle = computed(() =>
             <template #label>
               <div class="flex items-center gap-1.5 mb-0.5">
                 <User class="w-4 h-4 text-blue-500 shrink-0" />
-                <span class="text-sm font-semibold text-gray-700"
-                  >Học viên</span
-                >
-                <span class="text-red-500 font-bold text-sm leading-none"
-                  >*</span
-                >
+                <span class="text-sm font-semibold text-gray-700">Học viên</span>
+                <span class="text-red-500 font-bold text-sm leading-none">*</span>
               </div>
             </template>
             <ElSelect
@@ -285,6 +295,7 @@ const dialogTitle = computed(() =>
               clearable
               class="w-full"
               size="large"
+              :disabled="isEdit" 
             >
               <ElOption
                 v-for="item in students"
@@ -293,6 +304,9 @@ const dialogTitle = computed(() =>
                 :value="item.id"
               />
             </ElSelect>
+            <p v-if="isEdit" class="text-[11px] text-gray-400 mt-1 italic leading-tight">
+              Không thể thay đổi Học viên sau khi tạo.
+            </p>
           </el-form-item>
 
           <!-- Giảng viên (bắt buộc) -->
@@ -300,12 +314,8 @@ const dialogTitle = computed(() =>
             <template #label>
               <div class="flex items-center gap-1.5 mb-0.5">
                 <GraduationCap class="w-4 h-4 text-indigo-500 shrink-0" />
-                <span class="text-sm font-semibold text-gray-700"
-                  >Giảng viên</span
-                >
-                <span class="text-red-500 font-bold text-sm leading-none"
-                  >*</span
-                >
+                <span class="text-sm font-semibold text-gray-700">Giảng viên</span>
+                <span class="text-red-500 font-bold text-sm leading-none">*</span>
               </div>
             </template>
             <ElSelect
@@ -315,6 +325,7 @@ const dialogTitle = computed(() =>
               clearable
               class="w-full"
               size="large"
+              :disabled="isFullyLocked"
             >
               <ElOption
                 v-for="item in instructors"
@@ -323,6 +334,9 @@ const dialogTitle = computed(() =>
                 :value="item.id"
               />
             </ElSelect>
+            <p v-if="isFullyLocked" class="text-[11px] text-red-500 mt-1 italic leading-tight">
+              Đã xếp lịch & thanh toán, không thể thay đổi GV.
+            </p>
           </el-form-item>
 
           <!-- Trợ giảng (tuỳ chọn) -->
@@ -330,12 +344,8 @@ const dialogTitle = computed(() =>
             <template #label>
               <div class="flex items-center gap-1.5 mb-0.5">
                 <Headset class="w-4 h-4 text-orange-500 shrink-0" />
-                <span class="text-sm font-semibold text-gray-700"
-                  >Trợ giảng</span
-                >
-                <span class="text-xs text-gray-400 font-normal"
-                  >(tuỳ chọn)</span
-                >
+                <span class="text-sm font-semibold text-gray-700">Trợ giảng</span>
+                <span class="text-xs text-gray-400 font-normal">(tuỳ chọn)</span>
               </div>
             </template>
             <ElSelect
@@ -345,6 +355,7 @@ const dialogTitle = computed(() =>
               clearable
               class="w-full"
               size="large"
+              :disabled="isOperatorLocked"
             >
               <ElOption
                 v-for="item in operators"
@@ -353,6 +364,12 @@ const dialogTitle = computed(() =>
                 :value="item.id"
               />
             </ElSelect>
+            <p v-if="props.sessionData?.operatorStatus === 'ACCEPTED'" class="text-[11px] text-orange-500 mt-1 italic leading-tight">
+              TG đã xác nhận hỗ trợ, không thể đổi.
+            </p>
+            <p v-else-if="isFullyLocked" class="text-[11px] text-red-500 mt-1 italic leading-tight">
+              Lớp đã khóa, không thể đổi TG.
+            </p>
           </el-form-item>
         </div>
 

@@ -382,9 +382,10 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         logChange(id, 1L, "Admin", "Trạng thái", clazz.getStatus(), "CANCELLED. Lý do: " + reason);
         clazz.setStatus(ClassStatus.CANCELLED);
 
-        // 2. GHI NHẬN HOÀN TIỀN (REFUND) VÀO BẢNG payment_transactions
+        // 2. GHI NHẬN HOÀN TIỀN (REFUND)
         List<ClassParticipation> participations = participationRepository.findByClassEntityId(id);
         BigDecimal refundAmount = clazz.getPrice();
+        String refundNote = "Hoàn tiền học phí do hủy lớp: " + clazz.getTitle() + ". Lý do: " + reason;
 
         if (refundAmount != null && refundAmount.compareTo(BigDecimal.ZERO) > 0) {
             for (ClassParticipation p : participations) {
@@ -395,11 +396,8 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
                     User studentUser = sp.getUser();
                     if (studentUser != null) {
 
-                        // 🌟 KIỂM TRA XEM HỌC VIÊN NÀY ĐÃ ĐÓNG TIỀN CHƯA MỚI HOÀN TIỀN
-                        // Giả định rằng học viên đã thanh toán thì ParticipationStatus = STUDYING
-                        // Hoặc bạn có thể query thêm bảng payment_transactions để check chắc chắn
+                        walletService.refundToWallet(studentUser.getId(), refundAmount, refundNote, id);
 
-                        // TẠO BẢN GHI HOÀN TIỀN (GHI SỔ)
                         PaymentTransaction refundTxn = new PaymentTransaction();
                         refundTxn.setUserId(studentUser.getId());
                         refundTxn.setStudentId(studentProfileId);
@@ -407,20 +405,15 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
                         refundTxn.setAmount(refundAmount);
                         refundTxn.setOriginalAmount(refundAmount);
 
-                        // 🌟 DÙNG ĐÚNG ENUM CỦA BẠN
-                        refundTxn.setStatus(TransactionStatus.PAID); // Ghi nhận lệnh hoàn tiền thành công
-                        // Giả định TransactionType.CLASS hoặc REFUND có tồn tại trong Enum của bạn.
-                        // Nếu TransactionType không có REFUND, bạn phải thêm vào Enum TransactionType.java
+                        refundTxn.setStatus(TransactionStatus.PAID);
                         refundTxn.setTransactionType(TransactionType.CLASS);
-
-                        refundTxn.setProvider("SYSTEM_REFUND"); // Đánh dấu hoàn tiền từ hệ thống
+                        refundTxn.setProvider("SYSTEM_REFUND");
                         refundTxn.setPaymentTime(LocalDateTime.now());
 
                         // Tạo mã tham chiếu nội bộ: REFUND_IDLỚP_IDUSER_TIME
                         String refundRef = "REFUND_" + id + "_" + studentUser.getId() + "_" + System.currentTimeMillis();
                         refundTxn.setTxnRef(refundRef);
 
-                        // Lưu vào Database
                         paymentTransactionRepository.save(refundTxn);
                     }
                 });
