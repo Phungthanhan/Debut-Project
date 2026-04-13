@@ -162,14 +162,50 @@
                   </div>
                 </div>
 
-                <el-button
-                  v-permission="'OPERATING_ACTION_EXECUTE'"
-                  type="primary"
-                  class="w-full !rounded-xl !h-11 font-bold tracking-wide shadow-sm hover:shadow-md transition-shadow"
-                  @click="goToDetail(item)"
-                >
-                  Vào ca trực <el-icon class="ml-2"><Right /></el-icon>
-                </el-button>
+                <div class="flex gap-3 mt-auto pt-4 border-t border-slate-100">
+                  <el-button
+                    v-permission="'OPERATING_ACTION_EXECUTE'"
+                    type="primary"
+                    class="flex-1 !rounded-xl !h-11 font-bold tracking-wide shadow-sm hover:shadow-md transition-shadow"
+                    @click="goToDetail(item)"
+                  >
+                    Vào ca trực <el-icon class="ml-2"><Right /></el-icon>
+                  </el-button>
+
+                  <div class="flex gap-1.5 shrink-0 bg-slate-50 p-1 rounded-xl border border-slate-200 shadow-inner">
+                    
+                    <el-tooltip
+                      :content="item.meeting_link ? 'Copy Link Phòng Học' : 'Chưa có Link Meet'"
+                      placement="top"
+                    >
+                      <el-button
+                        :type="item.meeting_link ? 'primary' : 'info'"
+                        :plain="!item.meeting_link"
+                        class="!rounded-lg !h-9 !w-9 !p-0 !border-none hover:!bg-blue-100"
+                        :disabled="!item.meeting_link"
+                        @click="copyToClipboard(item.meeting_link, 'Link Phòng Học')"
+                      >
+                        <el-icon class="text-lg"><Link /></el-icon>
+                      </el-button>
+                    </el-tooltip>
+
+                    <el-tooltip
+                      :content="item.recording_url ? 'Copy Link Video Record' : 'Đang chờ quét Video...'"
+                      placement="top"
+                    >
+                      <el-button
+                        :type="item.recording_url ? 'success' : 'info'"
+                        :plain="!item.recording_url"
+                        class="!rounded-lg !h-9 !w-9 !p-0 !border-none hover:!bg-green-100"
+                        :disabled="!item.recording_url"
+                        @click="copyToClipboard(item.recording_url, 'Link Video Record')"
+                      >
+                        <el-icon class="text-lg"><VideoCamera /></el-icon>
+                      </el-button>
+                    </el-tooltip>
+                    
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -306,7 +342,7 @@
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { useOperatingStore } from "../stores/operating.store";
-import { ElMessageBox } from "element-plus";
+import { ElMessageBox, ElMessage } from "element-plus";
 import {
   Search,
   Clock,
@@ -316,12 +352,36 @@ import {
   Right,
   Check,
   Close,
+  Link,
+  VideoCamera
 } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
+
+
+// Hàm Copy đa năng
+const copyToClipboard = (url?: string, typeName: string = 'Link') => {
+  if (!url) return;
+  navigator.clipboard.writeText(url).then(() => {
+    ElMessage.success(`Đã copy ${typeName} thành công!`);
+  }).catch(() => {
+    ElMessage.error(`Lỗi khi copy ${typeName}!`);
+  });
+};
 
 const router = useRouter();
 const store = useOperatingStore();
 const activeTab = ref("accepted");
+
+
+// Hàm Copy nhanh ra Clipboard
+const copyRecordLink = (url?: string) => {
+  if (!url) return;
+  navigator.clipboard.writeText(url).then(() => {
+    ElMessage.success("Đã copy Link Record!");
+  }).catch(() => {
+    ElMessage.error("Lỗi khi copy link!");
+  });
+};
 
 // --- LOGIC CHẶN CHỌN NGÀY TRONG QUÁ KHỨ ---
 const disabledPastDates = (time: Date) => {

@@ -46,4 +46,10 @@ public class MyScheduleResponse {
 
     @JsonProperty("schedule_status") // Map thành schedule_status
     private String scheduleStatus;
+
+    @JsonProperty("recording_url") // 🔥 Bổ sung để đẩy ra Frontend
+    private String recordingUrl;
+
+    @JsonProperty("meeting_link") // 🔥 Thêm dòng này
+    private String meetingLink;
 }

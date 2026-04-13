@@ -24,6 +24,8 @@ export interface MyScheduleResponse {
   teacher_name: string;    
   operator_status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
   schedule_status: 'UPCOMING' | 'LIVE' | 'COMPLETED' | 'PENDING';
+  recording_url?: string;
+  meeting_link?: string;
 }
 
 // Interface cho Params tìm kiếm
