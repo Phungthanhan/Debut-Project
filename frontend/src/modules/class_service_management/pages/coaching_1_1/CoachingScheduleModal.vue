@@ -2,7 +2,7 @@
 import { ref, reactive, watch, computed } from 'vue';
 import { ElDialog, ElMessage, ElTimePicker, ElInputNumber } from 'element-plus';
 import {
-    Calendar as CalendarIcon, Trash2, Video, Clock, DollarSign, CalendarDays, Layers, Wand2, Copy, Link as LinkIcon
+    Calendar as CalendarIcon, Trash2, Video, Clock, DollarSign, CalendarDays, Layers, Wand2, Copy, Link as LinkIcon, Plus
 } from "lucide-vue-next";
 import { DateFormatter, getLocalTimeZone, parseDate, today, CalendarDate } from '@internationalized/date';
 import BaseButton from "@/shared/components/base/BaseButton.vue";
@@ -31,7 +31,6 @@ const pickerInitialDate = ref<string>("");
 const isGeneratingMeet = ref(false);
 const scheduleFormRef = ref();
 
-// 🌟 VALIDATE URL DÙNG CHUNG
 const urlValidator = (rule: any, value: any, callback: any) => {
     if (!value || String(value).trim() === '') return callback();
     const strVal = String(value).trim();
@@ -43,7 +42,6 @@ const urlValidator = (rule: any, value: any, callback: any) => {
     callback();
 };
 
-// 🌟 BỘ RULES CHO LỊCH TRÌNH
 const scheduleRules = reactive({
     cost: [
         { required: true, message: 'Vui lòng nhập học phí', trigger: 'blur' },
@@ -59,7 +57,6 @@ const slotTopicRules = [
 ];
 const slotLinkRules = [{ validator: urlValidator, trigger: 'blur' }];
 
-// --- API TẠO LỊCH & MEET ---
 const generateSlotMeetLink = async (index: number) => {
     if (!canGenerateMeet.value) { return ElMessage.warning("Cần có xác nhận từ Trợ giảng VÀ Học viên đã thanh toán mới có thể tạo link!"); }
     slotLoadingStates.value[index] = true;
@@ -133,7 +130,6 @@ const openDatePicker = (target: 'COURSE_START' | 'COURSE_END' | 'SLOT', slotInde
     pickerTarget.value = target;
     currentSlotIndex.value = slotIndex;
     
-    // 🌟 CHẶN TỐI ĐA 3 THÁNG
     const todayDate = today(getLocalTimeZone());
     const maxLimit = todayDate.add({ months: 3 });
 
@@ -249,53 +245,56 @@ const handleScheduleSubmit = async () => {
 </script>
 
 <template>
-    <ElDialog :model-value="modelValue" @update:model-value="(val) => emit('update:modelValue', val)" width="950px"
-        top="5vh" append-to-body class="coaching-schedule-modal">
+    <ElDialog :model-value="modelValue" @update:model-value="(val) => emit('update:modelValue', val)" width="min(960px, 94vw)"
+        top="4vh" append-to-body class="coaching-schedule-modal">
         <template #header>
-            <div class="flex items-center gap-3 text-lg font-bold text-gray-800">
-                <div class="bg-orange-100 text-orange-600 p-2 rounded-lg">
+            <div class="flex items-start gap-3">
+                <div class="rounded-2xl bg-orange-100 p-2.5 text-orange-600">
                     <CalendarDays class="w-5 h-5" />
                 </div>
-                <span>Xếp lịch & Thanh toán</span>
+                <div>
+                    <div class="text-lg font-black text-slate-900">Xếp lịch & Thanh toán</div>
+                    <p class="mt-1 text-sm font-medium text-slate-500">Thiết lập thời gian toàn khóa, học phí và từng buổi coaching.</p>
+                </div>
             </div>
         </template>
 
         <el-form ref="scheduleFormRef" :model="scheduleForm" :rules="scheduleRules" label-position="top">
-            <div class="py-4 px-2 max-h-[75vh] overflow-y-auto space-y-6">
+            <div class="schedule-scroll max-h-[75vh] space-y-6 overflow-y-auto px-1 py-4 sm:px-2">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm relative overflow-hidden group">
-                        <div class="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
-                        <h3 class="font-bold text-gray-800 mb-4 text-sm uppercase tracking-wide flex items-center gap-2">
+                    <div class="schedule-section-card border-blue-100">
+                        <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-500"></div>
+                        <h3 class="mb-5 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-800">
                             <Clock class="w-4 h-4 text-blue-500" /> Thời gian khóa học
                         </h3>
                         <div class="space-y-4">
                             <div class="flex flex-col gap-1.5">
-                                <label class="text-xs font-semibold text-gray-500">Ngày bắt đầu</label>
-                                <div class="grid grid-cols-5 gap-2">
+                                <label class="field-label">Ngày bắt đầu</label>
+                                <div class="grid grid-cols-1 gap-2 sm:grid-cols-5">
                                     <div @click="openDatePicker('COURSE_START')"
-                                        class="col-span-3 border border-gray-200 p-2.5 rounded-lg bg-gray-50 text-sm cursor-pointer hover:border-blue-400 hover:bg-white transition-all flex items-center gap-2">
-                                        <CalendarIcon class="w-4 h-4 text-gray-400" /><span
-                                            class="font-medium text-gray-900" v-if="scheduleForm.courseStartDate">{{
+                                        class="date-trigger sm:col-span-3">
+                                        <CalendarIcon class="w-4 h-4 text-blue-500" /><span
+                                            class="font-semibold text-slate-900" v-if="scheduleForm.courseStartDate">{{
                                                 df.format(parseDate(scheduleForm.courseStartDate).toDate(getLocalTimeZone()))
-                                            }}</span><span v-else class="text-gray-400 italic">Chọn ngày...</span>
+                                            }}</span><span v-else class="text-slate-400">Chọn ngày...</span>
                                     </div>
-                                    <div class="col-span-2">
+                                    <div class="sm:col-span-2">
                                         <ElTimePicker v-model="scheduleForm.courseStartHour" format="HH:mm"
                                             value-format="HH:mm" placeholder="Giờ" class="!w-full" size="large" />
                                     </div>
                                 </div>
                             </div>
                             <div class="flex flex-col gap-1.5">
-                                <label class="text-xs font-semibold text-gray-500">Ngày kết thúc</label>
-                                <div class="grid grid-cols-5 gap-2">
+                                <label class="field-label">Ngày kết thúc</label>
+                                <div class="grid grid-cols-1 gap-2 sm:grid-cols-5">
                                     <div @click="openDatePicker('COURSE_END')"
-                                        class="col-span-3 border border-gray-200 p-2.5 rounded-lg bg-gray-50 text-sm cursor-pointer hover:border-blue-400 hover:bg-white transition-all flex items-center gap-2">
-                                        <CalendarIcon class="w-4 h-4 text-gray-400" /><span
-                                            class="font-medium text-gray-900" v-if="scheduleForm.courseEndDate">{{
+                                        class="date-trigger sm:col-span-3">
+                                        <CalendarIcon class="w-4 h-4 text-blue-500" /><span
+                                            class="font-semibold text-slate-900" v-if="scheduleForm.courseEndDate">{{
                                                 df.format(parseDate(scheduleForm.courseEndDate).toDate(getLocalTimeZone()))
-                                            }}</span><span v-else class="text-gray-400 italic">Chọn ngày...</span>
+                                            }}</span><span v-else class="text-slate-400">Chọn ngày...</span>
                                     </div>
-                                    <div class="col-span-2">
+                                    <div class="sm:col-span-2">
                                         <ElTimePicker v-model="scheduleForm.courseEndHour" format="HH:mm"
                                             value-format="HH:mm" placeholder="Giờ" class="!w-full" size="large" />
                                     </div>
@@ -304,19 +303,19 @@ const handleScheduleSubmit = async () => {
                         </div>
                     </div>
 
-                    <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm relative overflow-hidden">
-                        <div class="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
-                        <h3 class="font-bold text-gray-800 mb-4 text-sm uppercase tracking-wide flex items-center gap-2">
+                    <div class="schedule-section-card border-emerald-100">
+                        <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500"></div>
+                        <h3 class="mb-5 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-800">
                             <DollarSign class="w-4 h-4 text-emerald-500" /> Tài chính & Online
                         </h3>
-                        <div class="space-y-2">
+                        <div class="space-y-3">
                             <el-form-item prop="cost" class="!mb-0">
-                                <template #label><span class="text-xs font-semibold text-gray-500">Tổng học phí (VNĐ)</span></template>
+                                <template #label><span class="field-label">Tổng học phí (VNĐ)</span></template>
                                 <ElInputNumber v-model="scheduleForm.cost" :min="0" :step="50000" controls-position="right" class="!w-full" size="large" />
                             </el-form-item>
 
                             <el-form-item prop="meetingLink" class="!mb-0">
-                                <template #label><span class="text-xs font-semibold text-gray-500">Link Meeting chung</span></template>
+                                <template #label><span class="field-label">Link Meeting chung</span></template>
                                 <div class="flex gap-2 w-full">
                                     <el-input v-model="scheduleForm.meetingLink" placeholder="Bấm tạo Meet để lấy link..." size="large" maxlength="255" clearable>
                                         <template #prefix><Video class="w-4 h-4 text-gray-500" /></template>
@@ -334,57 +333,68 @@ const handleScheduleSubmit = async () => {
                                         </BaseButton>
                                     </span>
                                 </el-tooltip>
-                                <BaseButton size="sm" variant="outline" @click="syncLinkToSlots" class="!border-emerald-200 !text-emerald-700 hover:!bg-emerald-50">
+                                <BaseButton size="sm" variant="outline" @click.prevent="syncLinkToSlots" class="!border-emerald-200 !text-emerald-700 hover:!bg-emerald-50">
                                     <Copy class="w-3.5 h-3.5 mr-1.5" /> Áp dụng
                                 </BaseButton>
                             </div>
 
-                            <div class="bg-blue-50/70 p-2.5 rounded-lg border border-blue-100 flex gap-2 items-start mt-3">
-                                <div class="mt-1 w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0"></div>
-                                <span class="text-[11px] text-blue-800 leading-relaxed">Hệ thống sẽ gửi email chứa Link và Sự kiện Lịch vào hộp thư của Trợ giảng để họ tham gia.</span>
+                            <div class="mt-3 flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50/80 p-3">
+                                <div class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500"></div>
+                                <span class="text-xs leading-relaxed text-blue-800">Hệ thống sẽ gửi email chứa Link và Sự kiện Lịch vào hộp thư của Trợ giảng để họ tham gia.</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="bg-gray-50/80 p-5 rounded-2xl border border-gray-200">
-                    <div class="flex justify-between items-center mb-5">
-                        <h3 class="font-bold text-gray-800 flex items-center gap-2">
+                <div class="rounded-3xl border border-indigo-100 bg-indigo-50/40 p-4 sm:p-5">
+                    <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <h3 class="flex items-center gap-2 font-black text-slate-900">
                             <Layers class="w-5 h-5 text-indigo-500" /> Chi tiết các buổi học
                             <span class="bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full">{{ scheduleForm.slots.length }}</span>
                         </h3>
-                        <BaseButton size="sm" variant="default" @click="addSlot" class="!bg-indigo-600 hover:!bg-indigo-700 shadow-md shadow-indigo-200">
+                        <BaseButton size="sm" variant="default" @click.prevent="addSlot" class="!bg-indigo-600 hover:!bg-indigo-700 shadow-md shadow-indigo-200">
                             <Plus class="w-4 h-4 mr-1" /> Thêm buổi học
                         </BaseButton>
                     </div>
 
-                    <div class="space-y-4">
+                    <el-empty v-if="scheduleForm.slots.length === 0" description="Chưa có buổi học nào" :image-size="110" class="rounded-2xl bg-white py-8">
+                        <template #extra>
+                            <BaseButton size="sm" variant="default" @click.prevent="addSlot" class="!bg-indigo-600 hover:!bg-indigo-700">
+                                <Plus class="w-4 h-4 mr-1" /> Thêm buổi đầu tiên
+                            </BaseButton>
+                        </template>
+                    </el-empty>
+
+                    <div v-else class="space-y-4">
                         <div v-for="(slot, index) in scheduleForm.slots" :key="index"
-                            class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md hover:border-indigo-300 transition-all relative group">
+                            class="group relative rounded-2xl border border-white bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-100/70 sm:p-5">
                             
                             <button @click.prevent="removeSlot(index)"
-                                class="absolute top-4 right-4 text-gray-300 hover:text-red-500 hover:bg-red-50 p-2 rounded-lg transition-all opacity-0 group-hover:opacity-100 z-10">
+                                class="absolute right-4 top-4 z-10 rounded-xl p-2 text-slate-300 opacity-100 transition-all hover:bg-red-50 hover:text-red-500 sm:opacity-0 sm:group-hover:opacity-100">
                                 <Trash2 class="w-4 h-4" />
                             </button>
 
                             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                                <div class="lg:col-span-4 space-y-4 border-r border-gray-100 lg:pr-6">
+                                <div class="space-y-4 lg:col-span-4 lg:border-r lg:border-slate-100 lg:pr-6">
+                                    <div class="inline-flex rounded-full bg-indigo-50 px-3 py-1 text-xs font-black text-indigo-700">
+                                        Buổi {{ index + 1 }}
+                                    </div>
                                     <div>
-                                        <label class="text-[11px] font-bold text-gray-400 uppercase block mb-1.5 tracking-wider">Ngày học</label>
+                                        <label class="field-label">Ngày học</label>
                                         <div @click="openDatePicker('SLOT', index)"
-                                            class="w-full border border-gray-200 p-2.5 rounded-lg text-sm cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/30 transition-all flex items-center gap-2 bg-gray-50">
+                                            class="date-trigger bg-slate-50 hover:border-indigo-400 hover:bg-indigo-50/40">
                                             <CalendarIcon class="w-4 h-4 text-indigo-500" />
-                                            <span v-if="slot.date" class="font-bold text-gray-800">{{ df.format(parseDate(slot.date).toDate(getLocalTimeZone())) }}</span>
-                                            <span v-else class="text-gray-400 italic">Chọn ngày...</span>
+                                            <span v-if="slot.date" class="font-bold text-slate-800">{{ df.format(parseDate(slot.date).toDate(getLocalTimeZone())) }}</span>
+                                            <span v-else class="text-slate-400">Chọn ngày...</span>
                                         </div>
                                     </div>
                                     <div class="grid grid-cols-2 gap-3">
                                         <div>
-                                            <label class="text-[11px] font-bold text-gray-400 uppercase block mb-1.5 tracking-wider">Từ giờ</label>
+                                            <label class="field-label">Từ giờ</label>
                                             <ElTimePicker v-model="slot.startHour" format="HH:mm" value-format="HH:mm" placeholder="08:00" class="!w-full" />
                                         </div>
                                         <div>
-                                            <label class="text-[11px] font-bold text-gray-400 uppercase block mb-1.5 tracking-wider">Đến giờ</label>
+                                            <label class="field-label">Đến giờ</label>
                                             <ElTimePicker v-model="slot.endHour" format="HH:mm" value-format="HH:mm" placeholder="10:00" class="!w-full" />
                                         </div>
                                     </div>
@@ -392,13 +402,13 @@ const handleScheduleSubmit = async () => {
 
                                 <div class="lg:col-span-8 space-y-2">
                                     <el-form-item :prop="'slots.' + index + '.topic'" :rules="slotTopicRules" class="!mb-2">
-                                        <template #label><span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Chủ đề / Nội dung <span class="text-red-500">*</span></span></template>
+                                        <template #label><span class="field-label">Chủ đề / Nội dung </span></template>
                                         <el-input v-model="slot.topic" placeholder="VD: Giới thiệu Spring MVC..." maxlength="150" show-word-limit />
                                     </el-form-item>
 
                                     <el-form-item :prop="'slots.' + index + '.meetingLink'" :rules="slotLinkRules" class="!mb-0">
-                                        <template #label><span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Link Google Meet (Buổi này)</span></template>
-                                        <div class="flex gap-2 w-full">
+                                        <template #label><span class="field-label">Link Google Meet (Buổi này)</span></template>
+                                        <div class="flex w-full flex-col gap-2 sm:flex-row">
                                             <el-input v-model="slot.meetingLink" placeholder="Tự động điền chung..." maxlength="255" class="flex-1">
                                                 <template #prefix><Video class="w-4 h-4 text-gray-400" /></template>
                                             </el-input>
@@ -406,7 +416,7 @@ const handleScheduleSubmit = async () => {
                                                 <span>
                                                     <BaseButton size="sm" variant="outline" @click.prevent="generateSlotMeetLink(index)"
                                                         :loading="slotLoadingStates[index]" :disabled="slotLoadingStates[index] || !canGenerateMeet"
-                                                        :class="`!px-3 !h-8 ${canGenerateMeet ? '!border-indigo-200 !text-indigo-600 hover:!bg-indigo-50' : '!border-gray-200 !text-gray-400 !bg-gray-100 cursor-not-allowed'}`">
+                                                        :class="`!h-8 !px-3 ${canGenerateMeet ? '!border-indigo-200 !text-indigo-600 hover:!bg-indigo-50' : '!border-gray-200 !text-gray-400 !bg-gray-100 cursor-not-allowed'}`">
                                                         <span v-if="!slotLoadingStates[index]"><Wand2 class="w-4 h-4" /></span>
                                                     </BaseButton>
                                                 </span>
@@ -422,10 +432,10 @@ const handleScheduleSubmit = async () => {
         </el-form>
 
         <template #footer>
-            <div class="flex justify-end gap-3 pt-2">
-                <BaseButton variant="outline" @click="emit('update:modelValue', false)" class="!px-6">Hủy bỏ</BaseButton>
+            <div class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+                <BaseButton variant="outline" @click="emit('update:modelValue', false)" class="!h-11 !px-6">Hủy bỏ</BaseButton>
                 <BaseButton v-permission="'COACHING_MANAGE_SCHEDULE'" variant="default" @click="handleScheduleSubmit"
-                    class="!bg-orange-600 hover:!bg-orange-700 !text-white shadow-md shadow-orange-200 !px-6">
+                    class="!h-11 !bg-orange-600 !px-6 !text-white shadow-md shadow-orange-200 hover:!bg-orange-700">
                     Lưu Lịch & Cập nhật
                 </BaseButton>
             </div>
@@ -435,10 +445,28 @@ const handleScheduleSubmit = async () => {
 </template>
 
 <style scoped>
-:deep(.coaching-schedule-modal) { @apply rounded-2xl overflow-hidden; }
-:deep(.el-dialog__header) { @apply py-5 px-6 border-b border-gray-100 bg-white; margin-right: 0 !important; }
-:deep(.el-dialog__body) { @apply bg-white; }
-:deep(.el-dialog__footer) { @apply py-4 px-6 border-t border-gray-100 bg-gray-50/50; }
-/* Remove margin bottom from inner inputs to align properly inside el-form-item */
+:deep(.coaching-schedule-modal) { @apply overflow-hidden rounded-[28px]; }
+:deep(.el-dialog__header) { @apply border-b border-slate-100 bg-white px-6 py-5; margin-right: 0 !important; }
+:deep(.el-dialog__body) { @apply bg-slate-50/60 px-4 py-0 sm:px-6; }
+:deep(.el-dialog__footer) { @apply border-t border-slate-100 bg-white px-6 py-4; }
 :deep(.el-form-item) { margin-bottom: 12px; }
+:deep(.el-input__wrapper),
+:deep(.el-select__wrapper) { border-radius: 12px; }
+
+.schedule-section-card {
+    @apply relative overflow-hidden rounded-3xl border bg-white p-5 shadow-sm;
+}
+
+.field-label {
+    @apply mb-1.5  text-[11px] font-black uppercase tracking-wider text-slate-500;
+}
+
+.date-trigger {
+    @apply flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-sm transition-all hover:border-blue-400 hover:bg-blue-50/40;
+}
+
+.schedule-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+}
 </style>

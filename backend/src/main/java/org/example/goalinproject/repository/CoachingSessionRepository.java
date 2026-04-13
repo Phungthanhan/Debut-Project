@@ -19,7 +19,7 @@ public interface CoachingSessionRepository extends JpaRepository<CoachingSession
     List<CoachingSession> findByOperatorIdAndOperatorStatus(Long operatorId, EOperatorStatus operatorStatus);
 
     @Query("SELECT c FROM CoachingSession c WHERE " +
-            "(LOWER(c.title) LIKE :search) AND " +
+            "(LOWER(c.title) LIKE :search OR LOWER(c.description) LIKE :search) AND " +
             "(:#{#status == null ? 1 : 0} = 1 OR c.status = :status) AND " +
             "(:#{#minPrice == null ? 1 : 0} = 1 OR c.cost >= :minPrice) AND " +
             "(:#{#maxPrice == null ? 1 : 0} = 1 OR c.cost <= :maxPrice) AND " +

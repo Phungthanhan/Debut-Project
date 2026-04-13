@@ -1,6 +1,7 @@
 <script setup>
-import { ref, onMounted, reactive, computed } from 'vue';
+import { ref, reactive, computed } from 'vue';
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
+import { useRouter } from 'vue-router';
 import { optimizeCloudinaryAvatar } from '@/shared/utils/cloudinaryHelper';
 import Avatar from '@/shared/components/base/BaseAvatar.vue';
 import Button from '@/shared/components/base/BaseButton.vue';
@@ -9,8 +10,8 @@ import Skeleton from '@/shared/components/base/BaseSkeleton.vue';
 const authStore = useAuthStore();
 const loading = ref(false);
 const submitting = ref(false);
-const isUploading = ref(false);
 const showEditModal = ref(false);
+const router = useRouter();
 
 // Dữ liệu mock/store (Bạn thay bằng việc gọi store thực tế của student)
 const profile = ref({
@@ -71,7 +72,27 @@ const displayAvatarUrl = computed(() => {
             class="bg-[var(--bg-surface)] rounded-[var(--radius-lg)] border border-[var(--border-color)] shadow-[var(--shadow-md)] overflow-hidden">
             
             <div class="bg-gradient-to-r from-blue-50 to-indigo-50 px-8 pt-10 pb-16 flex flex-col items-center relative text-center border-b border-blue-100">
-                <div class="absolute top-4 right-4">
+                <div class="absolute top-4 right-4 flex gap-2">
+                    <Button 
+                        v-if="authStore.user?.authProvider !== 'GOOGLE'"
+                        variant="outline" 
+                        size="sm" 
+                        class="text-orange-600 border-orange-200 hover:bg-orange-50" 
+                        @click="router.push({ name: 'student-change-password' })"
+                    >
+                        <span class="mr-2">🔒</span> Đổi mật khẩu
+                    </Button>
+
+                    <Button 
+                        v-else
+                        variant="outline" 
+                        size="sm" 
+                        class="text-gray-400 border-gray-200 bg-gray-50 cursor-not-allowed" 
+                        title="Tài khoản liên kết Google không sử dụng tính năng này"
+                    >
+                        <span class="mr-2">🔒</span> Đổi mật khẩu (Google)
+                    </Button>
+                    
                     <Button variant="outline" size="sm" class="text-blue-600 border-blue-200 hover:bg-blue-100" @click="openEditModal">
                         <span class="mr-2">✎</span> Chỉnh sửa
                     </Button>

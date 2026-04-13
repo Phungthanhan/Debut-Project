@@ -15,8 +15,8 @@ public interface ClassLifecycleService {
     ClassEntity publishClass(Long classId);
     Page<ClassEntity> getClasses(String keyword, Long classTypeId, ClassStatus status,
                                  Long instructorId, Long ownerId,
-                                 LocalDateTime startDate, LocalDateTime endDate,
-                                 int page, int limit, String sortStr);
+                                 LocalDateTime startDate, LocalDateTime endDate, Integer minStudent, Integer maxStudent,
+                                 int page, int limit, String sortStr );
     ClassEntity getClassDetail(Long id);
     ClassEntity updateClass(Long id, CreateClassRequest request);
     ClassEntity cancelClass(Long id, String reason);

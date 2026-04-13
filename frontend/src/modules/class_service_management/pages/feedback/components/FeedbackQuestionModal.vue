@@ -26,6 +26,26 @@ const emit = defineEmits<{
 
 const isEdit = computed(() => !!props.editData);
 
+const qErrors = reactive({
+  content: "",
+  options: [] as string[]
+});
+
+const validateContent = () => {
+  qErrors.content = "";
+  const val = qForm.content.trim();
+    const hasLetterOrNumber = /[a-zA-Z0-9À-ỹ\u0100-\u017F\u1EA0-\u1EF9]/.test(val);
+  if (!val) {
+    qErrors.content = "Nội dung câu hỏi không được để trống";
+  } else if (val.length < 5 || val.length > 255) {
+    qErrors.content = "Nội dung phải từ 5 đến 255 ký tự";
+  } else if (/[<>]/.test(val)) {
+    qErrors.content = "Không được chứa ký tự < hoặc >";
+  } else if (!hasLetterOrNumber) {
+    qErrors.content = "Nội dung câu hỏi không được chỉ chứa mỗi ký tự đặc biệt";
+  }
+};
+
 const qForm = reactive<ExtendedQuestion>({
   id: undefined,
   content: "",
@@ -66,7 +86,7 @@ watch(() => props.modelValue, (val) => {
     }
   }
 });
-
+watch(() => qForm.content, () => { if (qErrors.content) validateContent(); });
 const addOption = () => {
     if (qForm.choiceOptions.length >= 10) {
         return ElMessage.warning("Một câu hỏi trắc nghiệm chỉ được có tối đa 10 lựa chọn!");
@@ -77,21 +97,19 @@ const removeOption = (index: number) => qForm.choiceOptions.splice(index, 1);
 const getOptionLabel = (index: number) => String.fromCharCode(65 + index);
 
 const handleSubmit = () => {
-  if (!qForm.content.trim()) return ElMessage.warning("Vui lòng nhập nội dung câu hỏi");
-  if (/[<>]/.test(qForm.content)) {
-      return ElMessage.warning("Nội dung câu hỏi không được chứa ký tự < hoặc >");
-  }
+ validateContent();
+  if (qErrors.content) return;
+
   let finalOptions = null;
   if (['multiple_choice', 'checkbox'].includes(qForm.questionType)) {
     const validOptions = qForm.choiceOptions.map(opt => opt.trim()).filter(opt => opt !== "");
     
-    // Kiểm tra trùng lặp
     const uniqueOptions = new Set(validOptions);
     if (uniqueOptions.size !== validOptions.length) {
         return ElMessage.error("Các lựa chọn đáp án không được trùng lặp nội dung!");
     }
-    
     if (validOptions.length < 2) return ElMessage.warning("Nhập ít nhất 2 lựa chọn khác nhau");
+    
     finalOptions = JSON.stringify(validOptions);
   }
 
@@ -120,7 +138,13 @@ const handleSubmit = () => {
     class="question-modal"
   >
     <div class="py-4 space-y-5">
-      <BaseInput v-model="qForm.content" label="Nội dung câu hỏi" placeholder="VD: Giảng viên truyền đạt có dễ hiểu không?" />
+      <BaseInput 
+        v-model="qForm.content" 
+        label="Nội dung câu hỏi" 
+        placeholder="VD: Giảng viên truyền đạt có dễ hiểu không?"
+        :error="qErrors.content"
+        @blur="validateContent"
+      />
 
       <div class="grid grid-cols-2 gap-5">
           <BaseSelect v-model="qForm.questionType" label="Loại câu hỏi">

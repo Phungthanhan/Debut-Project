@@ -37,13 +37,26 @@
         <div class="flex flex-wrap gap-4 items-center">
             <el-input
               v-model="filter.keyword"
-              placeholder="Tìm kiếm theo tên lớp..."
+              placeholder="Tìm kiếm theo Tên lớp hoặc ID..."
               class="w-full md:flex-1 custom-radius"
               size="large"
               clearable
             >
               <template #prefix><el-icon class="text-slate-400"><Search /></el-icon></template>
             </el-input>
+
+            <el-select
+              v-model="filter.capacity"
+              placeholder="Lọc sĩ số"
+              clearable
+              size="large"
+              class="w-full md:w-48 custom-radius"
+            >
+                <el-option label="Dưới 20 học viên" value="0-19" />
+                <el-option label="Từ 20 - 50 học viên" value="20-50" />
+                <el-option label="Trên 50 học viên" value="51-9999" />
+            </el-select>
+
             <el-select
               v-model="filter.status"
               placeholder="Tất cả trạng thái"
@@ -450,6 +463,7 @@ const filter = reactive({
   page: 1, limit: 10, keyword: "", status: "", class_type_id: 1,
   instructorId: null as number | null, ownerId: null as number | null,
   dateRange: null as any,
+  capacity: "",
   sortDir: "desc" 
 });
 
@@ -482,13 +496,22 @@ const fetchData = async () => {
   loading.value = true;
   try {
     const apiParams: any = { ...filter };
+
     if (apiParams.dateRange && apiParams.dateRange.length === 2) {
       apiParams.startDate = apiParams.dateRange[0] + "T00:00:00";
       apiParams.endDate = apiParams.dateRange[1] + "T23:59:59";
     }
     delete apiParams.dateRange;
+
+    if (apiParams.capacity) {
+      const [min, max] = apiParams.capacity.split('-');
+      apiParams.minStudent = Number(min); 
+      apiParams.maxStudent = Number(max);
+    }
+    delete apiParams.capacity; 
+
     apiParams.sort = "createdAt," + apiParams.sortDir; 
-    delete apiParams.sortDir; 
+    delete apiParams.sortDir;
 
     const res: any = await ClassService.getClasses(apiParams);
     if (res.code === 1000 || res.code === 200) {
@@ -503,7 +526,7 @@ const fetchData = async () => {
 };
 
 watch(
-  () => [filter.keyword, filter.status, filter.instructorId, filter.ownerId, filter.dateRange, filter.sortDir],
+  () => [filter.keyword, filter.status, filter.capacity, filter.instructorId, filter.ownerId, filter.dateRange, filter.sortDir], 
   () => {
     filter.page = 1; 
     fetchData();

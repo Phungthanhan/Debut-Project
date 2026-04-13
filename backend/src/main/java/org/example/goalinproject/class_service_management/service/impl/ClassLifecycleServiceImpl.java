@@ -214,8 +214,8 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     @Override
     public Page<ClassEntity> getClasses(String keyword, Long classTypeId, ClassStatus status,
                                         Long instructorId, Long ownerId,
-                                        LocalDateTime startDate, LocalDateTime endDate,
-                                        int page, int limit, String sortStr) {
+                                        LocalDateTime startDate, LocalDateTime endDate, Integer minStudent, Integer maxStudent,
+                                        int page, int limit, String sortStr ) {
         Sort.Direction direction = Sort.Direction.DESC;
         if (sortStr != null && sortStr.toLowerCase().contains("asc")) {
             direction = Sort.Direction.ASC;
@@ -225,7 +225,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         // Xử lý keyword an toàn (Mẹo "%%" tránh lỗi Postgres)
         keyword = (keyword != null && !keyword.trim().isEmpty()) ? "%" + keyword.trim().toLowerCase() + "%" : "%%";
 
-        return classRepository.searchClasses(keyword, status, classTypeId, instructorId, ownerId, startDate, endDate, pageable);
+        return classRepository.searchClasses(keyword, status, classTypeId, instructorId, ownerId, startDate, endDate, minStudent ,maxStudent , pageable);
     }
     // --- 2. CẬP NHẬT LỚP ---
     @Override

@@ -53,7 +53,6 @@ public class AdminClassController {
     private final UserRepository userRepository;
     private final ClassScheduleRepository classScheduleRepository;
     private final ClassRepository classRepository; // 🔥 Cần thêm cái này để lookup ID
-    private final ClassRegistrationService classRegistrationService;
     private final GoogleMeetService googleMeetService;
 
     // ==========================================
@@ -70,12 +69,21 @@ public class AdminClassController {
             @RequestParam(required = false) Long ownerId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
+
+            // 🌟 1. THÊM 2 THAM SỐ SĨ SỐ VÀO ĐÂY
+            @RequestParam(required = false) Integer minStudent,
+            @RequestParam(required = false) Integer maxStudent,
+
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int limit,
             @RequestParam(defaultValue = "createdAt,desc", name = "sort") String sort
     ) {
-        // Truyền biến sort vừa hứng được xuống Service
-        Page<ClassEntity> entityPage = classService.getClasses(keyword, classTypeId, status, instructorId, ownerId, startDate, endDate, page, limit, sort);
+        // 🌟 2. TRUYỀN BIẾN XUỐNG SERVICE
+        Page<ClassEntity> entityPage = classService.getClasses(
+                keyword, classTypeId, status, instructorId, ownerId,
+                startDate, endDate, minStudent, maxStudent, page, limit, sort
+        );
+
         List<ClassEntity> entities = entityPage.getContent();
 
         // 2. Gom ID: Instructor + Owner (Batch Fetching)
@@ -585,7 +593,7 @@ public class AdminClassController {
         // ĐẶC QUYỀN ADMIN: Luôn luôn là true để lách mọi luật lệ (quota, 24h)
         request.setSystemAction(true);
 
-        classRegistrationService.rescheduleClass(request);
+        registrationService.rescheduleClass(request);
         return ResponseEntity.ok("Admin chuyển lớp cho học viên thành công!");
     }
 

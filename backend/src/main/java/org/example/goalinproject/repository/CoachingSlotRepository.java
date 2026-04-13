@@ -12,17 +12,6 @@ import java.util.List;
 @Repository
 public interface CoachingSlotRepository extends JpaRepository<CoachingSlot, Long> {
 
-    @Query("SELECT s FROM CoachingSlot s " +
-            "WHERE s.operatorId = :operatorId " + // Lưu ý: Entity CoachingSlot phải có field operatorId
-            "AND s.operatorStatus = :status " +
-            "AND s.startTime BETWEEN :startOfDay AND :endOfDay")
-    List<CoachingSlot> findByOperatorAndDate(
-            @Param("operatorId") Long operatorId,
-            @Param("status") String status,
-            @Param("startOfDay") LocalDateTime startOfDay,
-            @Param("endOfDay") LocalDateTime endOfDay
-    );
-
     List<CoachingSlot> findByOperatorIdAndOperatorStatusAndStartTimeBetween(
             Long operatorId,
             String operatorStatus,
@@ -69,15 +58,4 @@ public interface CoachingSlotRepository extends JpaRepository<CoachingSlot, Long
 
     List<CoachingSlot> findBySessionIdOrderByStartTimeAsc(Long sessionId);
 
-    // Kiểm tra Giảng viên có bận không (Phải JOIN qua CoachingSession để lấy InstructorId)
-    @Query("SELECT COUNT(s) > 0 FROM CoachingSlot s JOIN CoachingSession cs ON s.sessionId = cs.id " +
-            "WHERE cs.instructorId = :instructorId AND s.sessionId != :ignoreSessionId " +
-            "AND s.startTime < :endTime AND s.endTime > :startTime AND cs.status != 'CANCELED'")
-    boolean isInstructorBusy(Long instructorId, LocalDateTime startTime, LocalDateTime endTime, Long ignoreSessionId);
-
-    // Kiểm tra Trợ giảng có bận không (Tìm trực tiếp trên Slot vì có lưu operatorId)
-    @Query("SELECT COUNT(s) > 0 FROM CoachingSlot s JOIN CoachingSession cs ON s.sessionId = cs.id " +
-            "WHERE s.operatorId = :operatorId AND s.sessionId != :ignoreSessionId " +
-            "AND s.startTime < :endTime AND s.endTime > :startTime AND cs.status != 'CANCELED'")
-    boolean isOperatorBusy(Long operatorId, LocalDateTime startTime, LocalDateTime endTime, Long ignoreSessionId);
 }

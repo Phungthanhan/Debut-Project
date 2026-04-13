@@ -1,6 +1,8 @@
 <script setup>
 import { ref, onMounted, reactive, computed } from "vue";
 import { storeToRefs } from "pinia";
+import { useRouter } from "vue-router";
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 import { useLecturerStore } from "@/modules/Profiles_roles/store/Instructor.store";
 import { optimizeCloudinaryAvatar } from "@/shared/utils/cloudinaryHelper";
 import Avatar from "@/shared/components/base/BaseAvatar.vue";
@@ -9,6 +11,8 @@ import Button from "@/shared/components/base/BaseButton.vue";
 import Skeleton from "@/shared/components/base/BaseSkeleton.vue";
 
 // --- KẾT NỐI STORE ---
+const authStore = useAuthStore(); 
+const router = useRouter();
 const store = useLecturerStore();
 const { profile, loading, error, badgeVariant, statusText } =
   storeToRefs(store);
@@ -199,7 +203,27 @@ const displayAvatarUrl = computed(() => {
       <div
         class="bg-[var(--color-primary-bg)] px-8 pt-10 pb-16 flex flex-col items-center relative text-center"
       >
-        <div class="absolute top-4 right-4">
+        <div class="absolute top-4 right-4 flex gap-2">
+          <Button
+            v-if="authStore.user?.authProvider !== 'GOOGLE'"
+            variant="ghost"
+            size="sm"
+            class="text-orange-600 hover:bg-orange-50/50"
+            @click="router.push({ name: 'instructor-change-password' })"
+          >
+            <span class="mr-2">🔒</span> Đổi mật khẩu
+          </Button>
+
+          <Button
+            v-else
+            variant="ghost"
+            size="sm"
+            class="text-gray-400 bg-gray-50/50 cursor-not-allowed"
+            title="Tài khoản liên kết Google không sử dụng tính năng này"
+          >
+            <span class="mr-2">🔒</span> Đổi mật khẩu (Google)
+          </Button>
+
           <Button
             variant="ghost"
             size="sm"
@@ -208,6 +232,7 @@ const displayAvatarUrl = computed(() => {
           >
             <span class="mr-2">✎</span> Chỉnh sửa
           </Button>
+          
         </div>
 
         <Avatar

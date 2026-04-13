@@ -1,12 +1,17 @@
 <template>
-  <div>
-    <h2 class="text-[var(--text-xl)] font-[var(--fw-semibold)] mb-2 text-center text-[var(--text-primary)]">
-      Quên mật khẩu?
-    </h2>
-    
-    <p v-if="!isSuccess" class="text-center text-[var(--text-secondary)] mb-6 text-[var(--text-sm)]">
-      Nhập email đã đăng ký của bạn, chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu.
-    </p>
+  <div class="auth-panel">
+    <div class="mb-6 text-center">
+      <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-primary-bg)] text-[var(--color-primary)] shadow-sm">
+        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="m22 6-10 7L2 6"/></svg>
+      </div>
+      <h2 class="mb-2 text-center text-[var(--text-xl)] font-[var(--fw-semibold)] text-[var(--text-primary)]">
+        Quên mật khẩu?
+      </h2>
+      
+      <p v-if="!isSuccess" class="mx-auto max-w-sm text-center text-[var(--text-sm)] leading-6 text-[var(--text-secondary)]">
+        Nhập email đã đăng ký của bạn, chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu.
+      </p>
+    </div>
 
     <div v-if="errorMessage" class="mb-6 [&_button]:hidden">
       <BaseAlert 
@@ -17,7 +22,7 @@
       />
     </div>
 
-    <form v-if="!isSuccess" @submit.prevent="handleSubmit" class="space-y-6">
+    <form v-if="!isSuccess" @submit.prevent="handleSubmit" class="space-y-5">
       <BaseInput 
         v-model="email" 
         label="Email" 
@@ -30,7 +35,7 @@
       <BaseButton 
         type="submit" 
         variant="default" 
-        class="w-full"
+        class="w-full !h-11 !rounded-xl shadow-lg shadow-blue-500/20"
         :disabled="isLoading"
       >
         <span v-if="isLoading" class="flex items-center gap-2">
@@ -44,9 +49,9 @@
       </BaseButton>
     </form>
 
-    <div v-else class="text-center space-y-6 animate-fade-in">
+    <div v-else class="animate-fade-in space-y-6 text-center">
       <div class="flex justify-center">
-        <div class="w-16 h-16 bg-[var(--color-primary-bg)] rounded-full flex items-center justify-center text-[var(--color-primary)]">
+        <div class="flex h-20 w-20 items-center justify-center rounded-full bg-[var(--color-primary-bg)] text-[var(--color-primary)] shadow-sm ring-8 ring-[var(--color-primary-bg)]/40">
           <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
         </div>
       </div>
@@ -55,7 +60,7 @@
         <h3 class="text-[var(--text-lg)] font-[var(--fw-semibold)] text-[var(--color-disc-s)]">
           Đã gửi yêu cầu
         </h3>
-        <p class="text-[var(--text-sm)] text-[var(--text-secondary)]">
+        <p class="mx-auto max-w-sm text-[var(--text-sm)] leading-6 text-[var(--text-secondary)]">
           Nếu email <strong>{{ email }}</strong> tồn tại trong hệ thống, bạn sẽ nhận được một liên kết đặt lại mật khẩu trong ít phút.
         </p>
         <p class="text-[var(--text-xs)] text-[var(--text-disabled)] italic">
@@ -65,17 +70,17 @@
 
       <BaseButton 
         variant="outline" 
-        class="w-full"
+        class="w-full !h-11 !rounded-xl"
         @click="router.push('/auth/login')"
       >
         Quay lại đăng nhập
       </BaseButton>
     </div>
 
-    <div v-if="!isSuccess" class="mt-6 text-center">
+    <div v-if="!isSuccess" class="mt-6 border-t border-slate-100 pt-5 text-center">
       <router-link 
         to="/auth/login" 
-        class="text-[var(--text-sm)] text-[var(--text-secondary)] flex items-center justify-center gap-2 hover:text-[var(--color-primary)] transition-colors"
+        class="flex items-center justify-center gap-2 text-[var(--text-sm)] text-[var(--text-secondary)] transition-colors hover:text-[var(--color-primary)]"
       >
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         Quay lại đăng nhập
@@ -89,17 +94,15 @@ import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import request from '@/shared/services/request';
 
-// Components
 import BaseInput from '@/shared/components/base/BaseInput.vue';
 import BaseButton from '@/shared/components/base/BaseButton.vue';
 import BaseAlert from '@/shared/components/base/BaseAlert.vue';
 
 const router = useRouter();
 
-// State
 const email = ref('');
 const isLoading = ref(false);
-const isSuccess = ref(false); // Biến kiểm soát trạng thái hiển thị
+const isSuccess = ref(false);
 const errorMessage = ref('');
 
 const handleSubmit = async () => {
@@ -109,14 +112,11 @@ const handleSubmit = async () => {
   errorMessage.value = '';
 
   try {
-    // API: POST /auth/forgot-password
     const res: any = await request.post('/auth/forgot-password', { email: email.value });
 
-    // Luôn hiển thị thành công (dù email có hay không - security best practice)
     if (res.code === 1000) {
       isSuccess.value = true;
     } else {
-      // Trường hợp lỗi server (500) hoặc lỗi validation đặc biệt
       errorMessage.value = res.message || 'Có lỗi xảy ra, vui lòng thử lại.';
     }
   } catch (error: any) {
@@ -129,7 +129,10 @@ const handleSubmit = async () => {
 </script>
 
 <style scoped>
-/* Hiệu ứng hiện dần nhẹ nhàng */
+.auth-panel {
+  border-radius: 24px;
+}
+
 .animate-fade-in {
   animation: fadeIn 0.5s ease-out;
 }

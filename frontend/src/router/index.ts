@@ -13,7 +13,6 @@ import NotFoundView from "@/modules/NotFoundView.vue";
 import { affiliateRoutes } from "@/modules/affiliate/router";
 import { lmsAffiliateRoutes } from '@/modules/lms_affiliate/router';
 import authRoutes from "@/modules/auth/router";
-import userRoutes from "@/modules/user/router";
 import { adminProfileRoute, instructorProfileRoute, studentProfileRoute } from "@/modules/Profiles_roles/router";
 import adminRoutes from "@/modules/user_management/router";
 import superAdminRoutes from "@/modules/system_governance/router";
@@ -110,7 +109,7 @@ const routes: RouteRecordRaw[] = [
       { path: "e-contracts/manage", name: "AdminContractManager", component: () => import("@/modules/e_contract/pages/AdminContractManager.vue"), meta: { title: "Hợp Đồng" } },
       { path: "e-contracts/list", name: "AdminContractList", component: () => import("@/modules/e_contract/pages/AdminContractList.vue"), meta: { title: "Hồ sơ" } },
       // Trải phẳng toàn bộ module con của Admin
-      ...classServiceRoutes,...adminProfileRoute, ...coachingAdminRoutes, ...userRoutes, ...discManagerRoutes, ...operatingRoutes, ...classPrepRoutes, ...adminRoutes, ...adminPromotionRoutes, ...workshopRoutes, ...adminFinanceRoutes, ...crmAdminRoutes, ...adminDashboardRoutes, ...lmsAdminRoutes, ...mktAdminRoutes, ...analyticsRoutes, ...adminCertificationRoutes, ...adminReferralRoutes,
+      ...classServiceRoutes,...adminProfileRoute, ...coachingAdminRoutes, ...discManagerRoutes, ...operatingRoutes, ...classPrepRoutes, ...adminRoutes, ...adminPromotionRoutes, ...workshopRoutes, ...adminFinanceRoutes, ...crmAdminRoutes, ...adminDashboardRoutes, ...lmsAdminRoutes, ...mktAdminRoutes, ...analyticsRoutes, ...adminCertificationRoutes, ...adminReferralRoutes,
     ],
   },
 

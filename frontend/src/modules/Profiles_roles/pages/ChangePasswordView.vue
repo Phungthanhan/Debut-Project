@@ -13,21 +13,13 @@
       />
     </div>
 
-    <div v-if="errorMessage" class="mb-6 [&_button]:hidden">
-      <BaseAlert 
-        title="Không thể đổi mật khẩu" 
-        :description="errorMessage" 
-        :closable="false"
-        class="border-l-4 border-l-[var(--color-disc-d)]"
-      />
-    </div>
-
     <form v-if="!isSuccess" @submit.prevent="handleChangePassword" class="space-y-5">
       
       <BaseInputPassword 
         v-model="form.oldPassword" 
         label="Mật khẩu hiện tại" 
         placeholder="Nhập mật khẩu cũ của bạn"
+        :error="oldPasswordError"
         required
       />
 
@@ -36,7 +28,8 @@
       <BaseInputPassword 
         v-model="form.newPassword" 
         label="Mật khẩu mới" 
-        placeholder="Tối thiểu 8 ký tự"
+        placeholder="Từ 8 đến 50 ký tự"
+        :error="newPasswordError"
         required
       />
 
@@ -44,7 +37,7 @@
         v-model="confirmPassword" 
         label="Xác nhận mật khẩu mới" 
         placeholder="Nhập lại mật khẩu mới"
-        :error="passwordMismatchError"
+        :error="confirmPasswordError"
         required
       />
 
@@ -62,7 +55,7 @@
           type="submit" 
           variant="default" 
           class="flex-1 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white"
-          :disabled="isLoading || !!passwordMismatchError"
+          :disabled="isLoading || isFormInvalid"
         >
            <span v-if="isLoading" class="flex items-center gap-2 justify-center">
              <span class="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
@@ -82,11 +75,11 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, computed, onMounted } from 'vue';
+import { reactive, ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
 import request from '@/shared/services/request';
-import { ElMessage } from 'element-plus'; // Dùng notification nhỏ nếu cần
+import { ElMessage } from 'element-plus';
 
 // Components
 import BaseInputPassword from '@/shared/components/base/BaseInputPassword.vue';
@@ -98,7 +91,6 @@ const authStore = useAuthStore();
 
 const isLoading = ref(false);
 const isSuccess = ref(false);
-const errorMessage = ref('');
 const confirmPassword = ref('');
 
 const form = reactive({
@@ -106,57 +98,79 @@ const form = reactive({
   newPassword: ''
 });
 
-// --- 1. GUARD: Chặn người dùng Google truy cập trang này ---
+// Lỗi API trả về cho mật khẩu cũ
+const oldPasswordError = ref('');
+
+// Xóa lỗi mật khẩu cũ khi người dùng bắt đầu gõ lại
+watch(() => form.oldPassword, () => {
+  oldPasswordError.value = '';
+});
+
+// --- 1. GUARD: Chặn người dùng Google ---
 onMounted(async () => {
-  // Đảm bảo data mới nhất
   if (!authStore.user) {
     await authStore.fetchUserProfile();
   }
   
-  // Nếu là Google User -> Đá về trang Profile ngay lập tức
   if (authStore.user?.authProvider === 'GOOGLE') {
     ElMessage.warning('Tài khoản liên kết Google không thể đổi mật khẩu.');
     router.push('/profile');
   }
 });
 
-// --- Validation Client ---
-const passwordMismatchError = computed(() => {
-  if (confirmPassword.value && form.newPassword !== confirmPassword.value) {
-    return 'Mật khẩu xác nhận không khớp.';
-  }
-  if (form.newPassword && form.oldPassword === form.newPassword) {
-    return 'Mật khẩu mới không được trùng với mật khẩu hiện tại.';
-  }
-  if (form.newPassword && form.newPassword.length < 8) {
-    return 'Mật khẩu mới phải có ít nhất 8 ký tự.';
-  }
+// --- 2. VALIDATION ĐỘNG (Real-time) ---
+
+// Validate Mật khẩu mới
+const newPasswordError = computed(() => {
+  if (!form.newPassword) return '';
+  if (form.newPassword.length < 8) return 'Mật khẩu mới phải có ít nhất 8 ký tự.';
+  if (form.newPassword.length > 50) return 'Mật khẩu mới không được vượt quá 50 ký tự.';
+  if (form.oldPassword && form.newPassword === form.oldPassword) return 'Mật khẩu mới không được trùng với mật khẩu hiện tại.';
   return '';
 });
 
-// --- Handle Submit ---
+// Validate Xác nhận mật khẩu
+const confirmPasswordError = computed(() => {
+  if (!confirmPassword.value) return '';
+  if (form.newPassword !== confirmPassword.value) return 'Mật khẩu xác nhận không khớp.';
+  return '';
+});
+
+// Khóa nút Submit nếu form chưa hợp lệ
+const isFormInvalid = computed(() => {
+  return !!newPasswordError.value || 
+         !!confirmPasswordError.value || 
+         !form.oldPassword || 
+         !form.newPassword || 
+         !confirmPassword.value;
+});
+
+// --- 3. XỬ LÝ SUBMIT ---
 const handleChangePassword = async () => {
-  if (passwordMismatchError.value) return;
+  if (isFormInvalid.value) return;
 
   isLoading.value = true;
-  errorMessage.value = '';
   isSuccess.value = false;
+  oldPasswordError.value = '';
 
   try {
     const res: any = await request.post('/auth/change-password', form);
 
-    if (res.code === 1000) {
+    if (res.code === 1000 || res.code === 200) {
       isSuccess.value = true;
+      ElMessage.success('Đổi mật khẩu thành công!');
       // Clear form
       form.oldPassword = '';
       form.newPassword = '';
       confirmPassword.value = '';
     } else {
-      errorMessage.value = res.message || 'Mật khẩu cũ không chính xác.';
+      // Đẩy lỗi vào thẳng input Mật khẩu cũ
+      oldPasswordError.value = res.message || 'Mật khẩu hiện tại không chính xác.';
     }
   } catch (error: any) {
     console.error(error);
-    errorMessage.value = error.response?.data?.message || 'Có lỗi xảy ra khi kết nối server.';
+    const msg = error.response?.data?.message || 'Có lỗi xảy ra khi kết nối server.';
+    ElMessage.error(msg); // Hiển thị lỗi hệ thống bằng Toast (Gọn gàng hơn BaseAlert)
   } finally {
     isLoading.value = false;
   }
