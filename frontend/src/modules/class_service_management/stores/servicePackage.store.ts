@@ -24,28 +24,33 @@ export const useServicePackageStore = defineStore("servicePackage", {
       search: "",
       priceRange: "",
       studentSize: "",
+      sortDir: "desc",
     },
   }),
 
   actions: {
     // 1. Lấy danh sách
     async fetchPackages(page: number, size: number) {
-      this.loading = true;
-      try {
-        // 🌟 1. KHỞI TẠO PARAMS VÀ ÉP CỨNG class_type_id = 1 (Loại Khóa Học)
-        const params: any = {
-          page,
-          size,
-          class_type_id: 1 
-        };
+    this.loading = true;
+    try {
+      const params: any = {
+        page,
+        size,
+        class_type_id: 1,
+        // 🌟 THÊM DÒNG NÀY: Gửi đúng định dạng mà Backend mong đợi (ví dụ: createdAt,desc)
+        sort: `createdAt,${this.filters.sortDir}` 
+      };
 
-        // 🌟 2. DỌN DẸP RÁC: Chỉ gửi biến search nếu có chữ (tránh lỗi 400 Bad Request)
-        if (this.filters.search && this.filters.search.trim() !== "") {
-          params.search = this.filters.search.trim();
+      if (this.filters.search && this.filters.search.trim() !== "") {
+        params.search = this.filters.search.trim();
+      }
+
+        if (this.filters.priceRange) {
+          params.priceRange = this.filters.priceRange;
         }
-
-        // (Tạm thời chúng ta KHÔNG gửi priceRange và studentSize xuống, 
-        // vì Backend của bạn hiện tại chưa có code để xử lý 2 bộ lọc này)
+        if (this.filters.studentSize) {
+          params.studentSize = this.filters.studentSize;
+        }
 
         const res: any = await ServicePackageService.getAll(params);
         if (res && res.result) {

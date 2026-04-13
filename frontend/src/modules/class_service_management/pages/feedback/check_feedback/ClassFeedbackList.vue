@@ -9,30 +9,58 @@ import type { FeedbackDetail } from "../../../services/feedback-result.service";
 
 import { useFeedbackResultStore } from "@/modules/class_service_management/stores/feedbackResult.store";
 import { storeToRefs } from "pinia";
+import { useAuthStore } from "@/modules/auth/stores/auth.store";
 
 const route = useRoute();
 const router = useRouter();
-const classId = Number(route.params.id);
-
 const store = useFeedbackResultStore();
+const authStore = useAuthStore();
 const { results: feedbacks, loading } = storeToRefs(store);
 
 const showDetail = ref(false);
 const selectedFeedback = ref<FeedbackDetail | null>(null);
 
 const loadData = () => {
-    if (route.name === 'admin-instructor-feedbacks') {
-        store.fetchByInstructor(classId);
-    } else {
-        store.fetchByClass(classId);
+    // Lấy ID từ URL
+    const targetId = Number(route.params.id);
+    if (!targetId || isNaN(targetId)) return;
+
+    // 🌟 PHÂN LUỒNG LOGIC LOAD DATA CHUẨN XÁC
+    // 1. Trường hợp Giảng viên tự xem (Route từ InstructorLayout)
+    if (route.path.includes('/instructor/feedbacks/instructor/')) {
+        store.fetchByInstructor(targetId);
+        return;
     }
+
+    // 2. Trường hợp Admin xem Feedback của 1 Giảng viên
+    if (route.name === 'admin-instructor-feedbacks') {
+        store.fetchByInstructor(targetId);
+        return;
+    } 
+    
+    // 3. Trường hợp Admin xem Feedback của 1 Lớp học
+    if (route.name === 'admin-class-feedbacks') {
+        store.fetchByClass(targetId);
+        return;
+    }
+    
+    // Fallback: Mặc định load theo lớp nếu không rõ route name
+    store.fetchByClass(targetId);
 };
 
 const viewDetail = (id: number) => {
-    router.push({
-        name: 'admin-feedback-result-detail',
-        params: { id: id }
-    });
+    // Điều hướng đến trang chi tiết dựa theo quyền
+    const isInstructor = authStore.user?.roles?.includes('INSTRUCTOR') && !authStore.user?.roles?.includes('SUPER_ADMIN');
+    
+    if (isInstructor) {
+        router.push(`/instructor/feedback-results/${id}`); 
+    } else {
+        // Admin
+        router.push({
+            name: 'admin-feedback-result-detail',
+            params: { id: id }
+        });
+    }
 };
 
 // Table Columns 

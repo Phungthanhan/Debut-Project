@@ -16,7 +16,7 @@ export interface FeedbackForm {
   id?: number;
   code: string;
   name: string;
-  appliesTo: string; // 'PUBLIC_CLASS', 'COACHING_1_1', ...
+  appliesTo: string; 
   version: number;
   isActive?: boolean;
   

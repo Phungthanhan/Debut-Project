@@ -6,7 +6,7 @@ import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 import { 
   User as UserIcon, SwitchButton, Monitor, Setting, CaretBottom, 
-  CopyDocument, Select, Medal
+  CopyDocument, Select, Medal, Present 
 } from "@element-plus/icons-vue";
 
 const authStore = useAuthStore();
@@ -18,6 +18,21 @@ const userName = computed(() => authStore.user?.fullName || "Người dùng");
 const userRoles = computed(() => authStore.user?.roles || []);
 const isInternal = computed(() => userRoles.value.some(r => ["SUPER_ADMIN", "INSTRUCTOR", "ADMIN", "OFFICE_STAFF"].includes(r)));
 const isInstructor = computed(() => userRoles.value.includes("INSTRUCTOR"));
+const isStudent = computed(() => userRoles.value.includes("STUDENT"));
+
+const profileRoute = computed(() => {
+  if (isInstructor.value) return "/instructor/profile"; 
+  if (isStudent.value) return "/enrollment/profile";
+  return "/admin/profile"; 
+});
+
+// 🌟 THÊM LOGIC XỬ LÝ NÚT LỚP HỌC (Instructor / Student)
+const showLearningBtn = computed(() => isInstructor.value || isStudent.value);
+const learningRoute = computed(() => {
+  if (isInstructor.value) return "/instructor/schedule"; // Giảng viên -> Lịch dạy
+  return "/enrollment/my-learning";                      // Học viên -> My Learning
+});
+
 
 // --- STATE REFERRAL WIDGET ---
 const referralStore = useReferralStore();
@@ -25,7 +40,6 @@ const { dashboardData } = storeToRefs(referralStore);
 const isCopied = ref(false);
 
 onMounted(() => {
-  // Lấy dữ liệu referral ngầm khi load ứng dụng để hiển thị ngay trên Dropdown
   referralStore.fetchDashboard();
 });
 
@@ -37,7 +51,6 @@ const copyCode = () => {
   }
 };
 
-// Định dạng linh hoạt: Tiền cho Học viên, Điểm cho Giảng viên
 const formatReward = (val: number) => {
   if (isInstructor.value) return `+${val || 0} pt`;
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val || 0);
@@ -76,7 +89,7 @@ const handleCommand = async (command: string) => {
           <div class="rw-header">
             <span class="rw-title">
               <el-icon class="rw-icon" :class="isInstructor ? 'text-indigo-600' : 'text-orange-500'">
-                <Medal v-if="isInstructor"/> <Gift v-else />
+                  <Medal v-if="isInstructor"/> <Present v-else />
               </el-icon>
               {{ isInstructor ? 'Mã Giảng viên' : 'Giới thiệu & Nhận quà' }}
             </span>
@@ -100,8 +113,9 @@ const handleCommand = async (command: string) => {
         </div>
 
         <div class="dropdown-actions">
-          <el-dropdown-item command="/profile" :icon="UserIcon">Hồ sơ cá nhân</el-dropdown-item>
-          <el-dropdown-item command="/enrollment/my-learning" :icon="Monitor">Lớp học của tôi</el-dropdown-item>
+          <el-dropdown-item :command="profileRoute" :icon="UserIcon">Hồ sơ cá nhân</el-dropdown-item>
+          
+          <el-dropdown-item v-if="showLearningBtn" :command="learningRoute" :icon="Monitor">Lớp học của tôi</el-dropdown-item>
           
           <template v-if="isInternal">
             <el-dropdown-item divided command="/super-admin/dashboard" :icon="Setting">

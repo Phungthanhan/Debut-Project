@@ -45,7 +45,8 @@ const authRoutes: RouteRecordRaw[] = [
         // ĐÃ SỬA: Dùng import tương đối cho gọn và giống đội hình bên trên
         component: () => import('./pages/AffiliateRegisterPage.vue'), 
         meta: { title: 'Đăng ký Đối tác', requiresAuth: false },
-      }
+      },
+      
     ]
   }
 ];

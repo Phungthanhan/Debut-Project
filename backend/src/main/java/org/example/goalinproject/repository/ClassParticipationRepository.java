@@ -47,13 +47,8 @@ public interface ClassParticipationRepository extends JpaRepository<ClassPartici
     // Các method tìm kiếm khác (nếu có dùng ở Service)
     List<ClassParticipation> findByClassId(Long classId);
 
-    @Query("SELECT cp FROM ClassParticipation cp " +
-            "WHERE cp.studentId = :studentId " +
-            "AND cp.status <> 'CANCELLED' " +
-            "ORDER BY cp.createdAt DESC")
-    List<ClassParticipation> findActiveEnrollmentsByStudentId(@Param("studentId") Long studentId);
-
-    List<ClassParticipation> findByStudentIdAndStatus(Long studentId, String status);
+    @Query("SELECT COUNT(DISTINCT cp.studentId) FROM ClassParticipation cp JOIN ClassEntity c ON cp.classId = c.id WHERE c.instructorId = :instructorId")
+    long countDistinctStudentsByInstructorId(@Param("instructorId") Long instructorId);
 
     // ✅ FIX 2: Tìm theo classId và studentId (đều là Long)
     Optional<ClassParticipation> findByClassIdAndStudentId(Long classId, Long studentId);

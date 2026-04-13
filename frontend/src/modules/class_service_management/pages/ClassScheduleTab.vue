@@ -83,18 +83,9 @@
       destroy-on-close
       class="premium-dialog custom-inherit-font"
     >
-      <el-form label-position="top" :model="tempSchedule" class="px-2">
-        <el-form-item
-          label="Tiêu đề buổi học (*)"
-          required
-          class="font-bold text-slate-700"
-        >
-          <el-input
-            v-model="tempSchedule.title"
-            class="premium-input"
-            size="large"
-            placeholder="VD: Buổi 1: Giới thiệu..."
-          />
+     <el-form ref="scheduleFormRef" :rules="scheduleRules" label-position="top" :model="tempSchedule" class="px-2">
+        <el-form-item label="Tiêu đề buổi học (*)" prop="title" class="font-bold text-slate-700">
+            <el-input v-model="tempSchedule.title" class="premium-input" size="large" placeholder="VD: Buổi 1: Giới thiệu..." />
         </el-form-item>
         <el-row :gutter="20">
           <el-col :span="12">
@@ -118,7 +109,7 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <el-form-item label="Link Online (Zoom/Meet/Tự động)" class="font-bold text-slate-700 mb-1">
+        <el-form-item label="Link Online (Zoom/Meet/Tự động)" prop="meetingUrl" class="font-bold text-slate-700 mb-1">
           <div class="flex flex-col gap-2 w-full">
             <div class="flex gap-2 w-full">
               <el-input 
@@ -204,7 +195,7 @@
       append-to-body
       class="premium-dialog custom-inherit-font"
     >
-      <el-form label-position="top" class="px-2">
+      <el-form label-position="top" :model="lockForm" class="px-2">
         <el-form-item label="Ngày khóa" class="font-bold text-slate-700">
           <el-date-picker
             v-model="lockForm.date"
@@ -238,12 +229,12 @@
           </el-col>
         </el-row>
         <el-form-item label="Lý do báo bận" class="font-bold text-slate-700">
-          <el-input
-            v-model="lockForm.reason"
-            placeholder="VD: Việc gia đình, đi khám bệnh..."
-            class="premium-input"
-            size="large"
-          />
+          <el-input 
+          v-model="lockForm.reason" 
+          maxlength="255" 
+          show-word-limit placeholder="VD: Việc gia đình..." 
+          class="premium-input" 
+          size="large" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -446,6 +437,7 @@ const tempSchedule = reactive({
   meetingUrl: "",
 });
 
+const scheduleFormRef = ref();
 const showAutoAssign = ref(false);
 const isSearching = ref(false);
 const bestCandidate = ref<any>(null);
@@ -462,6 +454,33 @@ const lockForm = reactive({
 
 const substituteModal = reactive({ visible: false, scheduleData: undefined as any });
 const realInstructorName = ref("");
+
+const scheduleRules = reactive({
+  title: [
+    { required: true, message: "Vui lòng nhập tiêu đề buổi học!", trigger: "blur" },
+    { min: 3, message: "Tiêu đề phải có ít nhất 3 ký tự!", trigger: "blur" },
+    { max: 150, message: "Tiêu đề không được vượt quá 150 ký tự!", trigger: "blur" },
+    { pattern: /^[\p{L}0-9\s]+$/u, message: "Tiêu đề không được chứa ký tự đặc biệt!", trigger: "blur" }
+  ],
+ meetingUrl: [
+    {
+      validator: (rule: any, value: any, callback: any) => {
+        if (!value || String(value).trim() === "") {
+            return callback();
+        }
+        
+        const strVal = String(value).trim();
+        if (strVal.length < 3) return callback(new Error("Link phải >= 3 ký tự!"));
+        if (strVal.length > 255) return callback(new Error("Link không được vượt quá 255 ký tự!"));
+        if (!strVal.includes("meet.google.com/")) return callback(new Error("Phải chứa 'meet.google.com/'!"));
+        if (/[<>]/.test(strVal)) return callback(new Error("Chứa ký tự độc hại!"));
+        
+        callback(); 
+      },
+      trigger: "blur"
+    }
+  ]
+});
 
 const handleOpenSOS = () => {
   if (String(tempSchedule.id).includes("draft_"))
@@ -689,21 +708,28 @@ const handleEventClick = (info: any) => {
   }
 };
 
-const handleSave = () => {
-  if (!tempSchedule.title) return ElMessage.warning("Nhập tiêu đề!");
-  const newItem = {
-    id: tempSchedule.id,
-    title: tempSchedule.title,
-    start: moment(tempSchedule.startTime).format("YYYY-MM-DDTHH:mm:ss"),
-    end: moment(tempSchedule.endTime).format("YYYY-MM-DDTHH:mm:ss"),
-    meetingUrl: tempSchedule.meetingUrl,
-  };
-  const idx = localSchedules.value.findIndex((d) => d.id === newItem.id);
-  if (idx !== -1) localSchedules.value[idx] = newItem;
-  else localSchedules.value.push(newItem);
-  emit("update:schedules", localSchedules.value);
-  loadData();
-  showDialog.value = false;
+const handleSave = async () => {
+  if (!scheduleFormRef.value) return;
+  await scheduleFormRef.value.validate((valid: boolean, fields: any) => {
+    if (valid) {
+      const newItem = {
+        id: tempSchedule.id,
+        title: tempSchedule.title,
+        start: moment(tempSchedule.startTime).format("YYYY-MM-DDTHH:mm:ss"),
+        end: moment(tempSchedule.endTime).format("YYYY-MM-DDTHH:mm:ss"),
+        meetingUrl: tempSchedule.meetingUrl,
+      };
+      const idx = localSchedules.value.findIndex((d) => d.id === newItem.id);
+      if (idx !== -1) localSchedules.value[idx] = newItem;
+      else localSchedules.value.push(newItem);
+      emit("update:schedules", localSchedules.value);
+      loadData();
+      showDialog.value = false;
+    } else {
+        ElMessage.warning("Vui lòng kiểm tra lại các trường bị báo đỏ!");
+        console.log("Lỗi validate:", fields);
+    }
+  });
 };
 
 const handleDelete = async () => {

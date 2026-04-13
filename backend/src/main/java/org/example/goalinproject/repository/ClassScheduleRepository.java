@@ -32,6 +32,20 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
     @Query("SELECT MAX(s.endTime) FROM ClassSchedule s WHERE s.classId = :classId")
     LocalDateTime findEndDateByClassId(@Param("classId") Long classId);
 
+    @Query("SELECT CASE WHEN COUNT(s) > 0 THEN true ELSE false END FROM ClassSchedule s " +
+            "JOIN ClassEntity c ON s.classId = c.id " +
+            "LEFT JOIN WorkshopProposal w ON c.workshopProposalId = w.id " +
+            "WHERE (c.operatorId = :userId OR w.instructorId = :userId) " +
+            "AND (:excludeClassId IS NULL OR c.id != :excludeClassId) " +
+            "AND s.startTime < :newEnd AND s.endTime > :newStart " +
+            "AND c.status != 'CANCELLED'") // Bỏ qua các lớp đã hủy
+    boolean isUserBusyInClass(
+            @Param("userId") Long userId,
+            @Param("newStart") LocalDateTime newStart,
+            @Param("newEnd") LocalDateTime newEnd,
+            @Param("excludeClassId") Long excludeClassId
+    );
+
     // 4. Tìm buổi học tiếp theo
     // 🔥 FIX: s.teachingClass.id -> s.classId
     @Query("SELECT s.startTime FROM ClassSchedule s " +
@@ -77,7 +91,8 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
 
     Optional<ClassSchedule> findFirstByClassIdOrderByStartTimeAsc(Long classId);
 
-    Optional<ClassSchedule> findFirstByClassIdAndEndTimeGreaterThanEqualOrderByStartTimeAsc(Long classId, LocalDateTime now);
+    @Query("SELECT cs FROM ClassSchedule cs JOIN ClassEntity c ON cs.classId = c.id WHERE c.instructorId = :instructorId AND cs.startTime >= :now ORDER BY cs.startTime ASC")
+    List<ClassSchedule> findUpcomingByInstructor(@Param("instructorId") Long instructorId, @Param("now") java.time.LocalDateTime now);
 
     // ✅ FIX 1: Sửa s.classEntity.id -> s.classId
     @Query("SELECT s FROM ClassSchedule s WHERE s.classId = :classId")

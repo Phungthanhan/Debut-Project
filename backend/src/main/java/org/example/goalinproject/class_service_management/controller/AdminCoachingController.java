@@ -3,6 +3,7 @@ package org.example.goalinproject.class_service_management.controller;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.class_service_management.dto.request.CoachingCreateRequest;
 import org.example.goalinproject.class_service_management.dto.request.CoachingScheduleRequest;
+import org.example.goalinproject.class_service_management.dto.request.CoachingSearchRequest;
 import org.example.goalinproject.class_service_management.dto.response.CoachingResponse;
 import org.example.goalinproject.class_service_management.dto.response.PageResponse;
 import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
@@ -11,6 +12,7 @@ import org.example.goalinproject.common.constant.CoachingPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.CoachingSession;
 import org.example.goalinproject.repository.CoachingRepository;
+import org.example.goalinproject.repository.CoachingSessionRepository;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,22 +24,26 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AdminCoachingController {
     private final CoachingService coachingService;
-    private final CoachingRepository coachingRepo;
+    private final CoachingSessionRepository coachingRepo;
 
     @GetMapping
     @PreAuthorize("hasAuthority('" + CoachingPermissions.COACHING_VIEW + "')")
     public ApiResponse<PageResponse<CoachingResponse>> getAllSessions(
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "5") int size,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "5") Integer size,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String priceRange,
-            @RequestParam(required = false) String dateRange
+            @RequestParam(required = false) String dateRange,
+            @RequestParam(required = false) Long studentId,
+            @RequestParam(required = false) Long instructorId,
+            @RequestParam(required = false) Long operatorId,
+            @RequestParam(defaultValue = "createdAt,desc") String sort
     ) {
-        // 🛠️ FIX: Chuyển các chuỗi rỗng "" thành null để Service không bị lỗi ép kiểu
-        if (search != null && search.trim().isEmpty()) search = null;
-        if (status != null && status.trim().isEmpty()) status = null;
-        if (priceRange != null && priceRange.trim().isEmpty()) priceRange = null;
+        // Xử lý các chuỗi rỗng thành null an toàn
+        search = (search != null && search.trim().isEmpty()) ? null : search;
+        status = (status != null && status.trim().isEmpty()) ? null : status;
+        priceRange = (priceRange != null && priceRange.trim().isEmpty()) ? null : priceRange;
 
         List<String> dateList = null;
         if (dateRange != null && !dateRange.trim().isEmpty()) {
@@ -45,7 +51,10 @@ public class AdminCoachingController {
         }
 
         return ApiResponse.<PageResponse<CoachingResponse>>builder()
-                .result(coachingService.getAllSessions(page, size, search, status, priceRange, dateList))
+                .result(coachingService.getAllSessions(
+                        page, size, search, status, priceRange, dateList,
+                        studentId, instructorId, operatorId, sort
+                ))
                 .build();
     }
 

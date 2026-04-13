@@ -13,8 +13,7 @@ import NotFoundView from "@/modules/NotFoundView.vue";
 import { affiliateRoutes } from "@/modules/affiliate/router";
 import { lmsAffiliateRoutes } from '@/modules/lms_affiliate/router';
 import authRoutes from "@/modules/auth/router";
-import userRoutes from "@/modules/user/router";
-import lecturerRoutes from "@/modules/lecturer_profiles/router";
+import { adminProfileRoute, instructorProfileRoute, studentProfileRoute } from "@/modules/Profiles_roles/router";
 import adminRoutes from "@/modules/user_management/router";
 import superAdminRoutes from "@/modules/system_governance/router";
 import publicRoutes from "@/modules/public_pages/router";
@@ -26,6 +25,7 @@ import classPrepRoutes from "@/modules/class_preparation/router";
 import { lmsAdminRoutes } from "@/modules/lms_admin/router";
 import { crmAdminRoutes, crmPortalRoutes, crmPublicRoutes } from "@/modules/customer_relationship_management/router";
 import { coachingAdminRoutes, coachingInstructorRoutes, coachingStudentRoutes } from "@/modules/coaching_group/router";
+import { instructorWorkshop } from "@/modules/workshop_management/router";
 import { enrollmentRoutes } from "@/modules/enrollment/router";
 import adminPromotionRoutes from "@/modules/promotion/router";
 import workshopRoutes from "@/modules/workshop_management/router";
@@ -43,12 +43,46 @@ const instructorRoutes: RouteRecordRaw = {
   component: () => import("@/layouts/InstructorLayout.vue"),
   meta: { requiresAuth: true, roles: ["INSTRUCTOR", "SUPER_ADMIN"] },
   children: [
-    { path: "dashboard", name: "InstructorDashboard", component: () => import("@/modules/dashboard/pages/StaffDashboard.vue"), meta: { title: "Tổng quan" } },
-    { path: "schedule", name: "InstructorSchedule", component: () => import("@/modules/class_preparation/pages/TeachingSchedulePage.vue"), meta: { title: "Lịch dạy" } },
-    { path: "classes", component: () => import("@/modules/class_service_management/pages/ClassList.vue"), meta: { title: "Lớp học" } },
-    { path: "coaching", component: () => import("@/modules/class_service_management/pages/coaching_1_1/CoachingList.vue"), meta: { title: "Phiên Coaching" } },
-    { path: "feedbacks", component: () => import("@/modules/class_service_management/pages/feedback/check_feedback/ClassFeedbackList.vue"), meta: { title: "Đánh giá" } },
-    ...instructorReferralRoutes, ...coachingInstructorRoutes
+    {
+      path: "dashboard",
+      name: "InstructorDashboard",
+      component: () => import("@/modules/dashboard/pages/InstructorDashboard.vue"),
+      meta: { title: "Tổng quan Giảng viên" },
+    },
+    {
+      path: "schedule",
+      name: "InstructorSchedule",
+      component: () => import("@/modules/class_preparation/pages/TeachingSchedulePage.vue"),
+      meta: { title: "Lịch giảng dạy" },
+    },
+    {
+      path: "notifications",
+      name: "InstructorNotifications",
+      component: () => import("@/modules/notification/pages/NotificationPage.vue"),
+      meta: { title: "Thông báo của tôi" },
+    },
+    {
+      path: "workshops/proposals",
+      component: () => import("@/modules/workshop_management/pages/instructor/WorkshopProposalList.vue"),
+      meta: { title: "Đề xuất Workshop" },
+    },
+
+    {
+      // 🌟 Màn hình danh sách (Đã thêm từ câu trước)
+      path: "feedbacks/instructor/:id", 
+      component: () => import("@/modules/class_service_management/pages/feedback/check_feedback/ClassFeedbackList.vue"),
+      meta: { title: "Đánh giá từ học viên" },
+    },
+    {
+      // 🌟 MÀN HÌNH CHI TIẾT (THÊM VÀO ĐÂY)
+      path: "feedback-results/:id", 
+      component: () => import("@/modules/class_service_management/pages/feedback/check_feedback/FeedbackResultDetail.vue"),
+      meta: { title: "Chi tiết bài đánh giá" },
+    },
+    ...coachingInstructorRoutes,
+    ...instructorWorkshop,
+    ...instructorProfileRoute,
+    ...instructorReferralRoutes,
   ],
 };
 
@@ -75,7 +109,7 @@ const routes: RouteRecordRaw[] = [
       { path: "e-contracts/manage", name: "AdminContractManager", component: () => import("@/modules/e_contract/pages/AdminContractManager.vue"), meta: { title: "Hợp Đồng" } },
       { path: "e-contracts/list", name: "AdminContractList", component: () => import("@/modules/e_contract/pages/AdminContractList.vue"), meta: { title: "Hồ sơ" } },
       // Trải phẳng toàn bộ module con của Admin
-      ...classServiceRoutes, ...coachingAdminRoutes, ...userRoutes, ...discManagerRoutes, ...operatingRoutes, ...classPrepRoutes, ...lecturerRoutes, ...adminRoutes, ...adminPromotionRoutes, ...workshopRoutes, ...adminFinanceRoutes, ...crmAdminRoutes, ...adminDashboardRoutes, ...lmsAdminRoutes, ...mktAdminRoutes, ...analyticsRoutes, ...adminCertificationRoutes, ...adminReferralRoutes,
+      ...classServiceRoutes,...adminProfileRoute, ...coachingAdminRoutes, ...discManagerRoutes, ...operatingRoutes, ...classPrepRoutes, ...adminRoutes, ...adminPromotionRoutes, ...workshopRoutes, ...adminFinanceRoutes, ...crmAdminRoutes, ...adminDashboardRoutes, ...lmsAdminRoutes, ...mktAdminRoutes, ...analyticsRoutes, ...adminCertificationRoutes, ...adminReferralRoutes,
     ],
   },
 
@@ -107,7 +141,7 @@ const routes: RouteRecordRaw[] = [
     path: "/enrollment",
     component: UserLayout,
     meta: { requiresAuth: true, roles: ["STUDENT"] },
-    children: [ ...enrollmentRoutes, ...coachingStudentRoutes, ...studentFinanceRoutes, ...studentCertificationRoutes, ...studentReferralRoutes ],
+    children: [ ...enrollmentRoutes,...studentProfileRoute, ...coachingStudentRoutes, ...studentFinanceRoutes, ...studentCertificationRoutes, ...studentReferralRoutes ],
   },
 
   // KÝ HỢP ĐỒNG (Dùng chung)

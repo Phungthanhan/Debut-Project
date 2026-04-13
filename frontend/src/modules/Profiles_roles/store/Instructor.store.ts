@@ -1,6 +1,6 @@
 // @/modules/lecturer/stores/lecturer.store.ts
 import { defineStore } from "pinia";
-import { lecturerService } from "@/modules/lecturer_profiles/services/Lecturer.service";
+import { lecturerService } from "@/modules/Profiles_roles/services/Instructor.service";
 
 export const useLecturerStore = defineStore("lecturer", {
   state: () => ({
@@ -62,16 +62,16 @@ export const useLecturerStore = defineStore("lecturer", {
     async uploadFile(file: File) {
       const formData = new FormData();
       formData.append("file", file);
-      formData.append("folder", "lecturer_profiles"); 
+      formData.append("folder", "lecturer_profiles");
 
       try {
         const res: any = await lecturerService.uploadFile(formData);
-        
+
         console.log("Dữ liệu BE trả về sau khi up ảnh:", res);
 
         let cloudUrl = "";
 
-        if (typeof res === 'string') {
+        if (typeof res === "string") {
           cloudUrl = res;
         } else if (res?.result) {
           cloudUrl = res.result;
@@ -81,25 +81,24 @@ export const useLecturerStore = defineStore("lecturer", {
           cloudUrl = res.url;
         } else if (res?.data?.url) {
           cloudUrl = res.data.url;
-        } else if (typeof res?.data === 'string') {
+        } else if (typeof res?.data === "string") {
           cloudUrl = res.data;
-        } 
-        else if (res?.message && res.message.startsWith("http")) {
+        } else if (res?.message && res.message.startsWith("http")) {
           cloudUrl = res.message;
         } else if (res?.data?.message && res.data.message.startsWith("http")) {
           cloudUrl = res.data.message;
         }
 
         if (!cloudUrl || !cloudUrl.startsWith("http")) {
-            console.error("Cấu trúc res không hợp lệ:", res);
-            throw new Error("Không nhận được URL ảnh từ máy chủ");
+          console.error("Cấu trúc res không hợp lệ:", res);
+          throw new Error("Không nhận được URL ảnh từ máy chủ");
         }
-        
+
         return cloudUrl;
       } catch (error) {
         console.error("Lỗi upload ảnh:", error);
         throw error;
       }
-    }
+    },
   },
 });

@@ -5,6 +5,7 @@ import org.example.goalinproject.class_service_management.dto.request.FeedbackFo
 import org.example.goalinproject.class_service_management.dto.request.FeedbackQuestionRequest;
 import org.example.goalinproject.class_service_management.dto.response.FeedbackDashboardResponse;
 import org.example.goalinproject.class_service_management.dto.response.PageResponse;
+import org.example.goalinproject.class_service_management.service.FeedbackDashboardService;
 import org.example.goalinproject.class_service_management.service.FeedbackService;
 import org.example.goalinproject.common.constant.FeedbackPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
@@ -14,26 +15,28 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/admin")
 @RequiredArgsConstructor
 public class AdminFeedbackController {
     private final FeedbackService feedbackService;
-
+    private final FeedbackDashboardService feedbackDashboardService;
     // --- FORM FEEDBACK ---
 
     @GetMapping("/feedback-forms")
-    @PreAuthorize("hasAuthority('" + FeedbackPermissions.FEEDBACK_FORM_VIEW + "')")
+    @PreAuthorize("hasAuthority('FEEDBACK_FORM_VIEW')") // (Hoặc quyền tương ứng của bạn)
     public ApiResponse<PageResponse<FeedbackForm>> getAllForms(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) Boolean isActive,
-            @RequestParam(required = false) String appliesTo
+            @RequestParam(required = false) String appliesTo,
+            @RequestParam(defaultValue = "createdAt,desc") String sort // 🌟 THÊM DÒNG NÀY ĐỂ HỨNG PARAMS
     ) {
         return ApiResponse.<PageResponse<FeedbackForm>>builder()
-                .result(feedbackService.getAllForms(page, size, search, isActive, appliesTo))
+                .result(feedbackService.getAllForms(page, size, search, isActive, appliesTo, sort)) // 🌟 TRUYỀN XUỐNG SERVICE
                 .build();
     }
 
@@ -120,9 +123,9 @@ public class AdminFeedbackController {
 
     @GetMapping("/feedback-dashboard")
     @PreAuthorize("hasAuthority('" + FeedbackPermissions.FEEDBACK_RESULT_VIEW + "')")
-    public ApiResponse<FeedbackDashboardResponse> getDashboardStats() {
-        return ApiResponse.<FeedbackDashboardResponse>builder()
-                .result(feedbackService.getDashboardStats())
+    public ApiResponse<Map<String, Object>> getDashboardStats() {
+        return ApiResponse.<Map<String, Object>>builder()
+                .result(feedbackDashboardService.getDashboardStats())
                 .build();
     }
 }

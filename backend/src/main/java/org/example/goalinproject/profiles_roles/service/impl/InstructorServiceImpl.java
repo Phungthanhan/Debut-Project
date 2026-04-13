@@ -1,14 +1,13 @@
-package org.example.goalinproject.lecturer_profiles.service.impl;
+package org.example.goalinproject.profiles_roles.service.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.entity.InstructorProfile;
-import org.example.goalinproject.lecturer_profiles.dto.request.LecturerUpdateRequest;
-import org.example.goalinproject.lecturer_profiles.dto.response.InstructorProfileResponse;
-import org.example.goalinproject.lecturer_profiles.service.LecturerService;
+import org.example.goalinproject.profiles_roles.dto.request.InstructorUpdateRequest;
+import org.example.goalinproject.profiles_roles.dto.response.InstructorProfileResponse;
+import org.example.goalinproject.profiles_roles.service.InstructorService;
 import org.example.goalinproject.repository.InstructorProfileRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,7 +19,7 @@ import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
-public class LecturerServiceImpl implements LecturerService {
+public class InstructorServiceImpl implements InstructorService {
     private final InstructorProfileRepository instructorProfileRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -62,7 +61,7 @@ public class LecturerServiceImpl implements LecturerService {
 
     @Override
     @Transactional
-    public InstructorProfile updateProfile(LecturerUpdateRequest request) {
+    public InstructorProfile updateProfile(InstructorUpdateRequest request) {
         String currentEmail = SecurityContextHolder.getContext().getAuthentication().getName();
         InstructorProfile profile = instructorProfileRepository.findByUser_Email(currentEmail)
                 .orElseThrow(() -> new RuntimeException("Profile not found"));

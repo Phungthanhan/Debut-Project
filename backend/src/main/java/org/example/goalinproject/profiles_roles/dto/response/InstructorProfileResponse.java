@@ -1,4 +1,4 @@
-package org.example.goalinproject.lecturer_profiles.dto.response;
+package org.example.goalinproject.profiles_roles.dto.response;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

@@ -1,8 +1,7 @@
 import { type RouteRecordRaw } from "vue-router";
 
-const workshopRoutes: RouteRecordRaw[] = [
-  // 1. INSTRUCTOR
-  {
+export const instructorWorkshop: RouteRecordRaw[] = [
+{
     path: "/instructor/workshops/proposals",
     name: "instructor-workshop-proposals",
     component: () => import("./pages/instructor/WorkshopProposalList.vue"),
@@ -12,6 +11,9 @@ const workshopRoutes: RouteRecordRaw[] = [
       permissions: ["WORKSHOP_CREATE"], 
     },
   },
+]
+export const workshopRoutes: RouteRecordRaw[] = [
+  // 1. INSTRUCTOR
   
   // 2. ADMIN LIST PROPOSALS
   {

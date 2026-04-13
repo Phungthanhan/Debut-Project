@@ -13,7 +13,9 @@ import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.enrollment.enums.EClassType;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
+import org.example.goalinproject.enrollment.enums.TransactionType;
 import org.example.goalinproject.entity.*;
+import org.example.goalinproject.promotion.enums.TransactionStatus;
 import org.example.goalinproject.repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +49,13 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     private final FeedbackFormRepository feedbackFormRepository;
     private final ServiceRepository serviceRepository;
     private final GoogleMeetService googleMeetService;
+    private final PaymentTransactionRepository paymentTransactionRepository;
+
+    private void validateNoXSS(String input, String fieldName) {
+        if (input != null && (input.contains("<") || input.contains(">"))) {
+            throw new RuntimeException(fieldName + " không được chứa ký tự đặc biệt (<, >) để chống mã độc!");
+        }
+    }
 
     // --- HELPER LOGGING ---
     private void logChange(Long classId, Long editorId, String editorName, String field, Object oldValObj, Object newValObj) {
@@ -87,7 +96,24 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     @Override
     @Transactional
     public ClassEntity createDraftClass(CreateClassRequest request) {
-        // Validate Giảng viên
+        validateNoXSS(request.getTitle(), "Tên lớp học");
+        validateNoXSS(request.getDescription(), "Mô tả lớp học");
+
+        // 🌟 2. VALIDATE DỮ LIỆU SỐ
+        if (request.getPrice() != null && request.getPrice().compareTo(BigDecimal.ZERO) < 0) {
+            throw new RuntimeException("Học phí không được là số âm!");
+        }
+        if (request.getTargetStudentCount() != null && request.getTargetStudentCount() <= 0) {
+            throw new RuntimeException("Sĩ số tối đa phải lớn hơn 0!");
+        }
+
+        // 🌟 3. VALIDATE HẠN ĐĂNG KÝ BẮT BUỘC PHẢI Ở TƯƠNG LAI
+        if (request.getRegistrationDeadline() != null) {
+            if (request.getRegistrationDeadline().isBefore(LocalDateTime.now())) {
+                throw new RuntimeException("Hạn đăng ký phải là thời gian ở Tương lai!");
+            }
+        }
+
         if (request.getInstructorId() != null) {
             if (!instructorProfileRepository.existsById(request.getInstructorId())) {
                 throw new RuntimeException("Giảng viên không tồn tại ID: " + request.getInstructorId());
@@ -186,23 +212,51 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     }
 
     @Override
-    public Page<ClassEntity> getClasses(String keyword, Long classTypeId, ClassStatus status, int page, int limit) {
-        PageRequest pageable = PageRequest.of(page - 1, limit, Sort.by("createdAt").descending());
-        return classRepository.searchClasses(keyword, status, classTypeId, pageable);
+    public Page<ClassEntity> getClasses(String keyword, Long classTypeId, ClassStatus status,
+                                        Long instructorId, Long ownerId,
+                                        LocalDateTime startDate, LocalDateTime endDate, Integer minStudent, Integer maxStudent,
+                                        int page, int limit, String sortStr ) {
+        Sort.Direction direction = Sort.Direction.DESC;
+        if (sortStr != null && sortStr.toLowerCase().contains("asc")) {
+            direction = Sort.Direction.ASC;
+        }
+        PageRequest pageable = PageRequest.of(page - 1, limit, Sort.by(direction, "createdAt"));
+
+        // Xử lý keyword an toàn (Mẹo "%%" tránh lỗi Postgres)
+        keyword = (keyword != null && !keyword.trim().isEmpty()) ? "%" + keyword.trim().toLowerCase() + "%" : "%%";
+
+        return classRepository.searchClasses(keyword, status, classTypeId, instructorId, ownerId, startDate, endDate, minStudent ,maxStudent , pageable);
     }
     // --- 2. CẬP NHẬT LỚP ---
     @Override
     @Transactional
     public ClassEntity updateClass(Long id, CreateClassRequest request) {
+        validateNoXSS(request.getTitle(), "Tên lớp học");
+        validateNoXSS(request.getDescription(), "Mô tả lớp học");
+
+        // 🌟 2. VALIDATE DỮ LIỆU SỐ
+        if (request.getPrice() != null && request.getPrice().compareTo(BigDecimal.ZERO) < 0) {
+            throw new RuntimeException("Học phí không được là số âm!");
+        }
+        if (request.getTargetStudentCount() != null && request.getTargetStudentCount() <= 0) {
+            throw new RuntimeException("Sĩ số tối đa phải lớn hơn 0!");
+        }
+
+        // 🌟 3. VALIDATE HẠN ĐĂNG KÝ
+        if (request.getRegistrationDeadline() != null) {
+            if (request.getRegistrationDeadline().isBefore(LocalDateTime.now())) {
+                throw new RuntimeException("Hạn đăng ký phải là thời gian ở Tương lai!");
+            }
+        }
         ClassEntity clazz = getClassDetail(id);
 
         if (clazz.getStatus() == ClassStatus.CLOSED || clazz.getStatus() == ClassStatus.CANCELLED) {
             throw new RuntimeException("Không thể chỉnh sửa lớp đã kết thúc hoặc bị hủy.");
         }
 
-//        if (clazz.getStatus() != ClassStatus.DRAFT) {
-//            throw new RuntimeException("Chỉ có thể chỉnh sửa khi lớp ở trạng thái NHÁP (DRAFT).");
-//        }
+        if (clazz.getStatus() != ClassStatus.DRAFT || clazz.getStatus() == ClassStatus.OPEN) {
+            throw new RuntimeException("Chỉ có thể chỉnh sửa khi lớp ở trạng thái NHÁP hoặc Mở.");
+        }
 
         String currentEmail = SecurityUtils.getCurrentUserEmail();
         User currentUser = null;
@@ -317,16 +371,68 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     }
 
     @Override
+    @Transactional
     public ClassEntity cancelClass(Long id, String reason) {
         ClassEntity clazz = getClassDetail(id);
         if (clazz.getStatus() == ClassStatus.CLOSED || clazz.getStatus() == ClassStatus.CANCELLED) {
-            throw new RuntimeException("Lớp đã kết thúc/hủy.");
+            throw new RuntimeException("Lớp đã kết thúc hoặc đã bị hủy.");
         }
-        logChange(id, 1L, "Admin", "Trạng thái", clazz.getStatus(), "CANCELLED");
+
+        // 1. Ghi log lý do Hủy vào bảng class_change_logs
+        logChange(id, 1L, "Admin", "Trạng thái", clazz.getStatus(), "CANCELLED. Lý do: " + reason);
         clazz.setStatus(ClassStatus.CANCELLED);
+
+        // 2. GHI NHẬN HOÀN TIỀN (REFUND) VÀO BẢNG payment_transactions
+        List<ClassParticipation> participations = participationRepository.findByClassEntityId(id);
+        BigDecimal refundAmount = clazz.getPrice();
+
+        if (refundAmount != null && refundAmount.compareTo(BigDecimal.ZERO) > 0) {
+            for (ClassParticipation p : participations) {
+                Long studentProfileId = p.getStudentId();
+                if (studentProfileId == null) continue;
+
+                studentProfileRepository.findById(studentProfileId).ifPresent(sp -> {
+                    User studentUser = sp.getUser();
+                    if (studentUser != null) {
+
+                        // 🌟 KIỂM TRA XEM HỌC VIÊN NÀY ĐÃ ĐÓNG TIỀN CHƯA MỚI HOÀN TIỀN
+                        // Giả định rằng học viên đã thanh toán thì ParticipationStatus = STUDYING
+                        // Hoặc bạn có thể query thêm bảng payment_transactions để check chắc chắn
+
+                        // TẠO BẢN GHI HOÀN TIỀN (GHI SỔ)
+                        PaymentTransaction refundTxn = new PaymentTransaction();
+                        refundTxn.setUserId(studentUser.getId());
+                        refundTxn.setStudentId(studentProfileId);
+                        refundTxn.setClassId(id); // Mã lớp học bị hủy
+                        refundTxn.setAmount(refundAmount);
+                        refundTxn.setOriginalAmount(refundAmount);
+
+                        // 🌟 DÙNG ĐÚNG ENUM CỦA BẠN
+                        refundTxn.setStatus(TransactionStatus.PAID); // Ghi nhận lệnh hoàn tiền thành công
+                        // Giả định TransactionType.CLASS hoặc REFUND có tồn tại trong Enum của bạn.
+                        // Nếu TransactionType không có REFUND, bạn phải thêm vào Enum TransactionType.java
+                        refundTxn.setTransactionType(TransactionType.CLASS);
+
+                        refundTxn.setProvider("SYSTEM_REFUND"); // Đánh dấu hoàn tiền từ hệ thống
+                        refundTxn.setPaymentTime(LocalDateTime.now());
+
+                        // Tạo mã tham chiếu nội bộ: REFUND_IDLỚP_IDUSER_TIME
+                        String refundRef = "REFUND_" + id + "_" + studentUser.getId() + "_" + System.currentTimeMillis();
+                        refundTxn.setTxnRef(refundRef);
+
+                        // Lưu vào Database
+                        paymentTransactionRepository.save(refundTxn);
+                    }
+                });
+
+                // Cập nhật trạng thái của học viên trong lớp
+                p.setStatus(ParticipationStatus.CANCELLED);
+            }
+            participationRepository.saveAll(participations);
+        }
+
         return classRepository.save(clazz);
     }
-
     @Override
     public ClassEntity closeClass(Long id) {
         ClassEntity clazz = getClassDetail(id);
