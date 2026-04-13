@@ -176,6 +176,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                 .videoUrl(request.getVideoUrl())
                 .contentType(request.getContentType() != null ? request.getContentType() : "VIDEO")
                 .content(request.getContent())
+                .attachmentUrl(request.getAttachmentUrl()) // 🔥 THÊM DÒNG NÀY ĐỂ LƯU VÀO DB
                 .orderIndex(maxOrder != null ? maxOrder + 1 : 1)
                 .build();
 
@@ -194,6 +195,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         lesson.setContentType(request.getContentType() != null ? request.getContentType() : "VIDEO");
         lesson.setVideoUrl(request.getVideoUrl());
         lesson.setContent(request.getContent());
+        lesson.setAttachmentUrl(request.getAttachmentUrl()); // 🔥 THÊM DÒNG NÀY VÀO ĐỂ CẬP NHẬT
 
         lessonRepository.save(lesson);
     }
@@ -297,6 +299,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                         .videoUrl(lesson.getVideoUrl())
                         .contentType(lesson.getContentType())
                         .content(lesson.getContent())
+                        .attachmentUrl(lesson.getAttachmentUrl())
                         .status(progressMap.getOrDefault(lesson.getId(), "NOT_STARTED"))
                         .build()
         ).toList();

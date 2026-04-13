@@ -22,4 +22,6 @@ public class LessonProgressResponse {
     private String contentType;
 
     private String content;
+
+    private String attachmentUrl;
 }

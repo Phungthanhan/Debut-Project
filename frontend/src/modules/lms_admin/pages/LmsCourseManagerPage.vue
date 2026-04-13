@@ -179,14 +179,20 @@
                   Kéo thả file PDF vào đây hoặc <em>Bấm để chọn file</em>
                 </div>
               </el-upload>
+              <div
+              v-if="lessonForm.content_type === 'PDF'"
+              class="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-100"
+            >
               <div class="text-center text-xs font-bold text-slate-400 my-2">
                 HOẶC DÁN LINK VÀO BÊN DƯỚI
               </div>
+              
               <el-input
-                v-model="lessonForm.video_url"
+                v-model="lessonForm.attachment_url" 
                 placeholder="Dán Link PDF trực tiếp..."
                 size="large"
               />
+            </div>
             </div>
 
             <div v-if="lessonForm.content_type === 'ARTICLE'" class="space-y-3">
@@ -966,6 +972,7 @@ const lessonForm = reactive({
   content_type: "VIDEO",
   video_url: "",
   content: "",
+  attachment_url: "",
 });
 const quizForm = reactive({
   time_limit_minutes: 15,
@@ -1079,6 +1086,7 @@ const cancelEditLesson = () => {
     content_type: "VIDEO",
     video_url: "",
     content: "",
+    attachment_url: "",
   });
 };
 const openEditLesson = (lesson: any) => {
@@ -1089,6 +1097,7 @@ const openEditLesson = (lesson: any) => {
     content_type: lesson.content_type || "VIDEO",
     video_url: lesson.video_url || "",
     content: lesson.content || "",
+    attachment_url: lesson.attachmentUrl || lesson.attachment_url || "", // 🔥 THÊM DÒNG NÀY
   });
 };
 const handleDeleteLesson = async (lesson: any) => {
@@ -1101,23 +1110,34 @@ const handleDeleteLesson = async (lesson: any) => {
 
 const handleSaveLesson = async () => {
   if (!lessonForm.title) return ElMessage.warning("Nhập tiêu đề!");
-  if (
-    (lessonForm.content_type === "VIDEO" ||
-      lessonForm.content_type === "PDF") &&
-    !lessonForm.video_url
-  )
-    return ElMessage.warning("Nhập Link/Tải file!");
+  
+  // 1. SỬA LỖI VALIDATE TẠI ĐÂY (Phân biệt rõ Video và PDF)
+  if (lessonForm.content_type === "VIDEO" && !lessonForm.video_url)
+    return ElMessage.warning("Nhập Link Video!");
+    
+  if (lessonForm.content_type === "PDF" && !lessonForm.attachment_url)
+    return ElMessage.warning("Vui lòng tải file PDF hoặc dán link!");
+    
   if (lessonForm.content_type === "ARTICLE" && !lessonForm.content)
-    return ElMessage.warning("Nhập nội dung!");
+    return ElMessage.warning("Nhập nội dung bài đọc!");
+
+  // 2. CHUẨN HÓA DATA TRƯỚC KHI GỬI (FIX TRIỆT ĐỂ LỖI NULL)
+  const payloadToSave = {
+    course_id: selectedCourse.value.id,
+    title: lessonForm.title,
+    content_type: lessonForm.content_type,
+    video_url: lessonForm.content_type === 'VIDEO' ? lessonForm.video_url : "",
+    content: lessonForm.content,
+    // 🔥 Đổi tên biến từ attachment_url (Vue) sang attachmentUrl (Backend)
+    attachmentUrl: lessonForm.attachment_url 
+  };
 
   if (isEditLessonMode.value && editingLessonId.value) {
     try {
       await ElMessageBox.confirm("Xác nhận sửa?", "Cảnh báo", {
         type: "warning",
       });
-      const success = await store.updateLesson(editingLessonId.value, {
-        ...lessonForm,
-      });
+      const success = await store.updateLesson(editingLessonId.value, payloadToSave);
       if (success) {
         ElMessage.success("Cập nhật thành công!");
         await store.fetchLessons(selectedCourse.value.id);
@@ -1125,12 +1145,10 @@ const handleSaveLesson = async () => {
       }
     } catch (e) {}
   } else {
-    const success = await store.createLesson({
-      course_id: selectedCourse.value.id,
-      ...lessonForm,
-    });
+    // Gọi API lưu bài mới với cục payload đã chuẩn hóa
+    const success = await store.createLesson(payloadToSave);
     if (success) {
-      ElMessage.success("Thêm thành công!");
+      ElMessage.success("Thêm bài giảng thành công!");
       await store.fetchLessons(selectedCourse.value.id);
       cancelEditLesson();
     }
@@ -1178,7 +1196,7 @@ const handlePdfUpload = async (uploadFile: any) => {
       typeof uploadedUrl === "string" &&
       uploadedUrl.startsWith("http")
     ) {
-      lessonForm.video_url = uploadedUrl;
+      lessonForm.attachment_url = uploadedUrl;
       ElMessage.success("Tải lên PDF thành công!");
     } else {
       ElMessage.error("Không nhận được Link URL từ Server!");
