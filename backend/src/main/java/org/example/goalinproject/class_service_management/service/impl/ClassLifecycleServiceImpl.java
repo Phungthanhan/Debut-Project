@@ -467,19 +467,24 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
 
         if (needsMeetLink && !schedules.isEmpty()) {
             try {
-                // 1. Tạo 1 link Meet dùng chung cho cả lớp
                 MeetingInfoRequest meetInfo = googleMeetService.createMeetingForAdmin(
                         clazz.getOwnerId(),
                         clazz.getTitle() + " - Lớp Public"
                 );
                 String newMeetLink = meetInfo.getLink();
 
-                // 2. Gắn link này vào tất cả các buổi học chưa có link
+                String newEventId = meetInfo.getGoogleEventId();
+
                 for (ClassSchedule schedule : schedules) {
                     if (schedule.getMeetingUrl() == null || schedule.getMeetingUrl().trim().isEmpty()) {
                         schedule.setMeetingUrl(newMeetLink);
+                        schedule.setGoogleEventId(newEventId);
                     }
                 }
+
+                // 🌟 LƯU VÀO CLASS (Nếu entity Class của bạn có trường này)
+                clazz.setGoogleEventId(newEventId);
+
                 scheduleRepository.saveAll(schedules);
 
             } catch (Exception e) {
@@ -567,11 +572,21 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
                                 clazz.getTitle() + " - Lớp Public"
                         );
                         String newMeetLink = meetInfo.getLink();
+
+                        // 🌟 LẤY EVENT ID
+                        String newEventId = meetInfo.getGoogleEventId();
+
                         for (ClassSchedule schedule : schedules) {
                             if (schedule.getMeetingUrl() == null || schedule.getMeetingUrl().trim().isEmpty()) {
                                 schedule.setMeetingUrl(newMeetLink);
+                                // 🌟 LƯU VÀO SCHEDULE
+                                schedule.setGoogleEventId(newEventId);
                             }
                         }
+
+                        // 🌟 LƯU VÀO CLASS
+                        clazz.setGoogleEventId(newEventId);
+
                         scheduleRepository.saveAll(schedules);
                     } catch (Exception e) {
                         logger.error("Lỗi tự động tạo Meet Link khi Force Open: ", e);

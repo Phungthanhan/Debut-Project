@@ -453,6 +453,23 @@ public class WorkshopServiceImpl implements WorkshopService {
                 );
             }
         }
+        if (req.getGoogleEventId() != null) {
+            clazz.setGoogleEventId(req.getGoogleEventId()); // 1. Lưu vào ClassEntity
+            schedule.setGoogleEventId(req.getGoogleEventId()); // 2. Lưu vào ClassSchedule
+
+            if (EOperatorStatus.ACCEPTED.equals(clazz.getOperatorStatus()) && clazz.getOperatorId() != null) {
+                userRepo.findById(clazz.getOperatorId()).ifPresent(op -> {
+                    try {
+                        // Sửa thành null để dùng Bot tự động
+                        googleMeetService.addAttendeeToEvent(null, req.getGoogleEventId(), op.getEmail());
+                        log.info("Đã tự động add Trợ giảng {} vào Calendar Workshop!", op.getEmail());
+                    } catch (Exception e) {
+                        log.error("Lỗi khi add Trợ giảng vào Workshop Calendar: {}", e.getMessage());
+                    }
+                });
+            }
+        }
+
         if (newOperatorId != null && !newOperatorId.equals(oldOperatorId)) {
             clazz.setOperatorId(newOperatorId);
             clazz.setOperatorStatus(EOperatorStatus.PENDING);
