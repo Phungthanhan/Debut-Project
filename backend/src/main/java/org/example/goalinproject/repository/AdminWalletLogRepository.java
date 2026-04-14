@@ -24,4 +24,6 @@ public interface AdminWalletLogRepository extends JpaRepository<AdminWalletLog, 
     Page<AdminWalletLog> searchLogs(@Param("keyword") String keyword,
                                     @Param("action") String action,
                                     Pageable pageable);
+
+
 }

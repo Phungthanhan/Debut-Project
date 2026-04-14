@@ -14,5 +14,7 @@ public class GoalinProjectApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(GoalinProjectApplication.class, args);
+
     }
+
 }

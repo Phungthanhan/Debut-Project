@@ -1,5 +1,6 @@
 package org.example.goalinproject.workshop_management.service.impl;
 
+import com.google.api.client.util.Value;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,6 +54,9 @@ public class WorkshopServiceImpl implements WorkshopService {
     private final GoogleMeetService googleMeetService;
     private final NotificationFacadeService notificationFacadeService;
     private final FeedbackResponseRepository feedbackResponseRepository;
+
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
 
     private User getCurrentUser() {
         String email = SecurityUtils.getCurrentUserLogin();
@@ -297,12 +301,12 @@ public class WorkshopServiceImpl implements WorkshopService {
                     params.put("classTitle", proposal.getTopic());
                     params.put("status", "FORCE_OPEN");
                     params.put("message", "Đề xuất Workshop của bạn đã được Admin phê duyệt thành công! Vui lòng chờ Admin cấu hình thời gian và xác nhận lịch dạy.");
-
+String targetUrl = frontendUrl + "/instructor/dashboard";
                     notificationFacadeService.sendNotification(
                             instructor.getId(),
                             "✅ Đề xuất Workshop đã được duyệt",
                             "Workshop '" + proposal.getTopic() + "' đã được Admin phê duyệt.",
-                            "/instructor/dashboard",
+                            targetUrl,
                             NotificationType.CLASS_STATUS_UPDATE,
                             NotificationChannel.WEB_AND_EMAIL,
                             params
@@ -334,12 +338,12 @@ public class WorkshopServiceImpl implements WorkshopService {
                     params.put("classTitle", proposal.getTopic());
                     params.put("status", "CANCEL");
                     params.put("message", "Đề xuất Workshop của bạn chưa đạt yêu cầu. <br><b>Lý do từ Admin:</b> " + reason + "<br>Vui lòng vào hệ thống chỉnh sửa và gửi lại.");
-
+                    String targetUrl = frontendUrl + "/instructor/dashboard";
                     notificationFacadeService.sendNotification(
                             instructor.getId(),
                             "❌ Đề xuất Workshop cần chỉnh sửa",
                             "Workshop '" + proposal.getTopic() + "' bị từ chối. Lý do: " + reason,
-                            "/instructor/dashboard",
+                            targetUrl,
                             NotificationType.CLASS_STATUS_UPDATE,
                             NotificationChannel.WEB_AND_EMAIL,
                             params
@@ -481,12 +485,12 @@ public class WorkshopServiceImpl implements WorkshopService {
                 params.put("operatorName", operator.getFullName());
                 params.put("classTitle", clazz.getTitle());
                 params.put("classId", clazz.getId());
-
+                String targetUrl = frontendUrl + "/workshop-operator-confirm?classId=" + clazz.getId();
                 notificationFacadeService.sendNotification(
                         operator.getId(),
                         "🎧 Yêu cầu hỗ trợ Workshop: " + clazz.getTitle(),
                         "Bạn vừa được chỉ định làm Trợ giảng Workshop. Vui lòng xác nhận.",
-                        "/workshop-operator-confirm?classId=" + clazz.getId(),
+                        targetUrl,
                         NotificationType.WORKSHOP_OPERATOR_INVITE,
                         NotificationChannel.WEB_AND_EMAIL,
                         params
@@ -761,12 +765,12 @@ public class WorkshopServiceImpl implements WorkshopService {
                 params.put("classTitle", proposal.getTopic());
                 params.put("status", "WARNING");
                 params.put("message", "Giảng viên <b>" + instructorName + "</b> vừa gửi một đề xuất Workshop mới. Vui lòng vào hệ thống kiểm tra và phê duyệt.");
-
+                String targetUrl = frontendUrl + "/admin/workshop-proposals";
                 notificationFacadeService.sendNotification(
                         admin.getId(),
                         "🔔 Đề xuất Workshop mới: " + proposal.getTopic(),
                         "Có đề xuất Workshop mới từ giảng viên " + instructorName + " đang chờ duyệt.",
-                        "/admin/workshop-proposals",
+                        targetUrl,
                         NotificationType.CLASS_STATUS_UPDATE,
                         NotificationChannel.WEB_AND_EMAIL,
                         params
@@ -871,13 +875,13 @@ public class WorkshopServiceImpl implements WorkshopService {
         } else {
             clazz.setOperatorStatus(EOperatorStatus.REJECTED);
             schedule.setOperatorStatus("REJECTED");
-
+            String targetUrl = frontendUrl + "/admin/classes";
             if (admin != null) {
                 notificationFacadeService.sendNotification(
                         admin.getId(),
                         "❌ Trợ giảng từ chối Workshop: " + clazz.getTitle(),
                         "Trợ giảng đã từ chối nhận lớp Workshop này. Vui lòng vào hệ thống để phân công người khác.",
-                        "/admin/classes",
+                        targetUrl,
                         null,
                         NotificationChannel.WEB_AND_EMAIL
                 );

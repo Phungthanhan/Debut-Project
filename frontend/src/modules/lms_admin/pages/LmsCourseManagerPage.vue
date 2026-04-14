@@ -16,7 +16,16 @@
           Xây dựng giáo trình, bài giảng, bài test và chứng chỉ cho Cộng tác viên trong một màn hình rõ ràng.
         </p>
       </div>
-      <el-button
+      <div class="flex items-center gap-3">
+        <el-button
+          size="large"
+          class="!rounded-2xl !h-14 !font-bold px-6 !text-indigo-700 !bg-indigo-50 !border-indigo-100 hover:!bg-indigo-100 transition-colors"
+          @click="router.push({ name: 'AdminLmsQA' })"
+        >
+          <span class="mr-2 text-lg">💬</span> Quản lý Hỏi đáp
+        </el-button>
+
+        <el-button
         type="primary"
         size="large"
         class="!h-12 !rounded-2xl !border-none !bg-indigo-600 !px-6 !font-bold shadow-lg shadow-indigo-500/25 transition-all hover:-translate-y-0.5 hover:!bg-indigo-700 hover:shadow-xl hover:shadow-indigo-500/30"
@@ -933,11 +942,12 @@
             class="!rounded-xl !h-11 !font-bold !bg-indigo-600 hover:!bg-indigo-700 !border-none px-8"
             >Lưu Cấu Hình</el-button
           >
-        </div>
-      </template>
-    </el-dialog>
+          </div>
+        </template>
+      </el-dialog>
+    </div>
   </div>
-  </div>
+</div>
 </template>
 
 <script setup lang="ts">

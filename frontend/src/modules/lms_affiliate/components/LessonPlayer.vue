@@ -163,12 +163,14 @@
         </el-button>
       </div>
     </div>
+  <LessonComments v-if="lesson" :lesson-id="currentLessonId" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount, nextTick } from "vue";
 import { ElMessage } from "element-plus";
+import LessonComments from './LessonComments.vue';
 
 declare global {
   interface Window {

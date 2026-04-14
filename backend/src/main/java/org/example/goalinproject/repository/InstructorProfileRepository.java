@@ -1,3 +1,4 @@
+
 package org.example.goalinproject.repository;
 
 import org.example.goalinproject.entity.InstructorProfile;
@@ -109,4 +110,8 @@ public interface InstructorProfileRepository extends JpaRepository<InstructorPro
     void deleteByUserId(Long userId);
     @Query("SELECT i FROM InstructorProfile i ORDER BY i.internalRatingScore DESC NULLS LAST")
     Page<InstructorProfile> findTopMentors(Pageable pageable);
+
+    // Lấy danh sách tất cả giảng viên đang ở trạng thái ACTIVE
+    @Query(value = "SELECT * FROM instructor_profiles WHERE UPPER(CAST(teaching_status AS TEXT)) = 'ACTIVE'", nativeQuery = true)
+    List<InstructorProfile> findAllActiveLecturers();
 }

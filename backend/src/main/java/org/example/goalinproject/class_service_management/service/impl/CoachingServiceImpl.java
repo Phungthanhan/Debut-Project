@@ -235,12 +235,12 @@ public class CoachingServiceImpl implements CoachingService {
                 params.put("targetUrl", frontendUrl + "/enrollment/orders");
                 params.put("isStudent", true);
                 params.put("description", descriptionText); // 🌟 THÊM DÒNG NÀY
-
+String targetUrl = frontendUrl +"/enrollment/my-learning";
                 notificationFacadeService.sendNotification(
                         student.getId(),
                         "🎉 Thông báo lớp Coaching mới: " + req.getTitle(),
                         "Bạn vừa được xếp vào lớp Coaching 1:1 với vai trò Học viên.",
-                        "/enrollment/my-learning",
+                        targetUrl,
                         NotificationType.COACHING_ROLE_NOTI,
                         NotificationChannel.WEB_AND_EMAIL,
                         params
@@ -261,12 +261,12 @@ public class CoachingServiceImpl implements CoachingService {
                 params.put("targetUrl", frontendUrl + "/instructor/coaching");
                 params.put("isStudent", false);
                 params.put("description", descriptionText); // 🌟 THÊM DÒNG NÀY
-
+                String targetUrl = frontendUrl + "/instructor/coaching";
                 notificationFacadeService.sendNotification(
                         instructor.getId(),
                         "🎉 Thông báo lớp Coaching mới: " + req.getTitle(),
                         "Bạn vừa được xếp vào lớp Coaching 1:1 với vai trò Giảng viên.",
-                        "/instructor/coaching",
+                        targetUrl,
                         NotificationType.COACHING_ROLE_NOTI,
                         NotificationChannel.WEB_AND_EMAIL,
                         params
@@ -287,12 +287,12 @@ public class CoachingServiceImpl implements CoachingService {
                     params.put("buttonText", "Xác nhận nhận lớp");
                     params.put("targetUrl", frontendUrl + "/operator/coaching-confirm?sessionId=" + savedSession.getId());
                     params.put("description", descriptionText); // 🌟 THÊM DÒNG NÀY
-
+                    String targetUrl = frontendUrl + "/operator/coaching-confirm?sessionId=" + savedSession.getId();
                     notificationFacadeService.sendNotification(
                             operator.getId(),
                             "🎧 Yêu cầu hỗ trợ lớp Coaching: " + req.getTitle(),
                             "Bạn vừa được chỉ định làm Trợ giảng. Vui lòng xác nhận.",
-                            "/operator/coaching-confirm?sessionId=" + savedSession.getId(),
+                            targetUrl,
                             NotificationType.COACHING_OPERATOR_INVITE,
                             NotificationChannel.WEB_AND_EMAIL,
                             params
@@ -642,12 +642,13 @@ public class CoachingServiceImpl implements CoachingService {
             }
         } else {
             session.setOperatorStatus(EOperatorStatus.REJECTED);
+            String targetUrl = frontendUrl + "/admin/coaching-sessions";
             if (admin != null) {
                 notificationFacadeService.sendNotification(
                         admin.getId(),
                         "❌ Trợ giảng từ chối lớp: " + session.getTitle(),
                         "Nhân viên hỗ trợ đã từ chối nhận lớp Coaching này. Vui lòng gán Trợ giảng khác.",
-                        "/admin/coaching-sessions",
+                        targetUrl,
                         null,
                         NotificationChannel.WEB_AND_EMAIL
                 );
