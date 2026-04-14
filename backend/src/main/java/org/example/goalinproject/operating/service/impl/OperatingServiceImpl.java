@@ -173,6 +173,8 @@ public class OperatingServiceImpl implements OperatingService {
                         .operatorStatus(s.getOperatorStatus() != null ? EOperatorStatus.valueOf(s.getOperatorStatus()) : null)
                         .updatedAt(s.getUpdatedAt())
                         .scheduleStatus(calculatedStatus)
+                        .recordingUrl(s.getRecordingUrl())
+                        .meetingLink(s.getMeetingUrl())
                         .build());
             } catch (Exception e) {
                 log.error("Error processing ClassSchedule ID {}: {}", s.getId(), e.getMessage());
@@ -231,6 +233,8 @@ public class OperatingServiceImpl implements OperatingService {
                             .teacherName(teacherName)
                             .operatorStatus(session.getOperatorStatus())
                             .scheduleStatus("PENDING")
+                            .recordingUrl(null)
+                            .meetingLink(null)
                             .build());
                 } catch (Exception e) {
                     log.error("Error processing CoachingSession ID {}: {}", session.getId(), e.getMessage());
@@ -288,6 +292,8 @@ public class OperatingServiceImpl implements OperatingService {
                             .operatorStatus(s.getOperatorStatus() != null ? EOperatorStatus.valueOf(s.getOperatorStatus()) : null)
                             .updatedAt(s.getUpdatedAt())
                             .scheduleStatus(s.getStatus())
+                            .recordingUrl(s.getRecordingUrl())
+                            .meetingLink(s.getMeetingLink())
                             .build());
                 } catch (Exception e) {
                     log.error("Error processing CoachingSlot ID {}: {}", s.getId(), e.getMessage());

@@ -38,4 +38,7 @@ public class AffiliateLesson {
     // Thêm đoạn này vào dưới cột contentType
     @Column(name = "content", columnDefinition = "TEXT")
     private String content;
+
+    @Column(name = "attachment_url")
+    private String attachmentUrl;
 }

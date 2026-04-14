@@ -114,7 +114,7 @@ const menuItems = [
   },
   { 
     title: 'Khóa học Tiếp thị', 
-    path: '/portal/affiliate-courses', // Route của LMS Affiliate
+    path: '/portal/affiliate/courses', // Route của LMS Affiliate
     icon: BookOpenCheck, 
     roles: ['ALL'] 
   },

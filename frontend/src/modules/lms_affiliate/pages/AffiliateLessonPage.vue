@@ -41,10 +41,9 @@
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 overflow-hidden">
-      <div class="lg:col-span-2 w-full max-w-full min-w-0 flex flex-col">
-        <div
-          class="w-full break-words whitespace-pre-wrap overflow-hidden bg-white rounded-3xl shadow-sm border border-slate-100"
-        >
+      <div class="lg:col-span-2 w-full max-w-full min-w-0 flex flex-col gap-6">
+        
+        <div class="w-full break-words whitespace-pre-wrap overflow-hidden bg-white rounded-3xl shadow-sm border border-slate-100">
           <LessonPlayer
             :lesson="currentLesson"
             :completion-condition="courseCompletionCondition"
@@ -53,17 +52,42 @@
             @auto-next="handleAutoNextStep"
           />
         </div>
+
+        <div
+          v-if="currentLesson && (currentLesson.attachmentUrl || currentLesson.documentUrl)"
+          class="bg-white p-5 md:p-6 rounded-3xl shadow-sm border border-blue-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative overflow-hidden"
+        >
+          <div class="absolute -right-6 -top-6 text-9xl opacity-5 pointer-events-none">📄</div>
+          
+          <div class="flex items-center gap-4 relative z-10">
+            <div class="w-14 h-14 shrink-0 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl border border-blue-100 shadow-inner">
+              📎
+            </div>
+            <div>
+              <h4 class="font-bold text-slate-800 text-lg mb-0.5">Tài liệu đính kèm bài giảng</h4>
+              <p class="text-sm text-slate-500 font-medium">Slide bài giảng, biểu mẫu, file Excel/PDF...</p>
+            </div>
+          </div>
+
+          <button
+            @click="handleDownloadAttachment(currentLesson.attachmentUrl || currentLesson.documentUrl, currentLesson.title)"
+            class="w-full md:w-auto px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 relative z-10 group cursor-pointer"
+          >
+            <span class="text-xl group-hover:-translate-y-1 transition-transform">📥</span> 
+            Tải Xuống Ngay
+          </button>
+        </div>
+
       </div>
 
       <div class="flex flex-col gap-6 w-full min-w-0">
+        
         <div
           v-if="store.isCoursePassed"
           class="bg-white p-8 rounded-3xl shadow-sm border border-emerald-200 order-first text-center relative overflow-hidden"
         >
           <div class="text-6xl mb-4 relative z-10 animate-bounce">🎉</div>
-          <h3
-            class="font-black text-emerald-600 text-2xl mb-2 relative z-10 uppercase tracking-tight"
-          >
+          <h3 class="font-black text-emerald-600 text-2xl mb-2 relative z-10 uppercase tracking-tight">
             CHÚC MỪNG BẠN!
           </h3>
           <p class="text-slate-600 text-sm mb-8 relative z-10 font-medium px-4">
@@ -72,7 +96,6 @@
           </p>
 
           <div class="flex flex-col gap-3 relative z-10 w-full max-w-sm mx-auto">
-            
             <button
               class="w-full h-12 rounded-xl font-bold shadow-md bg-orange-500 hover:bg-orange-600 text-white transition-all flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed"
               @click="handleViewCertificate"
@@ -92,6 +115,7 @@
             </button>
           </div>
         </div>
+
         <LessonSidebar
           :lessons="store.lessonProgresses"
           :current-lesson="currentLesson"
@@ -101,6 +125,7 @@
           @select-lesson="selectLesson"
           @start-quiz="handleStartQuiz"
         />
+
       </div>
     </div>
   </div>
@@ -126,6 +151,44 @@ const currentLesson = ref<any>(null);
 // 2. Khai báo biến
 const authStore = useAuthStore();
 const isViewingCert = ref(false);
+
+
+// Hàm ép trình duyệt tải file trực tiếp và TỰ ĐẶT TÊN FILE
+const handleDownloadAttachment = (url: string, lessonTitle: string) => {
+  if (!url) return;
+
+  // 1. Xử lý tên bài giảng thành tên file chuẩn (Không dấu, không khoảng trắng)
+  // VD: "Bài 1: Giới thiệu" -> "Tai_lieu_Bai_1_Gioi_thieu"
+  let safeTitle = "Tai_lieu_Bai_giang";
+  if (lessonTitle) {
+    safeTitle = "Tai_lieu_" + lessonTitle
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "") // Xóa dấu tiếng Việt
+      .replace(/[^a-zA-Z0-9]/g, "_")  // Đổi ký tự đặc biệt thành dấu gạch dưới
+      .replace(/_+/g, "_")            // Xóa dấu gạch dưới thừa
+      .replace(/^_|_$/g, "");         // Cắt dấu gạch ở hai đầu
+  }
+
+  const fileExtension = url.split('.').pop()?.split('?')[0] || 'pdf';
+  const fullFileName = `${safeTitle}.${fileExtension}`;
+
+  // 2. PHÉP THUẬT CLOUDINARY: Chèn cờ fl_attachment:tên_file vào URL
+  if (url.includes("cloudinary.com") && url.includes("/upload/")) {
+    // Cloudinary sẽ tự động lấy tên này làm tên file tải xuống
+    const downloadUrl = url.replace("/upload/", `/upload/fl_attachment:${safeTitle}/`);
+    window.location.href = downloadUrl; 
+    return;
+  }
+  
+  // 3. Backup cho các link máy chủ khác
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fullFileName; 
+  link.target = "_blank";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
 
 // 3. Hàm xử lý MỞ PDF TRONG TAB MỚI (Đã tích hợp Auto-Polling)
 const handleViewCertificate = async () => {
