@@ -157,6 +157,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                         .contentType(lesson.getContentType())
                         .content(lesson.getContent())
                         .orderIndex(lesson.getOrderIndex())
+                        .attachmentUrl(lesson.getAttachmentUrl())
                         .build())
                 .toList();
     }

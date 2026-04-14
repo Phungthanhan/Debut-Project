@@ -69,15 +69,13 @@
             </div>
           </div>
 
-          <a
-            :href="currentLesson.attachmentUrl || currentLesson.documentUrl"
-            target="_blank"
-            download
-            class="w-full md:w-auto px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 relative z-10 group"
+          <button
+            @click="handleDownloadAttachment(currentLesson.attachmentUrl || currentLesson.documentUrl, currentLesson.title)"
+            class="w-full md:w-auto px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 relative z-10 group cursor-pointer"
           >
             <span class="text-xl group-hover:-translate-y-1 transition-transform">📥</span> 
             Tải Xuống Ngay
-          </a>
+          </button>
         </div>
 
       </div>
@@ -153,6 +151,44 @@ const currentLesson = ref<any>(null);
 // 2. Khai báo biến
 const authStore = useAuthStore();
 const isViewingCert = ref(false);
+
+
+// Hàm ép trình duyệt tải file trực tiếp và TỰ ĐẶT TÊN FILE
+const handleDownloadAttachment = (url: string, lessonTitle: string) => {
+  if (!url) return;
+
+  // 1. Xử lý tên bài giảng thành tên file chuẩn (Không dấu, không khoảng trắng)
+  // VD: "Bài 1: Giới thiệu" -> "Tai_lieu_Bai_1_Gioi_thieu"
+  let safeTitle = "Tai_lieu_Bai_giang";
+  if (lessonTitle) {
+    safeTitle = "Tai_lieu_" + lessonTitle
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "") // Xóa dấu tiếng Việt
+      .replace(/[^a-zA-Z0-9]/g, "_")  // Đổi ký tự đặc biệt thành dấu gạch dưới
+      .replace(/_+/g, "_")            // Xóa dấu gạch dưới thừa
+      .replace(/^_|_$/g, "");         // Cắt dấu gạch ở hai đầu
+  }
+
+  const fileExtension = url.split('.').pop()?.split('?')[0] || 'pdf';
+  const fullFileName = `${safeTitle}.${fileExtension}`;
+
+  // 2. PHÉP THUẬT CLOUDINARY: Chèn cờ fl_attachment:tên_file vào URL
+  if (url.includes("cloudinary.com") && url.includes("/upload/")) {
+    // Cloudinary sẽ tự động lấy tên này làm tên file tải xuống
+    const downloadUrl = url.replace("/upload/", `/upload/fl_attachment:${safeTitle}/`);
+    window.location.href = downloadUrl; 
+    return;
+  }
+  
+  // 3. Backup cho các link máy chủ khác
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fullFileName; 
+  link.target = "_blank";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
 
 // 3. Hàm xử lý MỞ PDF TRONG TAB MỚI (Đã tích hợp Auto-Polling)
 const handleViewCertificate = async () => {
