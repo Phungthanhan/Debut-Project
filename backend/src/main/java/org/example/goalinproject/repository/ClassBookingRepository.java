@@ -170,4 +170,21 @@ public interface ClassBookingRepository extends JpaRepository<ClassBooking, Long
 
     Optional<ClassBooking> findFirstByStudentIdAndPathwayIdAndStatusInOrderByUpdatedAtDesc(
             Long studentId, Long pathwayId, List<BookingStatus> statuses);
+    @Query("SELECT cb FROM ClassBooking cb " +
+            "JOIN BookingTimeSlot bs ON cb.id = bs.bookingId " +
+            "WHERE (cb.status IN ('WAITING', 'PROPOSED_MATCH') " +
+            "   OR (cb.status = 'CONFIRMED' AND cb.matchedClassId IS NULL)) " +
+            "AND bs.dayOfWeek = :dayOfWeek " +
+            "AND bs.timeSlot = :timeSlot " +
+            "ORDER BY cb.createdAt ASC")
+    List<ClassBooking> findWaitingBookingsBySchedule(
+            @Param("dayOfWeek") org.example.goalinproject.coaching_group.enums.DayOfWeekEnum dayOfWeek,
+            @Param("timeSlot") String timeSlot);
+    @Query("SELECT bs.dayOfWeek, bs.timeSlot, COUNT(DISTINCT cb.studentId) " +
+            "FROM ClassBooking cb " +
+            "JOIN BookingTimeSlot bs ON cb.id = bs.bookingId " +
+            "WHERE (cb.status IN ('WAITING', 'PROPOSED_MATCH') " +
+            "   OR (cb.status = 'CONFIRMED' AND cb.matchedClassId IS NULL)) " +
+            "GROUP BY bs.dayOfWeek, bs.timeSlot")
+    List<Object[]> countWaitingStudentsBySchedule();
 }

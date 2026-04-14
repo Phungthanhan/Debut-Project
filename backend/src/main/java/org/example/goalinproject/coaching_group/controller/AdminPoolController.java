@@ -3,6 +3,7 @@ package org.example.goalinproject.coaching_group.controller;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.coaching_group.dto.request.MoveStudentRequest;
 import org.example.goalinproject.coaching_group.dto.response.PoolHeatmapResponse;
+import org.example.goalinproject.coaching_group.dto.response.ScheduleHeatmapResponse;
 import org.example.goalinproject.coaching_group.dto.response.StudentInClassResponse;
 import org.example.goalinproject.coaching_group.service.AdminPoolManagementService;
 import org.example.goalinproject.common.constant.CoachingGroupPermissions;
@@ -86,5 +87,28 @@ public class AdminPoolController {
         List<StudentInClassResponse> students = adminPoolManagementService.searchPoolStudents(keyword, targetType);
         return ApiResponse.<List<StudentInClassResponse>>builder()
                 .code(1000).message("Tìm kiếm thành công").result(students).build();
+    }
+    @GetMapping("/schedule-students")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_VIEW + "')")
+    public ApiResponse<List<StudentInClassResponse>> getStudentsBySchedule(
+            @RequestParam("dayOfWeek") String dayOfWeek,
+            @RequestParam("timeSlot") String timeSlot) {
+
+        List<StudentInClassResponse> students = adminPoolManagementService.getStudentsBySchedule(dayOfWeek, timeSlot);
+
+        return ApiResponse.<List<StudentInClassResponse>>builder()
+                .code(1000)
+                .message("Lấy danh sách học viên theo lịch rảnh thành công")
+                .result(students)
+                .build();
+    }
+    @GetMapping("/schedule-heatmap")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_POOL_VIEW + "')")
+    public ApiResponse<List<ScheduleHeatmapResponse>> getScheduleHeatmap() {
+        return ApiResponse.<List<ScheduleHeatmapResponse>>builder()
+                .code(1000)
+                .message("Success")
+                .result(adminPoolManagementService.getScheduleHeatmap())
+                .build();
     }
 }

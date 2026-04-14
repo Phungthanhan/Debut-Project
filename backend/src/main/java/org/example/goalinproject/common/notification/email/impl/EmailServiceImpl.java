@@ -413,4 +413,20 @@ public class EmailServiceImpl implements EmailService {
             log.error("Lỗi khi route email template cho type {}: {}", notificationType, e.getMessage());
         }
     }
+    @Override
+    @Async
+    public void sendCertificateEmail(String toEmail, String studentName, String courseName, String pdfUrl) {
+        String content = String.format("""
+            <p>Xin chào <b>%s</b>,</p>
+            <p>Chúc mừng bạn đã hoàn thành xuất sắc khóa học <strong>%s</strong> thuộc hệ thống đào tạo nội bộ.</p>
+            <p>Sự nỗ lực của bạn đã được ghi nhận. Dưới đây là Chứng nhận hoàn thành khóa học của bạn.</p>
+            """, studentName != null ? studentName : "Học viên", courseName);
+
+        // Nút bấm xịn xò trỏ thẳng về link Cloudinary để họ xem/tải trực tiếp
+        String buttonHtml = buildButton("Xem & Tải Chứng Chỉ", pdfUrl, COLOR_SUCCESS);
+        
+        String html = buildEmailLayout(COLOR_SUCCESS, "🎓", "Chứng chỉ hoàn thành khóa học", content, buttonHtml);
+        
+        sendEmail(toEmail, "🎓 Chúc mừng! Bạn đã nhận được chứng chỉ khóa học: " + courseName, html);
+    }
 }

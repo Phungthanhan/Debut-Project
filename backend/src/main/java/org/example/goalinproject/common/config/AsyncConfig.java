@@ -20,4 +20,14 @@ public class AsyncConfig {
         executor.initialize();
         return executor;
     }
+    @Bean(name = "certificateTaskExecutor")
+    public Executor certificateTaskExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(3);
+        executor.setMaxPoolSize(5);
+        executor.setQueueCapacity(500);
+        executor.setThreadNamePrefix("Cert-Worker-");
+        executor.initialize();
+        return executor;
+    }
 }
