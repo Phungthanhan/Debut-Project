@@ -1,5 +1,6 @@
 package org.example.goalinproject.lms.service;
 
+import org.example.goalinproject.affiliate.dto.response.AffiliateProfileResponse;
 import org.example.goalinproject.lms.dto.request.*;
 import org.example.goalinproject.lms.dto.response.*;
 
@@ -53,4 +54,5 @@ public interface AffiliateLmsService {
     void evaluatePathCompletion(Long userId);
 
     void extendAffiliateDeadline(Long userId, ExtendDeadlineRequest request);
+    AdminLmsDashboardResponse getAdminDashboardStats();
 }

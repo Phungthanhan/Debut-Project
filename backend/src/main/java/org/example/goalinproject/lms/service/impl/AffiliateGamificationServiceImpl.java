@@ -23,8 +23,6 @@ public class AffiliateGamificationServiceImpl implements AffiliateGamificationSe
 
     private final AffiliateExpLogRepository expLogRepository;
     private final AffiliateProfileRepository profileRepository;
-
-    // 🔥 THÊM 2 REPO HUY HIỆU VÀO
     private final AffiliateBadgeRepository badgeRepository;
     private final AffiliateUserBadgeRepository userBadgeRepository;
 

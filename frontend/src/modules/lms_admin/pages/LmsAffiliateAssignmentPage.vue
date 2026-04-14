@@ -8,7 +8,7 @@
           👥 Điều phối Lộ trình
         </h1>
         <p class="text-slate-500 text-base mt-1.5 max-w-2xl">
-          Theo dõi và gán lộ trình học tập bắt buộc cho Nhân sự nội bộ.
+          Theo dõi tiến độ, điểm số và gán lộ trình học tập bắt buộc cho Nhân sự nội bộ.
         </p>
       </div>
       <el-button
@@ -23,29 +23,58 @@
     <div
       class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm mb-4 flex flex-wrap gap-4 items-center justify-between"
     >
-      <div class="flex gap-4 flex-1 max-w-2xl">
+      <div class="flex flex-wrap gap-4 flex-1">
         <el-input
           v-model="searchQuery"
           placeholder="🔍 Tìm theo tên hoặc SĐT..."
-          class="!rounded-xl"
+          class="!rounded-xl w-full sm:w-64"
           size="large"
           clearable
         />
+        
         <el-select
           v-model="filterStatus"
-          placeholder="Tất cả trạng thái"
+          placeholder="Trạng thái gán"
           size="large"
-          class="w-48 !rounded-xl"
+          class="w-full sm:w-48 !rounded-xl"
           clearable
         >
           <el-option label="Đã có lộ trình" value="assigned" />
           <el-option label="Chưa gán lộ trình" value="unassigned" />
         </el-select>
+
+        <el-select
+          v-model="filterPathId"
+          placeholder="Lọc theo Lộ trình"
+          size="large"
+          class="w-full sm:w-64 !rounded-xl"
+          clearable
+          filterable
+        >
+          <el-option
+            v-for="p in store.paths"
+            :key="p.id"
+            :label="p.title"
+            :value="p.id"
+          />
+        </el-select>
+
+        <el-date-picker
+          v-model="filterDateRange"
+          type="daterange"
+          range-separator="-"
+          start-placeholder="Hạn chót từ"
+          end-placeholder="Đến ngày"
+          format="DD/MM/YYYY"
+          size="large"
+          class="!rounded-xl !w-full sm:!w-72"
+          clearable
+        />
       </div>
 
       <div
         v-if="selectedUsers.length > 0"
-        class="flex items-center gap-3 animate-fade-in bg-indigo-50 px-4 py-2 rounded-xl border border-indigo-100"
+        class="flex items-center gap-3 animate-fade-in bg-indigo-50 px-4 py-2 rounded-xl border border-indigo-100 mt-2 xl:mt-0"
       >
         <span class="text-sm font-bold text-slate-600"
           >Đã chọn:
@@ -105,97 +134,85 @@
             <div class="flex items-center gap-2">
               <span
                 v-if="row.currentPathId"
-                class="px-3 py-1.5 bg-indigo-50 text-indigo-700 text-xs font-black rounded-lg uppercase tracking-wider border border-indigo-200"
+                class="px-3 py-1.5 bg-indigo-50 text-indigo-700 text-xs font-black rounded-lg uppercase tracking-wider border border-indigo-200 line-clamp-2"
               >
                 {{ row.currentPathName }}
               </span>
               <span
                 v-else
                 class="px-3 py-1.5 bg-slate-100 text-slate-500 text-xs font-black rounded-lg uppercase tracking-wider border border-slate-200"
-                >Chưa gán</span
               >
+                Chưa gán
+              </span>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="Tiến độ & Hạn chót" min-width="180">
+        <el-table-column label="Tiến độ & Bài thi" min-width="260">
           <template #default="{ row }">
             <template v-if="row.currentPathId">
-              <div
-                v-if="row.isCompletedIntro"
-                class="flex items-center gap-1.5 text-emerald-600 font-bold text-sm"
-              >
-                <span>✅</span> Đã Tốt nghiệp
-              </div>
-              <div v-else-if="row.pathDeadlineAt">
-                <div
-                  v-if="getDaysLeft(row.pathDeadlineAt) < 0"
-                  class="flex flex-col text-red-500 font-bold text-sm"
-                >
-                  <span>🚨 Đã Quá Hạn</span>
-                  <span class="text-xs font-medium opacity-80"
-                    >Hạn cũ: {{ formatDate(row.pathDeadlineAt) }}</span
-                  >
+              <div class="mb-1.5">
+                <div v-if="row.isCompletedIntro" class="flex items-center gap-1.5 text-emerald-600 font-bold text-sm">
+                  <span>✅</span> Đã Tốt nghiệp
                 </div>
-                <div
-                  v-else-if="getDaysLeft(row.pathDeadlineAt) <= 2"
-                  class="flex flex-col text-orange-500 font-bold text-sm"
-                >
-                  <span>⚠️ Còn {{ getDaysLeft(row.pathDeadlineAt) }} ngày</span>
-                  <span class="text-xs font-medium opacity-80"
-                    >Hạn: {{ formatDate(row.pathDeadlineAt) }}</span
-                  >
+                <div v-else-if="row.pathDeadlineAt">
+                  <div v-if="getDaysLeft(row.pathDeadlineAt) < 0" class="flex items-center gap-1.5 text-red-500 font-bold text-sm">
+                    <span>🚨</span> Đã Quá Hạn <span class="text-[10px] opacity-80 font-normal">({{ formatDate(row.pathDeadlineAt) }})</span>
+                  </div>
+                  <div v-else-if="getDaysLeft(row.pathDeadlineAt) <= 2" class="flex items-center gap-1.5 text-orange-500 font-bold text-sm">
+                    <span>⚠️</span> Còn {{ getDaysLeft(row.pathDeadlineAt) }} ngày <span class="text-[10px] opacity-80 font-normal">({{ formatDate(row.pathDeadlineAt) }})</span>
+                  </div>
+                  <div v-else class="flex items-center gap-1.5 text-slate-600 font-bold text-sm">
+                    <span>⏳</span> Đang học <span class="text-[10px] opacity-80 font-normal">({{ formatDate(row.pathDeadlineAt) }})</span>
+                  </div>
                 </div>
-                <div
-                  v-else
-                  class="flex flex-col text-slate-600 font-bold text-sm"
-                >
-                  <span>⏳ Đang học</span>
-                  <span class="text-xs font-medium opacity-80"
-                    >Hạn: {{ formatDate(row.pathDeadlineAt) }}</span
-                  >
+                <div v-else class="text-slate-500 font-bold text-sm">
+                  ⏳ Đang học (Không giới hạn)
                 </div>
               </div>
-              <div v-else class="text-slate-500 font-bold text-sm">
-                ⏳ Đang học (Không giới hạn)
+
+              <div class="flex items-center gap-2 mt-2">
+                <el-progress :percentage="row.progress || 0" :color="getProgressColor(row.progress || 0)" class="w-full" :show-text="false" />
+                <span class="text-xs font-bold w-10 text-right" :class="(row.progress || 0) === 100 ? 'text-emerald-600' : 'text-slate-600'">{{ row.progress || 0 }}%</span>
               </div>
+              
+              <div class="text-[10px] text-slate-400 mt-1 mb-2">Khóa học: {{ row.completedCourses || 0 }}/{{ row.totalCourses || 0 }}</div>
+
+              <div v-if="(row.progress || 0) > 0" class="mt-2 pt-2 border-t border-slate-50 flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-500">Bài thi (Quiz):</span>
+                <el-tag v-if="row.quizStatus === 'COMPLETED' && row.isPassed" type="success" effect="dark" size="small" class="!font-bold !rounded-md border-none">
+                  ✅ Đạt ({{ row.quizScore }}đ)
+                </el-tag>
+                <el-tag v-else-if="row.quizStatus === 'COMPLETED' && !row.isPassed" type="danger" effect="plain" size="small" class="!font-bold !rounded-md">
+                  ❌ Trượt ({{ row.quizScore }}đ)
+                </el-tag>
+                <el-tag v-else-if="row.quizStatus === 'PENDING'" type="warning" effect="light" size="small" class="!font-bold !rounded-md border-orange-200 text-orange-600">
+                  ⏳ Đang chờ chấm
+                </el-tag>
+                <el-tag v-else type="info" effect="plain" size="small" class="!font-bold !rounded-md text-slate-400">
+                  Chưa làm bài
+                </el-tag>
+              </div>
+            </template>
+            <template v-else>
+              <span class="text-slate-400 italic text-sm">Chưa có dữ liệu học tập</span>
             </template>
           </template>
         </el-table-column>
 
-        <el-table-column label="Hành động" width="280" align="right">
+        <el-table-column label="Hành động" width="220" align="right">
           <template #default="{ row }">
-            <el-select
-              v-model="row.selectedPathId"
-              placeholder="-- Chọn --"
-              size="large"
-              class="w-full !rounded-xl font-bold"
-              @change="(val: number | null) => handleSingleAssign(row.userId, val)"
-              :disabled="store.isSubmitting"
-            >
-              <el-option
-                label="❌ Gỡ lộ trình hiện tại"
-                :value="null"
-                class="!text-red-500 font-bold border-b border-slate-100"
-              />
-              <el-option
-                v-for="p in store.paths"
-                :key="p.id"
-                :label="p.title"
-                :value="p.id"
-              />
-            </el-select>
-            <div class="flex items-center justify-end gap-2">
+            <div class="flex flex-col gap-2">
               <el-select
                 v-model="row.selectedPathId"
-                placeholder="Chọn Lộ trình"
+                placeholder="Chọn Lộ trình..."
                 size="default"
-                class="w-40 font-bold"
-                @change="(val) => handleSingleAssign(row.userId, val)"
+                class="w-full font-bold"
+                @change="(val: number | null) => handleSingleAssign(row.userId, val)"
                 :disabled="store.isSubmitting"
               >
                 <el-option
-                  label="❌ Gỡ lộ trình"
+                  label="❌ Gỡ lộ trình hiện tại"
                   :value="null"
                   class="!text-red-500 font-bold border-b border-slate-100"
                 />
@@ -206,16 +223,15 @@
                   :value="p.id"
                 />
               </el-select>
-
-              <el-button
+              
+              <el-button 
                 v-if="row.currentPathId && !row.isCompletedIntro"
-                circle
-                type="primary"
-                plain
-                title="Gia hạn thời gian"
+                type="primary" 
+                plain 
+                class="!font-bold !rounded-lg w-full !ml-0 border-indigo-200 hover:bg-indigo-50" 
                 @click="openExtendModal(row)"
               >
-                🕒
+                🕒 Gia hạn thời gian
               </el-button>
             </div>
           </template>
@@ -264,7 +280,7 @@
             @click="executeExtendDeadline"
             :loading="store.isSubmitting"
             class="!rounded-xl !h-12 px-8 !bg-indigo-600 !border-none font-bold hover-lift"
-          >
+            >
             Lưu hạn mới
           </el-button>
         </span>
@@ -282,8 +298,7 @@
           class="bg-indigo-50 p-4 rounded-xl border border-indigo-100 text-indigo-800"
         >
           Bạn đang thao tác thay đổi lộ trình cho
-          <b class="text-indigo-600 text-lg">{{ selectedUsers.length }}</b> nhân
-          sự đã chọn.
+          <b class="text-indigo-600 text-lg">{{ selectedUsers.length }}</b> nhân sự đã chọn.
         </div>
         <div>
           <label class="block text-sm font-black text-slate-700 mb-2"
@@ -333,17 +348,20 @@
 import { ref, onMounted, computed } from "vue";
 import { useLmsAdminStore } from "../stores/lms-admin.store";
 import { ElMessage } from "element-plus";
-import dayjs from "dayjs"; // Nhớ import dayjs
+import dayjs from "dayjs";
 
 const store = useLmsAdminStore();
 
+// --- STATE BỘ LỌC ---
 const searchQuery = ref("");
 const filterStatus = ref("");
+const filterPathId = ref<number | null>(null); // MỚI: Biến lưu ID lộ trình đang lọc
+const filterDateRange = ref<any>(null);        // MỚI: Biến lưu khoảng ngày (mảng 2 phần tử)
+
 const selectedUsers = ref<number[]>([]);
 const showBulkModal = ref(false);
 const bulkPathId = ref<number | null>(null);
 
-// States cho chức năng Gia hạn
 const showExtendModal = ref(false);
 const selectedUserToExtend = ref<any>(null);
 const newDeadline = ref<string>("");
@@ -353,25 +371,45 @@ const localEmployees = ref<any[]>([]);
 const fetchData = async () => {
   await store.fetchPaths();
   await store.fetchEmployeesWithPaths();
-
   localEmployees.value = store.employees.map((e) => ({
     ...e,
     selectedPathId: e.currentPathId,
   }));
 };
 
+// --- LOGIC LỌC ĐƯỢC NÂNG CẤP ---
 const filteredTableData = computed(() => {
   return localEmployees.value.filter((e) => {
+    // 1. Lọc theo tên / SĐT
     const searchLower = searchQuery.value.toLowerCase();
     const matchSearch =
       (e.fullName || "").toLowerCase().includes(searchLower) ||
       (e.phone || "").includes(searchLower);
 
-    let matchFilter = true;
-    if (filterStatus.value === "assigned") matchFilter = !!e.currentPathId;
-    if (filterStatus.value === "unassigned") matchFilter = !e.currentPathId;
+    // 2. Lọc theo trạng thái gán
+    let matchStatus = true;
+    if (filterStatus.value === "assigned") matchStatus = !!e.currentPathId;
+    if (filterStatus.value === "unassigned") matchStatus = !e.currentPathId;
 
-    return matchSearch && matchFilter;
+    // 3. Lọc theo Lộ trình cụ thể
+    const matchPath = filterPathId.value ? e.currentPathId === filterPathId.value : true;
+
+    // 4. Lọc theo hạn chót (Deadline)
+    let matchDate = true;
+    if (filterDateRange.value && filterDateRange.value.length === 2) {
+      if (!e.pathDeadlineAt) {
+        matchDate = false; // Bỏ qua những người chưa có hạn chót nếu người dùng đang lọc theo ngày
+      } else {
+        const startTimestamp = dayjs(filterDateRange.value[0]).startOf('day').valueOf();
+        const endTimestamp = dayjs(filterDateRange.value[1]).endOf('day').valueOf();
+        const userDeadlineTimestamp = dayjs(e.pathDeadlineAt).valueOf();
+        
+        matchDate = userDeadlineTimestamp >= startTimestamp && userDeadlineTimestamp <= endTimestamp;
+      }
+    }
+
+    // Kết hợp tất cả điều kiện
+    return matchSearch && matchStatus && matchPath && matchDate;
   });
 });
 
@@ -381,8 +419,7 @@ const handleSelectionChange = (rows: any[]) => {
 
 const handleSingleAssign = async (userId: number, newPathId: number | null) => {
   const success = await store.assignPathToEmployee(userId, newPathId);
-  if (success) fetchData();
-  else fetchData();
+  fetchData();
 };
 
 const executeBulkAssign = async () => {
@@ -398,7 +435,12 @@ const executeBulkAssign = async () => {
   }
 };
 
-// 🔥 CÁC HÀM XỬ LÝ NGÀY THÁNG & GIA HẠN
+const getProgressColor = (percentage: number) => {
+  if (percentage < 30) return '#ef4444';
+  if (percentage < 80) return '#f59e0b';
+  return '#10b981';
+};
+
 const formatDate = (dateString: string) => {
   if (!dateString) return "";
   return dayjs(dateString).format("DD/MM/YYYY HH:mm");
@@ -410,7 +452,7 @@ const getDaysLeft = (dateString: string) => {
 };
 
 const disabledPastDates = (time: Date) => {
-  return time.getTime() < Date.now() - 8.64e7; // Chặn chọn ngày trong quá khứ
+  return time.getTime() < Date.now() - 8.64e7;
 };
 
 const openExtendModal = (user: any) => {

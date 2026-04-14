@@ -2,14 +2,18 @@ package org.example.goalinproject.lms.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.affiliate.dto.response.AffiliateProfileResponse;
 import org.example.goalinproject.common.constant.LmsPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.lms.dto.request.AddCourseToPathRequest;
 import org.example.goalinproject.lms.dto.request.CreatePathRequest;
+import org.example.goalinproject.lms.dto.response.AdminLmsDashboardResponse;
 import org.example.goalinproject.lms.dto.response.LearningPathResponse;
 import org.example.goalinproject.lms.service.AffiliateLmsService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/admin/lms/paths")
@@ -71,8 +75,8 @@ public class AffiliateLearningPathAdminController {
     // 🔥 Đã đổi đường dẫn từ "/affiliates" thành "/employees"
     @GetMapping("/employees")
     @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_VIEW + "')")
-    public ApiResponse<java.util.List<org.example.goalinproject.lms.dto.response.AffiliateProfileResponse>> getAffiliates() {
-        return ApiResponse.<java.util.List<org.example.goalinproject.lms.dto.response.AffiliateProfileResponse>>builder()
+    public ApiResponse<java.util.List<AffiliateProfileResponse>> getAffiliates() {
+        return ApiResponse.<List<AffiliateProfileResponse>>builder()
                 .code(1000)
                 .message("Thành công")
                 .result(lmsService.getAllAffiliatesWithPaths())
@@ -152,6 +156,16 @@ public class AffiliateLearningPathAdminController {
         return ApiResponse.<Void>builder()
                 .code(1000)
                 .message("Đã cập nhật Hạn chót thành công!")
+                .build();
+    }
+
+    @GetMapping("/dashboard/stats")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_VIEW + "')")
+    public ApiResponse<AdminLmsDashboardResponse> getDashboardStats() {
+        return ApiResponse.<AdminLmsDashboardResponse>builder()
+                .code(1000)
+                .message("Lấy thống kê Dashboard thành công")
+                .result(lmsService.getAdminDashboardStats()) // Gọi hàm Service bạn đã tạo ở bước trước
                 .build();
     }
 }

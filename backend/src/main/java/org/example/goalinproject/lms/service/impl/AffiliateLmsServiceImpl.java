@@ -1,6 +1,7 @@
 package org.example.goalinproject.lms.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.affiliate.dto.response.AffiliateProfileResponse;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.lms.dto.request.*;
 import org.example.goalinproject.lms.dto.response.*;
@@ -34,7 +35,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     private final AffiliateLearningPathRepository pathRepository;
     private final AffiliatePathCourseRepository pathCourseRepository;
     private final AffiliateQuizEssayAnswerRepository essayAnswerRepository;
-
+    private final AffiliateBadgeRepository userBadgeRepository;
     private final UserRepository userRepository;
     private final AffiliateGamificationService gamificationService;
 
@@ -1028,7 +1029,6 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     @Override
     public List<AffiliateProfileResponse> getAllAffiliatesWithPaths() {
         List<User> employees = userRepository.findAvailableOperators();
-
         return employees.stream()
                 .map(user -> {
                     AffiliateProfile profile = profileRepository.findByUserId(user.getId());
@@ -1038,6 +1038,15 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                     String phone = "N/A";
                     Boolean isCompletedIntro = false;
                     LocalDateTime pathDeadlineAt = null;
+
+                    // 🌟 KHAI BÁO CÁC BIẾN MỚI CHO BÁO CÁO TIẾN ĐỘ
+                    int totalCourses = 0;
+                    int completedCourses = 0;
+                    int progress = 0;
+                    String quizStatus = null;
+                    Boolean isPassed = false;
+                    BigDecimal quizScore = null;
+                    BigDecimal avgScore = null;
 
                     if (profile != null) {
                         phone = profile.getPhone() != null ? profile.getPhone() : "N/A";
@@ -1049,6 +1058,36 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                             pathName = pathRepository.findById(profile.getLearningPathId())
                                     .map(AffiliateLearningPath::getTitle)
                                     .orElse("Chưa gán");
+
+                            // 🔥 LOGIC TÍNH TIẾN ĐỘ & LẤY ĐIỂM QUIZ
+                            List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(pathId);
+                            totalCourses = pathCourses.size();
+
+                            for (AffiliatePathCourse pc : pathCourses) {
+                                // 1. Đếm số khóa đã hoàn thành
+                                if (isCourseFullyCompleted(pc.getCourseId(), user.getId())) {
+                                    completedCourses++;
+                                }
+
+                                // 2. Check xem khóa học có Quiz không để lấy điểm nộp bài
+                                Optional<AffiliateQuiz> quizOpt = quizRepository.findByCourseId(pc.getCourseId());
+                                if (quizOpt.isPresent()) {
+                                    // Lấy bài nộp điểm cao nhất của User này (Dùng hàm có sẵn của bạn)
+                                    Optional<AffiliateQuizAttempt> bestAttempt = attemptRepository.findTopByUserIdOrderByScoreDesc(user.getId());
+                                    if (bestAttempt.isPresent()) {
+                                        quizStatus = bestAttempt.get().getStatus();
+                                        isPassed = bestAttempt.get().getIsPassed();
+                                        quizScore = bestAttempt.get().getScore();
+                                        avgScore = bestAttempt.get().getScore(); // Tạm lấy điểm cao nhất làm điểm TB
+                                    }
+                                }
+                            }
+
+                            // 3. Tính % tiến độ
+                            if (totalCourses > 0) {
+                                progress = (completedCourses * 100) / totalCourses;
+                                progress = Math.min(100, Math.max(0, progress)); // Đảm bảo luôn nằm trong khoảng 0-100
+                            }
                         }
                     }
 
@@ -1062,6 +1101,14 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                             .currentPathName(pathName)
                             .isCompletedIntro(isCompletedIntro)
                             .pathDeadlineAt(pathDeadlineAt)
+                            // 🌟 NHỒI CÁC BIẾN VÀO RESPONSE
+                            .progress(progress)
+                            .completedCourses(completedCourses)
+                            .totalCourses(totalCourses)
+                            .avgScore(avgScore)
+                            .quizStatus(quizStatus)
+                            .isPassed(isPassed)
+                            .quizScore(quizScore)
                             .build();
                 })
                 .toList();
@@ -1262,5 +1309,33 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
         profile.setPathDeadlineAt(request.getNewDeadline());
         profileRepository.save(profile);
+    }
+    public AdminLmsDashboardResponse getAdminDashboardStats() {
+        // 1. Tổng học viên
+        long totalLearners = profileRepository.count();
+
+        // 2. Tổng khóa học đang Active (PUBLISHED)
+        long activeCourses = courseRepository.countByStatus("PUBLISHED");
+
+        // 3. Tổng huy hiệu đã cấp phát
+        long totalBadges = userBadgeRepository.count();
+
+        // 4. Tỷ lệ hoàn thành lộ trình toàn công ty
+        long totalAssigned = profileRepository.countByLearningPathIdIsNotNull();
+        long completed = profileRepository.countByIsCompletedIntroTrue();
+
+        double completionRate = 0.0;
+        if (totalAssigned > 0) {
+            completionRate = ((double) completed / totalAssigned) * 100.0;
+            // Làm tròn 1 chữ số thập phân (VD: 78.5)
+            completionRate = Math.round(completionRate * 10.0) / 10.0;
+        }
+
+        return AdminLmsDashboardResponse.builder()
+                .totalLearners(totalLearners)
+                .activeCourses(activeCourses)
+                .completionRate(completionRate)
+                .totalBadgesAwarded(totalBadges)
+                .build();
     }
 }

@@ -216,6 +216,20 @@ const hideCourse = async (courseId: number) => {
     }
   };
 
+const fetchDashboardStats = async () => {
+    isLoading.value = true;
+    try {
+      const res: any = await lmsAdminService.getDashboardStats();
+      return res.result || res.data || null;
+    } catch (error) {
+      console.error('Lỗi lấy thống kê Dashboard', error);
+      appStore.notifyError('Lỗi tải dữ liệu tổng quan!');
+      return null;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
   const fetchCoursesByPath = async (pathId: number) => {
     try {
       const res: any = await lmsAdminService.getCoursesByPath(pathId);
@@ -404,5 +418,6 @@ const hideCourse = async (courseId: number) => {
     extendDeadline,
     fetchBankQuestions,
     saveCertificateConfig,
+    fetchDashboardStats
   };
 });

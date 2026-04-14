@@ -10,6 +10,7 @@ public interface EmailService {
 
     // 4. Gửi đồng bộ qua Brevo API - Từ File 2
     boolean sendEmailSync(String to, String subject, String body);
+    boolean sendTemplateEmailWithAttachment(String to, Long templateId, Map<String, Object> params, String fileName, byte[] fileData);
 
     // 5. Gửi Template qua Brevo API - Từ File 2
     boolean sendTemplateEmail(String to, Long templateId, Map<String, Object> params);

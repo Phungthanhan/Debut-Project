@@ -1,6 +1,7 @@
 package org.example.goalinproject.disc.test.service.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.google.api.client.util.Value;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.exception.AppException;
@@ -67,6 +68,8 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
     private final StudentProfileRepository studentProfileRepository;
     private final FileStorageService fileStorageService;
 
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
 
     @Override
     public List<DiscTemplateResponse> getAvailableTemplates() {
@@ -781,20 +784,53 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
             return;
         }
 
-        // 2. Chuyển giao nhiệm vụ cho Facade Service
-        // Chỉ truyền resultId vào params, Worker sẽ tự sinh file PDF sau
         try {
-            Map<String, Object> params = new HashMap<>();
-            params.put("recipientName", userService.getUserDetail(userId).getFullName());
-            params.put("resultId", resultId); // Cực kỳ quan trọng để Worker biết lấy PDF nào
-            params.put("userId", userId);
+            // 2. Lấy chi tiết kết quả (Đã bao gồm chartData và dominantType)
+            DiscResultDetailResponse detail = this.getResultDetail(userId, resultId);
 
+            // 3. Đóng gói tham số gửi lên Brevo
+            Map<String, Object> params = new HashMap<>();
+            params.put("userId", userId);
+            params.put("resultId", resultId);
+            params.put("recipientName", user.getFullName());
+
+            // 4. Xử lý tên nhóm tính cách sang Tiếng Việt cho đẹp
+            String dominantName = detail.getDominantType();
+            if (dominantName != null) {
+                dominantName = switch (dominantName) {
+                    case "D" -> "D - Người thủ lĩnh (Dominance)";
+                    case "I" -> "I - Người tạo ảnh hưởng (Influence)";
+                    case "S" -> "S - Người kiên định (Steadiness)";
+                    case "C" -> "C - Người tuân thủ (Compliance)";
+                    default -> dominantName; // Xử lý các case như DI, IS...
+                };
+            } else {
+                dominantName = "Đang cập nhật";
+            }
+            params.put("dominantType", dominantName);
+
+            // 5. Lấy điểm số từ biểu đồ số 3 (Chart Data)
+            if (detail.getChartData() != null) {
+                // Ép kiểu an toàn hoặc dùng getOrDefault
+                params.put("dScore", detail.getChartData().getOrDefault("graph3_D", 0));
+                params.put("iScore", detail.getChartData().getOrDefault("graph3_I", 0));
+                params.put("sScore", detail.getChartData().getOrDefault("graph3_S", 0));
+                params.put("cScore", detail.getChartData().getOrDefault("graph3_C", 0));
+            } else {
+                params.put("dScore", 0);
+                params.put("iScore", 0);
+                params.put("sScore", 0);
+                params.put("cScore", 0);
+            }
+            String targetUrl = frontendUrl + "/disc/history";
+
+            // 6. Đẩy vào Facade (Queue)
             notificationFacadeService.sendNotification(
                     userId,
-                    "📄 Kết quả bài Test DISC của bạn", // Tiêu đề quả chuông
-                    "Báo cáo phân tích tính cách DISC của bạn đã sẵn sàng. Vui lòng kiểm tra email để tải file PDF.", // Nội dung chuông
-                    "/disc/history", // Link khi bấm vào chuông trên Web
-                    NotificationType.DISC_REPORT, // Báo cho Router biết để xử lý file đính kèm
+                    "📄 Kết quả bài Test DISC của bạn",
+                    "Báo cáo phân tích tính cách DISC của bạn đã sẵn sàng. Vui lòng kiểm tra email để tải file PDF.",
+                    targetUrl,
+                    NotificationType.DISC_REPORT,
                     NotificationChannel.WEB_AND_EMAIL,
                     params
             );
