@@ -11,14 +11,24 @@
           Xây dựng giáo trình, bài giảng và bài test cho Cộng tác viên.
         </p>
       </div>
-      <el-button
-        type="primary"
-        size="large"
-        class="!rounded-2xl !h-14 !bg-indigo-600 hover:!bg-indigo-700 !border-none !text-lg !font-bold hover-lift px-8"
-        @click="openCreateCourseModal"
-      >
-        <span class="mr-3">➕</span> Thêm Khóa học
-      </el-button>
+      <div class="flex items-center gap-3">
+        <el-button
+          size="large"
+          class="!rounded-2xl !h-14 !font-bold px-6 !text-indigo-700 !bg-indigo-50 !border-indigo-100 hover:!bg-indigo-100 transition-colors"
+          @click="router.push({ name: 'AdminLmsQA' })"
+        >
+          <span class="mr-2 text-lg">💬</span> Quản lý Hỏi đáp
+        </el-button>
+
+        <el-button
+          type="primary"
+          size="large"
+          class="!rounded-2xl !h-14 !bg-indigo-600 hover:!bg-indigo-700 !border-none !text-lg !font-bold hover-lift px-8"
+          @click="openCreateCourseModal"
+        >
+          <span class="mr-3">➕</span> Thêm Khóa học
+        </el-button>
+      </div>
     </div>
 
     <div
