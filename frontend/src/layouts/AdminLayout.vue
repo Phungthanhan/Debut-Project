@@ -99,7 +99,7 @@ const hasPermission = (permissionCode: string) => {
             >Danh sách Quản trị viên</el-menu-item
           >
           <el-menu-item index="/super-admin/roles"
-            >Phân quyền & Vai trò (Roles)</el-menu-item
+            >Phân quyền cho vai trò (Roles)</el-menu-item
           >
         </el-sub-menu>
 

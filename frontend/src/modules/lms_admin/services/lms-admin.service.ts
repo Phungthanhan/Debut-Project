@@ -119,6 +119,10 @@ export const lmsAdminService = {
   extendDeadline(userId: number, payload: { newDeadline: string }) {
     return request.put<any, any>(`/admin/lms/paths/employees/${userId}/extend-deadline`, payload);
   },
+  getDashboardStats() {
+    // Sửa lại URL cho đúng với API bên Backend mà bạn vừa tạo
+    return request.get<any, any>(`/admin/lms/paths/dashboard/stats`);
+  },
   // ==========================================
   // 🎓 API CẤU HÌNH CHỨNG CHỈ (ADMIN)
   // ==========================================

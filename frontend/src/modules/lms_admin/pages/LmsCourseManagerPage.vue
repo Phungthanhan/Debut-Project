@@ -1,41 +1,63 @@
 <template>
-  <div class="p-6 max-w-7xl mx-auto hide-scrollbar">
+  <div class="lms-page hide-scrollbar min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/30 to-blue-50/50 px-4 py-6 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-[1500px]">
     <div
-      class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8 bg-white p-6 rounded-3xl border border-slate-100 shadow-sm"
+      class="mb-7 overflow-hidden rounded-[28px] border border-white/70 bg-white/90 shadow-xl shadow-indigo-100/60 backdrop-blur"
     >
-      <div>
-        <h1 class="text-3xl font-black text-slate-800 tracking-tight">
-          📚 Quản lý Đào tạo (LMS)
+      <div class="flex flex-col gap-6 px-6 py-6 sm:flex-row sm:items-center sm:justify-between lg:px-8">
+      <div class="min-w-0">
+        <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-indigo-700">
+          LMS Center
+        </div>
+        <h1 class="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl lg:text-4xl">
+          Quản lý Đào tạo (LMS)
         </h1>
-        <p class="text-slate-500 text-base mt-1.5 max-w-2xl">
-          Xây dựng giáo trình, bài giảng và bài test cho Cộng tác viên.
+        <p class="mt-3 max-w-2xl text-sm font-medium leading-6 text-slate-500 sm:text-base">
+          Xây dựng giáo trình, bài giảng, bài test và chứng chỉ cho Cộng tác viên trong một màn hình rõ ràng.
         </p>
       </div>
       <el-button
         type="primary"
         size="large"
-        class="!rounded-2xl !h-14 !bg-indigo-600 hover:!bg-indigo-700 !border-none !text-lg !font-bold hover-lift px-8"
+        class="!h-12 !rounded-2xl !border-none !bg-indigo-600 !px-6 !font-bold shadow-lg shadow-indigo-500/25 transition-all hover:-translate-y-0.5 hover:!bg-indigo-700 hover:shadow-xl hover:shadow-indigo-500/30"
         @click="openCreateCourseModal"
       >
-        <span class="mr-3">➕</span> Thêm Khóa học
+        <span class="mr-2">+</span> Thêm Khóa học
       </el-button>
+      </div>
     </div>
 
     <div
-      class="flex flex-col md:flex-row gap-4 mb-8 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm"
+      class="mb-7 rounded-[24px] border border-white/80 bg-white/95 p-5 shadow-lg shadow-slate-200/60 backdrop-blur"
     >
+      <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 class="text-base font-black text-slate-900">Bộ lọc khóa học</h2>
+          <p class="text-xs font-medium text-slate-500">Tìm nhanh theo tên, danh mục và trạng thái xuất bản.</p>
+        </div>
+        <div class="rounded-2xl bg-slate-50 px-4 py-2 text-sm font-bold text-slate-600">
+          {{ filteredCourses.length }} khóa học
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div class="lg:col-span-6">
+        <label class="lms-field-label">Tìm kiếm</label>
       <el-input
         v-model="searchQuery"
-        placeholder="🔍 Tìm kiếm theo tên khóa học..."
-        class="md:flex-1 !rounded-xl"
+        placeholder="Tìm kiếm theo tên khóa học..."
+        class="lms-control"
         size="large"
         clearable
       />
+      </div>
 
+      <div class="lg:col-span-3">
+        <label class="lms-field-label">Danh mục</label>
       <el-select
         v-model="filterCategory"
-        placeholder="📂 Tất cả danh mục"
-        class="md:w-64 !rounded-xl"
+        placeholder="Tất cả danh mục"
+        class="lms-control w-full"
         size="large"
         clearable
       >
@@ -47,11 +69,14 @@
           :value="cat.id"
         />
       </el-select>
+      </div>
 
+      <div class="lg:col-span-3">
+        <label class="lms-field-label">Trạng thái</label>
       <el-select
         v-model="filterStatus"
-        placeholder="🏷️ Tất cả trạng thái"
-        class="md:w-56 !rounded-xl"
+        placeholder="Tất cả trạng thái"
+        class="lms-control w-full"
         size="large"
         clearable
       >
@@ -60,9 +85,12 @@
         <el-option label="Đang chạy" value="PUBLISHED" />
         <el-option label="Đã Ẩn (HIDDEN)" value="HIDDEN" />
       </el-select>
+      </div>
+      </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" v-loading="store.isLoading">
+    <div class="rounded-[28px] border border-white/80 bg-white/80 p-4 shadow-xl shadow-slate-200/60 sm:p-5">
+    <div class="course-grid grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" v-loading="store.isLoading">
       <CourseCard
         v-for="course in filteredCourses"
         :key="course.id"
@@ -79,7 +107,9 @@
     <el-empty
       v-if="!store.isLoading && filteredCourses.length === 0"
       description="Không tìm thấy khóa học nào phù hợp với bộ lọc!"
+      class="py-16"
     />
+    </div>
 
     <CourseFormModal
       v-model:visible="showCourseModal"
@@ -93,18 +123,18 @@
 
     <el-drawer
       v-model="showLessonDrawer"
-      :title="`📚 Bài giảng: ${selectedCourse?.title}`"
+      :title="`Bài giảng: ${selectedCourse?.title}`"
       size="650px"
-      class="!p-0 rounded-l-[calc(var(--radius)+10px)]"
+      class="lesson-drawer !p-0 rounded-l-[calc(var(--radius)+10px)]"
       @close="cancelEditLesson"
     >
       <div class="h-full flex flex-col">
         <div
-          class="p-6 border-b border-slate-100 transition-colors duration-300"
+          class="border-b border-slate-100 p-6 transition-colors duration-300"
           :class="
             isEditLessonMode
-              ? 'bg-indigo-50/80 border-indigo-200'
-              : 'bg-slate-50'
+              ? 'bg-indigo-50/90 border-indigo-200'
+              : 'bg-white'
           "
         >
           <div class="flex items-center justify-between mb-4">
@@ -112,8 +142,8 @@
               class="font-black text-base flex items-center gap-2"
               :class="isEditLessonMode ? 'text-indigo-800' : 'text-slate-800'"
             >
-              <span v-if="isEditLessonMode" class="animate-pulse">✏️</span
-              ><span v-else>➕</span>
+              <span v-if="isEditLessonMode" class="animate-pulse">✎</span
+              ><span v-else>+</span>
               {{
                 isEditLessonMode ? "Chỉnh sửa bài giảng" : "Thêm bài giảng mới"
               }}
@@ -136,13 +166,13 @@
               class="w-full flex custom-radio-group"
             >
               <el-radio-button label="VIDEO" class="flex-1 !mr-0"
-                >📺 Video</el-radio-button
+                >Video</el-radio-button
               >
               <el-radio-button label="ARTICLE" class="flex-1 !mr-0"
-                >📝 Bài đọc</el-radio-button
+                >Bài đọc</el-radio-button
               >
               <el-radio-button label="PDF" class="flex-1 !mr-0"
-                >📄 PDF</el-radio-button
+                >PDF</el-radio-button
               >
             </el-radio-group>
 
@@ -161,7 +191,7 @@
 
             <div
               v-if="lessonForm.content_type === 'PDF'"
-              class="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-100"
+              class="space-y-2 rounded-2xl border border-slate-100 bg-slate-50 p-4"
             >
               <label class="block text-xs font-bold text-slate-500 uppercase"
                 >Tải lên file PDF</label
@@ -174,7 +204,7 @@
                 accept=".pdf"
                 @change="handlePdfUpload"
               >
-                <div class="text-3xl mb-2 text-indigo-400">📄</div>
+                <div class="text-3xl mb-2 text-indigo-400">PDF</div>
                 <div class="el-upload__text text-sm">
                   Kéo thả file PDF vào đây hoặc <em>Bấm để chọn file</em>
                 </div>
@@ -203,7 +233,7 @@
                   plain
                   class="w-full !rounded-xl !border-dashed !h-12 !border-2"
                 >
-                  <span class="mr-2 text-lg">🪄</span> Tải file Word (.docx) để
+                  <span class="mr-2 text-lg">↗</span> Tải file Word (.docx) để
                   tự động điền giáo trình
                 </el-button>
               </el-upload>
@@ -230,8 +260,8 @@
               >
                 {{
                   isEditLessonMode
-                    ? "💾 Cập nhật bài giảng"
-                    : "➕ Thêm vào giáo trình"
+                    ? "Cập nhật bài giảng"
+                    : "Thêm vào giáo trình"
                 }}
               </el-button>
             </div>
@@ -242,7 +272,7 @@
           <div
             v-for="(lesson, index) in store.currentLessons as Lesson[]"
             :key="lesson.id"
-            class="p-5 bg-white border border-slate-100 rounded-2xl shadow-sm flex items-center justify-between hover:border-indigo-200 transition-all duration-300 hover:shadow-md group"
+            class="lesson-row group flex items-center justify-between rounded-2xl border border-slate-100 bg-white p-4 shadow-sm transition-all duration-300 hover:border-indigo-200 hover:shadow-md sm:p-5"
             :class="{
               'border-indigo-400 bg-indigo-50/30':
                 editingLessonId === lesson.id,
@@ -253,7 +283,7 @@
               @click="openEditLesson(lesson)"
             >
               <div
-                class="w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 font-bold flex items-center justify-center text-sm shrink-0 border border-indigo-100"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-indigo-100 bg-indigo-50 text-sm font-black text-indigo-600"
               >
                 {{ lesson.order_index || index + 1 }}
               </div>
@@ -283,18 +313,18 @@
               <el-button
                 type="primary"
                 text
-                circle
                 size="small"
+                class="!rounded-xl !px-3 !font-bold"
                 @click="openEditLesson(lesson)"
-                >✏️</el-button
+                >Sửa</el-button
               >
               <el-button
                 type="danger"
                 text
-                circle
                 size="small"
+                class="!rounded-xl !px-3 !font-bold"
                 @click.stop="handleDeleteLesson(lesson)"
-                >🗑️</el-button
+                >Xóa</el-button
               >
             </div>
           </div>
@@ -309,28 +339,28 @@
 
     <el-dialog
       v-model="showQuizDrawer"
-      :title="`🎯 Cấu hình Bài Thi: ${selectedCourse?.title}`"
-      width="1200px"
+      :title="`Cấu hình Bài Thi: ${selectedCourse?.title}`"
+      width="min(1220px, 96vw)"
       top="4vh"
       destroy-on-close
       append-to-body
-      class="rounded-2xl shadow-2xl custom-quiz-dialog"
+      class="custom-quiz-dialog rounded-2xl shadow-2xl"
     >
       <div
         class="flex flex-col"
-        style="height: 78vh"
+        style="height: 80vh"
         v-loading="store.isLoading"
       >
         <div
-          class="bg-indigo-50/50 p-5 border border-indigo-100 rounded-xl shrink-0 mb-4 mx-6 mt-6"
+          class="mx-6 mt-6 mb-4 shrink-0 rounded-3xl border border-indigo-100 bg-indigo-50/60 p-5"
         >
-          <h3 class="font-bold text-indigo-800 mb-3 flex items-center gap-2">
-            <span class="text-xl">⚙️</span> Cấu hình & Luật bốc đề ngẫu nhiên
+          <h3 class="mb-4 flex items-center gap-2 text-base font-black text-indigo-900">
+            Cấu hình & Luật bốc đề ngẫu nhiên
           </h3>
-          <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-            <div>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
+            <div class="quiz-config-item">
               <label
-                class="block text-[11px] font-bold text-slate-600 mb-1 uppercase"
+                class="lms-field-label"
                 >Thời gian (Phút)</label
               >
               <el-input-number
@@ -340,9 +370,9 @@
                 size="large"
               />
             </div>
-            <div>
+            <div class="quiz-config-item">
               <label
-                class="block text-[11px] font-bold text-slate-600 mb-1 uppercase"
+                class="lms-field-label"
                 >Điểm đậu (%)</label
               >
               <el-input-number
@@ -353,9 +383,9 @@
                 size="large"
               />
             </div>
-            <div>
+            <div class="quiz-config-item">
               <label
-                class="block text-[11px] font-bold text-indigo-600 mb-1 uppercase"
+                class="lms-field-label !text-indigo-600"
                 >Tổng số câu hỏi</label
               >
               <el-input-number
@@ -365,9 +395,9 @@
                 size="large"
               />
             </div>
-            <div>
+            <div class="quiz-config-item">
               <label
-                class="block text-[11px] font-bold text-slate-600 mb-1 uppercase"
+                class="lms-field-label"
                 >Độ khó bốc</label
               >
               <el-select
@@ -379,14 +409,14 @@
                 collapse-tags
                 max-collapse-tags="1"
               >
-                <el-option label="🟢 Dễ" value="EASY" />
-                <el-option label="🟡 Trung bình" value="MEDIUM" />
-                <el-option label="🔴 Khó" value="HARD" />
+                <el-option label="Dễ" value="EASY" />
+                <el-option label="Trung bình" value="MEDIUM" />
+                <el-option label="Khó" value="HARD" />
               </el-select>
             </div>
-            <div class="lg:col-span-1 md:col-span-1">
+            <div class="quiz-config-item">
               <label
-                class="block text-[11px] font-bold text-slate-600 mb-1 uppercase"
+                class="lms-field-label"
                 >Loại câu hỏi bốc</label
               >
               <el-select
@@ -398,14 +428,14 @@
                 collapse-tags
                 max-collapse-tags="1"
               >
-                <el-option label="◉ 1 Đáp án" value="SINGLE_CHOICE" />
-                <el-option label="☑ Nhiều đáp án" value="MULTIPLE_CHOICE" />
-                <el-option label="📝 Tự luận" value="ESSAY" />
+                <el-option label="1 Đáp án" value="SINGLE_CHOICE" />
+                <el-option label="Nhiều đáp án" value="MULTIPLE_CHOICE" />
+                <el-option label="Tự luận" value="ESSAY" />
               </el-select>
             </div>
-            <div class="lg:col-span-1 md:col-span-1">
+            <div class="quiz-config-item">
               <label
-                class="block text-[11px] font-bold text-purple-600 mb-1 uppercase"
+                class="lms-field-label !text-purple-600"
                 title="Số lượng câu Tự luận sẽ được bốc"
                 >Tự luận Random</label
               >
@@ -421,21 +451,20 @@
         </div>
 
         <div
-          class="bg-slate-800 text-white rounded-xl px-5 py-3 flex items-center justify-between shadow-md shrink-0 mb-4 mx-6"
+          class="mx-6 mb-4 flex shrink-0 flex-col gap-3 rounded-3xl bg-slate-900 px-5 py-4 text-white shadow-md sm:flex-row sm:items-center sm:justify-between"
         >
           <div class="flex items-center gap-2">
-            <span class="text-xl">📊</span>
-            <span class="font-bold">Trạng thái Bài thi:</span>
+            <span class="font-black">Trạng thái Bài thi</span>
           </div>
-          <div class="flex items-center gap-6 font-medium text-sm">
-            <div class="bg-slate-700 px-3 py-1 rounded-lg">
+          <div class="grid grid-cols-1 gap-2 text-sm font-medium sm:grid-cols-3">
+            <div class="rounded-2xl bg-slate-800 px-3 py-2">
               Tổng:
               <span class="font-black text-white text-base ml-1">{{
                 quizForm.total_questions
               }}</span>
             </div>
             <div
-              class="bg-indigo-600/30 text-indigo-200 px-3 py-1 rounded-lg border border-indigo-500/30"
+              class="rounded-2xl border border-indigo-500/30 bg-indigo-600/30 px-3 py-2 text-indigo-200"
             >
               Đã ghim:
               <span class="font-black text-indigo-400 text-base ml-1">{{
@@ -443,7 +472,7 @@
               }}</span>
             </div>
             <div
-              class="bg-amber-500/20 text-amber-200 px-3 py-1 rounded-lg border border-amber-500/30"
+              class="rounded-2xl border border-amber-500/30 bg-amber-500/20 px-3 py-2 text-amber-200"
             >
               Sẽ bốc random thêm:
               <span class="font-black text-amber-400 text-base ml-1">{{
@@ -457,30 +486,30 @@
         </div>
 
         <div
-          class="flex-1 min-h-0 bg-white border-t border-slate-200 overflow-hidden flex flex-col"
+          class="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-slate-200 bg-white"
         >
           <el-tabs
             v-model="activeQuizTab"
-            class="custom-quiz-tabs h-full flex flex-col px-6"
+            class="custom-quiz-tabs flex h-full flex-col px-6"
           >
             <el-tab-pane name="bank">
               <template #label
                 ><span
-                  class="font-bold text-base px-2 py-1 flex items-center gap-2"
-                  >🗄️ Chọn từ Ngân hàng</span
+                  class="flex items-center gap-2 px-2 py-1 text-base font-bold"
+                  >Chọn từ Ngân hàng</span
                 ></template
               >
 
               <div
-                class="h-full flex flex-col bg-slate-50 border border-slate-200 rounded-b-xl overflow-hidden rounded-tr-xl"
+                class="flex h-full flex-col overflow-hidden rounded-b-2xl rounded-tr-2xl border border-slate-200 bg-slate-50"
               >
                 <div
-                  class="p-3 border-b border-slate-200 bg-white flex flex-wrap gap-3 shrink-0 items-center"
+                  class="grid shrink-0 grid-cols-1 gap-3 border-b border-slate-200 bg-white p-4 md:grid-cols-12"
                 >
                   <el-input
                     v-model="bankSearch.keyword"
                     placeholder="Tìm nội dung câu hỏi..."
-                    class="flex-1 min-w-[200px] !rounded-lg"
+                    class="md:col-span-6"
                     clearable
                     @keyup.enter="handleSearchBank"
                     @clear="handleSearchBank"
@@ -489,7 +518,7 @@
                   <el-select
                     v-model="bankSearch.level"
                     placeholder="Độ khó"
-                    class="w-32"
+                    class="md:col-span-2"
                     clearable
                     @change="handleSearchBank"
                   >
@@ -501,13 +530,13 @@
                   <el-select
                     v-model="bankSearch.questionType"
                     placeholder="Loại câu hỏi"
-                    class="w-40"
+                    class="md:col-span-4"
                     clearable
                     @change="handleSearchBank"
                   >
-                    <el-option label="◉ 1 Đáp án" value="SINGLE_CHOICE" />
-                    <el-option label="☑ Nhiều đáp án" value="MULTIPLE_CHOICE" />
-                    <el-option label="📝 Tự luận" value="ESSAY" />
+                    <el-option label="1 Đáp án" value="SINGLE_CHOICE" />
+                    <el-option label="Nhiều đáp án" value="MULTIPLE_CHOICE" />
+                    <el-option label="Tự luận" value="ESSAY" />
                   </el-select>
                 </div>
 
@@ -517,9 +546,8 @@
                 >
                   <div
                     v-if="store.bankQuestions.length === 0"
-                    class="h-full flex flex-col items-center justify-center opacity-60"
+                    class="flex h-full flex-col items-center justify-center opacity-60"
                   >
-                    <span class="text-4xl mb-3">🔍</span>
                     <p class="font-medium text-slate-500">
                       Không tìm thấy câu hỏi nào phù hợp trong kho thuộc Chủ đề
                       này.
@@ -530,7 +558,7 @@
                     <div
                       v-for="q in store.bankQuestions"
                       :key="q.id"
-                      class="bg-white p-4 rounded-xl border border-slate-200 hover:border-indigo-300 shadow-sm flex items-start gap-4 transition-all"
+                      class="question-bank-row grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:border-indigo-300 hover:shadow-md md:grid-cols-[1fr_auto]"
                     >
                       <div class="flex-1">
                         <div class="flex flex-wrap items-center gap-2 mb-1.5">
@@ -562,12 +590,12 @@
                           <span
                             v-if="q.questionType === 'MULTIPLE_CHOICE'"
                             class="text-xs font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full"
-                            >☑ Nhiều đáp án</span
+                            >Nhiều đáp án</span
                           >
                           <span
                             v-if="q.questionType === 'ESSAY'"
                             class="text-xs font-bold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full flex items-center gap-1"
-                            >📝 Tự luận ({{
+                            >Tự luận ({{
                               q.gradingMode === "AUTO_PASS"
                                 ? "Tự động pass"
                                 : "Chuyên gia chấm"
@@ -587,7 +615,7 @@
                           disabled
                           size="small"
                           class="!rounded-lg !bg-slate-100 !text-slate-400 !font-bold !border-slate-200"
-                          >✓ Đã ghim</el-button
+                          >Đã ghim</el-button
                         >
                         <el-button
                           v-else
@@ -596,7 +624,7 @@
                           size="small"
                           class="!rounded-lg !font-bold"
                           @click="pickQuestionFromBank(q)"
-                          >➕ Chọn</el-button
+                          >Chọn</el-button
                         >
                       </div>
                     </div>
@@ -610,7 +638,7 @@
                 <span
                   class="font-bold text-base px-2 py-1 flex items-center gap-2"
                 >
-                  📌 Đã ghim cố định
+                  Đã ghim cố định
                   <span
                     class="bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full ml-1"
                     >{{ quizForm.questions.length }}</span
@@ -619,16 +647,16 @@
               </template>
 
               <div
-                class="h-full overflow-y-auto p-4 space-y-6 custom-scrollbar bg-slate-50 border border-slate-200 rounded-b-xl rounded-tr-xl"
+                class="custom-scrollbar h-full space-y-5 overflow-y-auto rounded-b-2xl rounded-tr-2xl border border-slate-200 bg-slate-50 p-4"
               >
                 <div
                   v-for="(q, qIndex) in quizForm.questions"
                   :key="qIndex"
-                  class="p-6 bg-white border border-slate-200 rounded-2xl relative shadow-sm hover:border-indigo-300 transition-colors"
+                  class="fixed-question-card relative rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-indigo-300 sm:p-6"
                   :class="{ 'opacity-80 bg-slate-100': q.fromBank }"
                 >
                   <div
-                    class="absolute -top-3 -left-3 w-10 h-10 bg-indigo-600 text-white font-black rounded-full flex items-center justify-center border-4 border-white shadow-md text-lg"
+                    class="absolute -left-3 -top-3 flex h-10 w-10 items-center justify-center rounded-2xl border-4 border-white bg-indigo-600 text-lg font-black text-white shadow-md"
                   >
                     {{ qIndex + 1 }}
                   </div>
@@ -637,18 +665,18 @@
                     <span
                       v-if="q.fromBank"
                       class="text-[10px] font-bold bg-emerald-100 text-emerald-600 px-2 py-1 rounded-full uppercase tracking-wider flex items-center"
-                      >📦 Câu hỏi từ Kho (Chỉ xem)</span
+                      >Câu hỏi từ Kho (Chỉ xem)</span
                     >
                     <el-button
                       type="danger"
                       text
-                      circle
+                      class="!rounded-xl !px-3 !font-bold"
                       @click="removeQuestion(qIndex)"
-                      >🗑️</el-button
+                      >Xóa</el-button
                     >
                   </div>
 
-                  <div class="mb-4 pr-32">
+                  <div class="mb-4 pr-0 lg:pr-32">
                     <el-radio-group
                       v-model="q.question_type"
                       class="w-full flex"
@@ -658,15 +686,15 @@
                       <el-radio-button
                         value="SINGLE_CHOICE"
                         class="flex-1 text-center"
-                        >◉ 1 Đáp án đúng</el-radio-button
+                        >1 Đáp án đúng</el-radio-button
                       >
                       <el-radio-button
                         value="MULTIPLE_CHOICE"
                         class="flex-1 text-center"
-                        >☑ Nhiều đáp án</el-radio-button
+                        >Nhiều đáp án</el-radio-button
                       >
                       <el-radio-button value="ESSAY" class="flex-1 text-center"
-                        >📝 Tự luận</el-radio-button
+                        >Tự luận</el-radio-button
                       >
                     </el-radio-group>
                   </div>
@@ -682,7 +710,7 @@
 
                   <div
                     v-if="q.question_type !== 'ESSAY'"
-                    class="space-y-3 ml-6 border-l-2 border-slate-100 pl-6"
+                    class="ml-0 space-y-3 border-l-2 border-slate-100 pl-4 sm:ml-6 sm:pl-6"
                   >
                     <div
                       v-for="(opt, oIndex) in q.options"
@@ -727,7 +755,7 @@
                         size="small"
                         class="opacity-0 group-hover:opacity-100 transition-opacity"
                         @click="removeOption(qIndex, Number(oIndex))"
-                        >✖</el-button
+                        >Xóa</el-button
                       >
                       <span
                         v-if="opt.is_correct"
@@ -742,7 +770,7 @@
                       size="small"
                       class="mt-3 !rounded-lg"
                       @click="addOption(qIndex)"
-                      >➕ Thêm đáp án</el-button
+                      >Thêm đáp án</el-button
                     >
                   </div>
 
@@ -766,11 +794,11 @@
                       :disabled="q.fromBank"
                     >
                       <el-option
-                        label="⚡ Tự động (Học viên nhập ký tự là qua)"
+                        label="Tự động (Học viên nhập ký tự là qua)"
                         value="AUTO_PASS"
                       />
                       <el-option
-                        label="👨‍🏫 Chuyên gia chấm (Thủ công)"
+                        label="Chuyên gia chấm (Thủ công)"
                         value="MANUAL"
                       />
                     </el-select>
@@ -792,7 +820,7 @@
                   class="w-full !border-dashed !border-2 !border-indigo-300 !text-indigo-600 !bg-white hover:!bg-indigo-50 !rounded-2xl !py-8 hover:!border-indigo-400 font-bold text-lg transition-all"
                   @click="addQuestion"
                 >
-                  <span class="text-2xl mr-3">✍️</span> Tạo câu hỏi thủ công (Tự
+                  <span class="mr-3 text-2xl">+</span> Tạo câu hỏi thủ công (Tự
                   gõ tay)
                 </el-button>
               </div>
@@ -814,7 +842,7 @@
             :loading="store.isSubmitting"
             class="!rounded-xl !h-11 !font-black !bg-indigo-600 hover:!bg-indigo-700 !border-none shadow-lg shadow-indigo-500/30 px-8 text-base transition-all hover:-translate-y-0.5"
           >
-            💾 Lưu Cấu Hình Bài Thi
+            Lưu Cấu Hình Bài Thi
           </el-button>
         </div>
       </template>
@@ -883,11 +911,12 @@
             @click="handleSaveCertificate"
             :loading="store.isSubmitting"
             class="!rounded-xl !h-11 !font-bold !bg-indigo-600 hover:!bg-indigo-700 !border-none px-8"
-            >💾 Lưu Cấu Hình</el-button
+            >Lưu Cấu Hình</el-button
           >
         </div>
       </template>
     </el-dialog>
+  </div>
   </div>
 </template>
 
@@ -1474,6 +1503,134 @@ const handleSaveCertificate = async () => {
 </script>
 
 <style scoped>
+.lms-page {
+  color: #0f172a;
+}
+
+.lms-field-label {
+  margin-bottom: 8px;
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.lms-control {
+  width: 100%;
+}
+
+.lms-page :deep(.el-input__wrapper),
+.lms-page :deep(.el-select__wrapper),
+.custom-quiz-dialog :deep(.el-input__wrapper),
+.custom-quiz-dialog :deep(.el-select__wrapper),
+.custom-quiz-dialog :deep(.el-input-number .el-input__wrapper) {
+  min-height: 44px;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px #e2e8f0 inset;
+}
+
+.lms-page :deep(.el-input__wrapper:hover),
+.lms-page :deep(.el-select__wrapper:hover),
+.custom-quiz-dialog :deep(.el-input__wrapper:hover),
+.custom-quiz-dialog :deep(.el-select__wrapper:hover) {
+  box-shadow: 0 0 0 1px #a5b4fc inset;
+}
+
+.course-grid > * {
+  min-width: 0;
+}
+
+.lesson-drawer :deep(.el-drawer__header) {
+  margin-bottom: 0;
+  padding: 22px 24px;
+  border-bottom: 1px solid #e2e8f0;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.lesson-row {
+  position: relative;
+}
+
+.lesson-row::before {
+  position: absolute;
+  left: 24px;
+  top: -12px;
+  bottom: calc(100% - 12px);
+  width: 2px;
+  background: #e0e7ff;
+  content: "";
+}
+
+.lesson-row:first-child::before {
+  display: none;
+}
+
+.quiz-config-item {
+  min-width: 0;
+}
+
+.custom-quiz-dialog :deep(.el-dialog) {
+  overflow: hidden;
+  border-radius: 28px;
+}
+
+.custom-quiz-dialog :deep(.el-dialog__header) {
+  margin-right: 0;
+  padding: 22px 28px;
+  border-bottom: 1px solid #e2e8f0;
+  background: linear-gradient(135deg, #ffffff 0%, #eef2ff 100%);
+}
+
+.custom-quiz-dialog :deep(.el-dialog__title) {
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.custom-quiz-dialog :deep(.el-dialog__footer) {
+  border-top: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.question-bank-row,
+.fixed-question-card {
+  min-width: 0;
+}
+
+.question-bank-row p,
+.fixed-question-card p {
+  overflow-wrap: anywhere;
+}
+
+.fixed-question-card :deep(.el-radio-button__inner) {
+  width: 100%;
+  border-radius: 12px;
+  font-weight: 800;
+}
+
+.fixed-question-card :deep(.el-radio-button:first-child .el-radio-button__inner),
+.fixed-question-card :deep(.el-radio-button:last-child .el-radio-button__inner) {
+  border-radius: 12px;
+}
+
+.fixed-question-card :deep(.el-textarea__inner) {
+  border-radius: 16px;
+  font-weight: 700;
+  box-shadow: 0 0 0 1px #e2e8f0 inset;
+}
+
+@media (max-width: 640px) {
+  .custom-quiz-dialog :deep(.el-dialog__header) {
+    padding: 18px 20px;
+  }
+
+  .custom-quiz-tabs :deep(.el-tabs__header) {
+    padding: 0 16px;
+  }
+}
+
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
 }

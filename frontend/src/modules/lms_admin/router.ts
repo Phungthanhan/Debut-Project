@@ -12,6 +12,16 @@ export const lmsAdminRoutes: RouteRecordRaw[] = [
     }
   },
   {
+    path: 'lms-dashboard',
+    name: 'AdminLmsDashboard',
+    component: () => import('./pages/AdminLmsDashboardPage.vue'), // Đổi tên file cho khớp với Bước 1
+    meta: { 
+      title: 'Tổng quan Đào tạo', 
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  },
+  {
     path: 'lms-paths',
     name: 'AdminLearningPaths',
     component: () => import('./pages/LmsPathManagerPage.vue'),

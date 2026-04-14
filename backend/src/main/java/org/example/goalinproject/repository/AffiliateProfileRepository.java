@@ -20,6 +20,8 @@ public interface AffiliateProfileRepository extends JpaRepository<AffiliateProfi
     Page<AffiliateProfile> findAllWithFilter(@Param("status") String status, Pageable pageable);
 
     AffiliateProfile findByUserId(Long userId);
+    long countByLearningPathIdIsNotNull();
 
-    List<AffiliateProfile> findAllByUserIdIn(List<Long> userIds);
+    // 🔥 Thêm hàm đếm tổng số nhân viên đã hoàn thành (tốt nghiệp) lộ trình
+    long countByIsCompletedIntroTrue();
 }
