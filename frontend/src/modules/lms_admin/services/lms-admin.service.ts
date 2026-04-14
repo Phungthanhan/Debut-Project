@@ -22,6 +22,10 @@ export interface LessonResponse {
   title: string;
   video_url: string;
   order_index: number;
+  // 🔥 THÊM 3 DÒNG NÀY VÀO:
+  content_type?: string; 
+  content?: string;
+  attachmentUrl?: string;
 }
 
 export interface CreateLessonRequest {

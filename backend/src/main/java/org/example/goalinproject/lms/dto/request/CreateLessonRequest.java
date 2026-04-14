@@ -23,4 +23,7 @@ public class CreateLessonRequest {
     // Thêm đoạn này vào dưới cùng
     @JsonProperty("content")
     private String content; // Chứa mã HTML của bài viết
+
+    // Thêm dòng này vào cả 2 file CreateLessonRequest và UpdateLessonRequest
+    private String attachmentUrl;
 }

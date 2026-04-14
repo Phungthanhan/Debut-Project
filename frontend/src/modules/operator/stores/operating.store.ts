@@ -265,6 +265,8 @@ export const useOperatingStore = defineStore('operating', () => {
         ElMessage.success('Cập nhật link phòng học thành công.');
         if (currentSchedule.value) {
           currentSchedule.value.meeting_link = newLink;
+          //cho nay neu bo di thi cung khong sao i cha hieu huhuuh
+          currentSchedule.value.is_custom_meeting_link = true;
         }
       }
     } catch (error: any) {

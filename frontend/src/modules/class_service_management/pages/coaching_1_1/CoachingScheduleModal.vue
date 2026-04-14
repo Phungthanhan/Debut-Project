@@ -208,7 +208,6 @@ const validateSlotConstraints = (courseStart: Date, courseEnd: Date) => {
 
 const handleScheduleSubmit = async () => {
     if (!scheduleFormRef.value) return;
-
     if (scheduleForm.slots.length === 0) { return ElMessage.error("Vui lòng thêm ít nhất 1 buổi học trước khi lưu!"); }
     if (!scheduleForm.courseStartDate || !scheduleForm.courseEndDate) return ElMessage.error("Thiếu thời gian toàn khóa");
     
@@ -216,17 +215,28 @@ const handleScheduleSubmit = async () => {
     const fullEndTimeStr = `${scheduleForm.courseEndDate}T${scheduleForm.courseEndHour}:00`;
     const fullStartTime = new Date(fullStartTimeStr);
     const fullEndTime = new Date(fullEndTimeStr);
-    if (fullStartTime >= fullEndTime) return ElMessage.error("Thời gian toàn khóa không hợp lệ (Bắt đầu phải trước Kết thúc)");
     
+    if (fullStartTime >= fullEndTime) return ElMessage.error("Thời gian toàn khóa không hợp lệ (Bắt đầu phải trước Kết thúc)");
     if (!validateConflicts()) return;
     if (!validateSlotConstraints(fullStartTime, fullEndTime)) return;
 
-    if (scheduleForm.meetingLink) { scheduleForm.slots.forEach(s => { if (!s.meetingLink) s.meetingLink = scheduleForm.meetingLink; }); }
+    if (!scheduleForm.meetingLink && canGenerateMeet.value) {
+        ElMessage.info("Đang tự động tạo Link Google Meet...");
+        await generateRealMeetLink(); 
+    
+    }
+
+    if (scheduleForm.meetingLink) { 
+        scheduleForm.slots.forEach(s => { 
+            if (!s.meetingLink) s.meetingLink = scheduleForm.meetingLink; 
+        });
+    }
 
     const payloadSlots = scheduleForm.slots.map(slot => {
         if (!slot.date || !slot.startHour || !slot.endHour) return null;
         return { startTime: `${slot.date}T${slot.startHour}:00`, endTime: `${slot.date}T${slot.endHour}:00`, topic: slot.topic, meetingLink: slot.meetingLink };
     }).filter(Boolean);
+    
     if (payloadSlots.length === 0) { return ElMessage.error("Vui lòng nhập đầy đủ ngày và giờ cho buổi học!"); }
 
     await scheduleFormRef.value.validate(async (valid: boolean) => {

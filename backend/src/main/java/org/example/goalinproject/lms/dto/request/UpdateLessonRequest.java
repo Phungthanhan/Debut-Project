@@ -16,4 +16,6 @@ public class UpdateLessonRequest {
     private String contentType;
 
     private String content; // Nội dung bài giảng chữ
+
+    private String attachmentUrl;
 }

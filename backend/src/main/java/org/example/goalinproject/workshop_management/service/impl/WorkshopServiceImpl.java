@@ -25,9 +25,10 @@ import org.example.goalinproject.workshop_management.enums.WorkshopProposalStatu
 import org.example.goalinproject.workshop_management.service.WorkshopService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.IOException;
-import java.io.PrintWriter;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.math.BigDecimal;
@@ -456,6 +457,23 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                 );
             }
         }
+        if (req.getGoogleEventId() != null) {
+            clazz.setGoogleEventId(req.getGoogleEventId()); // 1. Lưu vào ClassEntity
+            schedule.setGoogleEventId(req.getGoogleEventId()); // 2. Lưu vào ClassSchedule
+
+            if (EOperatorStatus.ACCEPTED.equals(clazz.getOperatorStatus()) && clazz.getOperatorId() != null) {
+                userRepo.findById(clazz.getOperatorId()).ifPresent(op -> {
+                    try {
+                        // Sửa thành null để dùng Bot tự động
+                        googleMeetService.addAttendeeToEvent(null, req.getGoogleEventId(), op.getEmail());
+                        log.info("Đã tự động add Trợ giảng {} vào Calendar Workshop!", op.getEmail());
+                    } catch (Exception e) {
+                        log.error("Lỗi khi add Trợ giảng vào Workshop Calendar: {}", e.getMessage());
+                    }
+                });
+            }
+        }
+
         if (newOperatorId != null && !newOperatorId.equals(oldOperatorId)) {
             clazz.setOperatorId(newOperatorId);
             clazz.setOperatorStatus(EOperatorStatus.PENDING);
@@ -616,29 +634,53 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
 
     @Override
     public void exportRegistrations(Long id, HttpServletResponse response) throws IOException {
-        ClassEntity clazz = getWorkshopDetail(id);
         List<ClassParticipation> list = registrationRepo.findByClassId(id);
-        List<Long> studentIds = list.stream()
-                .map(ClassParticipation::getStudentId)
-                .collect(Collectors.toList());
 
+        // 1. Chặn luôn ở Backend nếu không có dữ liệu (Phòng hờ Frontend quên check)
+        if (list == null || list.isEmpty()) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            response.setContentType("application/json; charset=UTF-8");
+            response.getWriter().write("{\"message\": \"Workshop này hiện chưa có ai đăng ký!\"}");
+            return;
+        }
+
+        // Lấy thông tin User và Profile
+        List<Long> studentIds = list.stream().map(ClassParticipation::getStudentId).collect(Collectors.toList());
         List<StudentProfiles> students = studentProfileRepo.findAllById(studentIds);
-        Map<Long, StudentProfiles> studentMap = students.stream()
-                .collect(Collectors.toMap(StudentProfiles::getId, s -> s));
+        Map<Long, StudentProfiles> studentMap = students.stream().collect(Collectors.toMap(StudentProfiles::getId, s -> s));
 
-        List<Long> userIds = students.stream()
-                .map(s -> s.getUser().getId())
-                .collect(Collectors.toList());
+        List<Long> userIds = students.stream().map(s -> s.getUser().getId()).collect(Collectors.toList());
+        Map<Long, User> userMap = userRepo.findAllById(userIds).stream().collect(Collectors.toMap(User::getId, u -> u));
 
-        Map<Long, User> userMap = userRepo.findAllById(userIds).stream()
-                .collect(Collectors.toMap(User::getId, u -> u));
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition", "attachment; filename=Danh_sach_workshop_" + id + ".xlsx");
 
-        response.setContentType("text/csv; charset=UTF-8");
-        response.setHeader("Content-Disposition", "attachment; filename=registrations_workshop_" + id + ".csv");
+        try (Workbook workbook = new XSSFWorkbook()) {
+            Sheet sheet = workbook.createSheet("Danh sách Đăng ký");
 
-        try (PrintWriter writer = response.getWriter()) {
-            writer.write('\uFEFF');
-            writer.println("ID,Họ Tên,Email,SĐT,Ngày Đăng Ký,Trạng Thái");
+            CellStyle borderedStyle = workbook.createCellStyle();
+            borderedStyle.setBorderTop(BorderStyle.THIN);
+            borderedStyle.setBorderBottom(BorderStyle.THIN);
+            borderedStyle.setBorderLeft(BorderStyle.THIN);
+            borderedStyle.setBorderRight(BorderStyle.THIN);
+
+            CellStyle headerStyle = workbook.createCellStyle();
+            headerStyle.cloneStyleFrom(borderedStyle);
+            Font headerFont = workbook.createFont();
+            headerFont.setBold(true);
+            headerStyle.setFont(headerFont);
+            headerStyle.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+            Row headerRow = sheet.createRow(0);
+            String[] headers = {"ID", "Họ Tên", "Email", "SĐT", "Ngày Đăng Ký", "Trạng Thái"};
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(headers[i]);
+                cell.setCellStyle(headerStyle);
+            }
+
+            int rowNum = 1;
             for (ClassParticipation p : list) {
                 String name = "N/A";
                 String email = "N/A";
@@ -648,23 +690,45 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                 StudentProfiles profile = studentMap.get(sId);
                 if (profile != null) {
                     name = profile.getFullName();
-
-                    if (profile.getPhone() != null) {
-                        phone = profile.getPhone();
-                    }
+                    if (profile.getPhone() != null) phone = profile.getPhone();
                     if (profile.getUser() != null) {
-                        Long uId = profile.getUser().getId();
-                        User user = userMap.get(uId);
-                        if (user != null) {
-                            email = user.getEmail();
-                        }
+                        User user = userMap.get(profile.getUser().getId());
+                        if (user != null) email = user.getEmail();
                     }
                 }
-                writer.printf("%d,\"%s\",\"%s\",\"%s\",%s,%s%n", p.getId(), name, email, phone, p.getCreatedAt(), p.getStatus());
+
+                Row row = sheet.createRow(rowNum++);
+
+                Cell cell0 = row.createCell(0);
+                cell0.setCellValue(p.getId());
+                cell0.setCellStyle(borderedStyle);
+
+                Cell cell1 = row.createCell(1);
+                cell1.setCellValue(name);
+                cell1.setCellStyle(borderedStyle);
+
+                Cell cell2 = row.createCell(2);
+                cell2.setCellValue(email);
+                cell2.setCellStyle(borderedStyle);
+
+                Cell cell3 = row.createCell(3);
+                cell3.setCellValue(phone);
+                cell3.setCellStyle(borderedStyle);
+
+                Cell cell4 = row.createCell(4);
+                cell4.setCellValue(p.getCreatedAt() != null ? p.getCreatedAt().toString() : "");
+                cell4.setCellStyle(borderedStyle);
+
+                Cell cell5 = row.createCell(5);
+                cell5.setCellValue(String.valueOf(p.getStatus()));
+                cell5.setCellStyle(borderedStyle);
             }
+            for (int i = 0; i < headers.length; i++) {
+                sheet.autoSizeColumn(i);
+            }
+            workbook.write(response.getOutputStream());
         }
     }
-
     @Override
     public WorkshopProposal submitProposal(Long id) {
         WorkshopProposal proposal = proposalRepo.findById(id)

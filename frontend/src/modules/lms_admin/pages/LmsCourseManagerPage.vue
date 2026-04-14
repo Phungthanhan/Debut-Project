@@ -62,7 +62,10 @@
       </el-select>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" v-loading="store.isLoading">
+    <div
+      class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+      v-loading="store.isLoading"
+    >
       <CourseCard
         v-for="course in filteredCourses"
         :key="course.id"
@@ -72,7 +75,7 @@
         @manage-quiz="openQuizManager"
         @publish="handlePublishCourse"
         @hide="handleHideCourse"
-        @manage-certificate="openCertificateManager" 
+        @manage-certificate="openCertificateManager"
       />
     </div>
 
@@ -166,6 +169,24 @@
               <label class="block text-xs font-bold text-slate-500 uppercase"
                 >Tải lên file PDF</label
               >
+
+              <div
+                v-if="lessonForm.attachment_url"
+                class="mb-3 p-3 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between"
+              >
+                <span
+                  class="text-xs font-bold text-emerald-700 flex items-center gap-2"
+                >
+                  <span class="text-lg">✅</span> Đã đính kèm tài liệu
+                </span>
+                <a
+                  :href="lessonForm.attachment_url"
+                  target="_blank"
+                  class="text-xs font-bold text-blue-600 hover:underline"
+                  >Xem file hiện tại</a
+                >
+              </div>
+
               <el-upload
                 class="w-full"
                 drag
@@ -176,14 +197,16 @@
               >
                 <div class="text-3xl mb-2 text-indigo-400">📄</div>
                 <div class="el-upload__text text-sm">
-                  Kéo thả file PDF vào đây hoặc <em>Bấm để chọn file</em>
+                  Kéo thả file PDF vào đây hoặc
+                  <em>Bấm để chọn file mới (Sẽ ghi đè file cũ)</em>
                 </div>
               </el-upload>
+
               <div class="text-center text-xs font-bold text-slate-400 my-2">
-                HOẶC DÁN LINK VÀO BÊN DƯỚI
+                HOẶC DÁN LINK VÀO BÊN DƯỚI (Sẽ ghi đè file cũ)
               </div>
               <el-input
-                v-model="lessonForm.video_url"
+                v-model="lessonForm.attachment_url"
                 placeholder="Dán Link PDF trực tiếp..."
                 size="large"
               />
@@ -900,7 +923,7 @@ import request from "@/shared/services/request";
 
 import CourseCard from "../components/CourseCard.vue";
 import CourseFormModal from "../components/CourseFormModal.vue";
-import { useRouter } from 'vue-router';
+import { useRouter } from "vue-router";
 const router = useRouter();
 
 const store = useLmsAdminStore();
@@ -966,6 +989,7 @@ const lessonForm = reactive({
   content_type: "VIDEO",
   video_url: "",
   content: "",
+  attachment_url: "",
 });
 const quizForm = reactive({
   time_limit_minutes: 15,
@@ -1079,6 +1103,7 @@ const cancelEditLesson = () => {
     content_type: "VIDEO",
     video_url: "",
     content: "",
+    attachment_url: "",
   });
 };
 const openEditLesson = (lesson: any) => {
@@ -1089,6 +1114,7 @@ const openEditLesson = (lesson: any) => {
     content_type: lesson.content_type || "VIDEO",
     video_url: lesson.video_url || "",
     content: lesson.content || "",
+    attachment_url: lesson.attachmentUrl || lesson.attachment_url || "", // 🔥 THÊM DÒNG NÀY
   });
 };
 const handleDeleteLesson = async (lesson: any) => {
@@ -1101,23 +1127,43 @@ const handleDeleteLesson = async (lesson: any) => {
 
 const handleSaveLesson = async () => {
   if (!lessonForm.title) return ElMessage.warning("Nhập tiêu đề!");
-  if (
-    (lessonForm.content_type === "VIDEO" ||
-      lessonForm.content_type === "PDF") &&
-    !lessonForm.video_url
-  )
-    return ElMessage.warning("Nhập Link/Tải file!");
+
+  if (lessonForm.content_type === "VIDEO" && !lessonForm.video_url)
+    return ElMessage.warning("Nhập Link Video!");
+
+  if (lessonForm.content_type === "PDF" && !lessonForm.attachment_url)
+    return ElMessage.warning("Vui lòng tải file PDF hoặc dán link!");
+
   if (lessonForm.content_type === "ARTICLE" && !lessonForm.content)
-    return ElMessage.warning("Nhập nội dung!");
+    return ElMessage.warning("Nhập nội dung bài đọc!");
+
+  // 🔥 SỬA LẠI ĐOẠN NÀY: Chia rõ logic gán Link
+  let finalVideoUrl = "";
+  if (lessonForm.content_type === "VIDEO") {
+    finalVideoUrl = lessonForm.video_url;
+  } else if (lessonForm.content_type === "PDF") {
+    // SỬA LỖI INCEPTION: Copy link PDF cho Iframe đọc để trình chiếu
+    finalVideoUrl = lessonForm.attachment_url;
+  }
+
+  const payloadToSave = {
+    course_id: selectedCourse.value.id,
+    title: lessonForm.title,
+    content_type: lessonForm.content_type,
+    video_url: finalVideoUrl, // Iframe sẽ đọc từ đây để chiếu lên màn hình
+    content: lessonForm.content,
+    attachmentUrl: lessonForm.attachment_url, // Nút tải xuống sẽ đọc từ đây
+  };
 
   if (isEditLessonMode.value && editingLessonId.value) {
     try {
       await ElMessageBox.confirm("Xác nhận sửa?", "Cảnh báo", {
         type: "warning",
       });
-      const success = await store.updateLesson(editingLessonId.value, {
-        ...lessonForm,
-      });
+      const success = await store.updateLesson(
+        editingLessonId.value,
+        payloadToSave,
+      );
       if (success) {
         ElMessage.success("Cập nhật thành công!");
         await store.fetchLessons(selectedCourse.value.id);
@@ -1125,12 +1171,9 @@ const handleSaveLesson = async () => {
       }
     } catch (e) {}
   } else {
-    const success = await store.createLesson({
-      course_id: selectedCourse.value.id,
-      ...lessonForm,
-    });
+    const success = await store.createLesson(payloadToSave);
     if (success) {
-      ElMessage.success("Thêm thành công!");
+      ElMessage.success("Thêm bài giảng thành công!");
       await store.fetchLessons(selectedCourse.value.id);
       cancelEditLesson();
     }
@@ -1178,7 +1221,7 @@ const handlePdfUpload = async (uploadFile: any) => {
       typeof uploadedUrl === "string" &&
       uploadedUrl.startsWith("http")
     ) {
-      lessonForm.video_url = uploadedUrl;
+      lessonForm.attachment_url = uploadedUrl;
       ElMessage.success("Tải lên PDF thành công!");
     } else {
       ElMessage.error("Không nhận được Link URL từ Server!");
@@ -1449,8 +1492,8 @@ const certConfigJson = ref("");
 const openCertificateManager = (course: any) => {
   // Thay vì mở Modal JSON, ta đẩy qua trang thiết kế kéo thả xịn xò!
   router.push({
-    name: 'CourseCertificateConfig', // Tên route bạn định nghĩa trong router.ts của module certification
-    params: { courseId: course.id }
+    name: "CourseCertificateConfig", // Tên route bạn định nghĩa trong router.ts của module certification
+    params: { courseId: course.id },
   });
 };
 

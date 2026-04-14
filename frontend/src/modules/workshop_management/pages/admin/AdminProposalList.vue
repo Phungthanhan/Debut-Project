@@ -124,12 +124,14 @@ const getDisplayEndDate = (proposal: any) => {
 
 // --- Map màu trạng thái dùng class thuần (không dùng El Tag để có thể style tự do) ---
 const statusStyleMap: Record<string, { pill: string; dot: string; label: string }> = {
-    pending:   { pill: 'bg-amber-50 text-amber-700 border border-amber-200',  dot: 'bg-amber-400', label: 'Chờ duyệt' },
-    approved:  { pill: 'bg-emerald-50 text-emerald-700 border border-emerald-200', dot: 'bg-emerald-400', label: 'Đã duyệt' },
-    rejected:  { pill: 'bg-red-50 text-red-600 border border-red-200',        dot: 'bg-red-400', label: 'Từ chối' },
-    cancelled: { pill: 'bg-gray-100 text-gray-500 border border-gray-200',    dot: 'bg-gray-400', label: 'Đã hủy' },
-    completed: { pill: 'bg-blue-50 text-blue-700 border border-blue-200',     dot: 'bg-blue-400', label: 'Hoàn thành' },
-    rated:     { pill: 'bg-purple-50 text-purple-700 border border-purple-200', dot: 'bg-purple-400', label: 'Đã đánh giá' },
+    pending:     { pill: 'bg-amber-50 text-amber-700 border border-amber-200',  dot: 'bg-amber-400', label: 'Chờ duyệt' },
+    approved:    { pill: 'bg-emerald-50 text-emerald-700 border border-emerald-200', dot: 'bg-emerald-400', label: 'Đã duyệt' },
+    open:        { pill: 'bg-blue-50 text-blue-700 border border-blue-200',     dot: 'bg-blue-400', label: 'Đang mở' }, // 🌟 THÊM MỚI
+    in_progress: { pill: 'bg-indigo-50 text-indigo-700 border border-indigo-200',dot: 'bg-indigo-400', label: 'Đang diễn ra' }, // 🌟 THÊM MỚI
+    rejected:    { pill: 'bg-red-50 text-red-600 border border-red-200',        dot: 'bg-red-400', label: 'Từ chối' },
+    cancelled:   { pill: 'bg-gray-100 text-gray-500 border border-gray-200',    dot: 'bg-gray-400', label: 'Đã hủy' },
+    completed:   { pill: 'bg-teal-50 text-teal-700 border border-teal-200',     dot: 'bg-teal-400', label: 'Hoàn thành' },
+    rated:       { pill: 'bg-purple-50 text-purple-700 border border-purple-200', dot: 'bg-purple-400', label: 'Đã đánh giá' },
 };
 
 // --- Cột bảng ---
@@ -202,7 +204,7 @@ const columns = [
                 onClick: () => openDetail(row)
             }, [h(Eye, { size: 13, class: 'shrink-0' }), 'Xem']));
 
-            if (['approved', 'completed', 'rated'].includes(row.status?.toLowerCase()) && row.approvedClassId) {
+            if (['approved', 'open', 'in_progress', 'completed', 'rated'].includes(row.status?.toLowerCase()) && row.approvedClassId) {
                 if (authStore.hasPermission('WORKSHOP_MANAGE')) {
                     buttons.push(h('button', {
                         class: 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-600 hover:bg-amber-100 border border-amber-100 transition',
@@ -252,11 +254,10 @@ onActivated(() => { fetchData(); });
                         <template #prefix><Search class="w-4 h-4 text-gray-400" /></template>
                     </el-input>
 
-                    <el-select v-model="filter.status" placeholder="Tất cả trạng thái" clearable size="default"
-                        class="w-48">
+                    <el-select v-model="filter.status" placeholder="Tất cả trạng thái" clearable size="default" class="w-48">
                         <el-option label="Chờ duyệt" value="pending" />
                         <el-option label="Đã duyệt" value="approved" />
-                        <el-option label="Hoàn thành" value="completed" />
+                        <el-option label="Đang mở" value="open" /> <el-option label="Đang diễn ra" value="in_progress" /> <el-option label="Hoàn thành" value="completed" />
                         <el-option label="Đã đánh giá" value="rated" />
                         <el-option label="Từ chối" value="rejected" />
                         <el-option label="Đã hủy" value="cancelled" />
@@ -300,7 +301,7 @@ onActivated(() => { fetchData(); });
                                 <CheckSquare class="w-3.5 h-3.5" /> GV Đã Xác Nhận
                             </span>
                             <el-tag effect="dark" size="large"
-                                :type="['approved', 'completed'].includes(selectedProposal.status?.toLowerCase()) ? 'success' :
+                                :type="['approved', 'open', 'in_progress', 'completed'].includes(selectedProposal.status?.toLowerCase()) ? 'success' :
                                     ['pending'].includes(selectedProposal.status?.toLowerCase()) ? 'warning' :
                                     ['rated', 'cancelled'].includes(selectedProposal.status?.toLowerCase()) ? 'info' : 'danger'">
                                 {{ selectedProposal.status?.toUpperCase() }}

@@ -10,6 +10,7 @@ import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.class_service_management.service.CoachingService;
 import org.example.goalinproject.class_service_management.service.ScheduleValidationService;
+import org.example.goalinproject.coaching_group.service.WalletService;
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
@@ -56,6 +57,7 @@ public class CoachingServiceImpl implements CoachingService {
     private final NotificationFacadeService notificationFacadeService;
     private final GoogleMeetService googleMeetService;
     private final InstructorProfileRepository instructorProfileRepo;
+    private final WalletService walletService;
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
@@ -329,27 +331,39 @@ String targetUrl = frontendUrl +"/enrollment/my-learning";
                 }
             }
 
-            log.info(">>> Session {} đã thanh toán. Đang tạo yêu cầu hoàn tiền...", id);
-            var studentProfile = studentProfileRepo.findByUserId(session.getStudentId())
-                    .orElseThrow(() -> new RuntimeException("Không tìm thấy profile học viên"));
+            log.info(">>> Session {} đã thanh toán. Đang tự động hoàn tiền vào ví...", id);
 
-            PaymentTransaction transaction = paymentRepo.findFirstByCoachingSessionIdAndStudentIdAndStatusOrderByCreatedAtDesc(
-                    session.getId(), studentProfile.getId(), TransactionStatus.PAID
-            ).orElse(null);
+            // 🌟 LOGIC TỰ ĐỘNG HOÀN TIỀN VÀO VÍ HỌC VIÊN
+            BigDecimal refundAmount = BigDecimal.valueOf(session.getCost());
+            String refundNote = "Hoàn tiền do hủy lớp Coaching 1:1: " + session.getTitle() + ". Lý do: " + reason;
+            Long studentUserId = session.getStudentId(); // Ở CoachingSession, studentId lưu User ID
 
-            if (transaction != null) {
-                RefundRequest refund = RefundRequest.builder()
-                        .paymentTransactionId(transaction.getId())
-                        .requesterUserId(currentUser.getId())
-                        .requestType(RefundType.CANCEL_BEFORE_CONFIRM)
-                        .reason("Hủy lớp học 1:1. Lý do: " + reason)
-                        .status(RefundRequest.RefundStatus.SUBMITTED)
-                        .createdAt(LocalDateTime.now())
-                        .updatedAt(LocalDateTime.now())
-                        .build();
-                refundRepo.save(refund);
+            if (studentUserId != null && refundAmount.compareTo(BigDecimal.ZERO) > 0) {
+
+                // 1. Cộng tiền thẳng vào ví
+                walletService.refundToWallet(studentUserId, refundAmount, refundNote, id);
+
+                // 2. Tạo Biên lai Hoàn tiền (PaymentTransaction)
+                var studentProfile = studentProfileRepo.findByUserId(studentUserId).orElse(null);
+                Long profileId = studentProfile != null ? studentProfile.getId() : null;
+
+                PaymentTransaction refundTxn = new PaymentTransaction();
+                refundTxn.setUserId(studentUserId);
+                refundTxn.setStudentId(profileId);
+                refundTxn.setCoachingSessionId(id);
+                refundTxn.setAmount(refundAmount);
+                refundTxn.setOriginalAmount(refundAmount);
+                refundTxn.setStatus(TransactionStatus.PAID);
+                refundTxn.setTransactionType(TransactionType.COACHING_1_1);
+                refundTxn.setProvider("SYSTEM_REFUND");
+                refundTxn.setPaymentTime(LocalDateTime.now());
+                refundTxn.setTxnRef("REFUND_COACH_" + id + "_" + studentUserId + "_" + System.currentTimeMillis());
+
+                paymentRepo.save(refundTxn);
             }
         }
+
+        // Đổi trạng thái lớp thành Canceled
         session.setStatus(ECoachingStatus.CANCELED);
         session.setCancelReason(reason);
         coachingRepo.save(session);

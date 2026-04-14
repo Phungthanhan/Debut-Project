@@ -361,6 +361,7 @@ const handlePublish = async () => {
   const startDate = new Date(infoForm.startDate);
   const now = new Date();
   const diffInHours = (startDate.getTime() - now.getTime()) / (1000 * 60 * 60);
+  
   if (diffInHours < 24)
     return ElMessage.warning(
       "Vui lòng dời ngày bắt đầu Workshop! Cần ít nhất 24h để mở đăng ký.",
@@ -375,6 +376,7 @@ const handlePublish = async () => {
     return ElMessage.warning(
       "Vui lòng đảm bảo thông tin Lớp học đầy đủ trước khi Mở đăng ký!",
     );
+
   try {
     await ElMessageBox.confirm(
       "Sau khi mở đăng ký, bạn sẽ KHÔNG THỂ CHỈNH SỬA thông tin Workshop nữa. Bạn có chắc chắn?",
@@ -385,10 +387,33 @@ const handlePublish = async () => {
         type: "warning",
       },
     );
+
+    if (!infoForm.meetingUrl && canGenerateMeet.value) {
+      ElMessage.info("Đang tự động tạo Link Google Meet...");
+      
+      await generateRealMeetLink(); 
+      
+      if (infoForm.meetingUrl) {
+          const endStr = calculateEndString(infoForm.startDate, infoForm.duration);
+          await store.updateWorkshopInfo(workshopId, {
+            startDate: infoForm.startDate,
+            endDate: endStr,
+            price: infoForm.price,
+            meetingUrl: infoForm.meetingUrl,
+            operatorId: infoForm.operatorId,
+            googleEventId: infoForm.googleEventId,
+            feedbackFormId: infoForm.feedbackFormId,
+          });
+      }
+    }
+
     await store.publishWorkshop(workshopId);
     ElMessage.success("Đã mở đăng ký Workshop thành công!");
     fetchDetail();
-  } catch {}
+    
+  } catch (e: any) {
+      if (e !== 'cancel') ElMessage.error("Đã hủy thao tác mở đăng ký.");
+  }
 };
 
 const handleCancel = async () => {
@@ -416,7 +441,14 @@ const handleCancel = async () => {
   } catch (e) {}
 };
 
-const handleExport = () => store.exportRegistrations(workshopId);
+const handleExport = () => {
+  const studentCount = (workshop.value as any)?.currentStudents || 0;
+  
+  if (studentCount === 0) {
+    return ElMessage.warning("Workshop này hiện chưa có ai đăng ký!");
+  }
+  store.exportRegistrations(workshopId);
+};
 
 onMounted(() => {
   fetchDetail();
