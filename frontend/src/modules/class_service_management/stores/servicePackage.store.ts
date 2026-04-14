@@ -24,21 +24,33 @@ export const useServicePackageStore = defineStore("servicePackage", {
       search: "",
       priceRange: "",
       studentSize: "",
+      sortDir: "desc",
     },
   }),
 
   actions: {
     // 1. Lấy danh sách
     async fetchPackages(page: number, size: number) {
-      this.loading = true;
-      try {
-        const params = {
-          page,
-          size,
-          search: this.filters.search,
-          priceRange: this.filters.priceRange,
-          studentSize: this.filters.studentSize,
-        };
+    this.loading = true;
+    try {
+      const params: any = {
+        page,
+        size,
+        class_type_id: 1,
+        // 🌟 THÊM DÒNG NÀY: Gửi đúng định dạng mà Backend mong đợi (ví dụ: createdAt,desc)
+        sort: `createdAt,${this.filters.sortDir}` 
+      };
+
+      if (this.filters.search && this.filters.search.trim() !== "") {
+        params.search = this.filters.search.trim();
+      }
+
+        if (this.filters.priceRange) {
+          params.priceRange = this.filters.priceRange;
+        }
+        if (this.filters.studentSize) {
+          params.studentSize = this.filters.studentSize;
+        }
 
         const res: any = await ServicePackageService.getAll(params);
         if (res && res.result) {

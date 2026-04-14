@@ -15,6 +15,7 @@ public class FeedbackDetailResponse {
     private String className;   // ✅ Thêm trường này
     private String formName;
     private LocalDateTime submittedAt;
+    private Long targetId;
     private List<AnswerDTO> answers;
 
     @Data
@@ -26,5 +27,6 @@ public class FeedbackDetailResponse {
         private String answerValue;     // Câu trả lời (Text hoặc số sao)
         private String questionType;    // Loại câu hỏi
         private String note;
+        private Long targetId;
     }
 }

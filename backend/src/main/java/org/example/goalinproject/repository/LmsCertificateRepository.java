@@ -16,15 +16,15 @@ public interface LmsCertificateRepository extends JpaRepository<LmsCertificate, 
     // Kiểm tra xem user đã có chứng chỉ của khóa này chưa
     boolean existsByUserIdAndCourseId(Long userId, Long courseId);
 
-    // Tìm chứng chỉ theo Code
-    Optional<LmsCertificate> findByCertificateCode(String certificateCode);
+    // 🔥 XÓA CHỮ Optional ĐI, SỬA THÀNH NHƯ THẾ NÀY:
+    LmsCertificate findByCertificateCode(String certificateCode);
 
     // Query Native: JOIN lấy chi tiết để Verify (Trả về Map chứa Tên nhân viên & Tên khóa)
     @Query(value = """
     SELECT 
         c.certificate_code AS certificateCode,
         c.course_id AS course_id,
-        c.issued_at AS issuedat, -- PostgreSQL sẽ tự mapping sang LocalDateTime/Timestamp
+        c.issued_at AS issuedat,
         u.email AS studentEmail,
         co.title AS courseName
     FROM lms_certificates c
@@ -33,7 +33,10 @@ public interface LmsCertificateRepository extends JpaRepository<LmsCertificate, 
     WHERE c.certificate_code = :code
 """, nativeQuery = true)
     Map<String, Object> getCertificateDetailsForVerification(@Param("code") String code);
+
     // Lấy danh sách chứng chỉ theo ID Học viên (Sắp xếp mới nhất lên đầu)
     @Query("SELECT c FROM LmsCertificate c WHERE c.userId = :userId ORDER BY c.issuedAt DESC")
     List<LmsCertificate> findByUserIdOrderByIssuedAtDesc(@Param("userId") Long userId);
+
+    List<LmsCertificate> findByUserIdAndCourseId(Long userId, Long courseId);
 }

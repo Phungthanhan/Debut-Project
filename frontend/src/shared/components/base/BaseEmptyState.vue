@@ -25,7 +25,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Inbox, SearchX, FileX, AlertCircle } from 'lucide-vue-next';
-import Button from '@/components/base/BaseButton.vue';
+import Button from './BaseButton.vue'; 
 
 const props = defineProps({
   title: { type: String, required: true },

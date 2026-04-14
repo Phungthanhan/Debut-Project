@@ -56,11 +56,16 @@ export interface PackageDetail {
   price: number;
   targetStudentCount: number;
   classTypeName: string;
-  availableClasses: ClassItem[]; 
+  availableClasses: ClassItem[]; // GIỮ NGUYÊN KIỂU NÀY CỦA BẠN
   
-  // 🔥 Thêm trường cho nội dung Workshop
   contentDetail?: string; 
   discountPrice?: number;
+
+  // 🔥 THÊM 4 TRƯỜNG NÀY ĐỂ HỨNG UY TÍN
+  thumbnailUrl?: string;
+  totalEnrolled?: number;
+  difficultyLevel?: string;
+  topMentors?: ExpertProfile[]; 
 }
 
 // 🔥 DTO MỚI: Hứng dữ liệu từ API Workshop Detail
@@ -184,9 +189,19 @@ export interface CoachingSession {
   startTime: string; // ISO Date String
   endTime: string;
   meetingLink: string;
-  isPaid: boolean;
+  isPaid?: boolean;
   operatorStatus: string;
   slots: CoachingSlot[];
-  // ... các trường khác nếu cần
+  paymentStatus?: string; // 'PENDING', 'COMPLETED'
+  scheduleTime?: string;
+  teachingAssistantName?: string;
 }
 
+export interface ExpertProfile {
+  id: number;
+  fullName: string;
+  avatarUrl: string;
+  specialization: string;
+  experienceYears: number;
+  ratingAvg: number;
+}

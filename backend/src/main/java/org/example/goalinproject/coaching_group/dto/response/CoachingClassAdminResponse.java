@@ -21,4 +21,5 @@ public class CoachingClassAdminResponse {
     private Long operatorId;
     private String operatorName;
     private EOperatorStatus operatorStatus;
+    private String meetingUrl;
 }

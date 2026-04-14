@@ -15,4 +15,6 @@ public class CoachingCreateRequest {
     private Long studentId;       // ID học viên
     private Long instructorId;
     private Long OperatorId;
+    private Long feedbackFormId;
+    private Long classTypeId;
 }

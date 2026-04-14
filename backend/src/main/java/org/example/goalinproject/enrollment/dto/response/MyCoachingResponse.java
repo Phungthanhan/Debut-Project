@@ -28,4 +28,5 @@ public class MyCoachingResponse {
     // Check xem đã thanh toán chưa
     private Boolean isPaid;
     private List<MyCoachingSlotResponse> slots;
+    private Long feedbackFormId;
 }

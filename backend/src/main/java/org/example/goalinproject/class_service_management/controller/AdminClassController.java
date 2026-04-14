@@ -13,7 +13,9 @@ import org.example.goalinproject.class_service_management.service.ClassRegistrat
 import org.example.goalinproject.class_service_management.service.ScheduleService;
 import org.example.goalinproject.class_service_management.service.SmartBookingService;
 import org.example.goalinproject.class_service_management.service.impl.ClassLifecycleServiceImpl;
+import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.constant.ClassPermissions;
+import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.entity.*;
@@ -41,8 +43,9 @@ public class AdminClassController {
     private final ScheduleService scheduleService;
     private final ClassRegistrationService registrationService;
     private final SmartBookingService smartBookingService;
-
+    private final ClassTypeRepository classTypeRepository;
     // Repositories
+    private final FeedbackFormRepository feedbackFormRepository;
     private final ServiceEntityRepository serviceRepository;
     private final InstructorProfileRepository instructorProfileRepository;
     private final InstructorAvailabilityRepository availabilityRepository;
@@ -50,7 +53,7 @@ public class AdminClassController {
     private final UserRepository userRepository;
     private final ClassScheduleRepository classScheduleRepository;
     private final ClassRepository classRepository; // 🔥 Cần thêm cái này để lookup ID
-    private final ClassRegistrationService classRegistrationService;
+    private final GoogleMeetService googleMeetService;
 
     // ==========================================
     // 1. QUẢN LÝ LỚP HỌC (CRUD CƠ BẢN)
@@ -61,11 +64,26 @@ public class AdminClassController {
     public ApiResponse<Object> getClasses(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) ClassStatus status,
+            @RequestParam(required = false, name = "class_type_id") Long classTypeId,
+            @RequestParam(required = false) Long instructorId,
+            @RequestParam(required = false) Long ownerId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
+
+            // 🌟 1. THÊM 2 THAM SỐ SĨ SỐ VÀO ĐÂY
+            @RequestParam(required = false) Integer minStudent,
+            @RequestParam(required = false) Integer maxStudent,
+
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int limit
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(defaultValue = "createdAt,desc", name = "sort") String sort
     ) {
-        // 1. Lấy danh sách Entity
-        Page<ClassEntity> entityPage = classService.getClasses(keyword, status, page, limit);
+        // 🌟 2. TRUYỀN BIẾN XUỐNG SERVICE
+        Page<ClassEntity> entityPage = classService.getClasses(
+                keyword, classTypeId, status, instructorId, ownerId,
+                startDate, endDate, minStudent, maxStudent, page, limit, sort
+        );
+
         List<ClassEntity> entities = entityPage.getContent();
 
         // 2. Gom ID: Instructor + Owner (Batch Fetching)
@@ -269,8 +287,14 @@ public class AdminClassController {
     @PreAuthorize("hasAuthority('" + ClassPermissions.SCHEDULE_CREATE + "')")
     public ResponseEntity<ApiResponse> createSchedule(
             @PathVariable Long id,
-            @RequestBody CreateScheduleRequest request
+            @Valid @RequestBody CreateScheduleRequest request // <--- Thêm @Valid ở đây
     ) {
+
+        List<ClassSchedule> existingSchedules = classScheduleRepository.findByClassId(id);
+        if (existingSchedules != null && !existingSchedules.isEmpty()) {
+            throw new RuntimeException("Lớp học này đã có lịch. Chỉ được phép tạo ĐÚNG 1 BUỔI HỌC DUY NHẤT!");
+        }
+
         var result = scheduleService.createSchedule(id, request);
         return ResponseEntity.ok(ApiResponse.builder()
                 .message("Đã thêm buổi học thành công")
@@ -282,7 +306,7 @@ public class AdminClassController {
     @PreAuthorize("hasAuthority('" + ClassPermissions.SCHEDULE_UPDATE + "')")
     public ResponseEntity<ApiResponse> updateSchedule(
             @PathVariable Long scheduleId,
-            @RequestBody CreateScheduleRequest request
+            @Valid @RequestBody CreateScheduleRequest request
     ) {
         var result = scheduleService.updateSchedule(scheduleId, request);
         return ResponseEntity.ok(ApiResponse.builder()
@@ -404,7 +428,21 @@ public class AdminClassController {
     @GetMapping("/services")
     @PreAuthorize("hasAuthority('" + ClassPermissions.CLASS_VIEW + "')")
     public ResponseEntity<ApiResponse> getServicePackages() {
-        return ResponseEntity.ok(ApiResponse.builder().result(serviceRepository.findByIsActiveTrue()).build());
+        // 1. Lấy dữ liệu bằng code cũ chạy chuẩn của bạn
+        List<ServiceEntity> services = serviceRepository.findByIsActiveTrue();
+
+        // 2. Chạy vòng lặp để "lén" nhét thêm tên Form vào trường ảo @Transient
+        for (ServiceEntity s : services) {
+            if (s.getFeedbackFormId() != null) {
+                String formName = feedbackFormRepository.findById(s.getFeedbackFormId())
+                        .map(FeedbackForm::getName)
+                        .orElse("Form Mặc định");
+                s.setFeedbackFormName(formName);
+            }
+        }
+
+        // 3. Trả về đúng code cũ của bạn
+        return ResponseEntity.ok(ApiResponse.builder().result(services).build());
     }
 
     // ==========================================
@@ -555,7 +593,7 @@ public class AdminClassController {
         // ĐẶC QUYỀN ADMIN: Luôn luôn là true để lách mọi luật lệ (quota, 24h)
         request.setSystemAction(true);
 
-        classRegistrationService.rescheduleClass(request);
+        registrationService.rescheduleClass(request);
         return ResponseEntity.ok("Admin chuyển lớp cho học viên thành công!");
     }
 
@@ -568,5 +606,47 @@ public class AdminClassController {
         classService.updateFeedbackForm(classId, request.getFeedbackFormId());
 
         return ResponseEntity.ok("Cập nhật Form Feedback cho lớp thành công!");
+    }
+
+
+    @PostMapping("/generate-meet-link")
+    @PreAuthorize("hasAuthority('" + ClassPermissions.SCHEDULE_CREATE + "')")
+    public ResponseEntity<ApiResponse> generateMeetLink(
+            @RequestBody CreateScheduleRequest payload, // 🔥 Dùng luôn DTO xịn xò của sếp
+            @CurrentUser User currentUser
+    ) throws Exception {
+
+        // 1. Lấy Title từ DTO (Nếu sếp thích, sau này có thể dùng thêm getStartTime(), getEndTime() để set vào mô tả của sự kiện trên Google Calendar)
+        String title = payload.getTitle();
+        // 2. Lấy ID của Admin/Operator đang thao tác
+        Long adminId = currentUser.getId();
+        // 3. Gọi Service tạo Meet
+        MeetingInfoRequest meetInfo = googleMeetService.createMeetingForAdmin(adminId, title);
+
+        // 4. Trả về đúng trường 'link'
+        return ResponseEntity.ok(ApiResponse.builder()
+                .code(1000)
+                .result(meetInfo.getLink())
+                .build());
+    }
+
+    @GetMapping("/applies-to-options")
+    @PreAuthorize("hasAuthority('" + ClassPermissions.CLASS_VIEW + "')") // Điều chỉnh quyền cho phù hợp với hệ thống của bạn
+    public ResponseEntity<ApiResponse> getAppliesToOptions() {
+
+        // Lấy tất cả dữ liệu từ bảng class_types
+        List<ClassType> classTypes = classTypeRepository.findAll();
+
+        List<Map<String, String>> options = new ArrayList<>();
+
+        for (ClassType type : classTypes) {
+            Map<String, String> map = new HashMap<>();
+            map.put("value", type.getCode() != null ? type.getCode().name() : "");
+            map.put("label", type.getName());
+
+            options.add(map);
+        }
+
+        return ResponseEntity.ok(ApiResponse.builder().code(1000).result(options).build());
     }
 }

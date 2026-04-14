@@ -22,7 +22,7 @@ const emit = defineEmits<{
 
 <template>
   <Teleport to="body">
-    <div v-if="isOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+    <div v-if="isOpen" class="fixed inset-0 z-[3000] flex items-center justify-center bg-black/50 backdrop-blur-sm">
       <div class="flex flex-col items-end w-full max-w-[400px] bg-white rounded-[28px] border border-[#FF9B9D] shadow-md overflow-hidden animate-fade-in">
         
         <div class="flex flex-col items-start gap-4 p-6 w-full">

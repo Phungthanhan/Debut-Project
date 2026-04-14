@@ -10,7 +10,13 @@
       </el-button>
       <div>
         <h1 class="text-2xl font-black text-slate-800">
-          {{ store.isCoursePassed ? '🎉 Đã hoàn thành khóa học' : (store.isCoursePending ? '⏳ Đang chờ chấm điểm' : 'Đang học: Khóa học ID #' + courseId) }}
+          {{
+            store.isCoursePassed
+              ? "🎉 Đã hoàn thành khóa học"
+              : store.isCoursePending
+                ? "⏳ Đang chờ chấm điểm"
+                : "Đang học: Khóa học ID #" + courseId
+          }}
           {{
             store.isCoursePassed
               ? "🎉 Đã hoàn thành khóa học"
@@ -18,7 +24,13 @@
           }}
         </h1>
         <p class="text-slate-500 text-sm">
-          {{ store.isCoursePassed ? 'Bạn đã vượt qua bài kiểm tra năng lực xuất sắc!' : (store.isCoursePending ? 'Vui lòng chờ chuyên gia trả kết quả.' : 'Hoàn thành 100% tiến độ để mở khóa bài thi.') }}
+          {{
+            store.isCoursePassed
+              ? "Bạn đã vượt qua bài kiểm tra năng lực xuất sắc!"
+              : store.isCoursePending
+                ? "Vui lòng chờ chuyên gia trả kết quả."
+                : "Hoàn thành 100% tiến độ để mở khóa bài thi."
+          }}
           {{
             store.isCoursePassed
               ? "Bạn đã vượt qua bài kiểm tra năng lực xuất sắc!"
@@ -44,46 +56,42 @@
       </div>
 
       <div class="flex flex-col gap-6 w-full min-w-0">
-
         <div
           v-if="store.isCoursePassed"
-          class="bg-white p-8 rounded-3xl shadow-sm border-2 border-emerald-400 order-first text-center relative overflow-hidden"
+          class="bg-white p-8 rounded-3xl shadow-sm border border-emerald-200 order-first text-center relative overflow-hidden"
         >
-          <div class="absolute -top-4 -right-4 text-7xl opacity-20">🏆</div>
-          <div class="text-5xl mb-4 relative z-10">🎉</div>
-          <h3 class="font-black text-emerald-600 text-xl mb-2 relative z-10">
+          <div class="text-6xl mb-4 relative z-10 animate-bounce">🎉</div>
+          <h3
+            class="font-black text-emerald-600 text-2xl mb-2 relative z-10 uppercase tracking-tight"
+          >
             CHÚC MỪNG BẠN!
           </h3>
-          <p class="text-slate-600 text-sm mb-6 relative z-10 font-medium">
+          <p class="text-slate-600 text-sm mb-8 relative z-10 font-medium px-4">
             Bạn đã vượt qua bài kiểm tra và hoàn thành xuất sắc khóa học này.
+            Chứng nhận đã được cấp vào tủ của bạn!
           </p>
-          <el-button
-            type="success"
-            class="w-full !h-12 !rounded-xl !font-bold shadow-lg shadow-emerald-500/30"
-            @click="router.push({ name: 'AffiliateCourses' })"
-          >
-            Học khóa học tiếp theo
-          </el-button>
-        </div>
 
-        <div
-          v-else-if="store.isCoursePending"
-          class="bg-white p-8 rounded-3xl shadow-sm border-2 border-amber-400 order-first text-center relative overflow-hidden"
-        >
-          <div class="absolute -top-4 -right-4 text-7xl opacity-20">⏳</div>
-          <div class="text-5xl mb-4 relative z-10">👨‍🏫</div>
-          <h3 class="font-black text-amber-600 text-xl mb-2 relative z-10">ĐANG CHỜ CHẤM ĐIỂM</h3>
-          <p class="text-slate-600 text-sm mb-6 relative z-10 font-medium">Bài kiểm tra của bạn có chứa câu hỏi tự luận. Chuyên gia đang tiến hành chấm điểm, vui lòng chờ nhé!</p>
-          <el-button
-            type="warning"
-            plain
-            class="w-full !h-12 !rounded-xl !font-bold"
-            @click="router.push({ name: 'AffiliateCourses' })"
-          >
-            Quay về danh sách khóa học
-          </el-button>
-        </div>
+          <div class="flex flex-col gap-3 relative z-10 w-full max-w-sm mx-auto">
+            
+            <button
+              class="w-full h-12 rounded-xl font-bold shadow-md bg-orange-500 hover:bg-orange-600 text-white transition-all flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed"
+              @click="handleViewCertificate"
+              :disabled="isViewingCert"
+            >
+              <span v-if="isViewingCert" class="animate-spin mr-2 text-xl">⏳</span>
+              <span v-else class="mr-2 text-lg">👁️</span>
+              {{ isViewingCert ? 'ĐANG TẠO CHỨNG CHỈ...' : 'XEM CHỨNG CHỈ CỦA BẠN' }}
+            </button>
 
+            <button
+              class="w-full h-12 rounded-xl font-bold bg-white border-2 border-emerald-500 text-emerald-600 hover:bg-emerald-50 transition-all flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+              @click="router.push({ name: 'AffiliateCourses' })"
+              :disabled="isViewingCert"
+            >
+              Học khóa học tiếp theo
+            </button>
+          </div>
+        </div>
         <LessonSidebar
           :lessons="store.lessonProgresses"
           :current-lesson="currentLesson"
@@ -105,6 +113,8 @@ import { useLmsAffiliateStore } from "@/modules/lms_affiliate/stores/lms_affilia
 import { ElMessage, ElMessageBox } from "element-plus";
 import LessonPlayer from "../components/LessonPlayer.vue";
 import LessonSidebar from "../components/LessonSidebar.vue";
+import { useAuthStore } from "@/modules/auth/stores/auth.store";
+import { lmsAffiliateService } from '@/modules/lms_affiliate/services/lms_affiliate.service';
 
 const route = useRoute();
 const router = useRouter();
@@ -112,19 +122,86 @@ const store = useLmsAffiliateStore();
 const courseId = Number(route.params.id);
 const currentLesson = ref<any>(null);
 
+
+// 2. Khai báo biến
+const authStore = useAuthStore();
+const isViewingCert = ref(false);
+
+// 3. Hàm xử lý MỞ PDF TRONG TAB MỚI (Đã tích hợp Auto-Polling)
+const handleViewCertificate = async () => {
+  const userId = authStore.user?.id;
+  if (!userId) {
+    ElMessage.error("Mất phiên đăng nhập, vui lòng F5 tải lại trang!");
+    return;
+  }
+
+  isViewingCert.value = true;
+  let maxRetries = 6; // Thử hỏi Server tối đa 6 lần (khoảng 18 giây chờ)
+  let foundPdf = false;
+
+  try {
+    while (maxRetries > 0 && !foundPdf) {
+      const res: any = await lmsAffiliateService.getMyCertificates(userId);
+      const certs = res.result || res.data || [];
+      const cert = certs.find((c: any) => c.courseId === courseId);
+
+      if (!cert) {
+        ElMessage.warning("Hệ thống đang khởi tạo chứng chỉ, vui lòng thử lại sau ít phút!");
+        isViewingCert.value = false;
+        return;
+      }
+
+      // 🌟 1. NẾU SERVER ĐÃ VẼ VÀ UPLOAD XONG (Link PDF đã có)
+      if (cert.pdfUrl || cert.pdf_url) {
+        window.open(cert.pdfUrl || cert.pdf_url, '_blank');
+        foundPdf = true;
+        break; // Thoát vòng lặp ngay lập tức
+      } 
+      // 🌟 2. NẾU SERVER VẪN ĐANG VẼ NGẦM (Link PDF đang rỗng)
+      else {
+        // Chỉ thông báo lần đầu tiên lọt vào vòng lặp
+        if (maxRetries === 6) {
+          ElMessage.warning("Hệ thống đang in phôi và đóng dấu. Đang tự động mở...");
+        }
+        
+        // Cho Frontend ngủ 3 giây rồi mới gọi API hỏi lại Server
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        maxRetries--;
+      }
+    }
+
+    // Nếu hỏi 6 lần (18 giây) mà vẫn chưa có File
+    if (!foundPdf) {
+       ElMessage.error("Hệ thống đang bận. Bạn vui lòng quay lại Tủ chứng chỉ xem sau nhé!");
+    }
+
+  } catch (error) {
+    console.error(error);
+    ElMessage.error("Không thể kết nối đến máy chủ!");
+  } finally {
+    isViewingCert.value = false;
+  }
+};
+
 // Lấy thông tin chi tiết Khóa học từ Store
 const currentCourse = computed(() => {
   return store.myCourses.find((c: any) => c.id === courseId);
 });
 
 const courseTitle = computed(() => {
-  return currentCourse.value ? currentCourse.value.title : `Khóa học #${courseId}`;
+  return currentCourse.value
+    ? currentCourse.value.title
+    : `Khóa học #${courseId}`;
 });
 
 // 🌟 ĐÃ THÊM: Computed để lấy điều kiện hoàn thành (Mặc định 90% nếu không tìm thấy)
 const courseCompletionCondition = computed(() => {
   if (!currentCourse.value) return 90;
-  return currentCourse.value.completionCondition || currentCourse.value.completion_condition || 90;
+  return (
+    currentCourse.value.completionCondition ||
+    currentCourse.value.completion_condition ||
+    90
+  );
 });
 
 const isAllCompleted = computed(() => {
@@ -142,14 +219,20 @@ const handleAutoCompleteSilently = async (lesson: any) => {
 
   // Chờ Backend lưu thành công rồi mới update UI
   const success = await store.completeLesson(lessonId);
-  
+
   if (success) {
     // 1. Cập nhật Store (Thanh menu bên phải xanh lên)
-    const index = store.lessonProgresses.findIndex((l: any) => (l.id || l.lesson_id) === lessonId);
+    const index = store.lessonProgresses.findIndex(
+      (l: any) => (l.id || l.lesson_id) === lessonId,
+    );
     if (index !== -1) store.lessonProgresses[index].status = "COMPLETED";
 
     // 2. CẬP NHẬT BIẾN HIỂN THỊ (Nút bấm đổi màu ngay lập tức)
-    if (currentLesson.value && (currentLesson.value.id === lessonId || currentLesson.value.lesson_id === lessonId)) {
+    if (
+      currentLesson.value &&
+      (currentLesson.value.id === lessonId ||
+        currentLesson.value.lesson_id === lessonId)
+    ) {
       currentLesson.value.status = "COMPLETED";
     }
   }
@@ -178,7 +261,11 @@ const handleManualNext = async (lesson: any) => {
 const handleStartQuiz = () => {
   // 🔥 CHẶN ĐỨNG HÀNH VI LÀM LẠI BÀI NẾU ĐANG CHỜ CHẤM
   if (store.isCoursePending) {
-    ElMessageBox.alert("Bài kiểm tra của bạn đang được chuyên gia chấm điểm. Vui lòng chờ kết quả nhé!", "Đang chờ duyệt", { type: "info" });
+    ElMessageBox.alert(
+      "Bài kiểm tra của bạn đang được chuyên gia chấm điểm. Vui lòng chờ kết quả nhé!",
+      "Đang chờ duyệt",
+      { type: "info" },
+    );
     return;
   }
 

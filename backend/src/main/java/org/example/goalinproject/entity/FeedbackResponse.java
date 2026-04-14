@@ -33,4 +33,6 @@ public class FeedbackResponse {
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
+    @Column(name = "target_type")
+    private String targetType;
 }

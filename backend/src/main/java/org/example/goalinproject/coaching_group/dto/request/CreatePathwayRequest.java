@@ -13,6 +13,6 @@ public class CreatePathwayRequest {
     private Integer minStudents;
     private Integer maxStudents;
 
-    // Danh sách các buổi học được lắp ráp vào Gói này
+    private Long feedbackFormId;
     private List<PathwaySessionDto> sessions;
 }

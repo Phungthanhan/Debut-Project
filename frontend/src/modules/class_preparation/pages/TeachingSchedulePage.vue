@@ -322,9 +322,21 @@
                     class="flex flex-wrap items-center gap-x-6 gap-y-2 mt-2 text-sm text-gray-500"
                   >
                     <div class="flex items-center gap-1.5">
-                      <el-icon class="text-gray-400"><Location /></el-icon>
-                      {{ slot.location || "Online Meeting" }}
-                    </div>
+                        <el-icon class="text-gray-400"><Location /></el-icon>
+                        
+                        <a v-if="slot.location && slot.location.includes('http')" 
+                          :href="slot.location" 
+                          target="_blank" 
+                          @click.stop 
+                          class="text-blue-600 hover:text-blue-800 hover:underline truncate max-w-[180px] sm:max-w-[250px] md:max-w-[350px]"
+                          title="Nhấn để mở phòng học">
+                          {{ slot.location }}
+                        </a>
+                        
+                        <span v-else class="truncate max-w-[180px] sm:max-w-[250px] md:max-w-[350px]">
+                          {{ slot.location || "Online Meeting" }}
+                        </span>
+                      </div>
                     <div class="flex items-center gap-1.5">
                       <el-icon class="text-gray-400"><UserFilled /></el-icon>
                       <span class="font-medium text-gray-700">{{

@@ -372,4 +372,74 @@ public class CrmLeadServiceImpl implements CrmLeadService {
             System.err.println("⚠️ Hệ thống đã tạo Lead, nhưng chia tự động đang kẹt: " + e.getMessage());
         }
     }
+
+    @Override
+    @Transactional
+    public Long quickCaptureByInstructor(QuickCaptureRequest request, Long instructorId) {
+        // 1. Lấy cấu hình Pipeline động từ bảng system_configs
+        String configKey = "INSTRUCTOR_QUICK_CAPTURE_PIPELINE";
+        String pipelineIdStr = systemConfigRepository.findByKey(configKey)
+                .map(SystemConfig::getValue)
+                .orElseThrow(() -> new RuntimeException("Chưa cấu hình luồng Pipeline cho Giảng viên. Vui lòng thêm key: " + configKey));
+
+        Long pipelineId = Long.parseLong(pipelineIdStr);
+
+        // 2. Lấy Stage đầu tiên của Pipeline
+        CrmStage firstStage = crmStageRepository.findFirstByPipelineIdOrderByOrderIndexAsc(pipelineId)
+                .orElseThrow(() -> new RuntimeException("Pipeline đích chưa có bước (Stage) nào."));
+
+        // 3. Đóng gói dữ liệu (Custom Data)
+        Map<String, Object> customData = new HashMap<>();
+        customData.put("instructor_rating", request.getInstructorRating());
+        customData.put("captured_from_class_id", request.getClassId());
+        customData.put("system_event_at", LocalDateTime.now().toString());
+
+        // Móc Profile học viên để hiển thị Kanban
+        studentProfileRepository.findByUserId(request.getStudentId()).ifPresent(profile -> {
+            customData.putIfAbsent("raw_name", profile.getFullName());
+            customData.putIfAbsent("raw_phone", profile.getPhone());
+        });
+
+        // 4. Khởi tạo Lead
+        CrmLead lead = CrmLead.builder()
+                .studentId(request.getStudentId())
+                .classId(request.getClassId())
+                .pipelineId(pipelineId)
+                .stageId(firstStage.getId())
+                .utmSource("INSTRUCTOR_REFERRAL") // Đánh dấu nguồn từ Giảng viên
+                .customData(customData)
+                .version(1)
+                .lastInteractionAt(LocalDateTime.now())
+                .build();
+
+        // Lưu khách xuống DB
+        Long newLeadId = crmLeadRepository.save(lead).getId();
+
+        // 5. Gắn Tags (Lưu vào bảng crm_lead_tags)
+        if (request.getTagIds() != null && !request.getTagIds().isEmpty()) {
+            for (Long tagId : request.getTagIds()) {
+                this.addTag(newLeadId, tagId); // Tái sử dụng hàm addTag có sẵn của bạn
+            }
+        }
+
+        // 6. Ghi chú (Lưu vào bảng crm_activities)
+        if (request.getQuickNote() != null && !request.getQuickNote().trim().isEmpty()) {
+            CrmActivity activity = CrmActivity.builder()
+                    .leadId(newLeadId)
+                    .activityType("NOTE")
+                    .content("⚡ Ghi chú từ Giảng viên: " + request.getQuickNote())
+                    .createdBy(instructorId)
+                    .build();
+            crmActivityRepository.save(activity);
+        }
+
+        // 7. Bóp cò: Tự động chia số cho đội Sale
+        try {
+            crmLeadPoolService.distributeLeadsAuto(pipelineId);
+        } catch (Exception e) {
+            System.err.println("⚠️ Hệ thống đã tạo Lead từ Giảng viên, nhưng chia tự động đang kẹt: " + e.getMessage());
+        }
+
+        return newLeadId;
+    }
 }

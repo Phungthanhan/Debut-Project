@@ -48,21 +48,19 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
 
         // 2. Kênh EMAIL (Đẩy vào Queue chờ Worker gửi)
         if (channel == NotificationChannel.EMAIL_ONLY || channel == NotificationChannel.WEB_AND_EMAIL) {
-            pushToEmailQueue(user, title, content, type, params);
+            // [ĐÃ SỬA]: Truyền thêm targetUrl xuống hàm này
+            pushToEmailQueue(user, title, content, targetUrl, type, params);
         }
     }
 
     @Override
     public void sendNotification(Long userId, String title, String content, String targetUrl,
                                  NotificationType type, NotificationChannel channel) {
-        Map<String, Object> defaultParams = new HashMap<>();
-        defaultParams.put("TITLE", title);
-        defaultParams.put("MESSAGE", content);
-
-        sendNotification(userId, title, content, targetUrl, type, channel, defaultParams);
+        sendNotification(userId, title, content, targetUrl, type, channel, new HashMap<>());
     }
 
-    private void pushToEmailQueue(User user, String title, String content, NotificationType type, Map<String, Object> params) {
+    // [ĐÃ SỬA]: Thêm String targetUrl vào tham số của hàm
+    private void pushToEmailQueue(User user, String title, String content, String targetUrl, NotificationType type, Map<String, Object> params) {
         try {
             Map<String, Object> payload = new HashMap<>();
 
@@ -71,24 +69,38 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
                 params = new HashMap<>();
             }
 
-            // Gắn các thông tin cơ bản phòng hờ
-            params.putIfAbsent("userName", user.getEmail());
-            params.putIfAbsent("email", user.getEmail());
-            params.putIfAbsent("TITLE", title);
-            params.putIfAbsent("MESSAGE", content);
+            // ====================================================================
+            // CHUẨN HÓA DATA CONTRACT THEO TEMPLATE KÉO THẢ BREVO
+            // ====================================================================
 
-            // Bắt buộc phải có params trong payload để Router có data build HTML
+            // 1. Các biến chuẩn (Bắt buộc cho Template 6)
+            String displayName = (user.getEmail() != null) ? user.getEmail() : "bạn";
+
+            params.putIfAbsent("recipientName", displayName);
+            params.putIfAbsent("subjectTitle", title);
+            params.putIfAbsent("mainMessage", content);
+
+            // 2. Nút bấm (Sử dụng targetUrl vừa được truyền xuống)
+            if (targetUrl != null && !targetUrl.isEmpty() && !params.containsKey("buttonUrl")) {
+                params.put("buttonUrl", targetUrl);
+                params.putIfAbsent("buttonText", "Xem chi tiết");
+            }
+
+            // 3. Vẫn giữ các biến cũ (email) để EmailServiceImpl biết đường gửi tới ai
+            params.putIfAbsent("email", user.getEmail());
+
+            // Bắt buộc phải có params trong payload để Router có data
             payload.put("params", params);
 
-            // Backup subject & content cho trường hợp gửi TEXT thuần
+            // Backup subject & content cho trường hợp gửi TEXT thuần (Dự phòng)
             payload.put("subject", title);
             payload.put("content", content);
 
-            // [QUAN TRỌNG ĐÃ SỬA]: Luôn truyền đúng tên Enum Type (VD: WAITLIST_INVITE) vào payload
+            // Luôn truyền đúng tên Enum Type (VD: WAITLIST_INVITE) vào payload
             if (type != null) {
                 payload.put("type", type.name());
 
-                // Nếu dùng mẫu sẵn trên Brevo Web thì truyền thêm ID
+                // Truyền thêm ID để EmailServiceImpl khỏi phải dò lại
                 Long templateId = type.getTemplateId();
                 if (templateId != null && templateId > 0) {
                     payload.put("templateId", templateId);
@@ -121,7 +133,6 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
                     .userId(user.getId())
                     .title(title)
                     .content(content)
-                    // Lưu lại type để App biết icon/màu sắc trên quả chuông
                     .type(type != null ? type.name() : "SYSTEM")
                     .actionTarget(targetUrl)
                     .isRead(false)
@@ -133,9 +144,6 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
         }
     }
 
-
-
-    // Hàm mới DÀNH RIÊNG cho module CRM gửi mail tự động
     @Override
     public void sendCrmEmailNotification(Long userId, Long brevoTemplateId, Map<String, Object> dynamicVariables) {
         User user = userRepository.findById(userId).orElse(null);
@@ -143,13 +151,12 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
 
         try {
             Map<String, Object> payload = new HashMap<>();
+            Map<String, Object> params = dynamicVariables != null ? dynamicVariables : new HashMap<>();
 
-            // Đưa các biến động (Tên, Lớp học,...) vào params để Worker gửi sang Brevo
-            payload.put("params", dynamicVariables != null ? dynamicVariables : new HashMap<>());
+            params.putIfAbsent("email", user.getEmail());
 
+            payload.put("params", params);
             payload.put("type", "CRM_AUTOMATION");
-
-            // TRUYỀN THẲNG ID TỪ DATABASE VÀO ĐÂY, KHÔNG DÙNG ENUM NỮA
             payload.put("templateId", brevoTemplateId);
 
             NotificationQueue queueItem = NotificationQueue.builder()
@@ -170,7 +177,6 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
         }
     }
 
-    // 🌟 THÊM HÀM NÀY ĐỂ GỬI MAIL CHO LEAD KHÔNG CÓ TÀI KHOẢN (GUEST)
     @Override
     public void sendCrmEmailToGuest(String email, Long brevoTemplateId, Map<String, Object> dynamicVariables) {
         if (email == null || email.trim().isEmpty()) return;
@@ -178,16 +184,15 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
         try {
             Map<String, Object> payload = new HashMap<>();
 
-            // Đảm bảo params không null
             Map<String, Object> params = dynamicVariables != null ? dynamicVariables : new HashMap<>();
-            params.put("email", email); // Cực kỳ quan trọng để Worker biết đường gửi
+            params.put("email", email);
 
             payload.put("params", params);
             payload.put("type", "CRM_AUTOMATION");
             payload.put("templateId", brevoTemplateId);
 
             NotificationQueue queueItem = NotificationQueue.builder()
-                    .userId(0L) // Gán = 0 hoặc null để ám chỉ đây là Guest
+                    .userId(0L)
                     .channel("EMAIL")
                     .status("PENDING")
                     .payload(objectMapper.writeValueAsString(payload))

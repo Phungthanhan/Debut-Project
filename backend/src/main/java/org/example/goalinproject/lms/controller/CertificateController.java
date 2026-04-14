@@ -42,7 +42,6 @@ public class CertificateController {
     // 3. API Lấy chứng chỉ của tôi (Student)
     @GetMapping("/my-certificates")
     public ApiResponse<List<CertificateVerifyResponse>> getMyCertificates(@RequestParam Long userId) {
-        // Thực tế: Lấy ID từ token bảo mật
         return ApiResponse.success(certificateService.getMyCertificates(userId));
     }
 

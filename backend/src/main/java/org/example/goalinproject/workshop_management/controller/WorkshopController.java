@@ -1,10 +1,12 @@
 package org.example.goalinproject.workshop_management.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.auth.security.SecurityUtils;
 import org.example.goalinproject.common.constant.WorkshopPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.WorkshopProposal;
+import org.example.goalinproject.profiles_roles.dto.response.InstructorDashboardResponse;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopContentRequest;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopProposalRequest;
 import org.example.goalinproject.workshop_management.dto.response.WorkshopProposalResponse;
@@ -23,7 +25,7 @@ public class WorkshopController {
     // Gửi yêu cầu mở Workshop mới
     @PostMapping("/request")
     @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_CREATE + "')")
-    public ApiResponse<WorkshopProposal> requestWorkshop(@RequestBody WorkshopProposalRequest req) {
+    public ApiResponse<WorkshopProposal> requestWorkshop(@Valid @RequestBody WorkshopProposalRequest req) {
         return ApiResponse.<WorkshopProposal>builder()
                 .result(service.createProposal(req))
                 .build();
@@ -32,7 +34,7 @@ public class WorkshopController {
     // Soạn/Cập nhật nội dung chi tiết
     @PutMapping("/{workshop_id}/content")
     @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_CREATE + "')")
-    public ApiResponse<WorkshopProposal> updateContent(@PathVariable Long workshop_id,
+    public ApiResponse<WorkshopProposal> updateContent(@Valid @PathVariable Long workshop_id,
                                                        @RequestBody WorkshopContentRequest req) {
         return ApiResponse.<WorkshopProposal>builder()
                 .result(service.updateContent(workshop_id, req))
@@ -85,5 +87,12 @@ public class WorkshopController {
     public ApiResponse<Void> declineOperatorRole(@PathVariable Long id) {
         service.handleOperatorDecision(id, false);
         return ApiResponse.<Void>builder().message("Bạn đã TỪ CHỐI hỗ trợ Workshop.").build();
+    }
+    @GetMapping("/dashboard/stats")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_CREATE + "')")
+    public ApiResponse<InstructorDashboardResponse> getDashboardStats() {
+        return ApiResponse.<InstructorDashboardResponse>builder()
+                .result(service.getInstructorDashboardStats())
+                .build();
     }
 }

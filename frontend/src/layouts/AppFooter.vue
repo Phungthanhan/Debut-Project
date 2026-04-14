@@ -1,19 +1,18 @@
 <script setup lang="ts">
 import { Facebook, Linkedin, Youtube, Mail, MapPin, Phone, ArrowRight } from 'lucide-vue-next';
 
-// Dữ liệu Links (Dễ dàng chỉnh sửa sau này)
+// MAPPING CHUẨN XÁC ROUTE NAME CỦA HỆ THỐNG
 const studentLinks = [
-  { label: 'Trắc nghiệm tính cách (MBTI/Holland)', link: '#' },
-  { label: 'Gặp gỡ Chuyên gia (1-on-1)', link: '#' },
-  { label: 'Review CV & Phỏng vấn thử', link: '#' },
-  { label: 'Khóa học kỹ năng mềm', link: '#' },
+  { label: 'Khám phá Lộ trình học', routeName: 'EnrollmentPackages' },
+  { label: 'Giải mã bản thân (Phương pháp DISC)', routeName: 'public-disc-method' },
+  { label: 'Hướng dẫn sử dụng nền tảng', routeName: 'public-user-guide' },
+  { label: 'Câu hỏi thường gặp (FAQ)', routeName: 'public-faq' },
 ];
 
 const aboutLinks = [
-  { label: 'Về GoalIn Education', link: '#' },
-  { label: 'Đội ngũ Mentor & HR', link: '#' },
-  { label: 'Câu chuyện thành công', link: '#' },
-  { label: 'Trở thành Đối tác/Mentor', link: '#' }, // Quan trọng cho platform định hướng
+  { label: 'Về GoalIn Education', routeName: 'public-about-us' },
+  { label: 'Tuyển dụng Giảng viên / Mentor', routeName: 'public-lecturer-hiring' },
+  { label: 'Liên hệ với chúng tôi', routeName: 'public-contact' },
 ];
 </script>
 
@@ -51,10 +50,10 @@ const aboutLinks = [
           </h3>
           <ul class="space-y-4">
             <li v-for="(item, idx) in studentLinks" :key="idx">
-              <a :href="item.link" class="group flex items-center gap-2 text-sm hover:text-white transition-colors">
+              <router-link :to="{ name: item.routeName }" class="group flex items-center gap-2 text-sm hover:text-white transition-colors">
                 <ArrowRight class="w-3 h-3 text-slate-500 group-hover:text-secondary transition-all" />
                 {{ item.label }}
-              </a>
+              </router-link>
             </li>
           </ul>
         </div>
@@ -66,9 +65,9 @@ const aboutLinks = [
           </h3>
           <ul class="space-y-4">
             <li v-for="(item, idx) in aboutLinks" :key="idx">
-              <a :href="item.link" class="text-sm hover:text-white transition-colors hover:underline decoration-slate-600 underline-offset-4">
+              <router-link :to="{ name: item.routeName }" class="text-sm hover:text-white transition-colors hover:underline decoration-slate-600 underline-offset-4">
                 {{ item.label }}
-              </a>
+              </router-link>
             </li>
           </ul>
         </div>
@@ -107,9 +106,9 @@ const aboutLinks = [
       <div class="container mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-slate-500">
         <p>&copy; 2026 GoalIn Education. All rights reserved.</p>
         <div class="flex gap-6">
-          <a href="#" class="hover:text-slate-300">Điều khoản sử dụng</a>
-          <a href="#" class="hover:text-slate-300">Chính sách bảo mật</a>
-          <a href="#" class="hover:text-slate-300">Chính sách hoàn tiền</a>
+          <router-link :to="{ name: 'public-terms' }" class="hover:text-slate-300">Điều khoản sử dụng</router-link>
+          <router-link :to="{ name: 'public-privacy' }" class="hover:text-slate-300">Chính sách bảo mật</router-link>
+          <router-link :to="{ name: 'public-payment-policy' }" class="hover:text-slate-300">Chính sách hoàn tiền</router-link>
         </div>
       </div>
     </div>

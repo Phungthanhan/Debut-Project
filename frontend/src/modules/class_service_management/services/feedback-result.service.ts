@@ -11,19 +11,29 @@ export interface FeedbackResult {
 export interface FeedbackDetail extends FeedbackResult {
   answers: {
     questionContent: string;
-    answerValue: string;
+    answerValue?: string;    
+    answerRating?: number;   
+    targetId?: number;      
+    targetName?: string;     
     note?: string;
   }[];
 }
 
 export const FeedbackResultService = {
-  getByClass(classId: number) {
-    return request.get(`/admin/classes/${classId}/feedbacks`);
+  // 🌟 THÊM params ĐỂ HỖ TRỢ PHÂN TRANG VÀ LỌC
+  getByClass(classId: number, params?: any) {
+    return request.get(`/admin/classes/${classId}/feedbacks`, { params });
   },
-  getByInstructor(instructorId: number) {
-    return request.get(`/admin/instructors/${instructorId}/feedbacks`);
+  getByInstructor(instructorId: number, params?: any) {
+    return request.get(`/admin/instructors/${instructorId}/feedbacks`, { params });
   },
   getDetail(id: number) {
     return request.get(`/admin/feedbacks/${id}`);
   },
+  getDashboardStats() {
+    return request.get('/admin/feedback-dashboard');
+  },
+  getAppliesToOptions() {
+    return request.get('/admin/classes/applies-to-options'); 
+  }
 };

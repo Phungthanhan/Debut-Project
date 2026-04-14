@@ -50,3 +50,19 @@ interface RewardRule {
   conditionJson: string | null;
   isActive: boolean;
 }
+
+interface Campaign {
+  id: number;
+  name: string;
+  isActive: boolean;
+}
+
+interface RewardRule {
+  id: number | null;
+  campaignId: number | null;
+  beneficiaryType: string;
+  rewardType: string;
+  rewardValue: number;
+  conditionJson: string | null;
+  isActive: boolean;
+}

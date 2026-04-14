@@ -73,7 +73,7 @@ public class AdminCoachingGroupController {
 
         return ApiResponse.<OpenClassResponse>builder()
                 .code(1000)
-                .message("Duyệt lớp Đề xuất thành công! Học sinh đã được chuyển trạng thái.")
+                .message("Duyệt lớp thành công")
                 .result(response)
                 .build();
     }

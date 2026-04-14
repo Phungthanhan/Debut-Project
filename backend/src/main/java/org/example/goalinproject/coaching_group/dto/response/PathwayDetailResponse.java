@@ -18,6 +18,6 @@ public class PathwayDetailResponse {
     private Integer minStudents;
     private Integer maxStudents;
     private Boolean isActive;
-
+    private Long feedbackFormId;
     private List<PathwaySessionDto> sessions;
 }

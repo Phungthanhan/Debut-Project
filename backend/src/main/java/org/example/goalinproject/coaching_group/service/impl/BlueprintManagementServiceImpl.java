@@ -6,10 +6,10 @@ import org.example.goalinproject.coaching_group.dto.request.CreateBlueprintReque
 import org.example.goalinproject.coaching_group.dto.response.BlueprintResponse;
 import org.example.goalinproject.coaching_group.service.BlueprintManagementService;
 import org.example.goalinproject.common.AuditlogService;
-import org.example.goalinproject.entity.BlueprintMatchingTag; // Đã đổi
+import org.example.goalinproject.entity.BlueprintMatchingTag;
 import org.example.goalinproject.entity.SessionBlueprint;
 import org.example.goalinproject.entity.Tag;
-import org.example.goalinproject.repository.BlueprintMatchingTagRepository; // Đã đổi
+import org.example.goalinproject.repository.BlueprintMatchingTagRepository;
 import org.example.goalinproject.repository.SessionBlueprintRepository;
 import org.example.goalinproject.repository.TagRepository;
 import org.springframework.data.domain.Sort;
@@ -28,7 +28,7 @@ public class BlueprintManagementServiceImpl implements BlueprintManagementServic
 
     private final SessionBlueprintRepository sessionBlueprintRepository;
     private final TagRepository tagRepository;
-    private final BlueprintMatchingTagRepository blueprintMatchingTagRepository; // Đã đổi
+    private final BlueprintMatchingTagRepository blueprintMatchingTagRepository;
     private final AuditlogService auditlogService;
 
     @Override
@@ -73,12 +73,14 @@ public class BlueprintManagementServiceImpl implements BlueprintManagementServic
 
         auditlogService.logAction(adminId, "CREATE", "SessionBlueprint", bp.getId(), null, bp);
 
-        // 3. Trả về kết quả
+        // 3. Trả về kết quả (Đã fix thêm description và surveyId)
         return BlueprintResponse.builder()
                 .id(bp.getId())
                 .name(bp.getName())
                 .isActive(bp.getIsActive())
-                .matchingTags(savedTags) // Trả về cho FE
+                .description(bp.getDescription()) // 🔥 Thêm dòng này
+                .surveyId(bp.getSurveyId())       // 🔥 Thêm dòng này
+                .matchingTags(savedTags)
                 .build();
     }
 
@@ -101,12 +103,14 @@ public class BlueprintManagementServiceImpl implements BlueprintManagementServic
                         Collectors.mapping(m -> tagIdToKeyMap.get(m.getTagId()), Collectors.toList())
                 ));
 
-        // Map sang DTO
+        // Map sang DTO (Đã fix thêm description và surveyId)
         return blueprints.stream().map(bp ->
                 BlueprintResponse.builder()
                         .id(bp.getId())
                         .name(bp.getName())
                         .isActive(bp.getIsActive())
+                        .description(bp.getDescription()) // 🔥 Thêm dòng này
+                        .surveyId(bp.getSurveyId())       // 🔥 Thêm dòng này
                         .matchingTags(tagsByBlueprint.getOrDefault(bp.getId(), new ArrayList<>()))
                         .build()
         ).collect(Collectors.toList());
@@ -147,10 +151,13 @@ public class BlueprintManagementServiceImpl implements BlueprintManagementServic
             blueprintMatchingTagRepository.saveAll(matchingTagsToSave);
         }
 
+        // Trả về DTO (Đã fix thêm description và surveyId)
         return BlueprintResponse.builder()
                 .id(bp.getId())
                 .name(bp.getName())
                 .isActive(bp.getIsActive())
+                .description(bp.getDescription()) // 🔥 Thêm dòng này
+                .surveyId(bp.getSurveyId())       // 🔥 Thêm dòng này
                 .matchingTags(savedTags)
                 .build();
     }

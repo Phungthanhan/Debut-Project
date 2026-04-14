@@ -14,18 +14,6 @@ import java.util.List;
 
 @Repository
 public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
-
-    // 1. Tìm lớp theo Gói và Thời gian (Dùng cho API User xem detail gói)
-    @Query("SELECT c FROM ClassEntity c " +
-            "WHERE c.serviceId = :packageId " +
-            "AND c.status = 'OPEN' " +
-            "AND (c.registrationDeadline IS NULL OR c.registrationDeadline > :now)")
-    List<ClassEntity> findClassesByPackage(@Param("packageId") Long packageId,
-                                           @Param("now") LocalDateTime now);
-
-    // 2. Tìm lớp public sắp diễn ra (Logic đơn giản)
-    Page<ClassEntity> findByStatus(ClassStatus status, Pageable pageable);
-
     @Query("SELECT c FROM ClassEntity c " +
             "WHERE c.serviceId = :serviceId " +
             "AND c.status = :status " +
@@ -36,39 +24,28 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
             @Param("status") ClassStatus status,
             @Param("now") LocalDateTime now
     );
-
-
-    // 3. Tìm theo serviceId (Logic đơn giản)
-    List<ClassEntity> findByServiceIdAndStatus(Long serviceId, ClassStatus status);
-
-    // 4. Tìm kiếm nâng cao (SEARCH - Native Query)
-    // 🔥 MERGED TỪ ENROLLMENT REPO
-    @Query(value = "SELECT * FROM classes c WHERE " +
-            "(:serviceId IS NULL OR c.service_id = :serviceId) AND " +
-            "(:instructorId IS NULL OR c.instructor_id = :instructorId) AND " +
-            "(CAST(:status AS TEXT) IS NULL OR c.status = CAST(:status AS TEXT))",
-            countQuery = "SELECT count(*) FROM classes c WHERE " +
-                    "(:serviceId IS NULL OR c.service_id = :serviceId) AND " +
-                    "(:instructorId IS NULL OR c.instructor_id = :instructorId) AND " +
-                    "(CAST(:status AS TEXT) IS NULL OR c.status = CAST(:status AS TEXT))",
-            nativeQuery = true)
-    Page<ClassEntity> searchClasses(
-            @Param("serviceId") Long serviceId,
-            @Param("instructorId") Long instructorId,
-            @Param("status") String status,
-            Pageable pageable
-    );
-
-
-
+    long countByInstructorId(Long instructorId);
     @Query("SELECT c FROM ClassEntity c WHERE " +
-            "(LOWER(c.title) LIKE LOWER(CONCAT('%', COALESCE(:keyword, ''), '%'))) " +
-            "AND (:#{#status == null} = true OR c.status = :status)")
+            "(:classTypeId IS NULL OR c.classTypeId = :classTypeId) AND " +
+            "(:#{#status == null ? 1 : 0} = 1 OR c.status = :status) AND " +
+            "(LOWER(c.title) LIKE LOWER(:keyword) OR CAST(c.id AS string) LIKE :keyword) AND " +
+            "(:minStudent IS NULL OR c.currentStudents >= :minStudent) AND " +
+            "(:maxStudent IS NULL OR c.currentStudents <= :maxStudent) AND " +
+            "(:#{#instructorId == null ? 1 : 0} = 1 OR c.instructorId = :instructorId) AND " +
+            "(:#{#ownerId == null ? 1 : 0} = 1 OR c.ownerId = :ownerId) AND " +
+            "(:#{#startDate == null ? 1 : 0} = 1 OR c.createdAt >= :startDate) AND " +
+            "(:#{#endDate == null ? 1 : 0} = 1 OR c.createdAt <= :endDate)")
     Page<ClassEntity> searchClasses(
             @Param("keyword") String keyword,
             @Param("status") ClassStatus status,
-            Pageable pageable
-    );
+            @Param("classTypeId") Long classTypeId,
+            @Param("instructorId") Long instructorId,
+            @Param("ownerId") Long ownerId,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate,
+            @Param("minStudent") Integer minStudent,
+            @Param("maxStudent") Integer maxStudent,
+            Pageable pageable);
 
     @Query(value = "SELECT * FROM classes c WHERE " +
             "(:serviceId IS NULL OR c.service_id = :serviceId) AND " +
@@ -95,12 +72,6 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
     @Query("SELECT c FROM ClassEntity c WHERE c.status = 'OPEN' AND c.registrationDeadline < :now")
     List<ClassEntity> findExpiredOpenClasses(@Param("now") LocalDateTime now);
 
-    @Query("SELECT (c.targetStudentCount - " +
-            "(SELECT COUNT(p) FROM ClassParticipation p WHERE p.classId = c.id AND p.status = 'REGISTERED')) " +
-            "FROM ClassEntity c WHERE c.id = :classId")
-    Integer getRemainingSlots(@Param("classId") Long classId);
-
-    List<ClassEntity> findByStatusOrderByCreatedAtDesc(ClassStatus status);
 
     // Tìm lớp theo Trạng thái VÀ Loại lớp
     List<ClassEntity> findByStatusAndClassTypeIdOrderByCreatedAtDesc(ClassStatus status, Long classTypeId);

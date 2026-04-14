@@ -8,6 +8,7 @@ import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,8 @@ public class NotificationService {
 
     private static final Logger logger = LoggerFactory.getLogger(NotificationService.class);
 
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
     // ==========================================
     // 1. GỬI CẢNH BÁO CHO QUẢN LÝ (Admin + Owner)
     // ==========================================
@@ -57,9 +60,10 @@ public class NotificationService {
                     params.put("operatorName", "Owner " + owner.getFullName());
                     params.put("classTitle", clazz.getTitle());
                     params.put("reason", mailReason);
-
+                    String targetUrl = frontendUrl + "/admin/classes";
                     notificationFacadeService.sendNotification(
-                            owner.getId(), title, content, "/admin/classes",
+                            owner.getId(), title, content,
+                            targetUrl,
                             NotificationType.CLASS_PENDING_ALERT, NotificationChannel.WEB_AND_EMAIL, params
                     );
                     sentEmails.add(owner.getEmail());
@@ -76,9 +80,10 @@ public class NotificationService {
             params.put("operatorName", "Quản trị viên");
             params.put("classTitle", clazz.getTitle());
             params.put("reason", mailReason);
-
+            String targetUrl = frontendUrl + "/admin/classes";
             notificationFacadeService.sendNotification(
-                    admin.getId(), title, content, "/admin/classes",
+                    admin.getId(), title, content,
+                    targetUrl,
                     NotificationType.CLASS_PENDING_ALERT, NotificationChannel.WEB_AND_EMAIL, params
             );
             sentEmails.add(admin.getEmail());
@@ -126,9 +131,9 @@ public class NotificationService {
                         params.put("classTitle", classTitle);
                         params.put("status", decisionType);
                         params.put("message", iMsg);
-
+                        String targetUrl = frontendUrl + "/instructor/classes";
                         notificationFacadeService.sendNotification(
-                                instUser.getId(), iTitle, iMsg, "/instructor/classes",
+                                instUser.getId(), iTitle, iMsg, targetUrl,
                                 NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
                         );
                         sentEmails.add(instUser.getEmail());
@@ -174,9 +179,9 @@ public class NotificationService {
                     params.put("classTitle", classTitle);
                     params.put("status", decisionType);
                     params.put("message", sMsg);
-
+                    String targetUrl = frontendUrl + "/enrollment/my-learning";
                     notificationFacadeService.sendNotification(
-                            student.getId(), sTitle, sMsg, "/enrollment/my-learning",
+                            student.getId(), sTitle, sMsg, targetUrl,
                             NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
                     );
                     sentEmails.add(student.getEmail());
@@ -198,9 +203,9 @@ public class NotificationService {
         params.put("instructorName", instructorUser.getFullName());
         params.put("classTitle", classTitle);
         params.put("startTime", startTime.toString()); // Ép sang chuỗi ISO để Router parse lại
-
+        String targetUrl = frontendUrl + "/instructor/classes";
         notificationFacadeService.sendNotification(
-                instructorUser.getId(), title, content, "/instructor/classes",
+                instructorUser.getId(), title, content, targetUrl,
                 NotificationType.SUBSTITUTE_INVITE, NotificationChannel.WEB_AND_EMAIL, params
         );
     }
@@ -219,10 +224,48 @@ public class NotificationService {
         params.put("classTitle", classTitle);
         params.put("expireTime", expireTime.toString()); // Ép sang chuỗi ISO
         params.put("classId", classId);
-
+        String targetUrl = frontendUrl + "/classes/" + classId;
         notificationFacadeService.sendNotification(
-                studentUser.getId(), title, content, "/classes/" + classId,
+                studentUser.getId(), title, content, targetUrl,
                 NotificationType.WAITLIST_INVITE, NotificationChannel.WEB_AND_EMAIL, params
+        );
+    }
+    // ==========================================
+    // 5. GỬI THÔNG BÁO CHO GIẢNG VIÊN ĐƯỢC PHÂN CÔNG
+    // ==========================================
+    @Transactional
+    public void notifyInstructorAssigned(User instructorUser, ClassEntity clazz) {
+        String title = "🎓 Phân công giảng dạy lớp mới: " + clazz.getTitle();
+        String content = String.format("Thầy/Cô đã được phân công giảng dạy lớp '%s'. Vui lòng kiểm tra lịch trình.", clazz.getTitle());
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("recipientName", instructorUser.getFullName());
+        params.put("classTitle", clazz.getTitle());
+        params.put("classId", clazz.getId());
+        String targetUrl = frontendUrl + "/instructor/classes/" + clazz.getId();
+        // Thay NotificationType.CLASS_STATUS_UPDATE bằng Enum phù hợp của bạn nếu có (VD: CLASS_ASSIGNMENT)
+        notificationFacadeService.sendNotification(
+                instructorUser.getId(), title, content, targetUrl,
+                NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
+        );
+    }
+
+    // ==========================================
+    // 6. GỬI LỜI MỜI CHO TRỢ GIẢNG (OPERATOR)
+    // ==========================================
+    @Transactional
+    public void notifyOperatorAssigned(User operatorUser, ClassEntity clazz) {
+        String title = "🎧 Lời mời Trợ giảng lớp: " + clazz.getTitle();
+        String content = String.format("Bạn đã được gán làm nhân viên hỗ trợ (Trợ giảng) cho lớp '%s'. Vui lòng vào hệ thống để XÁC NHẬN NHẬN LỚP.", clazz.getTitle());
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("recipientName", operatorUser.getFullName());
+        params.put("classTitle", clazz.getTitle());
+        params.put("classId", clazz.getId());
+        String targetUrl = frontendUrl + "/admin/classes/" + clazz.getId();
+        notificationFacadeService.sendNotification(
+                operatorUser.getId(), title, content, targetUrl,
+                NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
         );
     }
 }

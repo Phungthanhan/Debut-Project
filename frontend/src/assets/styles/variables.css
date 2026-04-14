@@ -4,51 +4,27 @@
 
 @layer base {
   :root {
-    /* --- 1. MÀU NỀN & CHỮ (Base) --- */
-    --background: 210 20% 98%;    /* #F8F9FC - Xám xanh rất nhạt (Không dùng trắng tinh) */
-    --foreground: 222 47% 11%;    /* #0F172A - Xanh đen đậm (Chữ chính) */
-
-    /* --- 2. CARD (Thẻ nội dung) --- */
-    --card: 0 0% 100%;            /* #FFFFFF - Trắng tinh */
+    --background: 210 20% 98%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
-
-    /* --- 3. POPOVER (Menu thả xuống) --- */
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
-
-    /* --- 4. PRIMARY (Màu chủ đạo - Xanh Lam GoalIn) --- */
-    /* Hue: 217 (Xanh dương), Sat: 91%, Light: 60% -> #3B82F6 (Blue 500) */
-    /* Hoặc dùng màu đậm hơn: 221 83% 53% -> #2563EB (Blue 600) -> CHỌN CÁI NÀY CHO UY TÍN */
     --primary: 221 83% 53%;       
-    --primary-foreground: 210 40% 98%; /* Chữ trắng trên nền xanh */
-
-    /* --- 5. SECONDARY (Màu phụ - Hành động/Nút phụ) --- */
-    /* Màu xanh lá nhẹ nhàng hoặc cam tùy bạn. Ở đây chọn xanh lá Teal để hợp với Blue */
-    --secondary: 160 84% 39%;     /* #10B981 - Emerald 500 */
+    --primary-foreground: 210 40% 98%;
+    --secondary: 160 84% 39%;
     --secondary-foreground: 210 40% 98%;
-
-    /* --- 6. MUTED (Màu mờ/Nền phụ) --- */
-    --muted: 217 33% 94%;         /* #EAEEF5 - Xám xanh nhạt */
-    --muted-foreground: 215 16% 47%; /* #64748B - Xám trung tính (Chữ phụ) */
-
-    /* --- 7. ACCENT (Màu nhấn khi hover/active) --- */
+    --muted: 217 33% 94%;
+    --muted-foreground: 215 16% 47%;
     --accent: 217 33% 94%;
     --accent-foreground: 222 47% 11%;
-
-    /* --- 8. DESTRUCTIVE (Màu lỗi/Xóa) --- */
-    --destructive: 0 84% 60%;     /* #EF4444 - Red 500 */
+    --destructive: 0 84% 60%; 
     --destructive-foreground: 210 40% 98%;
-
-    /* --- 9. BORDER & INPUT --- */
-    --border: 214 32% 91%;        /* #E2E8F0 - Viền xám nhạt */
+    --border: 214 32% 91%; 
     --input: 214 32% 91%;
-    --ring: 221 83% 53%;          /* Vòng focus trùng màu Primary */
-
-    /* --- 10. RADIUS (Độ bo góc) --- */
-    --radius: 0.75rem;            /* 12px - Bo góc mềm mại hiện đại */
+    --ring: 221 83% 53%;
+    --radius: 0.75rem;
   }
-
-  /* Dark Mode (Nếu sau này cần) */
   .dark {
     --background: 222 47% 11%;
     --foreground: 210 40% 98%;
@@ -86,11 +62,9 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-feature-settings: "rlig" 1, "calt" 1; /* Tối ưu hiển thị font */
+    font-feature-settings: "rlig" 1, "calt" 1;
   }
 }
-
-/* Custom Scrollbar cho đẹp */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

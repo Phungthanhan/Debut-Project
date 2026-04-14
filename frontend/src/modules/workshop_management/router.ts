@@ -1,8 +1,7 @@
 import { type RouteRecordRaw } from "vue-router";
 
-const workshopRoutes: RouteRecordRaw[] = [
-  // 1. INSTRUCTOR
-  {
+export const instructorWorkshop: RouteRecordRaw[] = [
+{
     path: "/instructor/workshops/proposals",
     name: "instructor-workshop-proposals",
     component: () => import("./pages/instructor/WorkshopProposalList.vue"),
@@ -12,6 +11,9 @@ const workshopRoutes: RouteRecordRaw[] = [
       permissions: ["WORKSHOP_CREATE"], 
     },
   },
+]
+export const workshopRoutes: RouteRecordRaw[] = [
+  // 1. INSTRUCTOR
   
   // 2. ADMIN LIST PROPOSALS
   {
@@ -34,17 +36,6 @@ const workshopRoutes: RouteRecordRaw[] = [
       title: "Cấu hình & Vận hành Workshop",
       requiresAuth: true,
       permissions: ["WORKSHOP_MANAGE"], 
-    },
-  },
-  
-  // 4. WORKSHOP OPERATOR CONFIRM (Trợ giảng xác nhận)
-  {
-    path: "/workshop-operator-confirm",
-    name: "WorkshopOperatorConfirm",
-    component: () => import("./pages/instructor/WorkshopOperatorConfirm.vue"),
-    meta: {
-      title: "Xác nhận hỗ trợ Workshop",
-      requiresAuth: true,
     },
   },
 ];

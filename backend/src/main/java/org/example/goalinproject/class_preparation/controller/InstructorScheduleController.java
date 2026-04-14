@@ -7,8 +7,6 @@ import org.example.goalinproject.class_preparation.service.ClassPreparationServi
 import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.User;
-import org.example.goalinproject.repository.InstructorProfileRepository;
-import org.example.goalinproject.teaching_management.service.InstructorService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;

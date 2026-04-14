@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import DiscClientService from '../services/disc.service';
 
 const route = useRoute();
@@ -41,6 +41,32 @@ onMounted(async () => {
 });
 
 const handleSubmit = async () => {
+  // --- THÊM ĐOẠN CHECK VALIDATION NÀY ---
+    let isAllAnswered = true;
+    for (const q of survey.value?.questions || []) {
+      const ans = answers.value[q.id.toString()];
+      if (!ans || (Array.isArray(ans) && ans.length === 0)) {
+        isAllAnswered = false;
+        break;
+      }
+    }
+
+    if (!isAllAnswered) {
+      ElMessage.warning('Vui lòng trả lời tất cả các câu hỏi trước khi hoàn tất!');
+      return; // Dừng lại, không cho gọi API
+    }
+
+    // 2. THÊM HỘP THOẠI CONFIRM
+    try {
+      await ElMessageBox.confirm('Bạn đã kiểm tra kỹ thông tin chưa? Nhấn "Hoàn tất" để gửi nhé!', 'Xác nhận gửi', {
+        confirmButtonText: 'Hoàn tất',
+        cancelButtonText: 'Xem lại',
+        type: 'info'
+      });
+    } catch (cancel) {
+      return; 
+    }
+    // 3. GỌI API NỘP BÀI
     submitting.value = true;
     try {
       const res = await DiscClientService.submitSurvey(surveyId, discAttemptId, answers.value);

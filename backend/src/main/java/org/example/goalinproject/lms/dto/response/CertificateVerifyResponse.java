@@ -10,7 +10,9 @@ public class CertificateVerifyResponse {
     private boolean isValid;
     private String studentEmail;
     private String courseName;
+    private Long courseId;
     private LocalDateTime issuedAt;
     private String certificateCode;
     private String message;
+    private String pdfUrl; // 🔥 THÊM DÒNG NÀY
 }

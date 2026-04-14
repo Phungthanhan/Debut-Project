@@ -16,7 +16,7 @@ export interface FeedbackForm {
   id?: number;
   code: string;
   name: string;
-  appliesTo: string; // 'PUBLIC_CLASS', 'COACHING_1_1', ...
+  appliesTo: string; 
   version: number;
   isActive?: boolean;
   
@@ -58,5 +58,8 @@ export const FeedbackService = {
   },
   deleteQuestion(formId: number, questionId: number) {
     return request.delete(`/admin/feedback-questions/${questionId}`);
+  },
+  cloneForm(formId: number) {
+    return request.post(`/admin/feedback-forms/${formId}/clone`);
   },
 };

@@ -65,6 +65,7 @@
         >
           <el-input
             v-model="form.reason"
+            maxlength="500" show-word-limit
             type="textarea"
             placeholder="VD: Giảng viên bị ốm đột xuất, xe hỏng..."
             :rows="3"
@@ -165,6 +166,7 @@
         >
           <el-input
             v-model="form.adminNote"
+            maxlength="500" show-word-limit
             placeholder="Ghi chú nội bộ..."
             class="premium-input"
             size="large"
@@ -219,6 +221,23 @@ const defaultTime = new Date(2000, 1, 1, 12, 0, 0);
 const assignMode = ref("BROADCAST");
 const instructorList = ref<any[]>([]);
 
+const checkValidText = (rule: any, value: any, callback: any) => {
+  if (!value || value.trim() === "") return callback();
+
+  const hasLetterOrNumber = /[a-zA-Z0-9À-ỹ\u0100-\u017F\u1EA0-\u1EF9]/.test(
+    value,
+  );
+
+  if (!hasLetterOrNumber) {
+    return callback(
+      new Error(
+        "Không được chỉ nhập mỗi ký tự đặc biệt (Phải chứa chữ cái hoặc số)",
+      ),
+    );
+  }
+  callback();
+};
+
 const form = reactive({
   reason: "",
   minScore: 80,
@@ -228,17 +247,96 @@ const form = reactive({
 });
 
 const rules = reactive({
-  reason: [{ required: true, message: "Vui lòng nhập lý do", trigger: "blur" }],
+  reason: [
+    { required: true, message: "Vui lòng nhập lý do", trigger: "blur" },
+    {
+      min: 3,
+      max: 500,
+      message: "Lý do phải có độ dài từ 3 đến 500 ký tự",
+      trigger: "blur",
+    },
+    { validator: checkValidText, trigger: "blur" },
+  ],
+
+  adminNote: [
+    {
+      min: 3,
+      max: 200,
+      message: "Ghi chú phải có độ dài từ 3 đến 200 ký tự",
+      trigger: "blur",
+    },
+    { validator: checkValidText, trigger: "blur" },
+  ],
+
   expiresAt: [
     { required: true, message: "Vui lòng chọn hạn chót", trigger: "change" },
+    {
+      validator: (rule: any, value: any, callback: any) => {
+        if (!value) return callback();
+
+        const now = dayjs();
+        const expireTime = dayjs(value);
+
+        // 1. Không chọn thời gian quá khứ (Cách hiện tại tối thiểu 15p)
+        if (expireTime.isBefore(now.add(15, "minute"))) {
+          return callback(
+            new Error("Hạn chót phải cách thời điểm hiện tại ít nhất 15 phút"),
+          );
+        }
+
+        // 2. Không chọn thời gian quá xa (Vượt quá 1 tháng)
+        if (expireTime.isAfter(now.add(1, "month"))) {
+          return callback(
+            new Error("Hạn chót không được vượt quá 1 tháng kể từ hiện tại"),
+          );
+        }
+
+        // 3. Phải trước giờ học tối thiểu 30 phút
+        if (props.scheduleData?.startTime) {
+          const startTime = dayjs(props.scheduleData.startTime);
+          if (expireTime.isAfter(startTime.subtract(30, "minute"))) {
+            return callback(
+              new Error("Hạn chót phải trước giờ bắt đầu học ít nhất 30 phút"),
+            );
+          }
+        }
+
+        callback();
+      },
+      trigger: "change",
+    },
   ],
+
   targetInstructorId: [
     {
-      required: true,
       validator: (rule: any, value: any, callback: any) => {
-        if (assignMode.value === "DIRECT" && !value)
-          callback(new Error("Vui lòng chọn giảng viên"));
-        else callback();
+        if (assignMode.value === "DIRECT" && (!value || value === "")) {
+          callback(new Error("Vui lòng chỉ định một giảng viên đích danh"));
+        } else {
+          callback();
+        }
+      },
+      trigger: "change",
+    },
+  ],
+
+  minScore: [
+    {
+      validator: (rule: any, value: any, callback: any) => {
+        if (assignMode.value === "BROADCAST") {
+          if (
+            value === null ||
+            value === undefined ||
+            value < 0 ||
+            value > 100
+          ) {
+            callback(new Error("Uy tín tối thiểu bắt buộc từ 0 đến 100"));
+          } else {
+            callback();
+          }
+        } else {
+          callback();
+        }
       },
       trigger: "change",
     },
@@ -268,8 +366,9 @@ watch(
       if (props.scheduleData)
         form.expiresAt = dayjs(props.scheduleData.startTime)
           .subtract(30, "minute")
-          .toDate();
-      else form.expiresAt = dayjs().add(2, "hour").toDate();
+          .format("YYYY-MM-DD HH:mm:ss");
+      else
+        form.expiresAt = dayjs().add(2, "hour").format("YYYY-MM-DD HH:mm:ss");
     }
   },
 );

@@ -25,6 +25,7 @@ export interface WorkshopProposal {
   instructorName?: string;
   feedbackFormName?: string;
   confirmedBy?: string;
+  instructorConfirmed?: boolean;
 }
 
 // 2. Class Entity (Lớp học/Workshop thực tế)
@@ -44,6 +45,7 @@ export interface WorkshopClass {
   operatorId?: number;
   operatorStatus?: string;
   googleEventId?: string;
+  feedbackFormId?: number;
 }
 
 // 3. Rules (Quy tắc vận hành)
@@ -185,6 +187,7 @@ class WorkshopService {
   async cancelWorkshop(id: number, reason: string): Promise<any> {
     return request.post(`/admin/workshops/${id}/cancel`, { reason });
   }
+  
 
   // ------------------------------------------
   // KHU VỰC 4: TIỆN ÍCH CHUNG

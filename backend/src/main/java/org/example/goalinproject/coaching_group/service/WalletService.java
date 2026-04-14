@@ -6,6 +6,7 @@ import org.example.goalinproject.coaching_group.dto.response.WalletTransactionRe
 import org.example.goalinproject.coaching_group.dto.response.WithdrawResponse;
 import org.example.goalinproject.entity.UserWallet;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public interface WalletService {
@@ -19,4 +20,6 @@ public interface WalletService {
     WithdrawResponse requestWithdrawal(Long userId, WithdrawRequest request);
 
     void sendWithdrawalOtp(Long userId);
+
+    void refundToWallet(Long userId, BigDecimal amount, String note, Long referenceId);
 }

@@ -11,8 +11,10 @@ import org.example.goalinproject.entity.CoachingSession;
 import java.util.List;
 
 public interface CoachingService {
-    PageResponse<CoachingResponse> getAllSessions(int page, int size, String search, String statusStr, String priceRange, List<String> dateRange);
-    CoachingResponse createSession(CoachingCreateRequest request);
+    PageResponse<CoachingResponse> getAllSessions(
+            int page, int size, String search, String statusStr, String priceRange, List<String> dateRange,
+            Long studentId, Long instructorId, Long operatorId, String sort
+    );    CoachingResponse createSession(CoachingCreateRequest request);
     CoachingResponse getSessionDetail(Long id);
     CoachingResponse updateSession(Long id, CoachingCreateRequest request);
     void deleteSession(Long id);

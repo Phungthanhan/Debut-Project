@@ -2,6 +2,7 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.coaching_group.enums.DifficultyLevel;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -52,4 +53,16 @@ public class CoachingPathway {
     @LastModifiedDate
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(name = "feedback_form_id")
+    private Long feedbackFormId;
+    @Column(name = "thumbnail_url", length = 1000)
+    private String thumbnailUrl;
+
+    @Column(name = "total_enrolled")
+    private Integer totalEnrolled = 0;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "difficulty_level", length = 50)
+    private DifficultyLevel difficultyLevel = DifficultyLevel.BEGINNER;
 }

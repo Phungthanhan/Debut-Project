@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
-// Thêm icon History và GraduationCap từ Lucide cho menu học viên
-import { BookOpen, Gift, History, GraduationCap } from "lucide-vue-next"; 
+import { BookOpen, History, GraduationCap, MonitorPlay } from "lucide-vue-next"; 
+import { ArrowDown, Position, Wallet, Compass } from "@element-plus/icons-vue";
 import AppFooter from "@/layouts/AppFooter.vue";
+// 🔥 IMPORT UserDropdown
 import UserDropdown from "@/shared/components/UserDropdown.vue";
 
 const authStore = useAuthStore();
@@ -35,8 +36,34 @@ const authStore = useAuthStore();
               <GraduationCap class="w-4 h-4" /> Lớp học của tôi
             </router-link>
 
+            <el-dropdown trigger="click" popper-class="custom-dropdown">
+              <div class="text-slate-600 hover:text-primary transition flex items-center gap-1.5 cursor-pointer outline-none">
+                <MonitorPlay class="w-4 h-4" /> Coaching Group
+                <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+              </div>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item>
+                    <router-link to="/enrollment/coaching-group/orientation" class="flex items-center gap-2 w-full text-slate-700 hover:text-primary">
+                      <el-icon><Compass /></el-icon> Khảo sát định hướng
+                    </router-link>
+                  </el-dropdown-item>
+                  <el-dropdown-item>
+                    <router-link to="/enrollment/coaching-group/waiting-pool" class="flex items-center gap-2 w-full text-slate-700 hover:text-primary">
+                      <el-icon><Position /></el-icon> Trạng thái Bể chờ ghép lớp
+                    </router-link>
+                  </el-dropdown-item>
+                  <el-dropdown-item divided>
+                    <router-link to="/enrollment/coaching-group/wallet" class="flex items-center gap-2 w-full text-slate-700 hover:text-primary font-bold">
+                      <el-icon><Wallet /></el-icon> Ví tín dụng (Hoàn tiền)
+                    </router-link>
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+
             <router-link to="/enrollment/payment-history" active-class="text-primary font-bold" class="text-slate-600 hover:text-primary transition flex items-center gap-1.5">
-              <History class="w-4 h-4" /> Lịch sử thanh toán
+              <History class="w-4 h-4" /> Lịch sử giao dịch
             </router-link>
           </template>
         </nav>
@@ -72,4 +99,13 @@ const authStore = useAuthStore();
 /* Hiệu ứng chuyển trang mượt mà */
 .fade-enter-active, .fade-leave-active { transition: opacity 0.25s ease-in-out; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
+
+/* Custom css cho router link bên trong dropdown để bỏ viền focus */
+.custom-dropdown a {
+  text-decoration: none;
+  outline: none;
+}
+.custom-dropdown a:hover {
+  text-decoration: none;
+}
 </style>

@@ -24,11 +24,13 @@ export const useOperatingStore = defineStore('operating', () => {
   const pendingSchedules = ref<MyScheduleResponse[]>([]);
   const incidents = ref<IncidentResponse[]>([]);
   
-  const filters = ref({
+ const filters = ref({
     fromDate: dayjs().format('YYYY-MM-DD'),
     toDate: dayjs().format('YYYY-MM-DD'),
-    keyword: ''
+    keyword: '',
+    status: 'ALL' // 🔥 Bổ sung thêm dòng này
   });
+
   
   const currentSchedule = ref<ScheduleDetailResponse | null>(null);
   const participants = ref<ParticipantResponse[]>([]);
@@ -41,28 +43,81 @@ export const useOperatingStore = defineStore('operating', () => {
   // ACTIONS - DASHBOARD
   // ==========================================
 
+
   const fetchSchedules = async () => {
     loading.value = true;
     try {
-      const params = {
+      // 1. Params cho Lịch đã nhận
+      // 🔥 FIX LỖI NGÀY: Ép to_date bằng luôn from_date để luôn tìm kiếm trọn vẹn trong 1 ngày được chọn
+      const paramsAccepted: any = {
         from_date: filters.value.fromDate,
-        to_date: filters.value.toDate,
-        keyword: filters.value.keyword
+        to_date: filters.value.fromDate, 
+        status: 'ACCEPTED' 
       };
 
+      // 2. Params cho Yêu cầu mới 
+      // 🔥 FIX LỖI TÀNG HÌNH: Luôn lấy từ 00:00 sáng hôm nay đến 3 tháng sau.
+      // Dù bây giờ là 9h tối, hệ thống vẫn sẽ vét sạch các lớp chờ nhận từ sáng nay!
+      const paramsPending: any = {
+        from_date: dayjs().format('YYYY-MM-DD'),
+        to_date: dayjs().add(3, 'month').format('YYYY-MM-DD'),
+        status: 'PENDING'
+      };
+
+      if (filters.value.keyword && filters.value.keyword.trim() !== '') {
+        paramsAccepted.keyword = filters.value.keyword.trim();
+        paramsPending.keyword = filters.value.keyword.trim();
+      }
+
+      // Gọi 2 API song song
       const [resAccepted, resPending] = await Promise.all([
-        OperatingService.getMySchedules({ 
-          status: 'ACCEPTED', 
-          ...params 
-        }),
-        OperatingService.getMySchedules({ 
-          status: 'PENDING', 
-          ...params 
-        })
+        OperatingService.getMySchedules(paramsAccepted),
+        OperatingService.getMySchedules(paramsPending)
       ]);
 
-      if (resAccepted.code === 1000) acceptedSchedules.value = resAccepted.result || [];
-      if (resPending.code === 1000) pendingSchedules.value = resPending.result || [];
+      let acceptedList = resAccepted.code === 1000 ? resAccepted.result : [];
+      let pendingList = resPending.code === 1000 ? resPending.result : [];
+
+      // ==================================================
+      // XỬ LÝ LỌC & SẮP XẾP TRÊN FRONTEND
+      // ==================================================
+
+      // Lọc theo trạng thái (LIVE, UPCOMING, COMPLETED)
+      if (filters.value.status !== 'ALL') {
+        acceptedList = acceptedList.filter((item: any) => item.schedule_status === filters.value.status);
+      }
+
+      // Sắp xếp: Ưu tiên Trạng thái -> Mới tương tác -> Giờ học
+      acceptedList.sort((a: any, b: any) => {
+        const getStatusWeight = (status: string) => {
+          if (status === 'LIVE') return 1;
+          if (status === 'UPCOMING') return 2;
+          if (status === 'COMPLETED') return 3;
+          return 4; 
+        };
+
+        const weightA = getStatusWeight(a.schedule_status);
+        const weightB = getStatusWeight(b.schedule_status);
+
+        if (weightA !== weightB) {
+          return weightA - weightB; 
+        }
+
+        const timeA = a.updated_at ? new Date(a.updated_at).getTime() : 0;
+        const timeB = b.updated_at ? new Date(b.updated_at).getTime() : 0;
+        
+        if (timeA !== timeB) {
+          return timeB - timeA; 
+        }
+        
+        const startA = a.start_time ? new Date(a.start_time).getTime() : 0;
+        const startB = b.start_time ? new Date(b.start_time).getTime() : 0;
+        return startA - startB; 
+      });
+
+      acceptedSchedules.value = acceptedList;
+      pendingSchedules.value = pendingList;
+
     } catch (error) {
       console.error('Lỗi tải lịch trực:', error);
       ElMessage.error('Không thể tải dữ liệu lịch trực.');
@@ -71,7 +126,7 @@ export const useOperatingStore = defineStore('operating', () => {
     }
   };
 
-  const setFilters = async (newFilters: { fromDate: string; toDate: string; keyword: string }) => {
+  const setFilters = async (newFilters: { fromDate: string; toDate: string; keyword: string; status: string }) => {
     filters.value = newFilters;
     await fetchSchedules(); 
   };
@@ -305,6 +360,38 @@ export const useOperatingStore = defineStore('operating', () => {
     }
   };
 
+  const generateMeetingLink = async (id: number, type: ScheduleType) => {
+  processing.value = true;
+  try {
+    const res: any = await OperatingService.generateMeetingLink(id, type);
+    
+    // BE của bạn trả link về ở trường message
+    const link = res.result || res.message;
+
+    if (res.code === 1000 && link && link.startsWith('http')) {
+      // 🔥 SỬA: Cập nhật state bằng cách thay thế Object để ép Vue render lại
+      if (currentSchedule.value) {
+        currentSchedule.value = {
+          ...currentSchedule.value,
+          meeting_link: link, // Đảm bảo trùng với tên trường ở giao diện
+          is_custom_meeting_link: false
+        };
+      }
+      
+      ElMessage.success('Đã khởi tạo link Google Meet tự động.');
+      return link; 
+    }
+  } catch (error: any) {
+    ElMessage.error(error.response?.data?.message || 'Lỗi khi tạo link tự động.');
+  } finally {
+    processing.value = false;
+  }
+  return null;
+};
+
+  // NHỚ EXPORT HÀM NÀY Ở RETURN CUỐI FILE NHÉ:
+  // generateMeetingLink,
+
   return {
     acceptedSchedules,
     pendingSchedules,
@@ -330,6 +417,7 @@ export const useOperatingStore = defineStore('operating', () => {
     fetchRecap,
     saveRecordingLink,
     saveDraftRecap,
-    publishRecap
+    publishRecap,
+    generateMeetingLink
   };
 });

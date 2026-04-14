@@ -131,4 +131,8 @@ export const ClassService = {
   transferOwner(id: number, newOwnerId: number) {
     return request.put(`/admin/classes/${id}/transfer-owner`, { newOwnerId });
   },
+  // 🔥 TẠO LINK GOOGLE MEET TỰ ĐỘNG
+    generateMeetLink(payload: any): Promise<ApiResponse> {
+        return request.post('/admin/classes/generate-meet-link', payload);
+    }
 };

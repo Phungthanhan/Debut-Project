@@ -76,6 +76,7 @@ public enum ErrorCode {
     VOUCHER_NOT_APPLICABLE(1055, "Mã giảm giá không áp dụng cho dịch vụ này", HttpStatus.BAD_REQUEST),
     PAYMENT_ALREADY_PROCESSED(1056, "Giao dịch đã hoàn thành", HttpStatus.BAD_REQUEST),
     TRANSACTION_NOT_FOUND(1057, "Không tìm thấy giao dịch", HttpStatus.BAD_REQUEST),
+    ALREADY_IN_WAITLIST(1058, "Đã ở trong waitlist", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;

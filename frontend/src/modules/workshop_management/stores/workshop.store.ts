@@ -14,9 +14,7 @@ export const useWorkshopStore = defineStore("workshop", {
   state: () => ({
     // Instructor State
     myProposals: [] as WorkshopProposal[],
-    feedbackForms: [] as any[], // Danh sách form đánh giá để chọn
-
-    // Admin State
+    feedbackForms: [] as any[], 
     adminProposals: [] as WorkshopProposal[],
     currentWorkshop: null as WorkshopClass | null,
 

@@ -143,31 +143,11 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
     // =======================================================================
     @Override
     public List<StudentInClassResponse> getStudentsByHeatmapCell(String tagKey, String timeSlot) {
-        log.info("Admin is viewing Heatmap Cell - Tag: {}, TimeSlot: {}", tagKey, timeSlot);
-
-        String dayOfWeekPrefix = "";
-        String exactTimeSlot = timeSlot;
-
-        if (timeSlot.contains("_")) {
-            String[] parts = timeSlot.split("_");
-            if (parts.length >= 2) {
-                dayOfWeekPrefix = parts[0];
-                exactTimeSlot = parts[1];
-            }
-            if (!exactTimeSlot.contains(":") && exactTimeSlot.matches(".*\\d.*")) {
-                exactTimeSlot += ":00";
-            }
-        }
-
-        org.example.goalinproject.coaching_group.enums.DayOfWeekEnum dayEnum =
-                org.example.goalinproject.coaching_group.enums.DayOfWeekEnum.valueOf(dayOfWeekPrefix);
-
-        List<ClassBooking> waitingBookings = classBookingRepository.findWaitingBookingsByTagAndTime(tagKey, dayEnum, exactTimeSlot);
+        log.info("Admin is viewing Pool Group - Tag: {}", tagKey);
+        List<ClassBooking> waitingBookings = classBookingRepository.findWaitingBookingsByTag(tagKey);
 
         return waitingBookings.stream().map(booking -> {
             StudentProfiles profile = studentProfileRepository.findByUserId(booking.getStudentId()).orElse(null);
-
-            // 🔥 LOGIC BẮT CONFLICT: Xác định em này có đang nằm ở lớp Draft khác không
             boolean isInOtherDraft = booking.getStatus() == BookingStatus.PROPOSED_MATCH && booking.getMatchedClassId() != null;
 
             return StudentInClassResponse.builder()
@@ -176,9 +156,9 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
                     .targetType(profile != null ? profile.getTargetType() : "UNKNOWN")
                     .discType(profile != null ? profile.getLatestDiscType() : tagKey)
                     .classId(booking.getMatchedClassId())
-                    .createdAt(booking.getCreatedAt())
+                    .createdAt(booking.getUpdatedAt() != null ? booking.getUpdatedAt() : booking.getCreatedAt())
                     .isInOtherDraft(isInOtherDraft)
-                    .isAlreadyMatched(false) // Trong ô Heatmap thì chỉ có WAITING hoặc PROPOSED
+                    .isAlreadyMatched(false)
                     .build();
         }).collect(Collectors.toList());
     }

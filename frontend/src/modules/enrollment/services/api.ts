@@ -63,11 +63,13 @@ export const EnrollmentAPI = {
   },
 
   getJoinInfo(classId: number) {
-    return request.post<ApiResponse<JoinInfo>>(`/classes/${classId}/join`);
+    // Đổi thành GET và thêm /enrollment/.../join-info cho khớp BE
+    return request.get<ApiResponse<JoinInfo>>(`/enrollment/classes/${classId}/join-info`);
   },
 
   getClassDetail(classId: number) {
-    return request.get<ApiResponse<ClassDetail>>(`/classes/${classId}`);
+    // Thêm /enrollment
+    return request.get<ApiResponse<ClassDetail>>(`/enrollment/classes/${classId}`);
   },
 
   verifyPayment: async (queryParams: any) => {
@@ -99,5 +101,36 @@ export const EnrollmentAPI = {
 
   submitCoachingSurvey(surveyId: number, payload: { answers: { questionId: number, selectedOptionId: string }[] }) {
     return request.post<ApiResponse<any>>(`/coaching-surveys/${surveyId}/submit`, payload);
-  }
+  },
+// ==========================================
+  // 🔥 API FEEDBACK LỚP HỌC (MỚI CHUYỂN SANG)
+  // ==========================================
+  
+  // 1. Lấy danh sách câu hỏi theo classId
+  getFeedbackQuestions(classId: number, params?: { type: string }) {
+  return request.get<ApiResponse<any>>(`/feedback-questions/class/${classId}`, { params });
+},
+
+  // 2. Gửi form đánh giá
+  submitClassFeedback(payload: { 
+  classId: number, 
+  targetType?: string, 
+  answers: { 
+    questionId: number, 
+    targetId?: number | null, // ID của Mentor cụ thể
+    answerRating?: number, 
+    answerText?: string 
+  }[] 
+}) {
+  return request.post<ApiResponse<any>>('/feedback-answers/submit', payload);
+},
+
+  // 3. Xem lại đánh giá đã gửi
+  getMyClassFeedback(classId: number, params?: { type: string }) {
+  return request.get<ApiResponse<any>>(`/feedback-answers/class/${classId}/my-response`, { params });
+},
+registerFreeClass(classId: number) {
+    // Ép kiểu generic nếu cấu trúc bạn muốn là ApiResponse cơ bản
+    return request.post<ApiResponse<any>>(`/enrollment/classes/${classId}/register`);
+  },
 };

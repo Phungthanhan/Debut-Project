@@ -20,4 +20,5 @@ public interface FeedbackFormRepository extends JpaRepository<FeedbackForm, Long
             @Param("appliesTo") String appliesTo,
             Pageable pageable
     );
+    boolean existsByCode(String code);
 }

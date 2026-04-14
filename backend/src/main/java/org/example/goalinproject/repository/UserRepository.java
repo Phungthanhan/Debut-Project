@@ -28,7 +28,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query(value = "SELECT DISTINCT u.* FROM users u " +
             "JOIN user_roles ur ON u.id = ur.user_id " +
             "JOIN roles r ON ur.role_id = r.id " +
-            "WHERE r.is_system_role = true", nativeQuery = true)
+            "WHERE r.name = 'OFFICE_STAFF'", nativeQuery = true)
     List<User> findAvailableOperators();
 
     @Query(value = "SELECT u.* FROM users u " +
@@ -91,5 +91,27 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "LEFT JOIN StudentProfiles sp ON sp.user.id = u.id " +
             "WHERE u.email = :identifier OR sp.phone = :identifier")
     Optional<User> findUserByEmailOrPhone(@Param("identifier") String identifier);
+
+    @Query("""
+        SELECT DISTINCT u 
+        FROM User u 
+        JOIN ClassEntity c ON c.instructorId = u.id 
+        JOIN ClassParticipation cp ON cp.classId = c.id 
+        WHERE cp.studentId = :studentId 
+          AND c.blueprintId IN (
+              SELECT ps.blueprintId 
+              FROM PathwaySession ps 
+              WHERE ps.pathwayId = (
+                  SELECT ps2.pathwayId 
+                  FROM PathwaySession ps2 
+                  JOIN ClassEntity c2 ON c2.blueprintId = ps2.blueprintId 
+                  WHERE c2.id = :currentClassId
+              )
+          )
+    """)
+    List<User> findInstructorsByStudentPathway(
+            @Param("studentId") Long studentId,
+            @Param("currentClassId") Long currentClassId
+    );
 
 }

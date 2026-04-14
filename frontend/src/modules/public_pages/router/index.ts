@@ -1,12 +1,17 @@
-// src/modules/public_pages/router/index.ts
+// frontend/src/modules/public_pages/router/index.ts
 import { type RouteRecordRaw } from 'vue-router';
 
 const publicRoutes: RouteRecordRaw[] = [
   {
     path: '/',
-    // Sử dụng Layout riêng cho trang Public (Không dùng MainLayout của Dashboard)
     component: () => import('../components/PublicLayout.vue'), 
     children: [
+      {
+        path: '',
+        name: 'home',
+        component: () => import('../pages/GoalinDarkHome.vue'),
+        meta: { title: 'Trang chủ Goalin', requiresAuth: false }
+      },
       {
         path: 'about-us',
         name: 'public-about-us',
@@ -37,34 +42,30 @@ const publicRoutes: RouteRecordRaw[] = [
         component: () => import('../pages/ContactPage.vue'),
         meta: { title: 'Liên hệ', requiresAuth: false }
       },
-      // src/modules/public_pages/router/index.ts
-// ... (code cũ)
-
-// Thêm vào trong mảng children của publicRoutes:
-{
-  path: 'terms-of-service',
-  name: 'public-terms',
-  component: () => import('../pages/TermsOfServicePage.vue'),
-  meta: { title: 'Điều khoản sử dụng', requiresAuth: false }
-},
-{
-  path: 'privacy-policy',
-  name: 'public-privacy',
-  component: () => import('../pages/PrivacyPolicyPage.vue'),
-  meta: { title: 'Chính sách bảo mật', requiresAuth: false }
-},
-{
-  path: 'payment-policy',
-  name: 'public-payment-policy',
-  component: () => import('../pages/PaymentPolicyPage.vue'),
-  meta: { title: 'Chính sách Thanh toán', requiresAuth: false }
-},
-{
-  path: 'faq',
-  name: 'public-faq',
-  component: () => import('../pages/FaqPage.vue'),
-  meta: { title: 'Câu hỏi thường gặp', requiresAuth: false }
-}
+      {
+        path: 'terms-of-service',
+        name: 'public-terms',
+        component: () => import('../pages/TermsOfServicePage.vue'),
+        meta: { title: 'Điều khoản sử dụng', requiresAuth: false }
+      },
+      {
+        path: 'privacy-policy',
+        name: 'public-privacy',
+        component: () => import('../pages/PrivacyPolicyPage.vue'),
+        meta: { title: 'Chính sách bảo mật', requiresAuth: false }
+      },
+      {
+        path: 'payment-policy',
+        name: 'public-payment-policy',
+        component: () => import('../pages/PaymentPolicyPage.vue'),
+        meta: { title: 'Chính sách Thanh toán', requiresAuth: false }
+      },
+      {
+        path: 'faq',
+        name: 'public-faq',
+        component: () => import('../pages/FaqPage.vue'),
+        meta: { title: 'Câu hỏi thường gặp', requiresAuth: false }
+      }
     ]
   }
 ];

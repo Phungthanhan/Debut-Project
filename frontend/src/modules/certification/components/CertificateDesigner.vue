@@ -85,6 +85,9 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import { Delete, Document } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import { CertificationService } from '../services/certification.service';
+import { useLmsAdminStore } from '@/modules/lms_admin/stores/lms-admin.store'; // Nhớ check lại đường dẫn cho đúng nhé
+
+const lmsStore = useLmsAdminStore();
 
 const props = defineProps<{ courseId: number }>();
 const canvasRef = ref<HTMLElement | null>(null);
@@ -167,19 +170,60 @@ const loadFonts = async () => {
 const saveConfig = async () => {
   if (!props.courseId) return ElMessage.error("Thiếu ID khóa học");
   isSaving.value = true;
+  
   try {
     const formData = new FormData();
     formData.append('configJson', JSON.stringify(fields.value));
-    if (pdfFile.value) formData.append('file', pdfFile.value);
+    
+    if (pdfFile.value) {
+      formData.append('file', pdfFile.value);
+    }
+    
     await CertificationService.saveConfig(props.courseId, formData);
-    ElMessage.success("Đã lưu cấu hình lên Cloudinary!");
-  } catch (e) {
-    ElMessage.error("Lỗi khi lưu");
+    ElMessage.success("Đã lưu cấu hình và upload Phôi thành công!");
+    
+  } catch (e: any) {
+    // 🔥 ĐÃ SỬA: In lỗi chi tiết ra màn hình F12 và hiển thị lý do cụ thể
+    console.error("🚨 LỖI API LƯU CHỨNG CHỈ:", e);
+    ElMessage.error(e.response?.data?.message || "Có lỗi xảy ra từ Server (Xem F12)");
   } finally {
     isSaving.value = false;
   }
 };
 
-onMounted(loadFonts);
+// --- HÀM MỚI: TẢI LẠI DỮ LIỆU CŨ TỪ DATABASE ---
+const loadExistingConfig = async () => {
+  // 1. Nếu vô tình F5 trang làm mất state của store, ta gọi lại API lấy danh sách
+  if (!lmsStore.courses || lmsStore.courses.length === 0) {
+    await lmsStore.fetchCourses();
+  }
+
+  // 2. Tìm đúng khóa học đang cấu hình
+  const course: any = lmsStore.courses.find((c: any) => c.id === props.courseId);
+
+  if (course) {
+    // 3. Phục hồi Tọa độ các trường (Fields)
+    const configStr = course.certificateConfig || course.certificate_config;
+    if (configStr) {
+      try {
+        fields.value = JSON.parse(configStr);
+      } catch (error) {
+        console.error("Lỗi khi đọc JSON cấu hình:", error);
+      }
+    }
+
+    // 4. Phục hồi Phôi PDF/Ảnh (Template URL)
+    const templateUrl = course.certificateTemplateUrl || course.certificate_template_url;
+    if (templateUrl) {
+      pdfPreviewUrl.value = templateUrl;
+    }
+  }
+};
+
+// --- SỬA LẠI ONMOUNTED ---
+onMounted(() => {
+  loadFonts();
+  loadExistingConfig(); // Kích hoạt hàm phục hồi khi mở trang
+});
 onUnmounted(stopDrag);
 </script>

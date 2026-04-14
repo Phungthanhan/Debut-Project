@@ -1,23 +1,28 @@
 <template>
-  <div>
-    <h2 class="text-[var(--text-xl)] font-[var(--fw-semibold)] mb-2 text-center text-[var(--text-primary)]">
-      Đặt lại mật khẩu
-    </h2>
+  <div class="auth-panel">
+    <div class="mb-6 text-center">
+      <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-primary-bg)] text-[var(--color-primary)] shadow-sm">
+        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+      <h2 class="mb-2 text-center text-[var(--text-xl)] font-[var(--fw-semibold)] text-[var(--text-primary)]">
+        Đặt lại mật khẩu
+      </h2>
+    </div>
 
-    <div v-if="!token && !isSuccess" class="text-center mt-6">
+    <div v-if="!token && !isSuccess" class="mt-6 text-center">
       <BaseAlert 
         title="Liên kết không hợp lệ" 
         description="Đường dẫn này thiếu mã xác thực (token). Vui lòng kiểm tra lại email hoặc gửi yêu cầu mới." 
         :closable="false"
-        class="border-l-4 border-l-[var(--color-disc-d)] mb-4"
+        class="mb-4 border-l-4 border-l-[var(--color-disc-d)]"
       />
-      <router-link to="/auth/forgot-password" class="text-[var(--color-primary)] font-[var(--fw-medium)] hover:underline">
+      <router-link to="/auth/forgot-password" class="font-[var(--fw-medium)] text-[var(--color-primary)] hover:underline">
         Gửi lại yêu cầu quên mật khẩu
       </router-link>
     </div>
 
     <div v-else-if="!isSuccess">
-      <p class="text-center text-[var(--text-secondary)] mb-6 text-[var(--text-sm)]">
+      <p class="mx-auto mb-6 max-w-sm text-center text-[var(--text-sm)] leading-6 text-[var(--text-secondary)]">
         Vui lòng nhập mật khẩu mới cho tài khoản của bạn.
       </p>
 
@@ -30,7 +35,7 @@
         />
       </div>
 
-      <form @submit.prevent="handleReset" class="space-y-4">
+      <form @submit.prevent="handleReset" class="space-y-5">
         <BaseInputPassword 
           v-model="password" 
           label="Mật khẩu mới" 
@@ -49,7 +54,7 @@
         <BaseButton 
           type="submit" 
           variant="default" 
-          class="w-full mt-2"
+          class="mt-2 w-full !h-11 !rounded-xl shadow-lg shadow-blue-500/20"
           :disabled="isLoading"
         >
           <span v-if="isLoading" class="flex items-center gap-2">
@@ -63,16 +68,16 @@
         </BaseButton>
       </form>
 
-      <div class="mt-6 text-center">
+      <div class="mt-6 border-t border-slate-100 pt-5 text-center">
         <router-link to="/auth/login" class="text-[var(--text-sm)] text-[var(--text-secondary)] hover:text-[var(--color-primary)]">
           ← Quay lại đăng nhập
         </router-link>
       </div>
     </div>
 
-    <div v-else class="text-center space-y-6 animate-fade-in pt-4">
+    <div v-else class="animate-fade-in space-y-6 pt-4 text-center">
       <div class="flex justify-center">
-        <div class="w-16 h-16 bg-[var(--color-disc-s-bg)] rounded-full flex items-center justify-center text-[var(--color-disc-s)]">
+        <div class="flex h-20 w-20 items-center justify-center rounded-full bg-[var(--color-disc-s-bg)] text-[var(--color-disc-s)] shadow-sm ring-8 ring-[var(--color-disc-s-bg)]/40">
           <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
       </div>
@@ -81,13 +86,13 @@
         <h3 class="text-[var(--text-lg)] font-[var(--fw-semibold)] text-[var(--color-disc-s)]">
           Đổi mật khẩu thành công!
         </h3>
-        <p class="text-[var(--text-sm)] text-[var(--text-secondary)]">
+        <p class="mx-auto max-w-sm text-[var(--text-sm)] leading-6 text-[var(--text-secondary)]">
           Mật khẩu của bạn đã được cập nhật. Bây giờ bạn có thể đăng nhập bằng mật khẩu mới.
         </p>
       </div>
 
       <BaseButton 
-        class="w-full bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white"
+        class="w-full !h-11 !rounded-xl bg-[var(--color-primary)] text-white shadow-lg shadow-blue-500/20 hover:bg-[var(--color-primary-hover)]"
         @click="router.push('/auth/login')"
       >
         Đăng nhập ngay
@@ -101,7 +106,6 @@ import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import request from '@/shared/services/request';
 
-// Components
 import BaseInputPassword from '@/shared/components/base/BaseInputPassword.vue';
 import BaseButton from '@/shared/components/base/BaseButton.vue';
 import BaseAlert from '@/shared/components/base/BaseAlert.vue';
@@ -109,7 +113,6 @@ import BaseAlert from '@/shared/components/base/BaseAlert.vue';
 const route = useRoute();
 const router = useRouter();
 
-// State
 const token = ref<string>('');
 const password = ref('');
 const confirmPassword = ref('');
@@ -117,16 +120,13 @@ const isLoading = ref(false);
 const isSuccess = ref(false);
 const errorMessage = ref('');
 
-// Lấy token từ URL ngay khi vào trang
 onMounted(() => {
   const queryToken = route.query.token;
   if (queryToken && typeof queryToken === 'string') {
     token.value = queryToken;
   }
-  // Nếu không có token, giao diện sẽ hiện thông báo lỗi (nhờ v-if="!token")
 });
 
-// Validation
 const passwordMismatchError = computed(() => {
   if (confirmPassword.value && password.value !== confirmPassword.value) {
     return 'Mật khẩu nhập lại không khớp';
@@ -135,7 +135,6 @@ const passwordMismatchError = computed(() => {
 });
 
 const handleReset = async () => {
-  // Validate Client
   if (!token.value) {
     errorMessage.value = 'Không tìm thấy mã xác thực (Token).';
     return;
@@ -148,8 +147,6 @@ const handleReset = async () => {
   errorMessage.value = '';
 
   try {
-    // API Payload: { token, newPassword }
-    // Lưu ý: Key của API là "newPassword" theo tài liệu
     const res: any = await request.post('/auth/reset-password', {
       token: token.value,
       newPassword: password.value
@@ -162,7 +159,6 @@ const handleReset = async () => {
     }
   } catch (error: any) {
     console.error(error);
-    // Xử lý lỗi 400 Bad Request từ API (Token invalid/expired)
     errorMessage.value = error.response?.data?.message || 'Có lỗi xảy ra. Vui lòng thử lại đường dẫn khác.';
   } finally {
     isLoading.value = false;
@@ -171,6 +167,10 @@ const handleReset = async () => {
 </script>
 
 <style scoped>
+.auth-panel {
+  border-radius: 24px;
+}
+
 .animate-fade-in {
   animation: fadeIn 0.5s ease-out;
 }

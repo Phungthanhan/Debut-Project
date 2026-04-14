@@ -9,6 +9,7 @@ export enum CoachingStatus {
   CANCELED = "CANCELED",
   IN_PROGRESS = "IN_PROGRESS",
   ACTIVE = "ACTIVE",
+  RATED = "RATED",
 }
 
 export interface CoachingSession {
@@ -26,6 +27,8 @@ export interface CoachingSession {
   isPaid?: boolean;
   operatorId?: number; 
   operatorStatus?: String;
+  isCohostGranted?: boolean;
+  feedbackFormId?: number | null;
 }
 
 export const CoachingService = {
@@ -74,6 +77,11 @@ export const CoachingService = {
   complete(id: number) {
     return request.post(`/admin/coaching-sessions/${id}/complete`);
   },
+  updateCohostStatus(id: number, status: boolean) {
+    return request.patch(`/admin/coaching-sessions/${id}/cohost-status`, null, { 
+      params: { status } 
+    });
+  }
 };
 
 export const CoachingOperatorService = {

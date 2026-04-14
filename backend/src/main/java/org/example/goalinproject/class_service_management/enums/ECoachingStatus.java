@@ -7,5 +7,6 @@ public enum ECoachingStatus {
     COMPLETED,  // Đã diễn ra xong
     CANCELED,    // Đã hủy
     IN_PROGRESS,
+    RATED,
     ACTIVE;
 }

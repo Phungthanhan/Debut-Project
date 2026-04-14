@@ -73,60 +73,48 @@ public class NotificationAsyncWorker {
     private void processSendEmail(NotificationQueue item) throws Exception {
         JsonNode root = objectMapper.readTree(item.getPayload());
 
-        // 🌟 FIX LỖI USER 0 (GUEST): Lấy email nhận trực tiếp từ tham số
         String targetEmail;
         if (item.getUserId() == 0L) {
-            // Nếu là Guest, lôi email từ params ra
             targetEmail = root.path("params").path("email").asText();
-            if (targetEmail == null || targetEmail.isEmpty()) {
-                throw new RuntimeException("Guest Email is missing in params");
-            }
+            if (targetEmail == null || targetEmail.isEmpty()) throw new RuntimeException("Guest Email is missing");
         } else {
-            // Nếu là Học viên/User thì mới Query DB
             User user = userRepository.findById(item.getUserId())
                     .orElseThrow(() -> new RuntimeException("User not found: " + item.getUserId()));
             targetEmail = user.getEmail();
         }
 
+        String typeStr = root.has("type") ? root.get("type").asText() : "TEXT";
+
         // =====================================================================
-        // TRƯỜNG HỢP 1: GỬI QUA TEMPLATE BREVO
+        // TRƯỜNG HỢP 1: GỬI QUA TEMPLATE BREVO THUẦN
+        // (Điều kiện: Phải có templateId VÀ KHÔNG PHẢI LÀ DISC_REPORT vì DISC cần đính kèm PDF)
         // =====================================================================
-        if (root.has("templateId") && root.get("templateId").asLong() > 0) {
+        if (root.has("templateId") && root.get("templateId").asLong() > 0 && !"DISC_REPORT".equals(typeStr)) {
             Long tid = root.get("templateId").asLong();
             Map<String, Object> params = objectMapper.convertValue(root.get("params"), Map.class);
 
-            // 🌟 Gọi thẳng BrevoApiClient
             boolean isSent = brevoApiClient.sendTransactionalEmail(brevoApiKey, targetEmail, tid, params);
-
-            if (!isSent) {
-                throw new RuntimeException("Brevo API Error");
-            }
+            if (!isSent) throw new RuntimeException("Brevo API Error (Template Only)");
             return;
         }
 
         // =====================================================================
-        // TRƯỜNG HỢP 2: GỬI QUA ROUTER (TỰ BUILD LAYOUT HTML TRONG JAVA)
+        // TRƯỜNG HỢP 2: GỬI QUA ROUTER (TỰ BUILD HTML HOẶC XỬ LÝ LOGIC ĐẶC BIỆT NHƯ DISC PDF)
         // =====================================================================
-        if (root.has("type") && !root.get("type").asText().equals("TEXT")) {
-            String typeStr = root.get("type").asText();
+        if (!"TEXT".equals(typeStr)) {
             Map<String, Object> params = objectMapper.convertValue(root.get("params"), Map.class);
-
-            // 🌟 SỬA Ở ĐÂY: Dùng targetEmail thay cho user.getEmail()
             emailService.routeAndSendEmail(targetEmail, typeStr, params);
             return;
         }
 
         // =====================================================================
-        // TRƯỜNG HỢP 3: GỬI DẠNG TEXT CƠ BẢN (BACKWARD COMPATIBILITY)
+        // TRƯỜNG HỢP 3: GỬI DẠNG TEXT CƠ BẢN
         // =====================================================================
         String subject = root.path("subject").asText("Thông báo từ GoalIn");
         String content = root.path("content").asText("");
 
-        // 🌟 SỬA Ở ĐÂY: Dùng targetEmail thay cho user.getEmail()
         boolean isSent = emailService.sendEmailSync(targetEmail, subject, content);
-        if (!isSent) {
-            throw new RuntimeException("Brevo API Error: Failed to send Basic Email");
-        }
+        if (!isSent) throw new RuntimeException("Brevo API Error: Failed to send Basic Email");
     }
 
     private int getConfigIntValue(String key, int defaultValue) {

@@ -23,4 +23,6 @@ public class CreateClassRequest {
     private String thumbnail;
     private Long operatorId;
     private Long feedbackFormId;
+    private String OperatorStatus;
+    private String meetLink;
 }

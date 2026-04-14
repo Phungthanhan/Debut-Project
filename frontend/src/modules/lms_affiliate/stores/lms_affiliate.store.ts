@@ -185,6 +185,48 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
     }
   };
 
+  // ==========================================
+  // 🎓 TẢI CHỨNG CHỈ
+  // ==========================================
+  const isDownloadingCert = ref(false);
+
+  const downloadCourseCertificate = async (courseId: number, userId: number) => {
+    isDownloadingCert.value = true;
+    try {
+      // 1. Lấy toàn bộ chứng chỉ của User
+      const res: any = await lmsAffiliateService.getMyCertificates(userId);
+      const certs = res.result || res.data || [];
+      
+      // 2. Lọc ra cái chứng chỉ đúng với Khóa học hiện tại
+      const cert = certs.find((c: any) => c.courseId === courseId);
+      
+      if (!cert) {
+        ElMessage.warning("Hệ thống đang khởi tạo chứng chỉ, vui lòng thử lại sau ít phút!");
+        return;
+      }
+
+      // 3. Tiến hành tải file PDF
+      ElMessage.info("Đang tạo file PDF, vui lòng chờ...");
+      const pdfRes: any = await lmsAffiliateService.downloadCertificate(cert.certificateCode);
+      
+      // 4. Ép kiểu blob để trình duyệt tự động tải xuống
+      const url = window.URL.createObjectURL(new Blob([pdfRes.data || pdfRes]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `ChungChi_${cert.certificateCode}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      
+      ElMessage.success("Tải chứng chỉ thành công!");
+    } catch (error) {
+      console.error(error);
+      ElMessage.error("Lỗi khi tải chứng chỉ!");
+    } finally {
+      isDownloadingCert.value = false;
+    }
+  };
+
   // 🌟 ĐÂY LÀ PHẦN QUAN TRỌNG NHẤT ĐỂ SỬA LỖI TYPESCRIPT
   // Phải return tất cả mọi thứ ra ngoài thì Component mới dùng được!
   return {
@@ -202,6 +244,7 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
     leaderboardData,
     isLoadingBadges,
     myBadges,
+    isDownloadingCert,
 
     fetchLessonProgress,
     completeLesson,
@@ -211,6 +254,7 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
     fetchMyLearningPath,
     fetchDashboard,
     fetchLeaderboard,
-    fetchMyBadges
+    fetchMyBadges,
+    downloadCourseCertificate,
   };
 });

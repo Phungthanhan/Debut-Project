@@ -1,166 +1,182 @@
-<!-- frontend/src/modules/system_governance/pages/SystemConfigView.vue -->
 <template>
-  <div class="page-container">
-    <div class="page-header">
-      <h1 class="page-title">Cấu hình Hệ thống</h1>
-      <p class="page-subtitle">Quản lý tham số vận hành và Feature Flags.</p>
+  <div class="page-container bg-slate-50 min-h-screen p-8">
+    <div class="page-header flex justify-between items-center mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-800">Cấu hình Hệ thống</h1>
+        <p class="text-slate-500 text-sm mt-1">
+          Quản lý tham số vận hành và Tính năng (Feature Flags).
+        </p>
+      </div>
     </div>
 
-    <el-card shadow="never" class="config-card">
-      <el-tabs v-model="activeTab">
+    <BaseCard class="config-card border-none shadow-sm bg-white p-2">
+      <el-tabs v-model="activeTab" class="px-4 pt-2">
         <el-tab-pane label="Tham số (System Rules)" name="rules">
-          <el-table
-            :data="store.systemRules"
-            style="width: 100%"
-            v-loading="loadingRules"
-          >
-            <el-table-column prop="ruleKey" label="Key" width="250">
-              <template #default="{ row }">
-                <el-tag type="info" effect="plain" class="font-mono">{{
-                  row.ruleKey
-                }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="description" label="Mô tả" />
-            <el-table-column prop="ruleValue" label="Giá trị">
-              <template #default="{ row }">
-                <strong>{{ row.ruleValue }}</strong>
-              </template>
-            </el-table-column>
-            <el-table-column align="right" width="100">
-              <template #default="{ row }">
-                <el-button
-                  icon="Edit"
-                  circle
-                  size="small"
-                  @click="openEditRule(row)"
-                />
-              </template>
-            </el-table-column>
-          </el-table>
+          <div class="w-full overflow-x-auto mt-4">
+            <div class="min-w-[1000px]">
+              <BaseTable
+                :data="store.systemRules"
+                :columns="rulesColumns"
+                v-loading="loadingRules"
+              />
+            </div>
+          </div>
         </el-tab-pane>
 
         <el-tab-pane label="Tính năng (Feature Flags)" name="flags">
-          <el-table
-            :data="store.featureFlags"
-            style="width: 100%"
-            v-loading="loadingFlags"
-          >
-            <el-table-column prop="featureKey" label="Key" width="250">
-              <template #default="{ row }">
-                <el-tag type="warning" effect="plain" class="font-mono">{{
-                  row.featureKey
-                }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="description" label="Mô tả" />
-            <el-table-column label="Trạng thái" width="150" align="center">
-              <template #default="{ row }">
-                <el-switch
-                  v-model="row.isEnabled"
-                  inline-prompt
-                  active-text="ON"
-                  inactive-text="OFF"
-                  :loading="togglingFlag === row.featureKey"
-                  :before-change="() => interceptToggle(row)"
-                />
-              </template>
-            </el-table-column>
-          </el-table>
+          <div class="w-full overflow-x-auto mt-4">
+            <div class="min-w-[1000px]">
+              <BaseTable
+                :data="store.featureFlags"
+                :columns="flagsColumns"
+                v-loading="loadingFlags"
+              />
+            </div>
+          </div>
         </el-tab-pane>
       </el-tabs>
-    </el-card>
+    </BaseCard>
 
-    <el-dialog v-model="showEditModal" title="Cập nhật cấu hình" width="500px">
-      <el-form label-position="top">
-        <el-form-item label="Mô tả">
-          <el-input v-model="editingRule.description" disabled />
-        </el-form-item>
-        <el-form-item label="Giá trị mới">
-          <el-input v-model="editingRule.ruleValue" />
-        </el-form-item>
-      </el-form>
+    <el-dialog
+      v-model="showEditModal"
+      title="Cập nhật cấu hình"
+      width="500px"
+      :close-on-click-modal="false"
+    >
+      <div class="form-layout pt-2">
+        <div class="form-group mb-4">
+          <label class="block text-[13px] font-semibold text-slate-600 mb-1.5">Mô tả cấu hình</label>
+          <BaseInput v-model="editingRule.description" disabled />
+        </div>
+        <div class="form-group mb-2">
+          <label class="block text-[13px] font-semibold text-slate-600 mb-1.5">
+            Giá trị mới <span class="text-red-500">*</span>
+          </label>
+          <BaseInput
+            v-model="editingRule.ruleValue"
+            placeholder="Nhập giá trị cấu hình (Hỗ trợ JSON)"
+            :error="formErrors.ruleValue"
+            @input="clearError('ruleValue')"
+          />
+        </div>
+      </div>
       <template #footer>
-        <el-button @click="showEditModal = false">Hủy</el-button>
-        <el-button type="primary" @click="saveRule" :loading="savingRule">
-          Lưu
-        </el-button>
+        <div class="flex justify-end gap-3 mt-2">
+          <BaseButton variant="outline" @click="showEditModal = false">
+            Hủy
+          </BaseButton>
+          <BaseButton variant="primary" @click="saveRule">
+            Lưu thay đổi
+          </BaseButton>
+        </div>
       </template>
     </el-dialog>
+
+    <BaseDialog
+      :isOpen="showConfirmSave"
+      title="Xác nhận cập nhật"
+      description="Bạn có chắc chắn muốn thay đổi giá trị cấu hình này? Thao tác này có thể ảnh hưởng đến vận hành của hệ thống."
+      confirmText="Đồng ý lưu"
+      cancelText="Hủy bỏ"
+      :loading="savingRule" 
+      @confirm="executeSaveRule"
+      @cancel="showConfirmSave = false"
+    />
 
     <el-dialog
       v-model="showOtpModal"
       title="Xác thực bảo mật"
       width="400px"
-      align-center
       :close-on-click-modal="false"
-      :close-on-press-escape="false"
       :show-close="false"
     >
-      <div style="text-align: center">
-        <p style="margin-bottom: 10px">
+      <div class="text-center pb-4 pt-2">
+        <p class="mb-3 text-slate-700">
           Bạn đang thay đổi tính năng:
-          <strong>{{ pendingFlag?.featureKey }}</strong>
+          <strong class="text-red-500 bg-red-50 px-2 py-0.5 rounded ml-1">{{ pendingFlag?.featureKey }}</strong>
         </p>
-        <p style="color: #666; font-size: 13px; margin-bottom: 20px">
+        <p class="text-slate-500 text-[13px] mb-6">
           Mã xác nhận (OTP) đã được gửi đến email của bạn.
         </p>
 
-        <div
-          style="
-            display: flex;
-            gap: 10px;
-            justify-content: center;
-            margin-bottom: 20px;
-          "
-        >
-          <el-input
+        <div class="flex justify-center gap-2 mb-2">
+          <BaseInput
             v-model="otpCode"
             placeholder="Nhập 6 số OTP"
             maxlength="6"
-            style="width: 150px; text-align: center"
-            class="font-mono"
+            class="font-mono text-center w-32"
+            :error="formErrors.otpCode"
+            @input="clearError('otpCode')"
           />
-          <el-button type="default" @click="sendOtp" :disabled="countdown > 0">
+          <BaseButton
+            variant="outline"
+            @click="sendOtp"
+            :disabled="countdown > 0"
+          >
             {{ countdown > 0 ? `${countdown}s` : "Gửi lại" }}
-          </el-button>
+          </BaseButton>
         </div>
       </div>
+
       <template #footer>
-        <el-button @click="cancelOtp">Hủy bỏ</el-button>
-        <el-button
-          type="primary"
-          @click="confirmToggleWithOtp"
-          :loading="verifyingOtp"
-        >
-          Xác nhận
-        </el-button>
+        <div class="flex justify-center gap-3">
+          <BaseButton variant="outline" @click="cancelOtp">Hủy bỏ</BaseButton>
+          <BaseButton
+            variant="primary"
+            @click="confirmToggleWithOtp"
+            :loading="verifyingOtp"
+          >
+            Xác nhận
+          </BaseButton>
+        </div>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, reactive } from "vue";
-import { useSuperAdminStore } from '@/modules/system_governance/stores/super-admin.store';
+import { onMounted, onUnmounted, ref, reactive, h } from "vue";
+import { Edit } from "lucide-vue-next";
+import { useSuperAdminStore } from "@/modules/system_governance/stores/super-admin.store";
 import { ElMessage } from "element-plus";
-import { Edit } from "@element-plus/icons-vue"; // Import icon để dùng trong template nếu cần
+import BaseCard from "@/shared/components/base/BaseCard.vue";
+import BaseTable from "@/shared/components/base/BaseTable.vue";
+import BaseButton from "@/shared/components/base/BaseButton.vue";
+import BaseBadge from "@/shared/components/base/BaseBadge.vue";
+import BaseSwitch from "@/shared/components/base/BaseSwitch.vue";
+import BaseInput from "@/shared/components/base/BaseInput.vue";
+import BaseDialog from "@/shared/components/base/BaseDialog.vue";
+
+// --- FIX 4: TYPESCRIPT INTERFACES CHUẨN ---
+interface SystemRule {
+  key?: string;
+  ruleKey?: string;
+  value?: string;
+  ruleValue?: string;
+  description: string;
+}
+
+interface FeatureFlag {
+  featureKey: string;
+  description: string;
+  isEnabled: boolean;
+}
 
 const store = useSuperAdminStore();
 const activeTab = ref("rules");
 const loadingRules = ref(false);
 const loadingFlags = ref(false);
 
-// State cho Edit Rule
 const showEditModal = ref(false);
+const showConfirmSave = ref(false);
 const savingRule = ref(false);
 const editingRule = reactive({ ruleKey: "", ruleValue: "", description: "" });
+const formErrors = reactive({ ruleValue: "", otpCode: "" });
 
-// State cho OTP & Feature Flags
-const togglingFlag = ref<string | null>(null); // Để hiển thị loading trên switch
+const togglingFlag = ref<string | null>(null);
 const showOtpModal = ref(false);
 const otpCode = ref("");
-const pendingFlag = ref<any>(null); // Lưu dòng (row) đang được thao tác
+const pendingFlag = ref<FeatureFlag | null>(null);
 const verifyingOtp = ref(false);
 const countdown = ref(0);
 
@@ -172,129 +188,268 @@ onMounted(async () => {
   loadingFlags.value = false;
 });
 
-// --- LOGIC: EDIT SYSTEM RULES ---
-const openEditRule = (row: any) => {
-  Object.assign(editingRule, row);
+// --- FIX 1: CHỐNG RÒ RỈ BỘ NHỚ (MEMORY LEAK) ---
+let countdownInterval: any = null;
+
+onUnmounted(() => {
+  if (countdownInterval) clearInterval(countdownInterval);
+});
+
+// ==========================================
+// BẢNG 1: SYSTEM RULES (THAM SỐ)
+// ==========================================
+const rulesColumns = [
+  {
+    key: "key", // 🟢 SỬA TỪ "ruleKey" THÀNH "key" ĐỂ KHỚP VỚI BACKEND
+    label: "Key",
+    filterable: true,
+    render: (val: string) =>
+      h(
+        "div",
+        { class: "w-[250px] px-4 py-4" },
+        h(BaseBadge, { type: "info", class: "font-mono" }, () => val || "UNKNOWN"),
+      ),
+  },
+  {
+    key: "description",
+    label: "Mô tả",
+    filterable: true,
+    render: (val: string) =>
+      h(
+        "div",
+        {
+          class:
+            "min-w-[300px] px-4 py-4 text-[13px] text-slate-600 leading-relaxed",
+        },
+        val,
+      ),
+  },
+  {
+    key: "value", // 🟢 SỬA TỪ "ruleValue" THÀNH "value" ĐỂ KHỚP VỚI BACKEND
+    label: "Giá trị",
+    render: (val: string) =>
+      h(
+        "div",
+        { class: "w-[200px] px-4 py-4 font-bold text-slate-800 break-all" },
+        val || "TRỐNG",
+      ),
+  },
+  {
+    key: "actions",
+    label: "Thao tác",
+    render: (_: unknown, row: SystemRule) =>
+      h("div", { class: "w-[120px] px-4 py-4 flex justify-end" }, [
+        h(
+          BaseButton,
+          {
+            variant: "outline",
+            size: "sm",
+            class:
+              "flex items-center text-slate-600 hover:text-primary-600 hover:bg-blue-50 transition-colors",
+            onClick: () => openEditRule(row),
+          },
+          () => [h(Edit, { class: "w-3.5 h-3.5 mr-2" }), "Sửa"],
+        ),
+      ]),
+  },
+];
+
+const flagsColumns = [
+  {
+    key: "featureKey",
+    label: "Key",
+    filterable: true,
+    render: (val: string) =>
+      h("div", { class: "w-[250px] px-4 py-4" },
+        h(BaseBadge, { type: "warning", class: "font-mono" }, () => val),
+      ),
+  },
+  {
+    key: "description",
+    label: "Mô tả",
+    filterable: true,
+    render: (val: string) =>
+      h("div", { class: "min-w-[350px] px-4 py-4 text-[13px] text-slate-600 leading-relaxed" }, val),
+  },
+  {
+    key: "isEnabled",
+    label: "Trạng thái",
+    render: (val: boolean, row: FeatureFlag) =>
+      h("div", { class: "w-[150px] px-4 py-4 flex items-center justify-center" }, [
+        h(BaseSwitch, {
+          modelValue: val,
+          // Chặn update tự động, ép phải qua OTP
+          "onUpdate:modelValue": () => interceptToggle(row),
+        }),
+      ]),
+  },
+];
+
+const clearError = (field: keyof typeof formErrors) => {
+  formErrors[field] = "";
+};
+
+const validateRuleForm = (): boolean => {
+  let isValid = true;
+  formErrors.ruleValue = "";
+  const value = editingRule.ruleValue.trim();
+
+  if (!value) {
+    formErrors.ruleValue = "Giá trị không được để trống";
+    isValid = false;
+  // FIX 3: Bỏ chặn {}, cho phép lưu cấu hình dạng JSON
+  } else if (/[<>]/.test(value)) {
+    formErrors.ruleValue = "Giá trị không được chứa ký tự HTML (<, >)";
+    isValid = false;
+  }
+  return isValid;
+};
+
+const validateOtp = (): boolean => {
+  formErrors.otpCode = "";
+  const code = otpCode.value.trim();
+
+  if (!code) {
+    formErrors.otpCode = "Vui lòng nhập mã OTP";
+    return false;
+  }
+  if (!/^\d{6}$/.test(code)) {
+    formErrors.otpCode = "Mã OTP phải gồm đúng 6 chữ số";
+    return false;
+  }
+  return true;
+};
+
+const openEditRule = (row: SystemRule) => {
+  editingRule.ruleKey = row.ruleKey || row.key || "";
+  editingRule.ruleValue = row.ruleValue || row.value || "";
+  editingRule.description = row.description;
+
+  clearError("ruleValue");
   showEditModal.value = true;
 };
 
-const saveRule = async () => {
+const saveRule = () => {
+  if (!validateRuleForm()) {
+    ElMessage.warning("Vui lòng nhập thông tin hợp lệ trước khi lưu!");
+    return;
+  }
+  showConfirmSave.value = true;
+};
+
+const executeSaveRule = async () => {
   savingRule.value = true;
   try {
     await store.updateSystemRule(editingRule.ruleKey, editingRule.ruleValue);
-    ElMessage.success("Đã cập nhật");
+    ElMessage.success("Đã cập nhật cấu hình thành công");
+    showConfirmSave.value = false;
     showEditModal.value = false;
     store.fetchSystemRules();
   } catch (e) {
-    ElMessage.error("Lỗi cập nhật");
+    ElMessage.error("Lỗi cập nhật cấu hình. Vui lòng thử lại.");
   } finally {
     savingRule.value = false;
   }
 };
 
-// --- LOGIC: OTP & FEATURE FLAGS ---
+const interceptToggle = (row: FeatureFlag) => {
+  pendingFlag.value = row;
+  otpCode.value = "";
+  clearError("otpCode");
+  showOtpModal.value = true;
 
-// 1. Chặn sự kiện Toggle Switch
-const interceptToggle = (row: any) => {
-  pendingFlag.value = row; // Lưu lại row đang thao tác
-  otpCode.value = ""; // Reset input
-  showOtpModal.value = true; // Mở modal
-
-  // Tự động gửi OTP luôn khi mở modal nếu chưa có đếm ngược
   if (countdown.value <= 0) {
     sendOtp();
   }
-
-  return false; // QUAN TRỌNG: Trả về false để switch KHÔNG tự đổi trạng thái trên UI
+  return false; // Ép Switch không được tự gạt
 };
 
-// 2. Gửi yêu cầu lấy OTP
 const sendOtp = async () => {
   try {
     await store.requestOtpForAction();
     ElMessage.info("Đã gửi mã OTP về email.");
     startCountdown();
   } catch (e: any) {
-    console.error(e);
     ElMessage.error(e.response?.data?.message || "Không thể gửi OTP.");
   }
 };
 
-// 3. Xác nhận OTP (Đây là phần Confirm bạn cần)
 const confirmToggleWithOtp = async () => {
-  if (!otpCode.value || otpCode.value.length < 6) {
-    ElMessage.warning("Vui lòng nhập đủ 6 số OTP");
-    return;
-  }
+  if (!validateOtp()) return;
 
   verifyingOtp.value = true;
-  
-  // Hiển thị loading nhỏ trên nút switch ở background (để đẹp UI)
   if (pendingFlag.value) {
     togglingFlag.value = pendingFlag.value.featureKey;
   }
 
   try {
-    // Logic: Giá trị mới mong muốn là NGƯỢC LẠI với giá trị hiện tại
     const newValue = !pendingFlag.value.isEnabled;
-
-    // Gọi API kèm OTP
     await store.toggleFeatureFlagWithOtp(
       pendingFlag.value.featureKey,
       newValue,
-      otpCode.value
+      otpCode.value,
     );
 
-    // THÀNH CÔNG:
-    // Cập nhật UI Switch sang trạng thái mới (thủ công vì mình đã chặn ở interceptToggle)
     pendingFlag.value.isEnabled = newValue;
+    ElMessage.success("Đổi trạng thái Feature Flag thành công!");
+    showOtpModal.value = false;
     
-    ElMessage.success("Cập nhật thành công!");
-    showOtpModal.value = false; // Đóng modal
-  } catch (e: any) {
-    console.error(e);
-    ElMessage.error(e.response?.data?.message || "Mã OTP không đúng hoặc lỗi hệ thống");
-  } finally {
-    // Dọn dẹp state
-    verifyingOtp.value = false;
+    // FIX 2: CHỈ XÓA FLAG KHI THÀNH CÔNG (Hoặc khi Hủy). Chống gãy luồng nhập lại OTP.
     togglingFlag.value = null;
     pendingFlag.value = null;
+  } catch (e: any) {
+    formErrors.otpCode = "Mã OTP không đúng hoặc đã hết hạn";
+  } finally {
+    verifyingOtp.value = false;
   }
 };
 
 const cancelOtp = () => {
   showOtpModal.value = false;
-  pendingFlag.value = null;
+  pendingFlag.value = null; // Hủy thì mới clear cờ
   otpCode.value = "";
-  // Switch sẽ giữ nguyên trạng thái cũ vì interceptToggle đã trả về false
+  clearError("otpCode");
 };
 
 const startCountdown = () => {
   countdown.value = 60;
-  const interval = setInterval(() => {
+  if (countdownInterval) clearInterval(countdownInterval);
+  
+  countdownInterval = setInterval(() => {
     countdown.value--;
-    if (countdown.value <= 0) clearInterval(interval);
+    if (countdown.value <= 0) clearInterval(countdownInterval);
   }, 1000);
 };
 </script>
 
 <style scoped>
-.page-container {
-  padding: 24px;
+:deep(.base-table) {
+  width: 100%;
+  table-layout: auto;
 }
-.font-mono {
-  font-family: monospace;
+:deep(.base-table th) {
+  padding: 16px !important;
+  background-color: #f8fafc !important;
+  color: #64748b !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  text-transform: uppercase;
+  border-bottom: 2px solid #f1f5f9;
+  text-align: left !important;
 }
-.page-header {
-  margin-bottom: 24px;
+:deep(.base-table td) {
+  padding: 0 !important;
 }
-.page-title {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  color: #1e293b;
+
+:deep(.el-tabs__nav-wrap::after) {
+  height: 1px;
+  background-color: #e2e8f0;
 }
-.config-card {
-  min-height: 500px;
+:deep(.el-tabs__item) {
+  font-weight: 600;
+  color: #64748b;
+}
+:deep(.el-tabs__item.is-active) {
+  color: var(--color-primary);
 }
 </style>

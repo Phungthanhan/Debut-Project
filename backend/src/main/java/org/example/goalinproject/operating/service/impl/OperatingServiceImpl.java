@@ -3,8 +3,10 @@ package org.example.goalinproject.operating.service.impl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
+import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.enrollment.enums.CheckInMethod;
+import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.operating.dto.ConflictWarning;
@@ -50,6 +52,7 @@ public class OperatingServiceImpl implements OperatingService {
     private final ClassScheduleIncidentRepository classScheduleIncidentRepository;
     private final EmailService emailService;
     private final CoachingScheduleIncidentRepository coachingIncidentRepository;
+    private final GoogleMeetService googleMeetService;
 
     // --- HELPER: CHỐT CHẶN BẢO MẬT (PERMISSION CHECK) ---
     private void checkPermission(Long assignedOperatorId, Long currentUserId, String actionName) {
@@ -168,6 +171,7 @@ public class OperatingServiceImpl implements OperatingService {
                         .endTime(s.getEndTime())
                         .teacherName(teacherName)
                         .operatorStatus(s.getOperatorStatus() != null ? EOperatorStatus.valueOf(s.getOperatorStatus()) : null)
+                        .updatedAt(s.getUpdatedAt())
                         .scheduleStatus(calculatedStatus)
                         .build());
             } catch (Exception e) {
@@ -282,6 +286,7 @@ public class OperatingServiceImpl implements OperatingService {
                             .endTime(s.getEndTime())
                             .teacherName(teacherName)
                             .operatorStatus(s.getOperatorStatus() != null ? EOperatorStatus.valueOf(s.getOperatorStatus()) : null)
+                            .updatedAt(s.getUpdatedAt())
                             .scheduleStatus(s.getStatus())
                             .build());
                 } catch (Exception e) {
@@ -307,22 +312,46 @@ public class OperatingServiceImpl implements OperatingService {
             ClassSchedule schedule = classScheduleRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy lịch học với ID: " + id));
 
-            // CHỐT CHẶN: Chỉ người được assign mới được Accept/Reject
+            ClassEntity classEntity = classRepository.findById(schedule.getClassId()).get();
             checkPermission(schedule.getOperatorId(), currentUserId, "HANDSHAKE_CLASS");
 
             schedule.setOperatorStatus(normalizedStatus);
+            EOperatorStatus operatorStatus = EOperatorStatus.valueOf(normalizedStatus);
+            classEntity.setOperatorStatus(operatorStatus);
+
+            classRepository.save(classEntity);
             classScheduleRepository.save(schedule);
+
+            // 🔥 LOGIC MỚI: ADD TRỢ GIẢNG VÀO CALENDAR ĐỂ VÀO THẲNG PHÒNG
+            if (normalizedStatus.equals("ACCEPTED") && schedule.getGoogleEventId() != null) {
+                try {
+                    String operatorEmail = userService.findById(currentUserId).getEmail();
+                    googleMeetService.addAttendeeToEvent(null, schedule.getGoogleEventId(), operatorEmail);
+                    log.info("Đã add Trợ giảng {} vào Calendar của ClassSchedule ID {}", operatorEmail, id);
+                } catch (Exception e) {
+                    log.error("Lỗi khi add Trợ giảng vào Calendar (Class): {}", e.getMessage());
+                }
+            }
 
         } else if ("COACHING".equalsIgnoreCase(type)) {
             CoachingSlot slot = coachingSlotRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy slot coaching với ID: " + id));
 
-            // CHỐT CHẶN
             checkPermission(slot.getOperatorId(), currentUserId, "HANDSHAKE_COACHING");
 
             slot.setOperatorStatus(normalizedStatus);
             coachingSlotRepository.save(slot);
 
+            // 🔥 LOGIC MỚI: ADD TRỢ GIẢNG VÀO CALENDAR
+            if (normalizedStatus.equals("ACCEPTED") && slot.getGoogleEventId() != null) {
+                try {
+                    String operatorEmail = userService.findById(currentUserId).getEmail();
+                    googleMeetService.addAttendeeToEvent(null, slot.getGoogleEventId(), operatorEmail);
+                    log.info("Đã add Trợ giảng {} vào Calendar của CoachingSlot ID {}", operatorEmail, id);
+                } catch (Exception e) {
+                    log.error("Lỗi khi add Trợ giảng vào Calendar (Coaching): {}", e.getMessage());
+                }
+            }
         } else {
             throw new IllegalArgumentException("Type phải là CLASS hoặc COACHING");
         }
@@ -369,7 +398,8 @@ public class OperatingServiceImpl implements OperatingService {
 
         List<ParticipationStatus> activeStatuses = Arrays.asList(
                 ParticipationStatus.REGISTERED,
-                ParticipationStatus.STUDYING
+                ParticipationStatus.STUDYING,
+                ParticipationStatus.COMPLETED
         );
 
         // Đếm số học viên ĐANG HỌC (STUDYING)
@@ -462,7 +492,8 @@ public class OperatingServiceImpl implements OperatingService {
             // Bạn cần đảm bảo Repository có hàm findByClassIdAndStatusIn
             List<ParticipationStatus> activeStatuses = Arrays.asList(
                     ParticipationStatus.REGISTERED,
-                    ParticipationStatus.STUDYING
+                    ParticipationStatus.STUDYING,
+                    ParticipationStatus.COMPLETED
             );
 
             List<ClassParticipation> participations = classParticipationRepository.findByClassIdAndStatusIn(
@@ -495,6 +526,8 @@ public class OperatingServiceImpl implements OperatingService {
 
                 StudentScheduleAttendance record = attendanceMap.get(studentId);
                 boolean isCheckedIn = (record != null && Boolean.TRUE.equals(record.getIsCheckedIn()));
+                // 🔥 THÊM DÒNG NÀY: Kiểm tra xem đã từng có checkInTime chưa
+                boolean hasCheckInHistory = (record != null && record.getCheckInTime() != null);
                 String note = (record != null) ? record.getNote() : "";
 
                 result.add(AttendanceParticipantResponse.builder()
@@ -504,6 +537,7 @@ public class OperatingServiceImpl implements OperatingService {
                         .phone(phone)
                         .email(email)
                         .isCheckedIn(isCheckedIn)
+                        .hasCheckInHistory(hasCheckInHistory) // 🔥 TRUYỀN XUỐNG FRONTEND
                         .note(note)
                         .build());
             }
@@ -546,6 +580,7 @@ public class OperatingServiceImpl implements OperatingService {
                     .phone(phone)
                     .email(email)
                     .isCheckedIn(isCheckedIn)
+                    .hasCheckInHistory(isCheckedIn) // 🔥 BỔ SUNG DÒNG NÀY ĐỂ TRÁNH LỖI NULL
                     .note(isCheckedIn ? "Đã hoàn thành" : "")
                     .build());
         }
@@ -612,33 +647,36 @@ public class OperatingServiceImpl implements OperatingService {
 
             List<StudentScheduleAttendance> toSaveList = new ArrayList<>();
 
+            // Tìm đến hàm submitBulkAttendance và sửa đoạn vòng lặp duyệt requests:
             for (AttendanceUpdateRequest req : requests) {
                 StudentScheduleAttendance record = existingMap.get(req.getStudentId());
-
                 if (record == null) {
                     record = StudentScheduleAttendance.builder()
                             .scheduleId(scheduleId)
                             .studentId(req.getStudentId())
-                            .checkInMethod(CheckInMethod.MANUAL) // Đảm bảo Enum khớp với entity
+                            .checkInMethod(CheckInMethod.MANUAL)
                             .createdAt(LocalDateTime.now())
                             .build();
                 }
 
                 boolean newStatus = Boolean.TRUE.equals(req.getIsCheckedIn());
 
-                // Logic update check-in time
-                if (newStatus && !Boolean.TRUE.equals(record.getIsCheckedIn())) {
+                // 🔥 LOGIC 15 PHÚT: Nếu đang muốn tick CÓ MẶT và trước đó CHƯA TỪNG có mặt
+                if (newStatus && record.getCheckInTime() == null) {
+                    if (now.isAfter(startTime.plusMinutes(15))) {
+                        throw new RuntimeException("Không thể điểm danh! Đã quá 15 phút kể từ khi lớp học bắt đầu.");
+                    }
+                    // Lưu lại thời điểm có mặt lần đầu tiên để làm bằng chứng
                     record.setCheckInTime(LocalDateTime.now());
                 }
-                if (!newStatus) {
-                    record.setCheckInTime(null);
-                }
+
+                // Chú ý: TUYỆT ĐỐI KHÔNG set null checkInTime khi huỷ tick (newStatus == false)
+                // để hệ thống luôn nhớ học viên này đã từng đi học đúng giờ.
 
                 record.setIsCheckedIn(newStatus);
                 record.setNote(req.getNote());
                 record.setUpdatedAt(LocalDateTime.now());
                 record.setCheckInMethod(CheckInMethod.MANUAL);
-
                 toSaveList.add(record);
             }
             studentScheduleAttendanceRepository.saveAll(toSaveList);
@@ -904,7 +942,7 @@ public class OperatingServiceImpl implements OperatingService {
             }
 
             // Lấy danh sách Email học viên
-            List<ParticipationStatus> activeStatuses = Arrays.asList(ParticipationStatus.REGISTERED, ParticipationStatus.STUDYING);
+            List<ParticipationStatus> activeStatuses = Arrays.asList(ParticipationStatus.REGISTERED, ParticipationStatus.STUDYING, ParticipationStatus.COMPLETED);
             List<ClassParticipation> participations = classParticipationRepository.findByClassIdAndStatusIn(schedule.getClassId(), activeStatuses);
 
             // ... (Logic lấy email từ StudentProfiles giữ nguyên - đã chuẩn) ...
@@ -1087,10 +1125,22 @@ public class OperatingServiceImpl implements OperatingService {
         session.setOperatorStatus(EOperatorStatus.ACCEPTED);
         coachingSessionRepository.save(session);
 
-        // B. Cập nhật đồng loạt các Slot con
+        // B. Cập nhật đồng loạt các Slot con VÀ Add vào Calendar
+        String operatorEmail = userService.findById(operatorId).getEmail(); // Lấy email Trợ giảng
+
         for (CoachingSlot slot : newSlots) {
             slot.setOperatorStatus("ACCEPTED");
-            slot.setOperatorId(operatorId); // Đã gán từ lúc tạo session rồi, nhưng gán lại cho chắc cũng được
+            slot.setOperatorId(operatorId);
+
+            // 🔥 LOGIC MỚI: ADD VÀO TỪNG LỊCH CALENDAR
+            if (slot.getGoogleEventId() != null) {
+                try {
+                    // Dùng null cho adminId vì Bot của chúng ta tự động hết rồi
+                    googleMeetService.addAttendeeToEvent(null, slot.getGoogleEventId(), operatorEmail);
+                } catch (Exception e) {
+                    log.error("Lỗi add Trợ giảng vào Slot ID {}: {}", slot.getId(), e.getMessage());
+                }
+            }
         }
         coachingSlotRepository.saveAll(newSlots);
 
@@ -1182,5 +1232,44 @@ public class OperatingServiceImpl implements OperatingService {
         coachingSlotRepository.saveAll(slots);
 
         log.info("Operator {} rejected coaching session {}. Reason: {}", operatorId, sessionId, reason);
+    }
+
+    @Override
+    @Transactional
+    public String generateMeetingLink(Long id, String type, Long currentUserId) {
+        try {
+            String newLink = null;
+            String title = "Lớp học Goalin";
+
+            if ("CLASS".equalsIgnoreCase(type)) {
+                ClassSchedule schedule = classScheduleRepository.findById(id)
+                        .orElseThrow(() -> new RuntimeException("Lịch học không tồn tại"));
+
+                // 🛠️ Gọi đúng hàm createMeetingForAdmin bạn đã có sẵn
+                var meetingInfo = googleMeetService.createMeetingForAdmin(null, "Lớp: " + schedule.getId());
+                newLink = meetingInfo.getLink();
+
+                schedule.setMeetingUrl(newLink);
+                schedule.setGoogleEventId(meetingInfo.getGoogleEventId());
+                schedule.setIsCustomMeetingLink(false); // Link hệ thống tạo để Bot vào được
+                classScheduleRepository.save(schedule);
+
+            } else if ("COACHING".equalsIgnoreCase(type)) {
+                CoachingSlot slot = coachingSlotRepository.findById(id)
+                        .orElseThrow(() -> new RuntimeException("Slot không tồn tại"));
+
+                var meetingInfo = googleMeetService.createMeetingForAdmin(null, "Coaching: " + slot.getId());
+                newLink = meetingInfo.getLink();
+
+                slot.setMeetingLink(newLink);
+                slot.setGoogleEventId(meetingInfo.getGoogleEventId());
+                slot.setIsCustomMeetingLink(false);
+                coachingSlotRepository.save(slot);
+            }
+            return newLink;
+        } catch (Exception e) {
+            log.error("Lỗi tạo link Meet: ", e);
+            throw new RuntimeException("Không thể tạo link Meet tự động: " + e.getMessage());
+        }
     }
 }

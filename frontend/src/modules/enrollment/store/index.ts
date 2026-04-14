@@ -14,7 +14,6 @@ export const useEnrollmentStore = defineStore('enrollment', {
     isLoading: false,
     error: null as string | null,
     activeFilter: 'all' as 'all' | 'popular' | 'student' | 'professional', 
-    
     // Promo State
     voucherCode: '' as string,
     referralCode: '' as string,
@@ -35,6 +34,11 @@ export const useEnrollmentStore = defineStore('enrollment', {
     pendingSurvey: null as any,
     isFetchingSurvey: false,
     isSubmittingSurvey: false,
+    feedbackQuestions: [] as any[],
+    feedbackMentors: [] as any[],
+    myFeedbackResponse: null as any,
+    isFetchingFeedback: false,
+ 
   }),
 
   getters: {
@@ -221,17 +225,29 @@ export const useEnrollmentStore = defineStore('enrollment', {
       this.promoSuccess = null;
     },
 
-    async registerClass(classId: number) {
+  async registerClass(classId: number) {
       this.isLoading = true;
       this.error = null;
       try {
+        // 🔥 KIỂM TRA: NẾU GÓI HIỆN TẠI MIỄN PHÍ (GIÁ = 0)
+        if (this.currentPackage && this.currentPackage.price === 0) {
+          const res = await EnrollmentAPI.registerFreeClass(classId);
+          const result = (res as any).result || (res as any).data?.result;
+          
+          if (result && result.status === 'SUCCESS') {
+            return true; // Trả về true để Component biết là đã đăng ký xong
+          }
+          throw new Error("Không nhận được trạng thái thành công từ server");
+        }
+
+        // 🔥 TRƯỜNG HỢP: CÓ PHÍ (CHẠY QUA VNPAY)
         const payload = {
           classId: classId,
           voucherCode: this.voucherCode || undefined,
           referralCode: this.referralCode || undefined
         };
         
-        console.log("Payload gửi đi:", payload);
+        console.log("Payload gửi đi VNPAY:", payload);
         const res = await EnrollmentAPI.createBooking(payload);
         const responseData = res as any;
         const result = responseData.result || responseData.data?.result;
@@ -242,12 +258,16 @@ export const useEnrollmentStore = defineStore('enrollment', {
         const url = result.payment_url || result.paymentUrl;
 
         if (url) {
-          return url;
+          return url; 
         }
+        if (result.finalAmount === 0 || result.final_amount === 0) {
+           return true; 
+        }
+
         throw new Error("Không tìm thấy link thanh toán (payment_url) trong phản hồi!");
 
       } catch (err: any) {
-        console.error("Lỗi Booking:", err);
+        console.error("Lỗi Booking/Register:", err);
         const msg = err.response?.data?.message || err.message;
         
         if (msg.includes('User not existed')) this.error = 'Lỗi tài khoản: Chưa có hồ sơ học viên.';
@@ -416,6 +436,62 @@ export const useEnrollmentStore = defineStore('enrollment', {
       } else {
         alert("Chưa có link phòng học hoặc chưa đến giờ.");
       }
-    }
+    },
+    // 🔥 ACTIONS CHO FEEDBACK
+    async fetchFeedbackQuestions(classId: number, type: string = 'CLASS') {
+      this.isFetchingFeedback = true;
+      try {
+        const res = await EnrollmentAPI.getFeedbackQuestions(classId, { type }); 
+    const data = res.data?.result || (res as any).result;
+
+        if (data) {
+          // Xử lý nếu Backend trả về cấu trúc Object mới (FeedbackDataResponse)
+          if (!Array.isArray(data) && data.questions) {
+             this.feedbackQuestions = data.questions || [];
+             this.feedbackMentors = data.mentorsToRate || [];
+          } 
+          // Tương thích ngược: Nếu Backend cũ vẫn trả về mảng thuần
+          else if (Array.isArray(data)) {
+             this.feedbackQuestions = data;
+             this.feedbackMentors = [];
+          }
+        } else {
+          this.feedbackQuestions = [];
+          this.feedbackMentors = [];
+        }
+        return data;
+      } catch (err: any) {
+        console.error("Lỗi lấy câu hỏi feedback:", err);
+        this.feedbackQuestions = [];
+        this.feedbackMentors = [];
+        throw err;
+      } finally {
+        this.isFetchingFeedback = false;
+      }
+    },
+
+    async submitClassFeedback(payload: any) {
+      this.isLoading = true;
+      try {
+        await EnrollmentAPI.submitClassFeedback(payload);
+        return true;
+      } catch (err: any) {
+        console.error("Lỗi gửi feedback:", err);
+        throw err;
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
+    async fetchMyFeedbackResponse(classId: number, type: string = 'CLASS') {
+      try {
+       const res = await EnrollmentAPI.getMyClassFeedback(classId, { type });
+        this.myFeedbackResponse = res.data?.result || (res as any).result;
+        return this.myFeedbackResponse;
+      } catch (err) {
+        this.myFeedbackResponse = null; // Chưa đánh giá
+        return null;
+      }
+    },
   }
 });

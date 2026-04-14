@@ -2,7 +2,7 @@
 import { onMounted } from 'vue';
 import { useNotificationStore } from '@/modules/notification/stores/notification.store';
 import { storeToRefs } from 'pinia';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/vi'; // Import tiếng Việt
@@ -12,6 +12,7 @@ import { Bell, Check, Delete } from '@element-plus/icons-vue';
 dayjs.extend(relativeTime);
 dayjs.locale('vi');
 
+const route = useRoute();
 const store = useNotificationStore();
 const { notifications, loading, unreadCount } = storeToRefs(store);
 const router = useRouter();
@@ -48,7 +49,13 @@ const handleItemClick = async (item: any) => {
 const formatTime = (time: string) => dayjs(time).fromNow();
 
 const viewAll = () => {
-    router.push('/notifications');
+    if (route.path.startsWith('/instructor')) {
+        router.push('/instructor/notifications');
+    } else if (route.path.startsWith('/enrollment')) {
+        router.push('/enrollment/notifications');
+    } else {
+        router.push('/admin/notifications');
+    }
 };
 </script>
 

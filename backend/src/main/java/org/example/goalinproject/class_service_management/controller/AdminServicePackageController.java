@@ -9,7 +9,6 @@ import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.ClassType;
 import org.example.goalinproject.entity.ServiceEntity;
 import org.example.goalinproject.repository.ClassTypeRepository;
-import org.example.goalinproject.repository.ServiceEntityRepository;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
@@ -25,10 +24,14 @@ public class AdminServicePackageController {
     public ApiResponse<PageResponse<ServiceEntity>> getAll(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "5") int size,
-            @RequestParam(required = false) String search
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false, name = "class_type_id") Long classTypeId,
+            @RequestParam(required = false) String priceRange,
+            @RequestParam(required = false) String studentSize,
+            @RequestParam(defaultValue = "createdAt,desc") String sortStr
     ) {
         return ApiResponse.<PageResponse<ServiceEntity>>builder()
-                .result(servicePackageService.getAllPackages(page, size, search))
+                .result(servicePackageService.getAllPackages(page, size, search, classTypeId, priceRange, studentSize, sortStr))
                 .build();
     }
 

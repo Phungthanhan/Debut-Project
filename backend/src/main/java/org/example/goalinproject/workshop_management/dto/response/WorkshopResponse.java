@@ -20,4 +20,5 @@ public class WorkshopResponse {
     private Long operatorId;
     private String operatorStatus;
     private String googleEventId;
+    private Long feedbackFormId;
 }

@@ -51,6 +51,7 @@ public class AdminPathwayServiceImpl implements AdminPathwayService {
                 .totalSessions(request.getTotalSessions())
                 .minStudents(request.getMinStudents())
                 .maxStudents(request.getMaxStudents())
+                .feedbackFormId(request.getFeedbackFormId())
                 .isActive(true)
                 .build();
 
@@ -131,6 +132,7 @@ public class AdminPathwayServiceImpl implements AdminPathwayService {
                 .totalSessions(pathway.getTotalSessions())
                 .minStudents(pathway.getMinStudents())
                 .maxStudents(pathway.getMaxStudents())
+                .feedbackFormId(pathway.getFeedbackFormId())
                 .isActive(pathway.getIsActive())
                 .sessions(sessions)
                 .build();
@@ -150,11 +152,11 @@ public class AdminPathwayServiceImpl implements AdminPathwayService {
         }
 
         // 🔥 CHỈ CẬP NHẬT "VÙNG AN TOÀN".
-        // Bỏ qua update Price, TotalSessions và mảng Sessions để bảo vệ các lớp đang chạy.
         pathway.setName(request.getName());
         pathway.setTargetAgeGroup(request.getTargetAgeGroup());
         pathway.setMinStudents(request.getMinStudents());
         pathway.setMaxStudents(request.getMaxStudents());
+        pathway.setFeedbackFormId(request.getFeedbackFormId());
 
         pathwayRepository.save(pathway);
         auditlogService.logAction(adminId, "UPDATE", "CoachingPathway", pathway.getId(), oldPathway, pathway);

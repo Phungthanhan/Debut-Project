@@ -7,4 +7,5 @@ public class FeedbackAnswerReqeust {
     private Long questionId;
     private Double answerRating;
     private String answerText;
+    private Long targetId;
 }

@@ -15,6 +15,16 @@ const routes: RouteRecordRaw[] = [
 
   // --- MODULE FEEDBACK FORM ---
   {
+    path: "/admin/feedback-dashboard",
+    name: "admin-feedback-dashboard",
+    component: () => import("./pages/feedback/FeedbackDashboard.vue"),
+    meta: {
+      title: "Thống kê Form Feedback",
+      requiresAuth: true,
+      permissions: ["FEEDBACK_FORM_VIEW"]
+    },
+  },
+  {
     path: "/admin/feedback-forms",
     name: "admin-feedback-forms",
     component: () => import("./pages/feedback/FeedbackFormList.vue"),

@@ -43,6 +43,8 @@ public class SystemSettingServiceImpl implements SystemSettingService {
                 .channel(VerificationChannel.EMAIL)
                 .code(otp)
                 .isUsed(false)
+                // TODO: Cập nhật lại Database để dùng SYSTEM_ADMIN_ACTION
+                .purpose(VerificationCode.VerificationPurpose.VERIFY_ACCOUNT)
                 .expiryTime(LocalDateTime.now().plusMinutes(5))
                 .build();
         verificationCodeRepository.save(vc);
