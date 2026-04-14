@@ -1,4 +1,6 @@
+
 <script setup lang="ts">
+import { computed } from 'vue';
 import { Clock, CheckCircle2 } from 'lucide-vue-next';
 import type { Package } from '../models';
 
@@ -10,15 +12,21 @@ const emit = defineEmits(['book']);
 
 const formatPrice = (price: number) => 
   new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
+
+// 🔥 BẮT CHUẨN MỌI ĐỊNH DẠNG ẢNH
+const coverImage = computed(() => {
+  const p = props.pkg as any;
+  return p.thumbnailUrl || p.thumbnail || p.image || null;
+});
 </script>
 
 <template>
   <div class="group bg-card rounded-xl border border-border shadow-sm hover:shadow-md transition-all duration-300 p-4 sm:p-6 flex flex-col sm:flex-row gap-6">
     <div class="w-full sm:w-48 h-32 rounded-lg bg-muted overflow-hidden shrink-0 relative">
       <img 
-        v-if="pkg.image" 
-        :src="pkg.image" 
-        alt="Course" 
+        v-if="coverImage" 
+        :src="coverImage" 
+        alt="Course Thumbnail" 
         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
       />
       <div v-else class="w-full h-full flex items-center justify-center bg-primary/5 text-primary">
@@ -30,10 +38,10 @@ const formatPrice = (price: number) =>
       <div>
         <div class="flex justify-between items-start mb-2">
           <h3 class="text-lg font-bold text-foreground group-hover:text-primary transition-colors cursor-pointer">
-            {{ pkg.name }}
+            {{ pkg.name || (pkg as any).title }}
           </h3>
           <span class="inline-flex items-center rounded-full border border-transparent bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground shadow hover:bg-secondary/80">
-            {{ pkg.class_type_name }}
+            {{ pkg.class_type_name || (pkg as any).classTypeName || 'Khóa học' }}
           </span>
         </div>
         
@@ -48,7 +56,7 @@ const formatPrice = (price: number) =>
           </div>
         </div>
 
-        <p class="text-sm text-muted-foreground line-clamp-2" v-html="pkg.description"></p>
+        <p class="text-sm text-muted-foreground line-clamp-2" v-html="pkg.description || 'Nội dung đang được cập nhật.'"></p>
       </div>
     </div>
 

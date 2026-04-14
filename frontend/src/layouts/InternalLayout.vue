@@ -1,3 +1,4 @@
+// frontend/src/layouts/InternalLayout.vue
 <template>
   <div class="min-h-screen bg-[#F8FAFC] flex font-sans text-gray-800">
     
@@ -78,44 +79,72 @@ import UserDropdown from '@/shared/components/UserDropdown.vue';
 // --- IMPORT ICONS TỪ LUCIDE VUE NEXT ---
 import { 
   LayoutDashboard, 
-  Users, 
-  Gift, 
-  Menu, 
-  KanbanSquare, 
-  Search,
-  Megaphone,
+  Map,
   BookOpenCheck,
-  Camera
+  Trophy,
+  Megaphone,
+  Users,
+  Wallet,
+  User,
+  Gift,
+  BarChart3,
+  KanbanSquare,
+  FolderOpen,
+  ListTodo,
+  Menu, 
+  Search
 } from 'lucide-vue-next';
 
 const authStore = useAuthStore();
 const route = useRoute();
 const isSidebarOpen = ref(true);
 
-// --- CẤU HÌNH MENU PORTAL CHO AFFILIATE / SALE / NHÂN VIÊN ---
+// --- CẤU HÌNH MENU MỚI NHẤT ---
 const menuItems = [
+  // 1. NHÓM ĐÀO TẠO & AFFILIATE (Dành cho tất cả)
   { 
-    title: 'Dashboard Nội bộ', 
-    path: '/portal/dashboard', 
+    title: 'Bảng điều khiển', 
+    path: '/portal/affiliate/affiliatedashboard', 
     icon: LayoutDashboard, 
     roles: ['ALL'] 
   },
   { 
-    title: 'CRM Leads & Khách', 
-    path: '/portal/kanban', 
-    icon: KanbanSquare, 
-    roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] 
+    title: 'Lộ trình của tôi', 
+    path: '/portal/affiliate/my-path', 
+    icon: Map, 
+    roles: ['ALL'] 
   },
   { 
-    title: 'Kho Vũ khí MKT', 
+    title: 'Thư viện Đào tạo', 
+    path: '/portal/affiliate/courses', 
+    icon: BookOpenCheck, 
+    roles: ['ALL'] 
+  },
+  { 
+    title: 'Bảng Vàng Vinh Danh', 
+    path: '/portal/affiliate/leaderboard', 
+    icon: Trophy, 
+    roles: ['ALL'] 
+  },
+  
+  // 2. NHÓM KINH DOANH & THU NHẬP (Dành cho tất cả)
+  { 
+    title: 'Kho Vũ Khí MKT', 
     path: '/portal/mkt-materials', 
     icon: Megaphone, 
-    roles: ['ALL'] // Dành cho Affiliate lấy tài liệu đem đi sale
+    roles: ['ALL'],
+    permission: 'MKT_MATERIAL_VIEW' 
   },
   { 
-    title: 'Khóa học Tiếp thị', 
-    path: '/portal/affiliate/courses', // Route của LMS Affiliate
-    icon: BookOpenCheck, 
+    title: 'Quản lý Khách Hàng', 
+    path: '/portal/affiliate/my-leads', 
+    icon: Users, 
+    roles: ['ALL'] 
+  },
+  { 
+    title: 'Ví & Thu Nhập', 
+    path: '/portal/affiliate/commissions', 
+    icon: Wallet, 
     roles: ['ALL'] 
   },
   { 
@@ -125,21 +154,40 @@ const menuItems = [
     roles: ['ALL'] 
   },
   { 
-    title: 'Hồ sơ Nhân sự', 
-    path: '/portal/staff-profile', 
-    icon: Users, 
+    title: 'Hồ sơ & Thanh toán', 
+    path: '/portal/affiliate/profile', 
+    icon: User, 
     roles: ['ALL'] 
   },
+
+  // 3. NHÓM CRM (Chỉ dành riêng cho STAFF/ADMIN/SALE)
   { 
-    title: 'Trực vận hành', 
-    path: '/operator/dashboard', 
-    icon: Camera, 
-    roles: ['ALL'],
-    permission: 'OPERATING_ACTION_EXECUTE' // Thêm field permission
+    title: 'Sales Dashboard', 
+    path: '/portal/crm/dashboard', 
+    icon: BarChart3, 
+    roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] 
+  },
+  { 
+    title: 'Smart Kanban', 
+    path: '/portal/crm/kanban', 
+    icon: KanbanSquare, 
+    roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] 
+  },
+  { 
+    title: 'Ao Khách hàng', 
+    path: '/portal/crm/pool', 
+    icon: FolderOpen, 
+    roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] 
+  },
+  { 
+    title: 'Nhiệm vụ & Nhắc hẹn', 
+    path: '/portal/crm/tasks', 
+    icon: ListTodo, 
+    roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] 
   }
 ];
 
-// Lọc menu theo Roles thực tế của user
+// Lọc menu theo Roles và Permissions thực tế của user
 const filteredMenu = computed(() => {
   const userRoles = authStore.user?.roles || [];
   const userPermissions = authStore.user?.permissions || [];

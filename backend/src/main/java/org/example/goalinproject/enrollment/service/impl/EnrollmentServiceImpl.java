@@ -30,11 +30,9 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class EnrollmentServiceImpl implements EnrollmentService {
 
-    // Inject 2 "đệ tử" giải quyết nghiệp vụ nặng
     private final EnrollmentCatalogLogic catalogLogic;
     private final EnrollmentPaymentLogic paymentLogic;
 
-    // Inject Repos cho phần Student riêng
     private final StudentProfileRepository studentRepository;
     private final ClassParticipationRepository participationRepository;
     private final ClassRepository classRepository;
@@ -98,14 +96,11 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     public VnPayIpnResponse processVnPayIPN(HttpServletRequest request) {
         return paymentLogic.processVnPayIPN(request);
     }
+
     @Override
     public void registerWaitlist(Long classId, User currentUser) {
         paymentLogic.registerWaitlist(classId, currentUser);
     }
-
-    // =================================================================
-    // CÁC HÀM CỦA HỌC VIÊN (GIỮ NGUYÊN HOÀN TOÀN TỪ CODE CŨ CỦA BẠN)
-    // =================================================================
 
     @Override
     public Page<MyClassResponse> getMyClasses(int page, int limit, String statusStr, User currentUser) {
