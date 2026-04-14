@@ -317,6 +317,40 @@ public class EmailServiceImpl implements EmailService {
             log.error("Lỗi khi route email template cho type {}: {}", notificationType, e.getMessage());
         }
     }
+    private String buildEmailLayout(String themeColor, String headerIcon, String title, String mainContent, String buttonHtml) {
+        String btnRender = (buttonHtml != null && !buttonHtml.isBlank())
+                ? "<div style='text-align: center; margin-top: 25px;'>" + buttonHtml + "</div>"
+                : "";
+
+        return String.format("""
+            <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #f8f9fa;">
+                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border: 1px solid #e0e0e0;">
+                    
+                    <div style="background-color: %s; padding: 20px; text-align: center; color: white;">
+                        <h2 style="margin: 0; font-size: 22px;">%s %s</h2>
+                    </div>
+                    
+                    <div style="padding: 30px 20px;">
+                        %s
+                        %s
+                    </div>
+                    
+                    <div style="background-color: #f1f3f5; padding: 15px; text-align: center; border-top: 1px solid #e9ecef;">
+                        <p style="font-size: 12px; color: #868e96; margin: 0;">Đây là email tự động từ hệ thống Goalin.</p>
+                        <p style="font-size: 12px; color: #868e96; margin: 5px 0 0 0;">© 2026 Goalin Education. All rights reserved.</p>
+                    </div>
+                </div>
+            </div>
+            """, themeColor, headerIcon, title, mainContent, btnRender);
+    }
+
+    private String buildButton(String text, String url, String bgColor) {
+        return String.format("<a href='%s' target='_blank' style='background-color: %s; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; font-size: 16px;'>%s</a>", url, bgColor, text);
+    }
+    private static final String COLOR_SUCCESS = "#28a745"; // Xanh lá
+    private static final String COLOR_INFO    = "#0047AB"; // Xanh dương Goalin
+    private static final String COLOR_WARNING = "#E6A23C"; // Vàng cam
+    private static final String COLOR_DANGER  = "#d9534f";
     @Override
     @Async
     public void sendCertificateEmail(String toEmail, String studentName, String courseName, String pdfUrl) {
