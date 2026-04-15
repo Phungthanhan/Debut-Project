@@ -45,10 +45,38 @@
     </div>
 
     <div
-      class="bg-white rounded-[2rem] shadow-sm border border-slate-100 overflow-hidden p-2 md:p-4"
+      class="bg-white rounded-[2rem] shadow-sm border border-slate-100 overflow-hidden p-4 md:p-6"
     >
+      <div class="flex flex-col md:flex-row gap-4 mb-6">
+        <el-input
+          v-model="searchQuery"
+          placeholder="Tìm theo Tên hoặc Mô tả huy hiệu..."
+          class="!rounded-xl flex-1"
+          size="large"
+          clearable
+        >
+          <template #prefix>
+            <Search class="w-4 h-4 text-slate-400" />
+          </template>
+        </el-input>
+
+        <el-select
+          v-model="filterType"
+          placeholder="Lọc theo Loại luật"
+          class="!rounded-xl w-full md:w-64 shrink-0"
+          size="large"
+          clearable
+        >
+          <el-option label="🌟 Tất cả các loại" value="" />
+          <el-option label="🖱️ Trao thủ công" value="MANUAL" />
+          <el-option label="📈 Mốc EXP" value="EXP_MILESTONE" />
+          <el-option label="🎓 Tốt nghiệp Lộ trình" value="PATH_COMPLETED" />
+          <el-option label="💯 Điểm Tuyệt đối (Quiz)" value="PERFECT_QUIZ" />
+        </el-select>
+      </div>
+
       <el-table
-        :data="store.badges"
+        :data="filteredBadges"
         v-loading="store.isLoading"
         class="w-full custom-table"
         :header-cell-style="{
@@ -101,17 +129,19 @@
               <MousePointer2 class="w-4 h-4" />
               <span class="text-xs font-bold italic">Trao thủ công</span>
             </div>
-            <div v-else class="flex flex-col gap-1">
+
+            <div v-else class="flex flex-col gap-1.5">
               <span
                 class="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-600 border border-indigo-100 w-fit"
               >
                 {{ formatTriggerType(row.triggerType) }}
               </span>
-              <span class="text-xs font-bold text-slate-600">
-                Giá trị:
-                <span class="text-indigo-600">{{
-                  row.triggerValue || "Mọi đối tượng"
-                }}</span>
+
+              <span
+                class="text-xs font-bold"
+                :class="!row.triggerValue ? 'text-amber-600' : 'text-slate-600'"
+              >
+                👉 {{ getTriggerDescription(row) }}
               </span>
             </div>
           </template>
@@ -188,57 +218,98 @@
           />
         </el-form-item>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
-          <el-form-item label="Loại luật trao thưởng" prop="triggerType" class="mb-0">
-            <el-select v-model="formData.triggerType" placeholder="Chọn loại..." size="large" class="w-full !rounded-xl" @change="handleTriggerChange">
+        <div
+          class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100"
+        >
+          <el-form-item
+            label="Loại luật trao thưởng"
+            prop="triggerType"
+            class="mb-0"
+          >
+            <el-select
+              v-model="formData.triggerType"
+              placeholder="Chọn loại..."
+              size="large"
+              class="w-full !rounded-xl"
+              @change="handleTriggerChange"
+            >
               <el-option label="🖱️ Trao thủ công" value="MANUAL" />
               <el-option label="📈 Mốc EXP" value="EXP_MILESTONE" />
-              <el-option label="🎓 Tốt nghiệp Lộ trình" value="PATH_COMPLETED" />
-              <el-option label="💯 Điểm Tuyệt đối (Quiz)" value="PERFECT_QUIZ" />
+              <el-option
+                label="🎓 Tốt nghiệp Lộ trình"
+                value="PATH_COMPLETED"
+              />
+              <el-option
+                label="💯 Điểm Tuyệt đối (Quiz)"
+                value="PERFECT_QUIZ"
+              />
             </el-select>
           </el-form-item>
 
-          <el-form-item label="Giá trị / Điều kiện áp dụng" prop="triggerValue" class="mb-0">
-            
-            <div v-if="formData.triggerType === 'MANUAL'" class="w-full h-[40px] flex items-center px-3 bg-slate-200/50 rounded-xl text-sm text-slate-500 font-medium cursor-not-allowed border border-slate-200">
+          <el-form-item
+            label="Giá trị / Điều kiện áp dụng"
+            prop="triggerValue"
+            class="mb-0"
+          >
+            <div
+              v-if="formData.triggerType === 'MANUAL'"
+              class="w-full h-[40px] flex items-center px-3 bg-slate-200/50 rounded-xl text-sm text-slate-500 font-medium cursor-not-allowed border border-slate-200"
+            >
               Chỉ trao khi Admin tự click
             </div>
 
-            <el-input-number 
+            <el-input-number
               v-else-if="formData.triggerType === 'EXP_MILESTONE'"
-              v-model="formData.triggerValue" 
+              v-model="formData.triggerValue"
               :min="1"
               :step="100"
               placeholder="VD: 5000"
-              size="large" 
-              class="w-full !rounded-xl custom-number-input" 
+              size="large"
+              class="w-full !rounded-xl custom-number-input"
               controls-position="right"
             />
 
-            <el-select 
+            <el-select
               v-else-if="formData.triggerType === 'PATH_COMPLETED'"
-              v-model="formData.triggerValue" 
+              v-model="formData.triggerValue"
               filterable
-              placeholder="Chọn lộ trình áp dụng..." 
-              size="large" 
+              placeholder="Chọn lộ trình áp dụng..."
+              size="large"
               class="w-full !rounded-xl"
             >
-              <el-option label="🌟 Áp dụng cho MỌI lộ trình" value="" class="!text-indigo-600 !font-bold" />
-              <el-option v-for="p in lmsAdminStore.paths" :key="p.id" :label="p.title" :value="String(p.id)" />
+              <el-option
+                label="🌟 Áp dụng cho MỌI lộ trình"
+                value=""
+                class="!text-indigo-600 !font-bold"
+              />
+              <el-option
+                v-for="p in lmsAdminStore.paths"
+                :key="p.id"
+                :label="p.title"
+                :value="String(p.id)"
+              />
             </el-select>
 
-            <el-select 
+            <el-select
               v-else-if="formData.triggerType === 'PERFECT_QUIZ'"
-              v-model="formData.triggerValue" 
+              v-model="formData.triggerValue"
               filterable
-              placeholder="Chọn khóa học áp dụng..." 
-              size="large" 
+              placeholder="Chọn khóa học áp dụng..."
+              size="large"
               class="w-full !rounded-xl"
             >
-              <el-option label="🌟 Áp dụng cho MỌI bài thi" value="" class="!text-indigo-600 !font-bold" />
-              <el-option v-for="c in lmsAdminStore.courses" :key="c.id" :label="c.title" :value="String(c.id)" />
+              <el-option
+                label="🌟 Áp dụng cho MỌI bài thi"
+                value=""
+                class="!text-indigo-600 !font-bold"
+              />
+              <el-option
+                v-for="c in lmsAdminStore.courses"
+                :key="c.id"
+                :label="c.title"
+                :value="String(c.id)"
+              />
             </el-select>
-
           </el-form-item>
         </div>
 
@@ -258,7 +329,7 @@
             drag
             :show-file-list="false"
             :http-request="customUpload"
-            accept="image/*"
+            accept="image/*, .svg, image/svg+xml"
           >
             <div
               v-if="formData.iconUrl"
@@ -422,14 +493,41 @@ import {
   Sparkles,
   UploadCloud,
   MousePointer2,
+  Search,
 } from "lucide-vue-next";
 import request from "@/shared/services/request";
 
 const store = useAdminGamificationStore();
 const lmsAdminStore = useLmsAdminStore();
 
+// --- STATE TÌM KIẾM VÀ LỌC ---
+const searchQuery = ref("");
+const filterType = ref("");
+
+// --- DANH SÁCH LỌC HIỂN THỊ TỰ ĐỘNG ---
+const filteredBadges = computed(() => {
+  let result = store.badges;
+
+  // Lọc theo loại luật (Trigger Type)
+  if (filterType.value) {
+    result = result.filter((b: any) => b.triggerType === filterType.value);
+  }
+
+  // Tìm kiếm theo Tên & Mô tả
+  if (searchQuery.value) {
+    const lowerQuery = searchQuery.value.toLowerCase();
+    result = result.filter(
+      (b: any) =>
+        (b.name && b.name.toLowerCase().includes(lowerQuery)) ||
+        (b.description && b.description.toLowerCase().includes(lowerQuery)),
+    );
+  }
+
+  return result;
+});
+
 const manualBadges = computed(() => {
-  return store.badges.filter((b: any) => b.triggerType === 'MANUAL');
+  return store.badges.filter((b: any) => b.triggerType === "MANUAL");
 });
 
 // --- STATE QUẢN LÝ MODAL CRUD ---
@@ -501,6 +599,39 @@ const formatTriggerType = (type: string) => {
   return map[type] || type;
 };
 
+// HÀM DỊCH THUẬT SANG NGÔN NGỮ CON NGƯỜI
+const getTriggerDescription = (row: any) => {
+  const val = row.triggerValue;
+
+  // Trường hợp không nhập gì = Áp dụng tất cả
+  if (!val || val.toString().trim() === "") {
+    return "🌟 Áp dụng cho TẤT CẢ";
+  }
+
+  switch (row.triggerType) {
+    case "EXP_MILESTONE":
+      // Định dạng số có dấu chấm (VD: 5.000 EXP)
+      return `Đạt mốc ${new Intl.NumberFormat("vi-VN").format(Number(val))} EXP`;
+
+    case "PATH_COMPLETED":
+      // Tìm tên lộ trình dựa vào ID
+      const path = lmsAdminStore.paths.find(
+        (p: any) => String(p.id) === String(val),
+      );
+      return path ? `Lộ trình: ${path.title}` : `Lộ trình ID: ${val}`;
+
+    case "PERFECT_QUIZ":
+      // Tìm tên khóa học dựa vào ID
+      const course = lmsAdminStore.courses.find(
+        (c: any) => String(c.id) === String(val),
+      );
+      return course ? `Khóa: ${course.title}` : `Khóa ID: ${val}`;
+
+    default:
+      return val;
+  }
+};
+
 // Xóa trắng ô Giá trị nếu đổi từ EXP sang các loại khác để tránh lỗi
 const handleTriggerChange = () => {
   formData.value.triggerValue = "";
@@ -549,26 +680,26 @@ const customUpload = async (options: any) => {
   fd.append("file", options.file);
   fd.append("folder", "lms_badges");
   try {
-    // 🔥 ĐÃ BỔ SUNG LẠI HEADER BỊ THIẾU
     const res: any = await request.post("/files/upload", fd, {
-      headers: { 
-        "Content-Type": "multipart/form-data" 
-      }
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
     });
-    
+
     let cloudUrl = "";
     if (typeof res === "string") cloudUrl = res;
     else if (res?.result) cloudUrl = res.result;
     else if (res?.data?.result) cloudUrl = res.data.result;
-    else if (res?.message && res.message.startsWith("http")) cloudUrl = res.message;
-    
+    else if (res?.message && res.message.startsWith("http"))
+      cloudUrl = res.message;
+
     if (cloudUrl) {
       formData.value.iconUrl = cloudUrl;
       ElMessage.success("Đã tải ảnh lên Cloudinary!");
     } else throw new Error("Link rỗng");
-  } catch (e) { 
+  } catch (e) {
     console.error(e);
-    ElMessage.error("Lỗi upload, vui lòng thử lại!"); 
+    ElMessage.error("Lỗi upload, vui lòng thử lại!");
   }
 };
 
@@ -596,7 +727,7 @@ const handleAward = async () => {
 onMounted(() => {
   // 1. Tải danh sách huy hiệu
   store.fetchBadges();
-  
+
   // 2. Tải danh sách Khóa học & Lộ trình để lấp đầy Combobox chọn Luật
   if (lmsAdminStore.courses.length === 0) {
     lmsAdminStore.fetchCourses();
