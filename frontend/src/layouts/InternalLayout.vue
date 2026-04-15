@@ -1,4 +1,3 @@
-// frontend/src/layouts/InternalLayout.vue
 <template>
   <div class="min-h-screen bg-[#F8FAFC] flex font-sans text-gray-800">
     
@@ -54,6 +53,28 @@
         </div>
 
         <div class="flex items-center gap-5">
+          
+          <el-popover
+            placement="bottom-end"
+            :width="350"
+            trigger="click"
+            popper-style="padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);"
+          >
+            <template #reference>
+              <button class="relative p-2.5 bg-gray-50 hover:bg-gray-100 rounded-full text-gray-600 transition-colors">
+                <Bell class="w-5 h-5" />
+                <span 
+                  v-if="unreadCount > 0"
+                  class="absolute top-0 right-0 w-5 h-5 bg-red-500 text-white text-[10px] font-black flex items-center justify-center rounded-full border-2 border-white shadow-sm"
+                >
+                  {{ unreadCount > 99 ? '99+' : unreadCount }}
+                </span>
+              </button>
+            </template>
+            
+            <NotificationPopup />
+          </el-popover>
+
           <UserDropdown />
         </div>
       </header>
@@ -71,12 +92,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 import UserDropdown from '@/shared/components/UserDropdown.vue';
 
-// --- IMPORT ICONS TỪ LUCIDE VUE NEXT ---
+// 🔥 IMPORT POPUP & STORE THÔNG BÁO
+import NotificationPopup from '@/modules/notification/components/NotificationPopup.vue'; // Lưu ý check lại đường dẫn này nếu bạn để file chỗ khác
+import { useNotificationStore } from '@/modules/notification/stores/notification.store';
+import { storeToRefs } from 'pinia';
+
 import { 
   LayoutDashboard, 
   Map,
@@ -92,124 +117,61 @@ import {
   FolderOpen,
   ListTodo,
   Menu, 
-  Search
+  Search,
+  Bell // 🔥 THÊM ICON CHUÔNG
 } from 'lucide-vue-next';
 
 const authStore = useAuthStore();
 const route = useRoute();
 const isSidebarOpen = ref(true);
 
-// --- CẤU HÌNH MENU MỚI NHẤT ---
-const menuItems = [
-  // 1. NHÓM ĐÀO TẠO & AFFILIATE (Dành cho tất cả)
-  { 
-    title: 'Bảng điều khiển', 
-    path: '/portal/affiliate/affiliatedashboard', 
-    icon: LayoutDashboard, 
-    roles: ['ALL'] 
-  },
-  { 
-    title: 'Lộ trình của tôi', 
-    path: '/portal/affiliate/my-path', 
-    icon: Map, 
-    roles: ['ALL'] 
-  },
-  { 
-    title: 'Thư viện Đào tạo', 
-    path: '/portal/affiliate/courses', 
-    icon: BookOpenCheck, 
-    roles: ['ALL'] 
-  },
-  { 
-    title: 'Bảng Vàng Vinh Danh', 
-    path: '/portal/affiliate/leaderboard', 
-    icon: Trophy, 
-    roles: ['ALL'] 
-  },
-  
-  // 2. NHÓM KINH DOANH & THU NHẬP (Dành cho tất cả)
-  { 
-    title: 'Kho Vũ Khí MKT', 
-    path: '/portal/mkt-materials', 
-    icon: Megaphone, 
-    roles: ['ALL'],
-    permission: 'MKT_MATERIAL_VIEW' 
-  },
-  { 
-    title: 'Quản lý Khách Hàng', 
-    path: '/portal/affiliate/my-leads', 
-    icon: Users, 
-    roles: ['ALL'] 
-  },
-  { 
-    title: 'Ví & Thu Nhập', 
-    path: '/portal/affiliate/commissions', 
-    icon: Wallet, 
-    roles: ['ALL'] 
-  },
-  { 
-    title: 'KPI & Hoa hồng', 
-    path: '/portal/my-referral', 
-    icon: Gift, 
-    roles: ['ALL'] 
-  },
-  { 
-    title: 'Hồ sơ & Thanh toán', 
-    path: '/portal/affiliate/profile', 
-    icon: User, 
-    roles: ['ALL'] 
-  },
+// --- SETUP THÔNG BÁO ---
+const notificationStore = useNotificationStore();
+const { unreadCount } = storeToRefs(notificationStore);
 
-  // 3. NHÓM CRM (Chỉ dành riêng cho STAFF/ADMIN/SALE)
-  { 
-    title: 'Sales Dashboard', 
-    path: '/portal/crm/dashboard', 
-    icon: BarChart3, 
-    roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] 
-  },
-  { 
-    title: 'Smart Kanban', 
-    path: '/portal/crm/kanban', 
-    icon: KanbanSquare, 
-    roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] 
-  },
-  { 
-    title: 'Ao Khách hàng', 
-    path: '/portal/crm/pool', 
-    icon: FolderOpen, 
-    roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] 
-  },
-  { 
-    title: 'Nhiệm vụ & Nhắc hẹn', 
-    path: '/portal/crm/tasks', 
-    icon: ListTodo, 
-    roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] 
+onMounted(() => {
+  // Load số lượng thông báo ngay khi giao diện bật lên
+  if (authStore.user) {
+    notificationStore.fetchNotifications(true);
   }
+});
+
+// --- CẤU HÌNH MENU ---
+const menuItems = [
+  { title: 'Bảng điều khiển', path: '/portal/affiliate/affiliatedashboard', icon: LayoutDashboard, roles: ['ALL'] },
+  { title: 'Lộ trình của tôi', path: '/portal/affiliate/my-path', icon: Map, roles: ['ALL'] },
+  { title: 'Thư viện Đào tạo', path: '/portal/affiliate/courses', icon: BookOpenCheck, roles: ['ALL'] },
+  { title: 'Bảng Vàng Vinh Danh', path: '/portal/affiliate/leaderboard', icon: Trophy, roles: ['ALL'] },
+  { title: 'Kho Vũ Khí MKT', path: '/portal/mkt-materials', icon: Megaphone, roles: ['ALL'], permission: 'MKT_MATERIAL_VIEW' },
+  { title: 'Quản lý Khách Hàng', path: '/portal/affiliate/my-leads', icon: Users, roles: ['ALL'] },
+  { title: 'Ví & Thu Nhập', path: '/portal/affiliate/commissions', icon: Wallet, roles: ['ALL'] },
+  { title: 'KPI & Hoa hồng', path: '/portal/my-referral', icon: Gift, roles: ['ALL'] },
+  { title: 'Hồ sơ & Thanh toán', path: '/portal/affiliate/profile', icon: User, roles: ['ALL'] },
+
+  // NHÓM CRM
+  { title: 'Sales Dashboard', path: '/portal/crm/dashboard', icon: BarChart3, roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] },
+  { title: 'Smart Kanban', path: '/portal/crm/kanban', icon: KanbanSquare, roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] },
+  { title: 'Ao Khách hàng', path: '/portal/crm/pool', icon: FolderOpen, roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] },
+  { title: 'Nhiệm vụ & Nhắc hẹn', path: '/portal/crm/tasks', icon: ListTodo, roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] }
 ];
 
-// Lọc menu theo Roles và Permissions thực tế của user
 const filteredMenu = computed(() => {
   const userRoles = authStore.user?.roles || [];
   const userPermissions = authStore.user?.permissions || [];
   
   return menuItems.filter(item => {
-    // Check Role
     const matchRole = item.roles.includes('ALL') || item.roles.some(r => userRoles.includes(r));
-    // Check Permission (nếu menu có yêu cầu quyền riêng)
     const matchPermission = !item.permission || userPermissions.includes(item.permission);
-    
     return matchRole && matchPermission;
   });
 });
 </script>
 
 <style scoped>
-/* Hiệu ứng chuyển trang mượt mà */
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease-in-out, transform 0.2s ease; }
 .fade-enter-from { opacity: 0; transform: translateY(5px); }
 .fade-leave-to { opacity: 0; transform: translateY(-5px); }
 
-/* Custom scrollbar cho menu */
 .custom-scrollbar::-webkit-scrollbar { width: 4px; }
 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }

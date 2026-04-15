@@ -125,9 +125,20 @@
           @select-lesson="selectLesson"
           @start-quiz="handleStartQuiz"
         />
-
       </div>
     </div>
+
+    <div class="mt-20 pt-10 border-t-2 border-dashed border-slate-300 relative">
+      <div class="absolute -top-5 left-1/2 -translate-x-1/2 bg-white px-8 py-2 rounded-full border-2 border-indigo-200 shadow-sm flex items-center gap-3">
+        <span class="text-2xl animate-bounce">👇</span> 
+        <span class="text-indigo-600 font-black text-sm uppercase tracking-wider">Khu vực Thảo luận & Hỏi đáp</span>
+      </div>
+
+      <div class="w-full bg-gradient-to-b from-indigo-50/30 to-white rounded-[24px] p-1 shadow-sm border border-slate-200">
+        <LessonComments v-if="currentLesson" :lesson-id="currentLesson.id || currentLesson.lesson_id" />
+      </div>
+    </div>
+
   </div>
 </template>
 
@@ -138,6 +149,8 @@ import { useLmsAffiliateStore } from "@/modules/lms_affiliate/stores/lms_affilia
 import { ElMessage, ElMessageBox } from "element-plus";
 import LessonPlayer from "../components/LessonPlayer.vue";
 import LessonSidebar from "../components/LessonSidebar.vue";
+// 🔥 THÊM IMPORT COMPONENT BÌNH LUẬN
+import LessonComments from "../components/LessonComments.vue"; 
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 import { lmsAffiliateService } from '@/modules/lms_affiliate/services/lms_affiliate.service';
 
@@ -147,40 +160,31 @@ const store = useLmsAffiliateStore();
 const courseId = Number(route.params.id);
 const currentLesson = ref<any>(null);
 
-
-// 2. Khai báo biến
 const authStore = useAuthStore();
 const isViewingCert = ref(false);
 
-
-// Hàm ép trình duyệt tải file trực tiếp và TỰ ĐẶT TÊN FILE
 const handleDownloadAttachment = (url: string, lessonTitle: string) => {
   if (!url) return;
 
-  // 1. Xử lý tên bài giảng thành tên file chuẩn (Không dấu, không khoảng trắng)
-  // VD: "Bài 1: Giới thiệu" -> "Tai_lieu_Bai_1_Gioi_thieu"
   let safeTitle = "Tai_lieu_Bai_giang";
   if (lessonTitle) {
     safeTitle = "Tai_lieu_" + lessonTitle
       .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "") // Xóa dấu tiếng Việt
-      .replace(/[^a-zA-Z0-9]/g, "_")  // Đổi ký tự đặc biệt thành dấu gạch dưới
-      .replace(/_+/g, "_")            // Xóa dấu gạch dưới thừa
-      .replace(/^_|_$/g, "");         // Cắt dấu gạch ở hai đầu
+      .replace(/[\u0300-\u036f]/g, "") 
+      .replace(/[^a-zA-Z0-9]/g, "_")  
+      .replace(/_+/g, "_")            
+      .replace(/^_|_$/g, "");         
   }
 
   const fileExtension = url.split('.').pop()?.split('?')[0] || 'pdf';
   const fullFileName = `${safeTitle}.${fileExtension}`;
 
-  // 2. PHÉP THUẬT CLOUDINARY: Chèn cờ fl_attachment:tên_file vào URL
   if (url.includes("cloudinary.com") && url.includes("/upload/")) {
-    // Cloudinary sẽ tự động lấy tên này làm tên file tải xuống
     const downloadUrl = url.replace("/upload/", `/upload/fl_attachment:${safeTitle}/`);
     window.location.href = downloadUrl; 
     return;
   }
   
-  // 3. Backup cho các link máy chủ khác
   const link = document.createElement("a");
   link.href = url;
   link.download = fullFileName; 
@@ -190,7 +194,6 @@ const handleDownloadAttachment = (url: string, lessonTitle: string) => {
   document.body.removeChild(link);
 };
 
-// 3. Hàm xử lý MỞ PDF TRONG TAB MỚI (Đã tích hợp Auto-Polling)
 const handleViewCertificate = async () => {
   const userId = authStore.user?.id;
   if (!userId) {
@@ -199,7 +202,7 @@ const handleViewCertificate = async () => {
   }
 
   isViewingCert.value = true;
-  let maxRetries = 6; // Thử hỏi Server tối đa 6 lần (khoảng 18 giây chờ)
+  let maxRetries = 6; 
   let foundPdf = false;
 
   try {
@@ -214,26 +217,20 @@ const handleViewCertificate = async () => {
         return;
       }
 
-      // 🌟 1. NẾU SERVER ĐÃ VẼ VÀ UPLOAD XONG (Link PDF đã có)
       if (cert.pdfUrl || cert.pdf_url) {
         window.open(cert.pdfUrl || cert.pdf_url, '_blank');
         foundPdf = true;
-        break; // Thoát vòng lặp ngay lập tức
+        break; 
       } 
-      // 🌟 2. NẾU SERVER VẪN ĐANG VẼ NGẦM (Link PDF đang rỗng)
       else {
-        // Chỉ thông báo lần đầu tiên lọt vào vòng lặp
         if (maxRetries === 6) {
           ElMessage.warning("Hệ thống đang in phôi và đóng dấu. Đang tự động mở...");
         }
-        
-        // Cho Frontend ngủ 3 giây rồi mới gọi API hỏi lại Server
         await new Promise(resolve => setTimeout(resolve, 3000));
         maxRetries--;
       }
     }
 
-    // Nếu hỏi 6 lần (18 giây) mà vẫn chưa có File
     if (!foundPdf) {
        ElMessage.error("Hệ thống đang bận. Bạn vui lòng quay lại Tủ chứng chỉ xem sau nhé!");
     }
@@ -246,7 +243,6 @@ const handleViewCertificate = async () => {
   }
 };
 
-// Lấy thông tin chi tiết Khóa học từ Store
 const currentCourse = computed(() => {
   return store.myCourses.find((c: any) => c.id === courseId);
 });
@@ -257,7 +253,6 @@ const courseTitle = computed(() => {
     : `Khóa học #${courseId}`;
 });
 
-// 🌟 ĐÃ THÊM: Computed để lấy điều kiện hoàn thành (Mặc định 90% nếu không tìm thấy)
 const courseCompletionCondition = computed(() => {
   if (!currentCourse.value) return 90;
   return (
@@ -280,17 +275,14 @@ const selectLesson = (lesson: any) => {
 const handleAutoCompleteSilently = async (lesson: any) => {
   const lessonId = lesson.id || lesson.lesson_id;
 
-  // Chờ Backend lưu thành công rồi mới update UI
   const success = await store.completeLesson(lessonId);
 
   if (success) {
-    // 1. Cập nhật Store (Thanh menu bên phải xanh lên)
     const index = store.lessonProgresses.findIndex(
       (l: any) => (l.id || l.lesson_id) === lessonId,
     );
     if (index !== -1) store.lessonProgresses[index].status = "COMPLETED";
 
-    // 2. CẬP NHẬT BIẾN HIỂN THỊ (Nút bấm đổi màu ngay lập tức)
     if (
       currentLesson.value &&
       (currentLesson.value.id === lessonId ||
@@ -322,7 +314,6 @@ const handleManualNext = async (lesson: any) => {
 };
 
 const handleStartQuiz = () => {
-  // 🔥 CHẶN ĐỨNG HÀNH VI LÀM LẠI BÀI NẾU ĐANG CHỜ CHẤM
   if (store.isCoursePending) {
     ElMessageBox.alert(
       "Bài kiểm tra của bạn đang được chuyên gia chấm điểm. Vui lòng chờ kết quả nhé!",
@@ -344,7 +335,6 @@ const handleStartQuiz = () => {
 };
 
 onMounted(async () => {
-  // Nếu load trực tiếp từ URL chưa có data khóa học, thì gọi API lấy về để hiển thị tên & %
   if (store.myCourses.length === 0) {
     await store.fetchCourses();
   }

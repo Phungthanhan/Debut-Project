@@ -114,4 +114,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
             @Param("currentClassId") Long currentClassId
     );
 
+    // 🔥 THÊM HÀM NÀY: Tìm tất cả User đang giữ quyền Admin (Giả sử Role name là ADMIN hoặc SUPER_ADMIN)
+    @Query("SELECT u FROM User u JOIN u.roles r WHERE r.name IN ('OFFICE_ADMIN', 'SUPER_ADMIN')")
+    List<User> findAdminsToNotify();
+
 }
