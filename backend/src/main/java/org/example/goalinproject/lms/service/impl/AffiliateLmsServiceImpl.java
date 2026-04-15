@@ -1042,7 +1042,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     }
 
     @Override
-    public List<AffiliateProfileResponse> getAllAffiliatesWithPaths() {
+    public List<AffiliateProfileResponse> getAllAffiliatesWithPaths1() {
         List<User> employees = userRepository.findLmsEligibleUsers();
 
         return employees.stream()
@@ -1131,7 +1131,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
     @Override
     @Transactional
-    public void assignPathToAffiliate(AssignPathRequest request) {
+    public void assignPathToAffiliate1(AssignPathRequest request) {
         AffiliateLearningPath path = null;
         if (request.getPathId() != null) {
             path = pathRepository.findById(request.getPathId())
@@ -1166,7 +1166,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
     @Override
     @Transactional
-    public void bulkAssignPathToAffiliates(BulkAssignPathRequest request) {
+    public void bulkAssignPathToAffiliates1(BulkAssignPathRequest request) {
         if (request.getUserIds() == null || request.getUserIds().isEmpty()) {
             throw new RuntimeException("Danh sách Nhân sự trống!");
         }
@@ -1325,7 +1325,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
     @Override
     @Transactional
-    public void extendAffiliateDeadline(Long userId, ExtendDeadlineRequest request) {
+    public void extendAffiliateDeadline1(Long userId, ExtendDeadlineRequest request) {
         AffiliateProfile profile = profileRepository.findByUserId(userId);
 
         if (profile == null || profile.getLearningPathId() == null) {
@@ -1339,6 +1339,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         profile.setPathDeadlineAt(request.getNewDeadline());
         profileRepository.save(profile);
     }
+
     public AdminLmsDashboardResponse getAdminDashboardStats() {
         // 1. Tổng học viên
         long totalLearners = profileRepository.count();

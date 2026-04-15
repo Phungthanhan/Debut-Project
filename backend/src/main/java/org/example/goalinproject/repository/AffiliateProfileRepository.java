@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -24,4 +25,10 @@ public interface AffiliateProfileRepository extends JpaRepository<AffiliateProfi
 
     // 🔥 Thêm hàm đếm tổng số nhân viên đã hoàn thành (tốt nghiệp) lộ trình
     long countByIsCompletedIntroTrue();
+
+    // 🔥 QUAN TRỌNG NHẤT (Tìm người trễ Deadline):
+// Hạn chót < thời gian hiện tại VÀ trạng thái hoàn thành là FALSE
+    long countByPathDeadlineAtBeforeAndIsCompletedIntroFalse(java.time.LocalDateTime currentTime);
+
+    List<AffiliateProfile> findByUserIdIn(Collection<Long> userIds);
 }

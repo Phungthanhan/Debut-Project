@@ -124,8 +124,11 @@ export const lmsAdminService = {
     return request.put<any, any>(`/admin/lms/paths/employees/${userId}/extend-deadline`, payload);
   },
   getDashboardStats() {
-    // Sửa lại URL cho đúng với API bên Backend mà bạn vừa tạo
     return request.get<any, any>(`/admin/lms/paths/dashboard/stats`);
+  },
+  getAdminDashboardStats() {
+    // dành cho admin quản lý
+    return request.get('/admin/lms/dashboard/overview');
   },
   // ==========================================
   // 🎓 API CẤU HÌNH CHỨNG CHỈ (ADMIN)

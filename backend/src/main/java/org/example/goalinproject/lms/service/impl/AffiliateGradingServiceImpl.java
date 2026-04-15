@@ -88,20 +88,31 @@ public class AffiliateGradingServiceImpl implements AffiliateGradingService {
         AffiliateQuiz quiz = quizRepository.findById(attempt.getQuizId())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy bài thi"));
 
-        // 1. Cập nhật điểm tự luận và lời phê
+        // 1. Lấy điểm tự luận từ Request
         BigDecimal essayScore = request.getEssayScore() != null ? request.getEssayScore() : BigDecimal.ZERO;
+
+        // 🔥 VALIDATE 1: Chống Hacker hack điểm (Tổng không được vượt quá 100%)
+        BigDecimal maxAllowedEssayScore = new BigDecimal(100).subtract(attempt.getObjectiveScore());
+        if (essayScore.compareTo(maxAllowedEssayScore) > 0) {
+            throw new RuntimeException("Lỗi bảo mật: Điểm tự luận (" + essayScore + "%) vượt quá mức tối đa cho phép (" + maxAllowedEssayScore + "%)");
+        }
+
+        // 🔥 VALIDATE 2: Bắt buộc nhập nhận xét nếu cho 0 điểm
+        if (essayScore.compareTo(BigDecimal.ZERO) == 0 &&
+                (request.getFeedback() == null || request.getFeedback().trim().isEmpty())) {
+            throw new RuntimeException("Vui lòng nhập nhận xét giải thích vì sao học viên bị 0 điểm phần tự luận.");
+        }
+
         attempt.setEssayScore(essayScore);
         attempt.setFeedback(request.getFeedback());
 
-        // 2. Tính tổng điểm = Điểm trắc nghiệm (đã chấm tự động) + Điểm tự luận (vừa nhập)
+        // 2. Tính tổng điểm
         BigDecimal totalScore = attempt.getObjectiveScore().add(essayScore);
         attempt.setScore(totalScore);
 
         // 3. Quyết định Đậu hay Rớt
         boolean isPassed = totalScore.doubleValue() >= quiz.getPassScore();
         attempt.setIsPassed(isPassed);
-
-        // 4. Cập nhật trạng thái thành ĐÃ CHẤM XONG
         attempt.setStatus("COMPLETED");
 
         attemptRepository.save(attempt);

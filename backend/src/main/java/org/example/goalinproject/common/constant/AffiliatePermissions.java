@@ -22,4 +22,11 @@ public class AffiliatePermissions {
     // 5. BÁO CÁO & KPI (ANALYTICS)
     public static final String KPI_VIEW               = "KPI_VIEW";               // Quản lý danh mục KPI
     public static final String MANAGER_DASHBOARD_VIEW = "MANAGER_DASHBOARD_VIEW"; // Xem dashboard tổng của Team
+
+    // 6. ĐÀO TẠO NỘI BỘ & LMS (LMS ADMIN)
+    public static final String LMS_COURSE_VIEW       = "LMS_COURSE_VIEW";       // Đã có trong DB
+    public static final String LMS_COURSE_UPDATE     = "LMS_COURSE_UPDATE";     // Đã có trong DB
+    public static final String LMS_DASHBOARD_VIEW    = "LMS_DASHBOARD_VIEW";    // Mới thêm
+    public static final String LMS_ASSIGNMENT_UPDATE = "LMS_ASSIGNMENT_UPDATE"; // Mới thêm
+    public static final String LMS_GRADING_UPDATE    = "LMS_GRADING_UPDATE";    // Mới thêm
 }

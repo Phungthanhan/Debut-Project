@@ -119,4 +119,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "WHERE r.isSystemRole = true " +
             "OR p.name = 'IS_AFFILIATE'")
     List<User> findLmsEligibleUsers();
+    @Query("SELECT DISTINCT u FROM User u JOIN u.roles r WHERE r.isSystemRole = true")
+    List<User> findInternalStaff();
+
 }

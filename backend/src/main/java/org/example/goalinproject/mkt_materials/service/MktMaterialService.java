@@ -12,4 +12,7 @@ public interface MktMaterialService {
     Page<MktMaterialResponse> getMaterialsForAdmin(String search, Pageable pageable);
     void toggleStatus(Long id); // Bật/tắt tài liệu
     MktMaterialResponse getById(Long id);
+    MktMaterialResponse updateMaterial(Long id, CreateMktMaterialRequest request, MultipartFile file);
+
+    void deleteMaterial(Long id);
 }

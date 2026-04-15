@@ -9,6 +9,7 @@ import org.example.goalinproject.lms.dto.request.AddCourseToPathRequest;
 import org.example.goalinproject.lms.dto.request.CreatePathRequest;
 import org.example.goalinproject.lms.dto.response.AdminLmsDashboardResponse;
 import org.example.goalinproject.lms.dto.response.LearningPathResponse;
+import org.example.goalinproject.lms.service.AffiliateAssignmentService;
 import org.example.goalinproject.lms.service.AffiliateLmsService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -21,6 +22,7 @@ import java.util.List;
 public class AffiliateLearningPathAdminController {
 
     private final AffiliateLmsService lmsService;
+
 
     // API: Tạo Lộ trình
     @PostMapping
@@ -79,7 +81,7 @@ public class AffiliateLearningPathAdminController {
         return ApiResponse.<List<AffiliateProfileResponse>>builder()
                 .code(1000)
                 .message("Thành công")
-                .result(lmsService.getAllAffiliatesWithPaths())
+                .result(lmsService.getAllAffiliatesWithPaths1())
                 .build();
     }
 
@@ -87,7 +89,7 @@ public class AffiliateLearningPathAdminController {
     @PutMapping("/assign")
     @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
     public ApiResponse<Void> assignPath(@RequestBody org.example.goalinproject.lms.dto.request.AssignPathRequest request) {
-        lmsService.assignPathToAffiliate(request);
+        lmsService.assignPathToAffiliate1(request);
         return ApiResponse.<Void>builder()
                 .code(1000)
                 .message("Cập nhật lộ trình thành công")
@@ -98,7 +100,7 @@ public class AffiliateLearningPathAdminController {
     @PutMapping("/assign/bulk")
     @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
     public ApiResponse<Void> bulkAssignPath(@RequestBody org.example.goalinproject.lms.dto.request.BulkAssignPathRequest request) {
-        lmsService.bulkAssignPathToAffiliates(request);
+        lmsService.bulkAssignPathToAffiliates1(request);
         return ApiResponse.<Void>builder()
                 .code(1000)
                 .message("Cập nhật lộ trình hàng loạt thành công")
@@ -151,7 +153,7 @@ public class AffiliateLearningPathAdminController {
             @PathVariable Long userId,
             @RequestBody org.example.goalinproject.lms.dto.request.ExtendDeadlineRequest request) {
 
-        lmsService.extendAffiliateDeadline(userId, request);
+        lmsService.extendAffiliateDeadline1(userId, request);
 
         return ApiResponse.<Void>builder()
                 .code(1000)
