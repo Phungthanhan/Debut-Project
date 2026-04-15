@@ -5,6 +5,7 @@ import org.example.goalinproject.entity.AffiliateBadge;
 import org.example.goalinproject.entity.AffiliateExpLog;
 import org.example.goalinproject.entity.AffiliateProfile;
 import org.example.goalinproject.entity.AffiliateUserBadge;
+import org.example.goalinproject.lms.dto.response.AffiliateDropdownResponse;
 import org.example.goalinproject.lms.dto.response.BadgeResponse;
 import org.example.goalinproject.lms.dto.response.LeaderboardResponse;
 import org.example.goalinproject.lms.enums.BadgeTrigger;
@@ -248,5 +249,9 @@ public class AffiliateGamificationServiceImpl implements AffiliateGamificationSe
         }
         // Gọi lại hàm trao huy hiệu có sẵn để tận dụng logic check trùng lặp
         this.awardBadge(userId, badgeId);
+    }
+
+    public List<AffiliateDropdownResponse> getAffiliateDropdownList() {
+        return profileRepository.getAffiliatesForDropdown(); // Hoặc userRepository tùy bạn viết Query ở đâu
     }
 }

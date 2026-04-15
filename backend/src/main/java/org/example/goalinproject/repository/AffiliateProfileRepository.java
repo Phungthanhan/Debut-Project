@@ -1,6 +1,7 @@
 package org.example.goalinproject.repository;
 
 import org.example.goalinproject.entity.AffiliateProfile;
+import org.example.goalinproject.lms.dto.response.AffiliateDropdownResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -31,4 +32,9 @@ public interface AffiliateProfileRepository extends JpaRepository<AffiliateProfi
     long countByPathDeadlineAtBeforeAndIsCompletedIntroFalse(java.time.LocalDateTime currentTime);
 
     List<AffiliateProfile> findByUserIdIn(Collection<Long> userIds);
+    List<AffiliateProfile> findByLearningPathId(Long learningPathId);
+
+    @Query("SELECT new org.example.goalinproject.lms.dto.response.AffiliateDropdownResponse(u.id, u.email, p.fullName) " +
+            "FROM User u INNER JOIN AffiliateProfile p ON u.id = p.userId")
+    List<AffiliateDropdownResponse> getAffiliatesForDropdown();
 }

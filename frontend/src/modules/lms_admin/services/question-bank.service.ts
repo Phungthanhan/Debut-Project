@@ -46,6 +46,8 @@ export const QuestionBankService = {
     deleteQuestion(id: number) {
         return request.delete(`/admin/lms/questions/${id}`);
     },
+    // Bên trong lmsAdminService:
+ 
 
     // ==========================================
     // 🌟 P3: API MỚI CHO TÍNH NĂNG ENTERPRISE
@@ -66,5 +68,14 @@ export const QuestionBankService = {
         return request.get('/admin/lms/questions/export', {
             responseType: 'blob' 
         });
-    }
+    },
+    reorderLessons(courseId: number, lessonIds: number[]) {
+    return request.put<any, any>(`/admin/lms/questions/courses/${courseId}/lessons/reorder`, lessonIds);
+    },
+    getBankQuestionCount(categoryId: number | null) {
+    const url = categoryId && categoryId !== -1 
+      ? `/admin/lms/questions/count?categoryId=${categoryId}` 
+      : `/admin/lms/questions/count`;
+    return request.get<any, any>(url);
+  },
 };

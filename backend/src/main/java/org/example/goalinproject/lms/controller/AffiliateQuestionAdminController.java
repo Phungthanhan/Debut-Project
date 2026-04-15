@@ -9,6 +9,7 @@ import org.example.goalinproject.lms.dto.request.CreateQuestionBankRequest;
 import org.example.goalinproject.lms.dto.response.QuestionBankResponse;
 import org.example.goalinproject.lms.dto.response.QuizStartOverallResponse;
 import org.example.goalinproject.lms.service.AffiliateQuestionService;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -31,16 +32,18 @@ public class AffiliateQuestionAdminController {
     // ==========================================
     @GetMapping
     @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_QUESTION_VIEW + "')")
-    public ApiResponse<List<QuestionBankResponse>> getQuestionBank(
+    public ApiResponse<Page<QuestionBankResponse>> getQuestionBank(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String level,
             @RequestParam(required = false) Long categoryId,
-            @RequestParam(required = false) String questionType) { // 🌟 ĐÃ THÊM THAM SỐ NÀY
+            @RequestParam(required = false) String questionType,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
 
-        return ApiResponse.<List<QuestionBankResponse>>builder()
+        return ApiResponse.<Page<QuestionBankResponse>>builder()
                 .code(1000)
                 .message("Thành công")
-                .result(questionService.getQuestionBank(keyword, level, categoryId, questionType)) // 🌟 TRUYỀN XUỐNG SERVICE
+                .result(questionService.getQuestionBank(keyword, level, categoryId, questionType, page, size))
                 .build();
     }
 
@@ -156,6 +159,31 @@ public class AffiliateQuestionAdminController {
                 .result(questionService.getAllCategories())
                 .build();
     }
+    // ==========================================
+    // API 6.8: Đếm số lượng câu hỏi trong kho theo Danh mục
+    // (Dành cho việc validate lúc cấu hình Bài thi)
+    // ==========================================
+    @GetMapping("/count")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_QUESTION_VIEW + "')")
+    public ApiResponse<Long> countBankQuestions(@RequestParam(required = false) Long categoryId) {
 
+        long count = questionService.countBankQuestionsByCategory(categoryId);
 
+        return ApiResponse.<Long>builder()
+                .code(1000)
+                .message("Đếm thành công")
+                .result(count)
+                .build();
+    }
+    @PutMapping("/courses/{courseId}/lessons/reorder")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> reorderLessons(
+            @PathVariable Long courseId,
+            @RequestBody List<Long> lessonIds) {
+            questionService.reorderLessons(courseId, lessonIds);
+            return ApiResponse.<Void>builder()
+                    .code(1000)
+                    .message("Đã cập nhật lại thứ tự bài giảng")
+                    .build();
+    }
 }

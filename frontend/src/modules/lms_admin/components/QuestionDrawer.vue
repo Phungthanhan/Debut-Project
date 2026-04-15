@@ -203,6 +203,10 @@ const markCorrectOption = (idx: number) => {
 };
 
 const addOption = () => {
+  if (formData.options.length >= 4) {
+    ElMessage.warning('Chỉ được tạo tối đa 4 đáp án!');
+    return;
+  }
   formData.options.push({ content: '', isCorrect: false });
 };
 
@@ -221,9 +225,28 @@ const removeOption = (idx: number) => {
 };
 
 const handleSave = async () => {
+  const content = formData.content.trim();
   // 1. Validate chung
   if (!formData.content.trim()) {
     ElMessage.warning('Vui lòng nhập nội dung câu hỏi!');
+    return;
+  }
+
+  if (content.length > 2000) {
+    ElMessage.warning('Nội dung câu hỏi quá dài (Tối đa 2000 ký tự)!');
+    return;
+  }
+
+  // Hỗ trợ mọi ngôn ngữ (Tiếng Việt, Trung, Nhật, Hàn, v.v...)
+  const hasTextOrNumber = /[\p{L}0-9]/u;
+  if (!hasTextOrNumber.test(content)) {
+    ElMessage.warning('Nội dung câu hỏi không hợp lệ (Phải chứa ít nhất một chữ cái hoặc chữ số)!');
+    return;
+  }
+
+  // Validate độ dài ô Giải thích
+  if (formData.explanation && formData.explanation.length > 2000) {
+    ElMessage.warning('Giải thích đáp án quá dài (Tối đa 2000 ký tự)!');
     return;
   }
 

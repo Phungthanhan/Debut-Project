@@ -1,12 +1,9 @@
 <template>
-  <div class="p-4 md:p-8 bg-slate-50/50 min-h-screen">
-    <div
-      class="bg-white rounded-[2rem] p-6 md:p-8 shadow-sm border border-slate-100 mb-8 flex flex-col md:flex-row justify-between items-center gap-6 relative overflow-hidden"
-    >
+  <div class="lms-admin-page min-h-screen bg-gradient-to-br from-slate-50 via-amber-50/25 to-indigo-50/40 px-4 py-6 sm:px-6 lg:px-8"><div class="mx-auto max-w-[1500px]">
+    <div class="mb-7 flex flex-col gap-6 overflow-hidden rounded-[28px] border border-white/70 bg-white/90 p-6 shadow-xl shadow-amber-100/70 backdrop-blur md:flex-row md:items-center md:justify-between lg:p-8">
       <div
         class="absolute top-0 right-0 w-72 h-72 bg-amber-100 rounded-full blur-[80px] -translate-y-1/2 translate-x-1/4 z-0 pointer-events-none"
       ></div>
-
       <div class="relative z-10 flex items-center gap-5 w-full md:w-auto">
         <div
           class="w-16 h-16 shrink-0 bg-gradient-to-br from-amber-400 to-orange-500 rounded-2xl flex items-center justify-center shadow-lg shadow-amber-500/30 text-white"
@@ -43,7 +40,30 @@
         </el-button>
       </div>
     </div>
+<div class="mb-7 flex flex-col gap-4 rounded-[24px] border border-white/80 bg-white/95 p-5 shadow-lg shadow-slate-200/60 backdrop-blur lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:max-w-2xl">
+          <el-input
+            v-model="searchQuery"
+            placeholder="Tìm kiếm tên huy hiệu..."
+            clearable
+            class="w-full sm:flex-1 !rounded-lg"
+          >
+            <template #prefix>
+              <span class="text-slate-400"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+            </template>
+          </el-input>
 
+          <el-select v-model="sortBy" placeholder="Sắp xếp" class="w-full sm:w-48 !rounded-lg">
+            <el-option label="Mới nhất" value="newest" />
+            <el-option label="Cũ nhất" value="oldest" />
+            <el-option label="Tên A-Z" value="az" />
+          </el-select>
+        </div>
+
+        <div class="self-start rounded-2xl border border-slate-100 bg-slate-50 px-5 py-3 text-sm font-bold text-slate-500 shadow-sm lg:self-center">
+          Hiển thị: <span class="text-indigo-600">{{ filteredBadges.length }}</span> huy hiệu
+        </div>
+      </div>
     <div
       class="bg-white rounded-[2rem] shadow-sm border border-slate-100 overflow-hidden p-4 md:p-6"
     >
@@ -177,6 +197,15 @@
           </template>
         </el-table-column>
       </el-table>
+      <div v-if="filteredBadges.length > 0" class="flex justify-end p-4 border-t border-slate-50 mt-2">
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :page-sizes="[5, 10, 20, 50]"
+          layout="total, sizes, prev, pager, next, jumper"
+          :total="filteredBadges.length"
+        />
+      </div>
     </div>
 
     <el-dialog
@@ -399,6 +428,7 @@
             class="font-bold text-slate-700"
           >
             <el-select
+            <el-select
               v-model="awardData.userId"
               filterable
               placeholder="Gõ tên hoặc SĐT để tìm kiếm..."
@@ -424,7 +454,7 @@
           </el-form-item>
 
           <el-form-item
-            label="Chọn Huy Hiệu Vinh Danh"
+            label="Chọn huy hiệu ghi nhận"
             required
             class="font-bold text-slate-700"
           >
@@ -442,7 +472,7 @@
                 class="!h-14 flex items-center"
               >
                 <div class="flex items-center gap-3 w-full py-1">
-                  <img
+                  <el-image
                     v-if="b.iconUrl"
                     :src="b.iconUrl"
                     class="w-8 h-8 object-contain drop-shadow-sm"
@@ -469,11 +499,12 @@
             :loading="store.isAwarding"
             class="!rounded-xl !font-bold !px-8 !bg-emerald-500 hover:!bg-emerald-600 !border-none shadow-lg shadow-emerald-500/30"
           >
-            Trao Thưởng Ngay
+            Trao huy hiệu
           </el-button>
         </div>
       </template>
     </el-dialog>
+  </div>
   </div>
 </template>
 
@@ -531,6 +562,7 @@ const manualBadges = computed(() => {
 });
 
 // --- STATE QUẢN LÝ MODAL CRUD ---
+const affiliateList = ref<any[]>([]);
 const showModal = ref(false);
 const isEdit = ref(false);
 const currentId = ref<number | null>(null);

@@ -51,6 +51,16 @@ public class AffiliateLmsController {
                 .build();
     }
 
+    @DeleteMapping("/courses/{id}")
+    @PreAuthorize("hasAuthority('...')") // Thay bằng quyền của bạn
+    public ApiResponse<String> deleteCourse(@PathVariable Long id) {
+        lmsService.deleteCourse(id);
+        return ApiResponse.<String>builder()
+                .code(1000)
+                .message("Đã xóa khóa học thành công")
+                .result("OK")
+                .build();
+    }
     // =========================================================
     // API 3.8: Đánh dấu hoàn thành bài giảng
     // =========================================================
