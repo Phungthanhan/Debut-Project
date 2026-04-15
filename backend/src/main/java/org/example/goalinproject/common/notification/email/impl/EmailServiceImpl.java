@@ -63,10 +63,10 @@ public class EmailServiceImpl implements EmailService {
     }
 
     @Override
-    @Async
     public void sendEmailWithAttachment(String to, String subject, String body, String fileName, byte[] fileData) {
-        // Logic cũ (Nếu có chỗ nào gọi text thuần có đính kèm)
+
     }
+
 
     @Override
     @Async

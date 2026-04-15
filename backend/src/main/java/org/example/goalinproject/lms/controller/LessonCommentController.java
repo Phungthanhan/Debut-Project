@@ -31,7 +31,8 @@ public class LessonCommentController {
     // API 1: Frontend gọi để lấy toàn bộ Q&A của 1 bài giảng
     @GetMapping("/lessons/{lessonId}/comments")
     public ResponseEntity<List<CommentResponse>> getComments(@PathVariable Long lessonId) {
-        return ResponseEntity.ok(commentService.getCommentsByLesson(lessonId));
+        Long currentUserId = getCurrentUserId(); // Lấy ID của học viên đang login
+        return ResponseEntity.ok(commentService.getCommentsByLesson(lessonId, currentUserId));
     }
 
     // API 2: Frontend gọi khi user bấm nút "Gửi câu hỏi" hoặc "Trả lời"

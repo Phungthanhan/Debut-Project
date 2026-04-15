@@ -28,4 +28,8 @@ public class LessonComment {
 
     @CreationTimestamp
     private LocalDateTime createdAt;
+
+    @Column(name = "is_public")
+    @Builder.Default
+    private Boolean isPublic = false;
 }
