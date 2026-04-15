@@ -5,6 +5,7 @@ import org.example.goalinproject.affiliate.dto.response.AffiliateProfileResponse
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.lms.dto.request.*;
 import org.example.goalinproject.lms.dto.response.*;
+import org.example.goalinproject.lms.enums.BadgeTrigger;
 import org.example.goalinproject.lms.service.AffiliateGamificationService;
 import org.example.goalinproject.lms.service.AffiliateLmsService;
 import org.example.goalinproject.lms.service.CertificateService;
@@ -35,12 +36,13 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     private final AffiliateLearningPathRepository pathRepository;
     private final AffiliatePathCourseRepository pathCourseRepository;
     private final AffiliateQuizEssayAnswerRepository essayAnswerRepository;
-    private final AffiliateBadgeRepository userBadgeRepository;
+    private final AffiliateUserBadgeRepository userBadgeRepository;
     private final UserRepository userRepository;
     private final AffiliateGamificationService gamificationService;
 
     // 🔥 THÊM DÒNG NÀY ĐỂ GỌI API CHỨNG CHỈ
     private final CertificateService certificateService;
+    private final AffiliateBadgeRepository affiliateBadgeRepository;
 
     @Override
     public List<CourseResponse> getAllCourses() {
@@ -590,8 +592,21 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
             if (isFirstTimePass) {
                 gamificationService.addExp(userId, 50, "Vượt qua bài kiểm tra");
 
+                // 🔥 BỘ QUÉT LUẬT ĐIỂM TỐI ĐA BÀI THI
                 if (finalScore.doubleValue() == 100.0) {
-                    gamificationService.awardBadge(userId, 2);
+                    List<AffiliateBadge> perfectBadges = affiliateBadgeRepository.findByTriggerType(BadgeTrigger.PERFECT_QUIZ);
+                    for (AffiliateBadge badge : perfectBadges) {
+                        String targetCourse = badge.getTriggerValue();
+                        boolean isEligible = (targetCourse == null || targetCourse.trim().isEmpty() || targetCourse.equals(String.valueOf(quiz.getCourseId())));
+
+                        if (isEligible) {
+                            // 🌟 KIỂM TRA TRƯỚC
+                            boolean alreadyHas = userBadgeRepository.existsByUserIdAndBadgeId(userId, badge.getId());
+                            if (!alreadyHas) {
+                                gamificationService.manuallyAwardBadge(userId, badge.getId());
+                            }
+                        }
+                    }
                 }
             }
             // =========================================================
@@ -1028,11 +1043,11 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
     @Override
     public List<AffiliateProfileResponse> getAllAffiliatesWithPaths() {
-        List<User> employees = userRepository.findAvailableOperators();
+        List<User> employees = userRepository.findLmsEligibleUsers();
+
         return employees.stream()
                 .map(user -> {
                     AffiliateProfile profile = profileRepository.findByUserId(user.getId());
-
                     String pathName = "Chưa gán";
                     Long pathId = null;
                     String phone = "N/A";
@@ -1266,8 +1281,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     @Transactional
     public void evaluatePathCompletion(Long userId) {
         AffiliateProfile profile = profileRepository.findByUserId(userId);
-
-        if (profile == null || Boolean.TRUE.equals(profile.getIsCompletedIntro()) || profile.getLearningPathId() == null) {
+        if (profile == null || profile.getLearningPathId() == null) {
             return;
         }
 
@@ -1291,6 +1305,21 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
             profile.setIsCompletedIntro(true);
             profileRepository.save(profile);
             System.out.println("🎉 CHÚC MỪNG! User ID: " + userId + " đã hoàn thành Lộ trình! Cờ đã nảy thành TRUE!");
+
+            // 🔥 BỘ QUÉT LUẬT HOÀN THÀNH LỘ TRÌNH
+            List<AffiliateBadge> pathBadges = affiliateBadgeRepository.findByTriggerType(BadgeTrigger.PATH_COMPLETED);
+            for (AffiliateBadge badge : pathBadges) {
+                String targetPath = badge.getTriggerValue();
+                boolean isEligible = (targetPath == null || targetPath.trim().isEmpty() || targetPath.equals(String.valueOf(profile.getLearningPathId())));
+
+                if (isEligible) {
+                    // 🌟 KIỂM TRA TRƯỚC KHI GỌI HÀM ĐỂ KHÔNG BỊ ROLLBACK DATABASE
+                    boolean alreadyHas = userBadgeRepository.existsByUserIdAndBadgeId(userId, badge.getId());
+                    if (!alreadyHas) {
+                        gamificationService.manuallyAwardBadge(userId, badge.getId());
+                    }
+                }
+            }
         }
     }
 

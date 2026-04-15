@@ -83,8 +83,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "     OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')))")
     Page<User> searchOperators(@Param("keyword") String keyword, Pageable pageable);
   
-  @Query("SELECT DISTINCT u FROM User u JOIN u.roles r JOIN r.permissions p WHERE p.code = :permissionCode")
-    List<User> findUsersByPermissionCode(@Param("permissionCode") String permissionCode);
+  @Query("SELECT DISTINCT u FROM User u JOIN u.roles r JOIN r.permissions p WHERE p.name = :permissionCode")
+    List<User> findUsersByPermissionName(@Param("permissionName") String permissionName);
 
     // 4. Tìm User dựa trên Email (bảng users) hoặc Số điện thoại (bảng student_profiles)
     @Query("SELECT u FROM User u " +
@@ -113,5 +113,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
             @Param("studentId") Long studentId,
             @Param("currentClassId") Long currentClassId
     );
-
+    @Query("SELECT DISTINCT u FROM User u " +
+            "LEFT JOIN u.roles r " +
+            "LEFT JOIN r.permissions p " +
+            "WHERE r.isSystemRole = true " +
+            "OR p.name = 'IS_AFFILIATE'")
+    List<User> findLmsEligibleUsers();
 }

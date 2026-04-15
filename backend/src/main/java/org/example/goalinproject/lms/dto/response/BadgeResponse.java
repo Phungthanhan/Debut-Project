@@ -17,4 +17,6 @@ public class BadgeResponse {
     private String description;
     private String iconUrl;
     private LocalDateTime earnedAt;
+    private String triggerType;
+    private String triggerValue;
 }

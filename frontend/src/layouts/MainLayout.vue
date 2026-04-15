@@ -254,6 +254,23 @@ onMounted(() => {
             <el-icon><VideoPlay /></el-icon>Lịch trực của tôi
           </el-menu-item>
         </el-sub-menu>
+        <el-sub-menu>
+          <template #title>
+            <span>Quản lý ctv</span>
+          </template>
+          <el-menu-item index="/admin/gamification-badges">
+            <el-icon><Award /></el-icon>
+            <span>Quản lý Huy hiệu</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/lms-paths">
+            <el-icon><Award /></el-icon>
+            <span>Quản lý LMS Paths</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/lms-assignments">
+            <el-icon><Award /></el-icon>
+            <span>Quản lý LMS Assignments</span>
+          </el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </el-aside>
 

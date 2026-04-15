@@ -7,4 +7,6 @@ public class BadgeRequest {
     private String name;
     private String description;
     private String iconUrl;
+    private String triggerType;
+    private String triggerValue;
 }

@@ -2,6 +2,7 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.goalinproject.lms.enums.BadgeTrigger;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDateTime;
@@ -34,4 +35,12 @@ public class AffiliateBadge {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "trigger_type", length = 50)
+    @Builder.Default
+    private BadgeTrigger triggerType = BadgeTrigger.MANUAL;
+
+    @Column(name = "trigger_value", length = 255)
+    private String triggerValue;
 }
