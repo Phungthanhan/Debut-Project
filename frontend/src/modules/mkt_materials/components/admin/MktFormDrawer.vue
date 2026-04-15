@@ -70,7 +70,6 @@
         <el-form-item 
           v-if="formData.type !== 'SAMPLE_POST'" 
           label="Tải lên File đính kèm" 
-          prop="file"
           :required="!isEditMode" 
         >
           <div class="w-full">
@@ -211,11 +210,11 @@ const fileSizeHint = computed(() => {
   return '';
 });
 
-// Reset file khi đổi Type
 const handleTypeChange = () => {
-  selectedFile.value = null;
+  if (formData.value.type === 'SAMPLE_POST') {
+    selectedFile.value = null;
+  }
   fileError.value = '';
-  // Xóa validate cũ
   if (formRef.value) formRef.value.clearValidate();
 };
 

@@ -15,27 +15,32 @@ export const MktMaterialService = {
     });
   },
 
-  // SỬA LẠI: Create Material
   createMaterial(data: any, file: File | null) {
     const formData = new FormData();
     formData.append('data', new Blob([JSON.stringify(data)], { type: 'application/json' }));
-    if (file) formData.append('file', file);
+    if (file) {
+      formData.append('file', file);
+    }
 
+    // 🔥 CHỈ CẦN TRUYỀN formData, ĐỂ AXIOS TỰ ĐỘNG XỬ LÝ HEADERS BÊN DƯỚI
     return request.post<any, { code: number; result: MktMaterial }>('/admin/mkt-materials', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      transformRequest: [(d, headers) => { delete headers['Content-Type']; return d; }]
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
     });
   },
-
-  // SỬA LẠI: Update Material (Dùng chung kỹ thuật Blob với Create)
   updateMaterial(id: number, data: any, file: File | null) {
     const formData = new FormData();
     formData.append('data', new Blob([JSON.stringify(data)], { type: 'application/json' }));
-    if (file) formData.append('file', file);
+    if (file) {
+      formData.append('file', file);
+    }
 
+    // 🔥 TƯƠNG TỰ VỚI HÀM UPDATE
     return request.put<any, { code: number; result: MktMaterial }>(`/admin/mkt-materials/${id}`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      transformRequest: [(d, headers) => { delete headers['Content-Type']; return d; }]
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
     });
   },
 
