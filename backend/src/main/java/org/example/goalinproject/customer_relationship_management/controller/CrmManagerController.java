@@ -65,7 +65,7 @@ public class CrmManagerController {
     }
 
     // API 1: Bấm "Lưu" trên giao diện sẽ gọi cái này trước để kiểm tra xem có khách tồn đọng không
-    @PostMapping("/staff/{userId}/pipelines/analyze")
+    @PostMapping("/staff/{userId}/analyze-revocation")
     public ApiResponse<RevocationAnalyzeResponse> analyzeRevocation(@PathVariable Long userId, @RequestBody PipelineAssignRequest request) {
 
         // 🌟 Bóc tách danh sách ID luồng từ List Object cấu hình mới
@@ -173,5 +173,35 @@ public class CrmManagerController {
     @GetMapping("/pipelines/{pipelineId}/staff-stats")
     public ApiResponse<PipelineStaffStatResponse> getPipelineStaffStats(@PathVariable Long pipelineId) {
         return ApiResponse.success(managerService.getPipelineStaffStats(pipelineId));
+    }
+
+    @PatchMapping("/kpis/{id}/cancel-revise")
+    public ApiResponse<Void> cancelKpiRevision(@PathVariable Long id, @CurrentUser User user) {
+        managerService.cancelKpiRevision(id, user.getId());
+        return ApiResponse.success("Đã thu hồi yêu cầu sửa KPI.");
+    }
+
+    @PostMapping("/staff/invite")
+    public ApiResponse<Void> requestAddSaleOtp(@RequestBody SaleInviteRequest request, @CurrentUser User user) {
+        managerService.requestAddSaleOtp(request, user.getId());
+        return ApiResponse.success("Đã gửi mã xác nhận đến Email của nhân viên.");
+    }
+
+    @PostMapping("/staff/verify-add")
+    public ApiResponse<Void> verifyAndAddSale(@RequestBody SaleVerifyRequest request, @CurrentUser User user) {
+        managerService.verifyAndCreateSaleProfile(request, user.getId());
+        return ApiResponse.success("Đã thêm nhân viên vào danh sách Sale CRM thành công!");
+    }
+
+    // API CHUYÊN DỤNG LẤY KHÁCH ĐỂ RÚT/CHUYỂN
+    @GetMapping("/staff/{userId}/active-leads")
+    public ApiResponse<List<LeadListResponse>> getActiveLeadsForReassign(@PathVariable Long userId) {
+        return ApiResponse.success(managerService.getActiveLeadsForReassign(userId));
+    }
+
+    @PostMapping("/staff/sync-capacity")
+    public ApiResponse<String> syncAllSalesCapacity() {
+        managerService.syncAllSalesCapacity();
+        return ApiResponse.success("✅ Đã tính toán và đồng bộ lại toàn bộ sức chứa thực tế cho Đội Sale!");
     }
 }

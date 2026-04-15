@@ -1,7 +1,10 @@
 package org.example.goalinproject.customer_relationship_management.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.common.notification.enums.NotificationChannel;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
+import org.example.goalinproject.customer_relationship_management.service.CrmAuditLogService;
 import org.example.goalinproject.disc.enums.VerificationChannel;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
@@ -27,11 +30,17 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     private final CrmLeadRepository crmLeadRepository;
     private final CrmAuditLogRepository auditLogRepository;
     private final VerificationCodeRepository verificationCodeRepository;
-    private final EmailService emailService;
+    private final CrmStageRepository crmStageRepository;
+    private final CrmAuditLogService crmAuditLogService;
+
+    // 🌟 THAY ĐỔI Ở ĐÂY
+    private final NotificationFacadeService notificationFacadeService;
+
     private final CrmLostReasonRepository lostReasonRepository;
     private final CrmSalePipelineConfigRepository pipelineConfigRepository;
     private final CrmPipelineRepository crmPipelineRepository;
-    private final UserRepository userRepository; // Để lấy tên Sale
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
 
 
     @Override
@@ -40,7 +49,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         List<CrmSaleProfile> profiles = saleProfileRepository.findAll();
 
         return profiles.stream().map(profile -> {
-            // Lấy danh sách cấu hình luồng thực tế của Sale này
             List<CrmSalePipelineConfig> configs = pipelineConfigRepository.findByUserId(profile.getUserId());
 
             List<StaffStatusResponse.PipelineCapacityDto> pipelineConfigs = configs.stream().map(c ->
@@ -55,7 +63,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                     .maxLeadsCapacity(profile.getMaxLeadsCapacity())
                     .currentLeadsCount(profile.getCurrentLeadsCount())
                     .isAutoReceive(profile.getIsAutoReceive())
-                    .pipelineConfigs(pipelineConfigs) // Gắn vào đây
+                    .pipelineConfigs(pipelineConfigs)
                     .build();
         }).collect(Collectors.toList());
     }
@@ -69,7 +77,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         profile.setIsAutoReceive(!profile.getIsAutoReceive());
         saleProfileRepository.save(profile);
 
-        // 🌟 GHI LOG
         auditLogRepository.save(CrmAuditLog.builder()
                 .actionType("TOGGLE_STATUS")
                 .description("Chuyển trạng thái nhận khách thành " + (profile.getIsAutoReceive() ? "ON" : "OFF"))
@@ -94,7 +101,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         profile.setMaxLeadsCapacity(newCapacity);
         saleProfileRepository.save(profile);
 
-        // Ghi Log
         auditLogRepository.save(CrmAuditLog.builder()
                 .actionType("UPDATE_CAPACITY")
                 .description("Thay đổi sức chứa từ " + oldCapacity + " thành " + newCapacity + " khách")
@@ -113,10 +119,30 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         int transferredCount = 0;
 
         for (CrmLead lead : leads) {
+
+            // 🚨 VÁ LỖI 1: CHẶN ĐỨNG KHÁCH ĐÃ CHỐT/RỚT
+            CrmStage stage = crmStageRepository.findById(lead.getStageId()).orElse(null);
+            if (stage != null && (stage.getIsWonStage() || stage.getIsLostStage())) {
+                // Xử lý thông minh để không bao giờ hiện chữ 'null'
+                String leadName = lead.getFullName();
+                if (leadName == null || leadName.trim().isEmpty()) {
+                    leadName = lead.getPhone() != null ? lead.getPhone() : "Khách ID #" + lead.getId();
+                }
+                throw new RuntimeException("LỖI: Khách hàng '" + leadName + "' đã đóng (Thành công/Thất bại), tuyệt đối không được chuyển!");
+            }
+
             Long oldAssigneeId = lead.getAssignedTo();
 
             if (oldAssigneeId != null && !oldAssigneeId.equals(newAssigneeId)) {
-                // Trừ số lượng người cũ
+                CrmSalePipelineConfig config = pipelineConfigRepository.findByUserIdAndPipelineId(newAssigneeId, lead.getPipelineId())
+                        .orElseThrow(() -> new RuntimeException("Sale #" + newAssigneeId + " KHÔNG CÓ QUYỀN truy cập luồng của khách này!"));
+
+                int currentInPipeline = crmLeadRepository.countActiveLeadsForSaleInPipeline(newAssigneeId, lead.getPipelineId());
+                if (currentInPipeline + transferredCount >= config.getMaxCapacity()) {
+                    throw new RuntimeException("Sale #" + newAssigneeId + " đã đạt giới hạn tối đa tại luồng này. Không thể nhận thêm!");
+                }
+
+                // Trừ người cũ
                 saleProfileRepository.findByUserId(oldAssigneeId).ifPresent(oldProfile -> {
                     if (oldProfile.getCurrentLeadsCount() > 0) {
                         oldProfile.setCurrentLeadsCount(oldProfile.getCurrentLeadsCount() - 1);
@@ -129,7 +155,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 lead.setSlaDeadline(LocalDateTime.now().plusHours(4));
                 transferredCount++;
 
-                // 🌟 GHI LOG ĐIỀU CHUYỂN
                 auditLogRepository.save(CrmAuditLog.builder()
                         .actionType("REASSIGN_LEAD")
                         .description("Rút Lead từ Sale #" + oldAssigneeId + " chuyển cho Sale #" + newAssigneeId)
@@ -138,6 +163,10 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                         .createdBy(managerId)
                         .build());
             }
+        }
+
+        if (newAssigneeProfile.getCurrentLeadsCount() + transferredCount > newAssigneeProfile.getMaxLeadsCapacity()) {
+            throw new RuntimeException("Chuyển " + transferredCount + " khách sẽ làm Sale vượt quá Tổng sức chứa cho phép!");
         }
 
         newAssigneeProfile.setCurrentLeadsCount(newAssigneeProfile.getCurrentLeadsCount() + transferredCount);
@@ -156,7 +185,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                         .targetPeriod(kpi.getTargetPeriod())
                         .targetLeads(kpi.getTargetLeads())
                         .targetRevenue(kpi.getTargetRevenue())
-                        .deadline(kpi.getDeadline()) // Map luôn deadline
+                        .deadline(kpi.getDeadline())
                         .status(kpi.getStatus())
                         .proposedTargetLeads(kpi.getProposedTargetLeads())
                         .proposedTargetRevenue(kpi.getProposedTargetRevenue())
@@ -169,7 +198,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     @Override
     @Transactional
     public Long createKpi(KpiCreateRequest request, Long managerId) {
-        // Tránh tạo trùng KPI cho 1 người trong cùng 1 kỳ
         if (kpiRepository.findBySalesIdAndPeriodTypeAndTargetPeriod(request.getSalesId(), request.getPeriodType(), request.getTargetPeriod()).isPresent()) {
             throw new RuntimeException("Nhân viên này đã được giao KPI cho kỳ " + request.getTargetPeriod());
         }
@@ -180,13 +208,12 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .targetPeriod(request.getTargetPeriod())
                 .targetLeads(request.getTargetLeads())
                 .targetRevenue(request.getTargetRevenue())
-                .deadline(request.getDeadline()) // 🌟 Lưu hạn chót
+                .deadline(request.getDeadline())
                 .createdBy(managerId)
                 .build();
 
         Long newKpiId = kpiRepository.save(kpi).getId();
 
-        // 🌟 GHI LOG THÔNG MINH THEO TỪNG KỲ
         String periodName = "MONTH".equals(request.getPeriodType()) ? "Tháng " :
                 ("QUARTER".equals(request.getPeriodType()) ? "Quý " : "Năm ");
 
@@ -213,7 +240,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         }
         kpiRepository.save(kpi);
 
-        // 🌟 GHI LOG SỬA KPI
         String periodName = "MONTH".equals(kpi.getPeriodType()) ? "Tháng " :
                 ("QUARTER".equals(kpi.getPeriodType()) ? "Quý " : "Năm ");
 
@@ -229,14 +255,12 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     @Transactional(readOnly = true)
     public RevocationAnalyzeResponse analyzeRevocation(Long userId, java.util.Set<Long> newPipelineIds) {
 
-        // 🌟 Lấy danh sách cấu hình luồng CŨ từ bảng config mới tạo
         List<CrmSalePipelineConfig> oldConfigs = pipelineConfigRepository.findByUserId(userId);
 
         java.util.Set<Long> oldPipelineIds = oldConfigs.stream()
                 .map(CrmSalePipelineConfig::getPipelineId)
                 .collect(Collectors.toSet());
 
-        // Tìm các luồng bị gỡ (Có trong mảng cũ nhưng không có trong mảng mới)
         java.util.Set<Long> revokedPipelines = oldPipelineIds.stream()
                 .filter(id -> !newPipelineIds.contains(id))
                 .collect(Collectors.toSet());
@@ -248,7 +272,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                     .build();
         }
 
-        // Đếm số khách hàng đang chăm trong các luồng bị gỡ
         int affectedCount = crmLeadRepository.countActiveLeadsInPipelines(userId, revokedPipelines);
 
         return RevocationAnalyzeResponse.builder()
@@ -260,30 +283,53 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     @Override
     @Transactional
     public void updateAllowedPipelines(Long userId, PipelineAssignRequest request, Long managerId) {
-        // Lấy danh sách ID luồng mới Sếp gửi lên
         Set<Long> newPipelineIds = request.getPipelines().stream()
                 .map(PipelineAssignRequest.PipelineConfigDto::getPipelineId)
                 .collect(Collectors.toSet());
 
-        // Lấy danh sách cấu hình cũ trong DB
         List<CrmSalePipelineConfig> oldConfigs = pipelineConfigRepository.findByUserId(userId);
         Set<Long> oldPipelineIds = oldConfigs.stream().map(CrmSalePipelineConfig::getPipelineId).collect(Collectors.toSet());
 
-        // 1. TÌM CÁC LUỒNG BỊ GỠ BỎ (Để xử lý Dangling Action)
         Set<Long> revokedPipelines = oldPipelineIds.stream()
                 .filter(id -> !newPipelineIds.contains(id))
                 .collect(Collectors.toSet());
 
         if (!revokedPipelines.isEmpty() && request.getDanglingAction() != null) {
             String action = request.getDanglingAction();
+            int affectedCount = 0;
+
             if ("RETURN_TO_POOL".equals(action)) {
-                crmLeadRepository.returnLeadsToPoolInPipelines(userId, revokedPipelines);
+                affectedCount = crmLeadRepository.returnLeadsToPoolInPipelines(userId, revokedPipelines);
+
+                // Trừ sức chứa của Sale bị tước quyền
+                if (affectedCount > 0) {
+                    CrmSaleProfile oldProfile = saleProfileRepository.findByUserId(userId).orElse(null);
+                    if (oldProfile != null) {
+                        oldProfile.setCurrentLeadsCount(Math.max(0, oldProfile.getCurrentLeadsCount() - affectedCount));
+                        saleProfileRepository.save(oldProfile);
+                    }
+                }
+
             } else if ("REASSIGN".equals(action) && request.getNewAssigneeId() != null) {
-                crmLeadRepository.reassignLeadsInPipelines(userId, request.getNewAssigneeId(), revokedPipelines);
+                affectedCount = crmLeadRepository.reassignLeadsInPipelines(userId, request.getNewAssigneeId(), revokedPipelines, LocalDateTime.now().plusHours(4));
+
+                if (affectedCount > 0) {
+                    // Trừ sức chứa của Sale cũ
+                    CrmSaleProfile oldProfile = saleProfileRepository.findByUserId(userId).orElse(null);
+                    if (oldProfile != null) {
+                        oldProfile.setCurrentLeadsCount(Math.max(0, oldProfile.getCurrentLeadsCount() - affectedCount));
+                        saleProfileRepository.save(oldProfile);
+                    }
+                    // Cộng sức chứa cho Sale mới
+                    CrmSaleProfile newProfile = saleProfileRepository.findByUserId(request.getNewAssigneeId()).orElse(null);
+                    if (newProfile != null) {
+                        newProfile.setCurrentLeadsCount(newProfile.getCurrentLeadsCount() + affectedCount);
+                        saleProfileRepository.save(newProfile);
+                    }
+                }
             }
         }
 
-        // 2. CẬP NHẬT HOẶC TẠO MỚI CẤU HÌNH CHO TỪNG LUỒNG
         for (PipelineAssignRequest.PipelineConfigDto dto : request.getPipelines()) {
             CrmSalePipelineConfig config = pipelineConfigRepository.findByUserIdAndPipelineId(userId, dto.getPipelineId())
                     .orElse(CrmSalePipelineConfig.builder()
@@ -292,12 +338,10 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                             .isActive(true)
                             .build());
 
-            // Cập nhật sức chứa
-            config.setMaxCapacity(dto.getMaxCapacity() != null ? dto.getMaxCapacity() : 10); // Mặc định 10 nếu quên
+            config.setMaxCapacity(dto.getMaxCapacity() != null ? dto.getMaxCapacity() : 10);
             pipelineConfigRepository.save(config);
         }
 
-        // 3. XÓA BỎ CÁC CẤU HÌNH LUỒNG KHÔNG CÒN ĐƯỢC GÁN
         if (!newPipelineIds.isEmpty()) {
             pipelineConfigRepository.deleteByUserIdAndPipelineIdNotIn(userId, newPipelineIds);
         }
@@ -319,17 +363,14 @@ public class CrmManagerServiceImpl implements CrmManagerService {
 
             if (existingKpiOpt.isPresent()) {
                 CrmSalesKpi existingKpi = existingKpiOpt.get();
-                // NẾU ĐÃ KHÓA THÌ KHÔNG ĐƯỢC GHI ĐÈ BẰNG EXCEL NỮA
                 if ("LOCKED".equals(existingKpi.getStatus())) {
                     throw new RuntimeException("KPI của nhân viên #" + item.getSalesId() + " đã bị khóa, không thể ghi đè.");
                 }
-                // Nếu đang DRAFT thì ghi đè
                 existingKpi.setTargetLeads(item.getTargetLeads());
                 existingKpi.setTargetRevenue(item.getTargetRevenue());
                 existingKpi.setDeadline(item.getDeadline());
                 kpiRepository.save(existingKpi);
             } else {
-                // Tạo mới DRAFT
                 CrmSalesKpi newKpi = CrmSalesKpi.builder()
                         .salesId(item.getSalesId())
                         .periodType(request.getPeriodType())
@@ -376,12 +417,11 @@ public class CrmManagerServiceImpl implements CrmManagerService {
             throw new RuntimeException("Bắt buộc phải nhập lý do điều chỉnh để Sale đối chiếu.");
         }
 
-        // 🌟 KHÔNG GHI ĐÈ SỐ CŨ. LƯU VÀO CÁC CỘT PROPOSED CHỜ DUYỆT
         kpi.setProposedTargetLeads(request.getTargetLeads());
         kpi.setProposedTargetRevenue(request.getTargetRevenue());
         kpi.setProposedDeadline(request.getDeadline());
         kpi.setReviseReason(request.getReason());
-        kpi.setStatus("PENDING_APPROVAL"); // Chuyển trạng thái sang Chờ Sale Duyệt
+        kpi.setStatus("PENDING_APPROVAL");
 
         kpiRepository.save(kpi);
 
@@ -393,10 +433,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .build());
     }
 
-    // ==========================================
-    // 🌟 2 HÀM DÀNH CHO SALE (Sẽ gọi từ trang Kanban)
-    // ==========================================
-
     @Transactional
     public void approveKpiRevision(Long kpiId, Long saleId) {
         CrmSalesKpi kpi = kpiRepository.findById(kpiId)
@@ -406,17 +442,15 @@ public class CrmManagerServiceImpl implements CrmManagerService {
             throw new RuntimeException("Bạn không có quyền duyệt KPI của người khác.");
         }
 
-        // Sale đồng ý -> Úp sọt số Proposed lên số Target chính thức
         kpi.setTargetLeads(kpi.getProposedTargetLeads());
         kpi.setTargetRevenue(kpi.getProposedTargetRevenue());
         kpi.setDeadline(kpi.getProposedDeadline());
 
-        // Dọn dẹp cột tạm
         kpi.setProposedTargetLeads(null);
         kpi.setProposedTargetRevenue(null);
         kpi.setProposedDeadline(null);
         kpi.setReviseReason(null);
-        kpi.setStatus("LOCKED"); // Khóa lại bình thường
+        kpi.setStatus("LOCKED");
 
         kpiRepository.save(kpi);
 
@@ -433,12 +467,11 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         CrmSalesKpi kpi = kpiRepository.findById(kpiId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy KPI"));
 
-        // Sale từ chối -> Xóa số Proposed, giữ nguyên số cũ
         kpi.setProposedTargetLeads(null);
         kpi.setProposedTargetRevenue(null);
         kpi.setProposedDeadline(null);
         kpi.setReviseReason(null);
-        kpi.setStatus("LOCKED"); // Trả về như cũ
+        kpi.setStatus("LOCKED");
 
         kpiRepository.save(kpi);
 
@@ -450,26 +483,39 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .build());
     }
 
+    // 🌟 THAY ĐỔI 1: GỬI OTP XUẤT EXCEL BẰNG FACADE
     @Override
     @Transactional
     public void requestExportOtp(User user) {
-
-        // Sinh mã OTP 6 số
         String otp = String.format("%06d", new java.util.Random().nextInt(999999));
 
-        // 🌟 LƯU VÀO DATABASE BẰNG BẢNG CHUẨN CỦA BÁC
         VerificationCode vCode = VerificationCode.builder()
-                .identifier(user.getEmail()) // Hoặc SĐT tùy bác thiết lập
-                .channel(VerificationChannel.EMAIL) // Enum của bác
-                .purpose(VerificationCode.VerificationPurpose.EXPORT_EXCEL) // Đánh dấu mã này CHỈ ĐỂ XUẤT EXCEL
+                .identifier(user.getEmail())
+                .channel(VerificationChannel.EMAIL)
+                .purpose(VerificationCode.VerificationPurpose.EXPORT_EXCEL)
                 .code(otp)
-                .expiryTime(LocalDateTime.now().plusMinutes(5)) // Hết hạn sau 5 phút
+                .expiryTime(LocalDateTime.now().plusMinutes(5))
                 .attemptCount(0)
                 .isUsed(false)
                 .build();
         verificationCodeRepository.save(vCode);
 
-        emailService.sendEmail(user.getEmail(), "Mã xác nhận xuất dữ liệu CRM", "Mã của bạn là: " + otp);
+        // Bắn qua NotificationFacadeService (Nó sẽ tự thêm chữ "Xin chào {name}" vào đầu)
+        String content = String.format(
+                "Mã xác nhận của bạn để xuất dữ liệu CRM là: <b style='color: #d9534f; font-size: 18px;'>%s</b><br/><br/>" +
+                        "<i>Lưu ý: Mã này chỉ có hiệu lực trong vòng 5 phút và chỉ được nhập sai tối đa 5 lần.</i>",
+                otp
+        );
+
+        notificationFacadeService.sendNotification(
+                user.getId(),
+                "Mã xác nhận xuất dữ liệu CRM",
+                content,
+                null,
+                NotificationType.SYSTEM,
+                NotificationChannel.EMAIL_ONLY
+        );
+
         System.out.println("🚨 [DEV-MODE] MÃ OTP XUẤT EXCEL CHO " + user.getEmail() + " LÀ: " + otp);
 
         auditLogRepository.save(CrmAuditLog.builder()
@@ -483,33 +529,25 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     @Transactional
     public List<LostLeadExportResponse> verifyAndExportLostLeads(LocalDateTime startDate, LocalDateTime endDate, String otp, User user) {
 
-        // 🌟 1. TÌM OTP THEO EMAIL VÀ ĐÚNG MỤC ĐÍCH XUẤT EXCEL
         VerificationCode vCode = verificationCodeRepository
                 .findTopByIdentifierAndPurposeAndIsUsedFalseOrderByCreatedAtDesc(user.getEmail(), VerificationCode.VerificationPurpose.EXPORT_EXCEL)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy mã xác nhận hoặc mã đã được sử dụng."));
 
-        // Kiểm tra hết hạn
         if (vCode.getExpiryTime().isBefore(LocalDateTime.now())) {
             throw new RuntimeException("Mã xác nhận đã hết hạn. Vui lòng lấy mã mới.");
         }
-
-        // Kiểm tra nhập sai quá 5 lần
         if (vCode.getAttemptCount() >= 5) {
             throw new RuntimeException("Bạn đã nhập sai quá nhiều lần. Vui lòng lấy mã mới.");
         }
-
-        // Kiểm tra tính hợp lệ của mã
         if (!vCode.getCode().equals(otp)) {
             vCode.setAttemptCount(vCode.getAttemptCount() + 1);
             verificationCodeRepository.save(vCode);
             throw new RuntimeException("Mã xác nhận không chính xác.");
         }
 
-        // 🌟 2. ĐÁNH DẤU LÀ ĐÃ SỬ DỤNG
         vCode.setIsUsed(true);
         verificationCodeRepository.save(vCode);
 
-        // 3. Truy xuất dữ liệu (Đoạn này y như cũ)
         List<CrmLead> lostLeads = crmLeadRepository.findLostLeadsByDateRange(startDate, endDate);
 
         Map<Long, String> reasonMap = lostReasonRepository.findAll().stream()
@@ -521,18 +559,11 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .createdBy(user.getId())
                 .build());
 
-        // 5. Mapping sang DTO
         return lostLeads.stream().map(lead -> {
-            // 1. Xử lý Tên và SĐT (Lấy từ JSONB customData nếu có, không thì hiển thị ID)
-            String name = "Khách ID #" + lead.getStudentId();
-            String phone = "Chưa cập nhật";
+            String name = lead.getFullName() != null ? lead.getFullName() :
+                    (lead.getStudentId() != null ? "Khách ID #" + lead.getStudentId() : "Chưa rõ tên");
 
-            if (lead.getCustomData() != null) {
-                if (lead.getCustomData().containsKey("name")) name = lead.getCustomData().get("name").toString();
-                else if (lead.getCustomData().containsKey("studentName")) name = lead.getCustomData().get("studentName").toString();
-
-                if (lead.getCustomData().containsKey("phone")) phone = lead.getCustomData().get("phone").toString();
-            }
+            String phone = lead.getPhone() != null ? lead.getPhone() : "Chưa cập nhật";
 
             String reasonText = lead.getLostReasonId() != null
                     ? reasonMap.getOrDefault(lead.getLostReasonId(), "Lý do đã bị xóa khỏi hệ thống")
@@ -558,7 +589,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         long totalLost = results.stream().mapToLong(r -> (Long) r[1]).sum();
         if (totalLost == 0) return java.util.Collections.emptyList();
 
-        // 🌟 Lấy Map danh sách lý do
         Map<Long, String> reasonMap = lostReasonRepository.findAll().stream()
                 .collect(Collectors.toMap(CrmLostReason::getId, CrmLostReason::getReasonText));
 
@@ -566,7 +596,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                     Long reasonId = (Long) row[0];
                     Long count = (Long) row[1];
 
-                    // 🌟 Map Text cho Biểu đồ
                     String reasonName = reasonId != null
                             ? reasonMap.getOrDefault(reasonId, "Lý do #" + reasonId)
                             : "Khác (Không chọn lý do)";
@@ -578,17 +607,16 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                             .percentage(Math.round((count * 100.0 / totalLost) * 10.0) / 10.0)
                             .build();
                 })
-                .sorted((a, b) -> b.getCount().compareTo(a.getCount())) // Giảm dần
+                .sorted((a, b) -> b.getCount().compareTo(a.getCount()))
                 .collect(Collectors.toList());
     }
+
+    // Đừng quên Inject CrmAuditLogService vào Constructor nhé
+// private final CrmAuditLogService crmAuditLogService;
 
     @Override
     @Transactional(readOnly = true)
     public List<WonLeadExportResponse> exportWonLeadsForAudit(LocalDateTime startDate, LocalDateTime endDate, String otp, User user) {
-
-        // ======================================================
-        // 🌟 BƯỚC 1: XÁC THỰC BẢO MẬT OTP CỦA QUẢN LÝ / KẾ TOÁN
-        // ======================================================
         VerificationCode vCode = verificationCodeRepository
                 .findTopByIdentifierAndPurposeAndIsUsedFalseOrderByCreatedAtDesc(user.getEmail(), VerificationCode.VerificationPurpose.EXPORT_EXCEL)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy mã xác nhận hoặc mã đã được sử dụng."));
@@ -601,38 +629,27 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         }
         if (!vCode.getCode().equals(otp)) {
             vCode.setAttemptCount(vCode.getAttemptCount() + 1);
-            verificationCodeRepository.save(vCode);
+            verificationCodeRepository.save(vCode); // 🚨 Lưu ý ở đây
             throw new RuntimeException("Mã xác nhận không chính xác.");
         }
 
-        // Đánh dấu OTP đã dùng
         vCode.setIsUsed(true);
-        verificationCodeRepository.save(vCode);
+        verificationCodeRepository.save(vCode); // 🚨 Và ở đây nữa
 
-        // ======================================================
-        // 🌟 BƯỚC 2: TRUY XUẤT VÀ XUẤT DỮ LIỆU
-        // ======================================================
         List<CrmLead> wonLeads = crmLeadRepository.findWonLeadsByDateRange(startDate, endDate);
 
-        // Ghi Log truy xuất tài chính
-        auditLogRepository.save(CrmAuditLog.builder()
+        // 🌟 Gọi qua Service để chạy Transaction REQUIRES_NEW
+        crmAuditLogService.logActionRequiresNew(CrmAuditLog.builder()
                 .actionType("EXPORT_FINANCE_AUDIT")
                 .description("Kế toán/Quản lý xuất file đối soát doanh thu cho " + wonLeads.size() + " khách chốt thành công.")
                 .createdBy(user.getId())
                 .build());
 
         return wonLeads.stream().map(lead -> {
-            String name = lead.getStudentId() != null ? "Khách ID #" + lead.getStudentId() : "Chưa rõ tên";
-            String phone = "N/A";
+            String name = lead.getFullName() != null ? lead.getFullName() :
+                    (lead.getStudentId() != null ? "Khách ID #" + lead.getStudentId() : "Chưa rõ tên");
 
-            if (lead.getCustomData() != null) {
-                if (lead.getCustomData().containsKey("name")) name = lead.getCustomData().get("name").toString();
-                else if (lead.getCustomData().containsKey("studentName")) name = lead.getCustomData().get("studentName").toString();
-                else if (lead.getCustomData().containsKey("rawName")) name = lead.getCustomData().get("rawName").toString();
-
-                if (lead.getCustomData().containsKey("phone")) phone = lead.getCustomData().get("phone").toString();
-                else if (lead.getCustomData().containsKey("rawPhone")) phone = lead.getCustomData().get("rawPhone").toString();
-            }
+            String phone = lead.getPhone() != null ? lead.getPhone() : "N/A";
 
             return WonLeadExportResponse.builder()
                     .leadId(lead.getId())
@@ -640,7 +657,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                     .phone(phone)
                     .saleId(lead.getAssignedTo())
                     .actualRevenue(lead.getActualRevenue())
-                    .transactionCode(lead.getTransactionCode()) // 🌟 MÃ ĐỂ KẾ TOÁN DÒ SAO KÊ
+                    .transactionCode(lead.getTransactionCode())
                     .closingDate(lead.getExpectedClosingDate())
                     .utmSource(lead.getUtmSource())
                     .build();
@@ -648,31 +665,29 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     }
 
     @Override
-    // 🌟 THÊM HÀM NÀY VÀO ĐỂ LẤY THỐNG KÊ (Nhớ khai báo trong Interface CrmManagerService nhé)
     @Transactional(readOnly = true)
     public PipelineStaffStatResponse getPipelineStaffStats(Long pipelineId) {
         String pipelineName = crmPipelineRepository.findById(pipelineId)
                 .map(CrmPipeline::getName).orElse("Luồng không xác định");
 
         List<CrmSalePipelineConfig> configs = pipelineConfigRepository.findByPipelineId(pipelineId);
-
         int totalCapacity = 0;
         int currentTotalLeads = 0;
 
         List<PipelineStaffStatResponse.StaffPipelineDetail> staffDetails = configs.stream().map(config -> {
-            // Đếm số khách thực tế Sale này đang ôm ở luồng này
             int currentLeads = crmLeadRepository.countActiveLeadsForSaleInPipeline(config.getUserId(), pipelineId);
-
-            // Lấy tên Sale
             String staffName = userRepository.findById(config.getUserId())
                     .map(User::getFullName).orElse("Nhân viên #" + config.getUserId());
+
+            CrmSaleProfile profile = saleProfileRepository.findByUserId(config.getUserId()).orElse(null);
+            boolean isAutoReceive = profile != null && profile.getIsAutoReceive();
 
             return PipelineStaffStatResponse.StaffPipelineDetail.builder()
                     .userId(config.getUserId())
                     .staffName(staffName)
                     .maxCapacity(config.getMaxCapacity())
                     .currentLeads(currentLeads)
-                    .isActive(config.getIsActive())
+                    .isActive(isAutoReceive)
                     .build();
         }).collect(Collectors.toList());
 
@@ -689,5 +704,190 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .currentTotalLeads(currentTotalLeads)
                 .staffDetails(staffDetails)
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public void cancelKpiRevision(Long kpiId, Long managerId) {
+        CrmSalesKpi kpi = kpiRepository.findById(kpiId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy KPI"));
+
+        if (!"PENDING_APPROVAL".equals(kpi.getStatus())) {
+            throw new RuntimeException("Chỉ có thể thu hồi khi KPI đang ở trạng thái Chờ Sale Duyệt.");
+        }
+
+        kpi.setProposedTargetLeads(null);
+        kpi.setProposedTargetRevenue(null);
+        kpi.setProposedDeadline(null);
+        kpi.setReviseReason(null);
+        kpi.setStatus("LOCKED");
+
+        kpiRepository.save(kpi);
+
+        auditLogRepository.save(CrmAuditLog.builder()
+                .actionType("CANCEL_KPI_REVISION")
+                .description("Quản lý đã thu hồi yêu cầu thay đổi KPI.")
+                .targetUserId(kpi.getSalesId())
+                .createdBy(managerId)
+                .build());
+    }
+
+    // 🌟 THAY ĐỔI 2: GỬI LỜI MỜI SALE BẰNG FACADE
+    @Override
+    @Transactional
+    public void requestAddSaleOtp(SaleInviteRequest request, Long adminId) {
+        User targetUser = userRepository.findUserByEmailOrPhone(request.getEmailOrPhone())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản nhân viên này trong hệ thống."));
+
+        if (saleProfileRepository.existsByUserId(targetUser.getId())) {
+            throw new RuntimeException("Nhân viên này đã nằm trong danh sách Đội Sale CRM!");
+        }
+
+        String otp = String.format("%06d", new java.util.Random().nextInt(999999));
+
+        VerificationCode vCode = VerificationCode.builder()
+                .identifier(targetUser.getEmail())
+                .channel(VerificationChannel.EMAIL)
+                .purpose(VerificationCode.VerificationPurpose.ADD_SALE_MEMBER)
+                .code(otp)
+                .expiryTime(LocalDateTime.now().plusMinutes(15))
+                .attemptCount(0)
+                .isUsed(false)
+                .build();
+        verificationCodeRepository.save(vCode);
+
+        // Bắn qua NotificationFacadeService (Nó tự chèn tên vào thông qua Enum SYSTEM)
+        String emailContent = String.format(
+                "Bạn vừa được Quản lý mời tham gia vào bộ phận Sale trên hệ thống CRM.<br><br>" +
+                        "Để xác nhận việc cấp quyền, vui lòng cung cấp mã OTP sau:<br>" +
+                        "<h2 style='color: #0047AB; letter-spacing: 5px; text-align: center; margin: 20px 0;'>%s</h2>" +
+                        "<i>Mã có hiệu lực trong vòng 15 phút.</i>",
+                otp
+        );
+
+        notificationFacadeService.sendNotification(
+                targetUser.getId(),
+                "[Goalin CRM] Lời mời tham gia Đội Sale",
+                emailContent,
+                null,
+                NotificationType.SYSTEM,
+                NotificationChannel.EMAIL_ONLY
+        );
+
+        auditLogRepository.save(CrmAuditLog.builder()
+                .actionType("INVITE_SALE")
+                .description("Gửi yêu cầu OTP để thêm nhân viên " + targetUser.getEmail() + " vào đội Sale.")
+                .createdBy(adminId)
+                .build());
+    }
+
+    @Override
+    @Transactional
+    public void verifyAndCreateSaleProfile(SaleVerifyRequest request, Long adminId) {
+        User targetUser = userRepository.findUserByEmailOrPhone(request.getEmailOrPhone())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản nhân viên."));
+
+        if (saleProfileRepository.existsByUserId(targetUser.getId())) {
+            throw new RuntimeException("Nhân viên này đã là Sale rồi.");
+        }
+
+        VerificationCode vCode = verificationCodeRepository
+                .findTopByIdentifierAndPurposeAndIsUsedFalseOrderByCreatedAtDesc(
+                        targetUser.getEmail(), VerificationCode.VerificationPurpose.ADD_SALE_MEMBER)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy mã xác nhận hoặc mã đã bị hủy."));
+
+        if (vCode.getExpiryTime().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("Mã xác nhận đã hết hạn.");
+        }
+        if (vCode.getAttemptCount() >= 5) {
+            throw new RuntimeException("Đã nhập sai quá 5 lần. Yêu cầu gửi lại mã mới.");
+        }
+        if (!vCode.getCode().equals(request.getOtpCode())) {
+            vCode.setAttemptCount(vCode.getAttemptCount() + 1);
+            verificationCodeRepository.save(vCode);
+            throw new RuntimeException("Mã xác nhận không chính xác.");
+        }
+
+        vCode.setIsUsed(true);
+        verificationCodeRepository.save(vCode);
+
+        Role saleRole = roleRepository.findByName("SALE")
+                .orElseThrow(() -> new RuntimeException("Lỗi hệ thống: Chưa định nghĩa quyền SALE trong Database."));
+
+        if (!targetUser.getRoles().contains(saleRole)) {
+            targetUser.getRoles().add(saleRole);
+            userRepository.save(targetUser);
+        }
+
+        CrmSaleProfile newProfile = CrmSaleProfile.builder()
+                .userId(targetUser.getId())
+                .maxLeadsCapacity(10)
+                .currentLeadsCount(0)
+                .isAutoReceive(false)
+                .build();
+        saleProfileRepository.save(newProfile);
+
+        // Bắn thêm một cái Web Notification (Chuông) báo cho nhân viên là đã được thêm vào đội Sale thành công!
+        notificationFacadeService.sendNotification(
+                targetUser.getId(),
+                "🎉 Chào mừng đến với đội Sale!",
+                "Tài khoản của bạn đã được cấu hình cấp quyền Sale thành công. Hãy bắt đầu nhận số thôi nào!",
+                "/crm/workspace",
+                NotificationType.SYSTEM,
+                NotificationChannel.WEB_ONLY // Chỉ bắn chuông trên web, không cần gửi email nữa
+        );
+
+        auditLogRepository.save(CrmAuditLog.builder()
+                .actionType("ADD_SALE_MEMBER")
+                .description("Xác thực OTP thành công. Đã cấp quyền và khởi tạo cấu hình Sale cho nhân viên #" + targetUser.getId())
+                .targetUserId(targetUser.getId())
+                .createdBy(adminId)
+                .build());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LeadListResponse> getActiveLeadsForReassign(Long userId) {
+        return crmLeadRepository.findActiveLeadsForReassign(userId).stream().map(lead -> {
+            String name = lead.getFullName() != null ? lead.getFullName() : "Khách ID #" + lead.getId();
+
+            return LeadListResponse.builder()
+                    .id(lead.getId())
+                    .studentId(lead.getStudentId())
+                    .stageId(lead.getStageId())
+                    .expectedRevenue(lead.getExpectedRevenue())
+                    .assignedTo(lead.getAssignedTo())
+                    .utmSource(lead.getUtmSource())
+                    .createdAt(lead.getCreatedAt())
+                    .studentName(name)
+                    .phone(lead.getPhone())
+                    .pipelineId(lead.getPipelineId()) // 🌟 Ném pipelineId về để Frontend gom nhóm
+                    .build();
+        }).collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public void syncAllSalesCapacity() {
+        // 1. Lấy tất cả Sale trong công ty
+        List<CrmSaleProfile> allProfiles = saleProfileRepository.findAll();
+
+        for (CrmSaleProfile profile : allProfiles) {
+            // Lấy danh sách các luồng (pipeline) mà Sale này đang tham gia
+            List<CrmSalePipelineConfig> configs = pipelineConfigRepository.findByUserId(profile.getUserId());
+            java.util.Set<Long> pipelineIds = configs.stream()
+                    .map(CrmSalePipelineConfig::getPipelineId)
+                    .collect(Collectors.toSet());
+
+            int realActiveCount = 0;
+            if (!pipelineIds.isEmpty()) {
+                // 2. Đếm số khách ĐANG CHĂM (Bỏ qua những khách đã Won/Lost)
+                realActiveCount = crmLeadRepository.countActiveLeadsInPipelines(profile.getUserId(), pipelineIds);
+            }
+
+            // 3. Cập nhật lại thanh sức chứa chuẩn
+            profile.setCurrentLeadsCount(realActiveCount);
+            saleProfileRepository.save(profile);
+        }
     }
 }

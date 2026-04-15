@@ -97,4 +97,32 @@ public class CrmCampaignController {
 
         return ApiResponse.success(campaignService.getCampaignAnalyticsChart(id, startDate, endDate));
     }
+
+    /**
+     * 8. DELETE /crm/automation/campaigns/{campaignId}/enrollments/{enrollmentId}
+     * Hủy bỏ/Rút khách hàng ra khỏi kịch bản đang bị lỗi
+     */
+    @DeleteMapping("/{campaignId}/enrollments/{enrollmentId}")
+    public ApiResponse<?> cancelFailedEnrollment(
+            @PathVariable Long campaignId,
+            @PathVariable Long enrollmentId) {
+
+        campaignService.cancelEnrollment(campaignId, enrollmentId);
+        return ApiResponse.success("Đã rút khách hàng khỏi Kịch bản thành công.");
+    }
+
+    @GetMapping("/{id}/enrollments/failed")
+    public ApiResponse<?> getFailedEnrollments(@PathVariable Long id) {
+        return ApiResponse.success(campaignService.getFailedEnrollments(id));
+    }
+
+    /**
+     * 10. DELETE /crm/automation/campaigns/{id}
+     * Xóa vĩnh viễn Kịch bản (Campaign) và các Node bên trong
+     */
+    @DeleteMapping("/{id}")
+    public ApiResponse<?> deleteCampaign(@PathVariable Long id) {
+        campaignService.deleteCampaign(id);
+        return ApiResponse.success("Đã xóa kịch bản thành công.");
+    }
 }

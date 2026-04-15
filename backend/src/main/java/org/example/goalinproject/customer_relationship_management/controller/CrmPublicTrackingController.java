@@ -18,6 +18,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/public") // Đổi sang path public
 @RequiredArgsConstructor
+
 public class CrmPublicTrackingController {
 
     private final CrmTrackingService trackingService;
@@ -79,7 +80,7 @@ public class CrmPublicTrackingController {
     /**
      * 4. Webhook: Nhận phản hồi trạng thái từ Email Provider (Brevo/Sendgrid)
      */
-    @PostMapping("/webhooks/email/events")
+    @PostMapping("/email/tracking-events")
     public ResponseEntity<String> handleEmailWebhook(@RequestBody Map<String, Object> payload) {
         log.info("Email Webhook Received: {}", payload);
         trackingService.processEmailWebhook(payload);

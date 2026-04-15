@@ -14,7 +14,7 @@
         <div class="flex justify-between items-start mb-3">
           <div>
             <h2 class="text-2xl font-bold text-slate-800">
-              {{ store.leadData.studentName || 'Khách hàng #' + store.leadData.id }}
+              {{ store.leadData.studentName || store.leadData.fullName || 'Khách hàng #' + store.leadData.id }}
             </h2>
             <p class="text-slate-500 text-sm mt-1 flex gap-2 items-center">
               <span>SĐT: {{ store.leadData.phone || 'Chưa cập nhật' }}</span>
@@ -45,49 +45,41 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 mt-4">
-          <span class="text-sm font-medium text-slate-500 mr-1">Nhãn:</span>
-          
-          <template v-if="store.leadData.tags && store.leadData.tags.length > 0">
-             <span 
-                v-for="tag in store.leadData.tags" :key="tag.id"
-                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-bold text-[11px] border group" 
-                :style="{ backgroundColor: tag.color + '1A', color: tag.color, borderColor: tag.color + '33' }"
-              >
-                {{ tag.name }}
-                <el-icon class="cursor-pointer ml-1 opacity-50 hover:opacity-100 hover:text-rose-500 transition-all" @click="handleRemoveTag(tag.id)">
-                  <Close />
-                </el-icon>
-              </span>
-          </template>
-          
-          <span v-else class="text-xs text-slate-300 italic">Chưa có nhãn</span>
-
-          <el-popover placement="bottom-start" :width="250" trigger="click" @show="settingsStore.fetchActiveTags()">
-            <template #reference>
-              <el-button size="small" class="!rounded-full ml-1" :loading="isTagging">
-                + Thêm Nhãn
-              </el-button>
+        <div class="mt-4">
+          <label class="text-sm font-bold text-slate-500 mb-2 block">Nhãn Phân Loại:</label>
+          <el-select
+            v-model="selectedTagIds"
+            multiple
+            placeholder="Chọn nhãn cho khách hàng..."
+            class="w-full"
+            @change="handleTagChange"
+            :disabled="isTagging"
+          >
+            <el-option
+              v-for="tag in settingsStore.activeTags"
+              :key="tag.id"
+              :label="tag.name"
+              :value="tag.id"
+            >
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full shadow-sm border border-slate-200" :style="{ backgroundColor: tag.color }"></span>
+                <span class="font-bold text-slate-700">{{ tag.name }}</span>
+              </div>
+            </el-option>
+            <template #tag>
+               <span 
+                  v-for="tagId in selectedTagIds" :key="tagId"
+                  class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md font-bold text-[11px] border mr-1" 
+                  :style="{ 
+                    backgroundColor: getTagColor(tagId) + '1A', 
+                    color: getTagColor(tagId), 
+                    borderColor: getTagColor(tagId) + '33' 
+                  }"
+                >
+                  {{ getTagName(tagId) }}
+                </span>
             </template>
-            
-            <div class="flex flex-col gap-2 p-1">
-               <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Chọn nhãn phân loại</p>
-               
-               <div 
-                  v-for="tag in availableTags" 
-                  :key="tag.id"
-                  class="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-slate-100"
-                  @click="handleAddTag(tag)"
-               >
-                  <span class="w-3 h-3 rounded-full shadow-sm" :style="{ backgroundColor: tag.color }"></span>
-                  <span class="text-sm font-bold text-slate-700">{{ tag.name }}</span>
-               </div>
-
-               <div v-if="availableTags.length === 0" class="text-center text-xs text-slate-400 py-3">
-                 Không còn nhãn nào để thêm.
-               </div>
-            </div>
-          </el-popover>
+          </el-select>
         </div>
       </div>
 
@@ -96,11 +88,8 @@
           
           <el-tab-pane label="📝 Thông tin" name="info">
             <el-form :model="infoForm" label-position="top" class="bg-white p-5 rounded-xl border border-slate-200">
-              <el-form-item label="Dịch vụ quan tâm">
-                <el-select v-model="infoForm.serviceId" class="w-full" placeholder="Chọn dịch vụ...">
-                  <el-option label="Khóa Giao tiếp Cơ bản" :value="1" />
-                  <el-option label="Coaching 1:1 Cao cấp" :value="2" />
-                </el-select>
+              <el-form-item label="Sản phẩm / Dịch vụ quan tâm">
+                <el-input v-model="infoForm.interestedService" placeholder="VD: Khóa IELTS 6.5, Đi du học Hàn..." clearable class="!rounded-lg" />
               </el-form-item>
               
               <div class="grid grid-cols-2 gap-4">
@@ -153,13 +142,13 @@
                   :key="act.id"
                   :timestamp="formatDate(act.createdAt)"
                   placement="top"
-                  :type="act.actionType === 'CALL' ? 'primary' : 'success'"
+                  :type="act.isPinned ? 'warning' : (act.activityType === 'CALL' ? 'primary' : 'success')"
                 >
                   <el-card shadow="never" class="!border-slate-200 !rounded-xl">
                     <div class="text-sm font-bold text-slate-700 mb-1">
-                      {{ act.actionType === 'CALL' ? 'Đã gọi điện' : 'Ghi chú hệ thống' }}
+                      {{ act.activityType === 'CALL' ? 'Đã gọi điện' : 'Ghi chú hệ thống' }}
                     </div>
-                    <p class="text-slate-600 text-sm whitespace-pre-wrap">{{ act.description }}</p>
+                    <p class="text-slate-600 text-sm whitespace-pre-wrap">{{ act.content }}</p>
                   </el-card>
                 </el-timeline-item>
               </el-timeline>
@@ -188,33 +177,71 @@
             </div>
           </el-tab-pane>
 
-          <el-tab-pane label="⏰ Đặt Lịch Hẹn" name="tasks">
-            <el-form :model="taskForm" label-position="top" class="bg-white p-5 rounded-xl border border-slate-200">
-              <el-form-item label="Tiêu đề nhắc hẹn">
-                <el-input v-model="taskForm.subject" placeholder="VD: Gọi lại cho khách vào cuối tuần" />
-              </el-form-item>
+          <el-tab-pane label="⏰ Lịch Hẹn" name="tasks">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-6">
+              <h3 class="font-bold text-slate-700 mb-3 border-b pb-2">Thêm lịch hẹn mới</h3>
+              <el-form :model="taskForm" label-position="top">
+                <el-form-item label="Nội dung nhắc nhở" class="!mb-3">
+                  <el-input v-model="taskForm.subject" placeholder="VD: Gọi điện báo giá ưu đãi..." />
+                </el-form-item>
+                <div class="grid grid-cols-2 gap-3">
+                  <el-form-item class="!mb-3">
+                    <el-select v-model="taskForm.taskType" class="w-full">
+                      <el-option label="📞 Gọi điện" value="CALL" />
+                      <el-option label="🤝 Hẹn gặp" value="MEETING" />
+                      <el-option label="💬 Nhắn Zalo" value="CHAT" />
+                    </el-select>
+                  </el-form-item>
+                  <el-form-item class="!mb-3">
+                    <el-date-picker v-model="taskForm.dueDate" type="datetime" format="HH:mm DD/MM" placeholder="Chọn ngày giờ" class="w-full" />
+                  </el-form-item>
+                </div>
+                <el-button type="primary" class="w-full !rounded-lg !bg-orange-500 !border-none font-bold" @click="createTask" :loading="store.isSubmitting">
+                  Tạo Nhắc Hẹn
+                </el-button>
+              </el-form>
+            </div>
+
+            <div class="mb-4">
+              <h3 class="font-bold text-slate-700 mb-4">Danh sách công việc</h3>
               
-              <div class="grid grid-cols-2 gap-4">
-                <el-form-item label="Loại hình">
-                  <el-select v-model="taskForm.taskType" class="w-full">
-                    <el-option label="Gọi điện lại" value="CALL" />
-                    <el-option label="Gửi Email" value="EMAIL" />
-                    <el-option label="Hẹn Gặp" value="MEETING" />
-                  </el-select>
-                </el-form-item>
-                <el-form-item label="Thời gian nhắc">
-                  <el-date-picker v-model="taskForm.dueDate" type="datetime" placeholder="Chọn giờ" class="w-full" />
-                </el-form-item>
+              <div v-if="store.tasks && store.tasks.length > 0" class="flex flex-col gap-3">
+                <div 
+                  v-for="task in store.tasks" :key="task.id"
+                  class="bg-white p-3 rounded-xl border shadow-sm flex items-start gap-3 transition-all"
+                  :class="task.status === 'COMPLETED' ? 'border-slate-200 opacity-60 bg-slate-50' : (dayjs(task.dueDate).isBefore(dayjs()) ? 'border-red-300 bg-red-50' : 'border-indigo-100')"
+                >
+                  <div class="mt-1">
+                    <div 
+                      class="w-5 h-5 rounded-full border-2 flex items-center justify-center text-transparent"
+                      :class="task.status === 'COMPLETED' ? 'bg-emerald-500 border-emerald-500 !text-white' : 'border-slate-300'"
+                    >
+                      <el-icon :size="12"><Check /></el-icon>
+                    </div>
+                  </div>
+
+                  <div class="flex-1 min-w-0">
+                    <div class="flex justify-between items-start">
+                      <h4 class="font-bold text-sm text-slate-800 line-clamp-1" :class="{'line-through text-slate-500': task.status === 'COMPLETED'}">
+                        {{ task.subject }}
+                      </h4>
+                      <el-tag size="small" :type="task.status === 'COMPLETED' ? 'info' : (dayjs(task.dueDate).isBefore(dayjs()) ? 'danger' : 'primary')" class="!rounded shrink-0 ml-2">
+                        {{ task.status === 'COMPLETED' ? 'Đã xong' : (dayjs(task.dueDate).isBefore(dayjs()) ? 'Quá hạn' : 'Sắp tới') }}
+                      </el-tag>
+                    </div>
+                    
+                    <div class="flex items-center gap-2 mt-1.5 text-xs">
+                      <span class="font-bold" :class="task.status === 'COMPLETED' ? 'text-slate-400' : (dayjs(task.dueDate).isBefore(dayjs()) ? 'text-red-500' : 'text-indigo-600')">
+                        🕒 {{ formatDateTime(task.dueDate) }}
+                      </span>
+                      <span class="text-slate-400">•</span>
+                      <span class="text-slate-500 font-medium">{{ getTaskTypeName(task.taskType) }}</span>
+                    </div>
+                  </div>
+                </div>
               </div>
-
-              <el-form-item label="Ghi chú thêm">
-                <el-input v-model="taskForm.description" type="textarea" :rows="2" />
-              </el-form-item>
-
-              <el-button type="primary" class="w-full !rounded-lg !bg-orange-500 !border-none" @click="createTask" :loading="store.isSubmitting">
-                Tạo Nhắc Hẹn
-              </el-button>
-            </el-form>
+              <el-empty v-else description="Chưa có lịch hẹn nào" :image-size="60" />
+            </div>
           </el-tab-pane>
 
           <el-tab-pane label="🤖 Automation" name="automation">
@@ -292,6 +319,34 @@
         <el-button type="danger" @click="handleLost" :loading="store.isSubmitting">Xác nhận Thất Bại</el-button>
       </template>
     </el-dialog>
+    <el-dialog v-model="showWonModal" title="🏆 Xác Nhận Chốt Hợp Đồng" width="450px" class="!rounded-3xl" append-to-body>
+      <el-form label-position="top">
+        <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex justify-between items-center mb-4">
+          <div>
+            <span class="text-sm font-bold text-slate-700 block">Đây là đơn 0đ / Hỗ trợ?</span>
+          </div>
+          <el-switch v-model="isFreeOrder" active-color="#10b981" inactive-color="#cbd5e1" @change="wonForm.actualRevenue = 0; wonForm.note = ''" />
+        </div>
+        <el-form-item v-if="!isFreeOrder" label="Doanh thu thực thu (VNĐ)" required>
+          <el-input-number v-model="wonForm.actualRevenue" :min="0" :step="500000" class="w-full" />
+        </el-form-item>
+        <el-form-item v-if="!isFreeOrder" label="Mã đối soát / Chuyển khoản" required>
+          <el-input v-model="wonForm.note" placeholder="VD: VNPAY12345" class="!rounded-xl !font-black" clearable />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+  <el-button @click="showWonModal = false" class="!rounded-xl">Hủy</el-button>
+  <el-button 
+    type="success" 
+    @click="submitWon" 
+    :loading="store.isSubmitting" 
+    :disabled="!isFreeOrder && (!wonForm.note || wonForm.note.trim() === '')" 
+    class="!rounded-xl !bg-emerald-500 !border-none font-black"
+  >
+    {{ isFreeOrder ? 'Xác Nhận Đơn Hỗ Trợ' : 'Kiểm Tra Mã & Chốt' }}
+  </el-button>
+</template>
+    </el-dialog>
 
   </el-drawer>
 </template>
@@ -307,126 +362,144 @@ import dayjs from 'dayjs';
 
 const store = useCrmLeadDetailStore();
 const settingsStore = useCrmSettingsStore();
+const emit = defineEmits(['refresh']);
 
 // UI States
 const visible = ref(false);
 const activeTab = ref('activities');
-const timelineView = ref('SALE'); // Chuyển đổi giữa Sale và Marketing Logs
+const timelineView = ref('SALE'); 
 const showLostModal = ref(false);
 const currentLeadId = ref<number | null>(null);
-const isTagging = ref(false);
+const showWonModal = ref(false);
+const isFreeOrder = ref(false);
+const wonForm = reactive({ serviceId: null, actualRevenue: 0, note: '' });
 
-// Forms
-const infoForm = reactive({ serviceId: null, expectedRevenue: 0, expectedClosingDate: null });
+// Form & Data States
+const isTagging = ref(false);
+const selectedTagIds = ref<number[]>([]); // 🌟 Dùng mảng số nguyên để quản lý logic Tag mới
+
+const infoForm = reactive({ interestedService: '', expectedRevenue: 0, expectedClosingDate: null });
 const activityForm = reactive({ actionType: 'CALL', description: '' });
 const taskForm = reactive({ subject: '', taskType: 'CALL', description: '', dueDate: null });
 const lostForm = reactive({ lostReasonId: null, note: '' });
 
 
-// 🌟 HÀM MỞ DRAWER ĐƯỢC NÂNG CẤP
+// ==========================================
+// HÀM MỞ DRAWER 
+// ==========================================
 const open = async (leadId: number) => {
   currentLeadId.value = leadId;
   activeTab.value = 'activities'; 
   timelineView.value = 'SALE';
   visible.value = true;
   
-  // Tải dữ liệu cũ
+  // Nạp danh sách Master Tags từ Backend nếu chưa có
+  if (settingsStore.activeTags.length === 0) {
+    await settingsStore.fetchActiveTags();
+  }
+
+  // Tải chi tiết Khách
   await store.fetchLeadFullDetail(leadId);
   
-  // Tải dữ liệu Automation MỚI (Đảm bảo store của bác đã tích hợp 2 hàm này)
   if (store.fetchInteractions) await store.fetchInteractions(leadId);
   if (store.fetchEnrollments) await store.fetchEnrollments(leadId);
   
   if (store.leadData) {
-    infoForm.serviceId = store.leadData.serviceId;
+    infoForm.interestedService = store.leadData.interestedService || '';
     infoForm.expectedRevenue = store.leadData.expectedRevenue;
     infoForm.expectedClosingDate = store.leadData.expectedClosingDate;
+
+    // 🌟 Gán mảng ID tags hiện tại của khách vào El-Select
+    selectedTagIds.value = store.leadData.tags ? store.leadData.tags.map((t: any) => t.id) : [];
   }
 };
 
 defineExpose({ open });
 
 // ==========================================
-// LOGIC QUẢN LÝ NHÃN (TAG)
+// 🌟 THUẬT TOÁN ĐỒNG BỘ TAG MỚI (DIFF ALGORITHM)
 // ==========================================
-const availableTags = computed(() => {
-  if (!store.leadData) return [];
-  const currentTags = store.leadData.tags || [];
-  return settingsStore.activeTags.filter((t: any) => !currentTags.some((ct: any) => ct.id === t.id));
-});
-
-const handleAddTag = async (tag: any) => {
+const handleTagChange = async (newTagIds: number[]) => {
   if (!currentLeadId.value) return;
   isTagging.value = true;
+  
+  // Lấy mảng ID cũ trước khi thay đổi
+  const oldTagIds = store.leadData?.tags?.map((t: any) => t.id) || [];
+  
+  // Tìm ra Tag nào vừa được Thêm, Tag nào vừa bị Xóa
+  const addedTags = newTagIds.filter(id => !oldTagIds.includes(id));
+  const removedTags = oldTagIds.filter((id: number) => !newTagIds.includes(id));
+
   try {
-    await crmLeadService.addTagToLead(currentLeadId.value, tag.id);
-    if (!store.leadData.tags) store.leadData.tags = [];
-    store.leadData.tags.push({ id: tag.id, name: tag.name, color: tag.color });
-    ElMessage.success("Đã dán nhãn thành công!");
+    // Bắn API cho các Tag được thêm
+    for (const id of addedTags) {
+      await crmLeadService.addTagToLead(currentLeadId.value, id);
+    }
+    // Bắn API cho các Tag bị xóa
+    for (const id of removedTags) {
+      await crmLeadService.removeTagFromLead(currentLeadId.value, id);
+    }
+    
+    // Cập nhật lại UI Store bằng cách lọc từ Master Data
+    store.leadData.tags = settingsStore.activeTags.filter((t: any) => newTagIds.includes(t.id));
+    
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.message || "Lỗi khi gắn nhãn");
+    ElMessage.error("Lỗi khi đồng bộ nhãn. Đang hoàn tác...");
+    selectedTagIds.value = oldTagIds; // Rollback UI nếu gọi API lỗi
   } finally {
     isTagging.value = false;
   }
 };
 
-const handleRemoveTag = async (tagId: number) => {
-  if (!currentLeadId.value) return;
-  try {
-    await crmLeadService.removeTagFromLead(currentLeadId.value, tagId);
-    store.leadData.tags = store.leadData.tags.filter((t: any) => t.id !== tagId);
-  } catch (e: any) {
-    ElMessage.error("Không thể gỡ nhãn");
-  }
+// UI Helpers lấy màu và tên Tag cho template
+const getTagColor = (id: number) => {
+  const t = settingsStore.activeTags.find((tag: any) => tag.id === id);
+  return t ? t.color : '#cbd5e1';
+};
+const getTagName = (id: number) => {
+  const t = settingsStore.activeTags.find((tag: any) => tag.id === id);
+  return t ? t.name : 'Unknown';
 };
 
-// ==========================================
-// 🌟 LOGIC MỚI: AUTOMATION & TƯƠNG TÁC
-// ==========================================
 
+// ==========================================
+// LOGIC MARKETING & AUTOMATION
+// ==========================================
 const handleToggleEmail = async (val: string | number | boolean) => {
   if (currentLeadId.value && store.toggleEmailSubscription) {
     const success = await store.toggleEmailSubscription(currentLeadId.value, Boolean(val));
     if (!success && store.leadData) {
-      store.leadData.isSubscribedEmail = !val; // Hoàn tác UI nếu API lỗi
+      store.leadData.isSubscribedEmail = !val; 
     }
   }
 };
 
 const handleRetryAutomation = (enrollmentId: number) => {
-  if (currentLeadId.value && store.retryAutomation) {
-    store.retryAutomation(enrollmentId, currentLeadId.value);
-  }
+  if (currentLeadId.value && store.retryAutomation) store.retryAutomation(enrollmentId, currentLeadId.value);
 };
 
 const handleCancelAutomation = (enrollmentId: number) => {
-  if (currentLeadId.value && store.cancelAutomation) {
-    store.cancelAutomation(enrollmentId, currentLeadId.value);
-  }
+  if (currentLeadId.value && store.cancelAutomation) store.cancelAutomation(enrollmentId, currentLeadId.value);
 };
 
-// UI Helpers cho Timeline Marketing
 const getTimelineType = (type: string) => {
   if (type.includes('OPEN')) return 'success';
   if (type.includes('CLICK')) return 'warning';
   if (type.includes('FAILED') || type.includes('BOUNCED')) return 'danger';
   return 'primary';
 };
-
 const getTimelineIcon = (type: string) => {
   if (type.includes('OPEN')) return Check;
   if (type.includes('CLICK')) return Clock;
   if (type.includes('FAILED') || type.includes('BOUNCED')) return Close;
   return Message;
 };
-
 const getTextColor = (type: string) => {
   if (type.includes('OPEN')) return 'text-emerald-600';
   if (type.includes('CLICK')) return 'text-amber-600';
   if (type.includes('FAILED') || type.includes('BOUNCED')) return 'text-rose-600';
   return 'text-blue-600';
 };
-
 const formatInteractionName = (type: string) => {
   const map: Record<string, string> = {
     'EMAIL_DELIVERED': '📤 Đã nhận Email',
@@ -439,7 +512,6 @@ const formatInteractionName = (type: string) => {
   return map[type] || type;
 };
 
-// UI Helpers cho Automation Trạng thái
 const getStatusType = (status: string) => {
   switch (status) {
     case 'WAITING': return 'success';
@@ -449,7 +521,6 @@ const getStatusType = (status: string) => {
     default: return 'primary';
   }
 };
-
 const formatStatus = (status: string) => {
   switch (status) {
     case 'WAITING': return 'Đang chạy ⏳';
@@ -461,9 +532,8 @@ const formatStatus = (status: string) => {
 };
 
 // ==========================================
-// CÁC LOGIC FORM CŨ CỦA BÁC
+// CÁC LOGIC FORM CŨ
 // ==========================================
-
 const saveInfo = async () => {
   if (!currentLeadId.value) return;
   await store.saveLeadInfo(currentLeadId.value, infoForm);
@@ -491,17 +561,21 @@ const createTask = async () => {
 };
 
 const handleWon = () => {
-  ElMessageBox.confirm('Xác nhận chốt đơn thành công khách hàng này?', 'Chúc mừng', {
-    confirmButtonText: 'Đồng ý',
-    cancelButtonText: 'Hủy',
-    type: 'success',
-  }).then(async () => {
-    if (currentLeadId.value) {
-      await store.closeLead(currentLeadId.value, 'WON');
-      visible.value = false;
-    }
-  }).catch(() => {});
+  showWonModal.value = true;
 };
+
+// const handleWon = () => {
+//   ElMessageBox.confirm('Xác nhận chốt đơn thành công khách hàng này?', 'Chúc mừng', {
+//     confirmButtonText: 'Đồng ý',
+//     cancelButtonText: 'Hủy',
+//     type: 'success',
+//   }).then(async () => {
+//     if (currentLeadId.value) {
+//       await store.closeLead(currentLeadId.value, 'WON');
+//       visible.value = false;
+//     }
+//   }).catch(() => {});
+// };
 
 const handleLost = async () => {
   if (!lostForm.lostReasonId) {
@@ -513,6 +587,9 @@ const handleLost = async () => {
     if (success) {
       showLostModal.value = false;
       visible.value = false;
+      
+      // 🌟 ĐÁNH ĐỘNG RA BÊN NGOÀI ĐỂ KANBAN LOAD LẠI TRANG
+      emit('refresh'); 
     }
   }
 };
@@ -520,6 +597,38 @@ const handleLost = async () => {
 const formatDate = (dateString: string) => {
   if (!dateString) return '';
   return dayjs(dateString).format('DD/MM/YYYY HH:mm');
+};
+
+// 🌟 BỔ SUNG THÊM HÀM NÀY NGAY BÊN DƯỚI:
+const formatDateTime = (dateString: string) => {
+  if (!dateString) return '';
+  return dayjs(dateString).format('HH:mm - DD/MM/YYYY');
+};
+
+const submitWon = async () => {
+  if (currentLeadId.value) {
+    // Để gọi đúng chuẩn, ta mượn API updateStage của Kanban thay vì markAsWon
+    // Ở file crm-lead-detail.service.ts bạn thêm API này nhé
+    const payload = {
+      actualRevenue: isFreeOrder.value ? 0 : wonForm.actualRevenue,
+      transactionCode: isFreeOrder.value ? '' : wonForm.note
+    };
+    
+    // Gọi store (Sửa lại action closeLead trong store một chút để nó map với API updateStage)
+    const success = await store.closeLead(currentLeadId.value, 'WON', payload);
+    if (success) {
+      showWonModal.value = false;
+      visible.value = false;
+      
+      // 🌟 ĐÁNH ĐỘNG RA BÊN NGOÀI ĐỂ KANBAN LOAD LẠI TRANG
+      emit('refresh'); 
+    }
+  }
+};
+
+const getTaskTypeName = (type: string) => {
+  const map: Record<string, string> = { CALL: 'Gọi điện', MEETING: 'Hẹn gặp', CHAT: 'Nhắn tin', EMAIL: 'Gửi Email' };
+  return map[type] || type;
 };
 </script>
 
@@ -537,7 +646,6 @@ const formatDate = (dateString: string) => {
   height: 3px;
   border-radius: 3px;
 }
-/* Đảm bảo drawer layout full chiều cao */
 :deep(.crm-drawer .el-drawer__body) {
   padding: 0;
   display: flex;

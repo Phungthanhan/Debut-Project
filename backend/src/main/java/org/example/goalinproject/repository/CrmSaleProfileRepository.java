@@ -29,5 +29,5 @@ public interface CrmSaleProfileRepository extends JpaRepository<CrmSaleProfile, 
     @Query("UPDATE CrmSaleProfile p SET p.isAutoReceive = :status")
     void updateAllAutoReceiveStatus(@Param("status") Boolean status);
 
-
+    Boolean existsByUserId(Long userId);
 }

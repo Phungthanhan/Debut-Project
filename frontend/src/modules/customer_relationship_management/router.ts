@@ -55,6 +55,7 @@ export const crmAdminRoutes: RouteRecordRaw[] = [
       requiresStaff: true
     }
   },
+  //check tu day xuong nhe
   {
     path: 'crm/automation/templates',
     name: 'CrmTemplateManager',
@@ -146,7 +147,7 @@ export const crmPortalRoutes: RouteRecordRaw[] = [
     }
   },
   {
-    path: 'crm/pool',
+    path: 'crm/pool', // cái này tạm không dùng
     name: 'CrmLeadPool', //lỗi hồ sơ sale không tồn tại, không lấy được khách, nhưng khách đã nằm trong luồng mà vẫn lấy được???
     component: () => import('./pages/CrmLeadPoolPage.vue'),
     meta: { 
@@ -178,7 +179,7 @@ export const crmPortalRoutes: RouteRecordRaw[] = [
   // Route dành cho Cộng tác viên nhập khách
   {
     path: 'crm/affiliate/add-lead', // chỗ này chưa đúng lắm vì tôi tưởng tượng nó là một giao diện mà ctv sẽ nhập email hoặc sdt vào để bên kia nhận otp và nhập otp vào là được, nó nên được tích hợp vào một màn nào đó
-    name: 'CrmAffiliateInput',
+    name: 'CrmAffiliateInput', // chỗ này tạm thời không dùng
     component: () => import('./pages/CrmAffiliateInputPage.vue'),
     meta: { 
       title: 'Thêm Khách hàng mới', 

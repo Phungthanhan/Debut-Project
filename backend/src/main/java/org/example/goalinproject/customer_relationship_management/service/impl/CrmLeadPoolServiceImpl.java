@@ -1,5 +1,8 @@
 package org.example.goalinproject.customer_relationship_management.service.impl;
 
+import com.alibaba.excel.EasyExcel;
+import com.alibaba.excel.context.AnalysisContext;
+import com.alibaba.excel.event.AnalysisEventListener;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
@@ -33,6 +36,9 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
     private final CrmStageRepository crmStageRepository;
     private final CrmPipelineRepository crmPipelineRepository;
     private final CrmAuditLogRepository crmAuditLogRepository;
+    private final CrmActivityRepository crmActivityRepository;
+    private final CrmSalePipelineConfigRepository crmSalePipelineConfigRepository;
+
 
     @Override
     @Transactional(readOnly = true)
@@ -44,22 +50,31 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
     @Override
     @Transactional
     public void claimBulkLeads(List<Long> leadIds, Long saleId) {
+        // 1. Kiểm tra sức chứa (Sức chứa tối đa của Sale)
         CrmSaleProfile profile = getAndValidateCapacity(saleId, leadIds.size());
 
-        List<CrmLead> leads = crmLeadRepository.findAllById(leadIds);
-        for (CrmLead lead : leads) {
-            if (lead.getAssignedTo() != null) {
-                throw new RuntimeException("Lead ID " + lead.getId() + " đã có người nhận.");
-            }
-            lead.setAssignedTo(saleId);
-            lead.setSlaDeadline(LocalDateTime.now().plusHours(4)); // SLA 4 tiếng
+        // 2. Chạy lệnh Update Atomic dưới DB
+        LocalDateTime slaDeadline = LocalDateTime.now().plusHours(4); // Có 4 tiếng để gọi khách
+        int claimedCount = crmLeadRepository.claimLeadsAtomic(leadIds, saleId, slaDeadline);
+
+        // 3. Nếu số lượng nhận được ít hơn số lượng gửi lên -> Có người đã nhanh tay nẫng mất!
+        if (claimedCount < leadIds.size()) {
+            throw new RuntimeException("Một số khách hàng đã bị Sale khác nhận trước. Vui lòng tải lại trang Ao chung!");
         }
 
-        // Cập nhật lại số Lead đang cầm
-        profile.setCurrentLeadsCount(profile.getCurrentLeadsCount() + leads.size());
-
-        crmLeadRepository.saveAll(leads);
+        // 4. Cập nhật số lượng khách đang cầm của Sale
+        profile.setCurrentLeadsCount(profile.getCurrentLeadsCount() + claimedCount);
         crmSaleProfileRepository.save(profile);
+
+        // 5. Ghi log hệ thống (Dùng CrmActivity để lưu Timeline)
+        for (Long leadId : leadIds) {
+            crmActivityRepository.save(CrmActivity.builder()
+                    .leadId(leadId)
+                    .activityType("SYSTEM_LOG")
+                    .content("Sale #" + saleId + " đã chủ động nhận khách từ Ao chung.")
+                    .createdBy(saleId)
+                    .build());
+        }
     }
 
     @Override
@@ -113,37 +128,81 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
     @Override
     @Transactional
     public int distributeLeadsAuto(Long pipelineId) {
-        // 1. Lấy danh sách Lead chưa có chủ NHƯNG CHỈ TRONG PIPELINE ĐANG XÉT
+        // 1. Lấy danh sách khách vô chủ
         List<CrmLead> unassignedLeads = crmLeadRepository.findByAssignedToIsNullAndPipelineId(pipelineId);
+        if (unassignedLeads.isEmpty()) return 0;
 
-        if (unassignedLeads.isEmpty()) {
-            return 0; // Ao của luồng này đang trống
+        // 2. Lấy TẤT CẢ cấu hình luồng của Pipeline này lên
+        List<CrmSalePipelineConfig> configs = crmSalePipelineConfigRepository.findByPipelineId(pipelineId);
+
+        // Tạo class tạm chứa thông tin của Sale để tính toán trên RAM
+        class SaleState {
+            Long userId;
+            int currentTotal, maxTotal;         // Sức chứa tổng
+            int currentInPipeline, maxInPipeline; // Sức chứa tại luồng
+            CrmSaleProfile profile;
         }
+
+        List<SaleState> eligibleSales = new ArrayList<>();
+
+        // 3. LỌC CÁC SALE ĐỦ ĐIỀU KIỆN (Kiểm tra cả 2 lớp bảo vệ)
+        for (CrmSalePipelineConfig config : configs) {
+            if (config.getIsActive() != null && !config.getIsActive()) continue;
+
+            CrmSaleProfile profile = crmSaleProfileRepository.findByUserId(config.getUserId()).orElse(null);
+
+            // 🚨 Đảm bảo Sếp đã bật công tắc "Tự động nhận số"
+            if (profile != null && Boolean.TRUE.equals(profile.getIsAutoReceive())) {
+
+                int currentInPipeline = crmLeadRepository.countActiveLeadsForSaleInPipeline(profile.getUserId(), pipelineId);
+                int currentTotal = profile.getCurrentLeadsCount() != null ? profile.getCurrentLeadsCount() : 0;
+
+                // 🚨 Đảm bảo chưa chạm trần Sức chứa
+                if (currentInPipeline < config.getMaxCapacity() && currentTotal < profile.getMaxLeadsCapacity()) {
+                    SaleState s = new SaleState();
+                    s.userId = profile.getUserId();
+                    s.currentTotal = currentTotal;
+                    s.maxTotal = profile.getMaxLeadsCapacity();
+                    s.currentInPipeline = currentInPipeline;
+                    s.maxInPipeline = config.getMaxCapacity();
+                    s.profile = profile;
+                    eligibleSales.add(s);
+                }
+            }
+        }
+
+        if (eligibleSales.isEmpty()) return 0; // Đội Sale off hết hoặc đã full
 
         int distributedCount = 0;
 
+        // 4. TIẾN HÀNH CHIA BÀI TRÊN RAM (Thuật toán Round-Robin siêu tốc)
         for (CrmLead lead : unassignedLeads) {
-            // 2. Gọi "Bộ não" Round-Robin tìm Sale phù hợp nhất CHO LUỒNG NÀY
-            Long bestSaleId = crmLeadRepository.findNextSaleIdRoundRobinForPipeline(pipelineId);
+            if (eligibleSales.isEmpty()) break;
 
-            // 🌟 Nếu trả về null nghĩa là: Không có Sale nào bật nhận số
-            // HOẶC tất cả Sale đều đã full sức chứa của luồng này.
-            if (bestSaleId == null) {
-                break; // Dừng chia, để ngâm khách trong Ao chờ Sale xử lý bớt khách cũ
-            }
+            // Sắp xếp: Ai đang đói số ở luồng này nhất thì được ưu tiên chia trước
+            eligibleSales.sort(java.util.Comparator.comparingInt(a -> a.currentInPipeline));
+            SaleState chosenSale = eligibleSales.get(0);
 
-            // 3. Giao Lead cho Sale vừa tìm được
-            lead.setAssignedTo(bestSaleId);
-            lead.setSlaDeadline(LocalDateTime.now().plusHours(4)); // Hạn chót 4 tiếng phải gọi
-
-            // 🚨 CỰC KỲ QUAN TRỌNG: Phải saveAndFlush ngay lập tức!
-            // Nếu không Flush, Database chưa kịp cập nhật, vòng lặp tiếp theo câu Native Query
-            // sẽ lại đếm ra số cũ và tiếp tục dí khách cho cùng 1 Sale đó.
-            crmLeadRepository.saveAndFlush(lead);
-
+            // Giao khách
+            lead.setAssignedTo(chosenSale.userId);
+            lead.setSlaDeadline(LocalDateTime.now().plusHours(4));
             distributedCount++;
+
+            // Update biến đếm ngay trên RAM (Không cần query lại DB)
+            chosenSale.currentInPipeline++;
+            chosenSale.currentTotal++;
+            chosenSale.profile.setCurrentLeadsCount(chosenSale.currentTotal);
+
+            // Nếu Sale này nhận khách xong mà bị đầy -> Đá khỏi danh sách chờ chia
+            if (chosenSale.currentInPipeline >= chosenSale.maxInPipeline || chosenSale.currentTotal >= chosenSale.maxTotal) {
+                eligibleSales.remove(0);
+            }
         }
 
+        // 5. LƯU TẤT CẢ XUỐNG DATABASE TRONG 1 LẦN DUY NHẤT (Batch Update)
+        crmLeadRepository.saveAll(unassignedLeads);
+
+        // Log vào hệ thống (tùy chọn)
         return distributedCount;
     }
 
@@ -197,103 +256,104 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
                 .orElseThrow(() -> new RuntimeException("Pipeline này chưa cấu hình các bước."));
 
         Set<String> existingPhones = crmLeadRepository.findAllExistingPhones();
-        List<CrmLead> leadsToSave = new ArrayList<>(); // Hứng cả Insert và Update
+        List<CrmLead> leadsToSave = new ArrayList<>();
         List<String> errors = new ArrayList<>();
-        int successCount = 0;
-        int totalRows = 0;
 
-        try (InputStream is = file.getInputStream(); Workbook workbook = new XSSFWorkbook(is)) {
-            Sheet sheet = workbook.getSheetAt(0);
-            Iterator<Row> rows = sheet.iterator();
-            if (rows.hasNext()) rows.next();
+        // Khai báo biến đếm
+        final int[] successCount = {0};
+        final int[] totalRows = {0};
 
-            int rowIndex = 1;
-            while (rows.hasNext()) {
-                rowIndex++;
-                Row currentRow = rows.next();
-                totalRows++;
+        try {
+            EasyExcel.read(file.getInputStream(), new AnalysisEventListener<Map<Integer, String>>() {
 
-                try {
-                    String rawName = getCellValue(currentRow.getCell(0));
-                    String rawPhone = getCellValue(currentRow.getCell(1));
-                    String rawEmail = getCellValue(currentRow.getCell(2));
-                    String rawSchool = getCellValue(currentRow.getCell(3));
-                    String rawDemand = getCellValue(currentRow.getCell(4));
-                    String rawNote = getCellValue(currentRow.getCell(5));
+                @Override
+                public void invoke(Map<Integer, String> rowData, AnalysisContext context) {
+                    int rowIndex = context.readRowHolder().getRowIndex() + 1;
+                    totalRows[0]++;
 
-                    if (rawName.isEmpty() || rawPhone.isEmpty()) {
-                        errors.add("Dòng " + rowIndex + ": Thiếu Tên hoặc SĐT.");
-                        continue;
-                    }
+                    try {
+                        String rawName = rowData.getOrDefault(0, "").trim();
+                        String rawPhone = rowData.getOrDefault(1, "").trim();
+                        String rawEmail = rowData.getOrDefault(2, "").trim();
+                        String rawSchool = rowData.getOrDefault(3, "").trim();
+                        String rawDemand = rowData.getOrDefault(4, "").trim();
+                        String rawNote = rowData.getOrDefault(5, "").trim();
 
-                    String cleanedPhone = rawPhone.replaceAll("[^0-9]", "");
-
-                    // 🌟 XỬ LÝ TRÙNG LẶP DỰA TRÊN LỰA CHỌN CỦA ADMIN
-                    if (existingPhones.contains(cleanedPhone)) {
-                        if ("skip".equals(duplicateHandle)) {
-                            errors.add("Dòng " + rowIndex + ": SĐT " + rawPhone + " đã tồn tại (Bỏ qua).");
-                            continue;
-                        } else if ("overwrite".equals(duplicateHandle)) {
-                            // Tìm Lead cũ ra để ghi đè (Cập nhật)
-                            CrmLead existingLead = crmLeadRepository.findFirstByPhoneNative(cleanedPhone).orElse(null);
-
-                            if (existingLead != null) {
-                                // Lấy Data cũ ra, nếu chưa có thì tạo mới
-                                Map<String, Object> customData = existingLead.getCustomData() != null
-                                        ? new HashMap<>(existingLead.getCustomData())
-                                        : new HashMap<>();
-
-                                // Ghi đè thông tin mới
-                                if (!rawName.isEmpty()) customData.put("raw_name", rawName);
-                                if (!rawEmail.isEmpty()) customData.put("raw_email", rawEmail);
-                                if (!rawSchool.isEmpty()) customData.put("raw_school", rawSchool);
-                                if (!rawDemand.isEmpty()) customData.put("raw_demand", rawDemand);
-                                if (!rawNote.isEmpty()) customData.put("raw_note", rawNote);
-                                customData.put("last_imported_at", LocalDateTime.now().toString());
-
-                                existingLead.setCustomData(customData);
-                                existingLead.setUtmSource(utmSource); // Cập nhật lại nguồn mới nhất
-
-                                leadsToSave.add(existingLead); // Lưu đè lên
-                                successCount++;
-                            } else {
-                                errors.add("Dòng " + rowIndex + ": Lỗi không tìm thấy khách để ghi đè.");
-                            }
-                            continue; // Xong dòng này, nhảy dòng tiếp theo
+                        if (rawName.isEmpty() || rawPhone.isEmpty()) {
+                            errors.add("Dòng " + rowIndex + ": Thiếu Tên hoặc SĐT.");
+                            return;
                         }
+
+                        String cleanedPhone = rawPhone.replaceAll("[^0-9]", "");
+
+                        // 🌟 XỬ LÝ TRÙNG LẶP DỰA TRÊN LỰA CHỌN CỦA ADMIN
+                        if (existingPhones.contains(cleanedPhone)) {
+                            if ("skip".equals(duplicateHandle)) {
+                                errors.add("Dòng " + rowIndex + ": SĐT " + rawPhone + " đã tồn tại (Bỏ qua).");
+                                return;
+                            } else if ("overwrite".equals(duplicateHandle)) {
+                                CrmLead existingLead = crmLeadRepository.findFirstByPhoneNative(cleanedPhone).orElse(null);
+
+                                if (existingLead != null) {
+                                    Map<String, Object> customData = existingLead.getCustomData() != null
+                                            ? new HashMap<>(existingLead.getCustomData())
+                                            : new HashMap<>();
+
+                                    if (!rawName.isEmpty()) existingLead.setFullName(rawName);
+                                    if (!rawEmail.isEmpty()) existingLead.setEmail(rawEmail);
+                                    if (!rawSchool.isEmpty()) customData.put("raw_school", rawSchool);
+                                    if (!rawDemand.isEmpty()) customData.put("raw_demand", rawDemand);
+                                    if (!rawNote.isEmpty()) customData.put("raw_note", rawNote);
+                                    customData.put("last_imported_at", LocalDateTime.now().toString());
+
+                                    existingLead.setCustomData(customData);
+                                    existingLead.setUtmSource(utmSource);
+
+                                    leadsToSave.add(existingLead);
+                                    successCount[0]++;
+                                } else {
+                                    errors.add("Dòng " + rowIndex + ": Lỗi không tìm thấy khách để ghi đè.");
+                                }
+                                return;
+                            }
+                        }
+
+                        // 🌟 XỬ LÝ INSERT MỚI
+                        Map<String, Object> customData = new HashMap<>();
+                        if (!rawSchool.isEmpty()) customData.put("raw_school", rawSchool);
+                        if (!rawDemand.isEmpty()) customData.put("raw_demand", rawDemand);
+                        if (!rawNote.isEmpty()) customData.put("raw_note", rawNote);
+                        customData.put("import_source", "Excel Import");
+                        customData.put("import_at", LocalDateTime.now().toString());
+
+                        CrmLead lead = CrmLead.builder()
+                                .fullName(rawName)
+                                .phone(cleanedPhone)
+                                .email(rawEmail.isEmpty() ? null : rawEmail)
+                                .pipelineId(pipelineId)
+                                .stageId(firstStageId)
+                                .utmSource(utmSource)
+                                .customData(customData)
+                                .assignedTo(null) // Đổ vào ao chung
+                                .version(1)
+                                .lastInteractionAt(LocalDateTime.now())
+                                .build();
+
+                        leadsToSave.add(lead);
+                        existingPhones.add(cleanedPhone);
+                        successCount[0]++;
+
+                    } catch (Exception e) {
+                        errors.add("Dòng " + rowIndex + ": Lỗi định dạng dữ liệu.");
                     }
-
-                    // 🌟 XỬ LÝ INSERT MỚI (Trường hợp không trùng)
-                    Map<String, Object> customData = new HashMap<>();
-                    customData.put("raw_name", rawName);
-                    customData.put("raw_phone", cleanedPhone);
-                    if (!rawEmail.isEmpty()) customData.put("raw_email", rawEmail);
-                    if (!rawSchool.isEmpty()) customData.put("raw_school", rawSchool);
-                    if (!rawDemand.isEmpty()) customData.put("raw_demand", rawDemand);
-                    if (!rawNote.isEmpty()) customData.put("raw_note", rawNote);
-                    customData.put("import_source", "Excel Import");
-                    customData.put("import_at", LocalDateTime.now().toString());
-
-                    CrmLead lead = CrmLead.builder()
-                            .pipelineId(pipelineId)
-                            .stageId(firstStageId)
-                            .utmSource(utmSource)
-                            .customData(customData)
-                            .assignedTo(null)
-                            .version(1)
-                            .lastInteractionAt(LocalDateTime.now())
-                            .build();
-
-                    leadsToSave.add(lead);
-                    existingPhones.add(cleanedPhone);
-                    successCount++;
-
-                } catch (Exception e) {
-                    errors.add("Dòng " + rowIndex + ": Lỗi định dạng dữ liệu.");
                 }
-            }
 
-            // Lưu toàn bộ (Bao gồm cả Cập nhật khách cũ và Tạo khách mới)
+                @Override
+                public void doAfterAllAnalysed(AnalysisContext context) {}
+
+            }).sheet().headRowNumber(1).doRead();
+
+            // 🌟 LƯU VÀO DB SAU KHI ĐỌC XONG
             if (!leadsToSave.isEmpty()) {
                 crmLeadRepository.saveAll(leadsToSave);
             }
@@ -303,8 +363,8 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
         }
 
         return ImportResultResponse.builder()
-                .totalRows(totalRows)
-                .successCount(successCount)
+                .totalRows(totalRows[0])
+                .successCount(successCount[0])
                 .errorCount(errors.size())
                 .errorDetails(errors)
                 .build();
@@ -345,9 +405,6 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
         }).toList();
     }
 
-    // ==========================================
-    // 🌟 BƯỚC 1: PHÂN TÍCH FILE EXCEL
-    // ==========================================
     @Override
     public ImportAnalyzeResponse analyzeExcelFile(MultipartFile file) {
         Set<String> existingPhones = crmLeadRepository.findAllExistingPhones();
@@ -355,72 +412,82 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
         List<LeadExcelRowDto> validRows = new ArrayList<>();
         List<DuplicateConflictDto> conflictRows = new ArrayList<>();
         List<String> errors = new ArrayList<>();
-        int totalRows = 0;
 
-        try (InputStream is = file.getInputStream(); Workbook workbook = new XSSFWorkbook(is)) {
-            Sheet sheet = workbook.getSheetAt(0);
-            Iterator<Row> rows = sheet.iterator();
-            if (rows.hasNext()) rows.next(); // Skip header
+        // Dùng mảng 1 phần tử để mutate (thay đổi) giá trị bên trong Listener
+        final int[] totalRows = {0};
 
-            int rowIndex = 1;
-            while (rows.hasNext()) {
-                rowIndex++;
-                Row currentRow = rows.next();
-                totalRows++;
+        try {
+            EasyExcel.read(file.getInputStream(), new AnalysisEventListener<Map<Integer, String>>() {
 
-                try {
-                    String rawName = getCellValue(currentRow.getCell(0));
-                    String rawPhone = getCellValue(currentRow.getCell(1));
-                    String rawEmail = getCellValue(currentRow.getCell(2));
-                    String rawSchool = getCellValue(currentRow.getCell(3));
-                    String rawDemand = getCellValue(currentRow.getCell(4));
-                    String rawNote = getCellValue(currentRow.getCell(5));
+                        @Override
+                        public void invoke(Map<Integer, String> rowData, AnalysisContext context) {
+                            // Lấy số dòng hiện tại (cộng 1 vì index bắt đầu từ 0)
+                            int rowIndex = context.readRowHolder().getRowIndex() + 1;
+                            totalRows[0]++;
 
-                    if (rawName.isEmpty() || rawPhone.isEmpty()) {
-                        errors.add("Dòng " + rowIndex + ": Thiếu Tên hoặc SĐT.");
-                        continue;
-                    }
+                            try {
+                                // getOrDefault(index, default_value) giúp tránh lỗi NullPointerException
+                                String rawName = rowData.getOrDefault(0, "").trim();
+                                String rawPhone = rowData.getOrDefault(1, "").trim();
+                                String rawEmail = rowData.getOrDefault(2, "").trim();
+                                String rawSchool = rowData.getOrDefault(3, "").trim();
+                                String rawDemand = rowData.getOrDefault(4, "").trim();
+                                String rawNote = rowData.getOrDefault(5, "").trim();
 
-                    String cleanedPhone = rawPhone.replaceAll("[^0-9]", "");
-                    LeadExcelRowDto rowData = LeadExcelRowDto.builder()
-                            .rawName(rawName).rawPhone(cleanedPhone).rawEmail(rawEmail)
-                            .rawSchool(rawSchool).rawDemand(rawDemand).rawNote(rawNote)
-                            .build();
+                                if (rawName.isEmpty() || rawPhone.isEmpty()) {
+                                    errors.add("Dòng " + rowIndex + ": Thiếu Tên hoặc SĐT.");
+                                    return; // Bỏ qua dòng này, đi tiếp dòng sau
+                                }
 
-                    // KIỂM TRA TRÙNG
-                    if (existingPhones.contains(cleanedPhone)) {
-                        // Lấy thông tin khách cũ ra để cho Admin soi
-                        CrmLead existingLead = crmLeadRepository.findFirstByPhoneNative(cleanedPhone).orElse(null);
-                        if (existingLead != null) {
-                            String oldName = existingLead.getCustomData() != null ? (String) existingLead.getCustomData().get("raw_name") : "Khách hệ thống";
+                                String cleanedPhone = rawPhone.replaceAll("[^0-9]", "");
+                                LeadExcelRowDto rowDataDto = LeadExcelRowDto.builder()
+                                        .rawName(rawName).rawPhone(cleanedPhone).rawEmail(rawEmail)
+                                        .rawSchool(rawSchool).rawDemand(rawDemand).rawNote(rawNote)
+                                        .build();
 
-                            conflictRows.add(DuplicateConflictDto.builder()
-                                    .rowIndex(rowIndex)
-                                    .phone(cleanedPhone)
-                                    .existingLeadId(existingLead.getId())
-                                    .existingName(oldName)
-                                    .existingSaleId(existingLead.getAssignedTo())
-                                    .excelData(rowData)
-                                    .build());
-                        } else {
-                            errors.add("Dòng " + rowIndex + ": SĐT " + rawPhone + " bị trùng lặp nội bộ file.");
+                                // KIỂM TRA TRÙNG LẶP
+                                if (existingPhones.contains(cleanedPhone)) {
+                                    CrmLead existingLead = crmLeadRepository.findFirstByPhoneNative(cleanedPhone).orElse(null);
+                                    if (existingLead != null) {
+                                        String oldName = existingLead.getFullName() != null ? existingLead.getFullName() : "Khách hệ thống";
+
+                                        conflictRows.add(DuplicateConflictDto.builder()
+                                                .rowIndex(rowIndex)
+                                                .phone(cleanedPhone)
+                                                .existingLeadId(existingLead.getId())
+                                                .existingName(oldName)
+                                                .existingSaleId(existingLead.getAssignedTo())
+                                                .excelData(rowDataDto)
+                                                .build());
+                                    } else {
+                                        errors.add("Dòng " + rowIndex + ": SĐT " + rawPhone + " bị trùng lặp nội bộ file.");
+                                    }
+                                } else {
+                                    // KHÁCH MỚI TINH
+                                    validRows.add(rowDataDto);
+                                    existingPhones.add(cleanedPhone);
+                                }
+
+                            } catch (Exception e) {
+                                errors.add("Dòng " + rowIndex + ": Lỗi định dạng.");
+                            }
                         }
-                    } else {
-                        // KHÁCH MỚI TINH
-                        validRows.add(rowData);
-                        existingPhones.add(cleanedPhone); // Ngăn trùng ngay trong 1 file
-                    }
 
-                } catch (Exception e) {
-                    errors.add("Dòng " + rowIndex + ": Lỗi định dạng.");
-                }
-            }
+                        @Override
+                        public void doAfterAllAnalysed(AnalysisContext context) {
+                            // Hook chạy sau khi quét xong file (không cần xử lý gì)
+                        }
+
+                    }).sheet()
+                    .headRowNumber(1) // Bỏ qua dòng số 1 (Tiêu đề)
+                    .doRead();
+
         } catch (Exception e) {
-            throw new RuntimeException("Lỗi đọc file Excel.");
+            throw new RuntimeException("Lỗi đọc file Excel: " + e.getMessage());
         }
 
         return ImportAnalyzeResponse.builder()
-                .totalRows(totalRows)
+                .totalRows(totalRows[0])
                 .validRows(validRows)
                 .conflictRows(conflictRows)
                 .errorDetails(errors)
@@ -444,9 +511,6 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
         if (request.getLeadsToCreate() != null) {
             for (LeadExcelRowDto dto : request.getLeadsToCreate()) {
                 Map<String, Object> customData = new HashMap<>();
-                customData.put("raw_name", dto.getRawName());
-                customData.put("raw_phone", dto.getRawPhone());
-                if (dto.getRawEmail() != null && !dto.getRawEmail().isEmpty()) customData.put("raw_email", dto.getRawEmail());
                 if (dto.getRawSchool() != null && !dto.getRawSchool().isEmpty()) customData.put("raw_school", dto.getRawSchool());
                 if (dto.getRawDemand() != null && !dto.getRawDemand().isEmpty()) customData.put("raw_demand", dto.getRawDemand());
                 if (dto.getRawNote() != null && !dto.getRawNote().isEmpty()) customData.put("raw_note", dto.getRawNote());
@@ -455,6 +519,9 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
                 customData.put("import_at", LocalDateTime.now().toString());
 
                 CrmLead newLead = CrmLead.builder()
+                        .fullName(dto.getRawName())
+                        .phone(dto.getRawPhone())
+                        .email(dto.getRawEmail())
                         .pipelineId(request.getPipelineId())
                         .stageId(firstStageId)
                         .utmSource(request.getUtmSource())
@@ -476,15 +543,15 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
                             ? new HashMap<>(existingLead.getCustomData()) : new HashMap<>();
 
                     LeadExcelRowDto dto = overwriteDto.getNewData();
-                    if (dto.getRawName() != null && !dto.getRawName().isEmpty()) customData.put("raw_name", dto.getRawName());
-                    if (dto.getRawEmail() != null && !dto.getRawEmail().isEmpty()) customData.put("raw_email", dto.getRawEmail());
+                    if (dto.getRawName() != null && !dto.getRawName().isEmpty()) existingLead.setFullName(dto.getRawName());
+                    if (dto.getRawEmail() != null && !dto.getRawEmail().isEmpty()) existingLead.setEmail(dto.getRawEmail());
                     if (dto.getRawSchool() != null && !dto.getRawSchool().isEmpty()) customData.put("raw_school", dto.getRawSchool());
                     if (dto.getRawDemand() != null && !dto.getRawDemand().isEmpty()) customData.put("raw_demand", dto.getRawDemand());
                     if (dto.getRawNote() != null && !dto.getRawNote().isEmpty()) customData.put("raw_note", dto.getRawNote());
 
                     customData.put("last_imported_at", LocalDateTime.now().toString());
                     existingLead.setCustomData(customData);
-                    existingLead.setUtmSource(request.getUtmSource()); // Cập nhật nguồn mới
+                    existingLead.setUtmSource(request.getUtmSource());
 
                     leadsToSave.add(existingLead);
                 }
@@ -546,6 +613,103 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
         crmAuditLogRepository.save(CrmAuditLog.builder()
                 .actionType("MOVE_PIPELINE")
                 .description("Chuyển " + leads.size() + " khách hàng sang luồng mới (ID: " + newPipelineId + ") và tước quyền Sale cũ.")
+                .createdBy(managerId)
+                .build());
+    }
+
+    @Override
+    @Transactional
+    public int revokeStaleLeads(int daysThreshold) {
+        LocalDateTime thresholdDate = LocalDateTime.now().minusDays(daysThreshold);
+
+        List<CrmLead> staleLeads = crmLeadRepository.findStaleAssignedLeads(thresholdDate);
+        if (staleLeads.isEmpty()) return 0;
+
+        for (CrmLead lead : staleLeads) {
+            Long failedSaleId = lead.getAssignedTo();
+
+            // 1. Tước quyền chăm sóc, ném lại vào Ao
+            lead.setAssignedTo(null);
+            lead.setSlaDeadline(null);
+
+            // 2. Trừ KPI sức chứa của Sale đang ôm
+            crmSaleProfileRepository.findByUserId(failedSaleId).ifPresent(profile -> {
+                if (profile.getCurrentLeadsCount() != null && profile.getCurrentLeadsCount() > 0) {
+                    profile.setCurrentLeadsCount(profile.getCurrentLeadsCount() - 1);
+                    crmSaleProfileRepository.save(profile);
+                }
+            });
+
+            // 3. Ghi Log hệ thống vào Timeline của Khách
+            crmActivityRepository.save(CrmActivity.builder()
+                    .leadId(lead.getId())
+                    .activityType("SYSTEM_LOG")
+                    .content("🚨 Tự động thu hồi khách hàng về Ao chung do Sale không có tương tác (Ghi chú/Gọi điện) trong " + daysThreshold + " ngày qua.")
+                    .createdBy(null) // Của hệ thống
+                    .build());
+        }
+
+        crmLeadRepository.saveAll(staleLeads);
+        return staleLeads.size();
+    }
+
+    @Override
+    @Transactional
+    public void distributeManualLeads(List<Long> leadIds, Map<Long, Integer> distribution, Long managerId) {
+        if (leadIds == null || leadIds.isEmpty() || distribution == null || distribution.isEmpty()) {
+            throw new RuntimeException("Dữ liệu đầu vào không hợp lệ.");
+        }
+
+        List<CrmLead> leads = crmLeadRepository.findAllById(leadIds);
+        int currentLeadIndex = 0;
+        int totalDistributed = 0;
+
+        for (Map.Entry<Long, Integer> entry : distribution.entrySet()) {
+            Long saleId = entry.getKey();
+            Integer count = entry.getValue(); // Số lượng Sếp muốn giao cho Sale này
+
+            if (count == null || count <= 0) continue;
+
+            CrmSaleProfile profile = crmSaleProfileRepository.findByUserId(saleId)
+                    .orElseThrow(() -> new RuntimeException("Không tìm thấy hồ sơ Sale #" + saleId));
+
+            int assignedToThisSale = 0;
+
+            // Lấy dần khách từ mảng ra để giao
+            while (assignedToThisSale < count && currentLeadIndex < leads.size()) {
+                CrmLead lead = leads.get(currentLeadIndex);
+
+                // Nếu khách vô tình đang có chủ, trừ KPI của chủ cũ đi để tránh sai lệch
+                Long oldAssigneeId = lead.getAssignedTo();
+                if (oldAssigneeId != null && !oldAssigneeId.equals(saleId)) {
+                    crmSaleProfileRepository.findByUserId(oldAssigneeId).ifPresent(oldProfile -> {
+                        if (oldProfile.getCurrentLeadsCount() != null && oldProfile.getCurrentLeadsCount() > 0) {
+                            oldProfile.setCurrentLeadsCount(oldProfile.getCurrentLeadsCount() - 1);
+                            crmSaleProfileRepository.save(oldProfile);
+                        }
+                    });
+                }
+
+                // Giao cho chủ mới
+                lead.setAssignedTo(saleId);
+                lead.setSlaDeadline(LocalDateTime.now().plusHours(4)); // Bắt buộc gọi trong 4 tiếng
+
+                assignedToThisSale++;
+                currentLeadIndex++;
+                totalDistributed++;
+            }
+
+            // Cập nhật sức chứa của Sale
+            profile.setCurrentLeadsCount(profile.getCurrentLeadsCount() + assignedToThisSale);
+            crmSaleProfileRepository.save(profile);
+        }
+
+        crmLeadRepository.saveAll(leads);
+
+        // Ghi Log Audit
+        crmAuditLogRepository.save(CrmAuditLog.builder()
+                .actionType("DISTRIBUTE_MANUAL")
+                .description("Trưởng phòng đã sử dụng trạm điều phối để chia " + totalDistributed + " khách hàng cho các Sale.")
                 .createdBy(managerId)
                 .build());
     }

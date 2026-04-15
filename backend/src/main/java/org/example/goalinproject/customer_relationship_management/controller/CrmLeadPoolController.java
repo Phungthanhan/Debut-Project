@@ -36,19 +36,17 @@ public class CrmLeadPoolController {
         return ApiResponse.success(poolService.getUnassignedLeads(filterRequest, pageable));
     }
 
-    // 2. Sale nhận 1 khách
+    // 🌟 2. SỬA: Lấy chính xác User ID từ Security Context
     @PostMapping("/{id}/claim")
-    public ApiResponse<Void> claimLead(@PathVariable Long id) {
-        Long currentSaleId = 1L; // Thay bằng SecurityUtils.getCurrentUserId()
-        poolService.claimLead(id, currentSaleId);
+    public ApiResponse<Void> claimLead(@PathVariable Long id, @CurrentUser User user) {
+        poolService.claimLead(id, user.getId());
         return ApiResponse.success("Đã nhận khách thành công");
     }
 
-    // 3. Sale nhận NHIỀU khách cùng lúc
+    // 🌟 3. SỬA: Lấy chính xác User ID từ Security Context
     @PostMapping("/claim-bulk")
-    public ApiResponse<Void> claimBulkLeads(@RequestBody LeadBulkClaimRequest request) {
-        Long currentSaleId = 1L; // Thay bằng SecurityUtils.getCurrentUserId()
-        poolService.claimBulkLeads(request.getLeadIds(), currentSaleId);
+    public ApiResponse<Void> claimBulkLeads(@RequestBody LeadBulkClaimRequest request, @CurrentUser User user) {
+        poolService.claimBulkLeads(request.getLeadIds(), user.getId());
         return ApiResponse.success("Đã nhận nhiều khách thành công");
     }
 
@@ -77,7 +75,7 @@ public class CrmLeadPoolController {
             @RequestParam("file") MultipartFile file,
             @RequestParam("pipelineId") Long pipelineId,
             @RequestParam("utmSource") String utmSource,
-            @RequestParam(value = "duplicateHandle", defaultValue = "skip") String duplicateHandle) { // 🌟 Thêm dòng này
+            @RequestParam(value = "duplicateHandle", defaultValue = "skip") String duplicateHandle) {
         return ApiResponse.success(poolService.importLeadsFromExcel(file, pipelineId, utmSource, duplicateHandle));
     }
 
@@ -98,7 +96,7 @@ public class CrmLeadPoolController {
     @PostMapping("/move-pipeline")
     public ApiResponse<Void> moveLeadsToPipeline(
             @RequestParam Long newPipelineId,
-            @RequestBody LeadBulkClaimRequest request, // Tái sử dụng Request này vì nó chỉ có List<Long> leadIds
+            @RequestBody LeadBulkClaimRequest request,
             @CurrentUser User user) {
         poolService.moveLeadsToAnotherPipeline(request.getLeadIds(), newPipelineId, user.getId());
         return ApiResponse.success("Đã chuyển khách sang luồng mới thành công!");
@@ -119,5 +117,15 @@ public class CrmLeadPoolController {
         }
 
         return ApiResponse.success("🎉 Đã chia tự động thành công " + distributedCount + " khách hàng.");
+    }
+
+    // API CHIA SỐ THỦ CÔNG (TỪ TRẠM ĐIỀU PHỐI)
+    @PostMapping("/distribute-manual")
+    public ApiResponse<Void> distributeManual(
+            @RequestBody ManualDistributeRequest request,
+            @CurrentUser User user) {
+
+        poolService.distributeManualLeads(request.getLeadIds(), request.getDistribution(), user.getId());
+        return ApiResponse.success("Đã phát bài thành công theo tỷ lệ của Quản lý!");
     }
 }

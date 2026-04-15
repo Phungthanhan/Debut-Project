@@ -5,6 +5,7 @@ import lombok.*;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(name = "crm_pipelines")
@@ -35,4 +36,16 @@ public class CrmPipeline {
     @UpdateTimestamp
     @Column(name = "updated_at", insertable = false)
     private LocalDateTime updatedAt;
+
+    // 🌟 THÊM MỚI: Mã bảo mật riêng cho từng Luồng (Dùng cho Webhook)
+    @Column(name = "webhook_token", unique = true)
+    private String webhookToken;
+
+    // 🌟 THÊM MỚI: Tự động sinh mã UUID ngẫu nhiên khi tạo mới Pipeline
+    @PrePersist
+    public void prePersist() {
+        if (this.webhookToken == null) {
+            this.webhookToken = UUID.randomUUID().toString().replace("-", "");
+        }
+    }
 }

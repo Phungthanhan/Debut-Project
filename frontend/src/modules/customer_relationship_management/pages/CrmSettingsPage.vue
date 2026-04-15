@@ -41,6 +41,19 @@
                   <el-button type="danger" link class="!font-black ml-4" @click="confirmDeletePipeline(row)">XÓA</el-button>
                 </template>
               </el-table-column>
+              <el-table-column label="Tích hợp (Webhook)" min-width="150" align="center">
+                <template #default="{ row }">
+                  <el-button 
+                    plain 
+                    size="small" 
+                    type="success" 
+                    class="!font-bold !rounded-lg"
+                    @click="store.copyWebhookAction(row.id, row.webhookToken)"
+                  >
+                    <i class="el-icon-link mr-1"></i> Copy URL Hứng Data
+                  </el-button>
+                </template>
+              </el-table-column>
             </el-table>
           </div>
         </el-tab-pane>
@@ -90,9 +103,10 @@
                 </template>
               </el-table-column>
 
-              <el-table-column label="Thao tác" width="120" align="center">
+              <el-table-column label="Thao tác" width="160" align="center">
                 <template #default="{ row }">
                   <el-button type="primary" link class="!font-black" @click="openModal('stage', row)">SỬA</el-button>
+                  <el-button type="danger" link class="!font-black ml-2" @click="handleDeleteStage(row)">XÓA</el-button>
                 </template>
               </el-table-column>
               <template #empty><el-empty description="Vui lòng chọn Pipeline để xem các bước" /></template>
@@ -134,14 +148,23 @@
         <el-tab-pane name="tags">
           <template #label><span class="px-4 py-2 block">🏷️ Nhãn (Tags)</span></template>
           <div class="p-6">
-            <div class="flex justify-between items-center mb-6">
-              <p class="text-sm text-slate-500 font-medium">Tạo danh mục Nhãn để Sale có thể đánh dấu, phân loại khách hàng nhanh trên bảng Kanban.</p>
-              <el-button type="primary" @click="openModal('tag')" class="!rounded-xl !bg-indigo-600 !border-none font-bold shadow-md shadow-indigo-100">
-                ➕ Thêm Nhãn mới
-              </el-button>
+            <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
+              <p class="text-sm text-slate-500 font-medium">Tạo danh mục Nhãn để Sale có thể đánh dấu, phân loại khách hàng nhanh.</p>
+              
+              <div class="flex gap-4 w-full sm:w-auto">
+                <el-input 
+                  v-model="searchTagKeyword" 
+                  placeholder="🔍 Tìm kiếm tên nhãn hoặc mã..." 
+                  clearable 
+                  class="!w-64" 
+                />
+                <el-button type="primary" @click="openModal('tag')" class="!rounded-xl !bg-indigo-600 !border-none font-bold shadow-md shadow-indigo-100 whitespace-nowrap">
+                  ➕ Thêm Nhãn
+                </el-button>
+              </div>
             </div>
 
-            <el-table :data="store.tags" class="border border-slate-50 rounded-2xl overflow-hidden">
+            <el-table :data="filteredTags" class="border border-slate-50 rounded-2xl overflow-hidden">
               <el-table-column prop="code" label="Mã Code (Hệ thống)" width="150" align="center">
                 <template #default="{ row }"><span class="text-xs font-mono font-black text-slate-400 bg-slate-100 px-2 py-1 rounded-md">{{ row.code }}</span></template>
               </el-table-column>
@@ -173,6 +196,12 @@
                 </template>
               </el-table-column>
             </el-table>
+          </div>
+        </el-tab-pane>
+        <el-tab-pane name="auditLogs">
+          <template #label><span class="px-4 py-2 block">🛡️ Nhật ký Hệ thống</span></template>
+          <div class="p-6 bg-slate-50 min-h-[500px]">
+            <CrmAuditLogList />
           </div>
         </el-tab-pane>
 
@@ -316,15 +345,27 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { useCrmSettingsStore } from '../stores/crm-settings.store';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import CrmAuditLogList from './components/CrmAuditLogList.vue';
 
 const store = useCrmSettingsStore();
 
 // --- STATE QUẢN LÝ ---
 const activeTab = ref('pipelines');
 const selectedPipelineId = ref<number | null>(null);
-const modalStates = reactive({ pipeline: false, stage: false, lostReason: false, tag: false }); // Thêm cờ tag
+const modalStates = reactive({ pipeline: false, stage: false, lostReason: false, tag: false }); 
 const isEditMode = ref(false);
+
+// --- TÌM KIẾM NHÃN ---
+const searchTagKeyword = ref('');
+const filteredTags = computed(() => {
+  if (!searchTagKeyword.value) return store.tags;
+  const keyword = searchTagKeyword.value.toLowerCase();
+  return store.tags.filter(tag => 
+    tag.name.toLowerCase().includes(keyword) || 
+    tag.code.toLowerCase().includes(keyword)
+  );
+});
 
 // --- DI TẢN LOGIC ---
 const deleteConfirmVisible = ref(false);
@@ -341,9 +382,9 @@ const formTitle = computed(() => isEditMode.value ? '✏️ Chỉnh sửa thông
 const pipelineForm = reactive({ id: 0, name: '', isActive: true });
 const stageForm = reactive({ id: 0, pipelineId: 0, name: '', color: '#6366f1', orderIndex: 1, probability: 10, isWonStage: false, isLostStage: false });
 const lostReasonForm = reactive({ id: 0, name: '', isActive: true });
-const tagForm = reactive({ id: 0, code: '', name: '', color: '#ef4444', isActive: true }); // Form tạo Nhãn mới
+const tagForm = reactive({ id: 0, code: '', name: '', color: '#ef4444', isActive: true });
 
-// Ràng buộc cờ
+// Ràng buộc cờ Won/Lost
 watch(() => stageForm.isWonStage, (newVal) => { if (newVal) stageForm.isLostStage = false; });
 watch(() => stageForm.isLostStage, (newVal) => { if (newVal) stageForm.isWonStage = false; });
 
@@ -357,20 +398,42 @@ onMounted(async () => {
 const handleTabChange = (tabName: any) => {
   if (tabName === 'stages' && selectedPipelineId.value) loadStages();
   if (tabName === 'lostReasons' && store.lostReasons.length === 0) store.fetchLostReasons();
-  if (tabName === 'tags' && store.tags.length === 0) store.fetchAllTags(); // Fetch Nhãn khi Sếp mở tab
+  if (tabName === 'tags' && store.tags.length === 0) store.fetchAllTags(); 
 };
 
 const loadStages = () => {
   if (selectedPipelineId.value) store.fetchStages(selectedPipelineId.value);
 };
 
-const confirmDeletePipeline = (row: any) => {
+// --- LOGIC XÓA PIPELINE THÔNG MINH ---
+const confirmDeletePipeline = async (row: any) => {
   if (store.pipelines.length <= 1) {
     return ElMessage.error('Hệ thống phải có ít nhất một luồng hoạt động. Không thể xóa!');
   }
+  
   pipelineToDelete.value = row;
   fallbackPipelineId.value = null;
-  deleteConfirmVisible.value = true;
+
+  // Gọi hàm đếm số lượng Lead trước khi quyết định
+  const leadCount = await store.countLeadsInPipelineAction(row.id);
+
+  if (leadCount > 0) {
+    deleteConfirmVisible.value = true;
+  } else {
+    ElMessageBox.confirm(
+      `Luồng "${row.name}" hiện đang không có khách hàng nào. Bạn có chắc chắn muốn xóa vĩnh viễn không?`, 
+      'Xác nhận xóa', 
+      { type: 'warning', confirmButtonText: 'Xóa ngay', cancelButtonText: 'Hủy' }
+    ).then(async () => {
+      const success = await store.deletePipelineAction(row.id); 
+      if (success) {
+         if (selectedPipelineId.value === row.id) {
+           selectedPipelineId.value = store.pipelines[0]?.id || null;
+         }
+         pipelineToDelete.value = null;
+      }
+    }).catch(() => {});
+  }
 };
 
 const handleFinalDelete = async () => {
@@ -378,11 +441,22 @@ const handleFinalDelete = async () => {
   const success = await store.deletePipelineAction(pipelineToDelete.value.id, fallbackPipelineId.value);
   if (success) {
     deleteConfirmVisible.value = false;
-    pipelineToDelete.value = null;
     if (selectedPipelineId.value === pipelineToDelete.value?.id) {
        selectedPipelineId.value = store.pipelines[0]?.id || null;
     }
+    pipelineToDelete.value = null;
   }
+};
+
+// --- LOGIC XÓA CỘT (STAGE) ---
+const handleDeleteStage = (row: any) => {
+  ElMessageBox.confirm(
+    `Bạn có chắc chắn muốn xóa bước "${row.name}"?`, 
+    'Cảnh báo', 
+    { type: 'error', confirmButtonText: 'Xóa', cancelButtonText: 'Hủy' }
+  ).then(() => {
+    store.deleteStageAction(row.id, row.pipelineId);
+  }).catch(() => {});
 };
 
 const openModal = (type: 'pipeline' | 'stage' | 'lostReason' | 'tag', data?: any) => {
@@ -437,7 +511,6 @@ const handleSaveLostReason = async () => {
   if (await store.saveLostReason(payload)) modalStates.lostReason = false;
 };
 
-// 🌟 THÊM 2 HÀM XỬ LÝ NHÃN
 const handleSaveTag = async () => {
   if (!tagForm.name || !tagForm.code) return ElMessage.warning('Vui lòng điền đủ Tên và Mã Code');
   const payload = { ...tagForm, id: tagForm.id || undefined };
@@ -446,7 +519,7 @@ const handleSaveTag = async () => {
 
 const handleToggleTag = async (row: any) => {
   const success = await store.toggleTagStatusAction(row.id);
-  if (!success) row.isActive = !row.isActive; // Revert nếu lỗi
+  if (!success) row.isActive = !row.isActive;
 };
 </script>
 

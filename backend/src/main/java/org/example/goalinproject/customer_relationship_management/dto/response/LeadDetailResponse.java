@@ -20,6 +20,8 @@ public class LeadDetailResponse {
     private String phone;
     // Dữ liệu sẽ được Service điền thêm bằng cách gọi repository khác (do không dùng Relation)
     private List<TagInfoDto> tags;
+    private Boolean isSubscribedEmail;
+    private String interestedService; // Thay cho serviceId
 
     // Tạo một class nhỏ (Inner class) để đựng thông tin Tag
     @Data

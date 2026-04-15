@@ -23,4 +23,11 @@ public interface CrmCampaignService {
     Map<String, Object> cloneCampaign(Long id);
 
     List<CampaignChartDto> getCampaignAnalyticsChart(Long campaignId, LocalDate startDate, LocalDate endDate);
+
+    void cancelEnrollment(Long campaignId, Long enrollmentId);
+
+    // Lấy danh sách khách hàng bị lỗi
+    List<Map<String, Object>> getFailedEnrollments(Long campaignId);
+
+    void deleteCampaign(Long id);
 }

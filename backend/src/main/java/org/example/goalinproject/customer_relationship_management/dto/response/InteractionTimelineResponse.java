@@ -17,5 +17,6 @@ public class InteractionTimelineResponse {
     private String channel; // EMAIL, ZALO, SMS
     private String interactionType;
     private String trackingData;
+    private String details;
     private LocalDateTime interactedAt;
 }

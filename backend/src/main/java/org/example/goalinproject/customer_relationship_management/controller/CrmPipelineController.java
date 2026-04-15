@@ -26,8 +26,13 @@ public class CrmPipelineController {
     @GetMapping("/{pipelineId}/board")
     public ApiResponse<KanbanBoardResponse> getKanbanBoard(
             @PathVariable Long pipelineId,
-            @ModelAttribute LeadSearchRequest filterRequest) {
-        return ApiResponse.success(pipelineService.getKanbanBoard(pipelineId, filterRequest));
+            @ModelAttribute LeadSearchRequest filterRequest,
+            @CurrentUser User user // Lấy thông tin User từ Token
+    ) {
+        // Truyền thẳng ID của sale xuống Service
+        KanbanBoardResponse response = pipelineService.getKanbanBoard(pipelineId, filterRequest, user.getId());
+
+        return ApiResponse.success(response);
     }
 
     // 2. Cuộn tải thêm (Lazy load) thẻ Lead cho 1 cột cụ thể
@@ -35,17 +40,23 @@ public class CrmPipelineController {
     public ApiResponse<Page<LeadListResponse>> getLeadsByStage(
             @PathVariable Long stageId,
             @ModelAttribute LeadSearchRequest filterRequest,
-            Pageable pageable) {
+            Pageable pageable,
+            @CurrentUser User user // 🌟 Lấy user ở đây nữa
+    ) {
+        // 🌟 Ép cứng bộ lọc để tránh việc cuộn chuột load thêm (lazy load) bị lòi Lead của người khác ra
+        filterRequest.setAssignedTo(user.getId());
+
         return ApiResponse.success(pipelineService.getLeadsForStage(stageId, filterRequest, pageable));
     }
 
-    // 3. Sắp xếp lại thứ tự các cột
+    // 3. Sắp xếp lại thứ tự các cột (Giữ nguyên)
     @PostMapping("/stages/reorder")
     public ApiResponse<Void> reorderStages(@RequestBody List<Long> orderedStageIds) {
         pipelineService.reorderStages(orderedStageIds);
         return ApiResponse.success("Sắp xếp lại các cột thành công");
     }
 
+    // 4. Lấy danh sách luồng (Giữ nguyên)
     @GetMapping("/my-pipelines")
     public ApiResponse<List<PipelineSimpleResponse>> getMyPipelines(@CurrentUser User user) {
         return ApiResponse.success(pipelineService.getMyPipelines(user.getId()));

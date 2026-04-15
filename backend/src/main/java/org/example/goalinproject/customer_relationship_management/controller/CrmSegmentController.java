@@ -1,5 +1,6 @@
 package org.example.goalinproject.customer_relationship_management.controller;
 
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.customer_relationship_management.dto.request.CrmSegmentRequest;
@@ -51,5 +52,17 @@ public class CrmSegmentController {
     public ApiResponse<List<LeadPreviewDto>> previewSegmentLeads(@RequestBody Map<String, Object> filtersJson) {
         // Nhận vào một cục JSON tự do, test thử và trả về danh sách Lead mẫu
         return ApiResponse.success(segmentService.previewSegmentLeads(filtersJson));
+    }
+
+    // 1. API Lấy danh sách ID khách hàng để ném vào Trạm điều phối chia số
+    @GetMapping("/{id}/lead-ids")
+    public ApiResponse<List<Long>> getLeadIdsBySegment(@PathVariable Long id) {
+        return ApiResponse.success(segmentService.getLeadIdsBySegment(id));
+    }
+
+    // 2. API Xuất file Excel toàn bộ khách hàng trong Phân khúc
+    @GetMapping(value = "/{id}/export", produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    public void exportSegmentExcel(@PathVariable Long id, HttpServletResponse response) {
+        segmentService.exportSegmentToExcel(id, response);
     }
 }

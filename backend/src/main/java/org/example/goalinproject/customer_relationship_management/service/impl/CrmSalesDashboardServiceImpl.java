@@ -87,15 +87,14 @@ public class CrmSalesDashboardServiceImpl implements CrmSalesDashboardService {
             daysStale = ChronoUnit.DAYS.between(lead.getCreatedAt(), LocalDateTime.now());
         }
 
-        String name = lead.getStudentId() != null ? "Khách #" + lead.getStudentId() : "Chưa rõ tên";
-        if (lead.getCustomData() != null && lead.getCustomData().containsKey("rawName")) {
-            name = lead.getCustomData().get("rawName").toString();
-        }
+        // 🌟 Lấy trực tiếp từ các cột cứng của Entity
+        String name = lead.getFullName() != null ? lead.getFullName() :
+                (lead.getStudentId() != null ? "Khách ID #" + lead.getStudentId() : "Chưa rõ tên");
 
         return SalesDashboardResponse.LeadHint.builder()
                 .leadId(lead.getId())
                 .studentName(name)
-                .phone(lead.getCustomData() != null && lead.getCustomData().containsKey("rawPhone") ? lead.getCustomData().get("rawPhone").toString() : "N/A")
+                .phone(lead.getPhone() != null ? lead.getPhone() : "N/A") // 🌟 Đọc trực tiếp phone
                 .expectedRevenue(lead.getExpectedRevenue())
                 .expectedClosingDate(lead.getExpectedClosingDate())
                 .lastInteractionAt(lead.getLastInteractionAt() != null ? lead.getLastInteractionAt() : lead.getCreatedAt())

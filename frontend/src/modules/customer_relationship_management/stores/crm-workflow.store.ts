@@ -18,7 +18,8 @@ export const useCrmWorkflowStore = defineStore('crmWorkflow', () => {
     description: '',
     triggerType: 'SEGMENT_JOINED', // 🌟 Đổi thành SEGMENT_JOINED
     triggerCondition: '', 
-    exitSegmentId: null as number | null 
+    exitSegmentId: null as number | null,
+    isActive: false // 🌟 Thêm dòng này
   });
   const rootNode = ref<TreeNode | null>(null);
   
@@ -85,7 +86,7 @@ export const useCrmWorkflowStore = defineStore('crmWorkflow', () => {
     return currentId;
   };
 
-  const saveWorkflowAction = async (campaignId: number | 'new') => {
+  const saveWorkflowAction = async (campaignId: number | 'new', isActivateMode: boolean) => {
     isSaving.value = true;
     try {
       const flatNodes: AutomationNode[] = [];
@@ -102,6 +103,7 @@ export const useCrmWorkflowStore = defineStore('crmWorkflow', () => {
         triggerType: campaignInfo.value.triggerType,
         triggerCondition: campaignInfo.value.triggerCondition,
         exitSegmentId: campaignInfo.value.exitSegmentId,
+        isActive: isActivateMode,
         entryFrontendNodeId: entryNodeIdStr, // 🌟 VÁ LỖI: Gửi gốc rễ sơ đồ xuống
         nodes: flatNodes
       };
@@ -136,7 +138,8 @@ export const useCrmWorkflowStore = defineStore('crmWorkflow', () => {
         description: '', 
         triggerType: 'SEGMENT_JOINED', // 🌟 Đổi thành SEGMENT_JOINED
         triggerCondition: '', 
-        exitSegmentId: null 
+        exitSegmentId: null ,
+        isActive: false
       };
       rootNode.value = createEmptyNode('TRIGGER');
       return;
@@ -159,7 +162,8 @@ export const useCrmWorkflowStore = defineStore('crmWorkflow', () => {
             description: camp.description || '',
             triggerType: camp.triggerType || 'SEGMENT_JOINED',
             triggerCondition: camp.triggerCondition || '',
-            exitSegmentId: camp.exitSegmentId || null
+            exitSegmentId: camp.exitSegmentId || null,
+            isActive: camp.isActive || false
           };
         }
 

@@ -142,11 +142,29 @@ const nodeConfig = computed(() => {
   }
 });
 
-// Tạo dòng chữ tóm tắt
+// Tạo dòng chữ tóm tắt hiển thị trên Card
 const getSummary = (n: TreeNode) => {
-  if (n.nodeType === 'DELAY') return `Chờ ${n.configJson.duration || 0} ${n.configJson.unit === 'HOURS' ? 'giờ' : 'ngày'}`;
+  if (n.nodeType === 'DELAY') {
+    // 🌟 SỬA ĐOẠN NÀY ĐỂ HIỂN THỊ ICON KHIÊN AN TOÀN
+    const unitStr = n.configJson.unit === 'MINUTES' ? 'phút' : (n.configJson.unit === 'HOURS' ? 'giờ' : 'ngày');
+    const safeModeIcon = n.configJson.workingHoursOnly ? ' 🛡️ (Giờ HC)' : '';
+    return `Chờ ${n.configJson.duration || 0} ${unitStr}${safeModeIcon}`;
+  }
   if (n.nodeType === 'ACTION_SEND_EMAIL') return `Template ID: ${n.configJson.templateId || 'Chưa chọn'}`;
-  if (n.nodeType === 'CONDITION') return `Check thẻ: ${n.configJson.tagId || 'Chưa cấu hình'}`;
+  
+  if (n.nodeType === 'CONDITION') {
+    const type = n.configJson.conditionType;
+    if (type === 'IN_SEGMENT') return `Nằm trong Phân khúc ID: ${n.configJson.segmentId || '?'}`;
+    if (type === 'EXPECTED_REVENUE') {
+      const op = n.configJson.operator === 'GTE' ? '>=' : '<';
+      const amt = n.configJson.amount ? (n.configJson.amount / 1000000) + ' Triệu' : '0';
+      return `Doanh thu ${op} ${amt}`;
+    }
+    if (type === 'EMAIL_OPENED' || type === 'EMAIL_CLICKED') return 'Check Hành vi Email';
+    if (type === 'ZALO_READ') return 'Check Hành vi Zalo';
+    return 'Chưa cấu hình tiêu chí';
+  }
+  
   if (n.nodeType === 'TRIGGER') return 'Khách hàng lọt vào phễu';
   return 'Chưa cấu hình';
 };

@@ -1,10 +1,14 @@
 package org.example.goalinproject.customer_relationship_management.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.customer_relationship_management.dto.SettingDto.*;
+import org.example.goalinproject.customer_relationship_management.dto.response.AuditLogResponse;
 import org.example.goalinproject.customer_relationship_management.dto.response.LeadSourceResponse;
 import org.example.goalinproject.customer_relationship_management.service.CrmSettingService;
+import org.example.goalinproject.entity.User;
+import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,13 +27,13 @@ public class CrmSettingController {
     }
 
     @PostMapping("/pipelines")
-    public ApiResponse<Long> createPipeline(@RequestBody PipelineDto request) {
-        return ApiResponse.created(settingService.createPipeline(request));
+    public ApiResponse<Long> createPipeline(@RequestBody PipelineDto request, @CurrentUser User user) {
+        return ApiResponse.created(settingService.createPipeline(request, user.getId()));
     }
 
     @PutMapping("/pipelines/{id}")
-    public ApiResponse<Void> updatePipeline(@PathVariable Long id, @RequestBody PipelineDto request) {
-        settingService.updatePipeline(id, request);
+    public ApiResponse<Void> updatePipeline(@PathVariable Long id, @RequestBody PipelineDto request, @CurrentUser User user) {
+        settingService.updatePipeline(id, request, user.getId());
         return ApiResponse.success("Cập nhật Pipeline thành công");
     }
 
@@ -41,19 +45,19 @@ public class CrmSettingController {
     }
 
     @PostMapping("/stages")
-    public ApiResponse<Long> createStage(@RequestBody StageDto request) {
-        return ApiResponse.created(settingService.createStage(request));
+    public ApiResponse<Long> createStage(@RequestBody StageDto request, @CurrentUser User user) {
+        return ApiResponse.created(settingService.createStage(request, user.getId()));
     }
 
     @PutMapping("/stages/{id}")
-    public ApiResponse<Void> updateStage(@PathVariable Long id, @RequestBody StageDto request) {
-        settingService.updateStage(id, request);
+    public ApiResponse<Void> updateStage(@PathVariable Long id, @RequestBody StageDto request, @CurrentUser User user) {
+        settingService.updateStage(id, request, user.getId());
         return ApiResponse.success("Cập nhật Stage thành công");
     }
 
     @DeleteMapping("/stages/{id}")
-    public ApiResponse<Void> deleteStage(@PathVariable Long id) {
-        settingService.deleteStage(id);
+    public ApiResponse<Void> deleteStage(@PathVariable Long id, @CurrentUser User user) {
+        settingService.deleteStage(id, user.getId());
         return ApiResponse.success("Xóa Stage thành công");
     }
 
@@ -83,15 +87,44 @@ public class CrmSettingController {
     @DeleteMapping("/pipelines/{id}")
     public ApiResponse<Void> deletePipeline(
             @PathVariable Long id,
-            @RequestParam Long fallbackPipelineId) { // 🌟 Bắt buộc chọn nơi nhận Lead cũ
-        settingService.deletePipelineWithFallback(id, fallbackPipelineId);
-        return ApiResponse.success("Đã xóa Pipeline và di dời Lead thành công");
+            @RequestParam(required = false) Long fallbackPipelineId,
+            @CurrentUser User user) { // 🌟 Bắt buộc chọn nơi nhận Lead cũ
+        if (fallbackPipelineId != null) {
+            // Nếu có ID nhận nuôi -> Gọi hàm di dời
+            settingService.deletePipelineWithFallback(id, fallbackPipelineId, user.getId());
+            return ApiResponse.success("Đã xóa Pipeline và di dời Lead thành công");
+        } else {
+            // Nếu không có ID nhận nuôi (Luồng đang rỗng) -> Gọi hàm xóa thường
+            settingService.deletePipeline(id);
+            return ApiResponse.success("Đã xóa Pipeline thành công");
+        }
     }
 
     // Lấy danh sách Nguồn khách hàng (Đang active)
     @GetMapping("/lead-sources")
     public ApiResponse<List<LeadSourceResponse>> getActiveLeadSources() {
         return ApiResponse.success(settingService.getActiveLeadSources());
+    }
+
+    // Thêm vào dưới các API của Pipeline
+    @GetMapping("/pipelines/{id}/leads/count")
+    public ApiResponse<Long> countLeadsInPipeline(@PathVariable Long id) {
+        long count = settingService.countLeadsInPipeline(id);
+        return ApiResponse.success(count);
+    }
+
+    @GetMapping("/audit-logs")
+    public ApiResponse<Page<AuditLogResponse>> getAuditLogs(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String actionType,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.LocalDateTime startDate,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.LocalDateTime endDate,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+
+        Page<AuditLogResponse> response = settingService.getAuditLogs(keyword, actionType, startDate, endDate, page, size);
+
+        return ApiResponse.success(response);
     }
 
 
