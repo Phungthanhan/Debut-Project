@@ -74,7 +74,9 @@ export const lmsAdminService = {
   deleteLesson(lessonId: number) {
     return request.delete<any, any>(`${BASE_URL}/lessons/${lessonId}`);
   },
-
+  deleteCourse(courseId: number) {
+    return request.delete<any, any>(`/admin/lms/courses/${courseId}`);
+  },
   getQuizByCourse(courseId: number) {
     return request.get<any, any>(`${BASE_URL}/${courseId}/quiz`);
   },
@@ -93,6 +95,14 @@ export const lmsAdminService = {
   },
   createPath(payload: { title: string; description?: string; durationDays?: number }) {
     return request.post<any, any>(`/admin/lms/paths`, payload);
+  },
+  updatePath(pathId: number, payload: any) {
+    return request.put(`/admin/lms/paths/${pathId}`, payload);
+  },
+
+  // 🌟 THÊM API XÓA LỘ TRÌNH
+  deletePath(pathId: number) {
+    return request.delete(`/admin/lms/paths/${pathId}`);
   },
   getCoursesByPath(pathId: number) {
     return request.get<any, any>(`/admin/lms/paths/${pathId}/courses`);

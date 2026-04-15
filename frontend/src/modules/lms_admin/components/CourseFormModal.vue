@@ -23,7 +23,7 @@
         />
       </el-form-item>
 
-      <el-form-item label="Danh mục khóa học" prop="category_id">
+      <el-form-item label="Danh mục khóa học" prop="category_id" required>
         <el-select
           v-model="form.category_id"
           placeholder="Chọn danh mục phân loại..."
@@ -64,12 +64,17 @@
 
             <div
               v-if="form.thumbnail_url"
-              class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+              class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2"
             >
-              <span
-                class="text-white font-bold text-sm bg-black/50 px-3 py-1.5 rounded-lg backdrop-blur-sm"
-                >🔄 Đổi ảnh khác</span
+              <span class="text-white font-bold text-sm bg-black/50 px-3 py-1.5 rounded-lg backdrop-blur-sm hover:bg-black/70 transition">
+                🔄 Đổi ảnh
+              </span>
+              <span 
+                class="text-rose-100 font-bold text-sm bg-rose-600/80 px-3 py-1.5 rounded-lg backdrop-blur-sm hover:bg-rose-600 transition"
+                @click.stop="form.thumbnail_url = ''"
               >
+                🗑️ Xóa
+              </span>
             </div>
 
             <div
@@ -172,15 +177,48 @@ const isUploading = ref(false);
 
 const rules: FormRules = {
   title: [
+    { required: true, message: "Tên khóa học không được để trống", trigger: "blur" },
+    { min: 5, max: 150, message: "Tên khóa học phải từ 5 đến 150 ký tự", trigger: "blur" },
     {
-      required: true,
-      message: "Tên khóa học không được để trống",
-      trigger: "blur",
-    },
+      validator: (rule, value, callback) => {
+        if (!value || !value.trim()) {
+          callback(new Error('Tên khóa học không được chỉ chứa khoảng trắng'));
+        } else if (!/[\p{L}0-9]/u.test(value)) {
+          callback(new Error('Tên khóa học phải chứa ít nhất một chữ cái hoặc chữ số'));
+        } else {
+          callback();
+        }
+      },
+      trigger: 'blur'
+    }
   ],
+  category_id: [
+    { required: true, message: "Vui lòng chọn danh mục cho khóa học", trigger: "change" }
+  ],
+  description: [
+    { max: 500, message: "Mô tả ngắn không được vượt quá 500 ký tự", trigger: "blur" }
+  ]
+};
+
+const beforeUpload = (file: File) => {
+  const isImage = file.type.startsWith('image/');
+  const isLt5M = file.size / 1024 / 1024 < 5;
+
+  if (!isImage) {
+    ElMessage.error('Chỉ được phép tải lên file định dạng ảnh (JPG, PNG, WEBP...)!');
+    return false;
+  }
+  if (!isLt5M) {
+    ElMessage.error('Kích thước ảnh quá lớn! Vui lòng chọn ảnh dưới 5MB.');
+    return false;
+  }
+  return true;
 };
 
 const customUpload = async (options: any) => {
+  if (!beforeUpload(options.file)) {
+    return;
+  }
   isUploading.value = true;
   const formData = new FormData();
   formData.append("file", options.file);

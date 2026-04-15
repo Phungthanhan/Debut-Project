@@ -10,4 +10,5 @@ public class LearningPathResponse {
     private String title;
     private String description;
     private String status;
+    private Boolean isDefaultForAffiliate;
 }

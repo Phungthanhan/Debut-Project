@@ -31,13 +31,15 @@ public interface AffiliateLmsService {
     void updateLesson(Long lessonId, org.example.goalinproject.lms.dto.request.UpdateLessonRequest request);
     void publishCourse(Long courseId);
     void updateCourse(Long courseId, org.example.goalinproject.lms.dto.request.CreateCourseRequest request);
+    void deleteCourse(Long courseId);
     void deleteLesson(Long lessonId);
     LearningPathResponse createLearningPath(org.example.goalinproject.lms.dto.request.CreatePathRequest request);
     void addCourseToPath(Long pathId, org.example.goalinproject.lms.dto.request.AddCourseToPathRequest request);
     MyLearningPathResponse getMyLearningPath(Long currentUserId);
     List<LearningPathResponse> getAllPaths();
     List<CourseResponse> getCoursesByPath(Long pathId);
-
+    LearningPathResponse updateLearningPath(Long id, CreatePathRequest request);
+    void deleteLearningPath(Long id);
     void assignPathToAffiliate(org.example.goalinproject.lms.dto.request.AssignPathRequest request);
 
     // Thêm hàm lấy danh sách CTV để Admin chọn
@@ -52,7 +54,6 @@ public interface AffiliateLmsService {
     void handleNewAffiliateRegistration(Long userId);
 
     void evaluatePathCompletion(Long userId);
-
     void extendAffiliateDeadline(Long userId, ExtendDeadlineRequest request);
     AdminLmsDashboardResponse getAdminDashboardStats();
 }

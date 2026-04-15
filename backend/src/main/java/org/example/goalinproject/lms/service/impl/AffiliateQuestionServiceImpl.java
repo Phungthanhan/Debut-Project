@@ -3,19 +3,20 @@ package org.example.goalinproject.lms.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.example.goalinproject.entity.AffiliateQuizCategory;
-import org.example.goalinproject.entity.AffiliateQuizOption;
-import org.example.goalinproject.entity.AffiliateQuizQuestion;
+import org.example.goalinproject.entity.*;
 import org.example.goalinproject.lms.dto.request.CreateQuestionBankRequest;
 import org.example.goalinproject.lms.dto.response.QuestionBankResponse;
 import org.example.goalinproject.lms.dto.response.QuizOptionResponse;
 import org.example.goalinproject.lms.service.AffiliateQuestionService;
+import org.example.goalinproject.repository.AffiliateLessonRepository;
 import org.example.goalinproject.repository.AffiliateQuizCategoryRepository;
 import org.example.goalinproject.repository.AffiliateQuizOptionRepository;
 import org.example.goalinproject.repository.AffiliateQuizQuestionRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.example.goalinproject.entity.AffiliateQuiz;
 import org.example.goalinproject.lms.dto.response.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -36,7 +37,7 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
     @Autowired
     private JdbcTemplate jdbcTemplate;
     private final org.example.goalinproject.repository.AffiliateQuizRepository quizRepository;
-
+    private final AffiliateLessonRepository lessonRepository;
     private final AffiliateQuizQuestionRepository questionRepository;
     private final AffiliateQuizOptionRepository optionRepository;
     private final AffiliateQuizCategoryRepository categoryRepository;
@@ -45,20 +46,30 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
     // 🌟 ĐÃ SỬA LỖI: Cập nhật chữ ký hàm khớp với Interface
     // ==========================================
     @Override
-    public List<QuestionBankResponse> getQuestionBank(String keyword, String level, Long categoryId, String questionType) {
+    public Page<QuestionBankResponse> getQuestionBank(String keyword, String level, Long categoryId, String questionType, int page, int size) {
 
         String safeKeyword = (keyword == null) ? "" : keyword.trim();
         String safeLevel = (level == null) ? "" : level;
-        String safeType = (questionType == null) ? "" : questionType; // 🌟 ĐÃ THÊM
-        Long safeCategoryId = (categoryId == null) ? 0L : categoryId;
+        String safeType = (questionType == null) ? "" : questionType;
+        Long safeCategoryId = (categoryId == null) ? 0L : categoryId; // 0L là lấy tất cả
 
-        // 🌟 Truyền thêm safeType vào hàm
-        List<AffiliateQuizQuestion> questions = questionRepository.findBankQuestions(safeLevel, safeType, safeCategoryId, safeKeyword);
+        // 🌟 TẠO ĐỐI TƯỢNG PHÂN TRANG
+        Pageable pageable = PageRequest.of(page, size);
 
-        if (questions.isEmpty()) return Collections.emptyList();
+        // 🌟 TRUYỀN PAGEABLE VÀO REPOSITORY ĐỂ LẤY DỮ LIỆU DẠNG PAGE
+        Page<AffiliateQuizQuestion> questionPage =
+                questionRepository.findBankQuestions(safeLevel, safeType, safeCategoryId, safeKeyword, pageable);
 
-        List<Long> questionIds = questions.stream().map(AffiliateQuizQuestion::getId).toList();
-        List<AffiliateQuizOption> allOptions = optionRepository.findByQuestionIdIn(questionIds);
+        if (questionPage.isEmpty()) {
+            return Page.empty(pageable);
+        }
+
+        // Lấy danh sách ID để query đáp án (Tránh lỗi N+1 Query)
+        List<Long> questionIds = questionPage.getContent().stream()
+                .filter(q -> !q.getQuestionType().equals("ESSAY")) // Lọc bỏ câu tự luận
+                .map(AffiliateQuizQuestion::getId)
+                .toList();
+        List<AffiliateQuizOption> allOptions = questionIds.isEmpty() ? Collections.emptyList() : optionRepository.findByQuestionIdIn(questionIds);
 
         Map<Long, List<QuizOptionResponse>> optionsMap = allOptions.stream()
                 .map(o -> QuizOptionResponse.builder()
@@ -69,23 +80,26 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
                         .build())
                 .collect(Collectors.groupingBy(QuizOptionResponse::getQuestionId));
 
-        return questions.stream()
-                .map(q -> QuestionBankResponse.builder()
-                        .id(q.getId())
-                        .content(q.getContent())
-                        .questionType(q.getQuestionType())
-                        .level(q.getLevel())
-                        .categoryId(q.getCategoryId())
-                        .explanation(q.getExplanation()) // Hết báo lỗi đỏ
-                        .gradingMode(q.getGradingMode()) // 🌟 Bỏ dấu // ở đầu đi nhé
-                        .options(optionsMap.getOrDefault(q.getId(), Collections.emptyList()))
-                        .build())
-                .toList();
+        // 🌟 MAP TỪ PAGE<ENTITY> SANG PAGE<DTO>
+        return questionPage.map(q -> QuestionBankResponse.builder()
+                .id(q.getId())
+                .content(q.getContent())
+                .questionType(q.getQuestionType())
+                .level(q.getLevel())
+                .categoryId(q.getCategoryId())
+                .explanation(q.getExplanation())
+                .gradingMode(q.getGradingMode())
+                .options(optionsMap.getOrDefault(q.getId(), Collections.emptyList()))
+                .build());
     }
 
     @Override
     @Transactional
     public void createQuestionInBank(CreateQuestionBankRequest request) {
+        if (questionRepository.existsByContent(request.getContent().trim())) {
+            throw new RuntimeException("Nội dung câu hỏi này đã tồn tại trong kho!");
+        }
+
         if (!"ESSAY".equals(request.getQuestionType())) {
             if (request.getOptions() == null || request.getOptions().size() < 2) {
                 throw new RuntimeException("Câu hỏi trắc nghiệm phải có ít nhất 2 đáp án");
@@ -125,6 +139,10 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
             if (request.getOptions() == null || request.getOptions().size() < 2) {
                 throw new RuntimeException("Câu hỏi trắc nghiệm phải có ít nhất 2 đáp án");
             }
+        }
+
+        if (questionRepository.existsByContentAndIdNot(request.getContent().trim(), id)) {
+            throw new RuntimeException("Nội dung câu hỏi này trùng với một câu khác trong kho!");
         }
 
         AffiliateQuizQuestion question = questionRepository.findById(id)
@@ -383,5 +401,27 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
         } catch (Exception e) {
             throw new RuntimeException("Đọc file Excel thất bại. Chi tiết: " + e.getMessage());
         }
+    }
+    @Override
+    public long countBankQuestionsByCategory(Long categoryId) {
+        return questionRepository.countBankQuestionsByCategory(categoryId);
+    }
+
+    @Override
+    @Transactional
+    public void reorderLessons(Long courseId, List<Long> lessonIds) {
+        List<AffiliateLesson> lessons = lessonRepository.findAllById(lessonIds);
+
+        for (int i = 0; i < lessonIds.size(); i++) {
+            final int currentIndex = i;
+            Long currentLessonId = lessonIds.get(i);
+
+            lessons.stream()
+                    .filter(l -> l.getId().equals(currentLessonId) && l.getCourseId().equals(courseId))
+                    .findFirst()
+                    .ifPresent(lesson -> lesson.setOrderIndex(currentIndex + 1));
+        }
+
+        lessonRepository.saveAll(lessons);
     }
 }

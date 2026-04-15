@@ -1,5 +1,6 @@
 package org.example.goalinproject.lms.service;
 
+import org.example.goalinproject.lms.dto.response.AffiliateDropdownResponse;
 import org.example.goalinproject.lms.dto.response.BadgeResponse;
 import org.example.goalinproject.lms.dto.response.LeaderboardResponse;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,7 +21,7 @@ public interface AffiliateGamificationService {
 
     // 2. Lấy danh sách huy hiệu User đang sở hữu
     List<BadgeResponse> getUserBadges(Long userId);
-
+    List<AffiliateDropdownResponse> getAffiliateDropdownList();
     // ==========================================
     // API DÀNH CHO ADMIN
     // ==========================================

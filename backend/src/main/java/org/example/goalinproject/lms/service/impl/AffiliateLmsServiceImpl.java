@@ -38,7 +38,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     private final AffiliateBadgeRepository userBadgeRepository;
     private final UserRepository userRepository;
     private final AffiliateGamificationService gamificationService;
-
+    private final LmsCertificateRepository certificateRepository;
     // 🔥 THÊM DÒNG NÀY ĐỂ GỌI API CHỨNG CHỈ
     private final CertificateService certificateService;
 
@@ -889,16 +889,33 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     }
 
     @Override
+    @Transactional // Bắt buộc phải có Transactional để update nhiều bảng
     public LearningPathResponse createLearningPath(CreatePathRequest request) {
+        Boolean isDefault = request.getIsDefaultForAffiliate() != null ? request.getIsDefaultForAffiliate() : false;
+
+        if (isDefault) {
+            Optional<AffiliateLearningPath> existingDefault = pathRepository.findByIsDefaultForAffiliateTrue();
+            if (existingDefault.isPresent()) {
+                throw new RuntimeException("Đã có lộ trình mặc định cho newbie. Vui lòng tắt lộ trình cũ trước khi tạo mới!");
+            }
+        }
+
         AffiliateLearningPath path = AffiliateLearningPath.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .durationDays(request.getDurationDays() != null ? request.getDurationDays() : 0)
+                .isDefaultForAffiliate(isDefault) // 🌟 Lưu vào DB
                 .status("ACTIVE")
                 .build();
 
         path = pathRepository.save(path);
-        return LearningPathResponse.builder().id(path.getId()).title(path.getTitle()).description(path.getDescription()).status(path.getStatus()).build();
+        return LearningPathResponse.builder()
+                .id(path.getId())
+                .title(path.getTitle())
+                .description(path.getDescription())
+                .status(path.getStatus())
+                .isDefaultForAffiliate(path.getIsDefaultForAffiliate())
+                .build();
     }
 
     @Override
@@ -997,7 +1014,13 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
     @Override
     public List<LearningPathResponse> getAllPaths() {
-        return pathRepository.findAll().stream().map(path -> LearningPathResponse.builder().id(path.getId()).title(path.getTitle()).description(path.getDescription()).status(path.getStatus()).build()).toList();
+        return pathRepository.findAll().stream().map(path -> LearningPathResponse.builder()
+                .id(path.getId())
+                .title(path.getTitle())
+                .description(path.getDescription())
+                .status(path.getStatus())
+                .isDefaultForAffiliate(path.getIsDefaultForAffiliate())
+                .build()).toList();
     }
 
     @Override
@@ -1337,5 +1360,82 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                 .completionRate(completionRate)
                 .totalBadgesAwarded(totalBadges)
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public void deleteCourse(Long courseId) {
+        // 1. Kiểm tra khóa học có tồn tại không
+        org.example.goalinproject.entity.AffiliateCourse course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy khóa học"));
+        lessonRepository.deleteByCourseId(courseId);
+
+        quizRepository.findByCourseId(courseId).ifPresent(quiz -> {
+            quizRepository.delete(quiz);
+        });
+
+        certificateRepository.deleteByCourseId(courseId);
+
+        courseRepository.delete(course);
+    }
+
+    @Override
+    @Transactional
+    public LearningPathResponse updateLearningPath(Long id, CreatePathRequest request) {
+        AffiliateLearningPath path = pathRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Lộ trình không tồn tại!"));
+
+        Boolean isDefault = request.getIsDefaultForAffiliate() != null ? request.getIsDefaultForAffiliate() : false;
+
+        // 🌟 Nếu lộ trình này được set là Mặc định, phải tắt các mặc định cũ (khác ID hiện tại)
+        if (isDefault) {
+            Optional<AffiliateLearningPath> existingDefault = pathRepository.findByIsDefaultForAffiliateTrue();
+            if (existingDefault.isPresent() && !existingDefault.get().getId().equals(id)) {
+                throw new RuntimeException("Đã có một lộ trình khác đang làm mặc định cho newbie. Vui lòng tắt lộ trình đó trước!");
+            }
+        }
+
+        path.setTitle(request.getTitle());
+        path.setDescription(request.getDescription());
+        path.setDurationDays(request.getDurationDays() != null ? request.getDurationDays() : 0);
+        path.setIsDefaultForAffiliate(isDefault); // 🌟 Lưu vào DB
+
+        path = pathRepository.save(path);
+        return LearningPathResponse.builder()
+                .id(path.getId())
+                .title(path.getTitle())
+                .description(path.getDescription())
+                .status(path.getStatus())
+                .isDefaultForAffiliate(path.getIsDefaultForAffiliate())
+                .build();
+    }
+    // ==========================================
+    // API XÓA LỘ TRÌNH (XÓA RẤT CẨN THẬN)
+    // ==========================================
+    @Override
+    @Transactional
+    public void deleteLearningPath(Long id) {
+        AffiliateLearningPath path = pathRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Lộ trình không tồn tại!"));
+
+        // 1. Xóa các khóa học đã được gán vào lộ trình này
+        List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(id);
+        if (!pathCourses.isEmpty()) {
+            pathCourseRepository.deleteAll(pathCourses);
+        }
+
+        // 2. Gỡ liên kết lộ trình khỏi hồ sơ nhân sự (Ai đang học lộ trình này sẽ bị gán về null)
+        List<AffiliateProfile> profiles = profileRepository.findByLearningPathId(id); // 💡 XEM LƯU Ý BÊN DƯỚI
+        if (!profiles.isEmpty()) {
+            for (AffiliateProfile profile : profiles) {
+                profile.setLearningPathId(null);
+                profile.setPathAssignedAt(null);
+                profile.setPathDeadlineAt(null);
+            }
+            profileRepository.saveAll(profiles);
+        }
+
+        // 3. Cuối cùng mới xóa Lộ trình
+        pathRepository.delete(path);
     }
 }

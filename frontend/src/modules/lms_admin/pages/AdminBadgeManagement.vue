@@ -1,12 +1,9 @@
 <template>
-  <div class="p-4 md:p-8 bg-slate-50/50 min-h-screen">
-    <div
-      class="bg-white rounded-[2rem] p-6 md:p-8 shadow-sm border border-slate-100 mb-8 flex flex-col md:flex-row justify-between items-center gap-6 relative overflow-hidden"
-    >
+  <div class="lms-admin-page min-h-screen bg-gradient-to-br from-slate-50 via-amber-50/25 to-indigo-50/40 px-4 py-6 sm:px-6 lg:px-8"><div class="mx-auto max-w-[1500px]">
+    <div class="mb-7 flex flex-col gap-6 overflow-hidden rounded-[28px] border border-white/70 bg-white/90 p-6 shadow-xl shadow-amber-100/70 backdrop-blur md:flex-row md:items-center md:justify-between lg:p-8">
       <div
         class="absolute top-0 right-0 w-72 h-72 bg-amber-100 rounded-full blur-[80px] -translate-y-1/2 translate-x-1/4 z-0 pointer-events-none"
       ></div>
-
       <div class="relative z-10 flex items-center gap-5 w-full md:w-auto">
         <div
           class="w-16 h-16 shrink-0 bg-gradient-to-br from-amber-400 to-orange-500 rounded-2xl flex items-center justify-center text-3xl shadow-lg shadow-amber-500/30 text-white"
@@ -15,10 +12,10 @@
         </div>
         <div>
           <h1 class="text-2xl md:text-3xl font-black text-slate-800">
-            Quản lý Huy hiệu
+            Quản lý Huy hiệu Nhân viên
           </h1>
           <p class="text-slate-500 mt-1 text-sm md:text-base font-medium">
-            Tạo danh hiệu và vinh danh những cá nhân xuất sắc nhất
+            Thiết lập danh hiệu và ghi nhận thành tích cho nhân viên nội bộ
           </p>
         </div>
       </div>
@@ -28,23 +25,46 @@
           @click="openAwardModal"
           class="flex-1 md:flex-none !rounded-xl !h-12 !px-6 !border-none !bg-amber-50 hover:!bg-amber-100 !text-amber-700 !font-bold transition-colors"
         >
-          <span class="mr-2">🎁</span> Trao Thủ Công
+          Trao thủ công
         </el-button>
         <el-button
           type="primary"
           @click="openCreateModal"
           class="flex-1 md:flex-none !rounded-xl !h-12 !px-6 !border-none !bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 !font-bold shadow-lg shadow-indigo-500/30 hover:-translate-y-0.5 transition-all"
         >
-          <span class="mr-2">✨</span> Thêm Mới
+          Thêm huy hiệu
         </el-button>
       </div>
     </div>
+<div class="mb-7 flex flex-col gap-4 rounded-[24px] border border-white/80 bg-white/95 p-5 shadow-lg shadow-slate-200/60 backdrop-blur lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:max-w-2xl">
+          <el-input
+            v-model="searchQuery"
+            placeholder="Tìm kiếm tên huy hiệu..."
+            clearable
+            class="w-full sm:flex-1 !rounded-lg"
+          >
+            <template #prefix>
+              <span class="text-slate-400"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+            </template>
+          </el-input>
 
+          <el-select v-model="sortBy" placeholder="Sắp xếp" class="w-full sm:w-48 !rounded-lg">
+            <el-option label="Mới nhất" value="newest" />
+            <el-option label="Cũ nhất" value="oldest" />
+            <el-option label="Tên A-Z" value="az" />
+          </el-select>
+        </div>
+
+        <div class="self-start rounded-2xl border border-slate-100 bg-slate-50 px-5 py-3 text-sm font-bold text-slate-500 shadow-sm lg:self-center">
+          Hiển thị: <span class="text-indigo-600">{{ filteredBadges.length }}</span> huy hiệu
+        </div>
+      </div>
     <div
-      class="bg-white rounded-[2rem] shadow-sm border border-slate-100 overflow-hidden p-2 md:p-4"
+      class="overflow-hidden rounded-[28px] border border-white/80 bg-white/90 p-3 shadow-xl shadow-slate-200/60 md:p-5"
     >
       <el-table
-        :data="store.badges"
+        :data="paginatedBadges"
         v-loading="store.isLoading"
         class="w-full custom-table"
         :header-cell-style="{
@@ -72,22 +92,35 @@
                 class="absolute inset-0 bg-amber-200 rounded-full blur-xl opacity-0 group-hover:opacity-70 transition-opacity duration-300"
               ></div>
 
-              <img
+              <el-image
                 v-if="row.iconUrl"
                 :src="row.iconUrl"
                 class="w-full h-full object-contain relative z-10 drop-shadow-md group-hover:scale-110 transition-transform duration-300"
-              />
-              <div
-                v-else
-                class="w-full h-full flex items-center justify-center text-4xl relative z-10 drop-shadow-md group-hover:scale-110 transition-transform duration-300"
               >
-                🎖️
+                <template #error>
+                  <div class="flex h-full w-full items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg shadow-amber-500/25">
+                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 2h8l-2 6h-4L8 2z" />
+            <circle cx="12" cy="15" r="5" />
+            <path d="M12 12.5v5" />
+            <path d="M9.8 15h4.4" />
+          </svg>
+                  </div>
+                </template>
+              </el-image>
+                          <div v-else class="relative z-10 flex h-full w-full items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg shadow-amber-500/25">
+                <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 2h8l-2 6h-4L8 2z" />
+            <circle cx="12" cy="15" r="5" />
+            <path d="M12 12.5v5" />
+            <path d="M9.8 15h4.4" />
+          </svg>
               </div>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column prop="name" label="Tên Danh Hiệu" min-width="180">
+        <el-table-column prop="name" label="Tên huy hiệu" min-width="180">
           <template #default="{ row }">
             <span class="font-black text-slate-700 text-base">{{
               row.name
@@ -97,7 +130,7 @@
 
         <el-table-column
           prop="description"
-          label="Điều kiện đạt được"
+          label="Điều kiện ghi nhận"
           min-width="280"
         >
           <template #default="{ row }">
@@ -124,7 +157,10 @@
                   @click="openEditModal(row)"
                   class="!bg-blue-50 hover:!bg-blue-100 !border-none !text-blue-600 transition-colors"
                 >
-                  ✏️
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+              </svg>
                 </el-button>
               </el-tooltip>
 
@@ -142,7 +178,13 @@
                         circle
                         class="!bg-red-50 hover:!bg-red-100 !border-none !text-red-600 transition-colors"
                       >
-                        🗑️
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18" />
+                <path d="M8 6V4h8v2" />
+                <path d="M19 6l-1 14H6L5 6" />
+                <path d="M10 11v5" />
+                <path d="M14 11v5" />
+              </svg>
                       </el-button>
                     </el-tooltip>
                   </div>
@@ -157,7 +199,7 @@
             <div
               class="text-7xl opacity-30 mb-4 grayscale hover:grayscale-0 hover:scale-110 transition-all duration-300 cursor-pointer"
             >
-              🏆
+              
             </div>
             <h3 class="text-slate-600 font-bold text-lg">
               Chưa có huy hiệu nào
@@ -168,6 +210,15 @@
           </div>
         </template>
       </el-table>
+      <div v-if="filteredBadges.length > 0" class="flex justify-end p-4 border-t border-slate-50 mt-2">
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :page-sizes="[5, 10, 20, 50]"
+          layout="total, sizes, prev, pager, next, jumper"
+          :total="filteredBadges.length"
+        />
+      </div>
     </div>
 
     <el-dialog
@@ -181,14 +232,19 @@
           class="flex justify-between items-center pb-4 border-b border-slate-100"
         >
           <h2 class="text-xl font-black text-slate-800 flex items-center gap-2">
-            <span class="text-2xl">{{ isEdit ? "✏️" : "✨" }}</span>
+            <span class="text-2xl"><svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 2h8l-2 6h-4L8 2z" />
+            <circle cx="12" cy="15" r="5" />
+            <path d="M12 12.5v5" />
+            <path d="M9.8 15h4.4" />
+          </svg></span>
             {{ isEdit ? "Cập nhật Huy Hiệu" : "Thêm Huy Hiệu Mới" }}
           </h2>
           <el-button
             circle
             @click="showModal = false"
             class="!bg-slate-100 hover:!bg-slate-200 !border-none text-slate-500"
-            >✕</el-button
+            ></el-button
           >
         </div>
       </template>
@@ -216,13 +272,14 @@
               v-model="formData.description"
               type="textarea"
               :rows="3"
-              placeholder="Mô tả cho CTV biết làm sao để nhận được huy hiệu này..."
+              placeholder="Mô tả cho nhân viên biết làm sao để nhận được huy hiệu này..."
               class="!rounded-xl"
             />
           </el-form-item>
 
           <el-form-item
             label="Link Ảnh Icon (URL)"
+            required
             class="font-bold text-slate-700"
           >
             <el-input
@@ -238,10 +295,14 @@
                 class="text-xs font-bold text-slate-400 mb-3 uppercase tracking-wider"
                 >Xem trước</span
               >
-              <img
+              <el-image
                 :src="formData.iconUrl"
                 class="w-20 h-20 object-contain drop-shadow-md hover:scale-110 transition-transform duration-300"
-              />
+              >
+                <template #error>
+                  <div class="text-sm text-red-400 font-bold">Link ảnh lỗi!</div>
+                </template>
+              </el-image>
             </div>
           </el-form-item>
         </el-form>
@@ -279,13 +340,13 @@
           class="flex justify-between items-center pb-4 border-b border-slate-100"
         >
           <h2 class="text-xl font-black text-slate-800 flex items-center gap-2">
-            <span class="text-2xl">🎁</span> Trao Huy Hiệu Thủ Công
+            <span class="text-2xl"></span> Trao huy hiệu cho nhân viên
           </h2>
           <el-button
             circle
             @click="showAwardModal = false"
             class="!bg-slate-100 hover:!bg-slate-200 !border-none text-slate-500"
-            >✕</el-button
+            ></el-button
           >
         </div>
       </template>
@@ -293,21 +354,33 @@
       <div class="py-2">
         <el-form label-position="top" class="space-y-5">
           <el-form-item
-            label="ID Cộng Tác Viên"
+            label="Nhân viên nội bộ (Email)"
             required
             class="font-bold text-slate-700"
           >
-            <el-input
+            <el-select
               v-model="awardData.userId"
-              type="number"
-              placeholder="Nhập User ID (VD: 1, 2, 3...)"
+              filterable
+              placeholder="Gõ email để tìm kiếm..."
               size="large"
-              class="!rounded-xl"
-            />
+              class="w-full !rounded-xl"
+            >
+              <el-option
+                v-for="user in affiliateList"
+                :key="user.userId"
+                :label="`${user.email} (ID: ${user.userId})`"
+                :value="user.userId"
+              >
+                <div class="flex justify-between items-center w-full">
+                  <span class="font-bold text-slate-700">{{ user.email }}</span>
+                  <span class="text-slate-400 text-xs ml-2">ID: {{ user.userId }}</span>
+                </div>
+              </el-option>
+            </el-select>
           </el-form-item>
 
           <el-form-item
-            label="Chọn Huy Hiệu Vinh Danh"
+            label="Chọn huy hiệu ghi nhận"
             required
             class="font-bold text-slate-700"
           >
@@ -325,12 +398,17 @@
                 class="!h-14 flex items-center"
               >
                 <div class="flex items-center gap-3 w-full py-1">
-                  <img
+                  <el-image
                     v-if="b.iconUrl"
                     :src="b.iconUrl"
                     class="w-8 h-8 object-contain drop-shadow-sm"
-                  />
-                  <span v-else class="text-2xl">🏅</span>
+                  >
+                    <template #error>
+                      <div class="w-full h-full flex items-center justify-center text-xl"></div>
+                    </template>
+                  </el-image>
+                  
+                  <span v-else class="text-2xl"></span>
                   <span class="font-bold text-slate-700">{{ b.name }}</span>
                 </div>
               </el-option>
@@ -341,9 +419,9 @@
         <div
           class="mt-6 p-4 bg-amber-50 rounded-xl border border-amber-100 flex gap-3 text-amber-800 text-sm"
         >
-          <span class="text-xl">💡</span>
+          <span class="text-xl"></span>
           <p>
-            Hệ thống sẽ tự động chặn nếu CTV này đã sở hữu huy hiệu được chọn.
+            Hệ thống sẽ tự động chặn nếu nhân viên này đã sở hữu huy hiệu được chọn.
           </p>
         </div>
       </div>
@@ -363,26 +441,65 @@
             size="large"
             class="!rounded-xl !font-bold !px-8 !bg-emerald-500 hover:!bg-emerald-600 !border-none shadow-lg shadow-emerald-500/30"
           >
-            Trao Thưởng Ngay
+            Trao huy hiệu
           </el-button>
         </div>
       </template>
     </el-dialog>
   </div>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, computed, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { useAdminGamificationStore } from "@/modules/lms_admin/stores/admin_gamification.store"; // Check lại path cho chuẩn dự án nhé
-
+import request from "@/shared/services/request";
 const store = useAdminGamificationStore();
 
 // --- STATE QUẢN LÝ MODAL CRUD ---
+const affiliateList = ref<any[]>([]);
 const showModal = ref(false);
 const isEdit = ref(false);
 const currentId = ref<number | null>(null);
 const formData = ref({ name: "", description: "", iconUrl: "" });
+const searchQuery = ref("");
+const sortBy = ref("newest");
+const currentPage = ref(1);
+const pageSize = ref(10);
+// Tìm keiems và phân trang
+const filteredBadges = computed(() => {
+  let result = [...(store.badges || [])];
+  if (searchQuery.value) {
+    const keyword = searchQuery.value.toLowerCase();
+    result = result.filter((b: any) => 
+      b.name.toLowerCase().includes(keyword) || 
+      (b.description && b.description.toLowerCase().includes(keyword))
+    );
+  }
+
+  // Sắp xếp
+  if (sortBy.value === "newest") {
+    // ID lớn hơn thường là mới tạo hơn
+    result.sort((a: any, b: any) => b.badgeId - a.badgeId);
+  } else if (sortBy.value === "oldest") {
+    result.sort((a: any, b: any) => a.badgeId - b.badgeId);
+  } else if (sortBy.value === "az") {
+    result.sort((a: any, b: any) => a.name.localeCompare(b.name));
+  }
+
+  return result;
+});
+
+const paginatedBadges = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value;
+  const end = start + pageSize.value;
+  return filteredBadges.value.slice(start, end);
+});
+
+watch([searchQuery, sortBy], () => {
+  currentPage.value = 1;
+});
 
 // --- STATE QUẢN LÝ MODAL TRAO TAY ---
 const showAwardModal = ref(false);
@@ -390,6 +507,18 @@ const awardData = ref({
   userId: null as number | null,
   badgeId: null as number | null,
 });
+
+const fetchAffiliatesForDropdown = async () => {
+  try {
+    // Gọi đúng API bạn vừa tạo ở Backend
+    const res: any = await request.get('/admin/gamification/affiliates-dropdown');
+    if (res.code === 1000) {
+      affiliateList.value = res.result;
+    }
+  } catch (error) {
+    console.error("Lỗi khi tải danh sách nhân viên", error);
+  }
+};
 
 // --- CÁC HÀM XỬ LÝ SỰ KIỆN GIAO DIỆN ---
 const openCreateModal = () => {
@@ -411,14 +540,54 @@ const openEditModal = (row: any) => {
 };
 
 const handleSubmit = async () => {
-  if (!formData.value.name)
-    return ElMessage.warning("Vui lòng nhập tên huy hiệu");
+  // 1. Cắt khoảng trắng dư thừa
+  const name = formData.value.name.trim();
+  const desc = formData.value.description ? formData.value.description.trim() : "";
+  const icon = formData.value.iconUrl ? formData.value.iconUrl.trim() : "";
+
+  if (!name || name.length < 2 || name.length > 50) {
+    return ElMessage.warning("Tên huy hiệu phải từ 2 đến 50 ký tự!");
+  }
+
+  if (/\d/.test(name)) {
+    return ElMessage.warning("Tên huy hiệu KHÔNG được chứa chữ số!");
+  }
+
+  const specialChars = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/;
+  if (specialChars.test(name)) {
+    return ElMessage.warning("Tên huy hiệu KHÔNG được chứa ký tự đặc biệt!");
+  }
+
+  const isDuplicate = store.badges.some((b: any) => 
+    b.name.trim().toLowerCase() === name.toLowerCase() && 
+    b.badgeId !== currentId.value 
+  );
+  if (isDuplicate) {
+    return ElMessage.warning("Tên huy hiệu này đã tồn tại! Vui lòng chọn tên khác.");
+  }
+
+  if (!desc || desc.length < 5 || desc.length > 200) {
+    return ElMessage.warning("Mô tả điều kiện đạt được phải từ 5 đến 200 ký tự!");
+  }
+
+  if (!icon) {
+    return ElMessage.warning("Vui lòng nhập Link Ảnh Icon!");
+  }
+  if (!icon.startsWith("http")) {
+    return ElMessage.warning("Link ảnh không hợp lệ! Phải bắt đầu bằng http:// hoặc https://");
+  }
+
+  formData.value.name = name;
+  formData.value.description = desc;
+  formData.value.iconUrl = icon;
 
   let success = false;
   if (isEdit.value && currentId.value) {
     success = await store.updateBadge(currentId.value, formData.value);
+    if(success) ElMessage.success("Cập nhật huy hiệu thành công!");
   } else {
     success = await store.createBadge(formData.value);
+    if(success) ElMessage.success("Tạo huy hiệu thành công!");
   }
 
   if (success) showModal.value = false;
@@ -434,56 +603,109 @@ const openAwardModal = () => {
 };
 
 const handleAward = async () => {
-  if (!awardData.value.userId || !awardData.value.badgeId) {
-    return ElMessage.warning(
-      "Vui lòng nhập ID Cộng tác viên và chọn Huy hiệu!",
-    );
+  const uid = Number(awardData.value.userId);
+  const bid = Number(awardData.value.badgeId);
+
+  // Validate ID Nhân viên nội bộ (Bắt buộc là số nguyên dương lớn hơn 0)
+  if (!uid || isNaN(uid) || uid <= 0 || !Number.isInteger(uid)) {
+    return ElMessage.warning("ID Nhân viên nội bộ không hợp lệ (Phải là số nguyên dương)!");
+  }
+  
+  if (!bid) {
+    return ElMessage.warning("Vui lòng chọn Huy hiệu để trao!");
   }
 
-  const success = await store.awardBadge(
-    Number(awardData.value.userId),
-    Number(awardData.value.badgeId),
-  );
+  const success = await store.awardBadge(uid, bid);
+  
   if (success) {
+    ElMessage.success("Đã trao huy hiệu thành công!");
     showAwardModal.value = false;
+    // Reset lại form để mở lên lần sau không bị dính số cũ
+    awardData.value = { userId: null, badgeId: null }; 
   }
 };
-
 // --- GỌI DATA KHI VÀO TRANG ---
 onMounted(() => {
   store.fetchBadges();
+  fetchAffiliatesForDropdown();
 });
 </script>
-
-<style>
-/* Override lại một chút CSS của Element Plus để bo góc thật mượt */
-.custom-table .el-table__inner-wrapper::before {
-  display: none; /* Bỏ đường kẻ ngang xấu xí ở đáy table */
+<style scoped>
+.lms-admin-page {
+  color: #0f172a;
 }
-
-.custom-dialog .el-dialog {
-  border-radius: 1.5rem !important;
+.lms-field-label {
+  margin-bottom: 8px;
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+.lms-admin-page :deep(.el-input__wrapper),
+.lms-admin-page :deep(.el-select__wrapper),
+.lms-admin-page :deep(.el-input-number .el-input__wrapper),
+.lms-admin-page :deep(.el-textarea__inner),
+.custom-dialog :deep(.el-input__wrapper),
+.custom-dialog :deep(.el-select__wrapper),
+.custom-quiz-dialog :deep(.el-input__wrapper),
+.custom-quiz-dialog :deep(.el-select__wrapper) {
+  min-height: 44px;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px #e2e8f0 inset;
+}
+.lms-admin-page :deep(.el-input__wrapper:hover),
+.lms-admin-page :deep(.el-select__wrapper:hover),
+.lms-admin-page :deep(.el-textarea__inner:hover) {
+  box-shadow: 0 0 0 1px #a5b4fc inset;
+}
+.lms-admin-page :deep(.el-table__inner-wrapper::before) {
+  display: none;
+}
+.lms-admin-page :deep(.el-table__header th) {
+  background: #f8fafc !important;
+  color: #64748b;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.lms-admin-page :deep(.el-table__row:hover > td) {
+  background: #f8fafc !important;
+}
+.custom-dialog :deep(.el-dialog),
+.custom-quiz-dialog :deep(.el-dialog) {
   overflow: hidden;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25) !important;
+  border-radius: 28px;
 }
-
-.custom-dialog .el-dialog__header {
-  margin-right: 0 !important;
-  padding-bottom: 0 !important;
+.custom-dialog :deep(.el-dialog__header),
+.custom-quiz-dialog :deep(.el-dialog__header) {
+  margin-right: 0;
+  padding: 22px 28px;
+  border-bottom: 1px solid #e2e8f0;
+  background: linear-gradient(135deg, #ffffff 0%, #eef2ff 100%);
 }
-
-/* Ẩn bớt border mặc định của Form Input Element Plus */
-.el-input__wrapper,
-.el-textarea__inner {
-  border-radius: 0.75rem !important;
-  box-shadow: 0 0 0 1px #e2e8f0 inset !important;
+.custom-dialog :deep(.el-dialog__title),
+.custom-quiz-dialog :deep(.el-dialog__title) {
+  font-weight: 900;
+  color: #0f172a;
 }
-.el-input__wrapper:hover,
-.el-textarea__inner:hover {
-  box-shadow: 0 0 0 1px #cbd5e1 inset !important;
+.lesson-drawer :deep(.el-drawer__header),
+.path-drawer :deep(.el-drawer__header) {
+  margin-bottom: 0;
+  padding: 22px 24px;
+  border-bottom: 1px solid #e2e8f0;
+  font-weight: 900;
+  color: #0f172a;
 }
-.el-input__wrapper.is-focus,
-.el-textarea__inner:focus {
-  box-shadow: 0 0 0 2px #4f46e5 inset !important;
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #cbd5e1;
 }
 </style>

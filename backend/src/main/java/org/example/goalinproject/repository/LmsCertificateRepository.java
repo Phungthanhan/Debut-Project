@@ -2,9 +2,11 @@ package org.example.goalinproject.repository;
 
 import org.example.goalinproject.entity.LmsCertificate;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -38,5 +40,8 @@ public interface LmsCertificateRepository extends JpaRepository<LmsCertificate, 
     @Query("SELECT c FROM LmsCertificate c WHERE c.userId = :userId ORDER BY c.issuedAt DESC")
     List<LmsCertificate> findByUserIdOrderByIssuedAtDesc(@Param("userId") Long userId);
 
-    List<LmsCertificate> findByUserIdAndCourseId(Long userId, Long courseId);
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM LmsCertificate c WHERE c.courseId = :courseId")
+    void deleteByCourseId(@Param("courseId") Long courseId);
 }

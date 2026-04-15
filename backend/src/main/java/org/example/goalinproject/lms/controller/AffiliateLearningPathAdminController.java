@@ -168,4 +168,27 @@ public class AffiliateLearningPathAdminController {
                 .result(lmsService.getAdminDashboardStats()) // Gọi hàm Service bạn đã tạo ở bước trước
                 .build();
     }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<LearningPathResponse> updatePath(
+            @PathVariable Long id,
+            @Valid @RequestBody CreatePathRequest request) {
+        return ApiResponse.<LearningPathResponse>builder()
+                .code(1000)
+                .message("Cập nhật lộ trình thành công")
+                .result(lmsService.updateLearningPath(id, request))
+                .build();
+    }
+
+    // API: Xóa Lộ trình
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> deletePath(@PathVariable Long id) {
+        lmsService.deleteLearningPath(id);
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã xóa lộ trình thành công")
+                .build();
+    }
 }
