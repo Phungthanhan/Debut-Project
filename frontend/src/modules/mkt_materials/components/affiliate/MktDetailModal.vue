@@ -57,7 +57,7 @@
 import { computed } from 'vue';
 import { ElMessage } from 'element-plus'; 
 import { Document, Download, CopyDocument } from '@element-plus/icons-vue';
-import { useMktMaterialStore } from '../../stores/mkt_material.store';
+import { useMktMaterialStore } from '../../stores/mkt-material.store';
 import type { MktMaterial } from '../../types/mkt_material.type';
 
 const props = defineProps<{

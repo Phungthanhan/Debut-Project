@@ -2,8 +2,10 @@ package org.example.goalinproject.repository;
 
 import org.example.goalinproject.entity.AffiliateQuizAttempt;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,4 +22,12 @@ public interface AffiliateQuizAttemptRepository extends JpaRepository<AffiliateQ
     List<AffiliateQuizAttempt> findByStatusOrderByIdAsc(String status);
 
     boolean existsByUserIdAndQuizIdAndStatus(Long userId, Long quizId, String status);
+    long countByIsPassedTrue();
+
+    // 🔥 BỔ SUNG CHO ADMIN DASHBOARD: Lấy điểm trung bình toàn hệ thống
+    @Query("SELECT AVG(a.score) FROM AffiliateQuizAttempt a")
+    Double getAverageScoreGlobal();
+    long countByStatus(String status);
+    List<AffiliateQuizAttempt> findByUserIdInAndIsPassedTrue(List<Long> userIds);
+
 }

@@ -47,4 +47,22 @@ public class MktMaterialAdminController {
         mktMaterialService.toggleStatus(id);
         return ApiResponse.success("Đã cập nhật trạng thái");
     }
+    @PutMapping(value = "/{id}", consumes = {"multipart/form-data"})
+    @PreAuthorize("hasAuthority('" + MktMaterialsPermission.MKT_MATERIAL_MANAGE + "')")
+    public ApiResponse<MktMaterialResponse> update(
+            @PathVariable Long id,
+            @RequestPart(value = "file", required = false) MultipartFile file,
+            @Valid @RequestPart("data") CreateMktMaterialRequest request) {
+
+        // Cần đảm bảo mktMaterialService của bạn có hàm updateMaterial
+        return ApiResponse.success(mktMaterialService.updateMaterial(id, request, file));
+    }
+
+    // THÊM MỚI: API Xóa tài nguyên
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('" + MktMaterialsPermission.MKT_MATERIAL_MANAGE + "')")
+    public ApiResponse<String> delete(@PathVariable Long id) {
+        mktMaterialService.deleteMaterial(id);
+        return ApiResponse.success("Đã xóa tài nguyên thành công");
+    }
 }

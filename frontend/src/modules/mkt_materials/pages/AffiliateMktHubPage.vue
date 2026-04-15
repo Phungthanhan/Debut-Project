@@ -44,7 +44,7 @@
 </template>
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
-import { useMktMaterialStore } from '../stores/mkt_material.store';
+import { useMktMaterialStore } from '../stores/mkt-material.store';
 import type { MktMaterial } from '../types/mkt_material.type';
 
 // Components

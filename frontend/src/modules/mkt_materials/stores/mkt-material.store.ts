@@ -1,3 +1,4 @@
+// frontend/src/modules/lms_admin/stores/mkt-material.store.ts
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { MktMaterialService } from '../services/mkt_material.service';
@@ -39,7 +40,7 @@ export const useMktMaterialStore = defineStore('mkt_material', () => {
     }
   };
 
-  // FETCH CHO ADMIN (QUAN TRỌNG: Đã khôi phục logic)
+  // FETCH CHO ADMIN (Lấy danh sách cho bảng quản trị)
   const fetchAdminMaterials = async (page = 0, size = 10, search?: string) => {
     loading.value = true;
     try {
@@ -56,8 +57,29 @@ export const useMktMaterialStore = defineStore('mkt_material', () => {
     }
   };
 
+  // ==========================================
+  // CÁC HÀM CRUD DÀNH CHO ADMIN (THÊM/SỬA/XÓA)
+  // ==========================================
+
+ const createMaterial = async (data: any, file: File | null) => {
+    return await MktMaterialService.createMaterial(data, file);
+  };
+
+  const updateMaterial = async (id: number, data: any, file: File | null) => {
+    return await MktMaterialService.updateMaterial(id, data, file);
+  };
+
+  const toggleStatus = async (id: number) => {
+    return await MktMaterialService.toggleStatus(id);
+  };
+
+  const deleteMaterial = async (id: number) => {
+    return await MktMaterialService.deleteMaterial(id);
+  };
+
   return {
     materials, loading, total, isLocked, currentUserInfo,
-    fetchAffiliateMaterials, fetchAdminMaterials
+    fetchAffiliateMaterials, fetchAdminMaterials,
+    createMaterial, updateMaterial, toggleStatus, deleteMaterial
   };
 });

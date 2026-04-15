@@ -38,13 +38,6 @@ public interface AffiliateLmsService {
     List<LearningPathResponse> getAllPaths();
     List<CourseResponse> getCoursesByPath(Long pathId);
 
-    void assignPathToAffiliate(org.example.goalinproject.lms.dto.request.AssignPathRequest request);
-
-    // Thêm hàm lấy danh sách CTV để Admin chọn
-    List<AffiliateProfileResponse> getAllAffiliatesWithPaths();
-
-    void bulkAssignPathToAffiliates(org.example.goalinproject.lms.dto.request.BulkAssignPathRequest request);
-
     void swapCourseOrderInPath(Long pathId, Long courseId, String direction);
     void removeCourseFromPath(Long pathId, Long courseId);
 
@@ -52,7 +45,5 @@ public interface AffiliateLmsService {
     void handleNewAffiliateRegistration(Long userId);
 
     void evaluatePathCompletion(Long userId);
-
-    void extendAffiliateDeadline(Long userId, ExtendDeadlineRequest request);
     AdminLmsDashboardResponse getAdminDashboardStats();
 }

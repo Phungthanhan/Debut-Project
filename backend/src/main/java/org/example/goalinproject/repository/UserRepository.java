@@ -113,5 +113,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
             @Param("studentId") Long studentId,
             @Param("currentClassId") Long currentClassId
     );
+    @Query("SELECT DISTINCT u FROM User u JOIN u.roles r WHERE r.isSystemRole = true")
+    List<User> findInternalStaff();
 
 }
