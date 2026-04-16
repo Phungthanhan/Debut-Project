@@ -37,14 +37,13 @@
         stripe
         height="600"
       >
-        <el-table-column prop="id" label="ID" width="80" sortable />
+        <el-table-column type="index" label="STT" width="70" align="center" />
 
         <el-table-column label="Nội dung câu hỏi" min-width="400">
           <template #default="{ row }">
             <span class="font-medium text-gray-700">{{ row.content }}</span>
           </template>
         </el-table-column>
-
         <el-table-column label="Nhóm RIASEC" width="150" align="center">
           <template #default="{ row }">
             <el-tag :type="getRiasecColor(row.riasecCategory)" effect="dark">
@@ -259,7 +258,9 @@ const fetchQuestions = async () => {
   try {
     const res = await DiscService.getHollandQuestions();
     if (res.code === 1000) {
-      questions.value = res.result || [];
+      // CÁCH SỬA LỖI: Sort mảng theo ID giảm dần (Câu hỏi mới nhất có ID lớn nhất sẽ lên đầu)
+      const data = res.result || [];
+      questions.value = data.sort((a: HollandQuestion, b: HollandQuestion) => b.id - a.id);
     }
   } catch (error) {
     ElMessage.error("Lỗi tải danh sách câu hỏi");
