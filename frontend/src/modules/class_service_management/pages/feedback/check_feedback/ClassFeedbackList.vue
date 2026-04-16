@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { ref, onMounted, h } from "vue";
+import { ref, onMounted, h, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElDialog } from 'element-plus';
-
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 import DataTable from "@/shared/components/base/BaseTable.vue";
 import type { FeedbackDetail } from "../../../services/feedback-result.service";
@@ -89,6 +88,11 @@ const columns = [
 ];
 
 onMounted(loadData);
+watch(() => route.params.id, (newId) => {
+    if (newId) {
+        loadData();
+    }
+});
 </script>
 
 <template>

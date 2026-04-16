@@ -169,6 +169,13 @@ const handleClose = () => {
 
 const handleSubmit = async () => {
   if (!formRef.value) return;
+  const isDuplicate = store.sessions?.some((s: any) => 
+      s.title.trim().toLowerCase() === form.title.trim().toLowerCase() && 
+      s.id !== form.id
+  );
+  if (isDuplicate) {
+      return ElMessage.warning("Tiêu đề Coaching này đã tồn tại!");
+  }
   if (form.studentId === form.instructorId)
     return ElMessage.warning(
       "Học viên và Giảng viên không được là cùng một người!",

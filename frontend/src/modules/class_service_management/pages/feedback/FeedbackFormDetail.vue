@@ -244,7 +244,7 @@ const questionColumns = [
         </div>
 
         <FeedbackQuestionModal v-model="showQModal" :edit-data="editingQuestion"
-            :next-order-index="customQuestions.length + 1" @submit="handleSaveQuestion" />
+            :existing-questions="customQuestions" :next-order-index="customQuestions.length + 1" @submit="handleSaveQuestion" />
     </div>
 </template>
 
