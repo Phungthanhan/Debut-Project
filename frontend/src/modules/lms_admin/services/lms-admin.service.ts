@@ -99,7 +99,9 @@ export const lmsAdminService = {
   updatePath(pathId: number, payload: any) {
     return request.put(`/admin/lms/paths/${pathId}`, payload);
   },
-
+  reorderCoursesInPath(pathId: number, courseIds: number[]) {
+    return request.put(`/admin/lms/paths/${pathId}/courses/reorder`, courseIds);
+  },
   // 🌟 THÊM API XÓA LỘ TRÌNH
   deletePath(pathId: number) {
     return request.delete(`/admin/lms/paths/${pathId}`);

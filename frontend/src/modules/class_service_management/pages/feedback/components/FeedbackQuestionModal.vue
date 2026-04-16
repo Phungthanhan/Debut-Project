@@ -17,6 +17,7 @@ const props = defineProps<{
   modelValue: boolean;
   editData: FeedbackQuestion | null;
   nextOrderIndex: number;
+  existingQuestions?: FeedbackQuestion[];
 }>();
 
 const emit = defineEmits<{
@@ -34,7 +35,8 @@ const qErrors = reactive({
 const validateContent = () => {
   qErrors.content = "";
   const val = qForm.content.trim();
-    const hasLetterOrNumber = /[a-zA-Z0-9À-ỹ\u0100-\u017F\u1EA0-\u1EF9]/.test(val);
+  const hasLetterOrNumber = /[a-zA-Z0-9À-ỹ\u0100-\u017F\u1EA0-\u1EF9]/.test(val);
+
   if (!val) {
     qErrors.content = "Nội dung câu hỏi không được để trống";
   } else if (val.length < 5 || val.length > 255) {
@@ -43,6 +45,13 @@ const validateContent = () => {
     qErrors.content = "Không được chứa ký tự < hoặc >";
   } else if (!hasLetterOrNumber) {
     qErrors.content = "Nội dung câu hỏi không được chỉ chứa mỗi ký tự đặc biệt";
+  } else if (props.existingQuestions) {
+    const isDuplicate = props.existingQuestions.some(
+      (q) => q.content.trim().toLowerCase() === val.toLowerCase() && q.id !== qForm.id
+    );
+    if (isDuplicate) {
+      qErrors.content = "Nội dung câu hỏi này đã tồn tại trong biểu mẫu!";
+    }
   }
 };
 
@@ -88,8 +97,8 @@ watch(() => props.modelValue, (val) => {
 });
 watch(() => qForm.content, () => { if (qErrors.content) validateContent(); });
 const addOption = () => {
-    if (qForm.choiceOptions.length >= 10) {
-        return ElMessage.warning("Một câu hỏi trắc nghiệm chỉ được có tối đa 10 lựa chọn!");
+    if (qForm.choiceOptions.length >= 4) {
+        return ElMessage.warning("Một câu hỏi trắc nghiệm chỉ được có tối đa 4 lựa chọn!");
     }
     qForm.choiceOptions.push("");
 }

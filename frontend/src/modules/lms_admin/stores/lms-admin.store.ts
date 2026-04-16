@@ -362,17 +362,33 @@ const deleteCourse = async (courseId: number) => {
   // 🌟 PHASE 2: THÊM ACTION LẤY CÂU HỎI TỪ NGÂN HÀNG
   // ==========================================
  // 🌟 Cập nhật hàm: Thêm tham số questionType
-  const fetchBankQuestions = async (keyword: string = '', level: string = '', categoryId: number | null = null, questionType: string = '') => {
+const fetchBankQuestions = async (keyword: string = '', level: string = '', categoryId: number | null = null, questionType: string = '') => {
     isBankLoading.value = true;
     try {
       const params = new URLSearchParams();
       if (keyword) params.append('keyword', keyword);
       if (level) params.append('level', level);
       if (categoryId !== null && categoryId !== -1) params.append('categoryId', String(categoryId));
-      if (questionType) params.append('questionType', questionType); // 🌟 Truyền Loại câu hỏi xuống Backend
+      if (questionType) params.append('questionType', questionType);
+      
+      // 🌟 ÉP BUỘC BACKEND PHẢI TRẢ VỀ DỮ LIỆU CỦA TRANG ĐẦU TIÊN (LẤY 1000 CÂU)
+      params.append('page', '0');
+      params.append('size', '1000');
 
       const res: any = await QuestionBankService.getQuestions(params.toString());
-      bankQuestions.value = res.result || [];
+      
+      // ============================================================
+      // 🌟 FIX LỖI TẨU HỎA NHẬP MA: TÌM VÀ ÉP KIỂU VỀ ĐÚNG ARRAY
+      // ============================================================
+      let dataArray = [];
+      if (res.result && Array.isArray(res.result.content)) {
+        dataArray = res.result.content; // Chuẩn nếu Backend trả về Page<T>
+      } else if (res.result && Array.isArray(res.result)) {
+        dataArray = res.result;         // Dự phòng nếu Backend trả về List<T>
+      }
+      
+      bankQuestions.value = dataArray;
+      
     } catch (error) {
       console.error('Lỗi khi tải kho câu hỏi', error);
       appStore.notifyError('Lỗi khi tải kho câu hỏi');
@@ -380,7 +396,6 @@ const deleteCourse = async (courseId: number) => {
       isBankLoading.value = false;
     }
   };
-
   // ==========================================
   // 🎓 QUẢN LÝ CHỨNG CHỈ
   // ==========================================
@@ -396,6 +411,15 @@ const deleteCourse = async (courseId: number) => {
       return false;
     } finally {
       isSubmitting.value = false;
+    }
+  };
+  // Trong file store.txt
+  const reorderCoursesInPath = async (pathId: number, courseIds: number[]) => {
+    try {
+      await lmsAdminService.reorderCoursesInPath(pathId, courseIds);
+      await fetchCoursesByPath(pathId); // Tải lại danh sách
+    } catch (error) {
+      appStore.notifyError('Lỗi cập nhật thứ tự khóa học');
     }
   };
   const updatePath = async (pathId: number, payload: any) => {
@@ -489,6 +513,7 @@ const deleteCourse = async (courseId: number) => {
     saveCertificateConfig,
     reorderLessons,
     deleteCourse,
-    fetchDashboardStats
+    fetchDashboardStats,
+    reorderCoursesInPath
   };
 });
