@@ -2,7 +2,7 @@ package org.example.goalinproject.class_service_management.dto.request;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import org.example.goalinproject.class_service_management.enums.EClassType;
+import org.example.goalinproject.enrollment.enums.EClassType;
 
 @Data
 public class FeedbackFormRequest {

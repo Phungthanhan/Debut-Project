@@ -2,13 +2,13 @@
 import { ref, onMounted, computed, type Component } from 'vue';
 import { ElRow, ElCol, ElButton, ElIcon } from 'element-plus';
 import { 
-  Money, Timer, Star, ArrowRight, Edit, ChatDotRound, 
-  Trophy, Reading, User, MapLocation, Connection, QuestionFilled
+  Money, Timer, Star, ArrowRight, Reading, User, MapLocation, Connection, QuestionFilled
 } from '@element-plus/icons-vue'; 
 import { useRouter } from 'vue-router';
 
-// Import Logo cho màn hình Intro
+// Import Logo và hình nền
 import imgLogo from '@/assets/images/about/Logo.png'; 
+import imgCuocHop from '@/assets/images/about/Cuochop.png'; 
 
 const router = useRouter();
 
@@ -61,43 +61,9 @@ const reasons: ReasonType[] = [
   }
 ];
 
-// Computed fix lỗi TypeScript "possibly undefined"
 const currentReason = computed<ReasonType>(() => {
   return (reasons[activeReason.value] || reasons[0]) as ReasonType;
 });
-
-// ====================================================
-// STATE CHO PHẦN "HÀNH TRÌNH GIA NHẬP"
-// ====================================================
-const steps = [
-  {
-    id: '01',
-    title: 'Đăng ký & Nộp hồ sơ',
-    desc: 'Điền form thông tin và upload CV. Đây là bước khởi đầu hành trình.',
-    icon: Edit,
-    top: '20%',
-    left: '15%',
-    tooltipPos: 'top' 
-  },
-  {
-    id: '02',
-    title: 'Phỏng vấn & Đánh giá',
-    desc: 'Trao đổi 1:1 với chuyên gia để đánh giá năng lực sư phạm.',
-    icon: ChatDotRound,
-    top: '60%', 
-    left: '50%',
-    tooltipPos: 'bottom'
-  },
-  {
-    id: '03',
-    title: 'Đào tạo & Ký hợp đồng',
-    desc: 'Tham gia khóa training độc quyền và chính thức nhận lớp.',
-    icon: Trophy,
-    top: '30%',
-    left: '85%',
-    tooltipPos: 'top'
-  }
-];
 
 onMounted(() => { 
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
@@ -149,7 +115,6 @@ onMounted(() => {
         <div class="container mx-auto relative z-10 text-center">
           <h1 class="text-4xl md:text-5xl lg:text-6xl font-black mb-4 md:mb-6 leading-tight drop-shadow-lg tracking-tight relative inline-block">
             Trở thành Đối tác Giảng dạy <br class="hidden md:block"> tại Goalin
-            <el-icon class="absolute -top-6 -right-8 text-yellow-400 text-3xl md:text-5xl opacity-80 transform rotate-12 animate-bounce"><Trophy /></el-icon>
           </h1>
           
           <p class="text-lg md:text-xl lg:text-2xl opacity-90 mb-10 md:mb-12 max-w-3xl mx-auto leading-relaxed font-medium px-2">
@@ -159,7 +124,7 @@ onMounted(() => {
           <div class="flex justify-center">
             <button 
               class="group relative w-full sm:w-auto px-8 md:px-12 py-4 md:py-5 bg-yellow-400 hover:bg-yellow-300 text-[#0047AB] font-black text-lg md:text-xl rounded-full shadow-xl hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 flex items-center justify-center gap-3"
-              @click="router.push('/auth/register-lecturer')"
+              @click="router.push('/auth/login')"
             >
               Đăng ký ngay
               <el-icon class="group-hover:translate-x-1 transition-transform duration-300 text-xl"><ArrowRight /></el-icon>
@@ -169,7 +134,6 @@ onMounted(() => {
       </div>
 
       <div class="container mx-auto py-20 md:py-28 px-4 relative z-10">
-        
         <div class="text-center mb-16 md:mb-24">
           <h2 class="text-4xl md:text-5xl lg:text-6xl font-black mb-4 text-slate-900 tracking-tight">
             Tại sao chọn <span class="text-[#0047AB] drop-shadow-sm">Goalin</span>?
@@ -178,14 +142,12 @@ onMounted(() => {
         </div>
         
         <div class="flex flex-col md:flex-row items-center justify-center gap-12 md:gap-20 lg:gap-32 max-w-6xl mx-auto">
-          
           <div class="relative w-[300px] h-[300px] sm:w-[350px] sm:h-[350px] md:w-[450px] md:h-[450px] shrink-0">
             <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 md:w-32 md:h-32 bg-white rounded-full shadow-inner border-4 border-slate-50 flex items-center justify-center z-10">
               <img :src="imgLogo" alt="Goalin Hub" class="w-16 md:w-20 opacity-50">
             </div>
 
             <div class="absolute inset-0 animate-[spin_25s_linear_infinite] z-0 pointer-events-none">
-                
                 <div class="absolute inset-8 md:inset-10 rounded-full border-2 border-dashed border-slate-300 z-0"></div>
 
                 <div v-for="(reason, index) in reasons" :key="reason.id"
@@ -233,63 +195,73 @@ onMounted(() => {
               </div>
             </transition>
           </div>
-
         </div>
       </div>
 
-      <div class="container mx-auto py-10 md:py-16 px-4 relative z-10 border-t border-slate-200 pt-20">
+      <div class="relative py-20 md:py-32 border-t border-slate-200 bg-cover bg-center bg-fixed"
+           :style="{ backgroundImage: `url(${imgCuocHop})` }">
         
-        <div class="relative py-6 md:py-10 overflow-hidden">
-          <h2 class="text-center text-4xl md:text-5xl font-black mb-16 md:mb-24 text-slate-900 tracking-tight">Hành trình gia nhập</h2>
+        <div class="absolute inset-0 bg-white/85 backdrop-blur-[2px]"></div>
+        
+        <div class="relative z-10 container mx-auto px-4">
+          <h2 class="text-center text-4xl md:text-5xl lg:text-6xl font-black mb-20 md:mb-32 text-slate-900 tracking-tight drop-shadow-sm">
+            Hành trình gia nhập
+          </h2>
           
-          <div class="hidden lg:block relative h-[500px] w-full max-w-6xl mx-auto">
-            <svg class="absolute top-0 left-0 w-full h-full pointer-events-none z-0" viewBox="0 0 1000 500" preserveAspectRatio="none">
+          <div class="hidden lg:block relative h-[550px] w-full max-w-[1400px] mx-auto">
+            <svg class="absolute top-0 left-0 w-full h-full pointer-events-none z-0" viewBox="0 0 1200 500" preserveAspectRatio="none">
               <path 
-                d="M 150,120 C 400,120 300,320 500,320 C 700,320 600,170 850,170" 
+                d="M 100,150 C 450,150 350,350 600,350 C 850,350 750,150 1100,150" 
                 fill="none" 
                 stroke="#0047AB" 
-                stroke-width="3" 
-                stroke-dasharray="12 12"
-                class="opacity-60"
+                stroke-width="4" 
+                stroke-dasharray="16 16"
+                class="opacity-60 animate-dash"
               />
             </svg>
 
-            <div class="absolute group" style="top: 20%; left: 15%; transform: translate(-50%, -50%);">
-              <div class="relative w-16 h-16 rounded-full bg-white border-4 border-[#0047AB] flex items-center justify-center shadow-lg z-10 cursor-pointer transition-transform duration-300 group-hover:scale-110">
-                <el-icon :size="28" class="text-[#0047AB]"><Edit /></el-icon>
-                <div class="absolute -top-2 -right-2 w-8 h-8 bg-[#0047AB] text-white rounded-full flex items-center justify-center font-bold text-sm border-2 border-white">01</div>
+            <div class="absolute group" style="top: 30%; left: 8.3%; transform: translate(-50%, -50%);">
+              <div class="relative w-24 h-24 rounded-full bg-white border-[5px] border-[#0047AB] flex items-center justify-center shadow-xl z-10 cursor-pointer transition-transform duration-300 group-hover:scale-110">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-10 h-10 text-[#0047AB]">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+                </svg>
+                <div class="absolute -top-2 -right-2 w-10 h-10 bg-[#0047AB] text-white rounded-full flex items-center justify-center font-black text-lg border-[3px] border-white shadow-md">1</div>
               </div>
-              <div class="absolute top-20 left-1/2 -translate-x-1/2 w-[350px] bg-white p-6 rounded-2xl shadow-2xl border border-slate-100 opacity-0 invisible group-hover:opacity-100 group-hover:visible translate-y-4 group-hover:translate-y-0 transition-all duration-500 z-50 text-center">
+              <div class="absolute top-28 left-1/2 -translate-x-1/2 w-[380px] bg-white p-8 rounded-3xl shadow-2xl border border-slate-100 opacity-0 invisible group-hover:opacity-100 group-hover:visible translate-y-4 group-hover:translate-y-0 transition-all duration-500 z-50 text-center">
                 <div class="absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-6 bg-white rotate-45 border-t border-l border-slate-100"></div>
-                <h3 class="text-2xl font-black text-[#0047AB] mb-3 leading-tight">Đăng ký & Nộp hồ sơ</h3>
+                <h3 class="text-2xl font-black text-[#0047AB] mb-4 leading-tight">Đăng ký & Nộp hồ sơ</h3>
                 <p class="text-lg font-bold text-slate-600 leading-relaxed">
                   Điền form thông tin và upload CV. Đây là bước khởi đầu hành trình của bạn.
                 </p>
               </div>
             </div>
 
-            <div class="absolute group" style="top: 64%; left: 50%; transform: translate(-50%, -50%);">
-              <div class="relative w-16 h-16 rounded-full bg-white border-4 border-orange-500 flex items-center justify-center shadow-lg z-10 cursor-pointer transition-transform duration-300 group-hover:scale-110">
-                <el-icon :size="28" class="text-orange-500"><ChatDotRound /></el-icon>
-                <div class="absolute -top-2 -right-2 w-8 h-8 bg-orange-500 text-white rounded-full flex items-center justify-center font-bold text-sm border-2 border-white">02</div>
+            <div class="absolute group" style="top: 70%; left: 50%; transform: translate(-50%, -50%);">
+              <div class="relative w-24 h-24 rounded-full bg-white border-[5px] border-orange-500 flex items-center justify-center shadow-xl z-10 cursor-pointer transition-transform duration-300 group-hover:scale-110">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-11 h-11 text-orange-500">
+                  <path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4c0-1.1.9-2 2-2h8a2 2 0 0 1 2 2v5Z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>
+                </svg>
+                <div class="absolute -top-2 -right-2 w-10 h-10 bg-orange-500 text-white rounded-full flex items-center justify-center font-black text-lg border-[3px] border-white shadow-md">2</div>
               </div>
-              <div class="absolute bottom-24 left-1/2 -translate-x-1/2 w-[350px] bg-white p-6 rounded-2xl shadow-2xl border border-slate-100 opacity-0 invisible group-hover:opacity-100 group-hover:visible translate-y-4 group-hover:translate-y-0 transition-all duration-500 z-50 text-center">
+              <div class="absolute bottom-28 left-1/2 -translate-x-1/2 w-[380px] bg-white p-8 rounded-3xl shadow-2xl border border-slate-100 opacity-0 invisible group-hover:opacity-100 group-hover:visible translate-y-4 group-hover:translate-y-0 transition-all duration-500 z-50 text-center">
                 <div class="absolute -bottom-3 left-1/2 -translate-x-1/2 w-6 h-6 bg-white rotate-45 border-b border-r border-slate-100"></div>
-                <h3 class="text-2xl font-black text-orange-500 mb-3 leading-tight">Phỏng vấn & Đánh giá</h3>
+                <h3 class="text-2xl font-black text-orange-500 mb-4 leading-tight">Phỏng vấn & Đánh giá</h3>
                 <p class="text-lg font-bold text-slate-600 leading-relaxed">
                   Trao đổi 1:1 với chuyên gia để đánh giá năng lực sư phạm và sự phù hợp.
                 </p>
               </div>
             </div>
 
-            <div class="absolute group" style="top: 34%; left: 85%; transform: translate(-50%, -50%);">
-              <div class="relative w-20 h-20 rounded-full bg-white border-4 border-green-600 flex items-center justify-center shadow-lg z-10 cursor-pointer transition-transform duration-300 group-hover:scale-110">
-                <el-icon :size="36" class="text-green-600"><Trophy /></el-icon>
-                <div class="absolute -top-2 -right-2 w-8 h-8 bg-green-600 text-white rounded-full flex items-center justify-center font-bold text-sm border-2 border-white">03</div>
+            <div class="absolute group" style="top: 30%; left: 91.6%; transform: translate(-50%, -50%);">
+              <div class="relative w-28 h-28 rounded-full bg-white border-[5px] border-green-600 flex items-center justify-center shadow-xl z-10 cursor-pointer transition-transform duration-300 group-hover:scale-110">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-14 h-14 text-green-600">
+                  <path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10"/><path d="M12 15a5 5 0 0 0 5-5V4H7v6a5 5 0 0 0 5 5z"/><path d="M7 8H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h3"/><path d="M17 8h3a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2h-3"/>
+                </svg>
+                <div class="absolute -top-2 -right-2 w-10 h-10 bg-green-600 text-white rounded-full flex items-center justify-center font-black text-lg border-[3px] border-white shadow-md">3</div>
               </div>
-              <div class="absolute top-24 left-1/2 -translate-x-1/2 w-[350px] bg-white p-6 rounded-2xl shadow-2xl border border-slate-100 opacity-0 invisible group-hover:opacity-100 group-hover:visible translate-y-4 group-hover:translate-y-0 transition-all duration-500 z-50 text-center">
+              <div class="absolute top-32 left-1/2 -translate-x-1/2 w-[380px] bg-white p-8 rounded-3xl shadow-2xl border border-slate-100 opacity-0 invisible group-hover:opacity-100 group-hover:visible translate-y-4 group-hover:translate-y-0 transition-all duration-500 z-50 text-center">
                 <div class="absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-6 bg-white rotate-45 border-t border-l border-slate-100"></div>
-                <h3 class="text-2xl font-black text-green-600 mb-3 leading-tight">Đào tạo & Ký hợp đồng</h3>
+                <h3 class="text-2xl font-black text-green-600 mb-4 leading-tight">Đào tạo & Ký hợp đồng</h3>
                 <p class="text-lg font-bold text-slate-600 leading-relaxed">
                   Tham gia khóa training độc quyền, ký hợp đồng và chính thức nhận lớp.
                 </p>
@@ -297,55 +269,73 @@ onMounted(() => {
             </div>
           </div>
 
-          <div class="lg:hidden relative ml-4 md:ml-10 space-y-12 pb-10 mx-4">
-            <div class="absolute left-[13px] top-4 bottom-4 w-0.5 border-l-2 border-dashed border-slate-300 -z-10"></div>
+          <div class="lg:hidden relative ml-4 md:ml-10 space-y-16 pb-10 mx-4">
+            <div class="absolute left-[27px] top-4 bottom-4 w-1 border-l-[3px] border-dashed border-[#0047AB]/30 -z-10"></div>
 
-            <div class="relative pl-12 md:pl-16">
-              <div class="absolute left-0 top-0 w-8 h-8 rounded-full border-4 border-white bg-[#0047AB] shadow-md z-10 flex items-center justify-center text-white text-xs font-bold">1</div>
-              <div class="bg-white p-6 rounded-2xl shadow-md border border-slate-100">
-                <div class="flex items-center gap-3 mb-2">
-                  <el-icon :size="24" class="text-[#0047AB]"><Edit /></el-icon>
-                  <h3 class="text-lg md:text-xl font-black text-[#0047AB] leading-tight">Đăng ký & Nộp hồ sơ</h3>
-                </div>
-                <p class="text-base md:text-lg font-medium text-slate-600">Điền form thông tin và upload CV. Đây là bước khởi đầu hành trình của bạn.</p>
+            <div class="relative pl-20 md:pl-24">
+              <div class="absolute left-0 top-0 w-14 h-14 rounded-full border-[4px] border-white bg-[#0047AB] shadow-lg z-10 flex items-center justify-center">
+                <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              </div>
+              <div class="bg-white/95 backdrop-blur p-6 md:p-8 rounded-3xl shadow-xl border border-slate-100">
+                <h3 class="text-xl md:text-2xl font-black text-[#0047AB] leading-tight mb-3">Đăng ký & Nộp hồ sơ</h3>
+                <p class="text-base md:text-lg font-medium text-slate-600 leading-relaxed">Điền form thông tin và upload CV. Đây là bước khởi đầu hành trình của bạn.</p>
               </div>
             </div>
 
-            <div class="relative pl-12 md:pl-16">
-              <div class="absolute left-0 top-0 w-8 h-8 rounded-full border-4 border-white bg-orange-500 shadow-md z-10 flex items-center justify-center text-white text-xs font-bold">2</div>
-              <div class="bg-white p-6 rounded-2xl shadow-md border border-slate-100">
-                <div class="flex items-center gap-3 mb-2">
-                  <el-icon :size="24" class="text-orange-500"><ChatDotRound /></el-icon>
-                  <h3 class="text-lg md:text-xl font-black text-orange-500 leading-tight">Phỏng vấn & Đánh giá</h3>
-                </div>
-                <p class="text-base md:text-lg font-medium text-slate-600">Trao đổi 1:1 với chuyên gia để đánh giá năng lực sư phạm và sự phù hợp.</p>
+            <div class="relative pl-20 md:pl-24">
+              <div class="absolute left-0 top-0 w-14 h-14 rounded-full border-[4px] border-white bg-orange-500 shadow-lg z-10 flex items-center justify-center">
+                <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4c0-1.1.9-2 2-2h8a2 2 0 0 1 2 2v5Z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg>
+              </div>
+              <div class="bg-white/95 backdrop-blur p-6 md:p-8 rounded-3xl shadow-xl border border-slate-100">
+                <h3 class="text-xl md:text-2xl font-black text-orange-500 leading-tight mb-3">Phỏng vấn & Đánh giá</h3>
+                <p class="text-base md:text-lg font-medium text-slate-600 leading-relaxed">Trao đổi 1:1 với chuyên gia để đánh giá năng lực sư phạm và sự phù hợp.</p>
               </div>
             </div>
 
-            <div class="relative pl-12 md:pl-16">
-              <div class="absolute left-0 top-0 w-8 h-8 rounded-full border-4 border-white bg-green-600 shadow-md z-10 flex items-center justify-center text-white text-xs font-bold">3</div>
-              <div class="bg-white p-6 rounded-2xl shadow-md border border-slate-100">
-                <div class="flex items-center gap-3 mb-2">
-                  <el-icon :size="24" class="text-green-600"><Trophy /></el-icon>
-                  <h3 class="text-lg md:text-xl font-black text-green-600 leading-tight">Đào tạo & Ký hợp đồng</h3>
-                </div>
-                <p class="text-base md:text-lg font-medium text-slate-600">Tham gia khóa training độc quyền, ký hợp đồng và chính thức nhận lớp.</p>
+            <div class="relative pl-20 md:pl-24">
+              <div class="absolute left-0 top-0 w-14 h-14 rounded-full border-[4px] border-white bg-green-600 shadow-lg z-10 flex items-center justify-center">
+                <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-7 h-7"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10"/><path d="M12 15a5 5 0 0 0 5-5V4H7v6a5 5 0 0 0 5 5z"/><path d="M7 8H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h3"/><path d="M17 8h3a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2h-3"/></svg>
+              </div>
+              <div class="bg-white/95 backdrop-blur p-6 md:p-8 rounded-3xl shadow-xl border border-slate-100">
+                <h3 class="text-xl md:text-2xl font-black text-green-600 leading-tight mb-3">Đào tạo & Ký hợp đồng</h3>
+                <p class="text-base md:text-lg font-medium text-slate-600 leading-relaxed">Tham gia khóa training độc quyền, ký hợp đồng và chính thức nhận lớp.</p>
               </div>
             </div>
           </div>
-
         </div>
-        
-        <div class="text-center mt-10 md:mt-20 mb-10">
-          <p class="text-3xl md:text-5xl font-black text-slate-800 mb-8 md:mb-12 px-4 tracking-tight leading-tight">Bạn đã sẵn sàng tạo ra ảnh hưởng tích cực?</p>
-          <button 
-              class="w-full sm:w-auto px-10 md:px-16 py-4 md:py-6 bg-[#0047AB] hover:bg-[#003380] text-white font-black text-xl md:text-2xl rounded-full shadow-xl hover:shadow-[0_15px_40px_rgba(0,71,171,0.4)] hover:-translate-y-2 transition-all duration-300"
-              @click="router.push('/auth/register-lecturer')"
-            >
-              Nộp hồ sơ ngay
-            </button>
-        </div>
+      </div>
 
+      <div class="container mx-auto px-4 pb-20">
+        <div class="relative py-16 md:py-24 px-6 md:px-12 mt-16 md:mt-24 rounded-[3rem] overflow-hidden shadow-2xl group/cta border border-slate-100/20">
+          
+          <div class="absolute inset-0 bg-gradient-to-br from-[#003380] via-[#0047AB] to-indigo-800 z-0 transition-transform duration-1000 group-hover/cta:scale-105"></div>
+          
+          <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-blue-400 rounded-full mix-blend-screen filter blur-[120px] opacity-30 animate-pulse z-0"></div>
+          <div class="absolute bottom-0 left-0 w-[400px] h-[400px] bg-purple-500 rounded-full mix-blend-screen filter blur-[120px] opacity-20 z-0"></div>
+          
+          <div class="relative z-10 text-center flex flex-col items-center">
+            <h3 class="text-4xl md:text-5xl lg:text-6xl font-black text-white mb-6 md:mb-10 tracking-tight leading-tight drop-shadow-lg">
+              Bạn đã sẵn sàng tạo ra <br class="hidden md:block">
+              <span class="text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-amber-400 drop-shadow-md">ảnh hưởng tích cực?</span>
+            </h3>
+            
+            <p class="text-blue-100 text-lg md:text-2xl font-medium max-w-2xl mx-auto mb-12">
+              Hàng ngàn học viên đang chờ đón những bài giảng đầy tâm huyết từ bạn.
+            </p>
+            
+            <div class="relative inline-block w-full sm:w-auto">
+              <div class="absolute -inset-2 bg-gradient-to-r from-yellow-400 to-amber-600 rounded-full blur-lg opacity-60 group-hover/cta:opacity-100 group-hover/cta:blur-xl transition-all duration-500 animate-pulse"></div>
+              
+              <button 
+                class="relative w-full sm:w-auto px-10 md:px-16 py-5 md:py-6 bg-white hover:bg-slate-50 text-[#0047AB] font-black text-xl md:text-2xl rounded-full shadow-2xl hover:scale-105 transition-all duration-300 flex items-center justify-center gap-4 border border-white/50"
+                @click="router.push('/auth/login')"
+              >
+                <span>Nộp hồ sơ ngay</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
     </div>
@@ -353,6 +343,16 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* Trôi đường kẻ SVG */
+@keyframes dash {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+.animate-dash {
+  animation: dash 2s linear infinite;
+}
+
 /* Animations Background */
 @keyframes floatSlow {
   0% { transform: translateY(0px) rotate(0deg); }

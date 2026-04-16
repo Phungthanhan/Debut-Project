@@ -10,10 +10,20 @@ import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
 public interface ReferralCodeRepository extends JpaRepository<ReferralCode, Long> {
+
+
+    public interface TopReferrerProjection {
+        String getFullName();
+        String getEmail();
+        Long getTotalReferred();
+        BigDecimal getTotalCommission();
+    }
+
 
     // --- CÁC HÀM CŨ ---
     Optional<ReferralCode> findByOwnerId(Long ownerId); // Fix: owner_user_id trong entity mới
@@ -37,15 +47,18 @@ public interface ReferralCodeRepository extends JpaRepository<ReferralCode, Long
 
     // 2. Top Referrers
     // 🔥 Fix: p.referralCode -> p.referralCodeId
-    @Query("SELECT p.referralCodeId FROM PaymentTransaction p " +
-            "WHERE p.status = 'PAID' AND p.referralCodeId IS NOT NULL " +
-            "GROUP BY p.referralCodeId " +
-            "ORDER BY COUNT(p) DESC")
+    @Query(value = "SELECT referral_code_id FROM payment_transactions " +
+            "WHERE status IN ('PAID', 'paid') AND referral_code_id IS NOT NULL " +
+            "GROUP BY referral_code_id " +
+            "ORDER BY COUNT(id) DESC",
+            nativeQuery = true)
     List<Long> findTopReferrerIds(Pageable pageable);
 
     // 3. Tổng doanh thu
     // 🔥 Fix: p.referralCodeId
-    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM PaymentTransaction p WHERE p.referralCodeId IS NOT NULL AND p.status = 'PAID'")
+    @Query(value = "SELECT COALESCE(SUM(amount), 0) FROM payment_transactions " +
+            "WHERE referral_code_id IS NOT NULL AND status IN ('PAID', 'paid')",
+            nativeQuery = true)
     BigDecimal calculateTotalRevenue();
 
     // 4. Tổng hoa hồng (Query bảng Reward - Đã chuẩn ID)
@@ -73,4 +86,19 @@ public interface ReferralCodeRepository extends JpaRepository<ReferralCode, Long
     @Query("SELECT COALESCE(SUM(rw.rewardValue), 0) FROM ReferralReward rw, ReferralEvent re " +
             "WHERE rw.referralEventId = re.id AND re.referralCodeId = :codeId")
     BigDecimal sumCommissionByCode(@Param("codeId") Long codeId);
+
+
+    @Query(value = "SELECT " +
+            "   u.email AS \"email\", " +
+            "   COUNT(DISTINCT pt.id) AS \"totalReferred\", " +
+            "   COALESCE(SUM(ct.net_amount), 0) AS \"totalCommission\" " +
+            "FROM users u " +
+            "JOIN referral_codes rc ON u.id = rc.owner_user_id " +
+            "JOIN payment_transactions pt ON rc.id = pt.referral_code_id " +
+            "LEFT JOIN commission_transactions ct ON pt.id = ct.order_id " +
+            "WHERE pt.status IN ('PAID', 'paid') " +
+            "GROUP BY u.id, u.email " +
+            "ORDER BY \"totalCommission\" DESC LIMIT :limit",
+            nativeQuery = true)
+    List<Map<String, Object>> getTopReferrersStatsNative(@Param("limit") int limit);
 }

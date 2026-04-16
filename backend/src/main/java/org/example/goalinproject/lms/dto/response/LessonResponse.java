@@ -21,4 +21,6 @@ public class LessonResponse {
     private Integer orderIndex;
 
     private String content;
+
+    private String attachmentUrl;
 }

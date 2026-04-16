@@ -1,11 +1,14 @@
 package org.example.goalinproject.lms.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.entity.AffiliateBadge;
 import org.example.goalinproject.entity.AffiliateExpLog;
 import org.example.goalinproject.entity.AffiliateProfile;
 import org.example.goalinproject.entity.AffiliateUserBadge;
+import org.example.goalinproject.lms.dto.response.AffiliateDropdownResponse;
 import org.example.goalinproject.lms.dto.response.BadgeResponse;
 import org.example.goalinproject.lms.dto.response.LeaderboardResponse;
+import org.example.goalinproject.lms.enums.BadgeTrigger;
 import org.example.goalinproject.lms.service.AffiliateGamificationService;
 import org.example.goalinproject.repository.AffiliateBadgeRepository;
 import org.example.goalinproject.repository.AffiliateExpLogRepository;
@@ -23,34 +26,9 @@ public class AffiliateGamificationServiceImpl implements AffiliateGamificationSe
 
     private final AffiliateExpLogRepository expLogRepository;
     private final AffiliateProfileRepository profileRepository;
-
-    // 🔥 THÊM 2 REPO HUY HIỆU VÀO
     private final AffiliateBadgeRepository badgeRepository;
     private final AffiliateUserBadgeRepository userBadgeRepository;
 
-    @Override
-    @Transactional
-    public void addExp(Long userId, Integer amount, String reason) {
-        if (amount == null || amount == 0) return;
-
-        AffiliateProfile profile = profileRepository.findByUserId(userId);
-        if (profile == null) return;
-
-        // 1. Ghi vào sổ lịch sử (Log)
-        AffiliateExpLog log = AffiliateExpLog.builder()
-                .userId(userId)
-                .expAmount(amount)
-                .reason(reason)
-                .build();
-        expLogRepository.save(log);
-
-        // 2. Cập nhật số dư tổng vào Profile
-        int currentExp = profile.getTotalExp() != null ? profile.getTotalExp() : 0;
-        profile.setTotalExp(currentExp + amount);
-        profileRepository.save(profile);
-
-        System.out.println("🎁 GAMIFICATION: User " + userId + " vừa nhận " + amount + " EXP. Lý do: " + reason);
-    }
 
     @Override
     public List<LeaderboardResponse> getLeaderboard(String period) {
@@ -113,10 +91,7 @@ public class AffiliateGamificationServiceImpl implements AffiliateGamificationSe
 
     @Override
     public List<BadgeResponse> getUserBadges(Long userId) {
-        // Lấy lịch sử huy hiệu của User
         List<AffiliateUserBadge> userBadges = userBadgeRepository.findByUserIdOrderByEarnedAtDesc(userId);
-
-        // Map sang DTO để trả về cho Frontend
         return userBadges.stream().map(ub -> {
             org.example.goalinproject.entity.AffiliateBadge badge = badgeRepository.findById(ub.getBadgeId()).orElse(null);
             if (badge == null) return null;
@@ -127,6 +102,8 @@ public class AffiliateGamificationServiceImpl implements AffiliateGamificationSe
                     .description(badge.getDescription())
                     .iconUrl(badge.getIconUrl())
                     .earnedAt(ub.getEarnedAt())
+                    .triggerType(badge.getTriggerType() != null ? badge.getTriggerType().name() : null)
+                    .triggerValue(badge.getTriggerValue())
                     .build();
         }).filter(java.util.Objects::nonNull).toList();
     }
@@ -142,17 +119,79 @@ public class AffiliateGamificationServiceImpl implements AffiliateGamificationSe
                 .name(badge.getName())
                 .description(badge.getDescription())
                 .iconUrl(badge.getIconUrl())
+                .triggerType(badge.getTriggerType() != null ? badge.getTriggerType().name() : null)
+                .triggerValue(badge.getTriggerValue())
                 .build()).toList();
     }
 
     @Override
     @Transactional
+    public void addExp(Long userId, Integer amount, String reason) {
+        if (amount == null || amount == 0) return;
+
+        // 🔥 SỬA LỖI 1: TỰ ĐỘNG TẠO PROFILE NẾU USER CHƯA CÓ
+        AffiliateProfile profile = profileRepository.findByUserId(userId);
+        if (profile == null) {
+            System.out.println("⚠️ Khởi tạo Profile tự động cho User ID: " + userId);
+            profile = AffiliateProfile.builder()
+                    .userId(userId)
+                    .totalExp(0)
+                    .isCompletedIntro(false) // Mặc định chưa tốt nghiệp lộ trình
+                    .build();
+            // Lưu xuống DB ngay để lấy dòng dữ liệu
+            profile = profileRepository.save(profile);
+        }
+
+        // 1. Ghi log vào bảng affiliate_exp_logs (Đây là gốc rễ để lên Leaderboard)
+        AffiliateExpLog log = AffiliateExpLog.builder()
+                .userId(userId)
+                .expAmount(amount)
+                .reason(reason)
+                .build();
+        expLogRepository.save(log);
+
+        // 2. Cộng điểm EXP tổng vào Profile
+        int currentExp = profile.getTotalExp() != null ? profile.getTotalExp() : 0;
+        int newTotalExp = currentExp + amount;
+        profile.setTotalExp(newTotalExp);
+        profileRepository.save(profile);
+
+        // 🔥 SỬA LỖI 2: CHỐNG ROLLBACK KHI QUÉT LUẬT HUY HIỆU
+        // 🔥 BỘ QUÉT LUẬT: CHỐNG TRAP TRANSACTION BẰNG CÁCH CHECK TRƯỚC KHI TRAO
+        List<AffiliateBadge> expBadges = badgeRepository.findByTriggerType(BadgeTrigger.EXP_MILESTONE);
+        for (AffiliateBadge badge : expBadges) {
+            if (badge.getTriggerValue() != null) {
+                try {
+                    int requiredExp = Integer.parseInt(badge.getTriggerValue());
+                    if (newTotalExp >= requiredExp) {
+                        // 🌟 KIỂM TRA TRƯỚC KHI GỌI HÀM
+                        boolean alreadyHas = userBadgeRepository.existsByUserIdAndBadgeId(userId, badge.getId());
+                        if (!alreadyHas) {
+                            this.manuallyAwardBadge(userId, badge.getId());
+                        }
+                    }
+                } catch (NumberFormatException e) {
+                    // Admin nhập sai chữ vào ô số -> Bỏ qua
+                }
+            }
+        }
+    }
+
+    @Override
+    @Transactional
     public BadgeResponse createBadge(org.example.goalinproject.lms.dto.request.BadgeRequest request) {
+        // Mặc định là trao thủ công (MANUAL) nếu admin không truyền lên
+        BadgeTrigger type = request.getTriggerType() != null ?
+                BadgeTrigger.valueOf(request.getTriggerType()) : BadgeTrigger.MANUAL;
+
         org.example.goalinproject.entity.AffiliateBadge badge = org.example.goalinproject.entity.AffiliateBadge.builder()
                 .name(request.getName())
                 .description(request.getDescription())
                 .iconUrl(request.getIconUrl())
+                .triggerType(type)
+                .triggerValue(request.getTriggerValue())
                 .build();
+
         badge = badgeRepository.save(badge);
 
         return BadgeResponse.builder()
@@ -160,6 +199,8 @@ public class AffiliateGamificationServiceImpl implements AffiliateGamificationSe
                 .name(badge.getName())
                 .description(badge.getDescription())
                 .iconUrl(badge.getIconUrl())
+                .triggerType(badge.getTriggerType().name())
+                .triggerValue(badge.getTriggerValue())
                 .build();
     }
 
@@ -169,9 +210,15 @@ public class AffiliateGamificationServiceImpl implements AffiliateGamificationSe
         org.example.goalinproject.entity.AffiliateBadge badge = badgeRepository.findById(badgeId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy huy hiệu!"));
 
+        BadgeTrigger type = request.getTriggerType() != null ?
+                BadgeTrigger.valueOf(request.getTriggerType()) : BadgeTrigger.MANUAL;
+
         badge.setName(request.getName());
         badge.setDescription(request.getDescription());
         badge.setIconUrl(request.getIconUrl());
+        badge.setTriggerType(type);
+        badge.setTriggerValue(request.getTriggerValue());
+
         badgeRepository.save(badge);
 
         return BadgeResponse.builder()
@@ -179,6 +226,8 @@ public class AffiliateGamificationServiceImpl implements AffiliateGamificationSe
                 .name(badge.getName())
                 .description(badge.getDescription())
                 .iconUrl(badge.getIconUrl())
+                .triggerType(badge.getTriggerType().name())
+                .triggerValue(badge.getTriggerValue())
                 .build();
     }
 
@@ -200,5 +249,9 @@ public class AffiliateGamificationServiceImpl implements AffiliateGamificationSe
         }
         // Gọi lại hàm trao huy hiệu có sẵn để tận dụng logic check trùng lặp
         this.awardBadge(userId, badgeId);
+    }
+
+    public List<AffiliateDropdownResponse> getAffiliateDropdownList() {
+        return profileRepository.getAffiliatesForDropdown(); // Hoặc userRepository tùy bạn viết Query ở đâu
     }
 }

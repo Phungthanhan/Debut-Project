@@ -6,6 +6,7 @@ const PackageDetail = () => import('./pages/PackageDetailPage.vue');
 const PaymentResult = () => import('./pages/PaymentResult.vue');
 const MyLearning = () => import('./pages/MyLearningPage.vue');
 const CourseDashboard = () => import('./pages/CourseDashboardPage.vue');
+const AllPackages = () => import('./pages/AllPackages.vue');
 
 export const enrollmentRoutes: RouteRecordRaw[] = [
   {
@@ -38,10 +39,15 @@ export const enrollmentRoutes: RouteRecordRaw[] = [
     component: CourseDashboard,
     meta: { title: 'Lớp học trực tuyến' }
   },
-  // Redirect mặc định nếu vào /enrollment/
   {
     path: '',
     redirect: { name: 'EnrollmentPackages' }
+  },
+  {
+    path: 'all-packages',
+    name: 'AllPackages',
+    component: AllPackages,
+    meta: { title: 'Tất cả Lộ trình & Sự kiện' }
   },
   // Thêm vào enrollmentRoutes
 {

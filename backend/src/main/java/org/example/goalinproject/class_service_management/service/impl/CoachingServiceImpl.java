@@ -9,6 +9,8 @@ import org.example.goalinproject.class_service_management.dto.response.PageRespo
 import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.class_service_management.service.CoachingService;
+import org.example.goalinproject.class_service_management.service.ScheduleValidationService;
+import org.example.goalinproject.coaching_group.service.WalletService;
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
@@ -45,7 +47,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Slf4j
 public class CoachingServiceImpl implements CoachingService {
-    private final ClassTypeRepository classTypeRepo;
+    private final ScheduleValidationService scheduleValidator;
     private final CoachingSessionRepository coachingRepo;
     private final UserRepository userRepo;
     private final PaymentTransactionRepository paymentRepo;
@@ -55,6 +57,7 @@ public class CoachingServiceImpl implements CoachingService {
     private final NotificationFacadeService notificationFacadeService;
     private final GoogleMeetService googleMeetService;
     private final InstructorProfileRepository instructorProfileRepo;
+    private final WalletService walletService;
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
@@ -81,20 +84,45 @@ public class CoachingServiceImpl implements CoachingService {
     }
 
     @Override
-    public PageResponse<CoachingResponse> getAllSessions(int page, int size, String search, String statusStr, String priceRange, List<String> dateRange) {
-        PageRequest pageable = PageRequest.of(page - 1, size, Sort.by("createdAt").descending());
+    public PageResponse<CoachingResponse> getAllSessions(
+            int page, int size, String search, String statusStr, String priceRange, List<String> dateRange,
+            Long studentIdFilter, Long instructorIdFilter, Long operatorIdFilter, String sortStr
+    ) {
+        // 🌟 2. XỬ LÝ LOGIC SORTING TỪ VUE.JS GỬI LÊN
+        String sortBy = "createdAt";
+        Sort.Direction sortDirection = Sort.Direction.DESC;
 
-        // 1. Search
-        if (search != null && !search.isEmpty()) {
-            search = "%" + search.toLowerCase() + "%";
-        } else {
-            search = "";
+        if (sortStr != null && sortStr.contains(",")) {
+            String[] sortParams = sortStr.split(",");
+            sortBy = sortParams[0];
+            if (sortParams.length > 1 && sortParams[1].equalsIgnoreCase("asc")) {
+                sortDirection = Sort.Direction.ASC;
+            }
         }
 
-        // 2. Status
-        String finalStatus = (statusStr != null && !statusStr.isEmpty()) ? statusStr : "";
+        int validPage = (page < 1) ? 1 : page;
+        int validSize = (size < 1) ? 5 : size;
+        // Tạo PageRequest với Sort động
+        PageRequest pageable = PageRequest.of(validPage - 1, validSize, Sort.by(sortDirection, sortBy));
 
-        // 3. Price Logic
+        if (search != null && !search.trim().isEmpty()) {
+            search = "%" + search.trim().toLowerCase() + "%";
+        } else {
+            search = "%%"; // 🌟 QUAN TRỌNG: "%%" trong SQL có nghĩa là lấy TẤT CẢ
+        }
+
+        // 2. Status (Vẫn giữ nguyên dùng null và Enum như đã sửa ở bước trước)
+        ECoachingStatus finalStatus = null;
+        if (statusStr != null && !statusStr.trim().isEmpty()) {
+            try {
+                finalStatus = ECoachingStatus.valueOf(statusStr.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                log.warn("Trạng thái không hợp lệ để lọc: " + statusStr);
+            }
+        }
+
+
+        // 3. Price Logic (Giữ nguyên của bạn)
         Double minPrice = null;
         Double maxPrice = null;
         if (priceRange != null) {
@@ -126,13 +154,17 @@ public class CoachingServiceImpl implements CoachingService {
         }
 
         User currentUser = getCurrentUser();
-        Long instructorIdFilter = null;
+
+        // 🌟 3. XỬ LÝ LỌC INSTRUCTOR (Gộp logic phân quyền và bộ lọc)
         if (!isAdmin(currentUser)) {
+            // Nếu không phải Admin, ép buộc chỉ xem lớp của chính mình
             instructorIdFilter = currentUser.getId();
         }
 
+        // 🌟 4. TRUYỀN TẤT CẢ BIẾN XUỐNG REPOSITORY
         Page<CoachingSession> pageData = coachingRepo.findWithFilters(
-                search, finalStatus, minPrice, maxPrice, startDate, endDate, instructorIdFilter, pageable
+                search, finalStatus, minPrice, maxPrice, startDate, endDate,
+                studentIdFilter, instructorIdFilter, operatorIdFilter, pageable
         );
 
         // Convert List<Entity> -> List<DTO>
@@ -203,12 +235,12 @@ public class CoachingServiceImpl implements CoachingService {
                 params.put("targetUrl", frontendUrl + "/enrollment/orders");
                 params.put("isStudent", true);
                 params.put("description", descriptionText); // 🌟 THÊM DÒNG NÀY
-
+String targetUrl = frontendUrl +"/enrollment/my-learning";
                 notificationFacadeService.sendNotification(
                         student.getId(),
                         "🎉 Thông báo lớp Coaching mới: " + req.getTitle(),
                         "Bạn vừa được xếp vào lớp Coaching 1:1 với vai trò Học viên.",
-                        "/enrollment/my-learning",
+                        targetUrl,
                         NotificationType.COACHING_ROLE_NOTI,
                         NotificationChannel.WEB_AND_EMAIL,
                         params
@@ -229,12 +261,12 @@ public class CoachingServiceImpl implements CoachingService {
                 params.put("targetUrl", frontendUrl + "/instructor/coaching");
                 params.put("isStudent", false);
                 params.put("description", descriptionText); // 🌟 THÊM DÒNG NÀY
-
+                String targetUrl = frontendUrl + "/instructor/coaching";
                 notificationFacadeService.sendNotification(
                         instructor.getId(),
                         "🎉 Thông báo lớp Coaching mới: " + req.getTitle(),
                         "Bạn vừa được xếp vào lớp Coaching 1:1 với vai trò Giảng viên.",
-                        "/instructor/coaching",
+                        targetUrl,
                         NotificationType.COACHING_ROLE_NOTI,
                         NotificationChannel.WEB_AND_EMAIL,
                         params
@@ -255,12 +287,12 @@ public class CoachingServiceImpl implements CoachingService {
                     params.put("buttonText", "Xác nhận nhận lớp");
                     params.put("targetUrl", frontendUrl + "/operator/coaching-confirm?sessionId=" + savedSession.getId());
                     params.put("description", descriptionText); // 🌟 THÊM DÒNG NÀY
-
+                    String targetUrl = frontendUrl + "/operator/coaching-confirm?sessionId=" + savedSession.getId();
                     notificationFacadeService.sendNotification(
                             operator.getId(),
                             "🎧 Yêu cầu hỗ trợ lớp Coaching: " + req.getTitle(),
                             "Bạn vừa được chỉ định làm Trợ giảng. Vui lòng xác nhận.",
-                            "/operator/coaching-confirm?sessionId=" + savedSession.getId(),
+                            targetUrl,
                             NotificationType.COACHING_OPERATOR_INVITE,
                             NotificationChannel.WEB_AND_EMAIL,
                             params
@@ -299,27 +331,39 @@ public class CoachingServiceImpl implements CoachingService {
                 }
             }
 
-            log.info(">>> Session {} đã thanh toán. Đang tạo yêu cầu hoàn tiền...", id);
-            var studentProfile = studentProfileRepo.findByUserId(session.getStudentId())
-                    .orElseThrow(() -> new RuntimeException("Không tìm thấy profile học viên"));
+            log.info(">>> Session {} đã thanh toán. Đang tự động hoàn tiền vào ví...", id);
 
-            PaymentTransaction transaction = paymentRepo.findFirstByClassIdAndStudentIdAndStatusOrderByCreatedAtDesc(
-                    session.getId(), studentProfile.getId(), "PAID"
-            ).orElse(null);
+            // 🌟 LOGIC TỰ ĐỘNG HOÀN TIỀN VÀO VÍ HỌC VIÊN
+            BigDecimal refundAmount = BigDecimal.valueOf(session.getCost());
+            String refundNote = "Hoàn tiền do hủy lớp Coaching 1:1: " + session.getTitle() + ". Lý do: " + reason;
+            Long studentUserId = session.getStudentId(); // Ở CoachingSession, studentId lưu User ID
 
-            if (transaction != null) {
-                RefundRequest refund = RefundRequest.builder()
-                        .paymentTransactionId(transaction.getId())
-                        .requesterUserId(currentUser.getId())
-                        .requestType(RefundType.CANCEL_BEFORE_CONFIRM)
-                        .reason("Hủy lớp học 1:1. Lý do: " + reason)
-                        .status(RefundRequest.RefundStatus.SUBMITTED)
-                        .createdAt(LocalDateTime.now())
-                        .updatedAt(LocalDateTime.now())
-                        .build();
-                refundRepo.save(refund);
+            if (studentUserId != null && refundAmount.compareTo(BigDecimal.ZERO) > 0) {
+
+                // 1. Cộng tiền thẳng vào ví
+                walletService.refundToWallet(studentUserId, refundAmount, refundNote, id);
+
+                // 2. Tạo Biên lai Hoàn tiền (PaymentTransaction)
+                var studentProfile = studentProfileRepo.findByUserId(studentUserId).orElse(null);
+                Long profileId = studentProfile != null ? studentProfile.getId() : null;
+
+                PaymentTransaction refundTxn = new PaymentTransaction();
+                refundTxn.setUserId(studentUserId);
+                refundTxn.setStudentId(profileId);
+                refundTxn.setCoachingSessionId(id);
+                refundTxn.setAmount(refundAmount);
+                refundTxn.setOriginalAmount(refundAmount);
+                refundTxn.setStatus(TransactionStatus.PAID);
+                refundTxn.setTransactionType(TransactionType.COACHING_1_1);
+                refundTxn.setProvider("SYSTEM_REFUND");
+                refundTxn.setPaymentTime(LocalDateTime.now());
+                refundTxn.setTxnRef("REFUND_COACH_" + id + "_" + studentUserId + "_" + System.currentTimeMillis());
+
+                paymentRepo.save(refundTxn);
             }
         }
+
+        // Đổi trạng thái lớp thành Canceled
         session.setStatus(ECoachingStatus.CANCELED);
         session.setCancelReason(reason);
         coachingRepo.save(session);
@@ -333,7 +377,31 @@ public class CoachingServiceImpl implements CoachingService {
     @Override
     public CoachingResponse updateSession(Long id, CoachingCreateRequest req) {
         CoachingSession session = getSessionEntity(id);
+        User currentUser = getCurrentUser();
 
+        // 🌟 1. THÊM BẢO MẬT: Kiểm tra quyền sở hữu (Nếu không phải là Admin cấp cao)
+        if (!isAdmin(currentUser) && !session.getCreatedBy().equals(currentUser.getId())) {
+            throw new RuntimeException("Bạn không có quyền chỉnh sửa phiên Coaching do người khác tạo!");
+        }
+        if (session.getStartTime() != null) {
+            // Lấy mốc thời gian trước giờ học 2 tiếng
+            LocalDateTime deadline = session.getStartTime().minusHours(2);
+
+            // Nếu bây giờ (now) đã vượt qua cái mốc deadline đó
+            if (LocalDateTime.now().isAfter(deadline)) {
+                // Kiểm tra xem có đang cố tình đổi Giảng viên không?
+                if (req.getInstructorId() != null && !req.getInstructorId().equals(session.getInstructorId())) {
+                    throw new RuntimeException("Không thể thay đổi Giảng viên khi phiên Coaching sắp diễn ra (dưới 2 giờ) hoặc đã bắt đầu!");
+                }
+
+                // Kiểm tra xem có đang cố tình đổi hoặc xóa Trợ giảng không?
+                Long newOpId = req.getOperatorId();
+                Long oldOpId = session.getOperatorId();
+                if ((newOpId != null && !newOpId.equals(oldOpId)) || (newOpId == null && oldOpId != null)) {
+                    throw new RuntimeException("Không thể thay đổi Trợ giảng khi phiên Coaching sắp diễn ra (dưới 2 giờ) hoặc đã bắt đầu!");
+                }
+            }
+        }
         session.setTitle(req.getTitle());
         session.setDescription(req.getDescription());
         session.setStudentId(req.getStudentId());
@@ -369,6 +437,12 @@ public class CoachingServiceImpl implements CoachingService {
     @Transactional
     public CoachingResponse scheduleSession(Long id, CoachingScheduleRequest request) {
         CoachingSession session = getSessionEntity(id);
+        User currentUser = getCurrentUser();
+
+        // 🌟 2. THÊM BẢO MẬT: Kiểm tra quyền sở hữu khi Xếp lịch
+        if (!isAdmin(currentUser) && !session.getCreatedBy().equals(currentUser.getId())) {
+            throw new RuntimeException("Bạn không có quyền xếp lịch cho phiên Coaching do người khác tạo!");
+        }
         session.setStartTime(request.getStartTime());
         session.setEndTime(request.getEndTime());
         session.setMeetingLink(request.getMeetingLink());
@@ -385,6 +459,38 @@ public class CoachingServiceImpl implements CoachingService {
                         log.error("❌ Lỗi khi add Operator vào Calendar lúc Xếp lịch: ", e);
                     }
                 });
+            }
+        }
+
+        if (request.getSlots() != null && !request.getSlots().isEmpty()) {
+            for (var slotReq : request.getSlots()) {
+                LocalDateTime sStart = slotReq.getStartTime();
+                LocalDateTime sEnd = slotReq.getEndTime();
+
+                if (sStart.isBefore(request.getStartTime()) || sEnd.isAfter(request.getEndTime())) {
+                    throw new RuntimeException("Lỗi: Có buổi học được xếp lịch nằm ngoài khoảng thời gian dự kiến của cả khóa Coaching!");
+                }
+
+                // 1. Kiểm tra Giảng viên (Instructor)
+                if (session.getInstructorId() != null) {
+                    scheduleValidator.validateUserAvailability(
+                            session.getInstructorId(), sStart, sEnd, "Giảng viên", id, null
+                    );
+                }
+
+                // 2. Kiểm tra Trợ giảng (Operator)
+                if (session.getOperatorId() != null) {
+                    scheduleValidator.validateUserAvailability(
+                            session.getOperatorId(), sStart, sEnd, "Trợ giảng", id, null
+                    );
+                }
+
+                // 3. Kiểm tra Học viên (Student)
+                if (session.getStudentId() != null) {
+                    scheduleValidator.validateUserAvailability(
+                            session.getStudentId(), sStart, sEnd, "Học viên", id, null
+                    );
+                }
             }
         }
 
@@ -476,6 +582,15 @@ public class CoachingServiceImpl implements CoachingService {
                 throw new RuntimeException("Sinh viên chưa thanh toán học phí!");
             }
             session.setIsPaid(true);
+        }else if (status == ECoachingStatus.COMPLETED) {
+            if (session.getStatus() != ECoachingStatus.CONFIRMED) {
+                throw new RuntimeException("Chỉ có thể hoàn thành phiên Coaching khi nó đang ở trạng thái ĐÃ XÁC NHẬN (CONFIRMED)!");
+            }
+        }
+        else if (status == ECoachingStatus.CANCELED) {
+            if (session.getStatus() == ECoachingStatus.COMPLETED) {
+                throw new RuntimeException("Không thể hủy một phiên Coaching đã hoàn thành!");
+            }
         }
         session.setStatus(status);
         coachingRepo.save(session);
@@ -527,12 +642,13 @@ public class CoachingServiceImpl implements CoachingService {
             }
         } else {
             session.setOperatorStatus(EOperatorStatus.REJECTED);
+            String targetUrl = frontendUrl + "/admin/coaching-sessions";
             if (admin != null) {
                 notificationFacadeService.sendNotification(
                         admin.getId(),
                         "❌ Trợ giảng từ chối lớp: " + session.getTitle(),
                         "Nhân viên hỗ trợ đã từ chối nhận lớp Coaching này. Vui lòng gán Trợ giảng khác.",
-                        "/admin/coaching-sessions",
+                        targetUrl,
                         null,
                         NotificationChannel.WEB_AND_EMAIL
                 );

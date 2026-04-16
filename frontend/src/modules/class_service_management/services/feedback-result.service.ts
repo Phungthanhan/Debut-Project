@@ -20,11 +20,12 @@ export interface FeedbackDetail extends FeedbackResult {
 }
 
 export const FeedbackResultService = {
-  getByClass(classId: number) {
-    return request.get(`/admin/classes/${classId}/feedbacks`);
+  // 🌟 THÊM params ĐỂ HỖ TRỢ PHÂN TRANG VÀ LỌC
+  getByClass(classId: number, params?: any) {
+    return request.get(`/admin/classes/${classId}/feedbacks`, { params });
   },
-  getByInstructor(instructorId: number) {
-    return request.get(`/admin/instructors/${instructorId}/feedbacks`);
+  getByInstructor(instructorId: number, params?: any) {
+    return request.get(`/admin/instructors/${instructorId}/feedbacks`, { params });
   },
   getDetail(id: number) {
     return request.get(`/admin/feedbacks/${id}`);

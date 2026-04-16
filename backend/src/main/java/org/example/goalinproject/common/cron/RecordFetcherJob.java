@@ -23,6 +23,8 @@ public class RecordFetcherJob {
     private final CoachingSessionRepository coachingSessionRepo;
 
     @Scheduled(cron = "0 0/30 * * * ?")
+    //0 * * * * ?
+    //0 0/30 * * * ?
     public void fetchMeetRecordings() {
         log.info("🤖 [CRON-JOB] Đang quét link Google Meet Record cho TẤT CẢ các lớp...");
 
@@ -42,21 +44,16 @@ public class RecordFetcherJob {
 
         for (ClassSchedule schedule : schedules) {
             try {
-                if (schedule.getClassId() == null) continue;
+                // 🔥 SỬA: Kiểm tra GoogleEventId nằm trên SCHEDULE, không phải clazz!
+                if (schedule.getGoogleEventId() == null) continue;
 
-                ClassEntity clazz = classRepo.findById(schedule.getClassId()).orElse(null);
-                if (clazz == null || clazz.getGoogleEventId() == null || clazz.getCreateBy() == null) continue;
+                // 🔥 SỬA: Truyền null vào adminId vì Bot là người tạo phòng
+                String recordUrl = googleMeetService.getRecordingUrlFromEvent(null, schedule.getGoogleEventId());
 
-                // 🛠️ ĐÃ SỬA: createBy bây giờ chính là ID (Long), nên gán trực tiếp luôn!
-                Long adminId = clazz.getCreateBy();
-
-                if (adminId != null) {
-                    String recordUrl = googleMeetService.getRecordingUrlFromEvent(adminId, clazz.getGoogleEventId());
-                    if (recordUrl != null && !recordUrl.isEmpty()) {
-                        schedule.setRecordingUrl(recordUrl);
-                        classScheduleRepo.save(schedule);
-                        log.info("✅ [WORKSHOP] Đã lưu link Record cho Schedule ID: " + schedule.getId());
-                    }
+                if (recordUrl != null && !recordUrl.isEmpty()) {
+                    schedule.setRecordingUrl(recordUrl);
+                    classScheduleRepo.save(schedule);
+                    log.info("✅ [WORKSHOP] Đã lưu link Record cho Schedule ID: " + schedule.getId());
                 }
             } catch (Exception e) {
                 log.error("❌ [WORKSHOP] Lỗi xử lý Schedule ID {}: {}", schedule.getId(), e.getMessage());
@@ -65,41 +62,32 @@ public class RecordFetcherJob {
     }
 
     // ==========================================
-    // NHIỆM VỤ 2: QUÉT COACHING 1:1 (Có lọc phễu chống trùng lặp)
+    // NHIỆM VỤ 2: QUÉT COACHING 1:1
     // ==========================================
     private void fetchCoachingRecords(LocalDateTime start, LocalDateTime end) {
         List<CoachingSlot> slots = coachingSlotRepo.findByEndTimeBetweenAndRecordingUrlIsNull(start, end);
 
         for (CoachingSlot slot : slots) {
             try {
-                if (slot.getSessionId() == null) continue;
+                // 🔥 SỬA: Kiểm tra GoogleEventId nằm trên SLOT, không phải session!
+                if (slot.getGoogleEventId() == null) continue;
 
-                CoachingSession session = coachingSessionRepo.findById(slot.getSessionId()).orElse(null);
-                if (session == null || session.getGoogleEventId() == null || session.getCreatedBy() == null) continue;
-
-                // 🛠️ SỬA TẠI ĐÂY:
-                // Vì session.getCreatedBy() bây giờ đã là Long (ID),
-                // bạn gán thẳng nó cho adminId luôn, không cần findByEmail nữa!
-                Long adminId = session.getCreatedBy();
-
-                // 1. Lấy TẤT CẢ video từ Google Meet của Event Coaching này
-                List<String> allGoogleUrls = googleMeetService.getAllRecordingUrlsFromEvent(adminId, session.getGoogleEventId());
+                // 🔥 SỬA: Truyền null vào adminId
+                List<String> allGoogleUrls = googleMeetService.getAllRecordingUrlsFromEvent(null, slot.getGoogleEventId());
 
                 if (allGoogleUrls != null && !allGoogleUrls.isEmpty()) {
 
-                    // 2. Lấy danh sách các Video ĐÃ ĐƯỢC LƯU
-                    List<String> usedUrls = coachingSlotRepo.findBySessionIdAndRecordingUrlIsNotNull(session.getId())
+                    // Logic chống trùng lặp giữ nguyên
+                    List<String> usedUrls = coachingSlotRepo.findBySessionIdAndRecordingUrlIsNotNull(slot.getSessionId())
                             .stream()
                             .map(CoachingSlot::getRecordingUrl)
                             .toList();
 
-                    // 3. Lọc ra cái Video MỚI TINH
                     String newRecordUrl = allGoogleUrls.stream()
                             .filter(url -> !usedUrls.contains(url))
                             .findFirst()
                             .orElse(null);
 
-                    // 4. Lưu cái video mới đó vào Slot hiện tại
                     if (newRecordUrl != null) {
                         slot.setRecordingUrl(newRecordUrl);
                         coachingSlotRepo.save(slot);

@@ -21,18 +21,30 @@ export const useAdminIamStore = defineStore('admin-iam', {
   actions: {
     unwrap(res: any) { return res.result || res.data || res; },
 
-    async fetchAdmins(page = 1, limit = 20, search = '') {
-      this.isLoading = true;
-      try {
-        const res = await superAdminService.getAdmins({ page, limit, search });
-        const payload = this.unwrap(res);
-        if (payload?.content) {
-            this.adminUsers = payload.content;
-            this.totalAdmins = payload.totalElements;
-        }
-      } catch (e) { console.error(e); } 
-      finally { this.isLoading = false; }
-    },
+    // Trong file super-admin.store.ts (phần actions)
+
+async fetchAdmins(page: number = 1, limit: number = 20, search: string = '', role: string = '') {
+    this.isLoading = true;
+    try {
+      // Gom các tham số lại
+      const params: any = { page, limit };
+      if (search) params.search = search;
+      if (role) params.role = role; // <--- Thêm role vào để truyền xuống Backend
+
+      // Truyền params vào API
+      const res = await superAdminService.getAdmins(params);
+      
+      const payload = this.unwrap(res);
+      if (payload?.content) {
+          this.adminUsers = payload.content;
+          this.totalAdmins = payload.page?.totalElements || payload.totalElements || 0;
+      }
+    } catch (e) { 
+      console.error(e); 
+    } finally { 
+      this.isLoading = false; 
+    }
+  },
 
     async inviteAdmin(email: string, roleIds: number[]) {
       this.isLoading = true;

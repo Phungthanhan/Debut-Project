@@ -8,43 +8,76 @@ import { ElMessage } from "element-plus";
 
 export type { CoachingSession };
 export { CoachingStatus };
+
 export const useCoachingStore = defineStore("coaching", {
   state: () => ({
     sessions: [] as CoachingSession[],
     total: 0,
     loading: false,
-    // Lưu filter vào store nếu muốn giữ trạng thái khi chuyển trang (Optional)
     filters: {
       search: "",
       status: "",
       priceRange: "",
       dateRange: null as [string, string] | null,
+      studentId: null as number | null,
+      instructorId: null as number | null,
+      operatorId: null as number | null,
+      sortBy: "createdAt",
+      sortDir: "desc"
     },
   }),
 
   actions: {
     // 1. Lấy danh sách
-   async fetchSessions(page: number, size: number) {
+    async fetchSessions(page: number, size: number) {
       this.loading = true;
       try {
-        const params = {
+        let actualSortBy = this.filters.sortBy;
+        let actualSortDir = this.filters.sortDir;
+
+        if (this.filters.sortBy && this.filters.sortBy.includes('_')) {
+            const parts = this.filters.sortBy.split('_');
+            actualSortBy = parts[0] || this.filters.sortBy; 
+            actualSortDir = parts[1] || "desc"; 
+        } else {
+            actualSortDir = "desc"; 
+        }
+
+        // 🌟 KHỞI TẠO PARAMS VỚI CÁC GIÁ TRỊ CƠ BẢN
+        // Dùng Record<string, any> để TypeScript không báo lỗi khi ta gắn thêm property động
+        const params: Record<string, any> = {
           page,
           size,
-          search: this.filters.search?.trim(),
-          status: this.filters.status,
-          priceRange: this.filters.priceRange,
-          dateRange:
-            this.filters.dateRange && this.filters.dateRange.length === 2
-              ? this.filters.dateRange.join(",")
-              : undefined,
+          sort: `${actualSortBy},${actualSortDir}`
         };
 
-        const res: any = await CoachingService.getAll(params);
-        
-        // 🛠️ ĐÃ SỬA: Lấy .data trước, đề phòng trường hợp có/không có Axios Interceptor
-        const responseData = res.data ? res.data : res;
+        // 🌟 CHỈ ĐẨY VÀO PARAMS NHỮNG TRƯỜNG NÀO THỰC SỰ CÓ GIÁ TRỊ (BỎ QUA CHUỖI RỖNG VÀ NULL)
+        if (this.filters.search?.trim()) {
+            params.search = this.filters.search.trim();
+        }
+        if (this.filters.status) {
+            params.status = this.filters.status;
+        }
+        if (this.filters.priceRange) {
+            params.priceRange = this.filters.priceRange;
+        }
+        if (this.filters.dateRange && this.filters.dateRange.length === 2) {
+            params.dateRange = this.filters.dateRange.join(",");
+        }
+        if (this.filters.studentId !== null && this.filters.studentId !== undefined) {
+            params.studentId = this.filters.studentId;
+        }
+        if (this.filters.instructorId !== null && this.filters.instructorId !== undefined) {
+            params.instructorId = this.filters.instructorId;
+        }
+        if (this.filters.operatorId !== null && this.filters.operatorId !== undefined) {
+            params.operatorId = this.filters.operatorId;
+        }
 
-        // 🛠️ ĐÃ SỬA: Truy cập vào responseData.result
+        // Gọi API với params đã được làm sạch
+        const res: any = await CoachingService.getAll(params);
+        const responseData = res.data ? res.data : res;
+        
         if (responseData && responseData.result) {
           this.sessions = responseData.result.content || [];
           this.total = responseData.result.totalElements || 0;
@@ -61,6 +94,8 @@ export const useCoachingStore = defineStore("coaching", {
       }
     },
 
+    // ... (Giữ nguyên các hành động create, update, delete, changeStatus, saveSchedule bên dưới của bạn) ...
+    
     // 2. Tạo mới
     async createSession(data: CoachingSession) {
       try {
@@ -90,7 +125,6 @@ export const useCoachingStore = defineStore("coaching", {
       try {
         await CoachingService.delete(id);
         ElMessage.success("Đã xóa thành công");
-        // Xóa xong thì xóa luôn trong state để đỡ phải fetch lại (Optimistic UI)
         this.sessions = this.sessions.filter((s) => s.id !== id);
         this.total--;
         return true;

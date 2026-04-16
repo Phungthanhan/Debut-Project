@@ -22,6 +22,10 @@ export interface LessonResponse {
   title: string;
   video_url: string;
   order_index: number;
+  // 🔥 THÊM 3 DÒNG NÀY VÀO:
+  content_type?: string; 
+  content?: string;
+  attachmentUrl?: string;
 }
 
 export interface CreateLessonRequest {
@@ -70,7 +74,9 @@ export const lmsAdminService = {
   deleteLesson(lessonId: number) {
     return request.delete<any, any>(`${BASE_URL}/lessons/${lessonId}`);
   },
-
+  deleteCourse(courseId: number) {
+    return request.delete<any, any>(`/admin/lms/courses/${courseId}`);
+  },
   getQuizByCourse(courseId: number) {
     return request.get<any, any>(`${BASE_URL}/${courseId}/quiz`);
   },
@@ -89,6 +95,14 @@ export const lmsAdminService = {
   },
   createPath(payload: { title: string; description?: string; durationDays?: number }) {
     return request.post<any, any>(`/admin/lms/paths`, payload);
+  },
+  updatePath(pathId: number, payload: any) {
+    return request.put(`/admin/lms/paths/${pathId}`, payload);
+  },
+
+  // 🌟 THÊM API XÓA LỘ TRÌNH
+  deletePath(pathId: number) {
+    return request.delete(`/admin/lms/paths/${pathId}`);
   },
   getCoursesByPath(pathId: number) {
     return request.get<any, any>(`/admin/lms/paths/${pathId}/courses`);
@@ -118,6 +132,13 @@ export const lmsAdminService = {
   // 🔥 THÊM MỚI: Gọi API Gia hạn DL
   extendDeadline(userId: number, payload: { newDeadline: string }) {
     return request.put<any, any>(`/admin/lms/paths/employees/${userId}/extend-deadline`, payload);
+  },
+  getDashboardStats() {
+    return request.get<any, any>(`/admin/lms/paths/dashboard/stats`);
+  },
+  getAdminDashboardStats() {
+    // dành cho admin quản lý
+    return request.get('/admin/lms/dashboard/overview');
   },
   // ==========================================
   // 🎓 API CẤU HÌNH CHỨNG CHỈ (ADMIN)

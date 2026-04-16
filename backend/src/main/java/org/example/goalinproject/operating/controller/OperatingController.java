@@ -258,4 +258,17 @@ public class    OperatingController {
                 .result(operatingService.getIncidents(id, type))
                 .build();
     }
+
+    // Thêm API tạo link tự động
+    @PostMapping("/{id}/meeting-link/generate")
+    @PreAuthorize("hasAuthority('OPERATING_ACTION_EXECUTE')")
+    public ApiResponse<String> generateMeetingLink(
+            @PathVariable Long id,
+            @RequestParam String type,
+            @CurrentUser User user
+    ) {
+        // Gọi xuống service để xử lý
+        String link = operatingService.generateMeetingLink(id, type, user.getId());
+        return ApiResponse.success(link);
+    }
 }

@@ -15,4 +15,6 @@ public interface BlueprintMatchingTagRepository extends JpaRepository<BlueprintM
     List<Long> findTagIdsByBlueprintId(@Param("blueprintId") Long blueprintId);
 
     void deleteByBlueprintId(Long blueprintId);
+
+    List<BlueprintMatchingTag> findByBlueprintId(Long blueprintId);
 }

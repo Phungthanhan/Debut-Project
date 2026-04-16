@@ -35,31 +35,32 @@ public interface ClassBookingRepository extends JpaRepository<ClassBooking, Long
             "ORDER BY cb.updatedAt DESC")
     List<Long> findPendingSurveyIds(@Param("studentId") Long studentId);
 
-    // =========================================================================
-    // API 4.5: Lấy Biểu đồ nhiệt Bể chờ
-    // 🔥 ĐÃ FIX LẤY "BÙA HỘ MỆNH": Bao gồm WAITING, PROPOSED_MATCH, và CONFIRMED rớt lớp
-    // =========================================================================
     @Query(value = "SELECT " +
-            "bts.day_of_week, " +
-            "bts.time_slot, " +
+            "'FLEXIBLE' AS day_of_week, " +
+            "'Tùy chọn' AS time_slot, " +
             "t.tag_key, " +
             "COUNT(DISTINCT cb.student_id), " +
             "sp.target_type, " +
             "pw.name, " +
             "cb.target_session_index " +
             "FROM class_bookings cb " +
-            "JOIN booking_time_slots bts ON cb.id = bts.booking_id " +
             "JOIN blueprint_matching_tags brt ON cb.blueprint_id = brt.blueprint_id " +
             "JOIN tags t ON brt.tag_id = t.id " +
             "JOIN student_profiles sp ON cb.student_id = sp.user_id " +
             "JOIN coaching_pathways pw ON cb.pathway_id = pw.id " +
             "WHERE (cb.status IN ('WAITING', 'PROPOSED_MATCH') " +
             "   OR (cb.status = 'CONFIRMED' AND cb.matched_class_id IS NULL)) " +
-            "GROUP BY bts.day_of_week, bts.time_slot, t.tag_key, sp.target_type, pw.name, cb.target_session_index " +
+            "GROUP BY t.tag_key, sp.target_type, pw.name, cb.target_session_index " +
             "ORDER BY COUNT(DISTINCT cb.student_id) DESC",
             nativeQuery = true)
     List<Object[]> getPoolHeatmapData();
-
+    @Query("SELECT cb FROM ClassBooking cb " +
+            "JOIN BlueprintMatchingTag brt ON cb.blueprintId = brt.blueprintId " +
+            "JOIN Tag t ON brt.tagId = t.id " +
+            "WHERE t.tagKey = :tagKey " +
+            "AND (cb.status IN ('WAITING', 'PROPOSED_MATCH') " +
+            "  OR (cb.status = 'CONFIRMED' AND cb.matchedClassId IS NULL))")
+    List<ClassBooking> findWaitingBookingsByTag(@Param("tagKey") String tagKey);
     List<ClassBooking> findByBlueprintIdAndStatusOrderByCreatedAtAsc(Long blueprintId, BookingStatus status);
 
     @Query("SELECT cb FROM ClassBooking cb " +
@@ -169,4 +170,21 @@ public interface ClassBookingRepository extends JpaRepository<ClassBooking, Long
 
     Optional<ClassBooking> findFirstByStudentIdAndPathwayIdAndStatusInOrderByUpdatedAtDesc(
             Long studentId, Long pathwayId, List<BookingStatus> statuses);
+    @Query("SELECT cb FROM ClassBooking cb " +
+            "JOIN BookingTimeSlot bs ON cb.id = bs.bookingId " +
+            "WHERE (cb.status IN ('WAITING', 'PROPOSED_MATCH') " +
+            "   OR (cb.status = 'CONFIRMED' AND cb.matchedClassId IS NULL)) " +
+            "AND bs.dayOfWeek = :dayOfWeek " +
+            "AND bs.timeSlot = :timeSlot " +
+            "ORDER BY cb.createdAt ASC")
+    List<ClassBooking> findWaitingBookingsBySchedule(
+            @Param("dayOfWeek") org.example.goalinproject.coaching_group.enums.DayOfWeekEnum dayOfWeek,
+            @Param("timeSlot") String timeSlot);
+    @Query("SELECT bs.dayOfWeek, bs.timeSlot, COUNT(DISTINCT cb.studentId) " +
+            "FROM ClassBooking cb " +
+            "JOIN BookingTimeSlot bs ON cb.id = bs.bookingId " +
+            "WHERE (cb.status IN ('WAITING', 'PROPOSED_MATCH') " +
+            "   OR (cb.status = 'CONFIRMED' AND cb.matchedClassId IS NULL)) " +
+            "GROUP BY bs.dayOfWeek, bs.timeSlot")
+    List<Object[]> countWaitingStudentsBySchedule();
 }

@@ -31,9 +31,19 @@ public class AdminCategoryController {
 
     @PutMapping("/{id}")
     public ApiResponse<AffiliateQuizCategory> update(@PathVariable Long id, @RequestBody AffiliateQuizCategory cat) {
-        cat.setId(id);
+        // Tìm record cũ trong DB
+        AffiliateQuizCategory existingCat = categoryRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục"));
+
+        existingCat.setName(cat.getName());
+        existingCat.setDescription(cat.getDescription());
+
+        // Lưu lại
         return ApiResponse.<AffiliateQuizCategory>builder()
-                .code(1000).result(categoryRepository.save(cat)).build();
+                .code(1000)
+                .message("Cập nhật danh mục thành công")
+                .result(categoryRepository.save(existingCat))
+                .build();
     }
 
     @DeleteMapping("/{id}")

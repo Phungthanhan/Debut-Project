@@ -1,60 +1,90 @@
+
 <script setup lang="ts">
-import { Users, ArrowRight, Zap, CheckCircle2, Clock } from 'lucide-vue-next';
-import type { Package } from '../models';
+import { computed } from "vue";
+import { Users, ArrowRight, Zap, CheckCircle2 } from "lucide-vue-next";
+import type { Package } from "../models";
 
 const props = defineProps<{
   pkg: Package;
-  variant: 'workshop' | 'course'; 
+  variant: "workshop" | "course";
 }>();
 
-const emit = defineEmits(['click-detail']);
+const emit = defineEmits(["click-detail"]);
 
 const formatPrice = (price: number) => {
-  if (!price || price === 0) return 'Miễn phí';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
+  if (!price || price === 0) return "Miễn phí";
+  return new Intl.NumberFormat("vi-VN", {
+    style: "currency",
+    currency: "VND",
+  }).format(price);
 };
 
 const handleClick = () => {
-  emit('click-detail', props.pkg.id);
+  emit("click-detail", props.pkg.id);
 };
 
-const getClassType = (pkg: any) => pkg.classTypeName || pkg.class_type_name || 'Khóa học';
+const getClassType = (pkg: any) =>
+  pkg.classTypeName || pkg.class_type_name || "Khóa học";
+
+// 🔥 BẮT CHUẨN MỌI ĐỊNH DẠNG ẢNH TỪ API (thumbnailUrl, thumbnail, image)
+const coverImage = computed(() => {
+  const p = props.pkg as any;
+  return p.thumbnailUrl || p.thumbnail || p.image || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=800&auto=format&fit=crop';
+});
+
+const difficulty = computed(() => (props.pkg as any).difficultyLevel);
+const enrolledCount = computed(() => (props.pkg as any).totalEnrolled);
+
+// 🔥 LẤY NGÀY DIỄN RA CHO WORKSHOP (Thay cho "12 Tháng 3" gõ cứng)
+const eventDate = computed(() => {
+  const dateStr = (props.pkg as any).startDate;
+  if (!dateStr) return null;
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return null;
+  return {
+    day: d.getDate(),
+    month: `Tháng ${d.getMonth() + 1}`
+  };
+});
 </script>
 
 <template>
-  
-  <div 
+  <div
     v-if="variant === 'workshop'"
     class="group relative h-full cursor-pointer hover:-translate-y-3 transition-all duration-500"
     @click="handleClick"
   >
     <div class="absolute inset-0 bg-white/10 rounded-3xl backdrop-blur-md border border-white/20 shadow-xl transition-all group-hover:bg-white/20 group-hover:border-white/30 group-hover:shadow-2xl group-hover:shadow-blue-900/30"></div>
-    
+
     <div class="relative flex flex-col h-full rounded-3xl overflow-hidden p-4">
       <div class="h-52 relative rounded-2xl overflow-hidden mb-4 shadow-md">
         <div class="absolute inset-0 bg-gradient-to-t from-blue-900/60 to-transparent z-10"></div>
-        <img 
-          :src="pkg.image || 'https://images.unsplash.com/photo-1515187029135-18ee286d815b?q=80&w=800&auto=format&fit=crop'" 
+        <img
+          :src="coverImage"
           class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
         />
-        <div class="absolute top-3 left-3 z-20 bg-orange-500 text-white px-3 py-1.5 rounded-xl flex flex-col items-center text-xs font-bold shadow-lg">
-          <span class="text-xl leading-none font-extrabold">12</span>
-          <span class="text-[9px] uppercase">Tháng 3</span>
+        
+        <div v-if="eventDate" class="absolute top-3 left-3 z-20 bg-orange-500 text-white px-3 py-1.5 rounded-xl flex flex-col items-center text-xs font-bold shadow-lg">
+          <span class="text-xl leading-none font-extrabold">{{ eventDate.day }}</span>
+          <span class="text-[9px] uppercase">{{ eventDate.month }}</span>
+        </div>
+        <div v-else class="absolute top-3 left-3 z-20 bg-orange-500 text-white px-3 py-1.5 rounded-xl flex items-center text-xs font-bold shadow-lg uppercase">
+          Sắp diễn ra
         </div>
       </div>
 
       <div class="flex-1 flex flex-col text-white">
         <div class="text-[11px] uppercase tracking-wider text-orange-300 font-bold mb-3 flex items-center gap-2">
           <div class="w-2 h-2 rounded-full bg-orange-400 animate-pulse"></div>
-          Workshop Online
+          Workshop / Sự kiện
         </div>
-        
+
         <h3 class="text-2xl font-bold leading-tight mb-3 group-hover:text-orange-200 transition-colors line-clamp-2 drop-shadow-sm">
           {{ pkg.name }}
         </h3>
-        
+
         <p class="text-blue-100 text-sm line-clamp-2 mb-6 opacity-90">
-          {{ pkg.description }}
+          {{ pkg.description || 'Chương trình mang lại kiến thức thực chiến và mở rộng mạng lưới quan hệ.' }}
         </p>
 
         <div class="mt-auto flex items-center justify-between border-t border-white/10 pt-4">
@@ -70,22 +100,37 @@ const getClassType = (pkg: any) => pkg.classTypeName || pkg.class_type_name || '
     </div>
   </div>
 
-  <div 
+  <div
     v-else
     class="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl hover:shadow-blue-100/50 transition-all duration-300 flex flex-col h-full cursor-pointer overflow-hidden relative"
     @click="handleClick"
   >
     <div class="h-52 relative overflow-hidden bg-gray-100">
-      <img 
-         :src="pkg.image || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=800&auto=format&fit=crop'" 
-         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+      <img
+        :src="coverImage"
+        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
       />
-      <div class="absolute top-4 left-4">
+      
+      <div class="absolute top-3 left-3 flex gap-2">
+        <div
+          v-if="difficulty"
+          class="backdrop-blur-md bg-white/90 shadow-sm px-2 py-1 rounded text-xs font-bold uppercase tracking-wide border border-white/50"
+          :class="difficulty === 'BEGINNER' ? 'text-emerald-700 bg-emerald-50/90' : difficulty === 'INTERMEDIATE' ? 'text-amber-700 bg-amber-50/90' : 'text-rose-700 bg-rose-50/90'"
+        >
+          {{ difficulty === "BEGINNER" ? "Cơ bản" : difficulty === "INTERMEDIATE" ? "Trung cấp" : "Nâng cao" }}
+        </div>
+      </div>
+
+      <div class="absolute top-4 right-4" v-if="!pkg.isPopular">
         <span class="inline-block bg-blue-600/90 backdrop-blur text-white text-[10px] font-bold px-3 py-1.5 rounded-lg shadow-sm uppercase tracking-wide">
           {{ getClassType(pkg) }}
         </span>
       </div>
-      <div v-if="pkg.isPopular" class="absolute top-4 right-4 z-10 bg-orange-500 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1 animate-bounce">
+
+      <div
+        v-if="pkg.isPopular"
+        class="absolute top-4 right-4 z-10 bg-orange-500 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1 animate-bounce"
+      >
         <Zap class="w-3 h-3 fill-current" /> HOT
       </div>
     </div>
@@ -97,31 +142,42 @@ const getClassType = (pkg: any) => pkg.classTypeName || pkg.class_type_name || '
         {{ pkg.name }}
       </h3>
 
-      <div class="flex items-center gap-5 text-sm text-gray-500 mb-5">
-         <div class="flex items-center gap-1.5">
+      <div class="flex flex-col gap-2 text-sm text-gray-500 mb-5">
+        <div class="flex items-center gap-5">
+          <div class="flex items-center gap-1.5">
             <Users class="w-4 h-4 text-blue-500" />
-            <span>Lớp tiêu chuẩn</span>
-         </div>
-         <div class="flex items-center gap-1.5">
+            <span>{{ (pkg as any).targetStudentCount ? `Tối đa ${(pkg as any).targetStudentCount} HV` : 'Lớp tiêu chuẩn' }}</span>
+          </div>
+          <div class="flex items-center gap-1.5">
             <CheckCircle2 class="w-4 h-4 text-green-500" />
             <span>Có chứng chỉ</span>
-         </div>
+          </div>
+        </div>
+
+        <div v-if="enrolledCount && enrolledCount > 0" class="flex items-center gap-1.5 mt-1">
+          <span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md flex items-center gap-1">
+            🔥 Đã có {{ enrolledCount }}+ học viên tham gia
+          </span>
+        </div>
       </div>
 
       <p class="text-sm text-gray-600 line-clamp-2 mb-6 flex-1 leading-relaxed">
-        {{ pkg.description }}
+        {{ pkg.description || 'Chương trình được thiết kế bài bản, tập trung vào thực chiến giúp bạn nắm vững kiến thức.' }}
       </p>
 
       <div class="flex items-end justify-between pt-5 border-t border-gray-50 mt-auto">
-         <div>
-            <div class="text-[11px] text-gray-400 font-bold uppercase mb-1">Học phí ưu đãi</div>
-            <div class="text-2xl font-extrabold text-orange-600 leading-none">{{ formatPrice(pkg.price) }}</div>
-         </div>
-         <button class="flex items-center gap-2 text-sm font-bold text-blue-600 hover:text-orange-600 transition-colors bg-blue-50 hover:bg-orange-50 px-4 py-2 rounded-xl">
-           Chi tiết <ArrowRight class="w-4 h-4" />
-         </button>
+        <div>
+          <div class="text-[11px] text-gray-400 font-bold uppercase mb-1">
+            Học phí ưu đãi
+          </div>
+          <div class="text-2xl font-extrabold text-orange-600 leading-none">
+            {{ formatPrice(pkg.price) }}
+          </div>
+        </div>
+        <button class="flex items-center gap-2 text-sm font-bold text-blue-600 hover:text-orange-600 transition-colors bg-blue-50 hover:bg-orange-50 px-4 py-2 rounded-xl">
+          Chi tiết <ArrowRight class="w-4 h-4" />
+        </button>
       </div>
     </div>
   </div>
-
 </template>

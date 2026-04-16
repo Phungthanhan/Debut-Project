@@ -77,14 +77,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("SELECT DISTINCT u FROM User u " +
             "JOIN u.roles r " +
-            "WHERE r.name = 'OFFICE_STAFF' " +
+            "WHERE r.isSystemRole = true " +
             "AND u.status = org.example.goalinproject.user.enums.UserStatus.ACTIVE " +
             "AND (:keyword = '' " +
             "     OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')))")
     Page<User> searchOperators(@Param("keyword") String keyword, Pageable pageable);
   
-  @Query("SELECT DISTINCT u FROM User u JOIN u.roles r JOIN r.permissions p WHERE p.code = :permissionCode")
-    List<User> findUsersByPermissionCode(@Param("permissionCode") String permissionCode);
+  @Query("SELECT DISTINCT u FROM User u JOIN u.roles r JOIN r.permissions p WHERE p.name = :permissionCode")
+    List<User> findUsersByPermissionName(@Param("permissionName") String permissionName);
 
     // 4. Tìm User dựa trên Email (bảng users) hoặc Số điện thoại (bảng student_profiles)
     @Query("SELECT u FROM User u " +
@@ -113,5 +113,17 @@ public interface UserRepository extends JpaRepository<User, Long> {
             @Param("studentId") Long studentId,
             @Param("currentClassId") Long currentClassId
     );
+    @Query("SELECT DISTINCT u FROM User u " +
+            "LEFT JOIN u.roles r " +
+            "LEFT JOIN r.permissions p " +
+            "WHERE r.isSystemRole = true " +
+            "OR p.name = 'IS_AFFILIATE'")
+    List<User> findLmsEligibleUsers();
+    @Query("SELECT DISTINCT u FROM User u JOIN u.roles r WHERE r.isSystemRole = true")
+    List<User> findInternalStaff();
+
+    // 🔥 THÊM HÀM NÀY: Tìm tất cả User đang giữ quyền Admin (Giả sử Role name là ADMIN hoặc SUPER_ADMIN)
+    @Query("SELECT u FROM User u JOIN u.roles r WHERE r.name IN ('OFFICE_ADMIN', 'SUPER_ADMIN')")
+    List<User> findAdminsToNotify();
 
 }

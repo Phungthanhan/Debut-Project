@@ -15,9 +15,9 @@ public class NotificationAsyncConfig {
     @Bean(name = "notificationExecutor")
     public Executor taskExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(10); // Mặc định có 10 "nhân viên" thường trực
-        executor.setMaxPoolSize(50);  // Tăng cường lên tối đa 50 khi cao điểm
-        executor.setQueueCapacity(500); // Hàng đợi chờ nếu cả 50 nhân viên đều bận
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(50);
+        executor.setQueueCapacity(500);
         executor.setThreadNamePrefix("Mail-Worker-");
         executor.initialize();
         return executor;

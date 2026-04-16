@@ -392,6 +392,60 @@ const marqueeInstructors = [...baseInstructors, ...baseInstructors, ...baseInstr
     </section>
 
   </div>
+
+  <footer class="py-20 relative z-10 bg-slate-900 text-slate-400 border-t border-slate-800 overflow-hidden">
+      <div class="giant-letter absolute bottom-[-10%] left-[-5%] z-0" style="--fill-color: rgba(6, 182, 212, 0.03); --stroke-color: rgba(6, 182, 212, 0.1);">G</div>
+      
+      <div class="container mx-auto px-6 relative z-10 grid grid-cols-1 md:grid-cols-5 gap-12 text-center md:text-left">
+        <div class="md:col-span-2 space-y-5 flex flex-col items-center md:items-start">
+          <img src="@/assets/images/about/Logo.png" alt="Goalin Logo" class="w-40 md:w-48 h-auto brightness-0 invert" />
+          <p class="text-slate-400 font-medium text-sm leading-relaxed max-w-md">
+            Goalin Academy - Nền tảng phân tích và định hướng sự nghiệp chuyên sâu dựa trên mô hình DISC tiên tiến. Khai phá tiềm năng, kiến tạo tương lai.
+          </p>
+          <div class="flex gap-4 pt-3 text-slate-500">
+            <a href="#" class="hover:text-cyan-400 transition-colors"><i class="fab fa-facebook text-xl"></i></a>
+            <a href="#" class="hover:text-cyan-400 transition-colors"><i class="fab fa-linkedin text-xl"></i></a>
+            <a href="#" class="hover:text-cyan-400 transition-colors"><i class="fab fa-youtube text-xl"></i></a>
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          <h5 class="text-white font-black text-lg tracking-wide mb-5">Học Viên</h5>
+          <ul class="space-y-3 text-sm font-medium">
+            <li><a href="/auth/login" class="hover:text-cyan-400 transition-colors">Đăng nhập Portal</a></li>
+            <li><a href="/classes" class="hover:text-cyan-400 transition-colors">Thư viện Lớp học</a></li>
+            <li><a href="/enrollment/orders" class="hover:text-cyan-400 transition-colors">Lịch sử thanh toán</a></li>
+            <li><a href="/disc/test" class="hover:text-cyan-400 transition-colors">Làm bài Test DISC</a></li>
+          </ul>
+        </div>
+
+        <div class="space-y-4">
+          <h5 class="text-white font-black text-lg tracking-wide mb-5">Giảng Viên</h5>
+          <ul class="space-y-3 text-sm font-medium">
+            <li><a href="/instructor/dashboard" class="hover:text-orange-400 transition-colors">Dashboard Instructor</a></li>
+            <li><a href="/instructor/coaching" class="hover:text-orange-400 transition-colors">Quản lý lớp Coaching</a></li>
+            <li><a href="/instructor/classes" class="hover:text-orange-400 transition-colors">Lớp học & Workshop</a></li>
+            <li><a href="/instructor/workshop-proposals" class="hover:text-orange-400 transition-colors">Gửi đề xuất Workshop</a></li>
+          </ul>
+        </div>
+
+        <div class="space-y-4">
+          <h5 class="text-white font-black text-lg tracking-wide mb-5">Kết Nối</h5>
+          <ul class="space-y-3 text-sm font-medium">
+            <li><a href="#" class="hover:text-purple-400 transition-colors">Về Goalin Academy</a></li>
+            <li><a href="#" class="hover:text-purple-400 transition-colors">Hỗ trợ kỹ thuật</a></li>
+            <li><a href="#" class="hover:text-purple-400 transition-colors">Điều khoản dịch vụ</a></li>
+            <li><a href="#" class="hover:text-purple-400 transition-colors">Chính sách bảo mật</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="container mx-auto px-6 mt-16 pt-8 border-t border-slate-800 text-center relative z-10">
+        <p class="text-xs text-slate-600 font-medium">
+          © 2024 Goalin Academy. All rights reserved. Developed by Goalin Dev Team.
+        </p>
+      </div>
+    </footer>C
 </template>
 
 <style scoped>

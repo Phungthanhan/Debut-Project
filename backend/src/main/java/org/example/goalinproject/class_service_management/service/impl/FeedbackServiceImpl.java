@@ -41,16 +41,46 @@ public class FeedbackServiceImpl implements FeedbackService {
             throw new RuntimeException("constraint_violation: Form này đã có học viên nộp bài, không thể chỉnh sửa để bảo toàn dữ liệu lịch sử.");
         }
     }
+    // Hàm kiểm tra chứa số
+    private boolean containsNumber(String input) {
+        if (input == null) return false;
+        return input.matches(".*\\d.*");
+    }
+
+    // Hàm kiểm tra mã độc (XSS)
+    private void validateNoXSS(String input, String fieldName) {
+        if (input != null && (input.contains("<") || input.contains(">"))) {
+            throw new RuntimeException(fieldName + " không được chứa ký tự đặc biệt (<, >) để chống mã độc!");
+        }
+    }
+    private String sanitize(String input) {
+        return input == null ? "" : input.replaceAll("[<>]", "").trim();
+    }
 
     // --- FORM LOGIC ---
     @Override
-    public PageResponse<FeedbackForm> getAllForms(int page, int size, String search, Boolean isActive, String appliesTo) {
-        PageRequest pageable = PageRequest.of(page - 1, size, Sort.by("id").descending());
+    public PageResponse<FeedbackForm> getAllForms(int page, int size, String search, Boolean isActive, String appliesTo, String sortStr) {
 
-        if (search != null && !search.isEmpty()) {
-            search = "%" + search.toLowerCase() + "%";
+        // 🌟 1. XỬ LÝ LOGIC SORTING TỪ FRONTEND GỬI LÊN
+        String sortBy = "createdAt"; // Mặc định sort theo ngày tạo
+        Sort.Direction sortDirection = Sort.Direction.DESC;
+
+        if (sortStr != null && sortStr.contains(",")) {
+            String[] sortParams = sortStr.split(",");
+            sortBy = sortParams[0];
+            if (sortParams.length > 1 && sortParams[1].equalsIgnoreCase("asc")) {
+                sortDirection = Sort.Direction.ASC;
+            }
+        }
+
+        // Tạo PageRequest với Sort động thay vì fix cứng "id"
+        PageRequest pageable = PageRequest.of(page - 1, size, Sort.by(sortDirection, sortBy));
+
+        // 🌟 2. CÁC LOGIC TÌM KIẾM CŨ GIỮ NGUYÊN
+        if (search != null && !search.trim().isEmpty()) {
+            search = "%" + search.trim().toLowerCase() + "%";
         } else {
-            search = "";
+            search = "%%"; // Mẹo: Dùng "%%" để lấy tất cả, tránh lỗi PostgreSQL
         }
 
         if (appliesTo == null) appliesTo = "";
@@ -65,13 +95,34 @@ public class FeedbackServiceImpl implements FeedbackService {
                 .totalPages(pageData.getTotalPages())
                 .build();
     }
-
     @Override
     @Transactional
     public FeedbackForm createForm(FeedbackFormRequest request) {
+        String code = request.getCode() != null ? request.getCode().trim() : "";
+        String name = request.getName() != null ? request.getName().trim() : "";
+
+        if (code.isEmpty() || name.isEmpty()) {
+            throw new RuntimeException("Mã và Tên Form không được để trống!");
+        }
+        validateNoXSS(code, "Mã Form");
+        validateNoXSS(name, "Tên Form");
+
+        // 🌟 2. KIỂM TRA SỐ (Chỉ áp dụng cho Tên Form)
+        if (containsNumber(name)) {
+            throw new RuntimeException("Tên Form chỉ được nhập chữ, không được chứa số!");
+        }
+
+        if (formRepository.existsByCode(code)) {
+            throw new RuntimeException("Mã Form này đã tồn tại. Vui lòng chọn mã khác!");
+        }
+        // Kiểm tra trùng Mã Form
+        if (formRepository.existsByCode(code)) {
+            throw new RuntimeException("Mã Form này đã tồn tại. Vui lòng chọn mã khác!");
+        }
+
         FeedbackForm form = FeedbackForm.builder()
-                .code(request.getCode())
-                .name(request.getName())
+                .code(code)
+                .name(name)
                 .appliesTo(request.getAppliesTo())
                 .version(request.getVersion() != null ? request.getVersion() : 1)
                 .isActive(true)
@@ -89,7 +140,13 @@ public class FeedbackServiceImpl implements FeedbackService {
     @Transactional
     public FeedbackForm updateForm(Long id, FeedbackFormRequest request) {
         FeedbackForm form = getFormDetail(id);
-        form.setName(request.getName());
+        String cleanName = sanitize(request.getName());
+
+        if (cleanName.isEmpty()) {
+            throw new RuntimeException("Tên Form không được để trống!");
+        }
+
+        form.setName(cleanName);
         form.setAppliesTo(request.getAppliesTo());
         return formRepository.save(form);
     }
@@ -120,16 +177,29 @@ public class FeedbackServiceImpl implements FeedbackService {
     @Transactional
     public FeedbackFormQuestion addQuestion(Long formId, FeedbackQuestionRequest request) {
         checkFormUsage(formId); // 🔥 CHẶN THÊM NẾU FORM ĐÃ ĐƯỢC SỬ DỤNG
+        if (!formRepository.existsById(formId)) throw new RuntimeException("Form không tồn tại");
+        String content = request.getContent() != null ? request.getContent().trim() : "";
+        if (content.isEmpty()) throw new RuntimeException("Nội dung câu hỏi không được để trống!");
 
-        if (!formRepository.existsById(formId)) {
-            throw new RuntimeException("Form không tồn tại");
+        // 🌟 1. CHỈ KIỂM TRA MÃ ĐỘC (Không dùng containsNumber ở đây)
+        validateNoXSS(content, "Nội dung câu hỏi");
+
+        String cleanContent = sanitize(request.getContent());
+        if (cleanContent.isEmpty()) throw new RuntimeException("Nội dung câu hỏi không được để trống!");
+
+        // Đảm bảo Options là JSON hợp lệ nếu là trắc nghiệm
+        if (("multiple_choice".equals(request.getQuestionType()) || "checkbox".equals(request.getQuestionType()))
+                && (request.getOptions() == null || request.getOptions().isEmpty() || "null".equals(request.getOptions()))) {
+            throw new RuntimeException("Câu hỏi trắc nghiệm phải có ít nhất 2 lựa chọn!");
         }
+
         FeedbackFormQuestion question = FeedbackFormQuestion.builder()
                 .feedbackFormId(formId)
-                .content(request.getContent())
+                .content(cleanContent)
                 .questionType(request.getQuestionType())
-                .orderIndex(request.getOrderIndex())
+                .orderIndex(request.getOrderIndex() != null ? request.getOrderIndex() : 1)
                 .options(request.getOptions())
+                .isRequired(request.getIsRequired() != null ? request.getIsRequired() : true)
                 .build();
         return questionRepository.save(question);
     }
@@ -139,7 +209,14 @@ public class FeedbackServiceImpl implements FeedbackService {
     public FeedbackFormQuestion updateQuestion(Long questionId, FeedbackQuestionRequest request) {
         FeedbackFormQuestion question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new RuntimeException("Câu hỏi không tồn tại"));
+        String cleanContent = sanitize(request.getContent());
+        if (cleanContent.isEmpty()) throw new RuntimeException("Nội dung câu hỏi không được để trống!");
 
+        // Đảm bảo Options là JSON hợp lệ nếu là trắc nghiệm
+        if (("multiple_choice".equals(request.getQuestionType()) || "checkbox".equals(request.getQuestionType()))
+                && (request.getOptions() == null || request.getOptions().isEmpty() || "null".equals(request.getOptions()))) {
+            throw new RuntimeException("Câu hỏi trắc nghiệm phải có ít nhất 2 lựa chọn!");
+        }
         checkFormUsage(question.getFeedbackFormId()); // 🔥 CHẶN SỬA NẾU FORM ĐÃ ĐƯỢC SỬ DỤNG
 
         question.setContent(request.getContent());

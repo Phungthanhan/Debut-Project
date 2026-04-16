@@ -4,6 +4,7 @@ import { lmsAdminService, type CourseResponse, type LessonResponse, type CreateC
 import { useAppStore } from '@/stores/app.store';
 import { QuestionBankService, type QuestionBank } from '../services/question-bank.service';
 
+
 export const useLmsAdminStore = defineStore('lmsAdmin', () => {
   const appStore = useAppStore();
   
@@ -11,7 +12,7 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
   const currentLessons = ref<LessonResponse[]>([]);
   const currentQuiz = ref<any>(null);
 
-  // 🌟 THÊM STATE ĐỂ LƯU CÂU HỎI TỪ NGÂN HÀNG
+  const totalBankQuestionsCount = ref(0);
   const bankQuestions = ref<QuestionBank[]>([]);
   const isBankLoading = ref(false);
 
@@ -216,6 +217,20 @@ const hideCourse = async (courseId: number) => {
     }
   };
 
+const fetchDashboardStats = async () => {
+    isLoading.value = true;
+    try {
+      const res: any = await lmsAdminService.getDashboardStats();
+      return res.result || res.data || null;
+    } catch (error) {
+      console.error('Lỗi lấy thống kê Dashboard', error);
+      appStore.notifyError('Lỗi tải dữ liệu tổng quan!');
+      return null;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
   const fetchCoursesByPath = async (pathId: number) => {
     try {
       const res: any = await lmsAdminService.getCoursesByPath(pathId);
@@ -275,6 +290,24 @@ const hideCourse = async (courseId: number) => {
       employees.value = res.result || res.data || [];
     } catch (error) {
       console.error('Lỗi lấy danh sách Nhân sự:', error);
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+const deleteCourse = async (courseId: number) => {
+    try {
+      isLoading.value = true;
+      const res: any = await lmsAdminService.deleteCourse(courseId);
+      if (res.code === 1000) {
+        // Xóa luôn khóa học đó khỏi danh sách hiển thị trên màn hình cho mượt
+        courses.value = courses.value.filter((c: any) => c.id !== courseId);
+        return true;
+      }
+      return false;
+    } catch (error: any) {
+      console.error(error);
+      return false;
     } finally {
       isLoading.value = false;
     }
@@ -365,6 +398,52 @@ const hideCourse = async (courseId: number) => {
       isSubmitting.value = false;
     }
   };
+  const updatePath = async (pathId: number, payload: any) => {
+    isSubmitting.value = true;
+    try {
+      await lmsAdminService.updatePath(pathId, payload); 
+      await fetchPaths();
+      return true;
+    } catch (error: any) {
+      appStore.notifyError(error.response?.data?.message || 'Lỗi cập nhật lộ trình');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+
+  // Xóa lộ trình
+  const deletePath = async (pathId: number) => {
+    isLoading.value = true;
+    try {
+      await lmsAdminService.  deletePath(pathId); // 💡 Nhớ thêm hàm này bên lms-admin.service.ts: return request.delete(`/admin/lms/paths/${id}`)
+      paths.value = paths.value.filter((p: any) => p.id !== pathId);
+      return true;
+    } catch (error: any) {
+      appStore.notifyError(error.response?.data?.message || 'Lỗi xóa lộ trình');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+  // 🔥 ACTION MỚI: Kéo thả đổi vị trí
+  const reorderLessons = async (courseId: number, lessonIds: number[]) => {
+    try {
+      await QuestionBankService.reorderLessons(courseId, lessonIds);
+      // Cập nhật lại danh sách local ngay lập tức
+      await fetchLessons(courseId);
+    } catch (error) {
+      appStore.notifyError('Lỗi cập nhật thứ tự bài giảng');
+    }
+  };
+  const fetchBankQuestionCount = async (categoryId: number) => {
+    try {
+      const res: any = await QuestionBankService.getBankQuestionCount(categoryId);
+      totalBankQuestionsCount.value = res.result || 0;
+    } catch (error) {
+      console.error(error);
+    }
+  };
 
 
   return {
@@ -376,16 +455,20 @@ const hideCourse = async (courseId: number) => {
     bankQuestions,
     isBankLoading,
     paths,
+    totalBankQuestionsCount,
     currentPathCourses,
 
     // Xuất biến danh sách Nhân sự ra để Vue Components có thể gọi tới
     employees,
 
+    fetchBankQuestionCount,
     fetchCourses,
     createCourse,
     fetchLessons,
     createLesson,
     fetchQuiz,
+    deletePath,
+    updatePath,
     saveQuizConfig,
     publishCourse,
     hideCourse,
@@ -404,5 +487,8 @@ const hideCourse = async (courseId: number) => {
     extendDeadline,
     fetchBankQuestions,
     saveCertificateConfig,
+    reorderLessons,
+    deleteCourse,
+    fetchDashboardStats
   };
 });

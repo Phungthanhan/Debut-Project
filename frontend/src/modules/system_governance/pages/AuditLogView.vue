@@ -1,235 +1,248 @@
-<!-- frontend/src/modules/system_governance/pages/AuditLogView.vue -->
 <template>
-  <div class="page-container">
-    <div class="page-header">
+  <div class="page-container bg-slate-50 min-h-screen p-8">
+    <div class="page-header flex justify-between items-center mb-6">
       <div>
-        <h1 class="page-title">Nhật ký Hệ thống</h1>
-        <p class="page-subtitle">
-          Theo dõi lịch sử thay đổi dữ liệu và bảo mật.
+        <h1 class="text-2xl font-bold text-slate-800">Nhật ký Hệ thống</h1>
+        <p class="text-slate-500 text-sm">
+          Theo dõi chi tiết các thay đổi dữ liệu từ quản trị viên
         </p>
       </div>
-      <div class="header-actions">
-        <el-button @click="refreshData" :loading="store.isLoading" circle>
-          <el-icon><Refresh /></el-icon>
-        </el-button>
-        <el-button type="primary" @click="handleExport">
-          <el-icon class="mr-2"><Download /></el-icon> Xuất báo cáo
-        </el-button>
-      </div>
+      <BaseButton
+        @click="refreshData"
+        variant="outline"
+        size="sm"
+        :loading="store.isLoading"
+      >
+        <RefreshCw class="w-4 h-4 mr-2" /> Làm mới
+      </BaseButton>
     </div>
 
-    <el-card shadow="never" class="filter-card mb-4">
-      <el-row :gutter="16">
-        <el-col :span="8">
-          <el-input
+    <BaseCard class="mb-6 border-none shadow-sm p-6">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
+        <div class="md:col-span-5">
+          <label
+            class="text-[11px] font-bold text-slate-400 uppercase mb-2 block ml-1"
+          >
+            Tìm kiếm
+          </label>
+          <BaseInput
             v-model="filters.keyword"
-            placeholder="Tìm theo Email, Action..."
-            :prefix-icon="Search"
+            placeholder="Tìm kiếm theo email..."
+            @input="onInputSearch"
             clearable
-            @clear="handleSearch"
-            @keyup.enter="handleSearch"
-          />
-        </el-col>
-        <el-col :span="6">
+          >
+            <template #prefix
+              ><Search class="w-4 h-4 text-slate-400"
+            /></template>
+          </BaseInput>
+        </div>
+
+        <div class="md:col-span-4">
+          <label
+            class="text-[11px] font-bold text-slate-400 uppercase mb-2 block ml-1"
+          >
+            Khoảng thời gian (Tối đa 100 ngày)
+          </label>
           <el-date-picker
             v-model="filters.dateRange"
             type="daterange"
-            range-separator="-"
+            range-separator="→"
             start-placeholder="Từ ngày"
             end-placeholder="Đến ngày"
             style="width: 100%"
             value-format="YYYY-MM-DD"
-            @change="handleSearch"
+            :clearable="true"
+            @change="onFilterChange"
           />
-        </el-col>
-        <el-col :span="5">
-          <el-select
-            v-model="filters.actionType"
-            placeholder="Loại hành động"
-            clearable
-            filterable
-            style="width: 100%"
-            @change="handleSearch"
+        </div>
+
+        <div class="md:col-span-3">
+          <label
+            class="text-[11px] font-bold text-slate-400 uppercase mb-2 block ml-1"
           >
-            <el-option
-              v-for="action in store.actionTypes"
-              :key="action"
-              :label="action"
-              :value="action"
-            />
-          </el-select>
-        </el-col>
-        <el-col :span="5" class="text-right">
-          <el-button type="primary" @click="handleSearch" icon="Filter"
-            >Lọc dữ liệu</el-button
-          >
-        </el-col>
-      </el-row>
-    </el-card>
-
-    <el-card shadow="never" class="table-card">
-      <el-table
-        :data="store.auditLogs"
-        style="width: 100%"
-        v-loading="store.isLoading"
-        :header-cell-style="{ background: '#f8fafc', color: '#64748b' }"
-      >
-        <el-table-column label="Thời gian" width="180">
-          <template #default="{ row }">
-            <div class="time-col">
-              <span class="date">{{ formatDate(row.createdAt).date }}</span>
-              <span class="time">{{ formatDate(row.createdAt).time }}</span>
-            </div>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="Người thực hiện" min-width="220">
-          <template #default="{ row }">
-            <div class="actor-col">
-              <el-avatar :size="32" :style="{ background: stringToColor(row.actorEmail) }">
-                {{ row.actorEmail?.charAt(0).toUpperCase() }}
-              </el-avatar>
-              <div class="actor-info">
-                <span class="email">{{ row.actorEmail }}</span>
-                <el-tag size="small" type="info" effect="plain" class="role-tag">
-                  {{ row.actorRole }}
-                </el-tag>
-              </div>
-            </div>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="Hành động" width="150">
-          <template #default="{ row }">
-            <el-tag :type="getActionColor(row.action)" effect="light" round>
-              {{ row.action }}
-            </el-tag>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="Đối tượng" width="180">
-          <template #default="{ row }">
-            <el-tag type="info" effect="plain" class="entity-tag">
-              {{ row.targetEntity }}
-            </el-tag>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="Chi tiết" min-width="120" align="center">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="viewDetail(row)">
-              Xem JSON
-            </el-button>
-          </template>
-        </el-table-column>
-
-        <template #empty>
-          <el-empty description="Không tìm thấy nhật ký nào." />
-        </template>
-      </el-table>
-
-      <div class="pagination-wrapper">
-        <el-pagination
-          background
-          layout="total, prev, pager, next"
-          :total="100"
-          @current-change="handlePageChange"
-        />
+            Lọc hành động
+          </label>
+          <BaseSelect v-model="filters.actionType" @change="onFilterChange">
+            <option value="">Tất cả hành động</option>
+            <option
+              v-for="act in dynamicActionOptions"
+              :key="act.value"
+              :value="act.value"
+            >
+              {{ act.label }}
+            </option>
+          </BaseSelect>
+        </div>
       </div>
-    </el-card>
+    </BaseCard>
+
+    <BaseCard class="p-0 border-none shadow-sm overflow-hidden bg-white">
+      <div v-if="filteredAuditLogs && filteredAuditLogs.length > 0">
+        <div class="w-full overflow-x-auto">
+          <div class="min-w-[1200px]">
+            <BaseTable
+              :data="paginatedAuditLogs"
+              :columns="auditColumns"
+              :loading="store.isLoading"
+              :page-size="1000"
+            />
+          </div>
+        </div>
+
+        <div class="p-4 flex justify-between items-center border-t bg-white">
+          <span class="text-xs text-slate-400 ml-4 font-medium">
+            Hiển thị trang {{ currentPage }} /
+            {{ Math.ceil(filteredAuditLogs.length / pageSize) }} (Tổng:
+            {{ filteredAuditLogs.length }} bản ghi)
+          </span>
+          <el-pagination
+            background
+            layout="prev, pager, next"
+            :total="filteredAuditLogs.length"
+            :page-size="pageSize"
+            :current-page="currentPage"
+            @current-change="handlePageChange"
+          />
+        </div>
+      </div>
+
+      <div
+        v-else-if="!store.isLoading"
+        class="py-12 flex flex-col justify-center items-center"
+      >
+        <span class="text-sm text-slate-400"
+          >Không tìm thấy dữ liệu nhật ký phù hợp.</span
+        >
+      </div>
+    </BaseCard>
 
     <el-dialog
       v-model="showModal"
       title="Chi tiết Thay đổi"
-      width="600px"
-      align-center
+      width="650px"
+      append-to-body
     >
-      <div class="json-viewer">
-        <pre>{{ selectedLogDetails }}</pre>
+      <div
+        class="bg-[#0f172a] rounded-xl p-6 max-h-[500px] overflow-auto border border-slate-700 shadow-2xl"
+      >
+        <pre class="text-[#38bdf8] font-mono text-[13px] leading-relaxed">{{
+          selectedLogDetails
+        }}</pre>
       </div>
+      <template #footer>
+        <div class="flex justify-end p-2">
+          <BaseButton variant="primary" @click="showModal = false">
+            Đóng cửa sổ
+          </BaseButton>
+        </div>
+      </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from "vue";
-import { useSuperAdminStore } from '@/modules/system_governance/stores/super-admin.store';
-import { Search, Refresh, Download, Filter } from "@element-plus/icons-vue";
+import { ref, reactive, onMounted, onUnmounted, h, computed, watch } from "vue";
+import { useAuditLogStore } from "@/modules/system_governance/stores/audit-log.store";
+import { Search, RefreshCw, Eye, Clock, FileText } from "lucide-vue-next";
+import { debounce } from "lodash-es";
 import { ElMessage } from "element-plus";
 
-const store = useSuperAdminStore();
+// Base Components
+import BaseCard from "@/shared/components/base/BaseCard.vue";
+import BaseTable from "@/shared/components/base/BaseTable.vue";
+import BaseButton from "@/shared/components/base/BaseButton.vue";
+import BaseBadge from "@/shared/components/base/BaseBadge.vue";
+import BaseAvatar from "@/shared/components/base/BaseAvatar.vue";
+import BaseInput from "@/shared/components/base/BaseInput.vue";
+import BaseSelect from "@/shared/components/base/BaseSelect.vue";
+
+const store = useAuditLogStore();
 const showModal = ref(false);
 const selectedLogDetails = ref("");
 
+const currentPage = ref(1);
+const pageSize = ref(50); // Cắt 50 dòng / trang trên trình duyệt
+
 const filters = reactive({
   keyword: "",
-  dateRange: null as string[] | null, // Fix kiểu dữ liệu
+  dateRange: null as any,
   actionType: "",
 });
 
-onMounted(() => {
-  // 1. Lấy dữ liệu ban đầu
-  handleSearch();
-  // 2. Lấy danh sách Action cho dropdown
-  store.fetchAuditActions();
+const auditDataList = computed(() => {
+  const data = store.auditLogs as any;
+  return data?.content || data || [];
 });
 
-// --- Handlers ---
+const filteredAuditLogs = computed(() => {
+  let list = auditDataList.value;
 
-// 🔥 SỬA QUAN TRỌNG: Đóng gói tham số lọc
-const getFilterParams = (page: number) => {
-  const params: any = {
-    page: page,
-    limit: 20,
-    // Nếu chuỗi rỗng thì gửi undefined để Backend nhận là null (bỏ qua lọc)
-    search: filters.keyword ? filters.keyword.trim() : undefined,
-    action: filters.actionType || undefined,
-  };
-
-  // Tách mảng ngày thành from_date và to_date
-  if (filters.dateRange && filters.dateRange.length === 2) {
-    params.from_date = filters.dateRange[0];
-    params.to_date = filters.dateRange[1];
+  if (filters.actionType) {
+    list = list.filter((log: any) => log.action === filters.actionType);
   }
 
-  return params;
-};
-
-const handleSearch = () => {
-  const params = getFilterParams(1); // Luôn reset về trang 1 khi bấm Lọc
-  store.fetchAuditLogs(params);
-};
-
-const handlePageChange = (page: number) => {
-  const params = getFilterParams(page); // Giữ nguyên bộ lọc hiện tại, chỉ đổi trang
-  store.fetchAuditLogs(params);
-};
-
-const refreshData = () => {
-  filters.keyword = "";
-  filters.dateRange = null;
-  filters.actionType = "";
-  handleSearch();
-  ElMessage.success("Đã làm mới dữ liệu");
-};
-
-// ... (Các hàm viewDetail, formatDate, getActionColor giữ nguyên) ...
-const viewDetail = (row: any) => {
-  try {
-    const before = row.beforeData ? JSON.parse(row.beforeData) : "Không có";
-    const after = row.afterData ? JSON.parse(row.afterData) : "Không có";
-    selectedLogDetails.value = JSON.stringify(
-      { TRƯỚC: before, SAU: after },
-      null,
-      2,
+  if (filters.keyword.trim()) {
+    const kw = filters.keyword.trim().toLowerCase();
+    list = list.filter(
+      (log: any) =>
+        (log.actorEmail && log.actorEmail.toLowerCase().includes(kw)) ||
+        (log.targetEntity && log.targetEntity.toLowerCase().includes(kw)) ||
+        (log.action && log.action.toLowerCase().includes(kw)),
     );
-  } catch (e) {
-    selectedLogDetails.value = `Before: ${row.beforeData}\nAfter: ${row.afterData}`;
   }
+
+  return list;
+});
+
+const paginatedAuditLogs = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value;
+  const end = start + pageSize.value;
+  return filteredAuditLogs.value.slice(start, end);
+});
+
+const knownActions = ref<Set<string>>(
+  new Set(["CREATE", "UPDATE", "DELETE", "UPDATE_RULE", "TOGGLE_FEATURE"]),
+);
+
+watch(
+  auditDataList,
+  (newList) => {
+    if (newList && newList.length > 0) {
+      newList.forEach((item: any) => {
+        if (item.action) knownActions.value.add(item.action);
+      });
+    }
+  },
+  { immediate: true },
+);
+
+const dynamicActionOptions = computed(() => {
+  return Array.from(knownActions.value).map((action: string) => ({
+    label: action.length > 45 ? action.substring(0, 45) + "..." : action,
+    value: action,
+  }));
+});
+
+const safeParse = (data: any) => {
+  if (typeof data !== "string") return data || "TRỐNG";
+  try {
+    return JSON.parse(data);
+  } catch (e) {
+    return data;
+  }
+};
+
+const viewDetail = (row: any) => {
+  const before = safeParse(row.beforeData);
+  const after = safeParse(row.afterData);
+  selectedLogDetails.value = JSON.stringify(
+    { CŨ: before, MỚI: after },
+    null,
+    2,
+  );
   showModal.value = true;
 };
 
-// ... (Các helper stringToColor, handleExport giữ nguyên) ...
 const formatDate = (isoStr: string) => {
   if (!isoStr) return { date: "--", time: "--" };
   const d = new Date(isoStr);
@@ -238,133 +251,210 @@ const formatDate = (isoStr: string) => {
     time: d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
   };
 };
-const getActionColor = (action: string) => {
-  if (action?.includes("CREATE")) return "success";
-  if (action?.includes("UPDATE")) return "warning";
-  if (action?.includes("DELETE")) return "danger";
-  return "info";
+
+const auditColumns = [
+  {
+    key: "stt",
+    label: "STT",
+    render: (_: any, row: any) => {
+      const indexInArray = filteredAuditLogs.value.findIndex(
+        (item: any) => item.id === row.id,
+      );
+      const validIndex = indexInArray !== -1 ? indexInArray : 0;
+
+      return h(
+        "span",
+        { class: "px-4 py-4 text-slate-400 text-[12px] font-mono" },
+        validIndex + 1,
+      );
+    },
+  },
+  {
+    key: "createdAt",
+    label: "Thời gian",
+    render: (val: string) =>
+      h("div", { class: "px-4 py-4 flex items-center gap-2" }, [
+        h(Clock, { class: "w-3.5 h-3.5 text-slate-400 shrink-0" }),
+        h("div", null, [
+          h(
+            "p",
+            { class: "text-[13px] font-bold text-slate-700 whitespace-nowrap" },
+            formatDate(val).date,
+          ),
+          h("p", { class: "text-[11px] text-slate-400" }, formatDate(val).time),
+        ]),
+      ]),
+  },
+  {
+    key: "actorEmail",
+    label: "Người thực hiện",
+    render: (val: string, row: any) =>
+      h("div", { class: "px-4 py-4 flex items-center gap-3" }, [
+        h(BaseAvatar, { name: val, size: "sm", class: "shrink-0 shadow-sm" }),
+        h("div", { class: "min-w-0" }, [
+          h(
+            "p",
+            { class: "text-sm font-semibold text-slate-700 truncate" },
+            val,
+          ),
+          h(
+            "p",
+            {
+              class:
+                "text-[10px] text-slate-400 uppercase font-medium truncate",
+            },
+            row.actorRole || "SYSTEM",
+          ),
+        ]),
+      ]),
+  },
+  {
+    key: "action",
+    label: "Hành động / Nội dung",
+    render: (val: string) => {
+      const isLong = val && val.includes(" ");
+      return h("div", { class: "px-4 py-4" }, [
+        isLong
+          ? h("div", { class: "flex items-start gap-2" }, [
+              h(FileText, { class: "w-4 h-4 mt-0.5 text-blue-500 shrink-0" }),
+              h(
+                "span",
+                { class: "text-sm text-slate-600 leading-snug break-words" },
+                val,
+              ),
+            ])
+          : h(
+              BaseBadge,
+              {
+                variant: val?.includes("CREATE")
+                  ? "success"
+                  : val?.includes("DELETE")
+                    ? "destructive"
+                    : val?.includes("UPDATE")
+                      ? "warning"
+                      : "primary",
+                class: "font-bold px-3 py-1 rounded-md text-[10px]",
+              },
+              () => val,
+            ),
+      ]);
+    },
+  },
+  {
+    key: "targetEntity",
+    label: "Đối tượng",
+    render: (val: string) =>
+      h("div", { class: "px-4 py-4" }, [
+        h(
+          "span",
+          {
+            class:
+              "px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded text-slate-600 font-mono text-[11px] inline-block max-w-[150px] truncate text-center",
+            title: val,
+          },
+          val || "N/A",
+        ),
+      ]),
+  },
+  {
+    key: "details",
+    label: "Chi tiết",
+    render: (_: any, row: any) =>
+      h("div", { class: "px-4 py-4 flex justify-start" }, [
+        h(
+          BaseButton,
+          {
+            variant: "ghost",
+            size: "sm",
+            class:
+              "text-slate-400 hover:text-primary-600 transition-all rounded-full p-2",
+            onClick: () => viewDetail(row),
+          },
+          () => h(Eye, { class: "w-5 h-5" }),
+        ),
+      ]),
+  },
+];
+
+onMounted(() => {
+  handleSearch();
+});
+
+const onInputSearch = debounce(() => {
+  currentPage.value = 1;
+}, 300);
+
+onUnmounted(() => {
+  onInputSearch.cancel();
+});
+
+const onFilterChange = () => {
+  currentPage.value = 1;
+  handleSearch();
 };
-const stringToColor = (str: string) => {
-  let hash = 0;
-  if (!str) return "#ccc";
-  for (let i = 0; i < str.length; i++) {
-    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+
+const handlePageChange = (page: number) => {
+  currentPage.value = page;
+};
+
+const handleSearch = () => {
+  const params: any = {
+    page: 1,
+    limit: 500, // Đặt Limit đúng 500 dòng/request theo yêu cầu để tránh nặng server
+  };
+
+  if (filters.dateRange && filters.dateRange.length === 2) {
+    const fromStr = filters.dateRange[0];
+    const toStr = filters.dateRange[1];
+
+    // FIX: TÍNH TOÁN RÀNG BUỘC 100 NGÀY TỐI ĐA
+    const fromDateObj = new Date(fromStr);
+    const toDateObj = new Date(toStr);
+    const diffTime = Math.abs(toDateObj.getTime() - fromDateObj.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    if (diffDays > 100) {
+      ElMessage.warning(
+        "Khoảng cách lọc thời gian không được vượt quá 100 ngày!",
+      );
+      return; // Dừng lại, không gọi API làm nặng Server
+    }
+
+    // FIX: BỎ TIME T00:00:00 ĐỂ KHÔNG BỊ LỖI 400 LocalDate
+    params.fromDate = fromStr;
+    params.toDate = toStr;
+    params.from_date = fromStr;
+    params.to_date = toStr;
   }
-  const c = (hash & 0x00ffffff).toString(16).toUpperCase();
-  return "#" + "00000".substring(0, 6 - c.length) + c;
+
+  store.fetchAuditLogs(params);
 };
-const handleExport = () => {
-  ElMessage.info("Tính năng đang phát triển");
+
+const refreshData = () => {
+  filters.keyword = "";
+  filters.dateRange = null;
+  filters.actionType = "";
+  currentPage.value = 1;
+  handleSearch();
 };
 </script>
 
 <style scoped>
-.page-container {
-  padding: 24px;
-  max-width: 1200px;
-  margin: 0 auto;
-  background: #f8fafc;
-  min-height: 100vh;
+:deep(.base-table) {
+  width: 100%;
+  table-layout: auto;
 }
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
+:deep(.base-table th) {
+  padding: 16px !important;
+  background-color: #f8fafc !important;
+  color: #64748b !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  text-transform: uppercase;
+  border-bottom: 2px solid #f1f5f9;
+  text-align: left !important;
 }
-.page-title {
-  font-size: 24px;
-  font-weight: 700;
-  color: #1e293b;
-  margin: 0;
-}
-.page-subtitle {
-  color: #64748b;
-  font-size: 14px;
-  margin: 4px 0 0;
-}
-
-.filter-card {
-  border-radius: 8px;
-  border: none;
-}
-.table-card {
-  border-radius: 8px;
-  border: none;
-  overflow: hidden;
-}
-
-/* Table Columns */
-.time-col {
-  display: flex;
-  flex-direction: column;
-}
-.time-col .date {
-  font-weight: 600;
-  color: #334155;
-  font-size: 13px;
-}
-.time-col .time {
-  font-size: 12px;
-  color: #94a3b8;
-}
-
-.actor-col {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.actor-info {
-  display: flex;
-  flex-direction: column;
-}
-.actor-info .email {
-  font-weight: 500;
-  font-size: 13px;
-  color: #1e293b;
-}
-.actor-info .role-hint {
-  font-size: 11px;
-  color: #64748b;
-}
-
-.entity-tag {
-  font-family: monospace;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-}
-
-.pagination-wrapper {
-  display: flex;
-  justify-content: flex-end;
-  padding: 16px 0;
-}
-.json-viewer {
-  background: #1e293b;
-  color: #a5b4fc;
-  padding: 16px;
-  border-radius: 6px;
-  max-height: 400px;
-  overflow: auto;
-  font-family: "Consolas", monospace;
-  font-size: 12px;
-}
-
-.mb-4 {
-  margin-bottom: 16px;
-}
-.text-right {
-  text-align: right;
-}
-
-.role-tag {
-  font-size: 10px;
-  height: 18px;
-  line-height: 16px;
-  margin-top: 2px;
-  border: none;
-  padding: 0 4px;
-  background-color: #f1f5f9;
-  color: #64748b;
+:deep(.base-table td) {
+  padding: 0 !important;
 }
 </style>

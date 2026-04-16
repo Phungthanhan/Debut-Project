@@ -113,10 +113,10 @@ public class EnrollmentController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int limit,
             @RequestParam(required = false) String status,
-            @CurrentUser User currentUser // 🔥 Inject User
+            @CurrentUser User currentUser
     ) {
         return ResponseEntity.ok(ApiResponse.success(
-                enrollmentService.getMyClasses(page, limit, status, currentUser) // 🔥 Truyền User
+                enrollmentService.getMyClasses(page, limit, status, currentUser)
         ));
     }
 
@@ -124,7 +124,7 @@ public class EnrollmentController {
     @GetMapping("/classes/{classId}/join-info")
     public ResponseEntity<?> getJoinInfo(
             @PathVariable Long classId,
-            @CurrentUser User currentUser // 🔥 Inject User
+            @CurrentUser User currentUser
     ) {
         return ResponseEntity.ok(ApiResponse.success(enrollmentService.getJoinInfo(classId, currentUser)));
     }
@@ -133,7 +133,7 @@ public class EnrollmentController {
     @PostMapping("/consultation-requests")
     public ResponseEntity<?> createConsultation(
             @RequestBody ConsultationRequestModel req,
-            @CurrentUser User currentUser // 🔥 Có thể null nếu chưa login (Tùy logic Resolver)
+            @CurrentUser User currentUser
     ) {
         enrollmentService.createConsultationRequest(req, currentUser);
         return ResponseEntity.ok(ApiResponse.created("Request submitted"));
@@ -153,9 +153,8 @@ public class EnrollmentController {
     @PostMapping("/classes/{classId}/register")
     public ResponseEntity<?> registerFreeClass(
             @PathVariable Long classId,
-            @CurrentUser User currentUser // 🔥 Bắt buộc phải có User đăng nhập
+            @CurrentUser User currentUser
     ) {
-        // Gọi xuống Service để xử lý ghi danh (Enrollment) cho User vào Class này
         return ResponseEntity.ok(ApiResponse.builder()
                 .code(200)
                 .message("Đăng ký thành công")

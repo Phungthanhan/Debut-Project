@@ -15,4 +15,5 @@ public interface AffiliateCourseRepository extends JpaRepository<AffiliateCourse
     // 🔥 Hàm lấy orderIndex cao nhất hiện tại
     @Query("SELECT MAX(c.orderIndex) FROM AffiliateCourse c")
     Integer findMaxOrderIndex();
+    long countByStatus(String status);
 }

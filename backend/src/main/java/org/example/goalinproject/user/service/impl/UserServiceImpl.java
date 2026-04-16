@@ -1,5 +1,6 @@
 package org.example.goalinproject.user.service.impl;
 
+import com.google.api.client.util.Value;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 // --- ĐÃ BỎ EMAIL SERVICE VÀ THÊM FACADE ---
@@ -44,6 +45,9 @@ public class UserServiceImpl implements UserService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
+
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
 
     // --- SỬ DỤNG FACADE THAY CHO EMAIL SERVICE ---
     private final NotificationFacadeService notificationFacadeService;
@@ -203,12 +207,12 @@ public class UserServiceImpl implements UserService {
         try {
             Map<String, Object> params = new HashMap<>();
             params.put("rawPassword", randomPassword); // Pass tham số cho Template Router
-
+            String targetUrl = frontendUrl +"/auth/login";
             notificationFacadeService.sendNotification(
                     user.getId(),
                     "🛡️ Chào mừng Admin mới!",
                     "Tài khoản Office Admin của bạn đã được khởi tạo thành công.",
-                    "/auth/login", // Link đưa họ về trang đăng nhập
+                    targetUrl, // Link đưa họ về trang đăng nhập
                     NotificationType.NEW_ADMIN_PASSWORD,
                     NotificationChannel.WEB_AND_EMAIL,
                     params

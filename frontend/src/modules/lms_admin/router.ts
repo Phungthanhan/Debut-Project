@@ -2,11 +2,32 @@ import type { RouteRecordRaw } from 'vue-router';
 
 export const lmsAdminRoutes: RouteRecordRaw[] = [
   {
-    path: 'lms-manager', // Sẽ được nối vào layout Admin thành /admin/lms-manager
+    path: 'lms-manager', 
     name: 'AdminLmsManager',
     component: () => import('./pages/LmsCourseManagerPage.vue'),
     meta: { 
       title: 'Quản lý Đào tạo', 
+      requiresAuth: true,
+      requiresStaff: true
+    }
+  },
+  // 🔥 THÊM ROUTE MỚI CHO QUẢN LÝ HỎI ĐÁP (Q&A)
+  {
+    path: 'lms-qa',
+    name: 'AdminLmsQA',
+    component: () => import('./pages/LmsQAManagerPage.vue'),
+    meta: { 
+      title: 'Quản lý Hỏi đáp', 
+      requiresAuth: true,
+      requiresStaff: true 
+    }
+  },
+  {
+    path: 'lms-dashboard',
+    name: 'AdminLmsDashboard',
+    component: () => import('./pages/AdminLmsDashboardPage.vue'), // Đổi tên file cho khớp với Bước 1
+    meta: { 
+      title: 'Tổng quan Đào tạo', 
       requiresAuth: true,
       requiresStaff: true
     }
@@ -22,7 +43,6 @@ export const lmsAdminRoutes: RouteRecordRaw[] = [
     name: 'AdminLmsAssignments',
     component: () => import('./pages/LmsAffiliateAssignmentPage.vue'),
     meta: { title: 'Điều phối Lộ trình', requiresAuth: true, requiresStaff: true }
-
   },
   {
     path: 'lms-questions', 
@@ -34,7 +54,6 @@ export const lmsAdminRoutes: RouteRecordRaw[] = [
       requiresStaff: true
     }
   },
-  // 🔥 ROUTE MỚI DÀNH CHO MODULE GAMIFICATION (HUY HIỆU)
   {
     path: 'gamification-badges',
     name: 'AdminBadgeManagement',

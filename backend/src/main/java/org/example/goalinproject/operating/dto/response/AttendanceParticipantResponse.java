@@ -32,4 +32,7 @@ public class AttendanceParticipantResponse {
 
     @JsonProperty("email")
     private String email;
+
+    @JsonProperty("has_check_in_history")
+    private Boolean hasCheckInHistory;
 }

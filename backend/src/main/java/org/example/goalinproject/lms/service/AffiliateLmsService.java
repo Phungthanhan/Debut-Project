@@ -1,5 +1,6 @@
 package org.example.goalinproject.lms.service;
 
+import org.example.goalinproject.affiliate.dto.response.AffiliateProfileResponse;
 import org.example.goalinproject.lms.dto.request.*;
 import org.example.goalinproject.lms.dto.response.*;
 
@@ -30,19 +31,15 @@ public interface AffiliateLmsService {
     void updateLesson(Long lessonId, org.example.goalinproject.lms.dto.request.UpdateLessonRequest request);
     void publishCourse(Long courseId);
     void updateCourse(Long courseId, org.example.goalinproject.lms.dto.request.CreateCourseRequest request);
+    void deleteCourse(Long courseId);
     void deleteLesson(Long lessonId);
     LearningPathResponse createLearningPath(org.example.goalinproject.lms.dto.request.CreatePathRequest request);
     void addCourseToPath(Long pathId, org.example.goalinproject.lms.dto.request.AddCourseToPathRequest request);
     MyLearningPathResponse getMyLearningPath(Long currentUserId);
     List<LearningPathResponse> getAllPaths();
     List<CourseResponse> getCoursesByPath(Long pathId);
-
-    void assignPathToAffiliate(org.example.goalinproject.lms.dto.request.AssignPathRequest request);
-
-    // Thêm hàm lấy danh sách CTV để Admin chọn
-    List<AffiliateProfileResponse> getAllAffiliatesWithPaths();
-
-    void bulkAssignPathToAffiliates(org.example.goalinproject.lms.dto.request.BulkAssignPathRequest request);
+    LearningPathResponse updateLearningPath(Long id, CreatePathRequest request);
+    void deleteLearningPath(Long id);
 
     void swapCourseOrderInPath(Long pathId, Long courseId, String direction);
     void removeCourseFromPath(Long pathId, Long courseId);
@@ -52,5 +49,13 @@ public interface AffiliateLmsService {
 
     void evaluatePathCompletion(Long userId);
 
-    void extendAffiliateDeadline(Long userId, ExtendDeadlineRequest request);
+    AdminLmsDashboardResponse getAdminDashboardStats();
+
+    List<AffiliateProfileResponse> getAllAffiliatesWithPaths1();
+
+    void assignPathToAffiliate1(AssignPathRequest request);
+
+    void bulkAssignPathToAffiliates1(BulkAssignPathRequest request);
+
+    void extendAffiliateDeadline1(Long userId, ExtendDeadlineRequest request);
 }

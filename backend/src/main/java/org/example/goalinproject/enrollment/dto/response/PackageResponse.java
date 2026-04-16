@@ -15,6 +15,7 @@ public class PackageResponse {
 
     @JsonProperty("discount_price")
     private BigDecimal discountPrice;
+    private String thumbnailUrl;
 
     private String description;
 

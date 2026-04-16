@@ -5,15 +5,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.coaching_group.dto.request.CreateDraftClassFromPoolRequest;
 import org.example.goalinproject.coaching_group.dto.request.MoveStudentRequest;
 import org.example.goalinproject.coaching_group.dto.response.PoolHeatmapResponse;
+import org.example.goalinproject.coaching_group.dto.response.ScheduleHeatmapResponse;
 import org.example.goalinproject.coaching_group.dto.response.StudentInClassResponse;
 import org.example.goalinproject.coaching_group.enums.BookingStatus;
+import org.example.goalinproject.coaching_group.enums.DayOfWeekEnum;
 import org.example.goalinproject.coaching_group.service.AdminPoolManagementService;
 import org.example.goalinproject.enrollment.enums.EClassType;
-import org.example.goalinproject.entity.ClassBooking;
-import org.example.goalinproject.entity.ClassEntity;
-import org.example.goalinproject.entity.ClassParticipation;
+import org.example.goalinproject.entity.*;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
-import org.example.goalinproject.entity.StudentProfiles;
 import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +35,8 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
     private final CoachingPathwayRepository pathwayRepository;
     private final SessionBlueprintRepository sessionBlueprintRepository;
     private final ClassTypeRepository classTypeRepository;
+    private final BlueprintMatchingTagRepository blueprintMatchingTagRepository;
+    private final TagRepository tagRepository;
 
     @Override
     public List<PoolHeatmapResponse> getPoolHeatmap() {
@@ -143,31 +144,11 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
     // =======================================================================
     @Override
     public List<StudentInClassResponse> getStudentsByHeatmapCell(String tagKey, String timeSlot) {
-        log.info("Admin is viewing Heatmap Cell - Tag: {}, TimeSlot: {}", tagKey, timeSlot);
-
-        String dayOfWeekPrefix = "";
-        String exactTimeSlot = timeSlot;
-
-        if (timeSlot.contains("_")) {
-            String[] parts = timeSlot.split("_");
-            if (parts.length >= 2) {
-                dayOfWeekPrefix = parts[0];
-                exactTimeSlot = parts[1];
-            }
-            if (!exactTimeSlot.contains(":") && exactTimeSlot.matches(".*\\d.*")) {
-                exactTimeSlot += ":00";
-            }
-        }
-
-        org.example.goalinproject.coaching_group.enums.DayOfWeekEnum dayEnum =
-                org.example.goalinproject.coaching_group.enums.DayOfWeekEnum.valueOf(dayOfWeekPrefix);
-
-        List<ClassBooking> waitingBookings = classBookingRepository.findWaitingBookingsByTagAndTime(tagKey, dayEnum, exactTimeSlot);
+        log.info("Admin is viewing Pool Group - Tag: {}", tagKey);
+        List<ClassBooking> waitingBookings = classBookingRepository.findWaitingBookingsByTag(tagKey);
 
         return waitingBookings.stream().map(booking -> {
             StudentProfiles profile = studentProfileRepository.findByUserId(booking.getStudentId()).orElse(null);
-
-            // 🔥 LOGIC BẮT CONFLICT: Xác định em này có đang nằm ở lớp Draft khác không
             boolean isInOtherDraft = booking.getStatus() == BookingStatus.PROPOSED_MATCH && booking.getMatchedClassId() != null;
 
             return StudentInClassResponse.builder()
@@ -176,9 +157,9 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
                     .targetType(profile != null ? profile.getTargetType() : "UNKNOWN")
                     .discType(profile != null ? profile.getLatestDiscType() : tagKey)
                     .classId(booking.getMatchedClassId())
-                    .createdAt(booking.getCreatedAt())
+                    .createdAt(booking.getUpdatedAt() != null ? booking.getUpdatedAt() : booking.getCreatedAt())
                     .isInOtherDraft(isInOtherDraft)
-                    .isAlreadyMatched(false) // Trong ô Heatmap thì chỉ có WAITING hoặc PROPOSED
+                    .isAlreadyMatched(false)
                     .build();
         }).collect(Collectors.toList());
     }
@@ -313,5 +294,51 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
                     .isAlreadyMatched(isAlreadyMatched)
                     .build();
         }).collect(Collectors.toList());
+    }
+    @Override
+    @Transactional(readOnly = true)
+    public List<StudentInClassResponse> getStudentsBySchedule(String dayOfWeek, String timeSlot) {
+        // Parse String sang Enum
+        DayOfWeekEnum dayEnum = DayOfWeekEnum.valueOf(dayOfWeek.toUpperCase());
+        String shift = timeSlot.toUpperCase();
+
+        // Gọi Repo
+        List<ClassBooking> bookings = classBookingRepository.findWaitingBookingsBySchedule(dayEnum, shift);
+
+        // Map sang DTO trả về cho Frontend (Dùng chung DTO với hàm getStudentsInHeatmapCell)
+        return bookings.stream().map(booking -> {
+            StudentProfiles student = studentProfileRepository.findByUserId(booking.getStudentId()).orElse(null);
+            String studentName = student != null ? student.getFullName() : "Unknown";
+            String targetType = student != null ? student.getTargetType() : "N/A";
+
+            // Lấy tag_key từ BlueprintMatchingTag (nếu có) để hiển thị DISC tag
+            String discType = "N/A";
+            List<BlueprintMatchingTag> tags = blueprintMatchingTagRepository.findByBlueprintId((booking.getBlueprintId()));
+            if (!tags.isEmpty()) {
+                Tag tag = tagRepository.findById(tags.get(0).getTagId()).orElse(null);
+                if (tag != null) discType = tag.getTagKey();
+            }
+
+            return StudentInClassResponse.builder()
+                    .studentId(booking.getStudentId())
+                    .studentName(studentName)
+                    .bookingStatus(booking.getStatus().name())
+                    .createdAt(booking.getCreatedAt())
+                    .targetType(targetType)
+                    .discType(discType)
+                    .build();
+        }).collect(Collectors.toList());
+    }
+    @Override
+    @Transactional(readOnly = true)
+    public List<ScheduleHeatmapResponse> getScheduleHeatmap() {
+        List<Object[]> results = classBookingRepository.countWaitingStudentsBySchedule();
+
+        return results.stream().map(row -> ScheduleHeatmapResponse.builder()
+                .dayOfWeek(row[0] != null ? row[0].toString() : "MON")
+                .timeSlot(row[1] != null ? row[1].toString() : "MORNING")
+                .studentCount(((Number) row[2]).longValue())
+                .build()
+        ).collect(Collectors.toList());
     }
 }

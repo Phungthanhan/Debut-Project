@@ -24,11 +24,13 @@ export interface MyScheduleResponse {
   teacher_name: string;    
   operator_status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
   schedule_status: 'UPCOMING' | 'LIVE' | 'COMPLETED' | 'PENDING';
+  recording_url?: string;
+  meeting_link?: string;
 }
 
 // Interface cho Params tìm kiếm
 export interface ScheduleFilterParams {
-  status: string;         
+  status?: string;        // 🔥 Thêm dòng này         
   from_date?: string;     
   to_date?: string;       
   keyword?: string;       
@@ -80,6 +82,7 @@ export interface ParticipantResponse {
   student_name: string;
   avatar: string;
   is_checked_in: boolean;
+  has_check_in_history: boolean;
   note: string;
   phone?: string;
   email?: string;
@@ -241,6 +244,13 @@ class OperatingService {
   // [MỚI] Lấy lịch sử sự cố
   getIncidents(id: number, type: ScheduleType) {
     return request.get<any, ApiResponse<IncidentResponse[]>>(`/admin/schedules/${id}/incidents`, {
+      params: { type }
+    });
+  }
+
+  // Sinh Link Meet tự động
+  generateMeetingLink(id: number, type: ScheduleType) {
+    return request.post<any, ApiResponse<string>>(`/admin/schedules/${id}/meeting-link/generate`, {}, {
       params: { type }
     });
   }

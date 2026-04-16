@@ -247,7 +247,14 @@ class AdminService {
       responseType: 'blob', // Bắt buộc phải có để xử lý file nhị phân
     });
   }
-
+  getScheduleHeatmap() {
+    return request.get(`/admin/pool/schedule-heatmap`); // 👈 XÓA BỎ .then(res => res.data)
+  }
+  getStudentsBySchedule(dayOfWeek: string, timeSlot: string) {
+    return request.get(`/admin/pool/schedule-students`, {
+      params: { dayOfWeek, timeSlot }
+    });
+  }
   // Trong class AdminService
 getAdminWalletLogs(params: { page: number, size: number, keyword?: string, action?: string }) {
   return request.get<any, ApiResponse<any>>('/admin/wallet/logs', { params });

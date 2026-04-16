@@ -43,5 +43,6 @@ public interface OperatingService {
 
     // Trong OperatingService.java
     void rejectCoachingSession(Long sessionId, Long operatorId, String reason);
+    String generateMeetingLink(Long id, String type, Long currentUserId);
 
 }

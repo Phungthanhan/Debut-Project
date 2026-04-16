@@ -12,22 +12,24 @@ import java.util.List;
 @Repository
 public interface CoachingSlotRepository extends JpaRepository<CoachingSlot, Long> {
 
-    @Query("SELECT s FROM CoachingSlot s " +
-            "WHERE s.operatorId = :operatorId " + // Lưu ý: Entity CoachingSlot phải có field operatorId
-            "AND s.operatorStatus = :status " +
-            "AND s.startTime BETWEEN :startOfDay AND :endOfDay")
-    List<CoachingSlot> findByOperatorAndDate(
-            @Param("operatorId") Long operatorId,
-            @Param("status") String status,
-            @Param("startOfDay") LocalDateTime startOfDay,
-            @Param("endOfDay") LocalDateTime endOfDay
-    );
-
     List<CoachingSlot> findByOperatorIdAndOperatorStatusAndStartTimeBetween(
             Long operatorId,
             String operatorStatus,
             LocalDateTime startOfDay,
             LocalDateTime endOfDay
+    );
+
+    @Query("SELECT CASE WHEN COUNT(s) > 0 THEN true ELSE false END FROM CoachingSlot s " +
+            "JOIN CoachingSession c ON s.sessionId = c.id " +
+            "WHERE (c.instructorId = :userId OR s.operatorId = :userId OR c.studentId = :userId) " +
+            "AND (:excludeSessionId IS NULL OR s.sessionId != :excludeSessionId) " +
+            "AND s.startTime < :newEnd AND s.endTime > :newStart " +
+            "AND c.status != 'CANCELED'") // Bỏ qua các lớp đã bị hủy
+    boolean isUserBusyInCoaching(
+            @Param("userId") Long userId,
+            @Param("newStart") LocalDateTime newStart,
+            @Param("newEnd") LocalDateTime newEnd,
+            @Param("excludeSessionId") Long excludeSessionId
     );
 
     List<CoachingSlot> findBySessionId(Long sessionId);

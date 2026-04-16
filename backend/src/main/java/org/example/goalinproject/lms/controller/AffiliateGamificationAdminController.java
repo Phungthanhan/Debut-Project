@@ -3,6 +3,7 @@ package org.example.goalinproject.lms.controller;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.lms.dto.request.BadgeRequest;
+import org.example.goalinproject.lms.dto.response.AffiliateDropdownResponse;
 import org.example.goalinproject.lms.dto.response.BadgeResponse;
 import org.example.goalinproject.lms.service.AffiliateGamificationService;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -73,6 +74,15 @@ public class AffiliateGamificationAdminController {
         return ApiResponse.<Void>builder()
                 .code(1000)
                 .message("Đã trao huy hiệu thành công cho User ID: " + userId)
+                .build();
+    }
+    @GetMapping("/affiliates-dropdown")
+    @PreAuthorize("hasAuthority('...')") // Thêm quyền của bạn
+    public ApiResponse<List<AffiliateDropdownResponse>> getAffiliateDropdownList() {
+        return ApiResponse.<List<AffiliateDropdownResponse>>builder()
+                .code(1000)
+                .message("Lấy danh sách CTV thành công")
+                .result(gamificationService.getAffiliateDropdownList())
                 .build();
     }
 }

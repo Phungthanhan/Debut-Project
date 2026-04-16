@@ -2,22 +2,22 @@
   <div class="min-h-screen bg-gray-50 py-10 px-4 sm:px-6 lg:px-8">
     <div class="max-w-5xl mx-auto">
       
-      <el-button link class="mb-6 text-gray-500 hover:text-indigo-600 font-medium" @click="$router.back()">
+      <BaseButton variant="ghost" class="mb-6 text-gray-500 hover:text-indigo-600 font-medium px-0" @click="$router.back()">
         <el-icon class="mr-1"><Back /></el-icon> Quay lại Lộ trình đề xuất
-      </el-button>
+      </BaseButton>
 
       <div class="bg-white rounded-2xl shadow-sm overflow-hidden" v-if="pathway">
         <div class="grid grid-cols-1 lg:grid-cols-5">
           
           <div class="lg:col-span-2 p-8 border-b lg:border-b-0 lg:border-r border-gray-100 bg-gray-50/50">
-            <el-tag effect="dark" type="success" class="mb-4 font-bold tracking-widest uppercase">
-              Bước 1: Đặt cọc giữ chỗ Lộ Trình
-            </el-tag>
+            <BaseBadge variant="success" class="mb-4 font-bold tracking-widest uppercase">
+              Bước 1: Đặt cọc giữ chỗ
+            </BaseBadge>
             <h1 class="text-2xl font-extrabold text-gray-900 mb-2 leading-tight">
               {{ pathway.name }}
             </h1>
             <p class="text-gray-500 text-sm mb-6">
-              Gói lộ trình gồm <strong>{{ pathway.totalSessions || 'nhiều' }} buổi học</strong> chuyên sâu. Bạn chỉ cần đặt cọc 1 lần, AI của chúng tôi sẽ tự động phân tích tính cách và ghép bạn vào các lớp học phù hợp nhất cho từng buổi.
+              Gói lộ trình gồm <strong>{{ pathway.totalSessions || 'nhiều' }} buổi học</strong> chuyên sâu. Bạn chỉ cần đặt cọc 1 lần, AI của chúng tôi sẽ tự động phân tích tính cách và ghép bạn vào các lớp học phù hợp nhất.
             </p>
 
             <div class="space-y-4 mb-8">
@@ -63,7 +63,7 @@
           <div class="lg:col-span-3 p-8 flex flex-col">
             <h3 class="text-xl font-bold text-gray-800 mb-2">Đăng ký khung giờ rảnh</h3>
             <p class="text-sm text-gray-500 mb-6">
-              Hãy chọn các khoảng thời gian bạn <span class="font-bold text-green-600">chắc chắn có thể tham gia học</span> hàng tuần. Hệ thống AI sẽ ưu tiên các khung giờ này để tìm đồng đội cho bạn.
+              Hãy chọn các khoảng thời gian bạn <span class="font-bold text-emerald-600">chắc chắn có thể tham gia học</span> hàng tuần. Hệ thống AI sẽ ưu tiên các khung giờ này để tìm đồng đội cho bạn.
             </p>
 
             <div class="overflow-x-auto mb-6 pb-2">
@@ -83,8 +83,8 @@
                       @click="toggleSlot(day.value, time.value)"
                       class="h-12 rounded-lg border-2 cursor-pointer transition-all flex items-center justify-center hover:scale-105"
                       :class="isSelected(day.value, time.value) 
-                        ? 'bg-green-100 border-green-500 text-green-600 shadow-inner' 
-                        : 'bg-white border-gray-200 text-gray-300 hover:border-green-300'"
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-600 shadow-inner' 
+                        : 'bg-white border-gray-200 text-gray-300 hover:border-emerald-300'"
                     >
                       <el-icon v-if="isSelected(day.value, time.value)" class="text-xl"><Select /></el-icon>
                       <el-icon v-else class="text-lg opacity-50"><Plus /></el-icon>
@@ -107,23 +107,23 @@
               >
                 {{ getLabel(slot.dayOfWeek, slot.timeSlot) }}
               </el-tag>
-              <span v-if="selectedSlots.length === 0" class="text-sm text-red-400 italic mt-1">Hãy chọn ít nhất 1 khung giờ</span>
+              <span v-if="selectedSlots.length === 0" class="text-sm text-rose-400 italic mt-1">Hãy chọn ít nhất 1 khung giờ</span>
             </div>
 
-            <div class="bg-yellow-50 text-yellow-800 text-sm p-4 rounded-lg mb-auto flex items-start border border-yellow-200">
+            <div class="bg-amber-50 text-amber-800 text-sm p-4 rounded-lg mb-auto flex items-start border border-amber-200">
               <el-icon class="mr-2 mt-0.5 text-lg"><InfoFilled /></el-icon>
               <p>Sau khi đóng cọc, bạn sẽ được đưa vào "Bể chờ". Chúng tôi cam kết ghép lớp trong tối đa 14 ngày. Nếu không thành công, hoàn cọc tự động 100%.</p>
             </div>
 
-            <el-button 
-              type="primary" 
-              class="w-full !py-6 text-lg mt-6 shadow-lg shadow-indigo-200"
+            <BaseButton 
+              variant="primary" 
+              class="w-full !h-14 text-lg mt-6 shadow-lg shadow-indigo-200"
               :disabled="selectedSlots.length === 0"
               :loading="store.processingDeposit"
               @click="handleCheckout"
             >
               <span class="font-bold uppercase tracking-wider">Thanh toán đặt cọc (30%)</span>
-            </el-button>
+            </BaseButton>
           </div>
 
         </div>
@@ -145,6 +145,8 @@ import { useCoachingGroupStore } from '../stores/coaching_group.store';
 import { Back, CreditCard, Wallet, Plus, Select, InfoFilled, Loading } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { BookingSlotDto } from '../services/coaching_group.service';
+import BaseButton from '@/shared/components/base/BaseButton.vue';
+import BaseBadge from '@/shared/components/base/BaseBadge.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -154,34 +156,26 @@ const pathwayId = Number(route.params.id);
 const paymentMethod = ref('VNPAY');
 
 const daysOfWeek = [
-  { label: 'T2', value: 'MON' },
-  { label: 'T3', value: 'TUE' },
-  { label: 'T4', value: 'WED' },
-  { label: 'T5', value: 'THU' },
-  { label: 'T6', value: 'FRI' },
-  { label: 'T7', value: 'SAT' },
+  { label: 'T2', value: 'MON' }, { label: 'T3', value: 'TUE' },
+  { label: 'T4', value: 'WED' }, { label: 'T5', value: 'THU' },
+  { label: 'T6', value: 'FRI' }, { label: 'T7', value: 'SAT' },
   { label: 'CN', value: 'SUN' }
 ];
 
 const timeSlots = [
-  { label: 'Sáng', value: 'MORNING', desc: '08:00-12:00' },
-  { label: 'Chiều', value: 'AFTERNOON', desc: '13:00-17:00' },
-  { label: 'Tối', value: 'EVENING', desc: '18:00-22:00' }
+  { label: 'Sáng', value: 'MORNING' },
+  { label: 'Chiều', value: 'AFTERNOON' },
+  { label: 'Tối', value: 'EVENING' }
 ];
 
 const selectedSlots = ref<BookingSlotDto[]>([]);
 
-const isSelected = (day: string, time: string) => {
-  return selectedSlots.value.some(s => s.dayOfWeek === day && s.timeSlot === time);
-};
+const isSelected = (day: string, time: string) => selectedSlots.value.some(s => s.dayOfWeek === day && s.timeSlot === time);
 
 const toggleSlot = (day: string, time: string) => {
   const index = selectedSlots.value.findIndex(s => s.dayOfWeek === day && s.timeSlot === time);
-  if (index >= 0) {
-    selectedSlots.value.splice(index, 1); 
-  } else {
-    selectedSlots.value.push({ dayOfWeek: day, timeSlot: time }); 
-  }
+  if (index >= 0) selectedSlots.value.splice(index, 1); 
+  else selectedSlots.value.push({ dayOfWeek: day, timeSlot: time }); 
 };
 
 const getLabel = (dayVal: string, timeVal: string) => {
@@ -190,9 +184,7 @@ const getLabel = (dayVal: string, timeVal: string) => {
   return `${dayName} - ${timeName}`;
 };
 
-const pathway = computed(() => {
-  return store.getPathwayById(pathwayId);
-});
+const pathway = computed(() => store.getPathwayById(pathwayId));
 
 const depositAmount = computed(() => {
   if (!pathway.value) return 0;
@@ -200,14 +192,10 @@ const depositAmount = computed(() => {
   return Math.round(price * 0.3);
 });
 
-const formatCurrency = (val: number) => {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
-};
+const formatCurrency = (val: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
 
 onMounted(() => {
-  if (!pathway.value) {
-    store.fetchSuggestedPathways();
-  }
+  if (!pathway.value) store.fetchSuggestedPathways();
 });
 
 const handleCheckout = async () => {
@@ -216,29 +204,17 @@ const handleCheckout = async () => {
     return;
   }
 
-  const payload = {
-    amount: depositAmount.value,
-    paymentMethod: paymentMethod.value,
-    availableSlots: selectedSlots.value 
-  };
-
+  const payload = { amount: depositAmount.value, paymentMethod: paymentMethod.value, availableSlots: selectedSlots.value };
   const result = await store.processDeposit(pathwayId, payload);
   
   if (result) {
     if (paymentMethod.value === 'VNPAY' && result.paymentUrl) {
       window.location.href = result.paymentUrl;
     } else {
-      ElMessageBox.alert(
-        'Thanh toán cọc thành công! Bạn đã được thêm vào Bể chờ để AI quét lớp.',
-        'Hoàn tất giữ chỗ',
-        {
-          confirmButtonText: 'Đến Bể chờ',
-          type: 'success',
-          callback: () => {
-            router.push('/enrollment/coaching-group/waiting-pool'); 
-          }
-        }
-      );
+      ElMessageBox.alert('Thanh toán cọc thành công! Bạn đã được thêm vào Bể chờ để AI quét lớp.', 'Hoàn tất', {
+        confirmButtonText: 'Đến Bể chờ', type: 'success',
+        callback: () => router.push('/enrollment/coaching-group/waiting-pool') 
+      });
     }
   }
 };

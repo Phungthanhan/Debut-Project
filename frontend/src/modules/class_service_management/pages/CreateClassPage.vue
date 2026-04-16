@@ -180,9 +180,9 @@
                 prop="title"
                 class="font-bold text-slate-700 mt-2"
               >
-                <el-input
-                  v-model="form.title"
-                  placeholder="Nhập tên lớp học"
+                <el-input v-model="form.title" 
+                  maxlength="150" 
+                  show-word-limit placeholder="Nhập tên lớp học" 
                   :disabled="isReadOnly"
                   class="premium-input"
                   size="large"
@@ -268,7 +268,7 @@
                     class="flex-1 premium-input"
                     size="large"
                     format="DD/MM/YYYY HH:mm"
-                    :disabled-date="(time: Date) => time.getTime() < Date.now() - 86400000"
+                    :disabled-date="(time: Date) => time.getTime() < Date.now() - 86400000 || time.getTime() > maxDateLimit.getTime()"
                     :disabled="isReadOnly || isClassOpen"
                   />
                   <el-button
@@ -284,7 +284,7 @@
                 </div>
               </el-form-item>
 
-              <el-form-item label="Link Google Meet (Phòng học trực tuyến)" class="font-bold text-slate-700 mb-6">
+              <el-form-item label="Link Google Meet (Phòng học trực tuyến)" prop="meetLink" class="font-bold text-slate-700 mb-6">
                 <el-input 
                   v-model="form.meetLink" 
                   placeholder="Hệ thống sẽ tự động tạo khi Chốt lớp, hoặc bạn có thể nhập thủ công..."
@@ -436,7 +436,7 @@
           format="DD/MM/YYYY HH:mm"
           class="w-full premium-input"
           size="large"
-          :disabled-date="(time: Date) => time.getTime() < Date.now() - 86400000"   
+          :disabled-date="(time: Date) => time.getTime() < Date.now() - 86400000 || time.getTime() > maxDateLimit.getTime()"
          />
       </div>
       <template #footer>
@@ -588,6 +588,9 @@ const isEditMode = computed(() => !!route.params.id);
 const classId = computed(() => route.params.id);
 const isSubmitting = ref(false);
 
+const maxDateLimit = new Date();
+maxDateLimit.setMonth(maxDateLimit.getMonth() + 3);
+
 const form = reactive<any>({
   title: "",
   serviceId: null,
@@ -603,22 +606,47 @@ const form = reactive<any>({
 });
 
 const rules = reactive({
-  title: [{ required: true, message: "Nhập tên lớp", trigger: "blur" }],
-  serviceId: [{ required: true, message: "Chọn dịch vụ", trigger: "change" }],
+  title: [
+    { required: true, message: "Vui lòng nhập tên lớp học!", trigger: "blur" },
+    { min: 3, message: "Tên lớp phải có ít nhất 3 ký tự!", trigger: "blur" },
+    { max: 150, message: "Tên lớp không được vượt quá 150 ký tự!", trigger: "blur" },
+    { pattern: /^[\p{L}0-9\s]+$/u, message: "Tên lớp không được chứa ký tự đặc biệt!", trigger: "blur" }
+  ],
+  serviceId: [{ required: true, message: "Vui lòng chọn dịch vụ!", trigger: "change" }],
   registrationDeadline: [
-    { required: true, message: "Vui lòng chọn hạn đăng ký", trigger: "change" },
-    // 🔥 THÊM VALIDATE: Chặn chọn thời gian trong quá khứ
+    { required: true, message: "Vui lòng chọn hạn đăng ký!", trigger: "change" },
     {
       validator: (rule: any, value: any, callback: any) => {
-  if (value && new Date(value).getTime() <= Date.now()) {
-    callback(new Error("Hạn đăng ký phải sau thời điểm hiện tại!"));
-  } else {
-    callback();
-  }
-},
+        if (!value) return callback(new Error("Vui lòng chọn hạn đăng ký!"));
+        
+        const selectedTime = new Date(value).getTime();
+        const now = Date.now();
+        
+        if (selectedTime <= now) {
+          callback(new Error("Hạn đăng ký phải sau thời điểm hiện tại!"));
+        } else if (selectedTime > maxDateLimit.getTime()) {
+          callback(new Error("Không được xếp lịch quá 3 tháng (Tối đa 90 ngày)!"));
+        } else {
+          callback();
+        }
+      },
       trigger: "change",
     }
   ],
+ meetLink: [
+    {
+      validator: (rule: any, value: any, callback: any) => {
+        if (value && value.trim() !== "") {
+          if (value.length < 3) return callback(new Error("Link phải có ít nhất 3 ký tự!"));
+          if (value.length > 255) return callback(new Error("Link không được vượt quá 255 ký tự!"));
+          if (!value.includes("meet.google.com/")) return callback(new Error("Link Google Meet không hợp lệ!"));
+          if (/[<>]/.test(value)) return callback(new Error("Link không được chứa ký tự độc hại (<, >)!"));
+        }
+        callback();
+      },
+      trigger: "blur"
+    }
+  ]
 });
 
 const instructorOptions = computed(() => classStore.instructors);
@@ -791,13 +819,30 @@ const handleSaveAll = async () => {
   if (!formRef.value) return;
   await formRef.value.validate(async (valid: boolean) => {
     if (valid) {
+      // 1. Chặn Giảng viên (Giữ nguyên)
       if (!form.instructorId)
         return ElMessage.warning("Vui lòng chọn Giảng viên!");
+      
       if (scheduleTabRef.value && !scheduleTabRef.value.validateOverlap())
         return ElMessage.error("Trùng lịch GV!");
-      if (finalSchedules.value.length === 0)
-        return ElMessage.warning("Tạo ít nhất 1 buổi học!");
 
+      if (finalSchedules.value.length !== 1) {
+        return ElMessage.warning("Lớp học Public chỉ được phép tạo ĐÚNG 1 BUỔI HỌC DUY NHẤT!");
+      }
+      const xssRegex = /[<>]/;
+      
+      if (xssRegex.test(form.title)) {
+        return ElMessage.warning("Tên lớp học không được chứa ký tự < hoặc > (Chống mã độc)!");
+      }
+
+      if (form.meetLink && form.meetLink.trim() !== "") {
+        if (!form.meetLink.includes("meet.google.com/")) {
+            return ElMessage.warning("Link Google Meet không hợp lệ (Phải chứa 'meet.google.com/')!");
+        }
+        if (xssRegex.test(form.meetLink)) {
+            return ElMessage.warning("Link Google Meet không được chứa ký tự độc hại (<, >)!");
+        }
+      }
       isSubmitting.value = true;
       try {
         let targetId = isEditMode.value ? Number(classId.value) : null;
@@ -816,7 +861,13 @@ const handleSaveAll = async () => {
 
         await Promise.all(
           finalSchedules.value.map((s) => {
-            const payload = {
+            
+            // 🌟 4. VALIDATE CHỐNG MÃ ĐỘC CHO TÊN BUỔI HỌC TRƯỚC KHI GỬI
+            if (xssRegex.test(s.title)) {
+                throw new Error("Tên buổi học không được chứa ký tự < hoặc > !");
+            }
+
+            const schedulePayload = {
               title: s.title,
               startTime: moment(s.start || s.startTime).format("YYYY-MM-DDTHH:mm:ss"),
               endTime: moment(s.end || s.endTime).format("YYYY-MM-DDTHH:mm:ss"),
@@ -824,16 +875,16 @@ const handleSaveAll = async () => {
             };
             
             if (String(s.id).includes("draft_"))
-              return request.post(`/admin/classes/${targetId}/schedules`, payload);
+              return request.post(`/admin/classes/${targetId}/schedules`, schedulePayload);
             else
-              return request.put(`/admin/classes/schedules/${s.id}`, payload);
+              return request.put(`/admin/classes/schedules/${s.id}`, schedulePayload);
           }),
         );
 
         ElMessage.success("Lưu thành công!");
         router.push("/admin/classes");
       } catch (e: any) {
-        ElMessage.error("Lỗi lưu: " + (e.response?.data?.message || "Lỗi"));
+        ElMessage.error("Lỗi lưu: " + (e.response?.data?.message || e.message || "Lỗi"));
       } finally {
         isSubmitting.value = false;
       }

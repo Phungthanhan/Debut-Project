@@ -2,6 +2,7 @@ package org.example.goalinproject.lms.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.entity.AffiliateCourse;
 import org.example.goalinproject.entity.LmsCertificate;
 import org.example.goalinproject.lms.dto.response.CertificateVerifyResponse;
@@ -11,6 +12,7 @@ import org.example.goalinproject.lms.service.CertificatePdfGenerator;
 import org.example.goalinproject.lms.service.CertificateService;
 import org.example.goalinproject.common.media.service.FileStorageService;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +39,8 @@ public class CertificateServiceImpl implements CertificateService {
     @org.springframework.context.annotation.Lazy
     @org.springframework.beans.factory.annotation.Autowired
     private CertificateService self;
+    @Autowired
+    private EmailService emailService;
 
     @Override
     public LmsCertificate issueCertificate(Long userId, Long courseId) {
@@ -113,10 +117,11 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     @Override
+    @Async("certificateTaskExecutor")
     public void generateAndSavePdfAsync(Long certId) {
-        log.info("⚙️ [ASYNC] Bắt đầu luồng in PDF cho Cert ID: {}", certId);
+        log.info("⚙️ [ASYNC] Bắt đầu luồng in PDF cho Cert ID: {} trên Thread: {}", certId, Thread.currentThread().getName());
         try {
-            Thread.sleep(2000); // Đợi DB commit
+            Thread.sleep(2000);
             LmsCertificate cert = certificateRepository.findById(certId).orElse(null);
 
             if (cert == null) {
@@ -124,18 +129,40 @@ public class CertificateServiceImpl implements CertificateService {
                 return;
             }
 
+            // 1. TẠO PDF VÀ UPLOAD LÊN CLOUDINARY
             log.info("🎨 [ASYNC] Đang vẽ PDF cho mã: {}", cert.getCertificateCode());
             byte[] pdfBytes = this.downloadPdf(cert.getCertificateCode());
 
             log.info("☁️ [ASYNC] Đang upload lên Cloudinary (Dung lượng: {} bytes)...", pdfBytes.length);
             String cloudinaryUrl = fileStorageService.uploadFile(pdfBytes, "certificates", "CERT_" + cert.getCertificateCode());
 
+            // 2. LƯU LINK VÀO DATABASE
             cert.setPdfUrl(cloudinaryUrl);
             certificateRepository.save(cert);
-            log.info("✅ [ASYNC] HOÀN TẤT! Link: {}", cloudinaryUrl);
+            log.info("✅ [ASYNC] HOÀN TẤT VẼ PDF! Link: {}", cloudinaryUrl);
+
+            // 3. ✉️ BẮN EMAIL CHO HỌC VIÊN
+            // Tận dụng hàm query có sẵn để lấy Tên, Khóa học và Email
+            Map<String, Object> details = certificateRepository.getCertificateDetailsForVerification(cert.getCertificateCode());
+
+            if (details != null) {
+                String studentEmail = (String) details.get("studentemail");
+                String courseName = (String) details.get("coursename");
+                String studentName = details.get("studentname") != null ? (String) details.get("studentname") : "Học viên";
+
+                if (studentEmail != null && !studentEmail.isEmpty()) {
+                    // Gọi sang EmailService (Hàm này sẽ gửi kèm nút bấm chứa link Cloudinary)
+                    emailService.sendCertificateEmail(studentEmail, studentName, courseName, cloudinaryUrl);
+                    log.info("📧 [ASYNC] Đã bắn Email chứa chứng chỉ cho: {}", studentEmail);
+                } else {
+                    log.warn("⚠️ [ASYNC] Học viên không có Email, bỏ qua bước gửi mail cho chứng chỉ {}", cert.getCertificateCode());
+                }
+            } else {
+                log.warn("⚠️ [ASYNC] Không truy vấn được details để gửi email cho chứng chỉ {}", cert.getCertificateCode());
+            }
 
         } catch (Exception e) {
-            log.error("💀 [ASYNC] THẤT BẠI CHÍ MẠNG: ", e);
+            log.error("💀 [ASYNC] THẤT BẠI CHÍ MẠNG LỖI HỆ THỐNG: ", e);
         }
     }
 

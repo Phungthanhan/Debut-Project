@@ -4,7 +4,7 @@ import type { RouteRecordRaw } from "vue-router";
 // 1. Nhóm Route dành cho Admin/Kế toán (Yêu cầu quyền FINANCE_VIEW)
 export const adminFinanceRoutes: RouteRecordRaw[] = [
   {
-    path: "/finance/dashboard",
+    path: "finance/dashboard",
     name: "FinanceDashboard",
     component: () => import("@/modules/finance/pages/FinanceDashboardView.vue"),
     meta: {
@@ -20,7 +20,6 @@ export const adminFinanceRoutes: RouteRecordRaw[] = [
     meta: {
       title: "Đối soát Hoa hồng",
       requiresAuth: true,
-      permissions: ["CRM_CONFIG_VIEW"] // Tùy chỉnh quyền kế toán tại đây
     },
   }
 ];

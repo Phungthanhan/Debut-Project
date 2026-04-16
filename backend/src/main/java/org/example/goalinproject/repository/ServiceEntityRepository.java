@@ -13,16 +13,24 @@ import java.util.List;
 
 @Repository
 public interface ServiceEntityRepository extends JpaRepository<ServiceEntity,Long> {
-    Page<ServiceEntity> findByNameContainingOrCodeContaining(String search, String s, PageRequest pageable);
     List<ServiceEntity> findByIsActiveTrue();
 
-    // 🌟 SỬA CÂU QUERY THÀNH NHƯ SAU: Dùng COALESCE để tránh lỗi NULL của Database
-    @Query("SELECT s FROM ServiceEntity s WHERE s.classTypeId = :classTypeId AND " +
-            "(LOWER(s.name) LIKE LOWER(CONCAT('%', COALESCE(:search, ''), '%')) " +
-            "OR LOWER(s.code) LIKE LOWER(CONCAT('%', COALESCE(:search, ''), '%')))")
-    Page<ServiceEntity> findByClassTypeIdAndSearch(
+    @Query("SELECT s FROM ServiceEntity s WHERE " +
+            "(:classTypeId IS NULL OR s.classTypeId = :classTypeId) AND " +
+            "(:#{#search == null ? 1 : 0} = 1 OR LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(s.code) LIKE LOWER(CONCAT('%', :search, '%'))) AND " +
+            "(:#{#minPrice == null ? 1 : 0} = 1 OR s.defaultPrice >= :minPrice) AND " +
+            "(:#{#maxPrice == null ? 1 : 0} = 1 OR s.defaultPrice <= :maxPrice) AND " +
+            "(:#{#minSize == null ? 1 : 0} = 1 OR s.targetStudentCount >= :minSize) AND " +
+            "(:#{#maxSize == null ? 1 : 0} = 1 OR s.targetStudentCount <= :maxSize) " )
+    Page<ServiceEntity> searchServices(
             @Param("classTypeId") Long classTypeId,
             @Param("search") String search,
-            org.springframework.data.domain.Pageable pageable
+            @Param("minPrice") java.math.BigDecimal minPrice,
+            @Param("maxPrice") java.math.BigDecimal maxPrice,
+            @Param("minSize") Integer minSize,
+            @Param("maxSize") Integer maxSize,
+            Pageable pageable
     );
+
+    boolean existsByCode(String code);
 }

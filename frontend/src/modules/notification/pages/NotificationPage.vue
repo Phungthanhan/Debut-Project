@@ -4,7 +4,7 @@ import { useNotificationStore } from '@/modules/notification/stores/notification
 import { storeToRefs } from 'pinia';
 import { useRouter } from 'vue-router';
 import dayjs from 'dayjs';
-import { Bell, Check, Delete, Reading } from '@element-plus/icons-vue';
+import { Bell, Delete, Reading } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus'; 
 
 const router = useRouter();

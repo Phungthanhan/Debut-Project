@@ -7,7 +7,6 @@ import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.class_service_management.dto.request.*;
 import org.example.goalinproject.class_service_management.dto.response.ClassResponseDTO;
 import org.example.goalinproject.class_service_management.dto.response.InstructorProfileDTO;
-import org.example.goalinproject.class_service_management.enums.EClassType;
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.class_service_management.service.ClassLifecycleService;
 import org.example.goalinproject.class_service_management.service.ClassRegistrationService;
@@ -54,7 +53,6 @@ public class AdminClassController {
     private final UserRepository userRepository;
     private final ClassScheduleRepository classScheduleRepository;
     private final ClassRepository classRepository; // 🔥 Cần thêm cái này để lookup ID
-    private final ClassRegistrationService classRegistrationService;
     private final GoogleMeetService googleMeetService;
 
     // ==========================================
@@ -66,12 +64,26 @@ public class AdminClassController {
     public ApiResponse<Object> getClasses(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) ClassStatus status,
-            @RequestParam(required = false, name = "class_type_id") Long classTypeId, // 🌟 NHẬN PARAM TỪ VUE
+            @RequestParam(required = false, name = "class_type_id") Long classTypeId,
+            @RequestParam(required = false) Long instructorId,
+            @RequestParam(required = false) Long ownerId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
+
+            // 🌟 1. THÊM 2 THAM SỐ SĨ SỐ VÀO ĐÂY
+            @RequestParam(required = false) Integer minStudent,
+            @RequestParam(required = false) Integer maxStudent,
+
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int limit
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(defaultValue = "createdAt,desc", name = "sort") String sort
     ) {
-        // 🌟 TRUYỀN classTypeId XUỐNG SERVICE
-        Page<ClassEntity> entityPage = classService.getClasses(keyword, classTypeId, status, page, limit);
+        // 🌟 2. TRUYỀN BIẾN XUỐNG SERVICE
+        Page<ClassEntity> entityPage = classService.getClasses(
+                keyword, classTypeId, status, instructorId, ownerId,
+                startDate, endDate, minStudent, maxStudent, page, limit, sort
+        );
+
         List<ClassEntity> entities = entityPage.getContent();
 
         // 2. Gom ID: Instructor + Owner (Batch Fetching)
@@ -275,8 +287,14 @@ public class AdminClassController {
     @PreAuthorize("hasAuthority('" + ClassPermissions.SCHEDULE_CREATE + "')")
     public ResponseEntity<ApiResponse> createSchedule(
             @PathVariable Long id,
-            @RequestBody CreateScheduleRequest request
+            @Valid @RequestBody CreateScheduleRequest request // <--- Thêm @Valid ở đây
     ) {
+
+        List<ClassSchedule> existingSchedules = classScheduleRepository.findByClassId(id);
+        if (existingSchedules != null && !existingSchedules.isEmpty()) {
+            throw new RuntimeException("Lớp học này đã có lịch. Chỉ được phép tạo ĐÚNG 1 BUỔI HỌC DUY NHẤT!");
+        }
+
         var result = scheduleService.createSchedule(id, request);
         return ResponseEntity.ok(ApiResponse.builder()
                 .message("Đã thêm buổi học thành công")
@@ -288,7 +306,7 @@ public class AdminClassController {
     @PreAuthorize("hasAuthority('" + ClassPermissions.SCHEDULE_UPDATE + "')")
     public ResponseEntity<ApiResponse> updateSchedule(
             @PathVariable Long scheduleId,
-            @RequestBody CreateScheduleRequest request
+            @Valid @RequestBody CreateScheduleRequest request
     ) {
         var result = scheduleService.updateSchedule(scheduleId, request);
         return ResponseEntity.ok(ApiResponse.builder()
@@ -575,7 +593,7 @@ public class AdminClassController {
         // ĐẶC QUYỀN ADMIN: Luôn luôn là true để lách mọi luật lệ (quota, 24h)
         request.setSystemAction(true);
 
-        classRegistrationService.rescheduleClass(request);
+        registrationService.rescheduleClass(request);
         return ResponseEntity.ok("Admin chuyển lớp cho học viên thành công!");
     }
 

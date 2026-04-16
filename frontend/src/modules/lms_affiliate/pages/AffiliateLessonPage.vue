@@ -41,10 +41,9 @@
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 overflow-hidden">
-      <div class="lg:col-span-2 w-full max-w-full min-w-0 flex flex-col">
-        <div
-          class="w-full break-words whitespace-pre-wrap overflow-hidden bg-white rounded-3xl shadow-sm border border-slate-100"
-        >
+      <div class="lg:col-span-2 w-full max-w-full min-w-0 flex flex-col gap-6">
+        
+        <div class="w-full break-words whitespace-pre-wrap overflow-hidden bg-white rounded-3xl shadow-sm border border-slate-100">
           <LessonPlayer
             :lesson="currentLesson"
             :completion-condition="courseCompletionCondition"
@@ -53,17 +52,42 @@
             @auto-next="handleAutoNextStep"
           />
         </div>
+
+        <div
+          v-if="currentLesson && (currentLesson.attachmentUrl || currentLesson.documentUrl)"
+          class="bg-white p-5 md:p-6 rounded-3xl shadow-sm border border-blue-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative overflow-hidden"
+        >
+          <div class="absolute -right-6 -top-6 text-9xl opacity-5 pointer-events-none">📄</div>
+          
+          <div class="flex items-center gap-4 relative z-10">
+            <div class="w-14 h-14 shrink-0 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl border border-blue-100 shadow-inner">
+              📎
+            </div>
+            <div>
+              <h4 class="font-bold text-slate-800 text-lg mb-0.5">Tài liệu đính kèm bài giảng</h4>
+              <p class="text-sm text-slate-500 font-medium">Slide bài giảng, biểu mẫu, file Excel/PDF...</p>
+            </div>
+          </div>
+
+          <button
+            @click="handleDownloadAttachment(currentLesson.attachmentUrl || currentLesson.documentUrl, currentLesson.title)"
+            class="w-full md:w-auto px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 relative z-10 group cursor-pointer"
+          >
+            <span class="text-xl group-hover:-translate-y-1 transition-transform">📥</span> 
+            Tải Xuống Ngay
+          </button>
+        </div>
+
       </div>
 
       <div class="flex flex-col gap-6 w-full min-w-0">
+        
         <div
           v-if="store.isCoursePassed"
           class="bg-white p-8 rounded-3xl shadow-sm border border-emerald-200 order-first text-center relative overflow-hidden"
         >
           <div class="text-6xl mb-4 relative z-10 animate-bounce">🎉</div>
-          <h3
-            class="font-black text-emerald-600 text-2xl mb-2 relative z-10 uppercase tracking-tight"
-          >
+          <h3 class="font-black text-emerald-600 text-2xl mb-2 relative z-10 uppercase tracking-tight">
             CHÚC MỪNG BẠN!
           </h3>
           <p class="text-slate-600 text-sm mb-8 relative z-10 font-medium px-4">
@@ -72,7 +96,6 @@
           </p>
 
           <div class="flex flex-col gap-3 relative z-10 w-full max-w-sm mx-auto">
-            
             <button
               class="w-full h-12 rounded-xl font-bold shadow-md bg-orange-500 hover:bg-orange-600 text-white transition-all flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed"
               @click="handleViewCertificate"
@@ -92,6 +115,7 @@
             </button>
           </div>
         </div>
+
         <LessonSidebar
           :lessons="store.lessonProgresses"
           :current-lesson="currentLesson"
@@ -103,6 +127,18 @@
         />
       </div>
     </div>
+
+    <div class="mt-20 pt-10 border-t-2 border-dashed border-slate-300 relative">
+      <div class="absolute -top-5 left-1/2 -translate-x-1/2 bg-white px-8 py-2 rounded-full border-2 border-indigo-200 shadow-sm flex items-center gap-3">
+        <span class="text-2xl animate-bounce">👇</span> 
+        <span class="text-indigo-600 font-black text-sm uppercase tracking-wider">Khu vực Thảo luận & Hỏi đáp</span>
+      </div>
+
+      <div class="w-full bg-gradient-to-b from-indigo-50/30 to-white rounded-[24px] p-1 shadow-sm border border-slate-200">
+        <LessonComments v-if="currentLesson" :lesson-id="currentLesson.id || currentLesson.lesson_id" />
+      </div>
+    </div>
+
   </div>
 </template>
 
@@ -113,6 +149,8 @@ import { useLmsAffiliateStore } from "@/modules/lms_affiliate/stores/lms_affilia
 import { ElMessage, ElMessageBox } from "element-plus";
 import LessonPlayer from "../components/LessonPlayer.vue";
 import LessonSidebar from "../components/LessonSidebar.vue";
+// 🔥 THÊM IMPORT COMPONENT BÌNH LUẬN
+import LessonComments from "../components/LessonComments.vue"; 
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 import { lmsAffiliateService } from '@/modules/lms_affiliate/services/lms_affiliate.service';
 
@@ -122,12 +160,40 @@ const store = useLmsAffiliateStore();
 const courseId = Number(route.params.id);
 const currentLesson = ref<any>(null);
 
-
-// 2. Khai báo biến
 const authStore = useAuthStore();
 const isViewingCert = ref(false);
 
-// 3. Hàm xử lý MỞ PDF TRONG TAB MỚI (Đã tích hợp Auto-Polling)
+const handleDownloadAttachment = (url: string, lessonTitle: string) => {
+  if (!url) return;
+
+  let safeTitle = "Tai_lieu_Bai_giang";
+  if (lessonTitle) {
+    safeTitle = "Tai_lieu_" + lessonTitle
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "") 
+      .replace(/[^a-zA-Z0-9]/g, "_")  
+      .replace(/_+/g, "_")            
+      .replace(/^_|_$/g, "");         
+  }
+
+  const fileExtension = url.split('.').pop()?.split('?')[0] || 'pdf';
+  const fullFileName = `${safeTitle}.${fileExtension}`;
+
+  if (url.includes("cloudinary.com") && url.includes("/upload/")) {
+    const downloadUrl = url.replace("/upload/", `/upload/fl_attachment:${safeTitle}/`);
+    window.location.href = downloadUrl; 
+    return;
+  }
+  
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fullFileName; 
+  link.target = "_blank";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
 const handleViewCertificate = async () => {
   const userId = authStore.user?.id;
   if (!userId) {
@@ -136,7 +202,7 @@ const handleViewCertificate = async () => {
   }
 
   isViewingCert.value = true;
-  let maxRetries = 6; // Thử hỏi Server tối đa 6 lần (khoảng 18 giây chờ)
+  let maxRetries = 6; 
   let foundPdf = false;
 
   try {
@@ -151,26 +217,20 @@ const handleViewCertificate = async () => {
         return;
       }
 
-      // 🌟 1. NẾU SERVER ĐÃ VẼ VÀ UPLOAD XONG (Link PDF đã có)
       if (cert.pdfUrl || cert.pdf_url) {
         window.open(cert.pdfUrl || cert.pdf_url, '_blank');
         foundPdf = true;
-        break; // Thoát vòng lặp ngay lập tức
+        break; 
       } 
-      // 🌟 2. NẾU SERVER VẪN ĐANG VẼ NGẦM (Link PDF đang rỗng)
       else {
-        // Chỉ thông báo lần đầu tiên lọt vào vòng lặp
         if (maxRetries === 6) {
           ElMessage.warning("Hệ thống đang in phôi và đóng dấu. Đang tự động mở...");
         }
-        
-        // Cho Frontend ngủ 3 giây rồi mới gọi API hỏi lại Server
         await new Promise(resolve => setTimeout(resolve, 3000));
         maxRetries--;
       }
     }
 
-    // Nếu hỏi 6 lần (18 giây) mà vẫn chưa có File
     if (!foundPdf) {
        ElMessage.error("Hệ thống đang bận. Bạn vui lòng quay lại Tủ chứng chỉ xem sau nhé!");
     }
@@ -183,7 +243,6 @@ const handleViewCertificate = async () => {
   }
 };
 
-// Lấy thông tin chi tiết Khóa học từ Store
 const currentCourse = computed(() => {
   return store.myCourses.find((c: any) => c.id === courseId);
 });
@@ -194,7 +253,6 @@ const courseTitle = computed(() => {
     : `Khóa học #${courseId}`;
 });
 
-// 🌟 ĐÃ THÊM: Computed để lấy điều kiện hoàn thành (Mặc định 90% nếu không tìm thấy)
 const courseCompletionCondition = computed(() => {
   if (!currentCourse.value) return 90;
   return (
@@ -217,17 +275,14 @@ const selectLesson = (lesson: any) => {
 const handleAutoCompleteSilently = async (lesson: any) => {
   const lessonId = lesson.id || lesson.lesson_id;
 
-  // Chờ Backend lưu thành công rồi mới update UI
   const success = await store.completeLesson(lessonId);
 
   if (success) {
-    // 1. Cập nhật Store (Thanh menu bên phải xanh lên)
     const index = store.lessonProgresses.findIndex(
       (l: any) => (l.id || l.lesson_id) === lessonId,
     );
     if (index !== -1) store.lessonProgresses[index].status = "COMPLETED";
 
-    // 2. CẬP NHẬT BIẾN HIỂN THỊ (Nút bấm đổi màu ngay lập tức)
     if (
       currentLesson.value &&
       (currentLesson.value.id === lessonId ||
@@ -259,7 +314,6 @@ const handleManualNext = async (lesson: any) => {
 };
 
 const handleStartQuiz = () => {
-  // 🔥 CHẶN ĐỨNG HÀNH VI LÀM LẠI BÀI NẾU ĐANG CHỜ CHẤM
   if (store.isCoursePending) {
     ElMessageBox.alert(
       "Bài kiểm tra của bạn đang được chuyên gia chấm điểm. Vui lòng chờ kết quả nhé!",
@@ -281,7 +335,6 @@ const handleStartQuiz = () => {
 };
 
 onMounted(async () => {
-  // Nếu load trực tiếp từ URL chưa có data khóa học, thì gọi API lấy về để hiển thị tên & %
   if (store.myCourses.length === 0) {
     await store.fetchCourses();
   }

@@ -33,6 +33,10 @@ public class MyScheduleResponse {
     @JsonProperty("end_time")   // <-- QUAN TRỌNG: Sửa dòng này
     private LocalDateTime endTime;
 
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    @JsonProperty("updated_at")
+    private LocalDateTime updatedAt;
+
     @JsonProperty("teacher_name") // Map thành teacher_name
     private String teacherName;
 
@@ -42,4 +46,10 @@ public class MyScheduleResponse {
 
     @JsonProperty("schedule_status") // Map thành schedule_status
     private String scheduleStatus;
+
+    @JsonProperty("recording_url") // 🔥 Bổ sung để đẩy ra Frontend
+    private String recordingUrl;
+
+    @JsonProperty("meeting_link") // 🔥 Thêm dòng này
+    private String meetingLink;
 }
