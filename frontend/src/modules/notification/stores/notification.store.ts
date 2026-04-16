@@ -1,0 +1,149 @@
+import { defineStore } from 'pinia';
+import notificationService from '@/modules/notification/services/notification.service';
+import type { NotificationItem } from '../types/notification.types';
+
+export const useNotificationStore = defineStore('notification', {
+  state: () => ({
+    notifications: [] as NotificationItem[],
+    unreadCount: 0,
+    totalItems: 0,
+    loading: false,
+    page: 1,
+    limit: 10,
+    hasMore: true,
+  }),
+
+  actions: {
+    // 1. Tải danh sách thông báo
+    async fetchNotifications(isRefresh = false) {
+      if (this.loading) return;
+
+      if (isRefresh) {
+        this.page = 1;
+        this.notifications = [];
+        this.hasMore = true;
+      }
+
+      if (!this.hasMore) return;
+
+      this.loading = true;
+      try {
+        // Gọi qua Service
+        const res: any = await notificationService.getAll({
+          page: this.page,
+          limit: this.limit
+        });
+
+        // --- XỬ LÝ DỮ LIỆU ---
+        // Logic tìm data items tương tự như bạn đã làm để tránh lỗi cấu trúc
+        let responseData: any = {};
+
+        if (res?.data?.items) {
+           // Trường hợp Backend bọc sâu: { data: { items: ... } }
+           responseData = res.data;
+        } else if (res?.result?.items) {
+           // Trường hợp chuẩn ApiResponse: { result: { items: ... } }
+           responseData = res.result; 
+        } else if (res?.items) {
+           // Trường hợp trả thẳng: { items: ... }
+           responseData = res;
+        } else if (Array.isArray(res)) {
+           // Trường hợp trả về mảng trực tiếp (ít gặp nhưng đề phòng)
+           responseData = { items: res, unread_count: 0, total_items: res.length };
+        }
+
+        const newItems = responseData.items || [];
+
+        // Map lại dữ liệu nếu cần thiết (đảm bảo snake_case cho UI)
+        // Nếu backend trả về camelCase (isRead), ta map sang is_read cho thống nhất
+        const mappedItems = newItems.map((item: any) => ({
+            ...item,
+            is_read: item.is_read ?? item.isRead ?? false,
+            created_at: item.created_at ?? item.createdAt,
+            target_url: item.target_url ?? item.targetUrl
+        }));
+
+        if (isRefresh) {
+          this.notifications = mappedItems;
+        } else {
+          this.notifications = [...this.notifications, ...mappedItems];
+        }
+
+        // Cập nhật count
+        this.unreadCount = responseData.unread_count ?? responseData.unreadCount ?? 0;
+        this.totalItems = responseData.total_items ?? responseData.totalItems ?? 0;
+
+        // Check hasMore
+        if (this.notifications.length >= this.totalItems || newItems.length < this.limit) {
+          this.hasMore = false;
+        } else {
+          this.page++;
+        }
+
+      } catch (error) {
+        console.error('❌ Lỗi tải thông báo:', error);
+        this.hasMore = false;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    // 2. Đánh dấu đã đọc 1 cái
+    async markAsRead(item: NotificationItem) {
+      if (item.is_read) return;
+
+      // Optimistic Update
+      item.is_read = true;
+      this.unreadCount = Math.max(0, this.unreadCount - 1);
+
+      try {
+        await notificationService.markAsRead(item.id);
+      } catch (error) {
+        console.error('❌ Lỗi đánh dấu đã đọc:', error);
+        // Revert
+        item.is_read = false;
+        this.unreadCount++;
+      }
+    },
+
+    // 3. Đánh dấu tất cả đã đọc
+    async markAllAsRead() {
+      if (this.unreadCount === 0) return;
+
+      const prevCount = this.unreadCount;
+      // Update UI
+      this.unreadCount = 0;
+      this.notifications.forEach(n => n.is_read = true);
+
+      try {
+        await notificationService.markAllRead();
+      } catch (error) {
+        console.error('❌ Lỗi Mark All Read:', error);
+        this.unreadCount = prevCount; // Revert
+      }
+    },
+
+    // 4. Xóa thông báo
+    async deleteNotification(id: number) {
+      // Xóa UI trước
+      const index = this.notifications.findIndex(n => n.id === id);
+      if (index !== -1) {
+          const item = this.notifications[index];
+          // Nếu item chưa đọc mà bị xóa thì giảm count
+          if (!item?.is_read) {
+              this.unreadCount = Math.max(0, this.unreadCount - 1);
+          }
+          this.notifications.splice(index, 1);
+          this.totalItems = Math.max(0, this.totalItems - 1);
+      }
+
+      try {
+        await notificationService.delete(id);
+      } catch (error) {
+        console.error("Lỗi xóa thông báo:", error);
+        // Load lại nếu lỗi để đồng bộ
+        this.fetchNotifications(true);
+      }
+    }
+  }
+});

@@ -25,7 +25,15 @@ public class DiscScoringRule {
     @JoinColumn(name = "disc_test_id", nullable = false)
     private DiscTest discTest;
 
+    @Column(name = "name")
+    private String name;
+
+    @Column(name = "description")
+    private String description;
+
     private Integer version;
+
+    private String type;
 
     // Map cột JSONB sang Map Java
     @JdbcTypeCode(SqlTypes.JSON)

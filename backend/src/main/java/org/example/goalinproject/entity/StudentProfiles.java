@@ -1,13 +1,15 @@
 package org.example.goalinproject.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
-import org.example.goalinproject.enums.StudentStatus;
+import org.example.goalinproject.user.enums.StudentStatus;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "student_profiles")
+@Table(name = "student_profiles") // Lưu ý: Đảm bảo tên bảng khớp với DB (student_profile hay student_profiles)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -18,8 +20,11 @@ public class StudentProfiles {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "full_name ")
+    @Column(name = "full_name") // Đã sửa lỗi typo dư khoảng trắng "full_name "
     private String fullName;
+
+    @Column(name = "avatar") // Đã sửa lỗi typo dư khoảng trắng "full_name "
+    private String avatar;
 
     @Column(name = "phone")
     private String phone;
@@ -28,14 +33,29 @@ public class StudentProfiles {
     @Column(name = "status")
     private StudentStatus status;
 
-    @Column(name = "created_at", insertable = false, updatable = false) // DB tự sinh
+    @Column(name = "latest_disc_type")
+    private String latestDiscType;
+
+    @Column(name = "latest_disc_date")
+    private LocalDateTime latestDiscDate;
+
+    @Column(name = "date_of_birth")
+    private LocalDate dateOfBirth; // [MỚI]
+
+    @Column(name = "school_name")
+    private String schoolName;
+
+    @Column(name = "target_type")
+    private String targetType;
+
+    @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", insertable = false, updatable = false) // DB tự sinh
-    private LocalDateTime updatedAt;
+    @Column(name = "updated_at", insertable = false, updatable = false)
+    private LocalDateTime updatedAt;// VD: "D", "DI"
 
-    // Quan hệ N-1 với User
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
+    @JsonIgnore
     private User user;
 }

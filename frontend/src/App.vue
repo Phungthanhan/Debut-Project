@@ -1,5 +1,13 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
+import { useAppStore } from '@/stores/app.store';
+import { onMounted } from 'vue';
+
+const appStore = useAppStore();
+
+onMounted(() => {
+  appStore.applyTheme(); // Gọi hàm này để add class 'dark' vào html ngay lập tức
+});
 </script>
 
 <template>

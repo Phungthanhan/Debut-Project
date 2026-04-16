@@ -1,0 +1,216 @@
+package org.example.goalinproject.coaching_group.service.impl;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.coaching_group.dto.response.WalletBalanceResponse;
+import org.example.goalinproject.coaching_group.enums.WalletTransactionType;
+import org.example.goalinproject.coaching_group.enums.WithdrawalStatus;
+import org.example.goalinproject.coaching_group.service.WalletService;
+import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.entity.*;
+import org.example.goalinproject.repository.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.example.goalinproject.coaching_group.dto.response.WalletTransactionResponse;
+import org.example.goalinproject.coaching_group.dto.request.WithdrawRequest;
+import org.example.goalinproject.coaching_group.dto.response.WithdrawResponse;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import java.math.BigDecimal;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class WalletServiceImpl implements WalletService {
+
+    private final UserWalletRepository userWalletRepository;
+    private final WalletTransactionRepository walletTransactionRepository;
+    private final WithdrawalRequestRepository withdrawalRequestRepository;
+    // ... các repo cũ
+    private final WalletOtpRepository walletOtpRepository;
+    private final UserRepository userRepository;
+    private final EmailService emailService;
+    private final StudentProfileRepository studentProfileRepository;
+
+    @Override
+    @Transactional
+    public WalletBalanceResponse getMyBalance(Long userId) {
+        log.info("Fetching wallet balance for user: {}", userId);
+
+        // Gọi hàm getOrCreate để luôn đảm bảo user có ví
+        UserWallet wallet = getOrCreateWallet(userId);
+
+        return WalletBalanceResponse.builder()
+                .availableCredit(wallet.getAvailableCredit())
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public UserWallet getOrCreateWallet(Long userId) {
+        return userWalletRepository.findByUserId(userId)
+                .orElseGet(() -> {
+                    log.info("User {} doesn't have a wallet yet. Creating a new one with 0 balance.", userId);
+                    UserWallet newWallet = new UserWallet();
+                    newWallet.setUserId(userId);
+                    newWallet.setAvailableCredit(BigDecimal.ZERO);
+                    return userWalletRepository.save(newWallet);
+                });
+    }
+
+    @Override
+    public List<WalletTransactionResponse> getTransactionHistory(Long userId) {
+        log.info("Fetching wallet transaction history for user: {}", userId);
+
+        // 1. Lấy thông tin Ví của user (Dùng luôn hàm getOrCreate đã viết)
+        UserWallet wallet = getOrCreateWallet(userId);
+
+        // 2. Query lịch sử giao dịch từ DB
+        List<WalletTransaction> transactions = walletTransactionRepository.findByWalletIdOrderByCreatedAtDesc(wallet.getId());
+
+        // 3. Map sang DTO trả về cho Frontend
+        return transactions.stream().map(tx -> WalletTransactionResponse.builder()
+                .id(tx.getId())
+                .type(tx.getTransactionType().toString())
+                .amount(tx.getAmount())
+                .date(tx.getCreatedAt())
+                .note(tx.getNote())
+                .build()
+        ).collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public WithdrawResponse requestWithdrawal(Long userId, WithdrawRequest request) {
+        log.info("User {} is requesting to withdraw {}", userId, request.getAmount());
+
+        WalletOtp activeOtp = walletOtpRepository.findFirstByUserIdAndIsUsedFalseOrderByExpiryTimeDesc(userId)
+                .orElseThrow(() -> new RuntimeException("Bạn chưa yêu cầu mã OTP. Vui lòng bấm 'Gửi mã OTP' trước."));
+
+        if (activeOtp.getExpiryTime().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("Mã OTP đã hết hạn (quá 5 phút). Vui lòng yêu cầu mã mới.");
+        }
+
+        if (!activeOtp.getOtpCode().equals(request.getOtp())) {
+            throw new RuntimeException("Mã OTP không chính xác.");
+        }
+
+        // OTP đúng -> Đánh dấu đã dùng để không bị xài lại
+        activeOtp.setUsed(true);
+        walletOtpRepository.save(activeOtp);
+
+        // 1. Validate đầu vào
+        if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new RuntimeException("Số tiền rút phải lớn hơn 0");
+        }
+
+        // (Tùy chọn) Quy định mức rút tối thiểu
+        BigDecimal minWithdraw = new BigDecimal("50000"); // 50k
+        if (request.getAmount().compareTo(minWithdraw) < 0) {
+            throw new RuntimeException("Số tiền rút tối thiểu là 50.000đ");
+        }
+
+        // 2. Lấy Ví ra nhưng KHÓA LẠI (Chặn mọi request lấy ví khác cho đến khi hàm này chạy xong)
+        UserWallet wallet = userWalletRepository.findByUserIdWithLock(userId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy ví của người dùng"));
+
+        // 3. Kiểm tra số dư
+        if (wallet.getAvailableCredit().compareTo(request.getAmount()) < 0) {
+            throw new RuntimeException("Số dư không đủ để thực hiện giao dịch");
+        }
+
+        // 4. TRỪ TIỀN NGAY LẬP TỨC (Đóng băng số dư)
+        wallet.setAvailableCredit(wallet.getAvailableCredit().subtract(request.getAmount()));
+        userWalletRepository.save(wallet);
+
+        // 5. Tạo Request Rút tiền chờ Admin duyệt
+        WithdrawalRequest withdrawalRecord = new WithdrawalRequest();
+        withdrawalRecord.setWalletId(wallet.getId());
+        withdrawalRecord.setAmount(request.getAmount());
+        withdrawalRecord.setBankCode(request.getBankName());
+        withdrawalRecord.setAccountNumber(request.getAccountNumber());
+        withdrawalRecord.setAccountName(request.getAccountName());
+        withdrawalRecord.setStatus(WithdrawalStatus.PENDING);
+
+        withdrawalRecord = withdrawalRequestRepository.save(withdrawalRecord);
+
+        // 6. Ghi log giao dịch âm (Transaction History)
+        WalletTransaction tx = new WalletTransaction();
+        tx.setWalletId(wallet.getId());
+        tx.setAmount(request.getAmount().negate()); // Số ÂM
+        tx.setTransactionType(WalletTransactionType.WITHDRAWAL);
+        tx.setReferenceId(withdrawalRecord.getId()); // Lưu ID của yêu cầu rút để dễ trace
+        tx.setNote("Yêu cầu rút tiền về ngân hàng " + request.getBankName() + " (" + request.getAccountNumber() + ")");
+
+        walletTransactionRepository.save(tx);
+
+        log.info("Withdrawal request created with ID: {}. Wallet balance deducted safely.", withdrawalRecord.getId());
+
+        // 7. Trả về
+        return WithdrawResponse.builder()
+                .withdrawId(withdrawalRecord.getId())
+                .status(withdrawalRecord.getStatus().toString())
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public void sendWithdrawalOtp(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng."));
+
+        StudentProfiles studentProfiles = studentProfileRepository.findByUserId(userId).get();
+
+        // 1. Sinh random 6 số (VD: 048291)
+        String otp = String.format("%06d", new java.util.Random().nextInt(999999));
+
+        // 2. Lưu vào Database
+        WalletOtp walletOtp = new WalletOtp();
+        walletOtp.setUserId(userId);
+        walletOtp.setOtpCode(otp);
+        walletOtp.setExpiryTime(LocalDateTime.now().plusMinutes(5)); // Mã sống được 5 phút
+        walletOtpRepository.save(walletOtp);
+
+        // 3. Gửi Email (Bác có thể tự viết thêm hàm sendSimpleEmail trong EmailService nếu chưa có)
+        String subject = "[Goalin] Mã xác thực rút tiền";
+        String content = "Xin chào " + studentProfiles.getFullName() + ",<br/><br/>"
+                + "Bạn vừa có yêu cầu rút tiền từ Ví tín dụng Goalin.<br/>"
+                + "Mã xác thực (OTP) của bạn là: <b style='font-size:24px; color:red;'>" + otp + "</b><br/>"
+                + "Mã này có hiệu lực trong vòng 5 phút. Tuyệt đối không chia sẻ mã này cho bất kỳ ai.<br/><br/>"
+                + "Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email này hoặc liên hệ hỗ trợ.";
+
+        // Gọi hàm gửi mail (Giả sử bác có hàm gửi mail HTML cơ bản)
+        emailService.sendEmail(user.getEmail(), subject, content);
+        // LƯU Ý: Chỗ này bác gọi cái hàm send mail có sẵn trong dự án của nhóm bác nhé!
+    }
+    // ==========================================
+    // THÊM MỚI: HÀM HOÀN TIỀN VÀO VÍ (REFUND)
+    // ==========================================
+    @Override
+    @Transactional
+    public void refundToWallet(Long userId, BigDecimal amount, String note, Long referenceId) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) return;
+
+        // 1. Lấy ví của user (Dùng hàm có sẵn, nếu chưa có tự tạo)
+        UserWallet wallet = getOrCreateWallet(userId);
+
+        // 2. Cộng tiền vào số dư khả dụng
+        wallet.setAvailableCredit(wallet.getAvailableCredit().add(amount));
+        userWalletRepository.save(wallet);
+
+        // 3. Ghi log lịch sử biến động (Số DƯƠNG)
+        WalletTransaction tx = new WalletTransaction();
+        tx.setWalletId(wallet.getId());
+        tx.setAmount(amount); // Số tiền dương (+)
+        tx.setTransactionType(WalletTransactionType.REFUND); // Khớp với Frontend của bạn
+        tx.setReferenceId(referenceId); // Lưu ID của Lớp học để sau này dễ đối soát
+        tx.setNote(note);
+
+        walletTransactionRepository.save(tx);
+
+        log.info("Đã hoàn {} VNĐ vào ví của User ID {} (Reference ID: {})", amount, userId, referenceId);
+    }
+}

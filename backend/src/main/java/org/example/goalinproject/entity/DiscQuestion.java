@@ -2,9 +2,7 @@ package org.example.goalinproject.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.example.goalinproject.enums.DiscQuestionStatus;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
+import org.example.goalinproject.disc.enums.DiscQuestionStatus;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -48,6 +46,7 @@ public class DiscQuestion {
 
     // Quan hệ 1-N để xóa câu hỏi thì xóa luôn options (Cascade)
     @OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC")
     @Builder.Default
     private List<DiscOption> options = new ArrayList<>();
 }

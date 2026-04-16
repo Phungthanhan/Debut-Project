@@ -1,0 +1,1915 @@
+@startuml
+
+!theme plain
+top to bottom direction
+skinparam linetype ortho
+
+class admin_wallet_logs {
+   admin_id: bigint
+   admin_name: varchar(255)
+   action: varchar(50)
+   withdrawal_request_id: bigint
+   amount: numeric(19,2)
+   note: text
+   ip_address: varchar(45)
+   created_at: timestamp
+   target_user_name: varchar(255)
+   target_bank_info: varchar(255)
+   id: bigint
+}
+class affiliate_badges {
+   name: varchar(255)
+   description: text
+   icon_url: varchar(500)
+   created_at: timestamp
+   updated_at: timestamp
+   id: integer
+}
+class affiliate_course_progress {
+   user_id: bigint
+   lesson_id: bigint
+   status: varchar(50)
+   completed_at: timestamp with time zone
+   created_at: timestamp with time zone
+   accumulated_seconds: integer
+   course_id: bigint
+   id: bigint
+}
+class affiliate_courses {
+   title: varchar(255)
+   description: text
+   is_mandatory: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   order_index: integer
+   thumbnail_url: varchar(500)
+   status: varchar(50)
+   category_id: bigint
+   completion_condition: integer
+   certificate_template_url: varchar(500)
+   certificate_config: text
+   id: bigint
+}
+class affiliate_exp_logs {
+   user_id: bigint
+   exp_amount: integer
+   reason: varchar(500)
+   created_at: timestamp
+   id: bigint
+}
+class affiliate_kpi_records {
+   user_id: bigint
+   kpi_id: bigint
+   current_value: numeric(15,2)
+   achieved_at: timestamp with time zone
+   created_at: timestamp with time zone
+   id: bigint
+}
+class affiliate_learning_paths {
+   title: varchar(255)
+   description: text
+   status: varchar(50)
+   created_at: timestamp
+   updated_at: timestamp
+   is_default_for_affiliate: boolean
+   duration_days: integer
+   id: bigint
+}
+class affiliate_lessons {
+   course_id: bigint
+   title: varchar(255)
+   video_url: varchar(500)
+   content_type: varchar(50)
+   order_index: integer
+   created_at: timestamp with time zone
+   content: text
+   id: bigint
+}
+class affiliate_path_courses {
+   path_id: bigint
+   course_id: bigint
+   order_index: integer
+   is_mandatory: boolean
+   created_at: timestamp
+   updated_at: timestamp
+   id: bigint
+}
+class affiliate_profiles {
+   parent_id: bigint
+   lineage_path: varchar(1000)
+   rank_id: bigint
+   id_card_number: varchar(50)
+   tax_code: varchar(50)
+   kyc_status: varchar(50)
+   tos_accepted_at: timestamp with time zone
+   joined_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   full_name: varchar(255)
+   phone: varchar(255)
+   id_card_front_url: varchar(500)
+   id_card_back_url: varchar(500)
+   bank_name: varchar(100)
+   bank_account_number: varchar(50)
+   bank_account_name: varchar(100)
+   bank_branch: varchar(255)
+   learning_path_id: bigint
+   is_completed_intro: boolean
+   total_exp: integer
+   path_assigned_at: timestamp
+   path_deadline_at: timestamp
+   user_id: bigint
+}
+class affiliate_quiz_attempts {
+   user_id: bigint
+   quiz_id: bigint
+   score: numeric(5,2)
+   is_passed: boolean
+   attempted_at: timestamp with time zone
+   status: varchar(50)
+   objective_score: numeric(5,2)
+   essay_score: numeric(5,2)
+   feedback: text
+   id: bigint
+}
+class affiliate_quiz_categories {
+   name: varchar(255)
+   description: text
+   created_at: timestamp
+   id: bigint
+}
+class affiliate_quiz_essay_answers {
+   attempt_id: bigint
+   question_id: bigint
+   answer_text: text
+   created_at: timestamp
+   id: bigint
+}
+class affiliate_quiz_options {
+   question_id: bigint
+   content: text
+   is_correct: boolean
+   created_at: timestamp with time zone
+   id: bigint
+}
+class affiliate_quiz_question_mapping {
+   quiz_id: bigint
+   question_id: bigint
+   created_at: timestamp
+   id: integer
+}
+class affiliate_quiz_questions {
+   content: text
+   question_type: varchar(50)
+   created_at: timestamp with time zone
+   level: varchar(50)
+   quiz_id: bigint
+   category_id: bigint
+   explanation: text
+   grading_mode: varchar(50)
+   is_from_bank: boolean
+   id: bigint
+}
+class affiliate_quizzes {
+   course_id: bigint
+   title: varchar(255)
+   pass_score: integer
+   time_limit_minutes: integer
+   created_at: timestamp with time zone
+   total_questions: integer
+   target_category_ids: varchar(255)
+   target_levels: varchar(255)
+   target_question_types: varchar(255)
+   target_essay_count: integer
+   id: bigint
+}
+class affiliate_ranks {
+   name: varchar(255)
+   kpi_conditions: jsonb
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class affiliate_user_badges {
+   user_id: bigint
+   badge_id: integer
+   earned_at: timestamp
+   id: bigint
+}
+class ai_prompt_templates {
+   code: varchar(50)
+   template_content: text
+   description: varchar(255)
+   is_active: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class assessment_matrix_mappings {
+   disc_type: varchar(5)
+   holland_code_pattern: varchar(10)
+   recommended_careers: jsonb
+   expert_advice: text
+   id: bigint
+}
+class audit_logs {
+   actor_user_id: bigint
+   entity_type: varchar(255)
+   entity_id: bigint
+   action: varchar(255)
+   before_data: jsonb
+   after_data: jsonb
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   ip_address: varchar(255)
+   id: bigint
+}
+class blueprint_matching_tags {
+   blueprint_id: bigint
+   tag_id: bigint
+}
+class booking_time_slots {
+   booking_id: bigint
+   day_of_week: varchar(10)
+   time_slot: varchar(50)
+   id: bigint
+}
+class class_bookings {
+   student_id: bigint
+   blueprint_id: bigint
+   matched_class_id: bigint
+   status: varchar(20)
+   deposit_amount: numeric(15,2)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   target_session_index: integer
+   pathway_id: bigint
+   id: bigint
+}
+class class_change_logs {
+   class_id: bigint
+   editor_id: bigint
+   editor_name: varchar(255)
+   action_type: varchar(50)
+   field_changed: varchar(255)
+   old_value: text
+   new_value: text
+   timestamp: timestamp
+   id: bigint
+}
+class class_feedback_answers {
+   class_feedback_id: bigint
+   question_id: bigint
+   rating_value: integer
+   text_value: text
+   id: bigint
+}
+class class_feedbacks {
+   class_id: bigint
+   schedule_id: bigint
+   student_id: bigint
+   feedback_form_id: bigint
+   feedback_form_version: integer
+   rating: integer
+   comment: varchar
+   submitted_at: timestamp with time zone
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class class_participations {
+   class_id: bigint
+   student_id: bigint
+   status: varchar(20)
+   change_count: integer
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   registration_data: jsonb
+   lead_status: varchar(255)
+   payment_stage: varchar(50)
+   reschedule_count: integer
+   id: bigint
+}
+class class_preparation_logs {
+   class_id: bigint
+   coaching_session_id: bigint
+   ai_suggestion_content: text
+   data_checksum: varchar(255)
+   generated_at: timestamp with time zone
+   id: bigint
+}
+class class_schedule_incident {
+   schedule_id: bigint
+   reporter_id: bigint
+   type: varchar(255)
+   severity: varchar(255)
+   description: text
+   resolved_at: timestamp with time zone
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class class_schedules {
+   class_id: bigint
+   start_time: timestamp with time zone
+   end_time: timestamp with time zone
+   recap_content: text
+   recap_attachments: jsonb
+   recap_sent_at: timestamp with time zone
+   is_completed: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   operator_id: bigint
+   operator_status: varchar(20)
+   meeting_url: varchar(250)
+   recording_url: varchar(500)
+   recap_title: varchar(255)
+   recap_status: varchar(20)
+   is_custom_meeting_link: boolean
+   instructor_id: bigint
+   is_cancelled: boolean
+   title: varchar(500)
+   zalo_group_link: varchar(255)
+   id: bigint
+}
+class class_types {
+   code: varchar(255)
+   name: varchar(255)
+   description: varchar(255)
+   is_paid: boolean
+   is_public: boolean
+   id: bigint
+}
+class class_waitlists {
+   class_id: bigint
+   student_id: bigint
+   invited_class_id: bigint
+   status: varchar(20)
+   invited_at: timestamp with time zone
+   invite_expires_at: timestamp with time zone
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class classes {
+   class_type_id: bigint
+   instructor_id: bigint
+   service_id: bigint
+   feedback_form_id: bigint
+   status: varchar(255)
+   price: numeric(38,2)
+   title: varchar(255)
+   description: varchar
+   thumbnail: varchar(255)
+   target_student_count: integer
+   confirmed_at: timestamp with time zone
+   confirmed_by: bigint
+   registration_deadline: timestamp with time zone
+   requires_payment_before_confirm: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   version: bigint
+   workshop_proposal_id: bigint
+   workshop_rules: text
+   operator_id: bigint
+   operator_status: varchar(20)
+   owner_id: bigint
+   schedule_pattern: varchar(255)
+   ai_matching_group_id: varchar(100)
+   google_event_id: varchar(255)
+   create_by: bigint
+   blueprint_id: bigint
+   class_scale_type: varchar(20)
+   id: bigint
+}
+class coaching_assignments {
+   student_id: bigint
+   instructor_id: bigint
+   consultant_user_id: bigint
+   reason: varchar
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class coaching_group_activity_logs {
+   class_id: bigint
+   user_id: bigint
+   user_name: varchar(255)
+   action: varchar(100)
+   details: text
+   created_at: timestamp with time zone
+   id: bigint
+}
+class coaching_pathways {
+   name: varchar(255)
+   target_age_group: varchar(50)
+   price: numeric(15,2)
+   total_sessions: integer
+   min_students: integer
+   max_students: integer
+   is_active: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class coaching_refund_rules {
+   rule_code: varchar(50)
+   fee_percentage: numeric(5,2)
+   is_active: boolean
+   description: varchar(255)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class coaching_schedule_incident {
+   slot_id: bigint
+   reporter_id: bigint
+   type: varchar(255)
+   severity: varchar(255)
+   description: text
+   resolved_at: timestamp with time zone
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class coaching_sessions {
+   title: varchar(255)
+   description: text
+   student_id: bigint
+   instructor_id: bigint
+   start_time: timestamp
+   end_time: timestamp
+   meeting_link: varchar(255)
+   status: varchar(255)
+   created_at: timestamp
+   cost: double precision
+   is_paid: boolean
+   cancel_reason: text
+   created_by: bigint
+   operator_id: bigint
+   operator_status: varchar(255)
+   initial_concerns: text
+   desired_outcome: text
+   reference_disc_attempt_id: bigint
+   reference_holland_attempt_id: bigint
+   google_event_id: varchar(255)
+   column_name: integer
+   id: bigint
+}
+class coaching_slots {
+   session_id: bigint
+   start_time: timestamp
+   end_time: timestamp
+   topic: varchar(500)
+   meeting_link: varchar(255)
+   method: varchar(50)
+   operator_id: bigint
+   operator_status: varchar(50)
+   status: varchar(20)
+   recording_url: varchar(500)
+   recap_title: varchar(255)
+   recap_content: text
+   recap_attachments: jsonb
+   recap_sent_at: timestamp with time zone
+   recap_status: varchar(20)
+   created_at: timestamp
+   updated_at: timestamp
+   is_custom_meeting_link: boolean
+   student_mood_rating: integer
+   progress_note: varchar(500)
+   id: bigint
+}
+class coaching_survey_questions {
+   survey_id: bigint
+   question_text: text
+   question_type: varchar(50)
+   options_json: jsonb
+   order_index: integer
+   id: bigint
+}
+class coaching_survey_responses {
+   survey_id: bigint
+   student_id: bigint
+   answers_json: jsonb
+   submitted_at: timestamp with time zone
+   id: bigint
+}
+class coaching_survey_tag_mappings {
+   survey_id: bigint
+   question_id: bigint
+   option_id: varchar(50)
+   tag_key: varchar(50)
+   id: bigint
+}
+class coaching_surveys {
+   title: varchar(255)
+   is_active: boolean
+   is_deleted: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   deadline_hours: integer
+   id: bigint
+}
+class commission_policies {
+   name: varchar(255)
+   start_date: timestamp with time zone
+   end_date: timestamp with time zone
+   is_active: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class commission_policy_tiers {
+   policy_id: bigint
+   level_depth: integer
+   commission_percent: numeric(5,2)
+   created_at: timestamp with time zone
+   id: bigint
+}
+class commission_transactions {
+   order_id: bigint
+   beneficiary_user_id: bigint
+   level_from_buyer: integer
+   gross_amount: numeric(15,2)
+   tax_deducted_amount: numeric(15,2)
+   net_amount: numeric(15,2)
+   status: varchar(50)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   note: varchar(500)
+   id: bigint
+}
+class complaint_resolutions {
+   complaint_id: bigint
+   resolution_note: text
+   customer_satisfied: boolean
+   friendliness_rating: integer
+   support_rating: integer
+   additional_comment: text
+   created_by: bigint
+   created_at: timestamp with time zone
+   id: bigint
+}
+class complaints {
+   student_id: bigint
+   class_id: bigint
+   category: varchar
+   description: text
+   status: varchar
+   assigned_staff_id: bigint
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   resolved_at: timestamp with time zone
+   title: varchar(255)
+   id: bigint
+}
+class consultation_requests {
+   admin_note: varchar(255)
+   content: text
+   created_at: timestamp(6)
+   email: varchar(255)
+   full_name: varchar(255)
+   phone_number: varchar(255)
+   preferred_time: varchar(255)
+   status: varchar(255)
+   service_id: bigint
+   student_id: bigint
+   id: bigint
+}
+class crm_activities {
+   lead_id: bigint
+   activity_type: varchar(50)
+   outcome: varchar(50)
+   content: text
+   created_by: bigint
+   created_at: timestamp with time zone
+   id: bigint
+}
+class crm_audit_logs {
+   action_type: varchar(50)
+   description: text
+   target_user_id: bigint
+   target_lead_id: bigint
+   created_by: bigint
+   created_at: timestamp
+   id: bigint
+}
+class crm_lead_histories {
+   lead_id: bigint
+   old_stage_id: bigint
+   new_stage_id: bigint
+   changed_by: bigint
+   note: text
+   created_at: timestamp with time zone
+   id: bigint
+}
+class crm_lead_sources {
+   name: varchar(255)
+   code: varchar(100)
+   is_active: boolean
+   created_at: timestamp
+   updated_at: timestamp
+   id: bigint
+}
+class crm_lead_tags {
+   lead_id: bigint
+   tag_id: bigint
+}
+class crm_leads {
+   student_id: bigint
+   class_id: bigint
+   total_score: integer
+   lead_type: varchar(20)
+   assigned_to: bigint
+   sla_deadline: timestamp with time zone
+   version: integer
+   updated_by: bigint
+   created_by: bigint
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   pipeline_id: bigint
+   stage_id: bigint
+   custom_data: jsonb
+   utm_source: varchar(255)
+   utm_campaign: varchar(255)
+   lost_reason_id: bigint
+   service_id: bigint
+   expected_revenue: numeric(15,2)
+   referrer_affiliate_id: bigint
+   last_interaction_at: timestamp with time zone
+   expected_closing_date: timestamp with time zone
+   id: bigint
+}
+class crm_lost_reasons {
+   reason_text: varchar(255)
+   is_active: boolean
+   created_at: timestamp with time zone
+   id: bigint
+}
+class crm_pipelines {
+   name: varchar(255)
+   description: text
+   is_active: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class crm_sale_allowed_pipelines {
+   user_id: bigint
+   pipeline_id: bigint
+}
+class crm_sale_profiles {
+   is_auto_receive: boolean
+   updated_at: timestamp
+   max_leads_capacity: integer
+   current_leads_count: integer
+   last_assigned_at: timestamp with time zone
+   user_id: bigint
+}
+class crm_sales_kpis {
+   sales_id: bigint
+   target_leads: integer
+   target_revenue: numeric(15,2)
+   created_by: bigint
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   deadline: date
+   period_type: varchar(20)
+   target_period: varchar(20)
+   id: bigint
+}
+class crm_scoring_rules {
+   rating_weights: jsonb
+   disc_weights: jsonb
+   attendance_weights: jsonb
+   thresholds: jsonb
+   updated_by: bigint
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class crm_stages {
+   pipeline_id: bigint
+   name: varchar(255)
+   order_index: integer
+   color: varchar(20)
+   is_system_stage: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   probability: integer
+   is_won_stage: boolean
+   is_lost_stage: boolean
+   id: bigint
+}
+class crm_tags {
+   code: varchar(50)
+   name: varchar(100)
+   color: varchar(20)
+   is_active: boolean
+   created_at: timestamp with time zone
+   id: bigint
+}
+class crm_tasks {
+   lead_id: bigint
+   assignee_id: bigint
+   task_type: varchar(50)
+   subject: varchar(255)
+   description: text
+   due_date: timestamp with time zone
+   status: varchar(50)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class crm_templates {
+   name: varchar(255)
+   type: varchar(50)
+   created_at: timestamp with time zone
+   brevo_template_id: bigint
+   subject: varchar(255)
+   is_active: boolean
+   last_synced_at: timestamp with time zone
+   id: bigint
+}
+class crm_workflows {
+   rule_name: varchar(255)
+   trigger_type: varchar(50)
+   trigger_condition: varchar(255)
+   action_type: varchar(50)
+   action_template_id: bigint
+   delay_minutes: integer
+   is_active: boolean
+   created_at: timestamp with time zone
+   id: bigint
+}
+class disc_answers {
+   disc_test_attempt_id: bigint
+   question_id: bigint
+   most_option_id: bigint
+   least_option_id: bigint
+   id: bigint
+}
+class disc_detailed_reports {
+   disc_test_attempt_id: bigint
+   ai_generated_content: jsonb
+   human_edited_content: jsonb
+   status: varchar(20)
+   reviewed_by: bigint
+   reviewed_at: timestamp with time zone
+   error_log: text
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   locked_by: bigint
+   locked_at: timestamp
+   holland_result_id: bigint
+   survey_response_id: bigint
+   id: bigint
+}
+class disc_groups {
+   type: varchar
+   name: varchar
+   owner_user_id: bigint
+   created_at: timestamp with time zone
+   id: bigint
+}
+class disc_options {
+   question_id: bigint
+   content: varchar(255)
+   disc_factor: varchar(1)
+   weight: integer
+   is_deleted: boolean
+   id: bigint
+}
+class disc_profile_definitions {
+   profile_code: varchar(255)
+   profile_name: varchar(255)
+   overview: text
+   strengths: text
+   weaknesses: text
+   communication_style: text
+   value_to_team: text
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class disc_question_import_logs {
+   disc_test_id: bigint
+   file_name: varchar(255)
+   imported_by: bigint
+   total_questions: integer
+   success_count: integer
+   failed_count: integer
+   created_at: timestamp with time zone
+   id: bigint
+}
+class disc_questions {
+   disc_test_id: bigint
+   content: varchar(255)
+   order_index: integer
+   status: varchar(255)
+   required: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   code: varchar(255)
+   id: bigint
+}
+class disc_result_payments {
+   disc_test_attempt_id: bigint
+   payment_transaction_id: bigint
+   paid_amount: numeric
+   unlocked_level: varchar
+   paid_at: timestamp with time zone
+   id: bigint
+}
+class disc_results {
+   disc_test_attempt_id: bigint
+   dominant_type: varchar(255)
+   secondary_type: varchar(255)
+   graph_1_pattern: varchar(255)
+   graph_2_pattern: varchar(255)
+   graph_3_pattern: varchar(255)
+   d_score: integer
+   i_score: integer
+   s_score: integer
+   c_score: integer
+   matched_profile_id: bigint
+   created_at: timestamp with time zone
+   id: bigint
+}
+class disc_scoring_rules {
+   disc_test_id: bigint
+   version: integer
+   rule_config: jsonb
+   is_active: boolean
+   created_by: bigint
+   created_at: timestamp with time zone
+   name: varchar(255)
+   description: varchar(255)
+   type: varchar(255)
+   id: bigint
+}
+class disc_test_attempts {
+   disc_test_id: bigint
+   status: varchar(255)
+   raw_score: jsonb
+   basic_result: jsonb
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   user_id: bigint
+   result_level: varchar(255)
+   draft_data: jsonb
+   report_pdf_path: varchar(255)
+   id: bigint
+}
+class disc_tests {
+   code: varchar(255)
+   title: varchar(255)
+   description: varchar(255)
+   target_type: varchar(255)
+   parent_template_id: bigint
+   version: integer
+   status: varchar(255)
+   access_level: varchar(255)
+   price: numeric(38,2)
+   is_active: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   share_token: varchar(255)
+   created_by: bigint
+   updated_by: bigint
+   published_at: timestamp with time zone
+   has_holland_test: boolean
+   linked_survey_id: bigint
+   id: bigint
+}
+class document_templates {
+   code: varchar(100)
+   name: varchar(255)
+   blank_pdf_url: varchar(500)
+   mapping_config: text
+   status: varchar(50)
+   created_by: bigint
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class feature_flags {
+   feature_key: varchar(255)
+   is_enabled: boolean
+   environment: varchar(255)
+   description: varchar(255)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class feedback_answers {
+   feedback_response_id: bigint
+   question_id: bigint
+   answer_value: varchar(255)
+   note: varchar(255)
+   rating: double precision
+   id: bigint
+}
+class feedback_form_questions {
+   feedback_form_id: bigint
+   content: varchar
+   question_type: varchar
+   order_index: integer
+   obligatory: boolean
+   options: text
+   id: bigint
+}
+class feedback_forms {
+   code: varchar
+   name: varchar
+   applies_to: varchar
+   version: integer
+   is_active: boolean
+   created_at: timestamp with time zone
+   id: bigint
+}
+class feedback_responses {
+   student_id: bigint
+   class_id: bigint
+   instructor_id: bigint
+   form_id: bigint
+   created_at: timestamp
+   id: bigint
+}
+class holland_answers {
+   attempt_id: bigint
+   question_id: bigint
+   score: integer
+   id: bigint
+}
+class holland_questions {
+   content: varchar
+   riasec_category: varchar
+   is_active: boolean
+   created_at: timestamp with time zone
+   id: bigint
+}
+class holland_results {
+   attempt_id: bigint
+   holland_code: varchar(3)
+   r_score: integer
+   i_score: integer
+   a_score: integer
+   s_score: integer
+   e_score: integer
+   c_score: integer
+   id: bigint
+}
+class holland_test_attempts {
+   student_id: bigint
+   status: varchar
+   started_at: timestamp with time zone
+   completed_at: timestamp with time zone
+   disc_attempt_id: bigint
+   id: bigint
+}
+class instructor_applications {
+   user_id: bigint
+   status: varchar(255)
+   cv_check_result: jsonb
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class instructor_availabilities {
+   instructor_id: bigint
+   start_time: timestamp with time zone
+   end_time: timestamp with time zone
+   is_locked: boolean
+   created_at: timestamp with time zone
+   reason: varchar(500)
+   id: bigint
+}
+class instructor_evaluations {
+   application_id: bigint
+   reviewer_user_id: bigint
+   score: numeric
+   comment: varchar
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class instructor_internal_ratings {
+   instructor_id: bigint
+   score_change: integer
+   reason: varchar
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class instructor_profiles {
+   user_id: bigint
+   cv_url: varchar
+   teaching_status: varchar(255)
+   internal_rating_score: numeric(10,2)
+   can_be_assigned_class: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   full_name: varchar(255)
+   phone: varchar(255)
+   avatar: varchar(255)
+   disc_type: varchar(255)
+   certificates: text
+   bio: text
+   expertise: varchar(255)
+   address: varchar(255)
+   id: bigint
+}
+class instructor_rating_alerts {
+   instructor_id: bigint
+   avg_rating: numeric
+   window_size: integer
+   threshold: numeric
+   status: varchar
+   detected_at: timestamp with time zone
+   last_notified_at: timestamp with time zone
+   resolved_at: timestamp with time zone
+   id: bigint
+}
+class internal_questions {
+   test_bank_id: bigint
+   content: text
+   options: jsonb
+   correct_option: varchar
+   id: bigint
+}
+class internal_test_attempts {
+   instructor_id: bigint
+   test_bank_id: bigint
+   score: numeric
+   is_passed: boolean
+   attempt_at: timestamp with time zone
+   id: bigint
+}
+class internal_test_banks {
+   topic_id: bigint
+   title: varchar
+   pass_score: integer
+   total_questions: integer
+   id: bigint
+}
+class invalidated_tokens {
+   expiry_time: timestamp with time zone
+   id: varchar(255)
+}
+class kpi_definitions {
+   metric: varchar(100)
+   target_value: numeric(15,2)
+   period: varchar(50)
+   created_at: timestamp with time zone
+   id: bigint
+}
+class lms_certificates {
+   user_id: bigint
+   course_id: bigint
+   certificate_code: varchar(255)
+   issued_at: timestamp
+   pdf_url: varchar(1000)
+   id: bigint
+}
+class marketing_budgets {
+   channel_name: varchar(255)
+   amount_spent: numeric(15,2)
+   month_year: varchar(10)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class marketing_materials {
+   title: varchar(255)
+   description: text
+   content_text: text
+   file_url: varchar(500)
+   type: varchar(50)
+   status: varchar(50)
+   created_by: bigint
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class notification_configs {
+   config_key: varchar(255)
+   config_value: varchar(255)
+   note: varchar(255)
+   updated_at: timestamp
+   id: bigint
+}
+class notification_queue {
+   user_id: bigint
+   channel: varchar(255)
+   payload: text
+   status: varchar(50)
+   retry_count: integer
+   created_at: timestamp
+   updated_at: timestamp
+   error_message: text
+   id: bigint
+}
+class notifications {
+   user_id: bigint
+   title: varchar(255)
+   content: text
+   type: varchar(50)
+   action_target: varchar(255)
+   is_read: boolean
+   deleted_at: timestamp
+   created_at: timestamp
+   updated_at: timestamp
+   id: bigint
+}
+class password_reset_tokens {
+   token: varchar(255)
+   user_id: bigint
+   expiry_time: timestamp with time zone
+   created_at: timestamp with time zone
+   id: bigint
+}
+class pathway_sessions {
+   pathway_id: bigint
+   blueprint_id: bigint
+   session_index: integer
+   id: bigint
+}
+class payment_transactions {
+   user_id: bigint
+   amount: numeric(38,2)
+   status: varchar(255)
+   transaction_type: varchar(255)
+   provider: varchar(255)
+   disc_test_attempt_id: bigint
+   class_id: bigint
+   student_id: bigint
+   voucher_issuance_id: bigint
+   referral_code_id: bigint
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   bank_code: varchar(255)
+   currency: varchar(255)
+   original_amount: numeric(38,2)
+   payment_time: timestamp(6)
+   transaction_no: varchar(255)
+   txn_ref: varchar(255)
+   voucher_id: bigint
+   coaching_session_id: bigint
+   package_id: bigint
+   lead_id: bigint
+   id: bigint
+}
+class permissions {
+   code: varchar(255)
+   description: varchar(500)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   name: varchar(255)
+   group_name: varchar(255)
+   id: bigint
+}
+class recruitment_criteria {
+   content: varchar
+   type: varchar
+   is_active: boolean
+   created_at: timestamp with time zone
+   id: bigint
+}
+class recruitment_sessions {
+   interviewer_user_id: bigint
+   candidate_application_id: bigint
+   type: varchar
+   start_time: timestamp with time zone
+   end_time: timestamp with time zone
+   status: varchar
+   meeting_link: varchar
+   result: varchar
+   note: text
+   id: bigint
+}
+class referral_campaigns {
+   name: varchar(255)
+   description: varchar(255)
+   start_at: timestamp with time zone
+   end_at: timestamp with time zone
+   is_active: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class referral_codes {
+   code: varchar(255)
+   owner_user_id: bigint
+   owner_role: varchar(255)
+   is_active: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   usage_count: integer
+   id: bigint
+}
+class referral_events {
+   referral_code_id: bigint
+   referrer_user_id: bigint
+   referee_user_id: bigint
+   payment_transaction_id: bigint
+   event_type: varchar(255)
+   created_at: timestamp with time zone
+   id: bigint
+}
+class referral_reward_rules {
+   campaign_id: bigint
+   beneficiary_type: varchar(255)
+   reward_type: varchar(255)
+   reward_value: numeric(38,2)
+   condition_json: text
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   is_active: boolean
+   id: bigint
+}
+class referral_rewards {
+   referral_event_id: bigint
+   reward_type: varchar(255)
+   voucher_issuance_id: bigint
+   granted_at: timestamp with time zone
+   beneficiary_user_id: bigint
+   beneficiary_role: varchar(255)
+   reward_value: numeric(38,2)
+   is_settled: boolean
+   settled_at: timestamp with time zone
+   id: bigint
+}
+class refund_decisions {
+   refund_request_id: bigint
+   staff_user_id: bigint
+   decision_type: varchar
+   approved_amount: numeric
+   approved_percent: numeric
+   decision_note: varchar
+   decided_at: timestamp with time zone
+   id: bigint
+}
+class refund_payout_batches {
+   period_month: varchar
+   status: varchar
+   exported_file_url: varchar
+   imported_result_file_url: varchar
+   created_by: bigint
+   created_at: timestamp with time zone
+   closed_at: timestamp with time zone
+   id: bigint
+}
+class refund_payouts {
+   refund_decision_id: bigint
+   amount: numeric
+   payout_method: varchar
+   payout_status: varchar
+   payout_batch_id: bigint
+   processed_by: bigint
+   processed_at: timestamp with time zone
+   proof_file_url: varchar
+   id: bigint
+}
+class refund_requests {
+   payment_transaction_id: bigint
+   requester_user_id: bigint
+   reason: varchar
+   request_type: varchar
+   status: varchar(255)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   amount: numeric(38,2)
+   transaction_id: bigint
+   id: bigint
+}
+class refund_transactions {
+   payment_transaction_id: bigint
+   refund_decision_id: bigint
+   amount: numeric
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class role_permissions {
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   role_id: bigint
+   permission_id: bigint
+}
+class roles {
+   name: varchar(255)
+   description: varchar(255)
+   is_system_role: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class services {
+   code: varchar(255)
+   name: varchar(255)
+   description: text
+   class_type_id: bigint
+   default_price: numeric(38,2)
+   target_student_count: integer
+   min_student_count: integer
+   is_public: boolean
+   is_active: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   images: jsonb
+   id: bigint
+}
+class session_blueprints {
+   name: varchar(255)
+   description: text
+   prerequisite_blueprint_id: bigint
+   survey_id: bigint
+   is_active: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   duration_minutes: integer
+   id: bigint
+}
+class signed_documents {
+   template_id: bigint
+   user_id: bigint
+   reference_id: bigint
+   status: varchar(50)
+   signed_pdf_url: varchar(500)
+   file_hash: varchar(255)
+   signer_ip: varchar(50)
+   signer_user_agent: varchar(500)
+   signed_at: timestamp with time zone
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   assigned_by: bigint
+   id: bigint
+}
+class slot_locks {
+   class_id: bigint
+   student_id: bigint
+   lock_type: varchar(255)
+   expired_at: timestamp with time zone
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class social_accounts {
+   provider: varchar(50)
+   provider_id: varchar(255)
+   email: varchar(150)
+   user_id: bigint
+   id: bigint
+}
+class student_class_notes {
+   class_id: bigint
+   coaching_session_id: bigint
+   student_id: bigint
+   author_id: bigint
+   note_type: varchar(50)
+   content: text
+   is_private: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   attitude_tag: varchar(20)
+   id: bigint
+}
+class student_journeys {
+   student_id: bigint
+   pathway_id: bigint
+   total_purchased_sessions: integer
+   current_session_index: integer
+   pathway_snapshot: jsonb
+   status: varchar(50)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class student_profiles {
+   user_id: bigint
+   full_name: varchar(255)
+   phone: varchar(255)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   avatar: varchar(255)
+   latest_disc_type: varchar(255)
+   latest_disc_date: timestamp with time zone
+   date_of_birth: date
+   school_name: varchar(255)
+   status: varchar(255)
+   target_type: varchar(20)
+   id: bigint
+}
+class student_schedule_attendances {
+   schedule_id: bigint
+   student_id: bigint
+   is_checked_in: boolean
+   check_in_time: timestamp with time zone
+   check_in_method: varchar(255)
+   note: varchar(255)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class substitute_invitations {
+   request_id: bigint
+   instructor_id: bigint
+   status: varchar(50)
+   sent_at: timestamp with time zone
+   responded_at: timestamp with time zone
+   id: bigint
+}
+class substitute_requests {
+   class_id: bigint
+   schedule_id: bigint
+   original_instructor_id: bigint
+   substitute_instructor_id: bigint
+   status: varchar(50)
+   reason: text
+   admin_note: text
+   created_at: timestamp with time zone
+   expires_at: timestamp with time zone
+   id: bigint
+}
+class survey_questions {
+   survey_id: bigint
+   question_text: text
+   question_type: varchar
+   options_json: jsonb
+   order_index: integer
+   id: bigint
+}
+class survey_responses {
+   survey_id: bigint
+   student_id: bigint
+   answers_json: jsonb
+   submitted_at: timestamp with time zone
+   disc_attempt_id: bigint
+   id: bigint
+}
+class survey_tag_rules {
+   survey_id: bigint
+   question_id: bigint
+   option_id: varchar(100)
+   assign_tag_id: bigint
+   id: bigint
+}
+class surveys {
+   title: varchar
+   is_active: boolean
+   is_deleted: boolean
+   created_at: timestamp with time zone
+   id: bigint
+}
+class system_configs {
+   description: varchar(255)
+   group_name: varchar(255)
+   key: varchar(255)
+   value: varchar(255)
+   id: bigint
+}
+class system_rules {
+   rule_key: varchar(255)
+   rule_value: text
+   description: varchar(255)
+   is_active: boolean
+   updated_by: bigint
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class tags {
+   tag_key: varchar(100)
+   tag_name: varchar(255)
+   is_system: boolean
+   description: varchar(500)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class training_attendances {
+   training_session_id: bigint
+   instructor_id: bigint
+   attended: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class training_programs {
+   title: varchar
+   description: text
+   is_active: boolean
+   id: bigint
+}
+class training_sessions {
+   title: varchar
+   start_time: timestamp with time zone
+   end_time: timestamp with time zone
+   meeting_link: varchar
+   topic_id: bigint
+   capacity: integer
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class training_test_attempts {
+   instructor_id: bigint
+   attempt_no: integer
+   score: numeric
+   is_passed: boolean
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class training_topics {
+   program_id: bigint
+   title: varchar
+   order_index: integer
+   duration_minutes: integer
+   description: text
+   id: bigint
+}
+class user_google_tokens {
+   user_id: bigint
+   access_token: text
+   refresh_token: text
+   expiration_time: bigint
+   id: bigint
+}
+class user_invitations {
+   email: varchar(255)
+   invited_role_id: bigint
+   invited_by: bigint
+   invite_token: varchar(255)
+   expires_at: timestamp with time zone
+   accepted_at: timestamp with time zone
+   status: varchar(255)
+   created_at: timestamp with time zone
+   id: bigint
+}
+class user_roles {
+   assigned_at: timestamp with time zone
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   user_id: bigint
+   role_id: bigint
+}
+class user_tags {
+   assigned_at: timestamp with time zone
+   user_id: bigint
+   tag_id: bigint
+}
+class user_wallets {
+   user_id: bigint
+   available_credit: numeric(15,2)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class users {
+   email: varchar(255)
+   password_hash: varchar(255)
+   status: varchar(255)
+   must_change_password: boolean
+   password_set_at: timestamp with time zone
+   last_login_at: timestamp with time zone
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class verification_codes {
+   identifier: varchar(255)
+   channel: varchar(20)
+   code: varchar(10)
+   attempt_count: integer
+   is_used: boolean
+   expiry_time: timestamp with time zone
+   created_at: timestamp with time zone
+   id: bigint
+}
+class voucher_issuances {
+   voucher_id: bigint
+   student_id: bigint
+   issued_reason: varchar(255)
+   used_at: timestamp with time zone
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   id: bigint
+}
+class vouchers {
+   code: varchar(255)
+   discount_type: varchar(255)
+   discount_value: numeric(38,2)
+   valid_from: timestamp with time zone
+   valid_to: timestamp with time zone
+   status: varchar(255)
+   usage_limit: integer
+   used_count: integer
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   max_discount_amount: numeric(38,2)
+   min_order_amount: numeric(38,2)
+   conditions: jsonb
+   is_visible: boolean
+   version: bigint
+   id: bigint
+}
+class node72 as "wallet_otps  /* Bảng lưu trữ mã xác thực OTP cho các giao dịch rút tiền từ ví */" {
+   user_id: bigint
+   otp_code: varchar(6)
+   expiry_time: timestamp
+   is_used: boolean
+   created_at: timestamp
+   id: bigint
+}
+class wallet_transactions {
+   wallet_id: bigint
+   amount: numeric(15,2)
+   transaction_type: varchar(20)
+   reference_id: bigint
+   note: varchar(500)
+   created_at: timestamp with time zone
+   id: bigint
+}
+class withdrawal_requests {
+   wallet_id: bigint
+   amount: numeric(15,2)
+   bank_code: varchar(50)
+   account_number: varchar(100)
+   account_name: varchar(255)
+   status: varchar(20)
+   tx_ref: varchar(255)
+   admin_note: varchar(500)
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   transaction_code: varchar(100)
+   id: bigint
+}
+class workshop_proposals {
+   instructor_id: bigint
+   topic: varchar
+   description: text
+   proposed_date: timestamp with time zone
+   duration_minutes: integer
+   outline: text
+   status: varchar
+   rejection_reason: varchar
+   approved_class_id: bigint
+   created_at: timestamp with time zone
+   updated_at: timestamp with time zone
+   thumbnail_url: varchar(255)
+   materials_url: varchar(255)
+   feedback_form_id: bigint
+   id: bigint
+}
+
+admin_wallet_logs                -[#595959,plain]-^  users                           : "admin_id:id"
+admin_wallet_logs                -[#595959,plain]-^  withdrawal_requests             : "withdrawal_request_id:id"
+affiliate_course_progress        -[#595959,plain]-^  affiliate_lessons               : "lesson_id:id"
+affiliate_course_progress        -[#595959,plain]-^  users                           : "user_id:id"
+affiliate_courses                -[#595959,plain]-^  affiliate_quiz_categories       : "category_id:id"
+affiliate_exp_logs               -[#595959,plain]-^  users                           : "user_id:id"
+affiliate_kpi_records            -[#595959,plain]-^  kpi_definitions                 : "kpi_id:id"
+affiliate_kpi_records            -[#595959,plain]-^  users                           : "user_id:id"
+affiliate_lessons                -[#595959,plain]-^  affiliate_courses               : "course_id:id"
+affiliate_path_courses           -[#595959,plain]-^  affiliate_courses               : "course_id:id"
+affiliate_path_courses           -[#595959,plain]-^  affiliate_learning_paths        : "path_id:id"
+affiliate_profiles               -[#595959,plain]-^  affiliate_learning_paths        : "learning_path_id:id"
+affiliate_profiles               -[#595959,plain]-^  affiliate_ranks                 : "rank_id:id"
+affiliate_profiles               -[#595959,plain]-^  users                           : "parent_id:id"
+affiliate_profiles               -[#595959,plain]-^  users                           : "user_id:id"
+affiliate_quiz_attempts          -[#595959,plain]-^  affiliate_quizzes               : "quiz_id:id"
+affiliate_quiz_attempts          -[#595959,plain]-^  users                           : "user_id:id"
+affiliate_quiz_options           -[#595959,plain]-^  affiliate_quiz_questions        : "question_id:id"
+affiliate_quiz_question_mapping  -[#595959,plain]-^  affiliate_quiz_questions        : "question_id:id"
+affiliate_quiz_question_mapping  -[#595959,plain]-^  affiliate_quizzes               : "quiz_id:id"
+affiliate_quiz_questions         -[#595959,plain]-^  affiliate_quiz_categories       : "category_id:id"
+affiliate_quizzes                -[#595959,plain]-^  affiliate_courses               : "course_id:id"
+affiliate_user_badges            -[#595959,plain]-^  users                           : "user_id:id"
+audit_logs                       -[#595959,plain]-^  users                           : "actor_user_id:id"
+blueprint_matching_tags          -[#595959,plain]-^  tags                            : "tag_id:id"
+booking_time_slots               -[#595959,plain]-^  class_bookings                  : "booking_id:id"
+class_bookings                   -[#595959,plain]-^  classes                         : "matched_class_id:id"
+class_bookings                   -[#595959,plain]-^  coaching_pathways               : "pathway_id:id"
+class_bookings                   -[#595959,plain]-^  session_blueprints              : "blueprint_id:id"
+class_bookings                   -[#595959,plain]-^  users                           : "student_id:id"
+class_change_logs                -[#595959,plain]-^  classes                         : "class_id:id"
+class_change_logs                -[#595959,plain]-^  users                           : "editor_id:id"
+class_feedback_answers           -[#595959,plain]-^  class_feedbacks                 : "class_feedback_id:id"
+class_feedback_answers           -[#595959,plain]-^  feedback_form_questions         : "question_id:id"
+class_feedbacks                  -[#595959,plain]-^  class_schedules                 : "schedule_id:id"
+class_feedbacks                  -[#595959,plain]-^  classes                         : "class_id:id"
+class_feedbacks                  -[#595959,plain]-^  feedback_forms                  : "feedback_form_id:id"
+class_feedbacks                  -[#595959,plain]-^  student_profiles                : "student_id:id"
+class_participations             -[#595959,plain]-^  classes                         : "class_id:id"
+class_participations             -[#595959,plain]-^  student_profiles                : "student_id:id"
+class_preparation_logs           -[#595959,plain]-^  classes                         : "class_id:id"
+class_preparation_logs           -[#595959,plain]-^  coaching_sessions               : "coaching_session_id:id"
+class_schedule_incident          -[#595959,plain]-^  class_schedules                 : "schedule_id:id"
+class_schedule_incident          -[#595959,plain]-^  users                           : "reporter_id:id"
+class_schedules                  -[#595959,plain]-^  classes                         : "class_id:id"
+class_schedules                  -[#595959,plain]-^  instructor_profiles             : "instructor_id:id"
+class_schedules                  -[#595959,plain]-^  users                           : "operator_id:id"
+class_waitlists                  -[#595959,plain]-^  classes                         : "invited_class_id:id"
+class_waitlists                  -[#595959,plain]-^  classes                         : "class_id:id"
+class_waitlists                  -[#595959,plain]-^  student_profiles                : "student_id:id"
+classes                          -[#595959,plain]-^  class_types                     : "class_type_id:id"
+classes                          -[#595959,plain]-^  feedback_forms                  : "feedback_form_id:id"
+classes                          -[#595959,plain]-^  instructor_profiles             : "instructor_id:id"
+classes                          -[#595959,plain]-^  services                        : "service_id:id"
+classes                          -[#595959,plain]-^  session_blueprints              : "blueprint_id:id"
+classes                          -[#595959,plain]-^  users                           : "owner_id:id"
+classes                          -[#595959,plain]-^  users                           : "create_by:id"
+classes                          -[#595959,plain]-^  users                           : "confirmed_by:id"
+classes                          -[#595959,plain]-^  users                           : "operator_id:id"
+classes                          -[#595959,plain]-^  workshop_proposals              : "workshop_proposal_id:id"
+coaching_assignments             -[#595959,plain]-^  instructor_profiles             : "instructor_id:id"
+coaching_assignments             -[#595959,plain]-^  student_profiles                : "student_id:id"
+coaching_assignments             -[#595959,plain]-^  users                           : "consultant_user_id:id"
+coaching_group_activity_logs     -[#595959,plain]-^  classes                         : "class_id:id"
+coaching_group_activity_logs     -[#595959,plain]-^  users                           : "user_id:id"
+coaching_schedule_incident       -[#595959,plain]-^  coaching_slots                  : "slot_id:id"
+coaching_schedule_incident       -[#595959,plain]-^  users                           : "reporter_id:id"
+coaching_sessions                -[#595959,plain]-^  disc_test_attempts              : "reference_disc_attempt_id:id"
+coaching_sessions                -[#595959,plain]-^  holland_test_attempts           : "reference_holland_attempt_id:id"
+coaching_sessions                -[#595959,plain]-^  users                           : "student_id:id"
+coaching_sessions                -[#595959,plain]-^  users                           : "created_by:id"
+coaching_sessions                -[#595959,plain]-^  users                           : "operator_id:id"
+coaching_sessions                -[#595959,plain]-^  users                           : "instructor_id:id"
+coaching_slots                   -[#595959,plain]-^  coaching_sessions               : "session_id:id"
+coaching_slots                   -[#595959,plain]-^  users                           : "operator_id:id"
+coaching_survey_questions        -[#595959,plain]-^  coaching_surveys                : "survey_id:id"
+coaching_survey_questions        -[#595959,plain]-^  surveys                         : "survey_id:id"
+coaching_survey_responses        -[#595959,plain]-^  coaching_surveys                : "survey_id:id"
+coaching_survey_responses        -[#595959,plain]-^  surveys                         : "survey_id:id"
+coaching_survey_tag_mappings     -[#595959,plain]-^  surveys                         : "survey_id:id"
+commission_policy_tiers          -[#595959,plain]-^  commission_policies             : "policy_id:id"
+commission_transactions          -[#595959,plain]-^  payment_transactions            : "order_id:id"
+commission_transactions          -[#595959,plain]-^  users                           : "beneficiary_user_id:id"
+complaint_resolutions            -[#595959,plain]-^  complaints                      : "complaint_id:id"
+complaint_resolutions            -[#595959,plain]-^  users                           : "created_by:id"
+complaints                       -[#595959,plain]-^  classes                         : "class_id:id"
+complaints                       -[#595959,plain]-^  student_profiles                : "student_id:id"
+complaints                       -[#595959,plain]-^  users                           : "assigned_staff_id:id"
+consultation_requests            -[#595959,plain]-^  services                        : "service_id:id"
+consultation_requests            -[#595959,plain]-^  student_profiles                : "student_id:id"
+crm_activities                   -[#595959,plain]-^  crm_leads                       : "lead_id:id"
+crm_lead_histories               -[#595959,plain]-^  crm_leads                       : "lead_id:id"
+crm_lead_histories               -[#595959,plain]-^  crm_stages                      : "old_stage_id:id"
+crm_lead_histories               -[#595959,plain]-^  crm_stages                      : "new_stage_id:id"
+crm_lead_histories               -[#595959,plain]-^  users                           : "changed_by:id"
+crm_lead_tags                    -[#595959,plain]-^  crm_leads                       : "lead_id:id"
+crm_lead_tags                    -[#595959,plain]-^  crm_tags                        : "tag_id:id"
+crm_lead_tags                    -[#595959,plain]-^  tags                            : "tag_id:id"
+crm_leads                        -[#595959,plain]-^  affiliate_profiles              : "referrer_affiliate_id:user_id"
+crm_leads                        -[#595959,plain]-^  classes                         : "class_id:id"
+crm_leads                        -[#595959,plain]-^  crm_lost_reasons                : "lost_reason_id:id"
+crm_leads                        -[#595959,plain]-^  crm_pipelines                   : "pipeline_id:id"
+crm_leads                        -[#595959,plain]-^  crm_stages                      : "stage_id:id"
+crm_leads                        -[#595959,plain]-^  services                        : "service_id:id"
+crm_sale_allowed_pipelines       -[#595959,plain]-^  crm_sale_profiles               : "user_id"
+crm_sale_allowed_pipelines       -[#595959,plain]-^  users                           : "user_id:id"
+crm_sale_profiles                -[#595959,plain]-^  users                           : "user_id:id"
+crm_sales_kpis                   -[#595959,plain]-^  users                           : "created_by:id"
+crm_sales_kpis                   -[#595959,plain]-^  users                           : "sales_id:id"
+crm_stages                       -[#595959,plain]-^  crm_pipelines                   : "pipeline_id:id"
+crm_tasks                        -[#595959,plain]-^  crm_leads                       : "lead_id:id"
+crm_tasks                        -[#595959,plain]-^  users                           : "assignee_id:id"
+disc_answers                     -[#595959,plain]-^  disc_options                    : "least_option_id:id"
+disc_answers                     -[#595959,plain]-^  disc_options                    : "most_option_id:id"
+disc_answers                     -[#595959,plain]-^  disc_questions                  : "question_id:id"
+disc_answers                     -[#595959,plain]-^  disc_test_attempts              : "disc_test_attempt_id:id"
+disc_detailed_reports            -[#595959,plain]-^  disc_test_attempts              : "disc_test_attempt_id:id"
+disc_detailed_reports            -[#595959,plain]-^  holland_results                 : "holland_result_id:id"
+disc_detailed_reports            -[#595959,plain]-^  survey_responses                : "survey_response_id:id"
+disc_detailed_reports            -[#595959,plain]-^  users                           : "locked_by:id"
+disc_detailed_reports            -[#595959,plain]-^  users                           : "reviewed_by:id"
+disc_groups                      -[#595959,plain]-^  users                           : "owner_user_id:id"
+disc_options                     -[#595959,plain]-^  disc_questions                  : "question_id:id"
+disc_question_import_logs        -[#595959,plain]-^  disc_tests                      : "disc_test_id:id"
+disc_question_import_logs        -[#595959,plain]-^  users                           : "imported_by:id"
+disc_questions                   -[#595959,plain]-^  disc_tests                      : "disc_test_id:id"
+disc_result_payments             -[#595959,plain]-^  disc_test_attempts              : "disc_test_attempt_id:id"
+disc_result_payments             -[#595959,plain]-^  payment_transactions            : "payment_transaction_id:id"
+disc_results                     -[#595959,plain]-^  disc_profile_definitions        : "matched_profile_id:id"
+disc_results                     -[#595959,plain]-^  disc_test_attempts              : "disc_test_attempt_id:id"
+disc_scoring_rules               -[#595959,plain]-^  disc_tests                      : "disc_test_id:id"
+disc_scoring_rules               -[#595959,plain]-^  users                           : "created_by:id"
+disc_test_attempts               -[#595959,plain]-^  disc_tests                      : "disc_test_id:id"
+disc_test_attempts               -[#595959,plain]-^  users                           : "user_id:id"
+disc_tests                       -[#595959,plain]-^  disc_tests                      : "parent_template_id:id"
+disc_tests                       -[#595959,plain]-^  surveys                         : "linked_survey_id:id"
+document_templates               -[#595959,plain]-^  users                           : "created_by:id"
+feedback_answers                 -[#595959,plain]-^  feedback_form_questions         : "question_id:id"
+feedback_answers                 -[#595959,plain]-^  feedback_responses              : "feedback_response_id:id"
+feedback_form_questions          -[#595959,plain]-^  feedback_forms                  : "feedback_form_id:id"
+feedback_responses               -[#595959,plain]-^  classes                         : "class_id:id"
+feedback_responses               -[#595959,plain]-^  feedback_forms                  : "form_id:id"
+feedback_responses               -[#595959,plain]-^  users                           : "instructor_id:id"
+feedback_responses               -[#595959,plain]-^  users                           : "student_id:id"
+holland_answers                  -[#595959,plain]-^  holland_questions               : "question_id:id"
+holland_answers                  -[#595959,plain]-^  holland_test_attempts           : "attempt_id:id"
+holland_results                  -[#595959,plain]-^  holland_test_attempts           : "attempt_id:id"
+holland_test_attempts            -[#595959,plain]-^  disc_test_attempts              : "disc_attempt_id:id"
+instructor_applications          -[#595959,plain]-^  users                           : "user_id:id"
+instructor_availabilities        -[#595959,plain]-^  instructor_profiles             : "instructor_id:id"
+instructor_evaluations           -[#595959,plain]-^  instructor_applications         : "application_id:id"
+instructor_evaluations           -[#595959,plain]-^  users                           : "reviewer_user_id:id"
+instructor_internal_ratings      -[#595959,plain]-^  instructor_profiles             : "instructor_id:id"
+instructor_profiles              -[#595959,plain]-^  users                           : "user_id:id"
+instructor_rating_alerts         -[#595959,plain]-^  instructor_profiles             : "instructor_id:id"
+internal_questions               -[#595959,plain]-^  internal_test_banks             : "test_bank_id:id"
+internal_test_attempts           -[#595959,plain]-^  instructor_profiles             : "instructor_id:id"
+internal_test_attempts           -[#595959,plain]-^  internal_test_banks             : "test_bank_id:id"
+internal_test_banks              -[#595959,plain]-^  training_topics                 : "topic_id:id"
+lms_certificates                 -[#595959,plain]-^  users                           : "user_id:id"
+marketing_materials              -[#595959,plain]-^  users                           : "created_by:id"
+notification_queue               -[#595959,plain]-^  users                           : "user_id:id"
+notifications                    -[#595959,plain]-^  users                           : "user_id:id"
+password_reset_tokens            -[#595959,plain]-^  users                           : "user_id:id"
+pathway_sessions                 -[#595959,plain]-^  coaching_pathways               : "pathway_id:id"
+pathway_sessions                 -[#595959,plain]-^  session_blueprints              : "blueprint_id:id"
+payment_transactions             -[#595959,plain]-^  classes                         : "class_id:id"
+payment_transactions             -[#595959,plain]-^  coaching_sessions               : "coaching_session_id:id"
+payment_transactions             -[#595959,plain]-^  crm_leads                       : "lead_id:id"
+payment_transactions             -[#595959,plain]-^  disc_test_attempts              : "disc_test_attempt_id:id"
+payment_transactions             -[#595959,plain]-^  referral_codes                  : "referral_code_id:id"
+payment_transactions             -[#595959,plain]-^  student_profiles                : "student_id:id"
+payment_transactions             -[#595959,plain]-^  users                           : "user_id:id"
+payment_transactions             -[#595959,plain]-^  voucher_issuances               : "voucher_issuance_id:id"
+payment_transactions             -[#595959,plain]-^  vouchers                        : "voucher_id:id"
+recruitment_sessions             -[#595959,plain]-^  instructor_applications         : "candidate_application_id:id"
+recruitment_sessions             -[#595959,plain]-^  users                           : "interviewer_user_id:id"
+referral_codes                   -[#595959,plain]-^  users                           : "owner_user_id:id"
+referral_events                  -[#595959,plain]-^  payment_transactions            : "payment_transaction_id:id"
+referral_events                  -[#595959,plain]-^  referral_codes                  : "referral_code_id:id"
+referral_events                  -[#595959,plain]-^  users                           : "referrer_user_id:id"
+referral_events                  -[#595959,plain]-^  users                           : "referee_user_id:id"
+referral_reward_rules            -[#595959,plain]-^  referral_campaigns              : "campaign_id:id"
+referral_rewards                 -[#595959,plain]-^  referral_events                 : "referral_event_id:id"
+referral_rewards                 -[#595959,plain]-^  users                           : "beneficiary_user_id:id"
+referral_rewards                 -[#595959,plain]-^  voucher_issuances               : "voucher_issuance_id:id"
+refund_decisions                 -[#595959,plain]-^  refund_requests                 : "refund_request_id:id"
+refund_decisions                 -[#595959,plain]-^  users                           : "staff_user_id:id"
+refund_payout_batches            -[#595959,plain]-^  users                           : "created_by:id"
+refund_payouts                   -[#595959,plain]-^  refund_decisions                : "refund_decision_id:id"
+refund_payouts                   -[#595959,plain]-^  users                           : "processed_by:id"
+refund_requests                  -[#595959,plain]-^  payment_transactions            : "transaction_id:id"
+refund_requests                  -[#595959,plain]-^  payment_transactions            : "payment_transaction_id:id"
+refund_requests                  -[#595959,plain]-^  users                           : "requester_user_id:id"
+refund_transactions              -[#595959,plain]-^  payment_transactions            : "payment_transaction_id:id"
+refund_transactions              -[#595959,plain]-^  refund_decisions                : "refund_decision_id:id"
+role_permissions                 -[#595959,plain]-^  permissions                     : "permission_id:id"
+role_permissions                 -[#595959,plain]-^  roles                           : "role_id:id"
+services                         -[#595959,plain]-^  class_types                     : "class_type_id:id"
+session_blueprints               -[#595959,plain]-^  coaching_surveys                : "survey_id:id"
+session_blueprints               -[#595959,plain]-^  session_blueprints              : "prerequisite_blueprint_id:id"
+session_blueprints               -[#595959,plain]-^  surveys                         : "survey_id:id"
+signed_documents                 -[#595959,plain]-^  document_templates              : "template_id:id"
+signed_documents                 -[#595959,plain]-^  users                           : "user_id:id"
+slot_locks                       -[#595959,plain]-^  classes                         : "class_id:id"
+slot_locks                       -[#595959,plain]-^  student_profiles                : "student_id:id"
+social_accounts                  -[#595959,plain]-^  users                           : "user_id:id"
+student_class_notes              -[#595959,plain]-^  classes                         : "class_id:id"
+student_class_notes              -[#595959,plain]-^  coaching_sessions               : "coaching_session_id:id"
+student_class_notes              -[#595959,plain]-^  student_profiles                : "student_id:id"
+student_class_notes              -[#595959,plain]-^  users                           : "author_id:id"
+student_journeys                 -[#595959,plain]-^  coaching_pathways               : "pathway_id:id"
+student_journeys                 -[#595959,plain]-^  student_profiles                : "student_id:id"
+student_profiles                 -[#595959,plain]-^  users                           : "user_id:id"
+student_schedule_attendances     -[#595959,plain]-^  class_schedules                 : "schedule_id:id"
+student_schedule_attendances     -[#595959,plain]-^  student_profiles                : "student_id:id"
+substitute_invitations           -[#595959,plain]-^  instructor_profiles             : "instructor_id:id"
+substitute_invitations           -[#595959,plain]-^  substitute_requests             : "request_id:id"
+substitute_requests              -[#595959,plain]-^  class_schedules                 : "schedule_id:id"
+substitute_requests              -[#595959,plain]-^  classes                         : "class_id:id"
+substitute_requests              -[#595959,plain]-^  instructor_profiles             : "original_instructor_id:id"
+substitute_requests              -[#595959,plain]-^  instructor_profiles             : "substitute_instructor_id:id"
+survey_questions                 -[#595959,plain]-^  surveys                         : "survey_id:id"
+survey_responses                 -[#595959,plain]-^  disc_test_attempts              : "disc_attempt_id:id"
+survey_responses                 -[#595959,plain]-^  surveys                         : "survey_id:id"
+survey_tag_rules                 -[#595959,plain]-^  survey_questions                : "question_id:id"
+survey_tag_rules                 -[#595959,plain]-^  surveys                         : "survey_id:id"
+survey_tag_rules                 -[#595959,plain]-^  tags                            : "assign_tag_id:id"
+system_rules                     -[#595959,plain]-^  users                           : "updated_by:id"
+training_attendances             -[#595959,plain]-^  instructor_profiles             : "instructor_id:id"
+training_attendances             -[#595959,plain]-^  training_sessions               : "training_session_id:id"
+training_sessions                -[#595959,plain]-^  training_topics                 : "topic_id:id"
+training_test_attempts           -[#595959,plain]-^  instructor_profiles             : "instructor_id:id"
+training_topics                  -[#595959,plain]-^  training_programs               : "program_id:id"
+user_google_tokens               -[#595959,plain]-^  users                           : "user_id:id"
+user_invitations                 -[#595959,plain]-^  roles                           : "invited_role_id:id"
+user_invitations                 -[#595959,plain]-^  users                           : "invited_by:id"
+user_roles                       -[#595959,plain]-^  roles                           : "role_id:id"
+user_roles                       -[#595959,plain]-^  users                           : "user_id:id"
+user_tags                        -[#595959,plain]-^  tags                            : "tag_id:id"
+user_tags                        -[#595959,plain]-^  users                           : "user_id:id"
+user_wallets                     -[#595959,plain]-^  users                           : "user_id:id"
+voucher_issuances                -[#595959,plain]-^  student_profiles                : "student_id:id"
+voucher_issuances                -[#595959,plain]-^  vouchers                        : "voucher_id:id"
+node72                           -[#595959,plain]-^  users                           : "user_id:id"
+wallet_transactions              -[#595959,plain]-^  user_wallets                    : "wallet_id:id"
+withdrawal_requests              -[#595959,plain]-^  user_wallets                    : "wallet_id:id"
+workshop_proposals               -[#595959,plain]-^  classes                         : "approved_class_id:id"
+workshop_proposals               -[#595959,plain]-^  feedback_forms                  : "feedback_form_id:id"
+workshop_proposals               -[#595959,plain]-^  instructor_profiles             : "instructor_id:id"
+@enduml

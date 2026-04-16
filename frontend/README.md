@@ -122,3 +122,49 @@ Tên thư mục: Dùng kebab-case (chữ thường nối gạch ngang).
 Tuyệt đối không Hardcode:
 
 Không gõ cứng http://localhost:8080 trong file Vue. Hãy dùng biến môi trường hoặc file request.ts.
+
+🗺️ SƠ ĐỒ KIẾN TRÚC ROUTER - MODULE COACHING GROUP
+(Student Flow)
+[Bắt đầu] 
+ ├── 📝 Khảo sát định hướng (/coaching-group/orientation)
+ │    └── Bấm "Tiếp tục" 
+ │         ↓
+ ├── 🎯 Lộ trình Đề xuất (/coaching-group/suggested-pathway)
+ │    ├── Bấm "Làm lại khảo sát" ↺ Quay lại bước trên
+ │    └── Bấm "Đăng ký" 
+ │         ↓
+ ├── 💳 Đặt cọc & Chọn giờ (/coaching-group/booking/:id)
+ │    ├── Trả qua VNPay ──> Cổng VNPay ──> 🧾 Kết quả (/coaching-group/payment-result)
+ │    └── Trả bằng Ví ──> Thanh toán ngay
+ │         ↓
+ ├── ⏳ Bể chờ Ghép Lớp (/coaching-group/waiting-pool)
+ │    ├── (AI đang quét...)
+ │    ├── Bấm "Yêu cầu hoàn tiền" ──> 💸 Form Hoàn tiền (/coaching-group/refund-request/:id)
+ │    │                                    └── Xác nhận Hủy ──> 👛 Tới trang Ví Tín Dụng
+ │    └── (AI quét xong -> Trạng thái MATCHED)
+ │         ↓
+ ├── ✅ Thanh toán Nốt 70% (/coaching-group/matched/:id)
+ │    └── Bấm "Thanh toán & Vào lớp" 
+ │         ↓
+[Kết thúc] ──> 🚀 Chuyển hướng về Dashboard Hệ thống (/enrollment/dashboard)
+
+[Tiện ích riêng]
+ └── 👛 Ví Tín Dụng (/coaching-group/wallet) - Xem số dư, lịch sử, rút tiền.
+2. 👑 Cấu trúc Quản trị (Admin & Manager Tree)
+Hệ thống trang Admin đa phần là các trang quản lý độc lập (quản lý qua Sidebar).
+
+Plaintext
+/admin
+ └── /coaching-group
+      ├── /surveys                  # 📊 Quản lý Khảo sát
+      │    └── /builder/:id?        #    ↳ 🛠️ Tạo / Sửa bài Khảo sát
+      │
+      ├── /tags                     # 🏷️ Quản lý Thẻ (Tags) hệ thống
+      ├── /blueprints               # 📚 Quản lý Giáo trình (Blueprint)
+      ├── /pathways                 # 📦 Quản lý Gói Lộ Trình (Pathway)
+      │
+      ├── /pool-heatmap             # 🗺️ Biểu đồ Nhiệt & Giám sát Bể chờ (Pool)
+      ├── /class-manager            # 🏫 Quản lý Lớp học (Active/Draft/Closed)
+      │
+      ├── /refund-rules             # ⚖️ Cấu hình Luật Rút/Hoàn tiền
+      └── /withdrawals              # 💰 Kế toán: Duyệt lệnh rút tiền
