@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.customer_relationship_management.dto.response.LeadPreviewDto;
 import org.example.goalinproject.customer_relationship_management.service.CrmSegmentService;
+import org.example.goalinproject.customer_relationship_management.service.utils.WorkflowTimeUtil; // 🌟 IMPORT TIỆN ÍCH KHUNG GIỜ
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
@@ -29,7 +30,7 @@ public class CrmWorkflowExecutionService {
     private final CrmAutomationCampaignRepository campaignRepository;
     private final CrmSegmentRepository segmentRepository;
 
-    // 🌟 INJECT THÊM SERVICE NÀY ĐỂ ROBOT GỌI HÀM LỌC PHÂN KHÚC
+    // INJECT THÊM SERVICE NÀY ĐỂ ROBOT GỌI HÀM LỌC PHÂN KHÚC
     private final CrmSegmentService segmentService;
 
     // =========================================================================
@@ -57,7 +58,7 @@ public class CrmWorkflowExecutionService {
                                 .campaignId(campaign.getId())
                                 .leadId(lead.getId())
                                 .currentNodeId(campaign.getEntryNodeId())
-                                .status("ACTIVE") // 🌟 Để ACTIVE cho khớp với DB
+                                .status("ACTIVE")
                                 .executeAt(LocalDateTime.now())
                                 .build();
                         enrollmentRepository.save(newEnrollment);
@@ -76,7 +77,7 @@ public class CrmWorkflowExecutionService {
     @Transactional
     public void executePendingWorkflows() {
         LocalDateTime now = LocalDateTime.now();
-        // 🌟 TÌM TIẾN TRÌNH ACTIVE VÀ ĐẾN GIỜ CHẠY
+        // TÌM TIẾN TRÌNH ACTIVE VÀ ĐẾN GIỜ CHẠY
         List<CrmAutomationEnrollment> pendingList = enrollmentRepository
                 .findByStatusAndExecuteAtLessThanEqual("ACTIVE", now);
 
@@ -97,7 +98,7 @@ public class CrmWorkflowExecutionService {
 
     private void processSingleEnrollment(CrmAutomationEnrollment enrollment, LocalDateTime now) {
 
-        // 🌟 1. LẤY CAMPAIGN VÀ KIỂM TRA VAN AN TOÀN (EXIT GOAL)
+        // 1. LẤY CAMPAIGN VÀ KIỂM TRA VAN AN TOÀN (EXIT GOAL)
         CrmAutomationCampaign campaign = campaignRepository.findById(enrollment.getCampaignId())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy Campaign"));
 
@@ -110,7 +111,7 @@ public class CrmWorkflowExecutionService {
             }
         }
 
-        // 🌟 2. KIỂM TRA XEM ĐÃ HẾT ĐƯỜNG CHƯA
+        // 2. KIỂM TRA XEM ĐÃ HẾT ĐƯỜNG CHƯA
         Long currentNodeId = enrollment.getCurrentNodeId();
         if (currentNodeId == null) {
             enrollment.setStatus("COMPLETED");
@@ -129,7 +130,7 @@ public class CrmWorkflowExecutionService {
         CrmLead lead = leadRepository.findById(enrollment.getLeadId())
                 .orElseThrow(() -> new RuntimeException("Lead không tồn tại"));
 
-        // 🌟 3. THỰC THI LOGIC THEO LOẠI NODE (Giữ nguyên code siêu xịn của bác)
+        // 3. THỰC THI LOGIC THEO LOẠI NODE
         switch (node.getNodeType()) {
             case ACTION_SEND_EMAIL:
                 if (lead.getIsSubscribedEmail() != null && !lead.getIsSubscribedEmail()) {
@@ -170,18 +171,28 @@ public class CrmWorkflowExecutionService {
                 Object durationObj = config.get("duration");
                 Object unitObj = config.get("unit");
 
+                // 🌟 BƯỚC 1: Đọc cờ "workingHoursOnly" từ chuỗi JSON của Frontend gửi xuống
+                boolean workingHoursOnly = config.containsKey("workingHoursOnly")
+                        && Boolean.parseBoolean(config.get("workingHoursOnly").toString());
+
                 int duration = durationObj != null ? Integer.parseInt(durationObj.toString()) : 0;
                 String unit = unitObj != null ? unitObj.toString() : "DAYS";
 
                 log.info("⏳ Khách ID {} sẽ chờ {} {} trước khi đi tiếp.", enrollment.getLeadId(), duration, unit);
 
-                // Thêm hỗ trợ MINUTES để lúc bác Test kịch bản không phải đợi mòn mỏi cả ngày
+                // 🌟 BƯỚC 2: Cộng thời gian bình thường
                 if ("MINUTES".equals(unit)) {
                     nextExecuteAt = now.plusMinutes(duration);
                 } else if ("HOURS".equals(unit)) {
                     nextExecuteAt = now.plusHours(duration);
                 } else {
                     nextExecuteAt = now.plusDays(duration);
+                }
+
+                // 🌟 BƯỚC 3: KÍCH HOẠT KHUNG GIỜ AN TOÀN (Nếu người dùng bật)
+                if (workingHoursOnly) {
+                    nextExecuteAt = WorkflowTimeUtil.adjustToSafeTimeWindow(nextExecuteAt);
+                    log.info("🛡️ Khung giờ an toàn được bật. Đã ép thời gian gửi tiếp theo thành: {}", nextExecuteAt);
                 }
                 break;
 
@@ -196,7 +207,7 @@ public class CrmWorkflowExecutionService {
                 log.warn("⚠️ Loại Node {} chưa được hỗ trợ!", node.getNodeType());
         }
 
-        // 🌟 4. CHỐT SỔ: CẬP NHẬT TRẠNG THÁI TIẾN TRÌNH
+        // 4. CHỐT SỔ: CẬP NHẬT TRẠNG THÁI TIẾN TRÌNH
         enrollment.setCurrentNodeId(nextNodeId);
         enrollment.setExecuteAt(nextExecuteAt);
 
@@ -211,7 +222,6 @@ public class CrmWorkflowExecutionService {
     // HÀM PHỤ TRỢ (HELPER METHODS)
     // =========================================================================
 
-    // 🌟 Hàm kiểm tra xem khách có lọt vào Phân khúc (Segment) không
     private boolean checkIsLeadInSegment(Long leadId, Long segmentId) {
         try {
             CrmSegment segment = segmentRepository.findById(segmentId).orElseThrow();
@@ -224,10 +234,8 @@ public class CrmWorkflowExecutionService {
     }
 
     private String extractEmailFromLead(CrmLead lead) {
-        if (lead.getCustomData() != null && lead.getCustomData().containsKey("raw_email")) {
-            return lead.getCustomData().get("raw_email").toString();
-        }
-        return null;
+        // Đọc thẳng từ cột email (Nhanh và an toàn)
+        return lead.getEmail();
     }
 
     @Transactional
@@ -243,27 +251,24 @@ public class CrmWorkflowExecutionService {
         Map<String, Object> params = new HashMap<>();
         if (requiredVariables == null || requiredVariables.isEmpty()) return params;
 
-        String leadName = "Quý khách";
-        String leadPhone = "";
-        String leadEmail = "";
+        // 🌟 1. Lấy dữ liệu tĩnh từ cột cứng của Lead
+        String leadName = lead.getFullName() != null ? lead.getFullName() : "Quý khách";
+        String leadPhone = lead.getPhone() != null ? lead.getPhone() : "";
+        String leadEmail = lead.getEmail() != null ? lead.getEmail() : "";
 
+        // 🌟 2. Nếu là Học viên, ưu tiên lấy data mới nhất từ Hồ sơ (phòng khi họ tự update)
         if (lead.getStudentId() != null) {
+            final String[] pName = {leadName};
+            final String[] pPhone = {leadPhone};
             studentProfileRepository.findByUserId(lead.getStudentId()).ifPresent(profile -> {
-                if (profile.getFullName() != null) params.put("TEMP_NAME", profile.getFullName());
-                if (profile.getPhone() != null) params.put("TEMP_PHONE", profile.getPhone());
+                if (profile.getFullName() != null && !profile.getFullName().isEmpty()) pName[0] = profile.getFullName();
+                if (profile.getPhone() != null && !profile.getPhone().isEmpty()) pPhone[0] = profile.getPhone();
             });
-        } else if (lead.getCustomData() != null) {
-            Map<String, Object> data = lead.getCustomData();
-            if (data.containsKey("raw_name")) params.put("TEMP_NAME", data.get("raw_name").toString());
-            if (data.containsKey("raw_phone")) params.put("TEMP_PHONE", data.get("raw_phone").toString());
-            if (data.containsKey("raw_email")) params.put("TEMP_EMAIL", data.get("raw_email").toString());
+            leadName = pName[0];
+            leadPhone = pPhone[0];
         }
 
-        leadName = params.getOrDefault("TEMP_NAME", "Quý khách").toString();
-        leadPhone = params.getOrDefault("TEMP_PHONE", "").toString();
-        leadEmail = params.getOrDefault("TEMP_EMAIL", "").toString();
-        params.clear();
-
+        // 🌟 3. Mapping các biến vào danh sách Brevo yêu cầu
         for (String varName : requiredVariables) {
             if (varName.equalsIgnoreCase("studentName") || varName.equalsIgnoreCase("fullName") || varName.equalsIgnoreCase("name")) {
                 params.put(varName, leadName);
@@ -281,6 +286,7 @@ public class CrmWorkflowExecutionService {
                 params.put(varName, lead.getUtmSource() != null ? lead.getUtmSource() : "");
             }
             else {
+                // Các thông tin mở rộng khác (Ví dụ link Affiliate, Môn học quan tâm...) vẫn lấy từ JSONB
                 if (lead.getCustomData() != null && lead.getCustomData().containsKey(varName)) {
                     params.put(varName, lead.getCustomData().get(varName));
                 } else {

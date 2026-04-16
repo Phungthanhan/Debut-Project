@@ -5,6 +5,7 @@ export interface PipelineDto {
   id?: number;
   name: string;
   isActive?: boolean;
+  webhookToken?: string;
 }
 
 export interface StageDto {
@@ -46,10 +47,16 @@ export const crmSettingService = {
   getPipelines() { return request.get<any, PipelineDto[]>(`${BASE_URL}/pipelines`); },
   createPipeline(data: PipelineDto) { return request.post<any, number>(`${BASE_URL}/pipelines`, data); },
   updatePipeline(id: number, data: PipelineDto) { return request.put<any, any>(`${BASE_URL}/pipelines/${id}`, data); },
-  deletePipeline(id: number, fallbackPipelineId: number) { 
+  // 🌟 Đã sửa: Cho phép fallbackPipelineId là optional (không bắt buộc)
+  deletePipeline(id: number, fallbackPipelineId?: number) { 
     return request.delete<any, any>(`${BASE_URL}/pipelines/${id}`, { 
-      params: { fallbackPipelineId } 
+      params: fallbackPipelineId ? { fallbackPipelineId } : undefined 
     }); 
+  },
+
+  // 🌟 API MỚI: Đếm số lượng khách hàng trong luồng
+  countLeadsInPipeline(id: number) { 
+    return request.get<any, number>(`${BASE_URL}/pipelines/${id}/leads/count`); 
   },
 
   // --- STAGES ---

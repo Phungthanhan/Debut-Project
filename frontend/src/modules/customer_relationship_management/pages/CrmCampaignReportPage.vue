@@ -130,14 +130,36 @@
               <el-table-column prop="leadName" label="Khách hàng" width="200">
                 <template #default="scope"><span class="font-bold text-slate-800">{{ scope.row.leadName }}</span></template>
               </el-table-column>
+              
               <el-table-column label="Lý do lỗi (Error Message)">
                 <template #default="scope">
-                  <span class="text-rose-600 font-mono text-xs bg-white px-2 py-1 rounded border border-rose-100">{{ scope.row.errorMessage || 'Timeout/Unknown Error' }}</span>
+                  <span class="text-rose-600 font-mono text-xs bg-white px-2 py-1 rounded border border-rose-100">
+                    {{ scope.row.errorMessage || 'Timeout/Unknown Error' }}
+                  </span>
                 </template>
               </el-table-column>
-              <el-table-column label="Thời điểm lỗi" width="180">
+              
+              <el-table-column label="Thời điểm lỗi" width="160">
                 <template #default="scope">
                   <span class="text-sm text-slate-500">{{ formatDateTime(scope.row.failedAt) }}</span>
+                </template>
+              </el-table-column>
+
+              <el-table-column label="Thao tác" width="130" align="right">
+                <template #default="scope">
+                  <el-popconfirm 
+                    title="Bạn có chắc muốn hủy tiến trình của khách này? Khách sẽ không nhận được các bước tiếp theo." 
+                    width="250"
+                    confirm-button-text="Xóa"
+                    cancel-button-text="Hủy"
+                    @confirm="handleCancelEnrollment(scope.row.id)"
+                  >
+                    <template #reference>
+                      <el-button type="danger" plain size="small" class="!font-bold !rounded-lg hover:!bg-rose-50">
+                        ✖ Rút khách
+                      </el-button>
+                    </template>
+                  </el-popconfirm>
                 </template>
               </el-table-column>
             </el-table>
@@ -253,6 +275,11 @@ const calcPercent = (part: number, total: number) => {
 const formatDateTime = (dateString?: string) => {
   if (!dateString) return '';
   return dayjs(dateString).format('DD/MM/YYYY HH:mm');
+};
+
+// 🌟 HÀM RÚT KHÁCH (THÊM MỚI)
+const handleCancelEnrollment = async (enrollmentId: number) => {
+  await store.cancelEnrollmentAction(campaignId, enrollmentId);
 };
 </script>
 

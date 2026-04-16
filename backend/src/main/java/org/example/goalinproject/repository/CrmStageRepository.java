@@ -35,4 +35,12 @@ public interface CrmStageRepository extends JpaRepository<CrmStage, Long> {
         // Đảm bảo việc xóa diễn ra trong một transaction
     void deleteByPipelineId(Long pipelineId);
 
+    // Kiểm tra xem Pipeline đã có cột WON/LOST nào chưa (dùng cho Create)
+    boolean existsByPipelineIdAndIsWonStageTrue(Long pipelineId);
+    boolean existsByPipelineIdAndIsLostStageTrue(Long pipelineId);
+
+    // Kiểm tra xem Pipeline đã có cột WON/LOST nào khác với ID hiện tại chưa (dùng cho Update)
+    boolean existsByPipelineIdAndIsWonStageTrueAndIdNot(Long pipelineId, Long id);
+    boolean existsByPipelineIdAndIsLostStageTrueAndIdNot(Long pipelineId, Long id);
+
 }

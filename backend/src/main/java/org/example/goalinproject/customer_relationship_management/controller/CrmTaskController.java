@@ -1,12 +1,14 @@
 package org.example.goalinproject.customer_relationship_management.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.constant.CrmPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.customer_relationship_management.dto.request.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.TaskListResponse;
 import org.example.goalinproject.customer_relationship_management.service.CrmTaskService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -18,6 +20,7 @@ public class CrmTaskController {
 
     // 1. Lấy danh sách việc cần làm
     @GetMapping
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_TASK_VIEW + "')")
     public ApiResponse<Page<TaskListResponse>> getMyTasks(
             @ModelAttribute TaskSearchRequest request,
             Pageable pageable) {
@@ -27,6 +30,7 @@ public class CrmTaskController {
 
     // 2. Đếm số việc trễ hạn
     @GetMapping("/count-overdue")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_TASK_VIEW + "')")
     public ApiResponse<Long> countOverdueTasks() {
         Long currentSaleId = 1L; // Thay bằng SecurityUtils.getCurrentUserId()
         return ApiResponse.success(taskService.countOverdueTasks(currentSaleId));
@@ -34,6 +38,7 @@ public class CrmTaskController {
 
     // 3. Tạo nhắc hẹn mới cho Lead
     @PostMapping
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_TASK_MANAGE + "')")
     public ApiResponse<Long> createTask(@RequestBody TaskCreateRequest request) {
         Long currentSaleId = 1L; // Thay bằng SecurityUtils.getCurrentUserId()
         return ApiResponse.created(taskService.createTask(request, currentSaleId));
@@ -41,6 +46,7 @@ public class CrmTaskController {
 
     // 4. Sửa nội dung nhắc hẹn
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_TASK_MANAGE + "')")
     public ApiResponse<Void> updateTask(@PathVariable Long id, @RequestBody TaskUpdateRequest request) {
         taskService.updateTask(id, request);
         return ApiResponse.success("Cập nhật task thành công");
@@ -48,6 +54,7 @@ public class CrmTaskController {
 
     // 5. Đánh dấu đã xong việc (Tick xanh)
     @PatchMapping("/{id}/complete")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_TASK_MANAGE + "')")
     public ApiResponse<Void> markTaskAsCompleted(@PathVariable Long id) {
         taskService.markTaskAsCompleted(id);
         return ApiResponse.success("Đã hoàn thành task");

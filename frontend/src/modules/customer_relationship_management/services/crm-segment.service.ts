@@ -63,5 +63,13 @@ export const crmMasterDataService = {
   },
   getStaffs() {
     return request.get('/crm/manager/staff');
+  },
+  getLeadIdsBySegment(id: number) {
+    return request.get<any, any>(`/crm/automation/segments/${id}/lead-ids`);
+  },
+  
+  exportSegmentExcel(id: number) {
+    // 🌟 Quan trọng: Thêm { responseType: 'blob' } để tải file nhị phân
+    return request.get(`/crm/automation/segments/${id}/export`, { responseType: 'blob' });
   }
 };

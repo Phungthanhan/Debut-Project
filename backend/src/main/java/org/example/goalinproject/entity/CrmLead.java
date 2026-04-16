@@ -10,9 +10,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 @Entity
 @Table(name = "crm_leads")
@@ -49,11 +47,24 @@ public class CrmLead {
     @Column(name = "utm_campaign", length = 255)
     private String utmCampaign;
 
+    @Column(name = "full_name")
+    private String fullName;
+
+    @Column(name = "phone", unique = true)
+    private String phone;
+
+    @Column(name = "email")
+    private String email;
+
     // Xử lý cột JSONB trong Hibernate 6
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "custom_data", columnDefinition = "jsonb")
     private Map<String, Object> customData;
     // ----------------------------------------------
+
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "tag_ids", columnDefinition = "bigint[]")
+    private List<Long> tagIds = new ArrayList<>();
 
     @Column(name = "total_score")
     @Builder.Default
@@ -125,4 +136,13 @@ public class CrmLead {
     @Column(name = "is_subscribed_email")
     @Builder.Default
     private Boolean isSubscribedEmail = true; // Mặc định khách mới vào là được gửi
+
+    @Column(name = "first_interaction_at")
+    private LocalDateTime firstInteractionAt;
+
+    @Column(name = "next_action_at")
+    private LocalDateTime nextActionAt;
+
+    @Column(name = "next_action_note")
+    private String nextActionNote;
 }

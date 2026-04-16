@@ -36,14 +36,18 @@ public class CrmPipelineServiceImpl implements CrmPipelineService {
 
     @Override
     @Transactional(readOnly = true)
-    public KanbanBoardResponse getKanbanBoard(Long pipelineId, LeadSearchRequest filterRequest) {
+    public KanbanBoardResponse getKanbanBoard(Long pipelineId, LeadSearchRequest filterRequest, Long currentUserId) {
 
-        // 1. Lấy tên Pipeline (Sale Nội bộ hoặc CTV)
+        // 🌟 CHỐT CHẶN BẢO MẬT: Ép cứng ID của Sale đang đăng nhập vào bộ lọc
+        // Bất chấp Frontend có gửi lên cái gì, Backend luôn đè lại bằng currentUserId
+        filterRequest.setAssignedTo(currentUserId);
+
+        // 1. Lấy tên Pipeline
         String pipelineName = crmPipelineRepository.findById(pipelineId)
                 .map(p -> p.getName())
                 .orElse("Kanban Board");
 
-        // 2. Lấy danh sách các bước (Stages) thuộc Pipeline này, sắp xếp theo order_index
+        // 2. Lấy danh sách các bước (Stages)
         List<CrmStage> stages = crmStageRepository.findByPipelineIdOrderByOrderIndexAsc(pipelineId);
 
         List<KanbanBoardResponse.KanbanColumn> columns = new ArrayList<>();
@@ -51,13 +55,11 @@ public class CrmPipelineServiceImpl implements CrmPipelineService {
         // 3. Lặp qua từng cột để nhét dữ liệu vào
         for (CrmStage stage : stages) {
 
-            // Lấy 20 Lead đầu tiên cho cột này (Team Dev sẽ dùng Specification/QueryDSL ở đây)
             Pageable top20 = PageRequest.of(0, 20);
-            Page<LeadListResponse> leadsPage = getLeadsForStage(stage.getId(), filterRequest, top20);
 
-            // Tính tổng tiền và tổng số lượng Lead trong cột (Bất chấp phân trang)
-            // Ghi chú cho Dev: Cần viết 1 hàm Native Query gom nhóm (SUM, COUNT) trong Repository
-            // Vd: SELECT COUNT(id), SUM(expected_revenue) FROM crm_leads WHERE stage_id = ? AND ... (các filter)
+            // Vì filterRequest đã bị ép assigneeId = currentUserId ở trên
+            // Nên các hàm query dưới đây sẽ tự động chỉ lấy Lead của Sale đó
+            Page<LeadListResponse> leadsPage = getLeadsForStage(stage.getId(), filterRequest, top20);
             Long totalLeadsCount = crmLeadRepository.countLeadsByStageIdAndFilter(stage.getId(), filterRequest);
             BigDecimal totalRevenue = crmLeadRepository.sumExpectedRevenueByStageIdAndFilter(stage.getId(), filterRequest);
 
@@ -66,12 +68,12 @@ public class CrmPipelineServiceImpl implements CrmPipelineService {
                     .stageId(stage.getId())
                     .stageName(stage.getName())
                     .color(stage.getColor())
-                    .isWonStage(stage.getIsWonStage())   // 🌟 THÊM DÒNG NÀY
+                    .isWonStage(stage.getIsWonStage())
                     .isLostStage(stage.getIsLostStage())
                     .probability(stage.getProbability())
                     .totalLeadsCount(totalLeadsCount)
                     .totalExpectedRevenue(totalRevenue != null ? totalRevenue : BigDecimal.ZERO)
-                    .leads(leadsPage.getContent()) // Chỉ nhét 20 thẻ vào đây
+                    .leads(leadsPage.getContent())
                     .build();
 
             columns.add(column);

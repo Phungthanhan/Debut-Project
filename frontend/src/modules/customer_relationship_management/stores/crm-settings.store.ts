@@ -59,6 +59,19 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
     finally { isSubmitting.value = false; }
   };
 
+  // 🌟 Action MỚI: Xóa Cột
+  const deleteStageAction = async (id: number, pipelineId: number) => {
+    try {
+      await crmSettingService.deleteStage(id);
+      appStore.notifySuccess('Đã xóa Cột thành công');
+      await fetchStages(pipelineId);
+      return true;
+    } catch (e: any) {
+      appStore.notifyError(e.response?.data?.message || 'Lỗi xóa Cột (có thể đang có khách trong cột này)');
+      return false;
+    }
+  };
+
   // --- LOST REASONS ---
   const fetchLostReasons = async () => {
     isLoading.value = true;
@@ -80,12 +93,24 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
     finally { isSubmitting.value = false; }
   };
 
-  const deletePipelineAction = async (id: number, fallbackId: number) => {
+  // 🌟 Action MỚI: Đếm số Lead
+  const countLeadsInPipelineAction = async (id: number) => {
+    try {
+      const res: any = await crmSettingService.countLeadsInPipeline(id);
+      return res.result ?? res.data ?? 0;
+    } catch (e) {
+      console.error('Lỗi khi đếm lead trong pipeline', e);
+      return 0; 
+    }
+  };
+
+  // 🌟 Đã sửa: fallbackId là optional
+  const deletePipelineAction = async (id: number, fallbackId?: number) => {
     isSubmitting.value = true;
     try {
       await crmSettingService.deletePipeline(id, fallbackId);
-      appStore.notifySuccess('Đã xóa luồng cũ và di tản khách hàng thành công!');
-      await fetchPipelines(); // Tải lại danh sách
+      appStore.notifySuccess(fallbackId ? 'Đã xóa luồng và di tản khách hàng!' : 'Đã xóa luồng thành công!');
+      await fetchPipelines(); 
       return true;
     } catch (e: any) {
       appStore.notifyError(e.response?.data?.message || 'Lỗi khi xóa luồng');
@@ -142,10 +167,34 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
     } catch (e) { appStore.notifyError('Lỗi đổi trạng thái Nhãn'); return false; }
   };
 
+  // Thêm hàm này vào trong useCrmSettingsStore, trước câu lệnh return
+const copyWebhookAction = async (pipelineId: number, token?: string) => {
+  if (!token) {
+    appStore.notifyError("Luồng này chưa được cấp Token bảo mật. Vui lòng kiểm tra lại!");
+    return false;
+  }
+
+  // Domain API (Thay bằng URL Backend thực tế trên Production)
+  const baseUrl = window.location.origin.includes('localhost') 
+    ? 'http://localhost:8080' 
+    : 'https://api.goalin.vn'; 
+    
+  const webhookUrl = `${baseUrl}/api/v1/public/webhooks/pipelines/${pipelineId}/catch?token=${token}`;
+  console.log(webhookUrl)
+  try {
+    await navigator.clipboard.writeText(webhookUrl);
+    appStore.notifySuccess(`Đã copy Webhook của luồng #${pipelineId} vào khay nhớ tạm!`);
+    return true;
+  } catch (err) {
+    appStore.notifyError("Trình duyệt không hỗ trợ copy tự động. Vui lòng cấp quyền.");
+    return false;
+  }
+};
+
   return {
     pipelines, stages, lostReasons, isLoading, isSubmitting, leadSources,
     tags, activeTags, // Xuất biến
     fetchPipelines, savePipeline, fetchStages, saveStage, fetchLostReasons, saveLostReason, deletePipelineAction, fetchLeadSources,
-    fetchAllTags, fetchActiveTags, saveTagAction, toggleTagStatusAction // Xuất Action
+    fetchAllTags, fetchActiveTags, saveTagAction, toggleTagStatusAction, deleteStageAction, countLeadsInPipelineAction, copyWebhookAction
   };
 });

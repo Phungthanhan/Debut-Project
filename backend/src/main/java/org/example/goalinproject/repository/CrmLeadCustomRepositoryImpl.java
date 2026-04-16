@@ -27,10 +27,11 @@ public class CrmLeadCustomRepositoryImpl implements CrmLeadCustomRepository {
     @Override
     public Page<LeadListResponse> searchLeadsDynamic(LeadSearchRequest request, Pageable pageable) {
         // 🌟 BỔ SUNG COALESCE: Lấy Tên và SĐT từ Profile, nếu null thì lấy từ cột JSON custom_data
+        // 🌟 Lấy thẳng fullName và phone từ bảng crm_leads (hoặc profile nếu đã link)
         StringBuilder sql = new StringBuilder(
                 "SELECT l.id, l.student_id, l.stage_id, l.expected_revenue, l.assigned_to, l.utm_source, l.created_at, " +
-                        "COALESCE(sp.full_name, l.custom_data->>'raw_name') as display_name, " +
-                        "COALESCE(sp.phone, l.custom_data->>'raw_phone') as display_phone "
+                        "COALESCE(sp.full_name, l.full_name) as display_name, " +
+                        "COALESCE(sp.phone, l.phone) as display_phone "
         );
 
         Map<String, Object> parameters = new HashMap<>();
@@ -120,10 +121,7 @@ public class CrmLeadCustomRepositoryImpl implements CrmLeadCustomRepository {
     private void appendFromAndJoins(StringBuilder sql, LeadSearchRequest request) {
         sql.append("FROM crm_leads l ");
         sql.append("LEFT JOIN student_profiles sp ON l.student_id = sp.user_id ");
-
-        if (request != null && request.getTagId() != null) {
-            sql.append("INNER JOIN crm_lead_tags clt ON l.id = clt.lead_id ");
-        }
+        // 🌟 KHÔNG CẦN JOIN BẢNG crm_lead_tags NỮA VÌ ĐÃ DÙNG ARRAY!
     }
 
     private void appendWhereConditions(StringBuilder sql, Map<String, Object> parameters, LeadSearchRequest request, Long forcedStageId) {
@@ -139,11 +137,13 @@ public class CrmLeadCustomRepositoryImpl implements CrmLeadCustomRepository {
 
         if (request == null) return;
 
+        // 🌟 TÌM KIẾM THEO TỪ KHÓA (Tên, Số điện thoại, Email) - Hỗ trợ cả bảng Profile và Lead
         if (request.getKeyword() != null && !request.getKeyword().trim().isEmpty()) {
             sql.append(" AND (sp.full_name ILIKE :keyword " +
                     "OR sp.phone ILIKE :keyword " +
-                    "OR l.custom_data->>'raw_name' ILIKE :keyword " +
-                    "OR l.custom_data->>'raw_phone' ILIKE :keyword) ");
+                    "OR l.full_name ILIKE :keyword " +
+                    "OR l.phone ILIKE :keyword " +
+                    "OR l.email ILIKE :keyword) ");
             parameters.put("keyword", "%" + request.getKeyword().trim() + "%");
         }
 
@@ -177,8 +177,9 @@ public class CrmLeadCustomRepositoryImpl implements CrmLeadCustomRepository {
             parameters.put("toDate", request.getToDate());
         }
 
+        // 🌟 Lọc Tag tốc độ cao trên cột Mảng (Array) của PostgreSQL
         if (request.getTagId() != null) {
-            sql.append(" AND clt.tag_id = :tagId ");
+            sql.append(" AND :tagId = ANY(l.tag_ids) ");
             parameters.put("tagId", request.getTagId());
         }
 

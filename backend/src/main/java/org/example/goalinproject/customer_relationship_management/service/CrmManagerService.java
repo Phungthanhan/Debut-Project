@@ -40,4 +40,9 @@ public interface CrmManagerService {
     List<LostReasonStatResponse> getLostReasonStats(LocalDateTime startDate, LocalDateTime endDate);
     List<WonLeadExportResponse> exportWonLeadsForAudit(LocalDateTime startDate, LocalDateTime endDate, String otp, User user);
     PipelineStaffStatResponse getPipelineStaffStats(Long pipelineId);
+    void cancelKpiRevision(Long kpiId, Long managerId);
+    void requestAddSaleOtp(SaleInviteRequest request, Long adminId);
+    void verifyAndCreateSaleProfile(SaleVerifyRequest request, Long adminId);
+    List<LeadListResponse> getActiveLeadsForReassign(Long userId);
+    void syncAllSalesCapacity();
 }

@@ -10,4 +10,5 @@ public class LeadCreateRequest {
     private Long pipelineId;
     private String rawName;
     private String rawPhone;
+    private String email;
 }

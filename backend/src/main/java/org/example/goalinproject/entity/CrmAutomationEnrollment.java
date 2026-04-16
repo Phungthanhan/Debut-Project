@@ -32,6 +32,10 @@ public class CrmAutomationEnrollment {
     @Column(length = 50)
     private String status;
 
+    // 🌟 THÊM TRƯỜNG NÀY ĐỂ LƯU LÝ DO LỖI
+    @Column(name = "error_message", columnDefinition = "TEXT")
+    private String errorMessage;
+
     @Column(name = "execute_at", nullable = false)
     private LocalDateTime executeAt;
 

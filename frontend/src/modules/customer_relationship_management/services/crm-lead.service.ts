@@ -70,5 +70,24 @@ export const crmLeadService = {
   // 🌟 [MỚI] API Lấy danh sách nhãn (Tag) phục vụ Drawer
   getTags() {
     return request.get<any, any>('/crm/tags');
-  }
+  },
+  downloadImportTemplate() {
+    return request.get('/crm/leads/import/template', { responseType: 'blob' });
+  },
+
+  exportLeadsToExcel(params: any) {
+    return request.get('/crm/leads/export', { params, responseType: 'blob' });
+  },
+  // Gọi API Chia số thủ công
+  distributeManual(payload: { leadIds: number[]; distribution: Record<number, number> }) {
+    return request.post<any, void>('/crm/leads/pool/distribute-manual', payload);
+  },
+  getCurrentSaleKpi() {
+    return request.get<any, any>('/crm/leads/kpi/current');
+  },
+
+  // 🌟 [MỚI] TÍNH NĂNG KANBAN: Chuyển bước hàng loạt
+  bulkUpdateStage(payload: { leadIds: number[], targetStageId: number }) {
+    return request.patch<any, number>('/crm/leads/bulk/stage', payload);
+  },
 };

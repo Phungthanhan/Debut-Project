@@ -107,11 +107,20 @@
 
               <el-button 
                 v-if="onlyPool && filterParams.pipelineId" 
+                type="warning" 
+                @click="openManualDistributeModal" 
+                class="!rounded-xl !bg-orange-500 !border-none font-black shadow-md shadow-orange-200 text-white"
+              >
+                🎯 Phát Bài Thủ Công ({{ selectedLeads.length }})
+              </el-button>
+
+              <el-button 
+                v-if="onlyPool && filterParams.pipelineId" 
                 type="success" 
                 @click="showAutoDistributeModal = true" 
                 class="!rounded-xl !bg-emerald-500 !border-none font-black shadow-md shadow-emerald-200"
               >
-                🎲 Vét Ao & Chia Đều (Round-Robin)
+                🎲 Vét Ao & Chia Đều
               </el-button>
             </div>
           </div>
@@ -201,10 +210,13 @@
               <el-pagination
                 v-model:current-page="filterParams.page"
                 v-model:page-size="filterParams.size"
-                :page-sizes="[10, 20, 50]"
-                layout="prev, pager, next"
-                :total="store.totalElements"
+                :page-sizes="[10, 20, 50, 100]"
+                :pager-count="5" 
+                layout="total, sizes, prev, pager, next, jumper"
+                :total="store.totalElements || 0"
                 @current-change="loadData"
+                @size-change="handleSizeChange"
+                background
               />
             </div>
           </div>
@@ -332,13 +344,15 @@
             <el-select v-model="createForm.pipelineId" class="w-full" placeholder="Chọn Pipeline đích..."><el-option v-for="p in settingsStore.pipelines" :key="p.id" :label="p.name" :value="p.id" /></el-select>
           </el-form-item>
           <div class="grid grid-cols-2 gap-4">
-             <el-form-item label="4. Dịch vụ quan tâm">
-                <el-select v-model="createForm.serviceId" class="w-full" placeholder="Chọn dịch vụ..."><el-option label="Khóa Giao tiếp Cơ bản" :value="1" /><el-option label="Khóa DISC Chuyên sâu" :value="2" /><el-option label="Lộ trình Career Coaching" :value="3" /></el-select>
-              </el-form-item>
-              <el-form-item label="5. Nguồn khách (UTM)" required>
-                <el-select v-model="createForm.utmSource" class="w-full" placeholder="Chọn nguồn khách..."><el-option v-for="source in settingsStore.leadSources" :key="source.code" :label="source.name" :value="source.code" /></el-select>
-              </el-form-item>
-          </div>
+   <el-form-item label="4. Dịch vụ quan tâm / Nhu cầu">
+      <el-input v-model="createForm.rawDemand" placeholder="VD: Khóa DISC, Tư vấn 1-1..." clearable />
+   </el-form-item>
+   <el-form-item label="5. Nguồn khách (UTM)" required>
+      <el-select v-model="createForm.utmSource" class="w-full" placeholder="Chọn nguồn khách...">
+         <el-option v-for="source in settingsStore.leadSources" :key="source.code" :label="source.name" :value="source.code" />
+      </el-select>
+   </el-form-item>
+</div>
         </el-form>
       </div>
       <template #footer>
@@ -355,14 +369,8 @@
         <template #footer><el-button @click="showMovePipelineModal = false" class="!rounded-xl font-bold">Hủy bỏ</el-button><el-button type="primary" @click="confirmMovePipeline" :loading="store.isSubmitting" :disabled="!targetPipelineId" class="!rounded-xl !bg-indigo-600 !border-none font-bold px-6">Xác nhận Chuyển</el-button></template>
     </el-dialog>
 
-    <el-dialog 
-      v-model="showImportModal" 
-      :title="importStep === 1 ? '📥 Bước 1: Tải lên & Phân tích file Excel' : '🔍 Bước 2: Duyệt trùng lặp & Chốt nạp'" 
-      :width="importStep === 1 ? '550px' : '900px'" 
-      class="!rounded-3xl transition-all duration-300"
-      @closed="closeImportModal"
-    >
-      <div v-if="importStep === 1" class="space-y-6">
+    <el-dialog v-model="showImportModal" :title="importStep === 1 ? '📥 Bước 1: Tải lên & Phân tích file Excel' : '🔍 Bước 2: Duyệt trùng lặp & Chốt nạp'" :width="importStep === 1 ? '550px' : '900px'" class="!rounded-3xl transition-all duration-300" @closed="closeImportModal">
+        <div v-if="importStep === 1" class="space-y-6">
         <div class="flex items-center justify-between p-4 bg-indigo-50 rounded-2xl border border-indigo-100"><div class="flex items-center gap-3"><span class="text-2xl">📋</span><div><p class="text-sm font-black text-indigo-900">Chưa có file mẫu chuẩn?</p></div></div><el-button type="primary" link class="!font-black" @click="downloadTemplate">TẢI FILE MẪU</el-button></div>
         <el-form label-position="top">
           <div class="grid grid-cols-2 gap-4">
@@ -372,7 +380,6 @@
           <el-form-item label="Tải file (.xlsx)" required><el-upload drag action="#" :auto-upload="false" :limit="1" :on-change="handleFileChange" accept=".xlsx"><el-icon class="el-icon--upload"><upload-filled /></el-icon><div class="el-upload__text">Kéo thả file vào đây</div></el-upload></el-form-item>
         </el-form>
       </div>
-
       <div v-else-if="importStep === 2 && analyzeResult" class="py-2 animate-fade-in">
         <div class="grid grid-cols-3 gap-4 mb-6">
           <div class="p-4 bg-slate-50 rounded-2xl"><p class="text-[10px] font-black text-slate-400">Tổng dòng</p><p class="text-xl font-black text-slate-700">{{ analyzeResult.totalRows }}</p></div>
@@ -391,7 +398,6 @@
            </el-table>
         </div>
       </div>
-
       <template #footer>
         <div v-if="importStep === 1" class="flex justify-end gap-3"><el-button @click="closeImportModal" class="!rounded-xl font-bold">Hủy bỏ</el-button><el-button type="primary" @click="startAnalyze" :loading="store.isSubmitting" :disabled="!importForm.file || !importForm.pipelineId || !importForm.utmSource" class="!rounded-xl !bg-indigo-600 !border-none font-bold px-8">Phân tích</el-button></div>
         <div v-else-if="importStep === 2" class="flex justify-between w-full"><el-button @click="importStep = 1" class="!rounded-xl font-bold">⬅️ Quay lại</el-button><el-button type="success" @click="submitConfirm" :loading="store.isSubmitting" class="!rounded-xl !bg-emerald-500 !border-none font-black px-10">CHỐT & NẠP</el-button></div>
@@ -434,6 +440,8 @@
       </template>
     </el-dialog>
 
+    <ManualDistributeModal ref="manualDistributeModalRef" @success="handleManualDistributeSuccess" />
+    
     <CrmLeadDetailDrawer ref="leadDetailDrawerRef" />
   </div>
 </template>
@@ -446,6 +454,7 @@ import { useCrmLeadStore } from '../stores/crm-lead.store';
 import { crmLeadService } from '../services/crm-lead.service';
 import { useCrmSettingsStore } from '../stores/crm-settings.store';
 import CrmLeadDetailDrawer from './components/CrmLeadDetailDrawer.vue';
+import ManualDistributeModal from './components/ManualDistributeModal.vue'; // 🌟 Import Component mới
 import { useAppStore } from '@/stores/app.store';
 import dayjs from 'dayjs';
 import { crmSettingService } from '../services/crm-settings.service';
@@ -454,6 +463,7 @@ const store = useCrmLeadStore();
 const settingsStore = useCrmSettingsStore();
 const appStore = useAppStore();
 const leadDetailDrawerRef = ref(null);
+const manualDistributeModalRef = ref<any>(null); // 🌟 Khai báo Ref cho Modal mới
 
 const activeTab = ref('main');
 const onlyPool = ref(false);
@@ -467,7 +477,7 @@ const filterParams = reactive({
   page: 1, size: 20, keyword: '', utmSource: '', stageId: null as number | null, pipelineId: null as number | null, unassignedOnly: false, fromDate: '', toDate: ''
 });
 
-const createForm = reactive({ studentId: null, rawName: '', rawPhone: '', pipelineId: null as number | null, serviceId: null as number | null, utmSource: null as string | null });
+const createForm = reactive({ studentId: null, rawName: '', rawPhone: '', pipelineId: null as number | null, rawDemand: null as number | null, utmSource: null as string | null });
 
 const importStep = ref(1); 
 const analyzeResult = ref<any>(null);
@@ -478,10 +488,9 @@ const selectedLeads = ref<any[]>([]);
 const showMovePipelineModal = ref(false);
 const targetPipelineId = ref<number | null>(null);
 
-// 🌟 STATES CHO XUẤT EXCEL KẾ TOÁN & PHÂN TÍCH RỚT
 const lostExportDateRange = ref<string[]>([]);
 const wonExportDateRange = ref<string[]>([]);
-const currentExportAction = ref<'LOST' | 'WON' | null>(null); // Để biết đang ấn nút OTP nào
+const currentExportAction = ref<'LOST' | 'WON' | null>(null);
 
 const isRequestingOtp = ref(false);
 const isExporting = ref(false);
@@ -521,6 +530,23 @@ const resetFilters = () => { filterParams.keyword = ''; filterParams.utmSource =
 const filterByPool = (pid: number) => { filterParams.pipelineId = pid; onlyPool.value = true; handleSearch(); };
 const handleSelectionChange = (val: any[]) => { selectedLeads.value = val; };
 
+// 🌟 HÀM MỞ TRẠM ĐIỀU PHỐI (Manual Distribute)
+const openManualDistributeModal = () => {
+  if (!filterParams.pipelineId) {
+    appStore.notifyError("Vui lòng chọn 1 Pipeline cụ thể trên bộ lọc trước khi Phát bài.");
+    return;
+  }
+  const leadIds = selectedLeads.value.map((l: any) => l.id);
+  manualDistributeModalRef.value?.open(leadIds, filterParams.pipelineId);
+};
+
+// 🌟 HÀM XỬ LÝ KHI CHIA TAY THÀNH CÔNG
+const handleManualDistributeSuccess = () => {
+  selectedLeads.value = []; // Bỏ tick chọn
+  loadData();               // Refresh lại bảng
+  store.fetchPoolSummaries(); // Cập nhật lại số đếm ở thanh Pool trên cùng
+};
+
 const confirmMovePipeline = async () => {
   if (!targetPipelineId.value || selectedLeads.value.length === 0) return;
   const success = await store.moveLeadsPipelineAction(targetPipelineId.value, selectedLeads.value.map(l => l.id));
@@ -532,17 +558,101 @@ const handleCreateLead = async () => {
   const success = await store.createNewLead({ ...createForm });
   if (success) { showCreateModal.value = false; resetCreateForm(); loadData(); store.fetchPoolSummaries(); }
 };
-const resetCreateForm = () => { createForm.rawName = ''; createForm.rawPhone = ''; createForm.pipelineId = null; createForm.serviceId = null; createForm.utmSource = null; };
+const resetCreateForm = () => { createForm.rawName = ''; createForm.rawPhone = ''; createForm.pipelineId = null; createForm.rawDemand = null; createForm.utmSource = null; };
 
 const handleFileChange = (file: any) => { importForm.file = file.raw; };
-const downloadTemplate = () => { /* Giữ nguyên */ };
-const startAnalyze = async () => { /* Giữ nguyên */ };
-const submitConfirm = async () => { /* Giữ nguyên */ };
-const closeImportModal = () => { showImportModal.value = false; setTimeout(() => { importStep.value = 1; analyzeResult.value = null; conflictDecisions.value = {}; importForm.file = null; importForm.pipelineId = null; importForm.utmSource = null; }, 300); };
+const downloadTemplate = async () => {
+  try {
+    const response: any = await crmLeadService.downloadImportTemplate();
+    
+    // Tạo URL từ Blob response để tải file
+    const url = window.URL.createObjectURL(new Blob([response]));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'Template_Import_Lead.xlsx'); // Tên file tải về
+    document.body.appendChild(link);
+    link.click();
+    
+    // Dọn dẹp
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  } catch (error) {
+    appStore.notifyError("Lỗi khi tải file Excel mẫu từ hệ thống!");
+  }
+};
 
-// ==========================================
-// 🌟 LOGIC YÊU CẦU OTP, XUẤT EXCEL (RỚT / DOANH THU)
-// ==========================================
+const startAnalyze = async () => {
+  // Validate cơ bản (trên UI đã có validate disabled nhưng chặn thêm ở logic)
+  if (!importForm.file || !importForm.pipelineId || !importForm.utmSource) return;
+
+  // Gọi Store action để phân tích file
+  const result = await store.analyzeImportAction(importForm.file);
+  
+  if (result) {
+    analyzeResult.value = result;
+    
+    // Khởi tạo quyết định mặc định (Ví dụ: 'skip' - Bỏ qua) cho các dòng bị trùng lặp
+    conflictDecisions.value = {};
+    if (result.conflictRows && result.conflictRows.length > 0) {
+      result.conflictRows.forEach((row: any) => {
+        conflictDecisions.value[row.rowIndex] = 'skip'; 
+      });
+    }
+    
+    // Chuyển sang Bước 2: Hiển thị bảng duyệt
+    importStep.value = 2; 
+  }
+};
+
+const submitConfirm = async () => {
+  // Thêm type : any[] để sửa lỗi 7034 và 7005
+  const leadsToCreate: any[] = [];
+  const leadsToOverwrite: any[] = [];
+
+  // 1. Đưa tất cả các dòng Hợp lệ (không trùng) vào mảng Tạo mới
+  if (analyzeResult.value?.validRows) {
+    leadsToCreate.push(...analyzeResult.value.validRows);
+  }
+
+  // 2. Xử lý các dòng Trùng lặp (conflictRows) dựa trên Quyết định của người dùng (conflictDecisions)
+  if (analyzeResult.value?.conflictRows && analyzeResult.value.conflictRows.length > 0) {
+    
+    // Thêm type : any cho biến row để sửa lỗi 7006
+    analyzeResult.value.conflictRows.forEach((row: any) => {
+      const decision = conflictDecisions.value[row.rowIndex];
+
+      if (decision === 'create') {
+        // Cố tình tạo mới dù bị trùng
+        leadsToCreate.push(row.excelData);
+      } else if (decision === 'overwrite') {
+        // Ghi đè lên ID cũ
+        leadsToOverwrite.push({
+          existingLeadId: row.existingId || row.existingLeadId || row.id, // Vẫn nhớ check lại tên biến ID nhé
+          newData: row.excelData
+        });
+      }
+      // Nếu decision === 'skip' (Bỏ qua), chúng ta không push vào mảng nào cả.
+    });
+  }
+
+  // 3. Đóng gói Payload CHUẨN cho Backend Java
+  const payload = {
+    pipelineId: importForm.pipelineId,
+    utmSource: importForm.utmSource,
+    leadsToCreate: leadsToCreate.length > 0 ? leadsToCreate : null,
+    leadsToOverwrite: leadsToOverwrite.length > 0 ? leadsToOverwrite : null,
+  };
+
+  // 4. Gửi Request
+  const success = await store.confirmImportAction(payload);
+  
+  if (success) {
+    closeImportModal(); // Đóng Modal
+    loadData();         // Load lại bảng dữ liệu
+    store.fetchPoolSummaries(); // Cập nhật lại số đếm ở trên thẻ Ao
+  }
+};
+const closeImportModal = () => { showImportModal.value = false; setTimeout(() => { importStep.value = 1; analyzeResult.value = null; conflictDecisions.value = {}; importForm.file = null; importForm.pipelineId = null; importForm.utmSource = null; }, 300); };
 
 const fetchLostStats = async () => {
   if (!lostExportDateRange.value || lostExportDateRange.value.length !== 2) { lostStats.value = []; return; }
@@ -556,7 +666,6 @@ const fetchLostStats = async () => {
   finally { isLoadingStats.value = false; }
 };
 
-// 🌟 HÀM YÊU CẦU OTP CHUNG (Cả Kế Toán Lẫn Quản Lý)
 const handleRequestOtp = async (actionType: 'LOST' | 'WON') => {
   const dates = actionType === 'LOST' ? lostExportDateRange.value : wonExportDateRange.value;
   if (!dates || dates.length !== 2) return;
@@ -564,7 +673,7 @@ const handleRequestOtp = async (actionType: 'LOST' | 'WON') => {
   currentExportAction.value = actionType;
   isRequestingOtp.value = true;
   try {
-    await crmLeadService.requestLostLeadsOtp(); // Tái sử dụng API request OTP vì nó sinh mã EXPORT_EXCEL
+    await crmLeadService.requestLostLeadsOtp(); 
     appStore.notifySuccess("Đã gửi mã OTP. Vui lòng kiểm tra màn hình log (DEV) hoặc Email.");
     otpCode.value = '';
     showOtpModal.value = true;
@@ -575,7 +684,6 @@ const handleRequestOtp = async (actionType: 'LOST' | 'WON') => {
   }
 };
 
-// 🌟 HÀM TẢI FILE CHUNG DỰA VÀO ACTION ĐANG CHỌN
 const handleVerifyAndExport = async () => {
   if (otpCode.value.length !== 6) return;
 
@@ -586,7 +694,6 @@ const handleVerifyAndExport = async () => {
     const startDate = dates[0] + 'T00:00:00';
     const endDate = dates[1] + 'T23:59:59';
 
-    // Gọi API động tùy theo Action
     const apiCall = isLost 
       ? crmLeadService.downloadLostLeads({ startDate, endDate, otp: otpCode.value })
       : crmLeadService.downloadWonLeads({ startDate, endDate, otp: otpCode.value });
@@ -600,7 +707,6 @@ const handleVerifyAndExport = async () => {
       return;
     }
 
-    // MAP CỘT EXCEL (Động theo loại)
     let excelData = [];
     if (isLost) {
       excelData = data.map((lead: any, index: number) => ({
@@ -659,18 +765,14 @@ const handleAutoDistribute = async () => {
   isDistributing.value = true;
   
   try {
-    // 🌟 Gọi qua Service thay vì gọi request trực tiếp
     const res: any = await crmLeadService.distributeAuto(filterParams.pipelineId);
-    
-    // Lấy tin nhắn trả về từ Backend (Cục JSON của ApiResponse)
     const msg = res.result || res.data || res;
     
     appStore.notifySuccess(typeof msg === 'string' ? msg : 'Đã chia số tự động thành công!');
     
     showAutoDistributeModal.value = false;
-    selectedLeads.value = []; // Bỏ chọn khách sau khi chia
+    selectedLeads.value = []; 
     
-    // Tải lại giao diện Kanban/Table và cập nhật số lượng Ao
     loadData(); 
     store.fetchPoolSummaries(); 
     
@@ -680,9 +782,16 @@ const handleAutoDistribute = async () => {
     isDistributing.value = false;
   }
 };
+
+const handleSizeChange = (newSize: number) => {
+  filterParams.size = newSize;
+  filterParams.page = 1; // Bắt buộc: Reset về trang 1 khi đổi số lượng để tránh lỗi vượt quá số trang hiện có
+  loadData();
+};
 </script>
 
 <style scoped>
+/* Giữ nguyên các style cũ của bác */
 :deep(.custom-tabs .el-tabs__item) { font-weight: 800; color: #94a3b8; font-size: 16px; padding: 0 32px; height: 50px; }
 :deep(.custom-tabs .el-tabs__item.is-active) { color: #1e293b; }
 :deep(.custom-tabs .el-tabs__active-bar) { background-color: #4f46e5; height: 4px; border-radius: 4px; }

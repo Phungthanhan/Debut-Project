@@ -14,10 +14,13 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
   
   const leadData = ref<any>(null);
   const activities = ref<any[]>([]);
+  
+  // 🌟 THÊM KHAI BÁO STATE CHO LỊCH HẸN Ở ĐÂY
+  const tasks = ref<any[]>([]); 
+  
   const isLoading = ref(false);
   const isSubmitting = ref(false);
 
-  // 🌟 Hàm tiện ích bóc vỏ dữ liệu chuẩn Enterprise
   const extractData = (res: any, fallbackValue: any) => {
     if (!res) return fallbackValue;
     if (Array.isArray(res)) return res;
@@ -27,15 +30,17 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
   const fetchLeadFullDetail = async (leadId: number) => {
     isLoading.value = true;
     try {
-      const [detailRes, activityRes] = await Promise.all([
+      // 🌟 CẬP NHẬT PROMISE.ALL ĐỂ GỌI ĐỒNG THỜI 3 API
+      const [detailRes, activityRes, taskRes] = await Promise.all([
         crmLeadDetailService.getLeadDetail(leadId),
-        // 🌟 Bọc catch cho activity, lỗi thì trả về [] để cứu sống giao diện chính
-        crmLeadDetailService.getActivities(leadId).catch(() => [])
+        crmLeadDetailService.getActivities(leadId).catch(() => []),
+        crmLeadDetailService.getLeadTasks(leadId).catch(() => []) // Gọi API Lịch hẹn
       ]);
       
-      // 🌟 Dùng extractData bóc vỏ an toàn
       leadData.value = extractData(detailRes, null);
       activities.value = extractData(activityRes, []);
+      tasks.value = extractData(taskRes, []); // Lưu dữ liệu Lịch hẹn
+      
     } catch (error) {
       appStore.notifyError('Lỗi tải thông tin chi tiết khách hàng');
     } finally {
@@ -64,7 +69,6 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
       await crmLeadDetailService.addActivity(leadId, payload);
       appStore.notifySuccess('Đã lưu nhật ký');
       
-      // 🌟 Bóc vỏ an toàn khi reload
       const activityRes: any = await crmLeadDetailService.getActivities(leadId).catch(() => []);
       activities.value = extractData(activityRes, []);
       return true;
@@ -76,11 +80,45 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
     }
   };
 
+  const updateActivityLog = async (activityId: number, payload: any) => {
+    try {
+      await crmLeadDetailService.updateActivity(activityId, payload);
+      if (leadData.value?.id) {
+        const activityRes: any = await crmLeadDetailService.getActivities(leadData.value.id).catch(() => []);
+        activities.value = extractData(activityRes, []);
+      }
+      return true;
+    } catch (error) {
+      appStore.notifyError('Lỗi cập nhật ghi chú');
+      return false;
+    }
+  };
+
+  const deleteActivityLog = async (activityId: number) => {
+    try {
+      await crmLeadDetailService.deleteActivity(activityId);
+      if (leadData.value?.id) {
+        const activityRes: any = await crmLeadDetailService.getActivities(leadData.value.id).catch(() => []);
+        activities.value = extractData(activityRes, []);
+      }
+      return true;
+    } catch (error) {
+      appStore.notifyError('Lỗi xóa ghi chú');
+      return false;
+    }
+  };
+
   const createLeadTask = async (payload: any) => {
     isSubmitting.value = true;
     try {
       await crmLeadDetailService.createTask(payload);
       appStore.notifySuccess('Tạo nhắc hẹn thành công');
+      
+      // 🌟 TẢI LẠI DANH SÁCH NHẮC HẸN SAU KHI TẠO MỚI THÀNH CÔNG
+      if (leadData.value?.id) {
+        const taskRes: any = await crmLeadDetailService.getLeadTasks(leadData.value.id).catch(() => []);
+        tasks.value = extractData(taskRes, []);
+      }
       return true;
     } catch (error: any) {
       const msg = error.response?.data?.message || 'Tạo nhắc hẹn thất bại';
@@ -95,7 +133,8 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
     isSubmitting.value = true;
     try {
       if (status === 'WON') {
-        await crmLeadDetailService.markAsWon(leadId);
+        // 🌟 Thêm payload vào đây
+        await crmLeadDetailService.markAsWon(leadId, payload); 
         appStore.notifySuccess('Chúc mừng! Đã chốt đơn thành công 🎉');
       } else {
         await crmLeadDetailService.markAsLost(leadId, payload);
@@ -123,7 +162,6 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
     }
   };
 
-  // 2. Tải Nhật ký (Kết hợp nếu bác có log gọi điện/note cũ thì merge vào đây)
   const fetchInteractions = async (leadId: number) => {
     isLoadingTimeline.value = true;
     try {
@@ -136,7 +174,6 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
     }
   };
 
-  // 3. Tải trạng thái Tự động hóa
   const fetchEnrollments = async (leadId: number) => {
     isLoadingAutomation.value = true;
     try {
@@ -149,12 +186,11 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
     }
   };
 
-  // 4. Các Action Cứu hộ / Hủy
   const cancelAutomation = async (enrollmentId: number, leadId: number) => {
     try {
       await crmLeadDetailService.cancelEnrollment(enrollmentId);
       appStore.notifySuccess("Đã rút khách hàng khỏi kịch bản thành công.");
-      await fetchEnrollments(leadId); // Refresh
+      await fetchEnrollments(leadId);
     } catch (error: any) {
       const msg = error.response?.data?.message || "Không thể rút khách khỏi kịch bản.";
       appStore.notifyError(msg);
@@ -165,7 +201,7 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
     try {
       await crmLeadDetailService.retryEnrollment(enrollmentId);
       appStore.notifySuccess("Đã kích hoạt chạy lại bước lỗi.");
-      await fetchEnrollments(leadId); // Refresh
+      await fetchEnrollments(leadId);
     } catch (error: any) {
       const msg = error.response?.data?.message || "Không thể chạy lại kịch bản.";
       appStore.notifyError(msg);
@@ -175,6 +211,7 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
   return {
     leadData,
     activities,
+    tasks, // 🌟 EXPORT state tasks ra ngoài để Vue đọc được
     isLoading,
     isSubmitting,
     interactions, 
@@ -184,6 +221,8 @@ export const useCrmLeadDetailStore = defineStore('crmLeadDetail', () => {
     fetchLeadFullDetail,
     saveLeadInfo,
     addActivityLog,
+    updateActivityLog,
+    deleteActivityLog,
     createLeadTask,
     closeLead,
     toggleEmailSubscription, 

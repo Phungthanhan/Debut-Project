@@ -69,8 +69,23 @@ export const useCrmCampaignReportStore = defineStore('crmCampaignReport', () => 
     }
   };
 
+  const cancelEnrollmentAction = async (campaignId: number, enrollmentId: number) => {
+    try {
+      await crmCampaignReportService.cancelEnrollment(campaignId, enrollmentId);
+      appStore.notifySuccess('Đã rút khách hàng này khỏi kịch bản!');
+      
+      // Load lại danh sách lỗi hiện tại (Lọc bỏ thằng vừa xóa ra khỏi mảng trên UI cho mượt)
+      failedEnrollments.value = failedEnrollments.value.filter(e => e.id !== enrollmentId);
+      
+      return true;
+    } catch (e: any) {
+      appStore.notifyError(e.response?.data?.message || 'Lỗi khi rút khách hàng.');
+      return false;
+    }
+  };
+
   return {
     chartData, interactions, failedEnrollments, funnelSummary, isLoading, isRetrying,
-    fetchDashboardData, retryFailedAction
+    fetchDashboardData, retryFailedAction, cancelEnrollmentAction
   };
 });

@@ -71,10 +71,11 @@ export const crmStaffManagerService = {
     return request.patch<any, any>(`${BASE_URL}/staff/${userId}/capacity`, { maxLeadsCapacity });
   },
   
-  // 🌟 API PHÂN TÍCH VÀ CẬP NHẬT LUỒNG MỚI
-  analyzeRevocation(userId: number, pipelineIds: number[]) {
-    return request.post<any, RevocationAnalyzeResponse>(`${BASE_URL}/staff/${userId}/pipelines/analyze`, { pipelineIds });
+  // 🌟 ĐÃ SỬA THAM SỐ THỨ 2 THÀNH payload
+  analyzeRevocation(userId: number, payload: PipelineAssignRequest) {
+    return request.post<any, RevocationAnalyzeResponse>(`${BASE_URL}/staff/${userId}/analyze-revocation`, payload);
   },
+  
   updateAllowedPipelines(userId: number, payload: PipelineAssignRequest) {
     return request.patch<any, void>(`${BASE_URL}/staff/${userId}/pipelines`, payload);
   },
@@ -109,5 +110,13 @@ export const crmStaffManagerService = {
   },
   getPipelineStaffStats(pipelineId: number) {
     return request.get<any, PipelineStaffStatResponse>(`${BASE_URL}/pipelines/${pipelineId}/staff-stats`);
+  },
+  // Thêm vào dưới hàm reviseKpi
+  cancelKpiRevision(id: number) {
+    return request.patch<any, void>(`${BASE_URL}/kpis/${id}/cancel-revise`);
+  },
+  // API lấy danh sách khách đang chăm
+  getActiveLeadsForReassign(userId: number) {
+    return request.get<any, any[]>(`${BASE_URL}/staff/${userId}/active-leads`);
   },
 };

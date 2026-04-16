@@ -66,7 +66,8 @@ public class VerificationCode {
         LOGIN,
         FORGOT_PASSWORD,
         VERIFY_ACCOUNT,
-        EXPORT_EXCEL // 🌟 Thêm mục đích xuất Excel
+        EXPORT_EXCEL, // 🌟 Thêm mục đích xuất Excel
+        ADD_SALE_MEMBER
     }
 }
 

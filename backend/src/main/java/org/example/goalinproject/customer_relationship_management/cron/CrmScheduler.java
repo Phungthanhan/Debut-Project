@@ -90,4 +90,22 @@ public class CrmScheduler {
             log.error("❌ Lỗi Job dọn dẹp: {}", e.getMessage());
         }
     }
+
+    // =========================================================
+    // 🌟 6. MÁY THU HỒI: Chạy lúc 00:00 mỗi đêm (Dọn khách nguội quá 14 ngày)
+    // =========================================================
+    @Scheduled(cron = "0 0 0 * * ?")
+    public void autoRevokeStaleLeads() {
+        log.info("⏰ [CRM-SCHEDULER] Bắt đầu quét và thu hồi khách bị ngâm quá 14 ngày...");
+        try {
+            int revokedCount = crmLeadPoolService.revokeStaleLeads(14);
+            if (revokedCount > 0) {
+                log.warn("🚨 Đã tự động tước quyền chăm sóc và thu hồi {} khách hàng nguội về Ao chung.", revokedCount);
+            } else {
+                log.info("✅ Không có khách hàng nào bị ngâm quá hạn.");
+            }
+        } catch (Exception e) {
+            log.error("❌ Lỗi Job Thu hồi khách: {}", e.getMessage());
+        }
+    }
 }

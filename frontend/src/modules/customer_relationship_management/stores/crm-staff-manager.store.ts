@@ -44,7 +44,15 @@ export const useCrmStaffManagerStore = defineStore('crmStaffManager', () => {
   const analyzeRevocationAction = async (userId: number, pipelineIds: number[]) => {
     isLoading.value = true;
     try {
-      const res: any = await crmStaffManagerService.analyzeRevocation(userId, pipelineIds);
+      // 🌟 ĐÃ SỬA LỖI 400: Build payload chuẩn DTO PipelineAssignRequest
+      const payload = {
+        pipelines: pipelineIds.map(id => ({ 
+          pipelineId: id, 
+          maxCapacity: 10 // Để số 10 mặc định vì API analyze chỉ quan tâm đến mảng ID
+        }))
+      };
+      
+      const res: any = await crmStaffManagerService.analyzeRevocation(userId, payload);
       return res.result || res.data;
     } catch (error) {
       appStore.notifyError('Lỗi phân tích quyền truy cập');
@@ -174,11 +182,36 @@ export const useCrmStaffManagerStore = defineStore('crmStaffManager', () => {
     }
   };
 
+  const cancelKpiRevisionAction = async (id: number) => {
+    isSubmitting.value = true;
+    try {
+      await crmStaffManagerService.cancelKpiRevision(id);
+      appStore.notifySuccess('Đã thu hồi yêu cầu thay đổi KPI!');
+      return true;
+    } catch (error: any) { 
+      appStore.notifyError(error.response?.data?.message || 'Lỗi khi thu hồi yêu cầu'); 
+      return false; 
+    } finally { 
+      isSubmitting.value = false; 
+    }
+  };
+
+  const getActiveLeadsForReassignAction = async (userId: number) => {
+    // Không dùng chung biến isLoading của bảng chính để tránh giật UI, ta chỉ return data
+    try {
+      const res: any = await crmStaffManagerService.getActiveLeadsForReassign(userId);
+      return res.result || res.data || [];
+    } catch (error) {
+      appStore.notifyError('Lỗi khi tải danh sách khách hàng đang chăm sóc');
+      return [];
+    }
+  };
+
   return {
     staffList, kpiList, isLoading, isSubmitting,
     fetchStaffStatus, toggleStatus, updateCapacityAction, analyzeRevocationAction, updateAllowedPipelinesAction, 
     reassignLeads, triggerAutoDistribute, fetchKpis, saveKpi,
     currentRadarStat, isRadarLoading, fetchPipelineStaffStatsAction,
-    importBulkKpisAction, lockKpisAction, reviseKpiAction // Xả hàng 3 hàm mới
+    importBulkKpisAction, lockKpisAction, reviseKpiAction, cancelKpiRevisionAction, getActiveLeadsForReassignAction // Xả hàng 3 hàm mới
   };
 });

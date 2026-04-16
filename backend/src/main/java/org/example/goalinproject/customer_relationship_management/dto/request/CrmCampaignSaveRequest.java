@@ -21,6 +21,7 @@ public class CrmCampaignSaveRequest {
 
     // 2. Mảng chứa toàn bộ các Node trong sơ đồ
     private List<CampaignNodeDto> nodes;
+    private Boolean isActive; // 🌟 Thêm trường này
 
     @Data
     public static class CampaignNodeDto {

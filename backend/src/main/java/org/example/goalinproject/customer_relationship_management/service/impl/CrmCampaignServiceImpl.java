@@ -7,10 +7,9 @@ import org.example.goalinproject.customer_relationship_management.dto.response.C
 import org.example.goalinproject.customer_relationship_management.enums.TriggerType;
 import org.example.goalinproject.customer_relationship_management.service.CrmCampaignService;
 import org.example.goalinproject.entity.CrmAutomationCampaign;
+import org.example.goalinproject.entity.CrmAutomationEnrollment;
 import org.example.goalinproject.entity.CrmAutomationNode;
-import org.example.goalinproject.repository.CrmAutomationCampaignRepository;
-import org.example.goalinproject.repository.CrmAutomationNodeRepository;
-import org.example.goalinproject.repository.CrmMarketingInteractionRepository;
+import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,16 +30,54 @@ public class CrmCampaignServiceImpl implements CrmCampaignService {
     private final CrmAutomationCampaignRepository campaignRepository;
     private final CrmAutomationNodeRepository nodeRepository;
     private final CrmMarketingInteractionRepository interactionRepository;
+    private final CrmAutomationEnrollmentRepository enrollmentRepository;
+    private final CrmLeadRepository leadRepository;
 
     @Override
     public List<Map<String, Object>> getAllCampaigns() {
-        // Có thể custom lại DTO response cho đẹp, ở đây mình dùng Map cho nhanh
-        return campaignRepository.findAll().stream().map(c -> {
+        // 1. Lấy danh sách Campaign như bình thường
+        List<CrmAutomationCampaign> campaigns = campaignRepository.findAllByOrderByIdDesc();
+
+        // 2. Lấy thống kê thực tế từ Database (Chỉ tốn đúng 1 query SQL)
+        List<Object[]> statsList = campaignRepository.getCampaignsWithQuickStats();
+        Map<Long, Map<String, Number>> statsMap = new HashMap<>();
+
+        // 3. Tính toán tỷ lệ % và nhét vào Map để tra cứu cho nhanh (O(1))
+        for (Object[] row : statsList) {
+            Long campId = ((Number) row[0]).longValue();
+            long enrolledCount = ((Number) row[1]).longValue();
+            long deliveredCount = ((Number) row[2]).longValue();
+            long openCount = ((Number) row[3]).longValue();
+            long clickCount = ((Number) row[4]).longValue();
+
+            // Tính toán tỷ lệ (Tránh lỗi ArithmeticException chia cho 0)
+            long openRate = deliveredCount > 0 ? Math.round(((double) openCount / deliveredCount) * 100) : 0;
+            // Tỷ lệ Click (CTR) thường tính dựa trên số người Đã mở Email
+            long clickRate = openCount > 0 ? Math.round(((double) clickCount / openCount) * 100) : 0;
+
+            statsMap.put(campId, Map.of(
+                    "enrolledCount", enrolledCount,
+                    "openRate", openRate,
+                    "clickRate", clickRate
+            ));
+        }
+
+        // 4. Ghép dữ liệu Thống kê vào thông tin Campaign trả về cho Frontend
+        return campaigns.stream().map(c -> {
             Map<String, Object> map = new HashMap<>();
             map.put("id", c.getId());
             map.put("name", c.getName());
+            map.put("description", c.getDescription());
             map.put("isActive", c.getIsActive());
             map.put("triggerType", c.getTriggerType());
+            map.put("createdAt", c.getCreatedAt());
+
+            // Lấy thông số thực tế từ Map, nếu Campaign mới tạo chưa có data thì mặc định là 0
+            Map<String, Number> stats = statsMap.getOrDefault(c.getId(), Map.of("enrolledCount", 0, "openRate", 0, "clickRate", 0));
+            map.put("enrolledCount", stats.get("enrolledCount"));
+            map.put("openRate", stats.get("openRate"));
+            map.put("clickRate", stats.get("clickRate"));
+
             return map;
         }).collect(Collectors.toList());
     }
@@ -71,6 +108,7 @@ public class CrmCampaignServiceImpl implements CrmCampaignService {
                 .triggerType(TriggerType.valueOf(request.getTriggerType()))
                 .triggerCondition(request.getTriggerCondition())
                 .exitSegmentId(request.getExitSegmentId())
+                .isActive(request.getIsActive() != null ? request.getIsActive() : false)
                 .isActive(false) // Mặc định tạo xong là chưa chạy
                 .build();
         campaign = campaignRepository.save(campaign);
@@ -93,6 +131,10 @@ public class CrmCampaignServiceImpl implements CrmCampaignService {
         campaign.setTriggerType(TriggerType.valueOf(request.getTriggerType()));
         campaign.setTriggerCondition(request.getTriggerCondition());
         campaign.setExitSegmentId(request.getExitSegmentId());
+
+        if (request.getIsActive() != null) {
+            campaign.setIsActive(request.getIsActive());
+        }
 
         // Xóa sạch Nodes cũ của Campaign này đi (Vì sơ đồ đã thay đổi, update từng cái cực kỳ phức tạp)
         nodeRepository.deleteByCampaignId(id);
@@ -270,5 +312,84 @@ public class CrmCampaignServiceImpl implements CrmCampaignService {
                     .failed(((Number) row[4]).intValue())
                     .build();
         }).collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public void cancelEnrollment(Long campaignId, Long enrollmentId) {
+        // Tìm tiến trình đang bị lỗi
+        CrmAutomationEnrollment enrollment = enrollmentRepository.findById(enrollmentId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy dữ liệu tiến trình này."));
+
+        // Kiểm tra xem tiến trình này có đúng thuộc về Campaign hiện tại không
+        if (!enrollment.getCampaignId().equals(campaignId)) {
+            throw new RuntimeException("Tiến trình không thuộc về Kịch bản này.");
+        }
+
+        // Cách 1: Xóa hẳn khỏi Database (Hard Delete - Dọn dẹp sạch sẽ)
+        enrollmentRepository.delete(enrollment);
+
+        // Cách 2: (Khuyên dùng) Đổi trạng thái thành CANCELLED để lưu lịch sử
+        // enrollment.setStatus("CANCELLED");
+        // enrollment.setErrorMessage("Đã bị Admin ép dừng thủ công");
+        // enrollmentRepository.save(enrollment);
+
+        log.info("🛑 Đã rút thủ công Enrollment ID {} khỏi Campaign ID {}", enrollmentId, campaignId);
+    }
+
+    @Override
+    public List<Map<String, Object>> getFailedEnrollments(Long campaignId) {
+        // 1. Lấy toàn bộ các tiến trình đang bị lỗi (FAILED) của chiến dịch này
+        List<CrmAutomationEnrollment> failedList = enrollmentRepository.findByCampaignIdAndStatus(campaignId, "FAILED");
+
+        if (failedList.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        // 2. Gom nhóm ID Khách hàng để query tên thật
+        List<Long> leadIds = failedList.stream()
+                .map(CrmAutomationEnrollment::getLeadId)
+                .distinct()
+                .collect(Collectors.toList());
+
+        // 3. Fetch Tên Khách hàng từ Database (Sử dụng CrmLeadRepository)
+        Map<Long, String> leadNameMap = leadRepository.findAllById(leadIds).stream()
+                .collect(Collectors.toMap(
+                        lead -> lead.getId(),
+                        lead -> lead.getFullName() != null ? lead.getFullName() : "Khách không có tên"
+                ));
+
+        // 4. Map dữ liệu thật ra chuẩn mà Frontend (Vue) đang cần
+        return failedList.stream().map(enrollment -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", enrollment.getId()); // Đây là enrollmentId dùng để gọi API rút khách/retry
+            map.put("leadName", leadNameMap.getOrDefault(enrollment.getLeadId(), "Khách hàng #" + enrollment.getLeadId()));
+
+            // Lấy nguyên nhân lỗi, nếu trống thì để mặc định
+            String errorMsg = enrollment.getErrorMessage();
+            map.put("errorMessage", (errorMsg != null && !errorMsg.isEmpty()) ? errorMsg : "Lỗi hệ thống/Hết thời gian chờ (Timeout)");
+
+            // Dùng thời gian updatedAt (Lúc bị chuyển status thành FAILED) làm thời điểm lỗi
+            map.put("failedAt", enrollment.getUpdatedAt());
+
+            return map;
+        }).collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public void deleteCampaign(Long id) {
+        CrmAutomationCampaign campaign = campaignRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy Chiến dịch này."));
+
+        // 1. Xóa toàn bộ các Node (Sơ đồ) thuộc về chiến dịch này
+        nodeRepository.deleteByCampaignId(id);
+
+        // 2. Tùy chọn: Xóa các tiến trình đang chạy dở (Enrollments)
+        enrollmentRepository.deleteByCampaignId(id);
+
+        // 3. Xóa Chiến dịch
+        campaignRepository.delete(campaign);
+        log.info("🗑️ Đã xóa thành công Campaign ID: {}", id);
     }
 }

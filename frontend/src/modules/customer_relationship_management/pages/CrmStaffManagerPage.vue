@@ -133,8 +133,9 @@
                 <el-table-column label="Sale Phụ Trách" prop="staffName" min-width="150" />
                 <el-table-column label="Trạng Thái Nhận Số" width="160" align="center">
                   <template #default="{row}">
-                    <el-tag :type="row.isActive ? 'success' : 'danger'" effect="dark" class="!font-bold !border-none !rounded-md">
-                      {{ row.isActive ? 'ĐANG BẬT ON' : 'ĐANG TẮT OFF' }}
+                    <el-tag :type="row.active ? 'success' : 'danger'" effect="dark" class="!font-bold !border-none !rounded-md">
+                      {{ console.log(row) }}
+                      {{ row.active ? 'ĐANG BẬT ON' : 'ĐANG TẮT OFF' }}
                     </el-tag>
                   </template>
                 </el-table-column>
@@ -252,11 +253,20 @@
                 </template>
               </el-table-column>
 
-              <el-table-column label="Thao tác" width="140" align="center">
+              <el-table-column label="Thao tác" width="160" align="center">
                 <template #default="{ row }">
-                  <span v-if="getStaffKpi(row.userId)?.status === 'PENDING_APPROVAL'" class="text-[11px] text-orange-400 font-bold bg-orange-50 px-2 py-1 rounded-md">
-                    ⏳ Đang đợi Sale
-                  </span>
+                  <div v-if="getStaffKpi(row.userId)?.status === 'PENDING_APPROVAL'" class="flex flex-col gap-1 items-center">
+                    <span class="text-[10px] text-orange-400 font-bold bg-orange-50 px-2 py-0.5 rounded-md w-full text-center">⏳ Đang chờ Sale</span>
+                    <el-button 
+                      type="danger" 
+                      link 
+                      class="!text-[11px] !font-black !m-0" 
+                      @click="handleCancelKpiRevision(getStaffKpi(row.userId)?.id)"
+                    >
+                      Hủy Yêu cầu
+                    </el-button>
+                  </div>
+                  
                   <el-button 
                     v-else-if="getStaffKpi(row.userId)?.status === 'LOCKED'" 
                     type="danger" text bg class="!rounded-lg !text-xs !font-bold" 
@@ -368,7 +378,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="showReassignModal" :title="`🔄 Điều chuyển khách của Sale #${reassignForm.sourceStaffId}`" width="800px" class="!rounded-2xl" @closed="reassignSelectedLeads = []">
+    <el-dialog v-model="showReassignModal" :title="`🔄 Điều chuyển khách của Sale #${reassignForm.sourceStaffId}`" width="850px" class="!rounded-2xl" @closed="resetReassignModal">
       <div class="flex gap-4 mb-4 items-center bg-orange-50 p-3 rounded-xl border border-orange-100">
         <div class="flex-1">
            <label class="block text-xs font-bold text-orange-800 mb-1">Chuyển sang cho nhân viên (Bắt buộc):</label>
@@ -377,15 +387,51 @@
            </el-select>
         </div>
       </div>
-      <p class="font-bold text-slate-800 mb-2">Danh sách khách hàng đang được chăm sóc:</p>
-      <el-table :data="sourceStaffLeads" v-loading="isLoadingStaffLeads" max-height="350" border size="small" @selection-change="handleLeadSelection" class="!rounded-lg shadow-sm">
-        <el-table-column type="selection" width="50" align="center" />
-        <el-table-column label="Thông tin Khách" min-width="150"><template #default="{ row }"><div class="font-bold text-indigo-600">{{ row.studentName || 'Khách vãng lai' }}</div><div class="text-xs text-slate-500">{{ row.phone }}</div></template></el-table-column>
-        <el-table-column label="Nguồn" prop="utmSource" width="120" align="center" />
-        <el-table-column label="Tiềm năng" width="120" align="right"><template #default="{ row }"><span class="font-bold text-emerald-600">{{ formatCurrency(row.expectedRevenue) }}</span></template></el-table-column>
-        <template #empty><div class="py-10 text-center text-slate-400">Nhân viên này hiện không cầm khách nào.</div></template>
-      </el-table>
-      <template #footer><div class="flex justify-between items-center w-full"><span class="text-sm font-bold text-slate-500">Đã chọn: <b class="text-indigo-600">{{reassignSelectedLeads.length}}</b> khách</span><div><el-button @click="showReassignModal = false" class="!rounded-lg">Hủy</el-button><el-button type="primary" @click="handleReassign" :loading="store.isSubmitting" :disabled="!reassignForm.newAssigneeId || reassignSelectedLeads.length === 0" class="!rounded-lg !bg-indigo-600 !border-none">Xác nhận Chuyển</el-button></div></div></template>
+      
+      <p class="font-bold text-slate-800 mb-3">Danh sách khách hàng <span class="text-rose-500 uppercase text-xs">(Đã gom theo luồng)</span>:</p>
+      
+      <div v-loading="isLoadingStaffLeads" class="max-h-[450px] overflow-y-auto pr-2 custom-scrollbar">
+        
+        <el-empty v-if="Object.keys(groupedStaffLeads).length === 0" description="Nhân viên này hiện không cầm khách nào đang chăm sóc." :image-size="80" />
+        
+        <div v-for="(leads, pId) in groupedStaffLeads" :key="pId" class="mb-5 last:mb-0 border border-indigo-100 rounded-xl overflow-hidden shadow-sm">
+          
+          <div class="bg-indigo-50/50 px-4 py-2 border-b border-indigo-100 flex justify-between items-center">
+            <span class="font-black text-indigo-800 uppercase tracking-wide text-sm flex items-center gap-2">
+              <span class="text-lg">📁</span> {{ getPipelineName(pId) }}
+            </span>
+            <el-tag type="info" effect="plain" class="!rounded-md !font-bold !bg-white">Đang có: {{ leads.length }} khách</el-tag>
+          </div>
+
+          <el-table :data="leads" size="small" @selection-change="(val: any[]) => handleGroupedLeadSelection(pId, val)" class="!border-none">            <el-table-column type="selection" width="50" align="center" />
+            <el-table-column label="Thông tin Khách" min-width="180">
+              <template #default="{ row }">
+                <div class="font-bold text-slate-800">{{ row.studentName || 'Khách vãng lai' }}</div>
+                <div class="text-xs text-slate-500">{{ row.phone }}</div>
+              </template>
+            </el-table-column>
+            <el-table-column label="Nguồn" prop="utmSource" width="120" align="center" />
+            <el-table-column label="Tiềm năng" width="130" align="right">
+              <template #default="{ row }">
+                <span class="font-bold text-emerald-600">{{ formatCurrency(row.expectedRevenue) }}</span>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+
+      </div>
+      
+      <template #footer>
+        <div class="flex justify-between items-center w-full">
+          <span class="text-sm font-bold text-slate-500">Đã tick chọn: <b class="text-indigo-600 text-xl">{{ reassignSelectedLeads.length }}</b> khách</span>
+          <div>
+            <el-button @click="showReassignModal = false" class="!rounded-lg font-bold">Hủy</el-button>
+            <el-button type="primary" @click="handleReassign" :loading="store.isSubmitting" :disabled="!reassignForm.newAssigneeId || reassignSelectedLeads.length === 0" class="!rounded-xl !bg-indigo-600 !border-none font-bold px-8 shadow-md">
+              🚀 Xác nhận Chuyển
+            </el-button>
+          </div>
+        </div>
+      </template>
     </el-dialog>
 
     <el-dialog v-model="showKpiModal" :title="`✏️ Nhập Nháp KPI (${kpiForm.targetPeriod})`" width="450px" class="!rounded-2xl">
@@ -487,6 +533,7 @@ const settingsStore = useCrmSettingsStore();
 
 const activeTab = ref('capacity');
 
+
 // --- RADAR STATE ---
 const radarPipelineId = ref<number | null>(null);
 
@@ -520,6 +567,7 @@ const isLoadingStaffLeads = ref(false);
 const sourceStaffLeads = ref<any[]>([]);
 const reassignSelectedLeads = ref<any[]>([]); 
 const reassignForm = reactive({ sourceStaffId: 0, newAssigneeId: null as number | null });
+const selectedLeadsByPipeline = ref<Record<string, any[]>>({});
 
 // --- STATES THIẾT LẬP KPI THỦ CÔNG ---
 const showKpiModal = ref(false);
@@ -548,11 +596,13 @@ const hasDraftKpis = computed(() => {
 // =====================================
 // PHÂN CÔNG LUỒNG ĐA SỨC CHỨA
 // =====================================
-const getPipelineName = (pid: number) => {
-  const p = settingsStore.pipelines.find(x => x.id === pid);
-  return p ? p.name : 'Unknown';
+// 🌟 NÂNG CẤP HÀM LẤY TÊN LUỒNG (Để hỗ trợ chữ UNKNOWN)
+const getPipelineName = (pid: number | string) => {
+  if (pid === 'UNKNOWN') return '⚠️ KHÁCH BỊ LỖI (CHƯA CÓ LUỒNG)';
+  // Dùng == thay vì === để so sánh an toàn ID
+  const p = settingsStore.pipelines.find(x => x.id == pid); 
+  return p ? p.name : `Luồng #${pid}`;
 };
-
 const openPipelineAssignModal = (row: any) => {
   assignPipelineForm.userId = row.userId; 
   
@@ -625,20 +675,9 @@ const handleConfirmDistribute = async () => {
   const success = await store.triggerAutoDistribute(selectedPipelineId.value);
   if (success) showDistributeModal.value = false;
 };
-const openReassignModal = async (row: any) => {
-  reassignForm.sourceStaffId = row.userId; reassignForm.newAssigneeId = null; reassignSelectedLeads.value = []; sourceStaffLeads.value = []; showReassignModal.value = true; isLoadingStaffLeads.value = true;
-  try {
-    const res: any = await crmLeadService.searchLeads({ assignedTo: row.userId, size: 500 });
-    const data = res.result || res.data || res; sourceStaffLeads.value = data.content || data.items || [];
-  } catch (e) { console.error(e); } finally { isLoadingStaffLeads.value = false; }
-};
+
 const handleLeadSelection = (selectedRows: any[]) => { reassignSelectedLeads.value = selectedRows; };
-const handleReassign = async () => {
-  if (!reassignForm.newAssigneeId || reassignSelectedLeads.value.length === 0) return;
-  const leadIds = reassignSelectedLeads.value.map(row => row.id);
-  const success = await store.reassignLeads({ leadIds, newAssigneeId: reassignForm.newAssigneeId });
-  if (success) showReassignModal.value = false;
-};
+
 
 // =====================================
 // LOGIC KPI ĐA KỲ
@@ -778,6 +817,72 @@ const getCapacityColor = (current: number, max: number) => {
   if (ratio >= 0.7) return { text: 'text-orange-500', hex: '#f97316' };
   return { text: 'text-emerald-600', hex: '#10b981' };
 };
+
+const handleCancelKpiRevision = (kpiId?: number) => {
+  if (!kpiId) return; // 🛑 Chặn lỗi nếu không có id
+
+  ElMessageBox.confirm('Bạn có chắc chắn muốn thu hồi đề xuất thay đổi KPI này?', 'Thu hồi', {
+    confirmButtonText: 'Đồng ý', 
+    cancelButtonText: 'Hủy', 
+    type: 'warning'
+  }).then(async () => {
+    const success = await store.cancelKpiRevisionAction(kpiId);
+    if(success) loadKpis();
+  }).catch(() => {});
+};
+
+const groupedStaffLeads = computed(() => {
+  const groups: Record<string, any[]> = {};
+  sourceStaffLeads.value.forEach(lead => {
+    // Ép kiểu về string để làm Key cho Object, nếu null thì cho vào nhóm UNKNOWN
+    const pId = lead.pipelineId ? String(lead.pipelineId) : 'UNKNOWN';
+    if (!groups[pId]) {
+      groups[pId] = [];
+    }
+    groups[pId].push(lead);
+  });
+  return groups;
+});
+
+const handleGroupedLeadSelection = (pId: string | number, val: any[]) => {
+  // Lưu danh sách các dòng được tick của Bảng cụ thể này
+  selectedLeadsByPipeline.value[String(pId)] = val;
+  
+  // Trải phẳng (flat) tất cả các object lại thành 1 mảng duy nhất để gửi cho API
+  reassignSelectedLeads.value = Object.values(selectedLeadsByPipeline.value).flat();
+};
+
+const resetReassignModal = () => {
+  reassignSelectedLeads.value = [];
+  selectedLeadsByPipeline.value = {};
+  sourceStaffLeads.value = [];
+  reassignForm.newAssigneeId = null;
+};
+
+// (Hàm openReassignModal giữ nguyên như Bác đang có)
+const openReassignModal = async (row: any) => {
+  resetReassignModal();
+  reassignForm.sourceStaffId = row.userId; 
+  showReassignModal.value = true; 
+  isLoadingStaffLeads.value = true;
+  
+  try {
+    const data = await store.getActiveLeadsForReassignAction(row.userId);
+    sourceStaffLeads.value = data;
+  } catch (e) { 
+    console.error(e); 
+  } finally { 
+    isLoadingStaffLeads.value = false; 
+  }
+};
+
+const handleReassign = async () => {
+  if (!reassignForm.newAssigneeId || reassignSelectedLeads.value.length === 0) return;
+  const leadIds = reassignSelectedLeads.value.map(row => row.id);
+  const success = await store.reassignLeads({ leadIds, newAssigneeId: reassignForm.newAssigneeId });
+  if (success) showReassignModal.value = false;
+};
+
 </script>
 
 <style scoped>

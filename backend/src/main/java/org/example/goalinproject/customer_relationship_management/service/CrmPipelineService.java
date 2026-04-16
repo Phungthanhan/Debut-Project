@@ -12,7 +12,7 @@ import java.util.List;
 public interface CrmPipelineService {
 
     // 1. Lấy toàn bộ dữ liệu bảng Kanban (Cột + 20 thẻ đầu tiên mỗi cột)
-    KanbanBoardResponse getKanbanBoard(Long pipelineId, LeadSearchRequest filterRequest);
+    KanbanBoardResponse getKanbanBoard(Long pipelineId, LeadSearchRequest filterRequest, Long id);
 
     // 2. Tải thêm thẻ Lead cho một cột khi user cuộn chuột (Lazy Load)
     Page<LeadListResponse> getLeadsForStage(Long stageId, LeadSearchRequest filterRequest, Pageable pageable);
