@@ -29,7 +29,6 @@ public class WalletServiceImpl implements WalletService {
     private final UserWalletRepository userWalletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final WithdrawalRequestRepository withdrawalRequestRepository;
-    // ... các repo cũ
     private final WalletOtpRepository walletOtpRepository;
     private final UserRepository userRepository;
     private final EmailService emailService;
@@ -106,6 +105,7 @@ public class WalletServiceImpl implements WalletService {
         if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new RuntimeException("Số tiền rút phải lớn hơn 0");
         }
+
 
         // (Tùy chọn) Quy định mức rút tối thiểu
         BigDecimal minWithdraw = new BigDecimal("50000"); // 50k

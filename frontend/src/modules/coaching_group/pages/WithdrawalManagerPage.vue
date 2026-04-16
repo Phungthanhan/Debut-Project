@@ -330,7 +330,6 @@ const selectedRow = ref<any>(null);
 const actionFormRef = ref<FormInstance>();
 const actionForm = reactive({ note: '' });
 
-// BỘ RULES VALIDATE ANTI-XSS LINH HOẠT THEO ACTION
 const actionRules = computed<FormRules>(() => {
   const antiXssRule = { pattern: /^[^<>]*$/, message: 'Không được chứa ký tự < hoặc >', trigger: 'blur' };
   
@@ -340,7 +339,10 @@ const actionRules = computed<FormRules>(() => {
   if (actionType.value === 'propose') {
     return { note: [{ required: true, message: 'Bắt buộc nhập ghi chú cho cấp trên', trigger: 'blur' }, antiXssRule] };
   }
-  // Approve có thể không bắt buộc nhập mã GD, nhưng nếu nhập thì cấm XSS
+  if (actionType.value === 'approve' || actionType.value === 'manager-approve') {
+    return { note: [{ required: true, message: 'Bắt buộc nhập Mã giao dịch ngân hàng để đối soát!', trigger: 'blur' }, antiXssRule] };
+  }
+
   return { note: [antiXssRule] };
 });
 

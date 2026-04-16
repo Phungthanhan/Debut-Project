@@ -1,3 +1,4 @@
+// frontend/src/modules/coaching_group/pages/PathwayManagerPage.vue
 <template>
   <div class="p-6 bg-gray-50 min-h-screen">
     <div class="mb-6 flex justify-between items-center">
@@ -81,10 +82,19 @@
             <div v-for="(session, index) in form.sessions" :key="index" class="flex gap-4 mb-3 items-end">
               <el-form-item :label="`Buổi ${session.sessionIndex}`" class="flex-grow mb-0" :prop="`sessions.${index}.blueprintId`" :rules="{ required: true, message: 'Vui lòng chọn giáo trình', trigger: 'change' }">
                 <el-select v-model="session.blueprintId" placeholder="Chọn giáo trình (Blueprint)..." class="w-full" filterable :disabled="isEditing">
-                  <el-option v-for="bp in availableBlueprints" :key="bp.id" :label="bp.name" :value="bp.id" :disabled="!bp.isActive">
+                  
+                  <el-option 
+                    v-for="bp in availableBlueprints" 
+                    :key="bp.id" 
+                    :label="bp.name" 
+                    :value="bp.id" 
+                    :disabled="!bp.isActive || isBlueprintSelected(bp.id, index)"
+                  >
                     <span class="float-left" :class="bp.isActive ? 'text-gray-800' : 'text-gray-300'">{{ bp.name }}</span>
                     <span v-if="!bp.isActive" class="float-right text-rose-400 text-xs">Đã khóa</span>
+                    <span v-else-if="isBlueprintSelected(bp.id, index)" class="float-right text-orange-500 text-xs font-bold bg-orange-50 px-2 rounded">Đã chọn</span>
                   </el-option>
+                  
                 </el-select>
               </el-form-item>
             </div>
@@ -181,8 +191,6 @@ const rules = reactive<FormRules>({
     { required: true, message: 'Vui lòng nhập tên gói lộ trình', trigger: 'blur' },
     { min: 5, max: 150, message: 'Tên gói phải từ 5 - 150 ký tự', trigger: 'blur' },
     { 
-      // Chỉ cho phép: Chữ cái (mọi ngôn ngữ), Số, Khoảng trắng và các dấu (- _ . , ( ) &)
-      // TUYỆT ĐỐI CẤM: < > script = ; ' % ^ $ #
       pattern: /^[\p{L}\p{N}\s\-_.,()&]+$/u, 
       message: 'Tên gói chứa ký tự không hợp lệ! Vui lòng không nhập các ký tự đặc biệt lạ.', 
       trigger: 'blur' 
@@ -211,6 +219,11 @@ const rules = reactive<FormRules>({
     }
   ]
 });
+
+// 🔥 THÊM Ở ĐÂY: Hàm check trùng lặp Blueprint phục vụ cho UI
+const isBlueprintSelected = (blueprintId: number, currentIndex: number) => {
+  return form.value.sessions.some((s, idx) => s.blueprintId === blueprintId && idx !== currentIndex);
+};
 
 const formatCurrency = (val: number) => {
   if (!val && val !== 0) return "0 ₫";
@@ -266,6 +279,14 @@ const cancelEdit = () => {
 
 const submitPathway = async () => {
   if (!formRef.value) return;
+
+  // 🔥 THÊM Ở ĐÂY: Chốt chặn Validation trước khi gửi API để kiểm tra trùng lặp
+  const selectedIds = form.value.sessions.map(s => s.blueprintId).filter(id => id !== undefined);
+  const uniqueIds = new Set(selectedIds);
+  if (selectedIds.length !== uniqueIds.size) {
+    ElMessage.error('Mỗi buổi học phải chọn một giáo trình (Blueprint) khác nhau!');
+    return;
+  }
   
   // GỌI HÀM VALIDATE TRƯỚC KHI GỬI API
   await formRef.value.validate(async (valid) => {

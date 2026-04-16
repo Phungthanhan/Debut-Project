@@ -118,6 +118,11 @@ public class AdminWalletServiceImpl implements AdminWalletService {
 
         if (withdrawReq.getAmount().compareTo(THRESHOLD_MANAGER) >= 0) {
             // 🛑 Lệnh lớn: Đẩy trạng thái sang PENDING_MANAGER
+            // THÊM VALIDATE GHI CHÚ
+            if (request.getTxCode() == null || request.getTxCode().trim().isEmpty()) {
+                throw new RuntimeException("Thao tác thất bại: Bắt buộc phải nhập ghi chú khi đề xuất lên Sếp!");
+            }
+
             withdrawReq.setStatus(WithdrawalStatus.PENDING_MANAGER);
             withdrawalRequestRepository.save(withdrawReq);
 
@@ -125,6 +130,11 @@ public class AdminWalletServiceImpl implements AdminWalletService {
                     "Đã kiểm tra đối soát, đề xuất Quản lý duyệt chi. Ghi chú NV: " + request.getTxCode());
         } else {
             // ✅ Lệnh nhỏ: Nhân viên tự duyệt
+            // THÊM VALIDATE MÃ GIAO DỊCH
+            if (request.getTxCode() == null || request.getTxCode().trim().isEmpty()) {
+                throw new RuntimeException("Thao tác thất bại: Bắt buộc cung cấp Mã giao dịch (Trace ID) ngân hàng để làm chứng từ đối soát!");
+            }
+
             withdrawReq.setStatus(WithdrawalStatus.APPROVED);
             withdrawReq.setTransactionCode(request.getTxCode());
             withdrawalRequestRepository.save(withdrawReq);
@@ -134,7 +144,6 @@ public class AdminWalletServiceImpl implements AdminWalletService {
         }
         return true;
     }
-
     // 🔥 HÀM MỚI CHO SẾP
     @Override
     @Transactional
@@ -145,6 +154,11 @@ public class AdminWalletServiceImpl implements AdminWalletService {
         // Sếp chỉ được duyệt những lệnh mà NV đã check và đẩy lên
         if (withdrawReq.getStatus() != WithdrawalStatus.PENDING_MANAGER) {
             throw new RuntimeException("Yêu cầu chưa được nhân viên đề xuất hoặc đã xử lý xong");
+        }
+
+        // THÊM VALIDATE MÃ GIAO DỊCH
+        if (request.getTxCode() == null || request.getTxCode().trim().isEmpty()) {
+            throw new RuntimeException("Thao tác thất bại: Quản lý vui lòng nhập Mã giao dịch (Trace ID) để hoàn tất đối soát!");
         }
 
         withdrawReq.setStatus(WithdrawalStatus.APPROVED);
@@ -168,9 +182,8 @@ public class AdminWalletServiceImpl implements AdminWalletService {
         if (withdrawal.getStatus() != WithdrawalStatus.PENDING && withdrawal.getStatus() != WithdrawalStatus.PENDING_MANAGER) {
             throw new RuntimeException("Không thể từ chối yêu cầu ở trạng thái này");
         }
-
-        if (withdrawal.getStatus() != WithdrawalStatus.PENDING) {
-            throw new RuntimeException("Chỉ có thể từ chối các yêu cầu đang chờ duyệt.");
+        if (request.getReason() == null || request.getReason().trim().isEmpty()) {
+            throw new RuntimeException("Thao tác thất bại: Bắt buộc phải nhập lý do từ chối để thông báo lại cho học viên!");
         }
 
         withdrawal.setStatus(WithdrawalStatus.REJECTED);
