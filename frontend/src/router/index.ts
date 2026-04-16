@@ -106,6 +106,7 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: 'dashboard', name: 'admin_dashboard', component: () => import('@/modules/dashboard/pages/AdminDashboard.vue'), meta: { title: 'Tổng quan' } },
       { path: 'notifications', name: 'notification-list', component: () => import('@/modules/notification/pages/NotificationPage.vue'), meta: { title: 'Thông báo' } },
+      { path: 'email-templates', name: 'EmailTemplateManager', component: () => import('@/modules/notification/pages/EmailTemplateManagerPage.vue'), meta: { title: 'Quản lý Template Brevo' } },
       { path: "e-contracts/manage", name: "AdminContractManager", component: () => import("@/modules/e_contract/pages/AdminContractManager.vue"), meta: { title: "Hợp Đồng" } },
       { path: "e-contracts/list", name: "AdminContractList", component: () => import("@/modules/e_contract/pages/AdminContractList.vue"), meta: { title: "Hồ sơ" } },
       // Trải phẳng toàn bộ module con của Admin
