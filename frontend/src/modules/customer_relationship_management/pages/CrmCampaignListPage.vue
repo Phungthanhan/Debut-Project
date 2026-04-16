@@ -11,9 +11,42 @@
       </el-button>
     </div>
 
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex flex-col md:flex-row gap-4 items-center">
+      <el-input
+        v-model="searchKeyword"
+        placeholder="🔍 Tìm nhanh tên Kịch bản..."
+        class="!w-full md:!w-80"
+        clearable
+      />
+      
+      <div class="flex items-center gap-2 w-full md:w-auto">
+        <span class="text-xs font-bold text-slate-500 whitespace-nowrap">Trạng thái:</span>
+        <el-select v-model="filterStatus" class="!w-full md:!w-36">
+          <el-option label="Tất cả" value="ALL" />
+          <el-option label="🟢 Đang chạy" value="ACTIVE" />
+          <el-option label="⚪ Đã dừng" value="INACTIVE" />
+        </el-select>
+      </div>
+
+      <div class="flex items-center gap-2 w-full md:w-auto">
+        <span class="text-xs font-bold text-slate-500 whitespace-nowrap">Ngòi nổ:</span>
+        <el-select v-model="filterTrigger" class="!w-full md:!w-48">
+          <el-option label="Tất cả" value="ALL" />
+          <el-option label="🎯 Lọt vào Phân khúc" value="SEGMENT_JOINED" />
+          <el-option label="🏷️ Được gắn Thẻ (Tag)" value="TAG_ADDED" />
+          <el-option label="🕹️ Kích hoạt Thủ công" value="MANUAL" />
+        </el-select>
+      </div>
+      
+      <div class="flex-1"></div>
+      
+      <div class="text-xs font-medium text-slate-400 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
+        Đang hiển thị: <b class="text-indigo-600">{{ filteredCampaigns.length }}</b> / {{ store.campaigns.length }}
+      </div>
+    </div>
+
     <div class="bg-white rounded-3xl border border-slate-100 shadow-sm p-4 flex-1">
-      <el-table :data="store.campaigns" v-loading="store.isLoading" class="w-full">
-        
+      <el-table :data="filteredCampaigns" v-loading="store.isLoading" class="w-full">
         <el-table-column label="Thông tin Kịch bản" min-width="280">
           <template #default="scope">
             <div class="flex items-start gap-3">
@@ -43,6 +76,32 @@
               <el-tag v-else type="info" size="small" class="!rounded-md w-fit !border-none !bg-slate-100 font-bold">
                 Mặc định
               </el-tag>
+            </div>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="Hiệu quả (Nhiệt độ)" min-width="200">
+          <template #default="scope">
+            <div class="flex flex-col gap-1.5 w-full pr-4">
+              <div class="flex justify-between items-end text-xs mb-1">
+                <span class="text-slate-500">Tham gia: <b class="text-slate-800">{{ scope.row.enrolledCount || 0 }}</b> khách</span>
+              </div>
+              
+              <el-tooltip :content="`Tỷ lệ mở Email/Zalo: ${scope.row.openRate || 0}%`" placement="top">
+                <div class="flex items-center gap-2">
+                  <i class="text-[10px]">👁️</i>
+                  <el-progress :percentage="scope.row.openRate || 0" :stroke-width="6" color="#10b981" :show-text="false" class="flex-1" />
+                  <span class="text-[10px] font-bold text-emerald-600 w-6 text-right">{{ scope.row.openRate || 0 }}%</span>
+                </div>
+              </el-tooltip>
+
+              <el-tooltip :content="`Tỷ lệ Click Link: ${scope.row.clickRate || 0}%`" placement="bottom">
+                <div class="flex items-center gap-2">
+                  <i class="text-[10px]">🖱️</i>
+                  <el-progress :percentage="scope.row.clickRate || 0" :stroke-width="6" color="#f59e0b" :show-text="false" class="flex-1" />
+                  <span class="text-[10px] font-bold text-amber-500 w-6 text-right">{{ scope.row.clickRate || 0 }}%</span>
+                </div>
+              </el-tooltip>
             </div>
           </template>
         </el-table-column>
@@ -119,13 +178,36 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCrmCampaignStore } from '../stores/crm-campaign.store';
 import dayjs from 'dayjs';
 
 const router = useRouter();
 const store = useCrmCampaignStore();
+
+const searchKeyword = ref('');
+const filterStatus = ref('ALL');
+const filterTrigger = ref('ALL');
+
+const filteredCampaigns = computed(() => {
+  return store.campaigns.filter(campaign => {
+    // 1. Lọc theo tên (Không phân biệt hoa thường)
+    const matchName = campaign.name.toLowerCase().includes(searchKeyword.value.toLowerCase());
+
+    // 2. Lọc theo Trạng thái
+    let matchStatus = true;
+    if (filterStatus.value === 'ACTIVE') matchStatus = campaign.isActive === true;
+    if (filterStatus.value === 'INACTIVE') matchStatus = campaign.isActive === false;
+
+    // 3. Lọc theo Ngòi nổ
+    let matchTrigger = true;
+    if (filterTrigger.value !== 'ALL') matchTrigger = campaign.triggerType === filterTrigger.value;
+
+    // Trả về true nếu thỏa mãn CẢ 3 ĐIỀU KIỆN
+    return matchName && matchStatus && matchTrigger;
+  });
+});
 
 onMounted(() => {
   store.fetchCampaigns();

@@ -1,10 +1,12 @@
 package org.example.goalinproject.customer_relationship_management.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.constant.CrmPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.customer_relationship_management.dto.response.AnalyticsResponseDto.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.PipelineComparisonResponse;
 import org.example.goalinproject.customer_relationship_management.service.CrmAnalyticsService;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -17,31 +19,37 @@ public class CrmAnalyticsController {
     private final CrmAnalyticsService analyticsService;
 
     @GetMapping("/overview")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
     public ApiResponse<OverviewReport> getOverview(@RequestParam String monthYear) {
         return ApiResponse.success(analyticsService.getOverviewReport(monthYear));
     }
 
     @GetMapping("/staff/{id}/detail")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
     public ApiResponse<StaffDetailReport> getStaffDetail(@PathVariable Long id, @RequestParam String monthYear) {
         return ApiResponse.success(analyticsService.getStaffDetailReport(id, monthYear));
     }
 
     @GetMapping("/staff/{id}/activities")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
     public ApiResponse<List<ActivityLogResponse>> getStaffActivities(@PathVariable Long id, @RequestParam String date) {
         return ApiResponse.success(analyticsService.getStaffActivities(id, date));
     }
 
     @GetMapping("/conversion-rate")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
     public ApiResponse<List<ConversionRateReport>> getConversionRate(@RequestParam String monthYear) {
         return ApiResponse.success(analyticsService.getConversionRateReport(monthYear));
     }
 
     @GetMapping("/roi")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
     public ApiResponse<List<RoiReport>> getRoiReport(@RequestParam String monthYear) {
         return ApiResponse.success(analyticsService.getRoiReport(monthYear));
     }
 
     @GetMapping("/leaderboard")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
     public ApiResponse<List<LeaderboardRecord>> getLeaderboard(@RequestParam String monthYear) {
         return ApiResponse.success(analyticsService.getLeaderboard(monthYear));
     }
@@ -49,11 +57,13 @@ public class CrmAnalyticsController {
     // Thêm API này vào trong CrmAnalyticsController.java
 
     @GetMapping("/pipeline-comparison")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
     public ApiResponse<List<PipelineComparisonResponse>> getPipelineComparison(@RequestParam String monthYear) {
         return ApiResponse.success(analyticsService.getPipelineComparison(monthYear));
     }
 
     @GetMapping("/daily")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
     public ApiResponse<List<DailyStatResponse>> getDailyStats(@RequestParam String monthYear) {
         return ApiResponse.success(analyticsService.getDailyStats(monthYear));
     }

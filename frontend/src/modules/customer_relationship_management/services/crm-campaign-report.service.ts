@@ -47,5 +47,8 @@ export const crmCampaignReportService = {
   // 4. Action Cứu hộ hàng loạt
   retryAllFailed(id: number) {
     return request.post<any, string>(`/crm/automation/campaigns/${id}/retry-failed`);
+  },
+  cancelEnrollment(campaignId: number, enrollmentId: number) {
+    return request.delete(`/crm/automation/campaigns/${campaignId}/enrollments/${enrollmentId}`);
   }
 };

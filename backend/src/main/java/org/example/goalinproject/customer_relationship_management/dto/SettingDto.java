@@ -12,6 +12,8 @@ public class SettingDto {
         private String name;
         private String description;
         private Boolean isActive;
+        // Trong class PipelineDto
+        private String webhookToken;
     }
 
     @Data

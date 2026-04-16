@@ -20,11 +20,32 @@ export const useCrmLeadStore = defineStore('crmLead', () => {
     isLoading.value = true;
     try {
       const res: any = await crmLeadService.searchLeads(params);
+      
+      // Bóc tách dữ liệu
       const data = res.result || res.data || res; 
-      leads.value = data.content || data.items || [];
-      totalElements.value = data.totalElements || data.total_elements || 0;
-    } catch (error) { appStore.notifyError('Lỗi tải danh sách Khách hàng'); } 
-    finally { isLoading.value = false; }
+      leads.value = data?.content || data?.items || [];
+      
+      // TÌM TỔNG SỐ DÒNG Ở MỌI NGÓC NGÁCH CÓ THỂ CỦA JSON
+      let total = 0;
+      if (data?.page?.totalElements !== undefined) {
+        total = data.page.totalElements; // Chuẩn theo cấu trúc JSON bạn gửi
+      } else if (data?.totalElements !== undefined) {
+        total = data.totalElements;
+      } else if (data?.total_elements !== undefined) {
+        total = data.total_elements;
+      } else if (data?.total !== undefined) {
+        total = data.total;
+      }
+      
+      // Gán vào state
+      totalElements.value = total;
+    } catch (error) { 
+      appStore.notifyError('Lỗi tải danh sách Khách hàng'); 
+      console.error("Lỗi fetchLeads:", error);
+    } 
+    finally { 
+      isLoading.value = false; 
+    }
   };
 
   const createNewLead = async (payload: any) => {
@@ -119,12 +140,26 @@ export const useCrmLeadStore = defineStore('crmLead', () => {
     }
   };
 
+  const distributeManualAction = async (payload: { leadIds: number[]; distribution: Record<number, number> }) => {
+    isSubmitting.value = true;
+    try {
+      await crmLeadService.distributeManual(payload);
+      appStore.notifySuccess('Đã phát bài thành công cho đội Sale!');
+      return true;
+    } catch (error: any) {
+      appStore.notifyError(error.response?.data?.message || 'Lỗi khi chia số thủ công');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+
   // Nhớ export tất cả ra để Component xài được
   return {
     leads, totalElements, isLoading, isSubmitting, poolSummaries,
     isCapturingLead, availableTags, // <-- Export state mới
     fetchLeads, createNewLead, fetchPoolSummaries,
     analyzeImportAction, confirmImportAction, moveLeadsPipelineAction,
-    fetchTags, quickCaptureLead     // <-- Export action mới
+    fetchTags, quickCaptureLead, distributeManualAction     // <-- Export action mới
   };
 });

@@ -221,38 +221,43 @@ public interface CrmLeadRepository extends JpaRepository<CrmLead, Long>, CrmLead
     long countByPipelineIdAndAssignedToIsNull(Long pipelineId);
 
     // Lấy toàn bộ SĐT trong hệ thống để check trùng (Nên dùng Native Query để lấy mỗi cột phone cho nhẹ)
-    @Query(value = "SELECT DISTINCT (custom_data->>'raw_phone') FROM crm_leads WHERE student_id IS NULL " +
+    // Lấy toàn bộ SĐT trong hệ thống để check trùng
+    @Query(value = "SELECT DISTINCT phone FROM crm_leads WHERE phone IS NOT NULL " +
             "UNION " +
-            "SELECT phone FROM student_profiles", nativeQuery = true)
+            "SELECT phone FROM student_profiles WHERE phone IS NOT NULL", nativeQuery = true)
     Set<String> findAllExistingPhones();
 
     long countByPipelineId(Long pipelineId);
 
     // 🌟 Tìm Lead theo SĐT (Quét cả bảng học viên và bảng khách lạ)
+    // 🌟 Tìm Lead theo SĐT (Quét cả bảng học viên và bảng khách lạ)
     @Query(value = "SELECT l.* FROM crm_leads l " +
             "LEFT JOIN student_profiles sp ON l.student_id = sp.user_id " +
-            "WHERE sp.phone = :phone OR l.custom_data->>'raw_phone' = :phone " +
+            "WHERE sp.phone = :phone OR l.phone = :phone " +
             "LIMIT 1", nativeQuery = true)
     Optional<CrmLead> findFirstByPhoneNative(@Param("phone") String phone);
 
     // 1. Đếm số lượng Khách đang chăm (Chưa Chốt/Chưa Rớt) trong các Luồng bị gỡ
-    @Query("SELECT COUNT(l) FROM CrmLead l WHERE l.assignedTo = :userId AND l.pipelineId IN :pipelineIds " +
-            "AND l.stageId NOT IN (SELECT s.id FROM CrmStage s WHERE s.isWonStage = true OR s.isLostStage = true)")
-    int countActiveLeadsInPipelines(@Param("userId") Long userId, @Param("pipelineIds") java.util.Set<Long> pipelineIds);
+    // Đếm số khách ĐANG CHĂM SÓC tại các luồng bị tước quyền (Bỏ qua khách đã Chốt/Rớt)
+    @Query("SELECT COUNT(l) FROM CrmLead l JOIN CrmStage s ON l.stageId = s.id " +
+            "WHERE l.assignedTo = :userId AND l.pipelineId IN :pipelineIds " +
+            "AND s.isWonStage = false AND s.isLostStage = false")
+    int countActiveLeadsInPipelines(@Param("userId") Long userId, @Param("pipelineIds") Set<Long> pipelineIds);
 
-    // 2. OPTION C: Ép toàn bộ Khách đang chăm trong các Luồng bị gỡ về Ao Chung
+    // Thu hồi khách về Ao chung (Chỉ thu hồi khách ĐANG CHĂM SÓC)
+    // Trả về int (số lượng khách đã được rút về Ao)
     @Modifying
-    @Query("UPDATE CrmLead l SET l.assignedTo = null, l.updatedAt = CURRENT_TIMESTAMP " +
+    @Query("UPDATE CrmLead l SET l.assignedTo = null, l.slaDeadline = null " +
             "WHERE l.assignedTo = :userId AND l.pipelineId IN :pipelineIds " +
             "AND l.stageId NOT IN (SELECT s.id FROM CrmStage s WHERE s.isWonStage = true OR s.isLostStage = true)")
-    void returnLeadsToPoolInPipelines(@Param("userId") Long userId, @Param("pipelineIds") java.util.Set<Long> pipelineIds);
+    int returnLeadsToPoolInPipelines(@Param("userId") Long userId, @Param("pipelineIds") java.util.Set<Long> pipelineIds);
 
-    // 3. OPTION B: Chuyển giao toàn bộ Khách đang chăm sang cho Sale khác (Giữ nguyên Cột)
+    // Trả về int (số lượng khách đã được chuyển giao)
     @Modifying
-    @Query("UPDATE CrmLead l SET l.assignedTo = :newAssigneeId, l.updatedAt = CURRENT_TIMESTAMP " +
-            "WHERE l.assignedTo = :oldAssigneeId AND l.pipelineId IN :pipelineIds " +
+    @Query("UPDATE CrmLead l SET l.assignedTo = :newAssigneeId, l.slaDeadline = :deadline " +
+            "WHERE l.assignedTo = :userId AND l.pipelineId IN :pipelineIds " +
             "AND l.stageId NOT IN (SELECT s.id FROM CrmStage s WHERE s.isWonStage = true OR s.isLostStage = true)")
-    void reassignLeadsInPipelines(@Param("oldAssigneeId") Long oldAssigneeId, @Param("newAssigneeId") Long newAssigneeId, @Param("pipelineIds") java.util.Set<Long> pipelineIds);
+    int reassignLeadsInPipelines(@Param("userId") Long userId, @Param("newAssigneeId") Long newAssigneeId, @Param("pipelineIds") java.util.Set<Long> pipelineIds, @Param("deadline") LocalDateTime deadline);
 
     // Lấy tất cả khách nằm ở cột LOST trong khoảng thời gian (Dựa vào ngày cập nhật cuối cùng)
     @Query("SELECT l FROM CrmLead l WHERE l.stageId IN (SELECT s.id FROM CrmStage s WHERE s.isLostStage = true) " +
@@ -341,6 +346,30 @@ public interface CrmLeadRepository extends JpaRepository<CrmLead, Long>, CrmLead
     int countActiveLeadsForSaleInPipeline(@Param("userId") Long userId, @Param("pipelineId") Long pipelineId);
 
     @Modifying
-    @Query(value = "UPDATE crm_leads SET is_subscribed_email = false WHERE custom_data->>'raw_email' = :email", nativeQuery = true)
+    @Query(value = "UPDATE crm_leads SET is_subscribed_email = false WHERE email = :email", nativeQuery = true)
     void disableSubscriptionByRawEmail(@Param("email") String email);
+
+    Boolean existsByPhone(String phone);
+
+    @Modifying
+    @Query("UPDATE CrmLead l SET l.assignedTo = :saleId, l.slaDeadline = :deadline, l.updatedAt = CURRENT_TIMESTAMP " +
+            "WHERE l.id IN :leadIds AND l.assignedTo IS NULL")
+    int claimLeadsAtomic(@Param("leadIds") List<Long> leadIds,
+                         @Param("saleId") Long saleId,
+                         @Param("deadline") LocalDateTime deadline);
+
+    // ====================================================================
+    // 🌟 TÌM KHÁCH BỊ NGÂM (QUÁ HẠN TƯƠNG TÁC ĐỂ THU HỒI)
+    // ====================================================================
+    @Query("SELECT l FROM CrmLead l " +
+            "WHERE l.assignedTo IS NOT NULL " +
+            "AND l.stageId NOT IN (SELECT s.id FROM CrmStage s WHERE s.isWonStage = true OR s.isLostStage = true) " +
+            "AND (l.lastInteractionAt IS NULL AND l.createdAt < :staleThreshold OR l.lastInteractionAt < :staleThreshold)")
+    List<CrmLead> findStaleAssignedLeads(@Param("staleThreshold") LocalDateTime staleThreshold);
+
+    // Lấy danh sách khách ĐANG CHĂM SÓC của 1 Sale (Bỏ qua Won/Lost)
+    @Query("SELECT l FROM CrmLead l WHERE l.assignedTo = :userId AND l.stageId NOT IN (SELECT s.id FROM CrmStage s WHERE s.isWonStage = true OR s.isLostStage = true)")
+    List<CrmLead> findActiveLeadsForReassign(@Param("userId") Long userId);
+
+    Optional<CrmLead> findFirstByEmail(String email);
 }

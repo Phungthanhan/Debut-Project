@@ -59,6 +59,7 @@
         <el-date-picker
           v-model="dateRange"
           type="daterange"
+          value-format="YYYY-MM-DD" 
           range-separator="-"
           start-placeholder="Từ ngày"
           end-placeholder="Đến ngày"
@@ -84,10 +85,10 @@
             <template #default="{ row }">
               <div class="flex items-center gap-4">
                 <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center font-black border border-slate-200">
-                  {{ (row.studentName || 'U').charAt(0).toUpperCase() }}
+                  {{ (row.studentName || row.fullName || 'U').charAt(0).toUpperCase() }}
                 </div>
                 <div>
-                  <p class="font-black text-slate-800 text-sm">{{ row.studentName || 'Khách vãng lai' }}</p>
+                  <p class="font-black text-slate-800 text-sm">{{ row.studentName || row.fullName || 'Khách vãng lai' }}</p>
                   <p class="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">
                      ID: #{{ row.id }} <span class="mx-1">•</span> {{ row.phone || 'Chưa có SĐT' }}
                   </p>
@@ -158,9 +159,9 @@ import { ref, reactive, onMounted } from 'vue';
 import { View } from '@element-plus/icons-vue';
 import { useCrmLeadPoolStore } from '../stores/crm-lead-pool.store';
 import { useCrmSettingsStore } from '../stores/crm-settings.store';
-import { useAuthStore } from '@/modules/auth/stores/auth.store'; // Giả sử bạn có store này
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 import dayjs from 'dayjs';
-import { ElMessageBox } from 'element-plus';
+import { ElMessageBox, ElMessage } from 'element-plus';
 import CrmLeadDetailDrawer from './components/CrmLeadDetailDrawer.vue';
 
 const store = useCrmLeadPoolStore();
@@ -170,16 +171,15 @@ const leadDetailDrawerRef = ref(null);
 
 const filterParams = reactive({
   page: 1, size: 20, keyword: '', utmSource: '', fromDate: '', toDate: '',
-  pipelineId: null as number | null // 🌟 KEY quan trọng nhất
+  pipelineId: null as number | null,
+  assignedTo: 'null' // 🌟 Bắt buộc gửi lên 'null' để Backend chỉ query khách trong Ao chung
 });
 const dateRange = ref([]);
 const selectedLeadIds = ref<number[]>([]);
 
 onMounted(async () => {
-  // 1. Tải danh sách Pipeline để hiện bộ chọn
   await settingsStore.fetchPipelines();
   
-  // 2. Tải profile của chính tôi (Check quyền)
   if (authStore.user?.id) {
     await store.fetchMyProfile(authStore.user.id);
   }
@@ -188,11 +188,16 @@ onMounted(async () => {
 const loadData = () => {
   if (!filterParams.pipelineId) return;
 
-  if (dateRange.value?.length === 2) {
+  // Lọc theo ngày
+  if (dateRange.value && dateRange.value.length === 2) {
     filterParams.fromDate = dateRange.value[0] + 'T00:00:00';
     filterParams.toDate = dateRange.value[1] + 'T23:59:59';
+  } else {
+    filterParams.fromDate = '';
+    filterParams.toDate = '';
   }
 
+  // Gọi hàm search có truyền assignedTo: 'null'
   store.fetchUnassignedLeads({ ...filterParams, page: filterParams.page - 1 });
 };
 
@@ -210,7 +215,7 @@ const handleClaimLeads = () => {
   
   // Check sức chứa ngay tại Frontend
   if (store.myProfile.currentLeadsCount + selectedLeadIds.value.length > store.myProfile.maxLeadsCapacity) {
-    return ElMessageBox.alert('Bạn đã đạt giới hạn chăm sóc khách hàng. Vui lòng xử lý khách cũ trước khi nhận thêm.', 'Đầy sức chứa!');
+    return ElMessageBox.alert('Bạn đã đạt giới hạn chăm sóc khách hàng. Vui lòng xử lý khách cũ trước khi nhận thêm.', 'Đầy sức chứa!', { type: 'warning' });
   }
 
   ElMessageBox.confirm(
@@ -218,14 +223,30 @@ const handleClaimLeads = () => {
     'Xác nhận nhận khách',
     { confirmButtonText: 'Nhận luôn', type: 'success' }
   ).then(async () => {
-    if (await store.claimLeads(selectedLeadIds.value)) {
-      selectedLeadIds.value = [];
-      loadData();
+    try {
+      const isSuccess = await store.claimLeads(selectedLeadIds.value);
+      if (isSuccess) {
+        selectedLeadIds.value = [];
+        loadData(); // Cập nhật lại danh sách Ao
+        
+        // 🌟 Cập nhật lại thanh máu "Sức chứa" của Sale
+        if (authStore.user?.id) {
+          await store.fetchMyProfile(authStore.user.id);
+        }
+      }
+    } catch (e) {
+      // Backend quăng lỗi (VD: Do có người nhận tranh) thì sẽ hiện Toast lỗi và tải lại trang
+      loadData(); 
     }
   });
 };
 
-const openDetail = (id: number) => { (leadDetailDrawerRef.value as any)?.open(id); };
+const openDetail = (id: number) => { 
+  if (leadDetailDrawerRef.value) {
+    (leadDetailDrawerRef.value as any).open(id); 
+  }
+};
+
 const formatCurrency = (val: number) => val ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val) : '0 đ';
 const formatDate = (date: string) => date ? dayjs(date).format('DD/MM/YYYY HH:mm') : '';
 </script>

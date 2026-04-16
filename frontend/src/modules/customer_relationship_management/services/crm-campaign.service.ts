@@ -11,6 +11,9 @@ export interface CrmCampaignResponse {
   isActive: boolean;        
   createdAt: string;
   updatedAt: string;
+  enrolledCount?: number;
+  openRate?: number;
+  clickRate?: number;
 }
 
 export const crmCampaignService = {
@@ -31,5 +34,6 @@ export const crmCampaignService = {
   // Xóa Kịch bản
   deleteCampaign(id: number) {
     return request.delete<any, void>(`/crm/automation/campaigns/${id}`);
-  }
+  },
+  
 };

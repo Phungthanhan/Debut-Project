@@ -1,14 +1,18 @@
 package org.example.goalinproject.customer_relationship_management.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.customer_relationship_management.dto.response.AuditLogResponse;
 import org.example.goalinproject.customer_relationship_management.dto.response.LeadSourceResponse;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
 import org.example.goalinproject.customer_relationship_management.dto.SettingDto.*;
 import org.example.goalinproject.customer_relationship_management.service.CrmSettingService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -24,6 +28,7 @@ public class CrmSettingServiceImpl implements CrmSettingService {
     private final CrmLeadSourceRepository crmLeadSourceRepository;
     private final CrmSaleProfileRepository crmSaleProfileRepository;
     private final CrmAuditLogRepository crmAuditLogRepository;
+    private final UserRepository userRepository;
 
 
     // ================= PIPELINE =================
@@ -34,35 +39,56 @@ public class CrmSettingServiceImpl implements CrmSettingService {
                 .id(p.getId())
                 .name(p.getName())
                 .isActive(p.getIsActive() != null ? p.getIsActive() : true) // 🌟 MAP IS_ACTIVE LÊN FRONTEND
+                .webhookToken(p.getWebhookToken())
                 .build()).collect(Collectors.toList());
     }
 
     @Override
     @Transactional
-    public Long createPipeline(PipelineDto request) {
+    public Long createPipeline(PipelineDto request, Long currentUserId) {
         CrmPipeline pipeline = CrmPipeline.builder()
                 .name(request.getName())
                 .isActive(request.getIsActive() != null ? request.getIsActive() : true) // 🌟 LƯU IS_ACTIVE
                 .build();
-        return pipelineRepository.save(pipeline).getId();
+        // 🌟 GHI LOG TẠO MỚI PIPELINE
+        crmAuditLogRepository.save(CrmAuditLog.builder()
+                .actionType("CREATE_PIPELINE")
+                .description("Tạo mới Luồng bán hàng: " + pipeline.getName())
+                .createdBy(currentUserId)
+                .build());
+
+        return pipeline.getId();
     }
 
     @Override
     @Transactional
-    public void updatePipeline(Long id, PipelineDto request) {
+    public void updatePipeline(Long id, PipelineDto request, Long currentUserId) {
         CrmPipeline pipeline = pipelineRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy Pipeline"));
+        String oldName = pipeline.getName();
         pipeline.setName(request.getName());
         if (request.getIsActive() != null) {
             pipeline.setIsActive(request.getIsActive()); // 🌟 LƯU IS_ACTIVE
         }
         pipelineRepository.save(pipeline);
+
+        crmAuditLogRepository.save(CrmAuditLog.builder()
+                .actionType("UPDATE_PIPELINE")
+                .description(String.format("Cập nhật Luồng bán hàng #%d (Đổi tên: '%s' -> '%s')", id, oldName, request.getName()))
+                .createdBy(currentUserId)
+                .build());
     }
 
     @Override
     @Transactional
     public void deletePipeline(Long id) {
-        // Lưu ý: Trong thực tế nên check xem có Lead nào đang dùng Pipeline này không trước khi xóa
+        long leadCount = countLeadsInPipeline(id);
+        if (leadCount > 0) {
+            throw new RuntimeException("Pipeline này đang chứa " + leadCount + " khách hàng. Vui lòng sử dụng chức năng Di tản (Fallback) để xóa.");
+        }
+
+        // Nếu rỗng thì xóa luôn Stage trước, rồi xóa Pipeline (Tránh lỗi khóa ngoại Constraint Violation)
+        stageRepository.deleteByPipelineId(id);
         pipelineRepository.deleteById(id);
     }
 
@@ -83,7 +109,15 @@ public class CrmSettingServiceImpl implements CrmSettingService {
 
     @Override
     @Transactional
-    public Long createStage(StageDto request) {
+    public Long createStage(StageDto request, Long currentUserId) {
+
+        if (Boolean.TRUE.equals(request.getIsWonStage()) && stageRepository.existsByPipelineIdAndIsWonStageTrue(request.getPipelineId())) {
+            throw new RuntimeException("Mỗi luồng chỉ được phép có duy nhất 1 bước THÀNH CÔNG (WON).");
+        }
+        if (Boolean.TRUE.equals(request.getIsLostStage()) && stageRepository.existsByPipelineIdAndIsLostStageTrue(request.getPipelineId())) {
+            throw new RuntimeException("Mỗi luồng chỉ được phép có duy nhất 1 bước THẤT BẠI (LOST).");
+        }
+
         CrmStage stage = CrmStage.builder()
                 .pipelineId(request.getPipelineId())
                 .name(request.getName())
@@ -93,14 +127,27 @@ public class CrmSettingServiceImpl implements CrmSettingService {
                 .isWonStage(request.getIsWonStage() != null ? request.getIsWonStage() : false) // 🌟 LƯU CỜ
                 .isLostStage(request.getIsLostStage() != null ? request.getIsLostStage() : false) // 🌟 LƯU CỜ
                 .build();
-        return stageRepository.save(stage).getId();
+        crmAuditLogRepository.save(CrmAuditLog.builder()
+                .actionType("CREATE_STAGE")
+                .description(String.format("Thêm Bước '%s' vào Pipeline #%d", stage.getName(), request.getPipelineId()))
+                .createdBy(currentUserId)
+                .build());
+
+        return stage.getId();
     }
 
     @Override
     @Transactional
-    public void updateStage(Long id, StageDto request) {
+    public void updateStage(Long id, StageDto request, Long currentUserId) {
         CrmStage stage = stageRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy Stage"));
+
+        if (Boolean.TRUE.equals(request.getIsWonStage()) && stageRepository.existsByPipelineIdAndIsWonStageTrueAndIdNot(stage.getPipelineId(), id)) {
+            throw new RuntimeException("Mỗi luồng chỉ được phép có duy nhất 1 bước THÀNH CÔNG (WON).");
+        }
+        if (Boolean.TRUE.equals(request.getIsLostStage()) && stageRepository.existsByPipelineIdAndIsLostStageTrueAndIdNot(stage.getPipelineId(), id)) {
+            throw new RuntimeException("Mỗi luồng chỉ được phép có duy nhất 1 bước THẤT BẠI (LOST).");
+        }
         stage.setName(request.getName());
         stage.setColor(request.getColor());
         stage.setOrderIndex(request.getOrderIndex());
@@ -110,13 +157,27 @@ public class CrmSettingServiceImpl implements CrmSettingService {
         if (request.getIsLostStage() != null) stage.setIsLostStage(request.getIsLostStage()); // 🌟 LƯU CỜ
 
         stageRepository.save(stage);
+        crmAuditLogRepository.save(CrmAuditLog.builder()
+                .actionType("UPDATE_STAGE")
+                .description("Cập nhật thông tin/màu sắc của Bước ID #" + id)
+                .createdBy(currentUserId)
+                .build());
     }
 
     @Override
     @Transactional
-    public void deleteStage(Long id) {
-        // Cần check kỹ không cho xóa cột nếu đang có Lead nằm trong đó
+    public void deleteStage(Long id, Long currentUserId) {
+        CrmStage stage = stageRepository.findById(id).orElseThrow();
+        String stageName = stage.getName();
+
         stageRepository.deleteById(id);
+
+        // 🌟 GHI LOG XÓA BƯỚC
+        crmAuditLogRepository.save(CrmAuditLog.builder()
+                .actionType("DELETE_STAGE")
+                .description("Đã xóa vĩnh viễn Bước: " + stageName)
+                .createdBy(currentUserId)
+                .build());
     }
 
     // ================= LOST REASON =================
@@ -163,7 +224,7 @@ public class CrmSettingServiceImpl implements CrmSettingService {
 
     @Override
     @Transactional
-    public void deletePipelineWithFallback(Long pipelineId, Long fallbackPipelineId) {
+    public void deletePipelineWithFallback(Long pipelineId, Long fallbackPipelineId, Long currentUserId) {
         if (pipelineId.equals(fallbackPipelineId)) {
             throw new RuntimeException("Pipeline nhận nuôi không được trùng với Pipeline bị xóa.");
         }
@@ -172,6 +233,9 @@ public class CrmSettingServiceImpl implements CrmSettingService {
         Long fallbackStageId = stageRepository.findFirstByPipelineIdOrderByOrderIndexAsc(fallbackPipelineId)
                 .map(CrmStage::getId)
                 .orElseThrow(() -> new RuntimeException("Pipeline nhận nuôi không hợp lệ."));
+
+        CrmPipeline oldPipeline = pipelineRepository.findById(pipelineId).orElseThrow();
+        CrmPipeline newPipeline = pipelineRepository.findById(fallbackPipelineId).orElseThrow();
 
         // 2. Di dời toàn bộ Lead "đang tiến hành" sang luồng mới
         crmLeadRepository.migrateActiveLeads(pipelineId, fallbackPipelineId, fallbackStageId);
@@ -183,6 +247,13 @@ public class CrmSettingServiceImpl implements CrmSettingService {
         // 4. Xóa các Stage cũ và Pipeline cũ
         stageRepository.deleteByPipelineId(pipelineId);
         pipelineRepository.deleteById(pipelineId);
+
+        // 🌟 GHI LOG DI DỜI VÀ XÓA (Phải ghi rất rõ ràng vì thao tác này ảnh hưởng data lớn)
+        crmAuditLogRepository.save(CrmAuditLog.builder()
+                .actionType("DELETE_PIPELINE_FALLBACK")
+                .description(String.format("Xóa Luồng '%s' và di dời toàn bộ khách hàng sang Luồng '%s'", oldPipeline.getName(), newPipeline.getName()))
+                .createdBy(currentUserId)
+                .build());
     }
 
     @Override
@@ -195,5 +266,40 @@ public class CrmSettingServiceImpl implements CrmSettingService {
                         .code(source.getCode())
                         .build())
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countLeadsInPipeline(Long pipelineId) {
+        return crmLeadRepository.countByPipelineId(pipelineId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<AuditLogResponse> getAuditLogs(String keyword, String actionType, LocalDateTime startDate, LocalDateTime endDate, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size);
+
+        // 🌟 BIẾN HÓA NULL THÀNH CHUỖI RỖNG ĐỂ CHỐNG LỖI BYTEA POSTGRESQL
+        String safeKeyword = (keyword == null) ? "" : keyword;
+        String safeActionType = (actionType == null) ? "" : actionType;
+
+        // Gọi hàm search với tham số đã được làm sạch
+        Page<CrmAuditLog> logs = crmAuditLogRepository.searchAuditLogs(safeKeyword, safeActionType, startDate, endDate, pageable);
+
+        // Map sang DTO
+        return logs.map(log -> {
+            String creatorName = userRepository.findById(log.getCreatedBy())
+                    .map(User::getFullName)
+                    .orElse("Admin #" + log.getCreatedBy());
+
+            return AuditLogResponse.builder()
+                    .id(log.getId())
+                    .actionType(log.getActionType())
+                    .description(log.getDescription())
+                    .createdBy(log.getCreatedBy())
+                    .creatorName(creatorName)
+                    .createdAt(log.getCreatedAt())
+                    .build();
+        });
     }
 }

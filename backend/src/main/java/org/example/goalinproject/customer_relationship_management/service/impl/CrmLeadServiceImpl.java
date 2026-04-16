@@ -3,13 +3,16 @@ package org.example.goalinproject.customer_relationship_management.service.impl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.customer_relationship_management.listener.CrmAutomationTriggerListener;
 import org.example.goalinproject.customer_relationship_management.service.CrmLeadPoolService;
+import org.example.goalinproject.customer_relationship_management.service.LmsIntegrationService;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
 import org.example.goalinproject.customer_relationship_management.dto.request.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.*;
 import org.example.goalinproject.customer_relationship_management.service.CrmLeadService;
 import org.example.goalinproject.customer_relationship_management.enums.LeadStage;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,17 +33,20 @@ public class CrmLeadServiceImpl implements CrmLeadService {
 
     private final CrmLeadRepository crmLeadRepository;
     private final CrmActivityRepository crmActivityRepository;
-    private final CrmLeadTagRepository crmLeadTagRepository;
     private final CrmStageRepository crmStageRepository;
-    private final ObjectMapper objectMapper;
+    private final CrmSaleProfileRepository crmSaleProfileRepository;
     private final StudentProfileRepository studentProfileRepository;
     private final SystemConfigRepository systemConfigRepository;
     private final CrmLeadSourceRepository crmLeadSourceRepository;
+    private final CrmTaskRepository crmTaskRepository;
     // 🌟 THÊM REPO NÀY ĐỂ TRA CỨU MÃ THANH TOÁN
     private final PaymentTransactionRepository paymentTransactionRepository;
+    private final CrmSalesKpiRepository kpiRepository;
     @Lazy
     private final CrmLeadPoolService crmLeadPoolService;
     private final CrmTagRepository crmTagRepository;
+    private final LmsIntegrationService lmsIntegrationService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -53,30 +60,23 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         CrmLead lead = crmLeadRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy khách hàng tiềm năng"));
 
-        String leadName = "Khách vãng lai";
-        String leadPhone = "Chưa cập nhật";
+        String leadName = lead.getFullName() != null ? lead.getFullName() : "Khách vãng lai";
+        String leadPhone = lead.getPhone() != null ? lead.getPhone() : "Chưa cập nhật";
 
+        // Nếu có studentId, ưu tiên lấy thông tin tươi nhất từ hồ sơ gốc (Phòng khi học viên tự đổi tên)
         if (lead.getStudentId() != null) {
             var profileOpt = studentProfileRepository.findByUserId(lead.getStudentId());
             if (profileOpt.isPresent()) {
                 leadName = profileOpt.get().getFullName();
                 leadPhone = profileOpt.get().getPhone();
             }
-        } else if (lead.getCustomData() != null) {
-            Map<String, Object> data = lead.getCustomData();
-            if (data.get("raw_name") != null) leadName = data.get("raw_name").toString();
-            if (data.get("raw_phone") != null) leadPhone = data.get("raw_phone").toString();
         }
 
-        List<Long> tagIds = crmLeadTagRepository.findByLeadId(id).stream()
-                .map(CrmLeadTag::getTagId)
-                .collect(Collectors.toList());
+        List<Long> tagsFromLead = lead.getTagIds() != null ? lead.getTagIds() : new ArrayList<>();
+        List<LeadDetailResponse.TagInfoDto> tagInfos = new ArrayList<>();
 
-        List<LeadDetailResponse.TagInfoDto> tagInfos = new java.util.ArrayList<>();
-
-        if (!tagIds.isEmpty()) {
-            // Lấy thẳng từ bảng Tags lên (Bao gồm cả những Tag đã bị Sếp tắt)
-            tagInfos = crmTagRepository.findAllById(tagIds).stream()
+        if (!tagsFromLead.isEmpty()) {
+            tagInfos = crmTagRepository.findAllById(tagsFromLead).stream()
                     .map(t -> LeadDetailResponse.TagInfoDto.builder()
                             .id(t.getId())
                             .name(t.getName())
@@ -85,8 +85,15 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                     .collect(Collectors.toList());
         }
 
+        String interestedService = "";
+        if (lead.getCustomData() != null && lead.getCustomData().containsKey("interestedService")) {
+            interestedService = lead.getCustomData().get("interestedService").toString();
+        }
+
         return LeadDetailResponse.builder()
                 .id(lead.getId())
+                .isSubscribedEmail(lead.getIsSubscribedEmail() != null ? lead.getIsSubscribedEmail() : false) // 🌟 FIX LỖI EMAIL
+                .interestedService(interestedService)
                 .studentId(lead.getStudentId())
                 .studentName(leadName)
                 .phone(leadPhone)
@@ -110,29 +117,38 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                     .orElseThrow(() -> new RuntimeException("Nguồn khách hàng (UTM Source) không hợp lệ. Vui lòng chọn từ danh sách."));
         }
 
-        Map<String, Object> rawDataMap = null;
-        if (request.getStudentId() == null) {
-            rawDataMap = new HashMap<>();
-            rawDataMap.put("raw_name", request.getRawName() != null ? request.getRawName() : "Khách chưa rõ tên");
-            rawDataMap.put("raw_phone", request.getRawPhone() != null ? request.getRawPhone() : "Chưa có SĐT");
+        // ========================================================
+        // 🌟 TASK 1.1: CHẶN ĐỨNG TRÙNG LẶP SỐ ĐIỆN THOẠI BẰNG HARD-BLOCK
+        // ========================================================
+        String cleanPhone = request.getRawPhone() != null ? request.getRawPhone().replaceAll("[^0-9]", "") : null;
+        if (cleanPhone != null && !cleanPhone.isEmpty()) {
+            // (Lưu ý: Cần thêm hàm existsByPhone vào CrmLeadRepository nhé)
+            if (crmLeadRepository.existsByPhone(cleanPhone)) {
+                throw new RuntimeException("Khách hàng mang SĐT " + cleanPhone + " đã tồn tại trong hệ thống. Vui lòng kiểm tra lại ao khách hàng hoặc tìm kiếm.");
+            }
         }
 
+        Map<String, Object> customData = new HashMap<>();
+        // Lưu ý: KHÔNG put raw_name, raw_phone vào đây nữa
+
         CrmLead lead = CrmLead.builder()
+                .fullName(request.getRawName() != null ? request.getRawName() : "Khách chưa rõ tên") // 🌟 LƯU THẲNG VÀO CỘT MỚI
+                .phone(cleanPhone) // 🌟 LƯU THẲNG VÀO CỘT MỚI
+                // .email(request.getRawEmail()) // Mở ra nếu DTO của bạn có getRawEmail()
                 .studentId(request.getStudentId())
                 .serviceId(request.getServiceId())
                 .utmSource(request.getUtmSource())
                 .lastInteractionAt(LocalDateTime.now())
                 .pipelineId(request.getPipelineId())
                 .stageId(firstStage.getId())
-                .customData(rawDataMap)
+                .customData(customData.isEmpty() ? null : customData)
                 .build();
 
         // Lưu khách xuống DB
         Long newLeadId = crmLeadRepository.save(lead).getId();
+        eventPublisher.publishEvent(new CrmAutomationTriggerListener.LeadTriggerEvent(lead.getId(), "LEAD_CREATED", null));
 
-        // ========================================================
-        // 🌟 BÓP CÒ: GỌI TRIGGER CHIA SỐ REAL-TIME NGAY LẬP TỨC
-        // ========================================================
+        // Trigger chia số
         try {
             crmLeadPoolService.distributeLeadsAuto(request.getPipelineId());
         } catch (Exception e) {
@@ -145,12 +161,15 @@ public class CrmLeadServiceImpl implements CrmLeadService {
     @Override
     @Transactional
     public void updateLeadInfo(Long id, LeadUpdateRequest request) {
-        CrmLead lead = crmLeadRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy Lead"));
+        CrmLead lead = crmLeadRepository.findById(id).orElseThrow();
 
-        lead.setServiceId(request.getServiceId());
         lead.setExpectedRevenue(request.getExpectedRevenue());
         lead.setExpectedClosingDate(request.getExpectedClosingDate());
+
+        // 🌟 LƯU DỊCH VỤ VÀO CUSTOM DATA ĐỂ KHÔNG CẦN SỬA SQL
+        Map<String, Object> customData = lead.getCustomData() == null ? new HashMap<>() : lead.getCustomData();
+        customData.put("interestedService", request.getInterestedService());
+        lead.setCustomData(customData);
 
         crmLeadRepository.save(lead);
     }
@@ -160,24 +179,57 @@ public class CrmLeadServiceImpl implements CrmLeadService {
     // ====================================================================
     @Override
     @Transactional
-    public void updateLeadStage(Long leadId, Long newStageId, BigDecimal actualRevenue, String transactionCode, Long lostReasonId) {
+    public void updateLeadStage(Long leadId, Long newStageId, BigDecimal actualRevenue, String transactionCode, Long lostReasonId, Long modifierId) {
         CrmLead lead = crmLeadRepository.findById(leadId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy khách hàng"));
 
+        Long oldStageId = lead.getStageId();
+        if (oldStageId.equals(newStageId)) return; // Không đổi cột thì thoát luôn
+
+        CrmStage oldStage = crmStageRepository.findById(oldStageId).orElse(null);
         CrmStage newStage = crmStageRepository.findById(newStageId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy bước này"));
 
+        // ==============================================================
+        // 🌟 1. LOGIC TỰ ĐỘNG GIẢI PHÓNG / CHIẾM DỤNG SỨC CHỨA
+        // ==============================================================
+        if (lead.getAssignedTo() != null && oldStage != null) {
+            boolean wasActive = !oldStage.getIsWonStage() && !oldStage.getIsLostStage();
+            boolean isNowClosed = newStage.getIsWonStage() || newStage.getIsLostStage();
+
+            // Từ "Đang chăm" sang "Đã chốt/Rớt" -> GIẢM sức chứa
+            if (wasActive && isNowClosed) {
+                crmSaleProfileRepository.findByUserId(lead.getAssignedTo()).ifPresent(profile -> {
+                    if (profile.getCurrentLeadsCount() > 0) {
+                        profile.setCurrentLeadsCount(profile.getCurrentLeadsCount() - 1);
+                        crmSaleProfileRepository.save(profile);
+                    }
+                });
+            }
+            // Kéo nhầm từ "Đã chốt/Rớt" về lại "Đang chăm" -> TĂNG sức chứa lại
+            else if (!wasActive && !isNowClosed) {
+                crmSaleProfileRepository.findByUserId(lead.getAssignedTo()).ifPresent(profile -> {
+                    profile.setCurrentLeadsCount(profile.getCurrentLeadsCount() + 1);
+                    crmSaleProfileRepository.save(profile);
+                });
+            }
+        }
+
         // ==========================================
-        // 🌟 NẾU LÀ CỘT THÀNH CÔNG (WON)
+        // 🌟 2. NẾU LÀ CỘT THÀNH CÔNG (WON)
         // ==========================================
         if (newStage.getIsWonStage() != null && newStage.getIsWonStage()) {
 
-            // CASE 1: ĐƠN 0 ĐỒNG / HỖ TRỢ (UI gửi actualRevenue = 0)
+            // ❌ (ĐÃ XÓA ĐOẠN CHECK BẮT BUỘC CÓ serviceId Ở ĐÂY)
+
+            // KỊCH BẢN A: ĐƠN 0 ĐỒNG / HỖ TRỢ
             if (actualRevenue != null && actualRevenue.compareTo(BigDecimal.ZERO) == 0) {
                 lead.setActualRevenue(BigDecimal.ZERO);
-                lead.setTransactionCode("FREE_SUPPORT");
+                lead.setExpectedRevenue(BigDecimal.ZERO); // 🌟 ĐỒNG BỘ: Ép số dự kiến về 0 để Kanban không cộng dồn tiền ảo
+                lead.setTransactionCode("FREE_SUPPORT_" + System.currentTimeMillis());
             }
-            // CASE 2: ĐƠN CÓ DOANH THU THỰC -> BẮT BUỘC CHECK MÃ
+
+            // KỊCH BẢN B: ĐƠN CÓ DOANH THU THỰC -> BẮT BUỘC CHECK MÃ KẾ TOÁN
             else {
                 if (transactionCode == null || transactionCode.trim().isEmpty()) {
                     throw new RuntimeException("❌ Bắt buộc phải cung cấp Mã đối soát (TxnRef / VNPAY) cho đơn hàng có giá trị.");
@@ -185,47 +237,58 @@ public class CrmLeadServiceImpl implements CrmLeadService {
 
                 String cleanCode = transactionCode.trim();
 
-                // 🚨 VÁ LỖI 1: DOUBLE DIPPING (Chống xài chung 1 mã cho 2 khách)
                 if (crmLeadRepository.existsByTransactionCode(cleanCode)) {
-                    throw new RuntimeException("❌ Mã giao dịch [" + cleanCode + "] ĐÃ ĐƯỢC SỬ DỤNG. Hệ thống không cho phép dùng 1 mã chốt 2 khách!");
+                    throw new RuntimeException("❌ Mã giao dịch này đã được gán cho một khách hàng khác!");
                 }
 
-                // 🔍 TRA CỨU BẢNG PAYMENT
                 PaymentTransaction payment = paymentTransactionRepository.findByTxnRefOrTransactionNo(cleanCode)
-                        .orElseThrow(() -> new RuntimeException("❌ Không tìm thấy mã giao dịch: " + cleanCode + " trên hệ thống."));
+                        .orElseThrow(() -> new RuntimeException("❌ Mã giao dịch không tồn tại. Vui lòng kiểm tra lại khách đã thanh toán chưa."));
 
-                // Kiểm tra status
-                if (!"SUCCESS".equals(payment.getStatus().name())) {
-                    throw new RuntimeException("❌ Giao dịch này đang ở trạng thái: " + payment.getStatus() + ". Khách chưa thanh toán thành công!");
+                if (payment.getUserId() == null) {
+                    throw new RuntimeException("❌ Giao dịch này chưa gắn với tài khoản nào. Vui lòng liên hệ kỹ thuật.");
                 }
 
-                // 🚨 VÁ LỖI 2: MISMATCHED USER (Chống râu ông nọ cắm cằm bà kia)
-                if (lead.getStudentId() != null && payment.getUserId() != null) {
-                    if (!lead.getStudentId().equals(payment.getUserId())) {
-                        throw new RuntimeException("❌ Mã thanh toán này được thực hiện bởi một Học viên khác. Bạn đang gán sai người!");
-                    }
+                // Chống râu ông nọ cắm cằm bà kia
+                if (lead.getStudentId() != null && !lead.getStudentId().equals(payment.getUserId())) {
+                    throw new RuntimeException("❌ Mã thanh toán này được thực hiện bởi một Học viên khác. Bạn đang gán sai người!");
                 }
 
-                // 🚨 VÁ LỖI 4: CHẶN ĐƠN CỌC (DEPOSIT)
+                // Chặn đơn cọc
                 if (payment.getTransactionType() != null && payment.getTransactionType().name().contains("DEPOSIT")) {
                     throw new RuntimeException("❌ Đây là giao dịch ĐẶT CỌC. Chỉ kéo thẻ sang Cột Thành Công khi khách đã hoàn tất thanh toán (FULL)!");
                 }
 
-                // 🌟 GHI NHẬN DOANH THU SAU KHI ĐÃ TRỪ VOUCHER (Lấy trường amount của payment)
-                // Nếu khách thanh toán Full (VD: 70% còn lại), Sale được hưởng KPI của cả phần Cọc (Expected Revenue)
-                BigDecimal finalKpiRevenue = lead.getExpectedRevenue() != null && lead.getExpectedRevenue().compareTo(payment.getAmount()) > 0
-                        ? lead.getExpectedRevenue()
-                        : payment.getAmount();
-
-                lead.setActualRevenue(finalKpiRevenue);
+                // 🌟 FIX LỖI DOANH THU: Lấy đúng 100% số tiền kế toán ghi nhận, không lấy số KPI dự kiến ảo nữa
+                lead.setActualRevenue(payment.getAmount());
+                lead.setExpectedRevenue(payment.getAmount()); // 🌟 ĐỒNG BỘ CẬP NHẬT LÊN KANBAN
                 lead.setTransactionCode(cleanCode);
+
+                // Gắn luôn ID của người thanh toán vào Lead
+                lead.setStudentId(payment.getUserId());
             }
 
+            // ==============================================================
+            // TỰ ĐỘNG CHUYỂN ĐỔI LEAD THÀNH HỌC VIÊN LMS
+            // ==============================================================
+            if (lead.getStudentId() == null) {
+                String nameToUse = lead.getFullName() != null ? lead.getFullName() : "Học viên CRM";
+                String phoneToUse = lead.getPhone() != null ? lead.getPhone() : "";
+
+                if (phoneToUse.isEmpty()) {
+                    throw new RuntimeException("❌ Không thể chốt đơn: Khách hàng bị thiếu số điện thoại để tạo tài khoản LMS.");
+                }
+
+                // Gọi Facade để tạo User & Profile bên LMS
+                Long newStudentId = lmsIntegrationService.convertLeadToStudent(nameToUse, phoneToUse, lead.getEmail());
+                lead.setStudentId(newStudentId);
+            }
+
+            // ❌ (ĐÃ XÓA lead.setServiceId(serviceId);)
             lead.setExpectedClosingDate(LocalDateTime.now());
         }
 
         // ==========================================
-        // 🌟 NẾU LÀ CỘT THẤT BẠI (LOST)
+        // 🌟 3. NẾU LÀ CỘT THẤT BẠI (LOST)
         // ==========================================
         else if (newStage.getIsLostStage() != null && newStage.getIsLostStage()) {
             if (lostReasonId == null) {
@@ -234,9 +297,12 @@ public class CrmLeadServiceImpl implements CrmLeadService {
             lead.setLostReasonId(lostReasonId);
         }
 
-        // Cập nhật Cột & Thời gian
+        // 🌟 4. LƯU THÔNG TIN LẠI
         lead.setStageId(newStageId);
         lead.setUpdatedAt(LocalDateTime.now());
+        if (modifierId != null) {
+            lead.setUpdatedBy(modifierId);
+        }
         crmLeadRepository.save(lead);
     }
 
@@ -257,33 +323,55 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         CrmActivity activity = CrmActivity.builder()
                 .leadId(leadId)
                 .activityType(request.getActionType())
+                .outcome(request.getOutcome())
                 .content(request.getDescription())
+                .isPinned(request.getIsPinned() != null ? request.getIsPinned() : false)
+                .metadata(request.getMetadata())
                 .createdBy(userId)
                 .build();
+
         crmActivityRepository.save(activity);
 
+        // Cập nhật lại thời gian tương tác cuối của Lead để chống "Khách bị bỏ quên"
         CrmLead lead = crmLeadRepository.findById(leadId).orElseThrow();
         lead.setLastInteractionAt(LocalDateTime.now());
+        // TẮT CẢNH BÁO SLA
+        if (lead.getFirstInteractionAt() == null) {
+            lead.setFirstInteractionAt(LocalDateTime.now());
+        }
+// SET NEXT ACTION
+        if (request.getNextActionAt() != null) {
+            lead.setNextActionAt(request.getNextActionAt());
+            lead.setNextActionNote(request.getNextActionNote());
+        }
         crmLeadRepository.save(lead);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CrmActivity> getLeadActivities(Long leadId) {
-        return crmActivityRepository.findByLeadIdOrderByCreatedAtDesc(leadId);
+        return crmActivityRepository.findByLeadIdOrderByIsPinnedDescCreatedAtDesc(leadId);
     }
 
     @Override
     @Transactional
-    public void markAsWon(Long leadId) {
+    public void markAsWon(Long leadId, LeadWonRequest request, Long modifierId) {
         CrmLead lead = crmLeadRepository.findById(leadId)
                 .orElseThrow(() -> new RuntimeException("Lead không tồn tại"));
 
+        // 🌟 1. Tự động tìm ID của bước Thành công thuộc về Pipeline của khách hàng này
         Long wonStageId = crmStageRepository.findWonStageIdByPipeline(lead.getPipelineId())
                 .orElseThrow(() -> new RuntimeException("Pipeline này chưa cấu hình bước Thành công"));
 
-        lead.setStageId(wonStageId);
-        lead.setLastInteractionAt(LocalDateTime.now());
-        crmLeadRepository.save(lead);
+        // 🌟 2. Tái sử dụng lại toàn bộ hàm updateLeadStage để tận dụng logic kiểm tra Mã giao dịch, LMS, Sức chứa...
+        this.updateLeadStage(
+                leadId,
+                wonStageId,
+                request.getActualRevenue(),
+                request.getTransactionCode(),
+                null, // Không có lostReasonId
+                modifierId
+        );
     }
 
     @Override
@@ -304,17 +392,25 @@ public class CrmLeadServiceImpl implements CrmLeadService {
     @Override
     @Transactional
     public void addTag(Long leadId, Long tagId) {
-        CrmLeadTag leadTag = CrmLeadTag.builder()
-                .leadId(leadId)
-                .tagId(tagId)
-                .build();
-        crmLeadTagRepository.save(leadTag);
+        CrmLead lead = crmLeadRepository.findById(leadId).orElseThrow();
+        if (lead.getTagIds() == null) lead.setTagIds(new ArrayList<>());
+
+        if (!lead.getTagIds().contains(tagId)) {
+            lead.getTagIds().add(tagId);
+            crmLeadRepository.save(lead);
+
+            eventPublisher.publishEvent(new CrmAutomationTriggerListener.LeadTriggerEvent(leadId, "TAG_ADDED", String.valueOf(tagId)));
+        }
     }
 
     @Override
     @Transactional
     public void removeTag(Long leadId, Long tagId) {
-        crmLeadTagRepository.deleteByLeadIdAndTagId(leadId, tagId);
+        CrmLead lead = crmLeadRepository.findById(leadId).orElseThrow();
+        if (lead.getTagIds() != null && lead.getTagIds().contains(tagId)) {
+            lead.getTagIds().remove(tagId);
+            crmLeadRepository.save(lead);
+        }
     }
 
     @Override
@@ -331,7 +427,19 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                 .orElseThrow(() -> new RuntimeException("Pipeline đích chưa có Stage nào."));
 
         // ========================================================
-        // 🌟 TẠO TÚI CUSTOM DATA VÀ NHỒI THÔNG TIN VÀO
+        // 🌟 TÁCH LẤY TÊN VÀ SĐT ĐỂ ĐƯA VÀO CỘT CỨNG
+        // ========================================================
+        String finalName = "Học viên #" + studentId;
+        String finalPhone = null;
+
+        var profileOpt = studentProfileRepository.findByUserId(studentId);
+        if (profileOpt.isPresent()) {
+            finalName = profileOpt.get().getFullName();
+            finalPhone = profileOpt.get().getPhone();
+        }
+
+        // ========================================================
+        // 🌟 TẠO TÚI CUSTOM DATA CHỈ CHỨA CÁC THÔNG TIN PHỤ
         // ========================================================
         Map<String, Object> customData = new HashMap<>();
 
@@ -340,22 +448,18 @@ public class CrmLeadServiceImpl implements CrmLeadService {
             customData.putAll(additionalData);
         }
 
-        // 2. Móc Profile học viên để đảm bảo Kanban luôn có Tên + SĐT hiển thị
-        studentProfileRepository.findByUserId(studentId).ifPresent(profile -> {
-            // Không ghi đè nếu module kia đã cố tình truyền raw_name/raw_phone sang
-            customData.putIfAbsent("raw_name", profile.getFullName());
-            customData.putIfAbsent("raw_phone", profile.getPhone());
-        });
-
-        // 3. Đóng dấu thời gian hệ thống tự động ghi nhận
+        // 2. Đóng dấu thời gian hệ thống tự động ghi nhận
         customData.put("system_event_at", LocalDateTime.now().toString());
 
+        // 3. Khởi tạo Lead với các cột tĩnh
         CrmLead lead = CrmLead.builder()
+                .fullName(finalName) // 🌟 GÁN THẲNG VÀO CỘT MỚI
+                .phone(finalPhone)   // 🌟 GÁN THẲNG VÀO CỘT MỚI
                 .studentId(studentId)
                 .pipelineId(pipelineId)
                 .stageId(firstStageId)
                 .utmSource(utmSource)
-                .customData(customData) // 🌟 Gắn cái túi thần kỳ vào đây
+                .customData(customData.isEmpty() ? null : customData)
                 .version(1)
                 .lastInteractionAt(LocalDateTime.now())
                 .build();
@@ -388,20 +492,26 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         CrmStage firstStage = crmStageRepository.findFirstByPipelineIdOrderByOrderIndexAsc(pipelineId)
                 .orElseThrow(() -> new RuntimeException("Pipeline đích chưa có bước (Stage) nào."));
 
-        // 3. Đóng gói dữ liệu (Custom Data)
+        // 3. Lấy Profile học viên để nhét vào cột cứng
+        String finalName = "Học viên #" + request.getStudentId();
+        String finalPhone = null;
+
+        var profileOpt = studentProfileRepository.findByUserId(request.getStudentId());
+        if (profileOpt.isPresent()) {
+            finalName = profileOpt.get().getFullName();
+            finalPhone = profileOpt.get().getPhone();
+        }
+
+        // 4. Đóng gói dữ liệu phụ (Custom Data)
         Map<String, Object> customData = new HashMap<>();
         customData.put("instructor_rating", request.getInstructorRating());
         customData.put("captured_from_class_id", request.getClassId());
         customData.put("system_event_at", LocalDateTime.now().toString());
 
-        // Móc Profile học viên để hiển thị Kanban
-        studentProfileRepository.findByUserId(request.getStudentId()).ifPresent(profile -> {
-            customData.putIfAbsent("raw_name", profile.getFullName());
-            customData.putIfAbsent("raw_phone", profile.getPhone());
-        });
-
-        // 4. Khởi tạo Lead
+        // 5. Khởi tạo Lead
         CrmLead lead = CrmLead.builder()
+                .fullName(finalName) // 🌟 GÁN THẲNG VÀO CỘT MỚI
+                .phone(finalPhone)   // 🌟 GÁN THẲNG VÀO CỘT MỚI
                 .studentId(request.getStudentId())
                 .classId(request.getClassId())
                 .pipelineId(pipelineId)
@@ -415,14 +525,14 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         // Lưu khách xuống DB
         Long newLeadId = crmLeadRepository.save(lead).getId();
 
-        // 5. Gắn Tags (Lưu vào bảng crm_lead_tags)
+        // 6. Gắn Tags (Lưu vào bảng crm_lead_tags)
         if (request.getTagIds() != null && !request.getTagIds().isEmpty()) {
             for (Long tagId : request.getTagIds()) {
-                this.addTag(newLeadId, tagId); // Tái sử dụng hàm addTag có sẵn của bạn
+                this.addTag(newLeadId, tagId);
             }
         }
 
-        // 6. Ghi chú (Lưu vào bảng crm_activities)
+        // 7. Ghi chú (Lưu vào bảng crm_activities)
         if (request.getQuickNote() != null && !request.getQuickNote().trim().isEmpty()) {
             CrmActivity activity = CrmActivity.builder()
                     .leadId(newLeadId)
@@ -433,7 +543,7 @@ public class CrmLeadServiceImpl implements CrmLeadService {
             crmActivityRepository.save(activity);
         }
 
-        // 7. Bóp cò: Tự động chia số cho đội Sale
+        // 8. Bóp cò: Tự động chia số cho đội Sale
         try {
             crmLeadPoolService.distributeLeadsAuto(pipelineId);
         } catch (Exception e) {
@@ -441,5 +551,107 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         }
 
         return newLeadId;
+    }
+
+    // ====================================================================
+    // 🌟 XÓA KHÁCH HÀNG (KÈM DỌN DẸP RÁC HỆ THỐNG)
+    // ====================================================================
+    @Override
+    @Transactional
+    public void deleteLead(Long id) {
+        CrmLead lead = crmLeadRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy khách hàng để xóa"));
+
+        // 🌟 DỌN DẸP 1: Xóa toàn bộ lịch sử chăm sóc, ghi chú, log gọi điện
+        crmActivityRepository.deleteByLeadId(id);
+
+        // 🌟 DỌN DẸP 2: (Tags) -> Không cần làm gì cả!
+        // Vì tagIds giờ là một mảng nằm ngay trong entity CrmLead,
+        // khi xóa dòng Lead này, mảng tags tự động bay màu sạch sẽ, không để lại rác!
+
+        // (Tùy chọn) Nếu sau này bạn có bảng Task (Nhắc hẹn) tự quản lý ID,
+        // hãy nhớ gọi crmTaskRepository.deleteByLeadId(id) ở đây nhé.
+
+        // Cuối cùng: Xóa khách hàng
+        crmLeadRepository.deleteById(id);
+    }
+
+    @Override
+    @Transactional
+    public void updateActivity(Long activityId, ActivityUpdateRequest request, Long userId) {
+        CrmActivity activity = crmActivityRepository.findById(activityId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy ghi chú"));
+
+        // (Tùy chọn) Phân quyền: Chỉ người tạo ra ghi chú mới được sửa nó
+        if (!activity.getCreatedBy().equals(userId)) {
+            throw new RuntimeException("Bạn không có quyền sửa ghi chú của người khác!");
+        }
+
+        if (request.getDescription() != null) {
+            activity.setContent(request.getDescription());
+        }
+        if (request.getIsPinned() != null) {
+            activity.setIsPinned(request.getIsPinned());
+        }
+
+        activity.setUpdatedAt(LocalDateTime.now()); // Đánh dấu thời gian sửa
+        crmActivityRepository.save(activity);
+    }
+
+    // ==========================================
+    // 🌟 LOGIC API: XÓA GHI CHÚ
+    // ==========================================
+    @Override
+    @Transactional
+    public void deleteActivity(Long activityId, Long userId) {
+        CrmActivity activity = crmActivityRepository.findById(activityId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy ghi chú"));
+
+        // Chỉ người tạo mới được xóa (Có thể bỏ qua nếu userId là Admin)
+        if (!activity.getCreatedBy().equals(userId)) {
+            throw new RuntimeException("Bạn không có quyền xóa ghi chú của người khác!");
+        }
+
+        crmActivityRepository.delete(activity);
+    }
+
+    @Override
+    @Transactional
+    public int bulkUpdateStage(BulkStageUpdateRequest request, Long userId) {
+        List<CrmLead> leads = crmLeadRepository.findAllById(request.getLeadIds());
+        for(CrmLead lead : leads) {
+            lead.setStageId(request.getTargetStageId());
+            lead.setUpdatedBy(userId);
+        }
+        crmLeadRepository.saveAll(leads);
+        return leads.size();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SaleKpiResponse getCurrentMonthKpi(Long userId) {
+        String currentMonth = java.time.YearMonth.now().format(java.time.format.DateTimeFormatter.ofPattern("MM-yyyy"));
+        // Bạn có kpiRepository rồi, hãy tái sử dụng
+        org.example.goalinproject.entity.CrmSalesKpi kpi = kpiRepository.findBySalesIdAndPeriodTypeAndTargetPeriod(userId, "MONTH", currentMonth).orElse(null);
+
+        if (kpi == null || kpi.getTargetRevenue() == null) {
+            return SaleKpiResponse.builder().target(BigDecimal.ZERO).actual(BigDecimal.ZERO).percentage(0.0).build();
+        }
+
+        Long wonStageId = crmStageRepository.findWonStageIdByPipeline(1L).orElse(0L);
+        List<Object[]> actuals = crmLeadRepository.getStaffActualPerformance(userId, currentMonth, wonStageId);
+
+        BigDecimal actualRev = BigDecimal.ZERO;
+        if (!actuals.isEmpty() && actuals.get(0) != null) {
+            actualRev = actuals.get(0)[1] != null ? new java.math.BigDecimal(actuals.get(0)[1].toString()) : BigDecimal.ZERO;
+        }
+
+        double percent = actualRev.divide(kpi.getTargetRevenue(), 4, java.math.RoundingMode.HALF_UP).doubleValue() * 100;
+        return SaleKpiResponse.builder().target(kpi.getTargetRevenue()).actual(actualRev).percentage(percent).build();
+    }
+
+    @Override
+    public List<CrmTask> findByLeadIdOrderByDueDateDesc(Long leadId) {
+        return crmTaskRepository.findByLeadIdOrderByDueDateDesc(leadId);
     }
 }

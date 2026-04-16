@@ -11,6 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 
 public interface CrmLeadPoolService {
     Page<LeadListResponse> getUnassignedLeads(LeadSearchRequest request, Pageable pageable);
@@ -25,4 +26,6 @@ public interface CrmLeadPoolService {
     ImportAnalyzeResponse analyzeExcelFile(MultipartFile file);
     void confirmImport(ImportConfirmRequest request);
     void moveLeadsToAnotherPipeline(List<Long> leadIds, Long newPipelineId, Long managerId);
+    int revokeStaleLeads(int daysThreshold);
+    void distributeManualLeads(List<Long> leadIds, Map<Long, Integer> distribution, Long managerId);
 }

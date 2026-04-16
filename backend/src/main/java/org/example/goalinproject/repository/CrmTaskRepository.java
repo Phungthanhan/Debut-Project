@@ -17,9 +17,9 @@ public interface CrmTaskRepository extends JpaRepository<CrmTask, Long> {
 
     // 1. Lọc danh sách Task của 1 Sale (Hỗ trợ lọc theo trạng thái và ngày)
     @Query("SELECT t FROM CrmTask t WHERE t.assigneeId = :assigneeId " +
-            "AND (:status IS NULL OR t.status = :status) " +
-            "AND (CAST(:fromDate AS date) IS NULL OR t.dueDate >= :fromDate) " +
-            "AND (CAST(:toDate AS date) IS NULL OR t.dueDate <= :toDate) " +
+            "AND (CAST(:status AS string) IS NULL OR t.status = :status) " +
+            "AND (CAST(:fromDate AS timestamp) IS NULL OR t.dueDate >= :fromDate) " +
+            "AND (CAST(:toDate AS timestamp) IS NULL OR t.dueDate <= :toDate) " +
             "ORDER BY t.dueDate ASC")
     Page<CrmTask> searchTasks(
             @Param("assigneeId") Long assigneeId,
@@ -27,7 +27,6 @@ public interface CrmTaskRepository extends JpaRepository<CrmTask, Long> {
             @Param("fromDate") LocalDateTime fromDate,
             @Param("toDate") LocalDateTime toDate,
             Pageable pageable);
-
     // 2. Đếm số lượng việc bị quá hạn (Badge đỏ trên Menu)
     @Query("SELECT COUNT(t) FROM CrmTask t WHERE t.assigneeId = :assigneeId " +
             "AND t.status NOT IN :excludedStatuses " +
@@ -36,4 +35,6 @@ public interface CrmTaskRepository extends JpaRepository<CrmTask, Long> {
             @Param("assigneeId") Long assigneeId,
             @Param("excludedStatuses") List<TaskStatus> excludedStatuses,
             @Param("now") LocalDateTime now);
+
+    List<CrmTask> findByLeadIdOrderByDueDateDesc(Long leadId);
 }

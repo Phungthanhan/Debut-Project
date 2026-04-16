@@ -81,6 +81,8 @@ export const useCrmPipelineStore = defineStore('crmPipeline', () => {
     }
   };
 
+  
+
   return {
     boardData, isLoading, myPipelines,
     fetchKanbanBoard, moveLeadToStage, loadMoreLeads, fetchMyPipelines

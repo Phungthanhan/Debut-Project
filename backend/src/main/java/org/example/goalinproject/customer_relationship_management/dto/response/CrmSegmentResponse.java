@@ -14,4 +14,5 @@ public class CrmSegmentResponse {
     private Map<String, Object> filtersJson;
     private Boolean isActive;
     private LocalDateTime updatedAt;
+    private Long totalLeads;
 }

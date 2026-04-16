@@ -45,8 +45,9 @@ export const crmLeadDetailService = {
   },
 
   // 4. Trạng thái Chốt
-  markAsWon(id: number) {
-    return request.patch<any, any>(`${BASE_URL}/${id}/status/won`);
+  // Tìm hàm markAsWon và sửa lại thành:
+  markAsWon(id: number, payload: any) {
+    return request.patch<any, any>(`${BASE_URL}/${id}/status/won`, payload);
   },
   markAsLost(id: number, payload: { lostReasonId: number; note?: string }) {
     return request.patch<any, any>(`${BASE_URL}/${id}/status/lost`, payload);
@@ -81,5 +82,18 @@ export const crmLeadDetailService = {
   // Ép chạy lại nếu khách bị lỗi (FAILED)
   retryEnrollment(enrollmentId: number) {
     return request.post<any, string>(`/crm/automation/enrollments/${enrollmentId}/retry`);
-  }
+  },
+    // --- MODULE TIMELINE & GHI CHÚ ---
+  addActivityToLead(leadId: number, payload: any) {
+    return request.post<any, void>(`${BASE_URL}/${leadId}/activities`, payload);
+  },
+  updateActivity(activityId: number, payload: { description?: string; isPinned?: boolean }) {
+    return request.put<any, void>(`${BASE_URL}/activities/${activityId}`, payload);
+  },
+  deleteActivity(activityId: number) {
+    return request.delete<any, void>(`${BASE_URL}/activities/${activityId}`);
+  },
+  getLeadTasks(leadId: number) {
+    return request.get<any, any[]>(`/crm/leads/${leadId}/tasks`);
+  },
 };

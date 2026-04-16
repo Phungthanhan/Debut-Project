@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 @Data
 public class LeadUpdateRequest {
-    private Long serviceId;
+    private String interestedService;
     private BigDecimal expectedRevenue;
     private LocalDateTime expectedClosingDate;
 }

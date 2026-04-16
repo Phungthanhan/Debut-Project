@@ -1,5 +1,6 @@
 package org.example.goalinproject.customer_relationship_management.service;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.example.goalinproject.customer_relationship_management.dto.request.CrmSegmentRequest;
 import org.example.goalinproject.customer_relationship_management.dto.response.CrmSegmentResponse;
 import org.example.goalinproject.customer_relationship_management.dto.response.LeadPreviewDto;
@@ -16,4 +17,6 @@ public interface CrmSegmentService {
 
     // 🌟 API PREVIEW QUAN TRỌNG
     List<LeadPreviewDto> previewSegmentLeads(Map<String, Object> filtersJson);
+    List<Long> getLeadIdsBySegment(Long segmentId);
+    void exportSegmentToExcel(Long segmentId, HttpServletResponse response);
 }
