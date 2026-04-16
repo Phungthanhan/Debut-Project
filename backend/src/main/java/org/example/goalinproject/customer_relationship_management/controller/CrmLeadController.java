@@ -2,6 +2,7 @@ package org.example.goalinproject.customer_relationship_management.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.annotation.CurrentUser;
+import org.example.goalinproject.common.constant.CrmPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.customer_relationship_management.dto.request.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.*;
@@ -18,6 +19,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
@@ -34,18 +36,21 @@ public class CrmLeadController {
 
     // 1. Tìm kiếm Lead (Có phân trang)
     @GetMapping
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_VIEW + "')")
     public ApiResponse<Page<LeadListResponse>> searchLeads(@ModelAttribute LeadSearchRequest request, Pageable pageable) {
         return ApiResponse.success(leadService.searchLeads(request, pageable));
     }
 
     // 2. Chi tiết 1 Lead
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_VIEW + "')")
     public ApiResponse<LeadDetailResponse> getLeadDetail(@PathVariable Long id) {
         return ApiResponse.success(leadService.getLeadDetail(id));
     }
 
     // 3. Tạo Lead thủ công (Sales nội bộ)
     @PostMapping
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_CREATE + "')")
     public ApiResponse<Long> createLead(@RequestBody LeadCreateRequest request) {
         // pipeline_id = 1 (Đường ống Sale Nội Bộ)
         return ApiResponse.created(leadService.createLead(request));
@@ -53,6 +58,7 @@ public class CrmLeadController {
 
     // 4. Cập nhật thông tin Lead
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_UPDATE + "')")
     public ApiResponse<Void> updateLeadInfo(@PathVariable Long id, @RequestBody LeadUpdateRequest request) {
         leadService.updateLeadInfo(id, request);
         return ApiResponse.success("Cập nhật thông tin Lead thành công");
@@ -60,6 +66,7 @@ public class CrmLeadController {
 
     // 5. Kéo thả chuyển bước
     @PatchMapping("/{id}/stage")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_UPDATE + "')")
     public ApiResponse<Void> updateLeadStage(
             @PathVariable Long id,
             @RequestBody LeadStageUpdateRequest request,
@@ -78,6 +85,7 @@ public class CrmLeadController {
 
     // 6. Giao Lead cho nhân viên
     @PatchMapping("/{id}/assign")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_ASSIGN + "')")
     public ApiResponse<Void> assignLead(@PathVariable Long id, @RequestBody LeadAssignRequest request) {
         leadService.assignLead(id, request.getAssigneeId());
         return ApiResponse.success("Giao Lead thành công");
@@ -89,12 +97,14 @@ public class CrmLeadController {
 
     // 1. Lấy danh sách Timeline của 1 Khách hàng
     @GetMapping("/{id}/activities")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_ACTIVITY_VIEW + "')")
     public ApiResponse<List<CrmActivity>> getActivities(@PathVariable Long id) {
         return ApiResponse.success(leadService.getLeadActivities(id));
     }
 
     // 2. Thêm mới ghi chú/cuộc gọi
     @PostMapping("/{id}/activities")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_ACTIVITY_MANAGE + "')")
     public ApiResponse<Void> addActivity(
             @PathVariable Long id,
             @RequestBody ActivityCreateRequest request,
@@ -106,6 +116,7 @@ public class CrmLeadController {
     // 3. Sửa nội dung hoặc Bật/Tắt Ghim (Pin)
     // Lưu ý: Đổi path thành /crm/leads/activities/{activityId} để chuẩn RESTful
     @PutMapping("/activities/{activityId}")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_ACTIVITY_MANAGE + "')")
     public ApiResponse<Void> updateActivity(
             @PathVariable Long activityId,
             @RequestBody ActivityUpdateRequest request,
@@ -116,6 +127,7 @@ public class CrmLeadController {
 
     // 4. Xóa một ghi chú
     @DeleteMapping("/activities/{activityId}")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_ACTIVITY_MANAGE + "')")
     public ApiResponse<Void> deleteActivity(
             @PathVariable Long activityId,
             @CurrentUser User user) {
@@ -123,9 +135,8 @@ public class CrmLeadController {
         return ApiResponse.success("Đã xóa nhật ký");
     }
 
-    // =========================================================================
-
     @PatchMapping("/{id}/status/lost")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_UPDATE + "')")
     public ApiResponse<Void> markAsLost(@PathVariable Long id, @RequestBody LeadLostRequest request) {
         leadService.markAsLost(id, request);
         return ApiResponse.success("Đã đánh dấu Lost");
@@ -133,18 +144,21 @@ public class CrmLeadController {
 
     // --- 5 & 6: QUẢN LÝ TAG (NHẬN) ---
     @PostMapping("/{id}/tags")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_UPDATE + "')")
     public ApiResponse<Void> addTag(@PathVariable Long id, @RequestBody LeadTagRequest request) {
         leadService.addTag(id, request.getTagId());
         return ApiResponse.success("Đã gắn nhãn (Tag) cho khách hàng thành công");
     }
 
     @DeleteMapping("/{id}/tags/{tagId}")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_UPDATE + "')")
     public ApiResponse<Void> removeTag(@PathVariable Long id, @PathVariable Long tagId) {
         leadService.removeTag(id, tagId);
         return ApiResponse.success("Đã gỡ nhãn khỏi khách hàng");
     }
 
     @PatchMapping("/{id}/subscription")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_UPDATE + "')")
     public ApiResponse<String> toggleSubscription(
             @PathVariable Long id,
             @RequestParam Boolean isSubscribed) {
@@ -156,6 +170,7 @@ public class CrmLeadController {
 
     // --- TẠO LEAD NHANH TỪ LỚP HỌC (Dành cho Giảng viên/Vận hành) ---
     @PostMapping("/quick-capture")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_CREATE + "')")
     public ApiResponse<Long> quickCaptureLead(
             @RequestBody QuickCaptureRequest request,
             @CurrentUser User user) {
@@ -165,6 +180,7 @@ public class CrmLeadController {
     }
 
     @GetMapping("/import/template")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_EXPORT + "')")
     public ResponseEntity<byte[]> downloadTemplate() throws IOException {
         byte[] data = crmExcelService.generateTemplateExcel();
         return ResponseEntity.ok()
@@ -175,6 +191,7 @@ public class CrmLeadController {
 
     // 2. XUẤT EXCEL (Nhận params filter giống hệt hàm Search)
     @GetMapping("/export")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_EXPORT + "')")
     public ResponseEntity<byte[]> exportLeads(@ModelAttribute LeadSearchRequest request) throws IOException {
         // Tái sử dụng hàm searchLeadsDynamic nhưng không phân trang (Hoặc lấy Page lớn 10,000)
         Page<LeadListResponse> leadsPage = leadService.searchLeads(request, PageRequest.of(0, 10000));
@@ -187,21 +204,25 @@ public class CrmLeadController {
     }
 
     @PatchMapping("/bulk/stage")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_UPDATE + "')")
     public ApiResponse<Integer> bulkUpdateStage(@RequestBody BulkStageUpdateRequest request, @CurrentUser User user) {
         return ApiResponse.success(leadService.bulkUpdateStage(request, user.getId()), "Thành công");
     }
 
     @GetMapping("/kpi/current")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_DASHBOARD_VIEW + "')")
     public ApiResponse<SaleKpiResponse> getCurrentSaleKpi(@CurrentUser User user) {
         return ApiResponse.success(leadService.getCurrentMonthKpi(user.getId()));
     }
 
     @GetMapping("/{id}/tasks")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_TASK_VIEW + "')")
     public ApiResponse<List<CrmTask>> getLeadTasks(@PathVariable Long id) {
         return ApiResponse.success(leadService.findByLeadIdOrderByDueDateDesc(id));
     }
 
     @PatchMapping("/{id}/status/won")
+    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_LEAD_UPDATE + "')")
     public ApiResponse<Void> markAsWon(
             @PathVariable Long id,
             @RequestBody LeadWonRequest request,
