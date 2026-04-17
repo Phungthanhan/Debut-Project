@@ -274,9 +274,9 @@ class DiscClientService {
   }
 
   // [SỬA] 16. Gọi API tạo URL VNPAY (Gửi cả Voucher Code)
+  // SỬA: ApiResponse<string> -> ApiResponse<any>
   createPaymentUrl(data: { discAttemptId: number, voucherCode?: string | null }) {
-    // API backend mới nhận body JSON chứ không phải query param nữa
-    return request.post<any, ApiResponse<string>>('/disc/payment/create-url', data);
+    return request.post<any, ApiResponse<any>>('/disc/payment/create-url', data);
   }
 }
 

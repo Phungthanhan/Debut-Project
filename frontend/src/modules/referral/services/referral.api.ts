@@ -23,6 +23,10 @@ export const referralService = {
   toggleReferral(id: number) {
     return request.put(`/referral/admin/${id}/toggle`);
   },
+  // Thêm hàm validate code
+  validateCode(data: { referralCode: string; classId?: number | null }) {
+    return request.post<any, ApiResponse<any>>('/referral/validate', data);
+  },
   getDefaultConfig() {
     return request.get<any, ApiResponse<ReferralConfigDto>>('/referral/config');
   },
