@@ -241,6 +241,9 @@ onMounted(() => {
           <el-menu-item index="/admin/finance/settlement"
             >Đối soát Hoa hồng</el-menu-item
           >
+          <el-menu-item index="/admin/promotion/vouchers"
+            >Quản lý Khuyến Mãi</el-menu-item
+          >
         </el-sub-menu>
         <el-sub-menu
           index="/operator"

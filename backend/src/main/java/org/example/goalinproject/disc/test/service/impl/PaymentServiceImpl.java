@@ -38,6 +38,8 @@ public class PaymentServiceImpl implements PaymentService {
     private final VoucherRepository voucherRepository;
     private final VoucherIssuanceRepository voucherIssuanceRepository;
     private final StudentProfileRepository studentProfileRepository;
+    private final org.example.goalinproject.referral.service.ReferralService referralService;
+    private final UserRepository userRepository;
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
@@ -98,6 +100,33 @@ public class PaymentServiceImpl implements PaymentService {
         );
 
         BigDecimal finalAmount = priceInfo.getFinalPrice();
+
+        // 🔥 THÊM ĐOẠN NÀY VÀO: XỬ LÝ TRỪ TIỀN REFERRAL (MÃ GIỚI THIỆU)
+        Long referralCodeIdToSave = null;
+        if (request.getReferralCode() != null && !request.getReferralCode().isBlank()) {
+
+            // Lấy object User (Vì validateCode yêu cầu truyền User)
+            User currentUser = userRepository.findById(userId)
+                    .orElseThrow(() -> new RuntimeException("Không tìm thấy User"));
+
+            // Gọi hàm validate từ ReferralService bạn đã viết trước đó
+            var refResponse = referralService.validateCode(request.getReferralCode(), null, currentUser);
+
+            if (refResponse.isValid()) {
+                // Trừ tiền giới thiệu vào tổng tiền
+                finalAmount = finalAmount.subtract(refResponse.getDiscountAmount());
+
+                // Tùy chọn: Nếu bạn có entity ReferralCodeRepository, lấy ID ra để lưu vào Transaction
+                // referralCodeIdToSave = referralCodeRepo.findByCode(request.getReferralCode()).get().getId();
+            } else {
+                throw new AppException(ErrorCode.INVALID_REQUEST); // Hoặc ném lỗi báo mã sai
+            }
+        }
+
+        // Đảm bảo tiền không bị âm (Nếu giảm lố quá 100%)
+        if (finalAmount.compareTo(BigDecimal.ZERO) < 0) {
+            finalAmount = BigDecimal.ZERO;
+        }
 
         // 3. Handle Free/Zero Cost (100% Discount or Free Test)
         if (finalAmount.compareTo(BigDecimal.ZERO) <= 0) {

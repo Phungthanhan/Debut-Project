@@ -255,8 +255,28 @@ const openModal = (camp: any) => {
   showModal.value = true;
 };
 
+// ... các code khác giữ nguyên ...
+
 const save = async () => {
   if (!validateForm()) return;
+
+  // FIX 1: LOGIC KIỂM TRA ĐỘC QUYỀN CHIẾN DỊCH (SINGLE ACTIVE)
+  if (form.isActive) {
+    // Tìm xem có chiến dịch nào KHÁC đang bật không
+    const hasOtherActive = campaigns.value.some(c => c.isActive && c.id !== form.id);
+    
+    if (hasOtherActive) {
+      try {
+        await ElMessageBox.confirm(
+          "Hệ thống chỉ cho phép 1 chiến dịch chạy tại một thời điểm. Việc BẬT chiến dịch này sẽ đồng thời TẮT chiến dịch đang chạy hiện tại. Bạn có muốn tiếp tục?",
+          "Xác nhận thay đổi Chiến dịch",
+          { type: 'warning', confirmButtonText: 'Đồng ý & Bật', cancelButtonText: 'Hủy' }
+        );
+      } catch (e) {
+        return; // User bấm Hủy thì dừng lại không save nữa
+      }
+    }
+  }
 
   isSubmitting.value = true;
   const payload = {
@@ -268,15 +288,13 @@ const save = async () => {
 
   try {
     if (form.id)
-      await request.patch(
-        `/super-admin/referral-campaigns/${form.id}`,
-        payload,
-      );
-    else await request.post("/super-admin/referral-campaigns", payload);
+      await request.patch(`/super-admin/referral-campaigns/${form.id}`, payload);
+    else 
+      await request.post("/super-admin/referral-campaigns", payload);
 
     showModal.value = false;
     ElMessage.success("Lưu thành công");
-    await fetchCamps();
+    await fetchCamps(); // Load lại list để cập nhật trạng thái các camp bị tắt
   } catch (e) {
     ElMessage.error("Lỗi khi lưu chiến dịch");
   } finally {
@@ -284,7 +302,7 @@ const save = async () => {
   }
 };
 
-// FIX: Bắt lỗi Khóa Ngoại khi xóa
+// FIX 2: XỬ LÝ NGHỊCH LÝ XÓA MỀM (SOFT DELETE CONSTRAINT)
 const handleDelete = async (id: number) => {
   try {
     await ElMessageBox.confirm(
@@ -295,27 +313,28 @@ const handleDelete = async (id: number) => {
     await request.delete(`/super-admin/referral-campaigns/${id}`);
     ElMessage.success("Đã xóa chiến dịch thành công");
 
-    // Nếu đang chọn chiến dịch bị xóa, reset lại khu vực bên phải
     if (activeId.value === id) {
       activeId.value = null;
       emit("select", null);
     }
-
     fetchCamps();
   } catch (e: any) {
     if (e !== "cancel") {
-      // Bỏ qua nếu user bấm nút Hủy
       const errMsg = e.response?.data?.message || "";
-      // Nếu là lỗi Khóa ngoại (violates foreign key constraint)
-      if (
-        errMsg.includes("constraint") ||
-        errMsg.includes("referral_reward_rules")
-      ) {
-        ElMessage.error({
-          message:
-            "Không thể xóa! Chiến dịch này đang có Quy tắc thưởng. Vui lòng xóa hết các quy tắc trước.",
-          duration: 5000, // Hiện 5 giây cho Admin đọc
-        });
+      
+      // Nếu dính khóa ngoại (kể cả do rule đã xóa mềm ẩn đi)
+      if (errMsg.includes("constraint") || errMsg.includes("referral_reward_rules")) {
+        ElMessageBox.alert(
+          `Chiến dịch này đã có dữ liệu Quy tắc thưởng hoặc Lịch sử giới thiệu. 
+          Để đảm bảo toàn vẹn dữ liệu kế toán, bạn không thể xóa vĩnh viễn. 
+          <br><br><b>💡 Giải pháp:</b> Vui lòng <b>Sửa và TẮT</b> chiến dịch này.`,
+          "Không thể xóa Chiến dịch",
+          { 
+            type: 'error', 
+            dangerouslyUseHTMLString: true, // Cho phép render HTML để in đậm
+            confirmButtonText: 'Đã hiểu'
+          }
+        );
       } else {
         ElMessage.error("Xóa thất bại. Vui lòng thử lại sau.");
       }
