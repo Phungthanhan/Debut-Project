@@ -16,7 +16,9 @@ import org.example.goalinproject.coaching_group.dto.request.WithdrawRequest;
 import org.example.goalinproject.coaching_group.dto.response.WithdrawResponse;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import java.math.BigDecimal;
@@ -97,36 +99,28 @@ public class WalletServiceImpl implements WalletService {
             throw new RuntimeException("Mã OTP không chính xác.");
         }
 
-        // OTP đúng -> Đánh dấu đã dùng để không bị xài lại
         activeOtp.setUsed(true);
         walletOtpRepository.save(activeOtp);
 
-        // 1. Validate đầu vào
         if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new RuntimeException("Số tiền rút phải lớn hơn 0");
         }
 
-
-        // (Tùy chọn) Quy định mức rút tối thiểu
         BigDecimal minWithdraw = new BigDecimal("50000"); // 50k
         if (request.getAmount().compareTo(minWithdraw) < 0) {
             throw new RuntimeException("Số tiền rút tối thiểu là 50.000đ");
         }
 
-        // 2. Lấy Ví ra nhưng KHÓA LẠI (Chặn mọi request lấy ví khác cho đến khi hàm này chạy xong)
         UserWallet wallet = userWalletRepository.findByUserIdWithLock(userId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy ví của người dùng"));
 
-        // 3. Kiểm tra số dư
         if (wallet.getAvailableCredit().compareTo(request.getAmount()) < 0) {
             throw new RuntimeException("Số dư không đủ để thực hiện giao dịch");
         }
 
-        // 4. TRỪ TIỀN NGAY LẬP TỨC (Đóng băng số dư)
         wallet.setAvailableCredit(wallet.getAvailableCredit().subtract(request.getAmount()));
         userWalletRepository.save(wallet);
 
-        // 5. Tạo Request Rút tiền chờ Admin duyệt
         WithdrawalRequest withdrawalRecord = new WithdrawalRequest();
         withdrawalRecord.setWalletId(wallet.getId());
         withdrawalRecord.setAmount(request.getAmount());
@@ -137,19 +131,8 @@ public class WalletServiceImpl implements WalletService {
 
         withdrawalRecord = withdrawalRequestRepository.save(withdrawalRecord);
 
-        // 6. Ghi log giao dịch âm (Transaction History)
-        WalletTransaction tx = new WalletTransaction();
-        tx.setWalletId(wallet.getId());
-        tx.setAmount(request.getAmount().negate()); // Số ÂM
-        tx.setTransactionType(WalletTransactionType.WITHDRAWAL);
-        tx.setReferenceId(withdrawalRecord.getId()); // Lưu ID của yêu cầu rút để dễ trace
-        tx.setNote("Yêu cầu rút tiền về ngân hàng " + request.getBankName() + " (" + request.getAccountNumber() + ")");
+        log.info("Lệnh rút tiền ID: {}. Đã đóng băng {} thành công.", withdrawalRecord.getId(), request.getAmount());
 
-        walletTransactionRepository.save(tx);
-
-        log.info("Withdrawal request created with ID: {}. Wallet balance deducted safely.", withdrawalRecord.getId());
-
-        // 7. Trả về
         return WithdrawResponse.builder()
                 .withdrawId(withdrawalRecord.getId())
                 .status(withdrawalRecord.getStatus().toString())
@@ -212,5 +195,28 @@ public class WalletServiceImpl implements WalletService {
         walletTransactionRepository.save(tx);
 
         log.info("Đã hoàn {} VNĐ vào ví của User ID {} (Reference ID: {})", amount, userId, referenceId);
+    }
+    @Override
+    public List<Map<String, Object>> getMyWithdrawalRequests(Long userId) {
+        UserWallet wallet = getOrCreateWallet(userId);
+
+        // Lấy tất cả lệnh rút của ví này, sắp xếp mới nhất lên đầu
+        List<WithdrawalRequest> requests = withdrawalRequestRepository.findAll().stream()
+                .filter(r -> r.getWalletId().equals(wallet.getId()))
+                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
+                .collect(Collectors.toList());
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        for(WithdrawalRequest req : requests) {
+            Map<String, Object> map = new java.util.HashMap<>();
+            map.put("id", req.getId());
+            map.put("amount", req.getAmount());
+            map.put("status", req.getStatus().toString());
+            map.put("createdAt", req.getCreatedAt());
+            map.put("adminNote", req.getAdminNote());
+            map.put("bankInfo", req.getBankCode() + " - " + req.getAccountNumber());
+            result.add(map);
+        }
+        return result;
     }
 }
