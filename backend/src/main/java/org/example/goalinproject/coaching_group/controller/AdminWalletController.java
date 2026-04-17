@@ -8,6 +8,7 @@ import org.example.goalinproject.coaching_group.dto.response.AdminWithdrawalResp
 import org.example.goalinproject.coaching_group.service.AdminWalletService;
 import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.constant.CoachingGroupPermissions; // Import permission đã tạo ở phần 4
+import org.example.goalinproject.common.media.service.FileStorageService;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.AdminWalletLog;
 import org.example.goalinproject.entity.User;
@@ -28,6 +29,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/admin/wallet")
@@ -35,6 +37,7 @@ import org.springframework.http.MediaType;
 public class AdminWalletController {
 
     private final AdminWalletService adminWalletService;
+    private final FileStorageService fileStorageService;
 
     // API 6.4: Kế toán/Admin xem danh sách yêu cầu rút tiền
     @GetMapping("/withdrawals")
@@ -54,7 +57,7 @@ public class AdminWalletController {
     // API 6.5: Kế toán duyệt yêu cầu rút tiền (Đã CK thành công)
     // API 1: Dành cho Kế toán viên (Maker) - Đề xuất lên Sếp hoặc Duyệt lệnh < 5M
     @PutMapping("/withdrawals/{withdraw_id}/approve")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_FINANCE_MANAGE + "')")
+    @PreAuthorize("hasAuthority('FINANCE_APPROVE')") // 🔥 Áp dụng quyền chuyên biệt
     public ApiResponse<Boolean> approveWithdrawal(
             @PathVariable("withdraw_id") Long withdrawId,
             @RequestBody ApproveWithdrawalRequest request,
@@ -64,9 +67,8 @@ public class AdminWalletController {
         return ApiResponse.<Boolean>builder().code(1000).result(result).build();
     }
 
-    // API 2: 🔥 MỚI - Dành cho SẾP (Checker) - Duyệt lệnh >= 5M
     @PutMapping("/withdrawals/{withdraw_id}/manager-approve")
-    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_FINANCE_APPROVE_HIGH_VALUE + "')")
+    @PreAuthorize("hasAuthority('FINANCE_APPROVE')") // 🔥 Áp dụng quyền chuyên biệt
     public ApiResponse<Boolean> approveByManager(
             @PathVariable("withdraw_id") Long withdrawId,
             @RequestBody ApproveWithdrawalRequest request,
@@ -144,5 +146,16 @@ public class AdminWalletController {
                 .result(result)
                 .build();
     }
+    @PostMapping(value = "/upload-receipt", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('FINANCE_APPROVE')")
+    public ApiResponse<String> uploadReceipt(@RequestParam("file") MultipartFile file) {
+        // Đẩy file lên Cloudinary, lưu vào thư mục "goalin/finance_receipts"
+        String receiptUrl = fileStorageService.uploadFile(file, "goalin/finance_receipts");
 
+        return ApiResponse.<String>builder()
+                .code(1000)
+                .message("Tải biên lai lên thành công")
+                .result(receiptUrl) // Trả về link HTTPS của Cloudinary
+                .build();
+    }
 }

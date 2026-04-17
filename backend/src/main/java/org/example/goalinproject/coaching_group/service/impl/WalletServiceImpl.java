@@ -200,7 +200,6 @@ public class WalletServiceImpl implements WalletService {
     public List<Map<String, Object>> getMyWithdrawalRequests(Long userId) {
         UserWallet wallet = getOrCreateWallet(userId);
 
-        // Lấy tất cả lệnh rút của ví này, sắp xếp mới nhất lên đầu
         List<WithdrawalRequest> requests = withdrawalRequestRepository.findAll().stream()
                 .filter(r -> r.getWalletId().equals(wallet.getId()))
                 .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
@@ -215,6 +214,11 @@ public class WalletServiceImpl implements WalletService {
             map.put("createdAt", req.getCreatedAt());
             map.put("adminNote", req.getAdminNote());
             map.put("bankInfo", req.getBankCode() + " - " + req.getAccountNumber());
+
+            // 🔥 TRẢ VỀ CÁC TRƯỜNG CHỨNG TỪ NẾU ĐÃ DUYỆT
+            map.put("transactionCode", req.getTransactionCode());
+            map.put("receiptUrl", req.getReceiptUrl());
+
             result.add(map);
         }
         return result;

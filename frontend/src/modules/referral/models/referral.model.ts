@@ -4,6 +4,12 @@ export interface ApiResponse<T> {
   message?: string;
   result: T;
 }
+export interface ReferralConfigDto {
+  enableStudent: boolean;
+  enableInstructor: boolean;
+  studentRewardCash: number;
+  instructorRewardPoint: number;
+}
 
 export interface ReferralLead {
   studentId: number;
