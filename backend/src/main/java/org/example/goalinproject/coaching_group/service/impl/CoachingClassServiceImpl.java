@@ -1,5 +1,7 @@
+// backend/src/main/java/org/example/goalinproject/coaching_group/service/impl/CoachingClassServiceImpl.java
 package org.example.goalinproject.coaching_group.service.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.coaching_group.dto.request.BookClassRequest;
@@ -24,7 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -54,41 +55,39 @@ public class CoachingClassServiceImpl implements CoachingClassService {
     private final PathwaySessionRepository pathwaySessionRepository;
     private final StudentJourneyRepository studentJourneyRepository;
 
+    // 🔥 Tiêm ObjectMapper để tạo Snapshot Hành trình
+    private final ObjectMapper objectMapper;
+
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
 
     // =================================================================
-    // 1. GỢI Ý GÓI LỘ TRÌNH (THAY VÌ GỢI Ý BLUEPRINT)
+    // 1. GỢI Ý GÓI LỘ TRÌNH
     // =================================================================
     @Override
     public List<RecommendedClassResponse> getRecommendedClasses(Long userId) {
         StudentProfiles profile = studentProfileRepository.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy profile học viên"));
 
-        String targetType = profile.getTargetType(); // VD: TARGET_9_11 hoặc TARGET_12
+        String targetType = profile.getTargetType();
         log.info("Đang tìm Gói Lộ Trình (Pathway) cho User {} với Target: {}", userId, targetType);
 
-        // Lấy các Gói Lộ Trình (Pathway) đang Active
         List<CoachingPathway> activePathways = coachingPathwayRepository.findByIsActiveTrue();
         List<RecommendedClassResponse> recommendedClasses = new ArrayList<>();
 
         for (CoachingPathway pathway : activePathways) {
-            // Lọc: Chỉ gợi ý những gói đúng độ tuổi của học viên
             if (targetType != null && targetType.equals(pathway.getTargetAgeGroup())) {
-
                 recommendedClasses.add(RecommendedClassResponse.builder()
                         .id(pathway.getId())
-                        // Lưu ý: DTO cũ của bác dùng blueprintId, tôi mượn nó để chứa pathwayId luôn cho FE đỡ phải sửa
                         .blueprintId(pathway.getId())
                         .name(pathway.getName())
-                        .defaultPrice(pathway.getPrice()) // Giá lấy từ Pathway
-                        .matchScore(100) // Khớp đúng độ tuổi là 100%
+                        .defaultPrice(pathway.getPrice())
+                        .matchScore(100)
                         .matchedTags(List.of(targetType))
                         .description("Gói lộ trình " + pathway.getTotalSessions() + " buổi. Sĩ số: " + pathway.getMinStudents() + "-" + pathway.getMaxStudents() + " học viên.")
                         .build());
             }
         }
-
         return recommendedClasses;
     }
 
@@ -100,43 +99,40 @@ public class CoachingClassServiceImpl implements CoachingClassService {
     public PaymentRedirectResponse bookAndDeposit(Long userId, Long pathwayId, BookClassRequest request, String clientIp) {
         log.info("User {} đặt cọc mua Gói lộ trình (Pathway) {}", userId, pathwayId);
 
-        // 🔥 CHỐT CHẶN: Kiểm tra xem học sinh có đang học dở dang gói nào không?
         boolean isCurrentlyStudying = studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS).isPresent();
         if (isCurrentlyStudying) {
             throw new RuntimeException("Bạn đang có một Lộ trình học dở dang. Vui lòng hoàn thành lộ trình hiện tại trước khi đăng ký gói mới!");
         }
 
-        // 🔥 CHỐT CHẶN 2: Kiểm tra xem học sinh có đang kẹt ở Bể chờ hoặc chưa thanh toán xong không?
+        // 🔥 FIX 1: LOẠI BỎ PENDING_DEPOSIT KHỎI DANH SÁCH CHẶN ĐỂ KHÔNG BỊ KẸT
         List<BookingStatus> blockingStatuses = Arrays.asList(
-                BookingStatus.PENDING_DEPOSIT, BookingStatus.WAITING,
-                BookingStatus.PROPOSED_MATCH, BookingStatus.MATCHED, BookingStatus.CONFIRMED
+                BookingStatus.WAITING,
+                BookingStatus.PROPOSED_MATCH,
+                BookingStatus.MATCHED,
+                BookingStatus.CONFIRMED
         );
         boolean isStuckInPool = classBookingRepository.findFirstByStudentIdAndStatusInOrderByUpdatedAtDesc(userId, blockingStatuses).isPresent();
         if (isStuckInPool) {
             throw new RuntimeException("Bạn đang có một yêu cầu đăng ký chưa hoàn tất hoặc đang chờ xếp lớp. Vui lòng kiểm tra lại 'Không gian học tập'!");
         }
-        // 1. Lấy thông tin Gói Lộ Trình
+
         CoachingPathway pathway = coachingPathwayRepository.findById(pathwayId)
                 .orElseThrow(() -> new RuntimeException("Gói Lộ trình không tồn tại"));
 
-        // 2. Tìm Blueprint của Buổi số 1 để ném học sinh vào Bể chờ
         PathwaySession firstSession = pathwaySessionRepository.findByPathwayIdAndSessionIndex(pathwayId, 1)
                 .orElseThrow(() -> new RuntimeException("Lỗi cấu hình: Gói lộ trình này chưa có Buổi học số 1!"));
 
-        // 3. Tính 30% giá tiền của GÓI
         BigDecimal depositAmount = pathway.getPrice().multiply(new BigDecimal("0.30"));
 
-        // 4. Tạo Bể chờ (Cho Blueprint của buổi 1)
         ClassBooking booking = new ClassBooking();
         booking.setStudentId(userId);
-        booking.setBlueprintId(firstSession.getBlueprintId()); // Chờ ghép lớp cho Buổi 1
-        booking.setPathwayId(pathway.getId()); // Lưu lại ID của Gói để lúc thanh toán xong còn biết đường in Vé
+        booking.setBlueprintId(firstSession.getBlueprintId());
+        booking.setPathwayId(pathway.getId());
         booking.setTargetSessionIndex(1);
         booking.setStatus(BookingStatus.PENDING_DEPOSIT);
         booking.setDepositAmount(depositAmount);
         booking = classBookingRepository.save(booking);
 
-        // 5. Lưu lịch rảnh (Giữ nguyên logic của bác)
         if (request.getAvailableSlots() != null && !request.getAvailableSlots().isEmpty()) {
             for (BookingSlotDto slotDto : request.getAvailableSlots()) {
                 BookingTimeSlot timeSlot = new BookingTimeSlot();
@@ -147,7 +143,45 @@ public class CoachingClassServiceImpl implements CoachingClassService {
             }
         }
 
-        // 6. Tạo Transaction VNPAY
+        // =====================================================================
+        // 🔥 FIX BỔ SUNG: XỬ LÝ THANH TOÁN BẰNG VÍ TÍN DỤNG (WALLET)
+        // =====================================================================
+        if (Boolean.TRUE.equals(request.getUseCredit()) || "WALLET".equalsIgnoreCase(request.getPaymentMethod())) {
+            UserWallet wallet = userWalletRepository.findByUserId(userId).orElse(null);
+
+            // Nếu có ví và số dư đủ để thanh toán cọc
+            if (wallet != null && wallet.getAvailableCredit().compareTo(depositAmount) >= 0) {
+                // 1. Trừ tiền ví
+                wallet.setAvailableCredit(wallet.getAvailableCredit().subtract(depositAmount));
+                userWalletRepository.save(wallet);
+
+                // 2. Ghi lại lịch sử giao dịch
+                WalletTransaction wTxn = new WalletTransaction();
+                wTxn.setWalletId(wallet.getId());
+                wTxn.setAmount(depositAmount.negate()); // Số âm
+                wTxn.setTransactionType(WalletTransactionType.PAYMENT);
+                wTxn.setReferenceId(booking.getId());
+                wTxn.setNote("Trừ ví thanh toán tiền cọc 30% Gói lộ trình " + pathwayId);
+                walletTransactionRepository.save(wTxn);
+
+                // 3. Đổi trạng thái Booking sang WAITING (Cho vào bể chờ ghép lớp)
+                booking.setStatus(BookingStatus.WAITING);
+                classBookingRepository.save(booking);
+
+                // 4. Trả về thành công ngay lập tức, KHÔNG TẠO LINK VNPAY
+                return PaymentRedirectResponse.builder()
+                        .status(BookingStatus.WAITING.name())
+                        .bookingId(booking.getId())
+                        .paymentUrl(null)
+                        .build();
+            } else {
+                throw new RuntimeException("Số dư Ví tín dụng không đủ để thanh toán khoản cọc này!");
+            }
+        }
+
+        // =====================================================================
+        // TRƯỜNG HỢP VNPAY (NẾU KHÔNG DÙNG VÍ HOẶC TIỀN VÍ KHÔNG ĐỦ)
+        // =====================================================================
         String txnRef = "DEP_" + booking.getId() + "_" + System.currentTimeMillis();
         PaymentTransaction txn = new PaymentTransaction();
         txn.setUserId(userId);
@@ -180,14 +214,12 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                         userId, matchedClassId, BookingStatus.MATCHED)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy yêu cầu MATCHED cho lớp này"));
 
-        // Lấy giá từ Gói Lộ Trình (CoachingPathway) thay vì Blueprint
         CoachingPathway pathway = coachingPathwayRepository.findById(booking.getPathwayId())
                 .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy Gói Lộ Trình gốc."));
 
         BigDecimal finalAmount = pathway.getPrice().multiply(new BigDecimal("0.70"));
         BigDecimal amountToPayCash = finalAmount;
 
-        // ... [GIỮ NGUYÊN TOÀN BỘ LOGIC TRỪ VÍ INTERNAL CREDIT CỦA BÁC Ở ĐÂY] ...
         if (Boolean.TRUE.equals(request.getUseCredit())) {
             UserWallet wallet = userWalletRepository.findByUserId(userId).orElse(null);
             if (wallet != null && wallet.getAvailableCredit().compareTo(BigDecimal.ZERO) > 0) {
@@ -203,6 +235,7 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                     wTxn.setNote("Trừ ví hoàn tất thanh toán lớp " + matchedClassId);
                     walletTransactionRepository.save(wTxn);
 
+                    // GỌI HÀM CONFIRM TRỰC TIẾP
                     confirmClassAndAddStudent(booking, userId, matchedClassId);
 
                     return PaymentRedirectResponse.builder()
@@ -226,7 +259,6 @@ public class CoachingClassServiceImpl implements CoachingClassService {
             }
         }
 
-        // TẠO GIAO DỊCH VNPAY (Giá trị truyền vào VNPAY là phần còn thiếu)
         String txnRef = "FIN_" + booking.getId() + "_" + System.currentTimeMillis();
         PaymentTransaction txn = new PaymentTransaction();
         txn.setUserId(userId);
@@ -256,6 +288,37 @@ public class CoachingClassServiceImpl implements CoachingClassService {
         participation.setStudentId(studentProfileRepository.findByUserId(userId).get().getId());
         participation.setLeadStatus(org.example.goalinproject.class_preparation.enums.LeadStatus.CONVERTED);
         classParticipationRepository.save(participation);
+
+        // 🔥 FIX 2: TỰ ĐỘNG SINH VÉ TÀU NẾU ĐÓNG ĐỦ 100% TIỀN BẰNG VÍ (Bỏ túi Vé Tàu)
+        if (booking.getPathwayId() != null) {
+            if (studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS).isEmpty()) {
+                createStudentJourneySnapshot(userId, booking.getPathwayId());
+            }
+        }
+    }
+
+    private void createStudentJourneySnapshot(Long userId, Long pathwayId) {
+        CoachingPathway pathway = coachingPathwayRepository.findById(pathwayId).orElseThrow();
+        List<PathwaySession> sessions = pathwaySessionRepository.findByPathwayIdOrderBySessionIndexAsc(pathwayId);
+
+        com.fasterxml.jackson.databind.node.ArrayNode snapshotArray = objectMapper.createArrayNode();
+        for (PathwaySession session : sessions) {
+            com.fasterxml.jackson.databind.node.ObjectNode sessionNode = objectMapper.createObjectNode();
+            sessionNode.put("session_index", session.getSessionIndex());
+            sessionNode.put("blueprint_id", session.getBlueprintId());
+            snapshotArray.add(sessionNode);
+        }
+
+        StudentProfiles studentProfiles = studentProfileRepository.findByUserId(userId).get();
+        StudentJourney journey = StudentJourney.builder()
+                .studentId(studentProfiles.getId())
+                .pathwayId(pathway.getId())
+                .totalPurchasedSessions(pathway.getTotalSessions())
+                .currentSessionIndex(1)
+                .pathwaySnapshot(snapshotArray.toString())
+                .status(JourneyStatus.IN_PROGRESS)
+                .build();
+        studentJourneyRepository.save(journey);
     }
 
     // =================================================================
@@ -265,7 +328,6 @@ public class CoachingClassServiceImpl implements CoachingClassService {
     public CancelPreviewResponse previewCancelRefund(Long userId, Long pathwayId) {
         log.info("Preview refund for User {} and Pathway ID {}", userId, pathwayId);
 
-        // 1. Tìm Booking (Vé) của học sinh dựa trên Gói lộ trình
         List<BookingStatus> activeStatuses = Arrays.asList(
                 BookingStatus.WAITING, BookingStatus.PROPOSED_MATCH,
                 BookingStatus.MATCHED, BookingStatus.CONFIRMED
@@ -278,15 +340,15 @@ public class CoachingClassServiceImpl implements CoachingClassService {
         CoachingPathway pathway = coachingPathwayRepository.findById(booking.getPathwayId())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy Gói Lộ Trình tương ứng."));
 
-        // 2. Tính tiền gốc đã nộp
+        // Tính tiền gốc đã nộp
         BigDecimal totalPaid = BigDecimal.ZERO;
         if (booking.getStatus() == BookingStatus.WAITING || booking.getStatus() == BookingStatus.MATCHED || booking.getStatus() == BookingStatus.PROPOSED_MATCH) {
-            totalPaid = booking.getDepositAmount() != null ? booking.getDepositAmount() : BigDecimal.ZERO; // Mới đóng 30%
+            totalPaid = booking.getDepositAmount() != null ? booking.getDepositAmount() : BigDecimal.ZERO;
         } else if (booking.getStatus() == BookingStatus.CONFIRMED) {
-            totalPaid = pathway.getPrice(); // Đã đóng 100%
+            totalPaid = pathway.getPrice();
         }
 
-        // 3. Khởi tạo biến luật hoàn tiền
+        // 🔥 FIX 3: ÁP DỤNG LUẬT TRÊN TỔNG GIÁ TRỊ GÓI THAY VÌ SỐ TIỀN ĐÃ CỌC
         String ruleCode = "WAITING_POOL";
         BigDecimal refundAmount = BigDecimal.ZERO;
         BigDecimal feeAmount = BigDecimal.ZERO;
@@ -294,33 +356,25 @@ public class CoachingClassServiceImpl implements CoachingClassService {
 
         StudentJourney journey = studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS).orElse(null);
 
-        // 4. KIỂM TRA LUẬT CHO NGƯỜI ĐÃ ĐÓNG FULL TIỀN (CONFIRMED)
-        if (booking.getStatus() == BookingStatus.CONFIRMED) {
+        if (booking.getStatus() == BookingStatus.CONFIRMED && journey != null && journey.getCurrentSessionIndex() > 1) {
+            ruleCode = "AFTER_START";
+            CoachingRefundRule rule = coachingRefundRuleRepository.findByRuleCodeAndIsActiveTrue(ruleCode)
+                    .orElseThrow(() -> new RuntimeException("Hệ thống chưa cấu hình luật hoàn tiền: AFTER_START"));
+            ruleDescription = rule.getDescription();
 
-            if (journey != null && journey.getCurrentSessionIndex() > 1) {
-                // Đã học buổi 2 trở đi
-                ruleCode = "AFTER_START";
-                CoachingRefundRule rule = coachingRefundRuleRepository.findByRuleCodeAndIsActiveTrue(ruleCode).orElseThrow();
-                ruleDescription = rule.getDescription();
+            long totalSessions = journey.getTotalPurchasedSessions();
+            long pastSessions = journey.getCurrentSessionIndex() - 1;
 
-                long totalSessions = journey.getTotalPurchasedSessions();
-                long pastSessions = journey.getCurrentSessionIndex() - 1; // Số buổi ĐÃ HỌC XONG
-
-                if (totalSessions > 0) {
-                    BigDecimal pricePerSession = totalPaid.divide(BigDecimal.valueOf(totalSessions), 2, java.math.RoundingMode.HALF_UP);
-                    feeAmount = pricePerSession.multiply(BigDecimal.valueOf(pastSessions));
-                    refundAmount = totalPaid.subtract(feeAmount);
-                }
-            } else {
-                // Chưa khai giảng (hoặc đang kẹt ở bể chờ nhưng đóng full)
-                ClassSchedule firstSchedule = null;
-                if (booking.getMatchedClassId() != null) {
-                    firstSchedule = classScheduleRepository.findFirstByClassIdOrderByStartTimeAsc(booking.getMatchedClassId()).orElse(null);
-                }
-
-                if (firstSchedule == null) {
-                    ruleCode = "WAITING_POOL";
-                } else {
+            if (totalSessions > 0) {
+                BigDecimal pricePerSession = pathway.getPrice().divide(BigDecimal.valueOf(totalSessions), 2, java.math.RoundingMode.HALF_UP);
+                feeAmount = pricePerSession.multiply(BigDecimal.valueOf(pastSessions));
+                refundAmount = totalPaid.subtract(feeAmount);
+            }
+        }
+        else {
+            if (booking.getMatchedClassId() != null) {
+                ClassSchedule firstSchedule = classScheduleRepository.findFirstByClassIdOrderByStartTimeAsc(booking.getMatchedClassId()).orElse(null);
+                if (firstSchedule != null) {
                     long hoursUntilStart = java.time.temporal.ChronoUnit.HOURS.between(LocalDateTime.now(), firstSchedule.getStartTime());
                     if (hoursUntilStart >= 48) {
                         ruleCode = "BEFORE_48H";
@@ -328,18 +382,14 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                         ruleCode = "LESS_THAN_48H";
                     }
                 }
-
-                CoachingRefundRule rule = coachingRefundRuleRepository.findByRuleCodeAndIsActiveTrue(ruleCode).orElseThrow();
-                ruleDescription = rule.getDescription();
-                feeAmount = totalPaid.multiply(rule.getFeePercentage()).divide(new BigDecimal("100"), 0, java.math.RoundingMode.HALF_UP);
-                refundAmount = totalPaid.subtract(feeAmount);
             }
-        }
-        // 5. KIỂM TRA LUẬT CHO NGƯỜI MỚI CỌC 30% (WAITING, MATCHED)
-        else {
-            CoachingRefundRule rule = coachingRefundRuleRepository.findByRuleCodeAndIsActiveTrue(ruleCode).orElseThrow();
+            String errorMessage = "Hệ thống chưa cấu hình luật hoàn tiền: " + ruleCode;
+            CoachingRefundRule rule = coachingRefundRuleRepository.findByRuleCodeAndIsActiveTrue(ruleCode)
+                    .orElseThrow(() -> new RuntimeException(errorMessage));
             ruleDescription = rule.getDescription();
-            feeAmount = totalPaid.multiply(rule.getFeePercentage()).divide(new BigDecimal("100"), 0, java.math.RoundingMode.HALF_UP);
+
+            // Phạt theo % của TỔNG GIÁ GÓI (Dù học sinh mới cọc)
+            feeAmount = pathway.getPrice().multiply(rule.getFeePercentage()).divide(new BigDecimal("100"), 0, java.math.RoundingMode.HALF_UP);
             refundAmount = totalPaid.subtract(feeAmount);
         }
 
@@ -365,7 +415,6 @@ public class CoachingClassServiceImpl implements CoachingClassService {
             throw new RuntimeException("Bạn chưa xác nhận thao tác hủy lớp.");
         }
 
-        // Gọi lại hàm Preview ở trên để lấy chính xác số tiền
         CancelPreviewResponse preview = this.previewCancelRefund(userId, pathwayId);
 
         List<BookingStatus> activeStatuses = Arrays.asList(
@@ -381,14 +430,14 @@ public class CoachingClassServiceImpl implements CoachingClassService {
         booking.setStatus(BookingStatus.CANCELLED);
         classBookingRepository.save(booking);
 
-        // Hủy Vé Tàu (Student Journey)
+        // Hủy Student Journey nếu có
         studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS)
                 .ifPresent(journey -> {
                     journey.setStatus(JourneyStatus.CANCELLED);
                     studentJourneyRepository.save(journey);
                 });
 
-        // Xóa khỏi danh sách lớp thực tế
+        // Xóa khỏi class participation
         if (booking.getMatchedClassId() != null) {
             classParticipationRepository.findByClassIdAndStudentId(booking.getMatchedClassId(), userId)
                     .ifPresent(participation -> {
@@ -398,7 +447,6 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                     });
         }
 
-        // Bơm tiền vào ví
         BigDecimal refundAmount = preview.getRefundAmount();
         if (refundAmount.compareTo(BigDecimal.ZERO) > 0) {
             UserWallet wallet = userWalletRepository.findByUserId(userId)

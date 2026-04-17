@@ -8,6 +8,7 @@ import org.example.goalinproject.entity.UserWallet;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 public interface WalletService {
     WalletBalanceResponse getMyBalance(Long userId);
@@ -22,4 +23,5 @@ public interface WalletService {
     void sendWithdrawalOtp(Long userId);
 
     void refundToWallet(Long userId, BigDecimal amount, String note, Long referenceId);
+    List<Map<String, Object>> getMyWithdrawalRequests(Long userId);
 }

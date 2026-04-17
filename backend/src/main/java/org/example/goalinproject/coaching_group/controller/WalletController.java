@@ -12,6 +12,7 @@ import org.example.goalinproject.entity.User;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/wallet")
@@ -66,6 +67,15 @@ public class WalletController {
         return ApiResponse.<Void>builder()
                 .code(1000)
                 .message("Đã gửi mã OTP thành công")
+                .build();
+    }
+    @GetMapping("/withdrawals")
+    public ApiResponse<List<Map<String, Object>>> getMyWithdrawals(@CurrentUser User currentUser) {
+        List<Map<String, Object>> response = walletService.getMyWithdrawalRequests(currentUser.getId());
+        return ApiResponse.<java.util.List<java.util.Map<String, Object>>>builder()
+                .code(1000)
+                .message("Lấy danh sách lệnh rút tiền thành công")
+                .result(response)
                 .build();
     }
 }
