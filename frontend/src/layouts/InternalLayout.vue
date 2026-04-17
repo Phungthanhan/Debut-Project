@@ -32,7 +32,7 @@
           <span v-if="isSidebarOpen" class="tracking-wide">{{ item.title }}</span>
         </router-link>
       </nav>
-    </aside>
+    </aside> 
 
     <div class="flex-1 flex flex-col transition-all duration-300 min-h-screen" :class="isSidebarOpen ? 'ml-64' : 'ml-20'">
       
