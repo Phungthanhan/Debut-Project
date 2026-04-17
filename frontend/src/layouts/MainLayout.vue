@@ -1,6 +1,6 @@
 // src/layouts/MainLayout.vue
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter, type RouteLocationMatched } from "vue-router";
 import { useAppStore } from "@/stores/app.store";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
@@ -87,6 +87,9 @@ const activeMenu = computed<string>(() => {
   }
   return path;
 });
+
+// tắt popup thông báo khi truy cập 1 trang khác
+const isNotificationVisible = ref(false);
 
 onMounted(() => {
   notificationStore.fetchNotifications(true);
@@ -305,17 +308,22 @@ onMounted(() => {
             </el-button>
           </el-tooltip>
 
-          <el-popover placement="bottom-end" :width="350" trigger="click" popper-style="padding: 0;">
+          <el-popover v-model:visible="isNotificationVisible" placement="bottom-end" :width="350" trigger="click"
+            popper-style="padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); border: 1px solid #f1f5f9;">
             <template #reference>
-              <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="mt-1 cursor-pointer">
-                <el-button circle text>
-                  <el-icon :size="20">
-                    <Bell />
-                  </el-icon>
-                </el-button>
-              </el-badge>
+              <button
+                class="relative p-2.5 bg-gray-50 hover:bg-gray-100 rounded-full text-gray-600 transition-all duration-200 focus:outline-none cursor-pointer">
+                <el-icon :size="22" class="flex items-center justify-center">
+                  <Bell />
+                </el-icon>
+                <span v-if="unreadCount > 0"
+                  class="absolute top-0 right-0 transform translate-x-1/4 -translate-y-1/4 w-5 h-5 bg-[#FF3B30] text-white text-[10px] font-black flex items-center justify-center rounded-full border-2 border-white shadow-sm">
+                  {{ unreadCount > 99 ? '99+' : unreadCount }}
+                </span>
+              </button>
             </template>
-            <NotificationPopup />
+
+            <NotificationPopup @close="isNotificationVisible = false" />
           </el-popover>
 
           <UserDropdown />

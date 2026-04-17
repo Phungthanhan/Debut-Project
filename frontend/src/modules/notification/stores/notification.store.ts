@@ -39,17 +39,17 @@ export const useNotificationStore = defineStore('notification', {
         let responseData: any = {};
 
         if (res?.data?.items) {
-           // Trường hợp Backend bọc sâu: { data: { items: ... } }
-           responseData = res.data;
+          // Trường hợp Backend bọc sâu: { data: { items: ... } }
+          responseData = res.data;
         } else if (res?.result?.items) {
-           // Trường hợp chuẩn ApiResponse: { result: { items: ... } }
-           responseData = res.result; 
+          // Trường hợp chuẩn ApiResponse: { result: { items: ... } }
+          responseData = res.result;
         } else if (res?.items) {
-           // Trường hợp trả thẳng: { items: ... }
-           responseData = res;
+          // Trường hợp trả thẳng: { items: ... }
+          responseData = res;
         } else if (Array.isArray(res)) {
-           // Trường hợp trả về mảng trực tiếp (ít gặp nhưng đề phòng)
-           responseData = { items: res, unread_count: 0, total_items: res.length };
+          // Trường hợp trả về mảng trực tiếp (ít gặp nhưng đề phòng)
+          responseData = { items: res, unread_count: 0, total_items: res.length };
         }
 
         const newItems = responseData.items || [];
@@ -57,10 +57,10 @@ export const useNotificationStore = defineStore('notification', {
         // Map lại dữ liệu nếu cần thiết (đảm bảo snake_case cho UI)
         // Nếu backend trả về camelCase (isRead), ta map sang is_read cho thống nhất
         const mappedItems = newItems.map((item: any) => ({
-            ...item,
-            is_read: item.is_read ?? item.isRead ?? false,
-            created_at: item.created_at ?? item.createdAt,
-            target_url: item.target_url ?? item.targetUrl
+          ...item,
+          is_read: item.is_read ?? item.isRead ?? false,
+          created_at: item.created_at ?? item.createdAt,
+          target_url: item.target_url ?? item.targetUrl
         }));
 
         if (isRefresh) {
@@ -111,15 +111,29 @@ export const useNotificationStore = defineStore('notification', {
       if (this.unreadCount === 0) return;
 
       const prevCount = this.unreadCount;
-      // Update UI
+      // Backup trạng thái cũ của từng item để lùi lại (revert) nếu Backend báo lỗi
+      const prevStates = this.notifications.map(n => ({ id: n.id, is_read: n.is_read, isRead: n.isRead }));
+
+      // Optimistic Update: Cập nhật UI ngay lập tức cho mượt
       this.unreadCount = 0;
-      this.notifications.forEach(n => n.is_read = true);
+      this.notifications.forEach(n => {
+        n.is_read = true;
+        n.isRead = true; // Set cả 2 định dạng để CSS trong template nhận diện
+      });
 
       try {
         await notificationService.markAllRead();
       } catch (error) {
         console.error('❌ Lỗi Mark All Read:', error);
-        this.unreadCount = prevCount; // Revert
+        // Nếu Backend lỗi, Rollback (lùi) lại toàn bộ trạng thái UI như cũ
+        this.unreadCount = prevCount;
+        this.notifications.forEach(n => {
+          const oldState = prevStates.find(x => x.id === n.id);
+          if (oldState) {
+            n.is_read = oldState.is_read;
+            n.isRead = oldState.isRead;
+          }
+        });
       }
     },
 
@@ -128,13 +142,13 @@ export const useNotificationStore = defineStore('notification', {
       // Xóa UI trước
       const index = this.notifications.findIndex(n => n.id === id);
       if (index !== -1) {
-          const item = this.notifications[index];
-          // Nếu item chưa đọc mà bị xóa thì giảm count
-          if (!item?.is_read) {
-              this.unreadCount = Math.max(0, this.unreadCount - 1);
-          }
-          this.notifications.splice(index, 1);
-          this.totalItems = Math.max(0, this.totalItems - 1);
+        const item = this.notifications[index];
+        // Nếu item chưa đọc mà bị xóa thì giảm count
+        if (!item?.is_read) {
+          this.unreadCount = Math.max(0, this.unreadCount - 1);
+        }
+        this.notifications.splice(index, 1);
+        this.totalItems = Math.max(0, this.totalItems - 1);
       }
 
       try {

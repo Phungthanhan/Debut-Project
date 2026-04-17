@@ -29,4 +29,5 @@ public interface EmailService {
     void sendReferralCodeEmail(String toEmail, String studentName, String referralCode);
     void routeAndSendEmail(String toEmail, String notificationType, Map<String, Object> params);
     void sendCertificateEmail(String toEmail, String studentName, String courseName, String pdfUrl);
+
 }

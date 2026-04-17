@@ -122,11 +122,16 @@ const setTab = (tab: string) => {
                 <template #title>
                   <div class="flex items-center gap-3 text-lg md:text-xl font-bold text-slate-800 leading-snug">
                     <div class="w-10 h-10 rounded-full bg-blue-50 text-[#0047AB] flex items-center justify-center shrink-0"><el-icon><Connection /></el-icon></div>
-                    3. Hệ thống có hỗ trợ đăng nhập nhanh bằng Google hay Facebook không?
+                    3. Hệ thống hỗ trợ những phương thức đăng nhập nào?
                   </div>
                 </template>
-                <div class="text-base md:text-lg text-slate-600 leading-relaxed pl-2 md:pl-12 pt-2">
-                  <strong class="text-slate-800">Có.</strong> Để tiết kiệm thời gian, Goalin hỗ trợ tính năng đăng nhập một chạm (OAuth2) thông qua tài khoản Google hoặc Facebook cá nhân của bạn. Hệ thống sẽ tự động đồng bộ Email và Họ tên mà không cần bạn phải điền form đăng ký thủ công.
+                <div class="text-base md:text-lg text-slate-600 leading-relaxed pl-2 md:pl-12 pt-2 space-y-2">
+                  Hệ thống Goalin hiện đang hỗ trợ 2 phương thức đăng nhập an toàn và tiện lợi:
+                  <ul class="list-disc pl-5 mt-2 space-y-1">
+                    <li><strong class="text-slate-800">Đăng nhập tiêu chuẩn:</strong> Đăng ký và đăng nhập bằng địa chỉ Email cá nhân cùng Mật khẩu do bạn tự thiết lập.</li>
+                    <li><strong class="text-[#0047AB]">Đăng nhập nhanh bằng Google:</strong> Nhằm tiết kiệm thời gian, bạn có thể sử dụng tính năng đăng nhập một chạm (Google SSO). Hệ thống sẽ tự động đồng bộ tài khoản Google của bạn mà không cần điền form đăng ký thủ công.</li>
+                  </ul>
+                  <span class="text-slate-500 italic text-sm mt-2 inline-block">*Lưu ý: Để đảm bảo tính bảo mật và đồng nhất dữ liệu học tập, hiện tại Goalin không hỗ trợ đăng nhập thông qua mạng xã hội Facebook.</span>
                 </div>
               </el-collapse-item>
 

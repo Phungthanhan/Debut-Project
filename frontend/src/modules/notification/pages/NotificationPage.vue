@@ -4,7 +4,8 @@ import { useNotificationStore } from '@/modules/notification/stores/notification
 import { storeToRefs } from 'pinia';
 import { useRouter } from 'vue-router';
 import dayjs from 'dayjs';
-import { Bell, Delete, Reading } from '@element-plus/icons-vue';
+// Bổ sung thêm icon Back (Quay lại) và Top (Thu gọn)
+import { Bell, Delete, Reading, Back, Top } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus'; 
 
 const router = useRouter();
@@ -16,7 +17,12 @@ onMounted(() => {
   store.fetchNotifications(true);
 });
 
-// 🌟 ĐÃ SỬA: Xử lý click item (Action-Based Routing)
+// Xử lý quay lại trang trước
+const goBack = () => {
+  router.back();
+};
+
+// Xử lý click item (Action-Based Routing)
 const handleItemClick = async (item: any) => {
   await store.markAsRead(item);
   
@@ -41,6 +47,13 @@ const handleMarkAll = async () => {
 // Xử lý load more
 const loadMore = () => {
     store.fetchNotifications(false);
+}
+
+// Xử lý thu gọn danh sách (Reset về trang 1)
+const collapseList = () => {
+    store.fetchNotifications(true);
+    // Cuộn mượt mà lên đầu trang sau khi thu gọn
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 const formatTime = (time: string) => dayjs(time).format('HH:mm DD/MM/YYYY');
@@ -68,20 +81,22 @@ const handleDelete = async (item: any) => {
 };
 </script>
 
-
 <template>
   <div class="notification-page-container">
-    <div class="page-header flex justify-between items-center mb-4">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Thông báo</h2>
-        <p class="text-gray-500">Xem lại tất cả cập nhật từ hệ thống</p>
+    <div class="page-header flex justify-between items-center mb-6">
+      <div class="flex items-center gap-4">
+        <el-button @click="goBack" :icon="Back" circle class="hover:shadow-md transition-shadow" />
+        <div>
+          <h2 class="text-2xl font-bold text-gray-800">Thông báo</h2>
+          <p class="text-gray-500 text-sm mt-1">Xem lại tất cả cập nhật từ hệ thống</p>
+        </div>
       </div>
       <el-button type="primary" plain :icon="Reading" @click="handleMarkAll">
         Đánh dấu tất cả đã đọc
       </el-button>
     </div>
 
-    <div class="bg-white rounded-lg shadow min-h-[400px]" v-loading="loading && notifications.length === 0">
+    <div class="bg-white rounded-xl shadow-sm min-h-[400px] border border-gray-100" v-loading="loading && notifications.length === 0">
         <el-empty v-if="notifications.length === 0 && !loading" description="Bạn chưa có thông báo nào" />
 
         <div class="divide-y divide-gray-100">
@@ -100,7 +115,8 @@ const handleDelete = async (item: any) => {
                     </div>
                 </div>
 
-                <div class="flex-grow pr-8"> <div class="flex justify-between items-start">
+                <div class="flex-grow pr-8"> 
+                    <div class="flex justify-between items-start">
                         <h4 class="font-semibold text-gray-800 mb-1" :class="{ 'text-blue-700': !item.is_read && !item.isRead }">
                             {{ item.title }}
                         </h4>
@@ -127,12 +143,32 @@ const handleDelete = async (item: any) => {
             </div>
         </div>
 
-        <div class="p-4 text-center border-t border-gray-100" v-if="notifications.length > 0">
-            <el-button v-if="hasMore" :loading="loading" @click="loadMore" link type="primary">
+        <div class="p-5 flex items-center justify-center gap-4 border-t border-gray-100 bg-gray-50/50 rounded-b-xl" v-if="notifications.length > 0">
+            <el-button 
+              v-if="hasMore" 
+              :loading="loading" 
+              @click="loadMore" 
+              type="primary" 
+              plain
+              class="!rounded-lg"
+            >
                 Xem thêm thông báo cũ hơn
             </el-button>
             <span v-else class="text-gray-400 text-sm">Đã hiển thị hết thông báo</span>
+
+            <el-button 
+              v-if="notifications.length > 10" 
+              @click="collapseList" 
+              :icon="Top"
+              class="!rounded-lg text-gray-500"
+            >
+                Thu gọn
+            </el-button>
         </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Optional: Bổ sung style nếu cần */
+</style>

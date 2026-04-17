@@ -57,7 +57,7 @@ const activeMenu = computed(() => route.path);
           <template v-if="isLoggedIn">
             <el-dropdown trigger="click">
               <div class="flex items-center gap-2 cursor-pointer hover:bg-gray-100 p-1 rounded transition">
-                <el-avatar :size="32" :src="currentUser?.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'" />
+                <el-avatar :size="32" :src="currentUser?.profile?.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'" />
                 <span class="text-sm font-medium text-gray-700 hidden sm:block">
                   {{ currentUser?.fullName || 'Học viên' }}
                 </span>
