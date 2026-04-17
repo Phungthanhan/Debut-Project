@@ -15,7 +15,7 @@
       <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
         
         <div class="md:col-span-1 space-y-6">
-          <div class="bg-gradient-to-br from-indigo-600 to-purple-700 rounded-3xl p-6 text-white shadow-xl shadow-indigo-200 relative overflow-hidden h-48 flex flex-col justify-between group">
+          <div class="bg-gradient-to-br from-indigo-600 to-purple-700 rounded-3xl p-6 text-white shadow-xl shadow-indigo-200 relative overflow-hidden flex flex-col justify-between group min-h-[14rem]">
             <div class="absolute top-0 right-0 -mr-8 -mt-8 w-32 h-32 rounded-full bg-white opacity-10 blur-2xl group-hover:scale-110 transition-transform duration-700"></div>
             
             <div class="flex justify-between items-center relative z-10">
@@ -23,11 +23,21 @@
               <el-icon class="text-2xl opacity-80"><Wallet /></el-icon>
             </div>
             
-            <div class="relative z-10">
+            <div class="relative z-10 mt-2">
               <h2 class="text-4xl font-black tracking-tight mb-1 truncate" :title="formatCurrency(store.walletBalance)">
                 {{ formatCurrency(store.walletBalance) }}
               </h2>
               <p class="text-indigo-200 text-xs font-bold tracking-wider">VND</p>
+            </div>
+
+            <div v-if="pendingAmount > 0" class="relative z-10 mt-4 pt-4 border-t border-indigo-400/30 flex justify-between items-center">
+              <span class="text-indigo-100 text-xs font-bold tracking-wider uppercase flex items-center gap-1">
+                Đang chờ rút <el-tooltip content="Số tiền đang đóng băng chờ Admin duyệt" placement="top"><el-icon><InfoFilled /></el-icon></el-tooltip>
+              </span>
+              <span class="text-sm font-black text-white bg-white/20 px-2.5 py-1 rounded-md flex items-center gap-1">
+                <el-icon><Lock /></el-icon>
+                {{ formatCurrency(pendingAmount) }}
+              </span>
             </div>
           </div>
 
@@ -49,47 +59,78 @@
         </div>
 
         <div class="md:col-span-2">
-          <div class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden h-[600px] flex flex-col">
-            <div class="p-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
-              <h3 class="text-lg font-bold text-gray-800 flex items-center">
-                <el-icon class="mr-2 text-indigo-600"><List /></el-icon> Lịch sử biến động
-              </h3>
-              <el-tag size="small" type="info" effect="plain" class="font-bold rounded-full">Gần đây nhất</el-tag>
-            </div>
-
-            <div class="flex-1 overflow-y-auto p-2 custom-scrollbar" v-loading="store.loadingTransactions">
-              <div v-if="store.transactions.length === 0 && !store.loadingTransactions" class="flex flex-col items-center justify-center h-full text-gray-400">
-                <el-icon class="text-6xl mb-3 opacity-30"><DocumentDelete /></el-icon>
-                <p class="font-medium">Chưa có giao dịch nào phát sinh.</p>
-              </div>
-
-              <div v-else class="divide-y divide-gray-50">
-                <div 
-                  v-for="txn in store.transactions" 
-                  :key="txn.id"
-                  class="p-4 hover:bg-gray-50 transition-colors flex items-center justify-between rounded-xl mx-2 my-1"
-                >
-                  <div class="flex items-center gap-4">
-                    <div class="w-12 h-12 rounded-full flex items-center justify-center shrink-0 shadow-sm border border-white" :class="getTxnIconClass(txn.transactionType)">
-                      <el-icon class="text-xl"><component :is="getTxnIcon(txn.transactionType)" /></el-icon>
+          <el-tabs v-model="activeTab" class="bg-white rounded-3xl shadow-sm border border-gray-100 h-[600px] flex flex-col custom-wallet-tabs">
+            
+            <el-tab-pane label="Lịch sử biến động" name="transactions" class="h-full flex flex-col">
+              <div class="flex-1 overflow-y-auto p-4 custom-scrollbar" v-loading="store.loadingTransactions">
+                <el-empty v-if="store.transactions.length === 0" description="Chưa có giao dịch nào phát sinh." />
+                
+                <div v-else class="divide-y divide-gray-50">
+                  <div 
+                    v-for="txn in store.transactions" 
+                    :key="txn.id"
+                    class="py-3 hover:bg-gray-50 transition-colors flex items-center justify-between rounded-xl px-2"
+                  >
+                    <div class="flex items-center gap-4">
+                      <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 shadow-sm border border-white" :class="getTxnIconClass(txn.transactionType)">
+                        <el-icon class="text-lg"><component :is="getTxnIcon(txn.transactionType)" /></el-icon>
+                      </div>
+                      <div>
+                        <h4 class="font-bold text-gray-800 text-sm mb-0.5">{{ getTxnName(txn.transactionType) }}</h4>
+                        <p class="text-xs text-gray-500 line-clamp-1 max-w-[280px]">{{ txn.note }}</p>
+                        <p class="text-[10px] text-gray-400 mt-1 font-medium flex items-center gap-1">
+                          <el-icon><Clock /></el-icon> {{ formatDate(txn.date) }}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h4 class="font-bold text-gray-800 text-sm mb-0.5">{{ getTxnName(txn.transactionType) }}</h4>
-                      <p class="text-xs text-gray-500 line-clamp-1 max-w-[280px]" :title="txn.note">{{ txn.note }}</p>
-                      <p class="text-[11px] text-gray-400 mt-1 font-medium flex items-center gap-1">
-                        <el-icon><Clock /></el-icon> {{ formatDate(txn.date) }}
-                      </p>
+                    <div class="text-right shrink-0">
+                      <span class="font-black text-base" :class="txn.amount > 0 ? 'text-green-600' : 'text-gray-800'">
+                        {{ txn.amount > 0 ? '+' : '' }}{{ formatCurrency(txn.amount) }}
+                      </span>
                     </div>
-                  </div>
-                  <div class="text-right shrink-0">
-                    <span class="font-black text-base" :class="txn.amount > 0 ? 'text-green-600' : 'text-gray-800'">
-                      {{ txn.amount > 0 ? '+' : '' }}{{ formatCurrency(txn.amount) }}
-                    </span>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
+            </el-tab-pane>
+
+            <el-tab-pane label="Tiến độ rút tiền" name="withdrawals" class="h-full flex flex-col">
+              <div class="flex-1 overflow-y-auto p-4 custom-scrollbar" v-loading="loadingWithdrawals">
+                <el-empty v-if="myWithdrawals.length === 0" description="Bạn chưa có lệnh rút tiền nào." />
+                
+                <div v-else class="space-y-4">
+                  <div 
+                    v-for="req in myWithdrawals" 
+                    :key="req.id"
+                    class="p-4 border rounded-2xl relative overflow-hidden"
+                    :class="getStatusBgClass(req.status)"
+                  >
+                    <div class="flex justify-between items-start mb-3">
+                      <div>
+                        <div class="font-black text-lg text-gray-800">{{ formatCurrency(req.amount) }}</div>
+                        <div class="text-xs text-gray-500 font-medium mt-0.5">Về: {{ req.bankInfo }}</div>
+                      </div>
+                      <el-tag size="small" effect="dark" class="font-bold border-none" :type="getStatusType(req.status)">
+                        {{ getStatusText(req.status) }}
+                      </el-tag>
+                    </div>
+                    
+                    <div class="bg-white/60 p-3 rounded-xl border border-white mt-3 text-sm">
+                      <div class="flex items-center gap-1.5 text-gray-600 font-bold text-xs mb-1">
+                        <el-icon><ChatDotRound /></el-icon> Phản hồi từ hệ thống:
+                      </div>
+                      <p class="text-gray-700 italic text-xs leading-relaxed">
+                        {{ req.adminNote || 'Đang chờ Kế toán tiếp nhận và xử lý lệnh rút của bạn.' }}
+                      </p>
+                    </div>
+                    <div class="text-[10px] text-gray-400 mt-3 flex items-center gap-1 font-medium">
+                      <el-icon><Clock /></el-icon> Ngày tạo lệnh: {{ formatDate(req.createdAt) }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </el-tab-pane>
+
+          </el-tabs>
         </div>
 
       </div>
@@ -213,14 +254,32 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useCoachingGroupStore } from '../stores/coaching_group.store';
+import request from '@/shared/services/request'; 
 import { 
-  Wallet, Money, List, DocumentDelete, Refresh, 
-  Download, Upload, InfoFilled, OfficeBuilding, 
-  CreditCard, Check, ArrowRight, Clock, User, Lock, Message
+  Wallet, Money, List, Refresh, Download, Upload, InfoFilled, 
+  OfficeBuilding, CreditCard, Check, ArrowRight, Clock, User, 
+  Lock, Message, ChatDotRound
 } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 
 const store = useCoachingGroupStore();
+const activeTab = ref('transactions');
+
+// State cho Tiến độ rút tiền
+const myWithdrawals = ref<any[]>([]);
+const loadingWithdrawals = ref(false);
+
+const fetchMyWithdrawals = async () => {
+  loadingWithdrawals.value = true;
+  try {
+    const res: any = await request.get('/wallet/withdrawals');
+    if (res.code === 1000) {
+      myWithdrawals.value = res.result || [];
+    }
+  } finally {
+    loadingWithdrawals.value = false;
+  }
+};
 
 // Form Rút tiền
 const showWithdrawDialog = ref(false);
@@ -229,7 +288,7 @@ const withdrawForm = ref({
   bankName: '',
   accountNumber: '',
   accountName: '',
-  otp: '' // 🔥 Trường OTP
+  otp: '' 
 });
 
 // Logic Đếm ngược OTP
@@ -237,7 +296,6 @@ const countdown = ref(0);
 const sendingOtp = ref(false);
 let timer: ReturnType<typeof setInterval>;
 
-// Hàm dọn dẹp timer khi tắt component để tránh memory leak
 onUnmounted(() => {
   if (timer) clearInterval(timer);
 });
@@ -245,18 +303,14 @@ onUnmounted(() => {
 const handleSendOtp = async () => {
   sendingOtp.value = true;
   try {
-    // ⚠️ LƯU Ý: Bác cần vào coaching_group.store.ts khai báo thêm hàm sendWithdrawalOtp() này nhé!
-    // Hàm này chỉ gọi API POST /wallet/send-otp và trả về true/false
     const success = await store.sendWithdrawalOtp(); 
     
     if (success) {
       ElMessage.success("Mã OTP đã được gửi đến Email của bạn!");
-      countdown.value = 60; // Set 60 giây
+      countdown.value = 60; 
       timer = setInterval(() => {
         countdown.value--;
-        if (countdown.value <= 0) {
-          clearInterval(timer);
-        }
+        if (countdown.value <= 0) clearInterval(timer);
       }, 1000);
     }
   } catch (error) {
@@ -266,24 +320,25 @@ const handleSendOtp = async () => {
   }
 };
 
-// Nút submit chỉ sáng lên khi điền ĐỦ các trường
+// Validate Form
 const isValidForm = computed(() => {
   return withdrawForm.value.amount >= 50000 
       && withdrawForm.value.amount <= store.walletBalance
       && withdrawForm.value.bankName.trim() !== ''
       && withdrawForm.value.accountNumber.trim() !== ''
       && withdrawForm.value.accountName.trim() !== ''
-      && withdrawForm.value.otp.trim().length === 6; // Bắt buộc đủ 6 ký tự OTP
-});
-
-onMounted(() => {
-  refreshData();
+      && withdrawForm.value.otp.trim().length === 6; 
 });
 
 const refreshData = async () => {
   await store.fetchWalletBalance();
   await store.fetchTransactions();
+  await fetchMyWithdrawals();
 };
+
+onMounted(() => {
+  refreshData();
+});
 
 const submitWithdraw = async () => {
   const success = await store.requestWithdrawal({
@@ -291,97 +346,79 @@ const submitWithdraw = async () => {
     bankName: withdrawForm.value.bankName.toUpperCase().trim(),
     accountNumber: withdrawForm.value.accountNumber.trim(),
     accountName: withdrawForm.value.accountName.toUpperCase().trim(),
-    otp: withdrawForm.value.otp // Gửi OTP thay vì password
+    otp: withdrawForm.value.otp 
   });
 
   if (success) {
     ElMessage.success("Đã gửi yêu cầu rút tiền thành công!");
     showWithdrawDialog.value = false;
-    // Reset form và timer
     withdrawForm.value = { amount: 50000, bankName: '', accountNumber: '', accountName: '', otp: '' };
     countdown.value = 0;
     clearInterval(timer);
+    
+    // Refresh lại và tự động chuyển qua tab Tiến độ
     refreshData();
+    activeTab.value = 'withdrawals'; 
   }
 };
 
+// Utils cho Tab 2 (Tiến độ rút tiền)
+const getStatusType = (status: string) => {
+  if (status.includes('PENDING')) return 'warning';
+  if (status === 'APPROVED') return 'success';
+  if (status === 'REJECTED') return 'danger';
+  return 'info';
+};
+
+const getStatusBgClass = (status: string) => {
+  if (status.includes('PENDING')) return 'bg-amber-50/50 border-amber-100';
+  if (status === 'APPROVED') return 'bg-emerald-50/50 border-emerald-100';
+  if (status === 'REJECTED') return 'bg-rose-50/50 border-rose-100';
+  return 'bg-gray-50 border-gray-200';
+};
+
+const getStatusText = (status: string) => {
+  if (status === 'PENDING') return 'Đang chờ xử lý';
+  if (status === 'PENDING_MANAGER') return 'Chờ Quản lý duyệt';
+  if (status === 'APPROVED') return 'Hoàn tất chuyển khoản';
+  if (status === 'REJECTED') return 'Bị từ chối (Đã hoàn lại ví)';
+  return status;
+};
+
+const pendingAmount = computed(() => {
+  return myWithdrawals.value
+    .filter(req => req.status === 'PENDING' || req.status === 'PENDING_MANAGER')
+    .reduce((sum, req) => sum + req.amount, 0);
+});
+
 // Utils Formatting
-const formatCurrency = (val: number) => {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
-};
+const formatCurrency = (val: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
+const formatDate = (iso: string) => iso ? new Date(iso).toLocaleString('vi-VN', { hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit', year:'numeric'}) : '';
 
-const formatDate = (isoString: string) => {
-  if (!isoString) return '';
-  const d = new Date(isoString);
-  return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
-};
-
-// Utils cho Giao diện Lịch sử
-const getTxnIcon = (type: string) => {
-  if (type === 'REFUND') return Download; // Tiền vào
-  if (type === 'WITHDRAWAL') return Upload; // Tiền ra
-  return Wallet; // PAYMENT / Dùng ví
-};
-
-const getTxnIconClass = (type: string) => {
-  if (type === 'REFUND') return 'bg-green-100 text-green-600 border-green-200';
-  if (type === 'WITHDRAWAL') return 'bg-orange-100 text-orange-600 border-orange-200';
-  return 'bg-blue-100 text-blue-600 border-blue-200'; // Mặc định trừ tiền học
-};
-
-const getTxnName = (type: string) => {
-  if (type === 'REFUND') return 'Hoàn tiền Lộ trình';
-  if (type === 'WITHDRAWAL') return 'Rút tiền về Ngân hàng';
-  if (type === 'PAYMENT') return 'Thanh toán Lộ trình';
-  return 'Giao dịch khác';
-};
+// Utils cho Tab 1 (Lịch sử)
+const getTxnIcon = (type: string) => type === 'REFUND' ? Download : (type === 'WITHDRAWAL' ? Upload : Wallet);
+const getTxnIconClass = (type: string) => type === 'REFUND' ? 'bg-green-100 text-green-600' : (type === 'WITHDRAWAL' ? 'bg-orange-100 text-orange-600' : 'bg-blue-100 text-blue-600');
+const getTxnName = (type: string) => type === 'REFUND' ? 'Hoàn tiền Lộ trình' : (type === 'WITHDRAWAL' ? 'Rút tiền về Ngân hàng' : 'Thanh toán Lộ trình');
 </script>
 
 <style scoped>
-.line-clamp-1 {
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-  -webkit-box-orient: vertical;  
-  overflow: hidden;
-}
-
+.line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .custom-scrollbar::-webkit-scrollbar { width: 4px; }
 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
-/* CSS cho Popup Rút tiền mới */
-:deep(.custom-withdraw-dialog) {
-  border-radius: 20px;
-  overflow: hidden;
-}
-:deep(.custom-withdraw-dialog .el-dialog__header) {
-  background: #f8fafc;
-  margin-bottom: 0;
-  padding: 20px 24px;
-  border-bottom: 1px solid #e2e8f0;
-}
-:deep(.custom-withdraw-dialog .el-dialog__title) {
-  font-weight: 900;
-  color: #1e293b;
-}
-:deep(.uppercase-input .el-input__inner) {
-  text-transform: uppercase;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-}
-:deep(.withdraw-amount-input .el-input__inner) {
-  font-size: 1.5rem;
-  font-weight: 900;
-  color: #4f46e5;
-}
+/* CSS cho Popup Rút tiền */
+:deep(.custom-withdraw-dialog) { border-radius: 20px; overflow: hidden; }
+:deep(.custom-withdraw-dialog .el-dialog__header) { background: #f8fafc; margin-bottom: 0; padding: 20px 24px; border-bottom: 1px solid #e2e8f0; }
+:deep(.custom-withdraw-dialog .el-dialog__title) { font-weight: 900; color: #1e293b; }
+:deep(.uppercase-input .el-input__inner) { text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; }
+:deep(.withdraw-amount-input .el-input__inner) { font-size: 1.5rem; font-weight: 900; color: #4f46e5; }
+:deep(.otp-input .el-input__inner) { text-align: center; font-weight: 900; letter-spacing: 0.2em; font-size: 1.1rem; }
 
-/* Style đặc biệt cho ô nhập OTP */
-:deep(.otp-input .el-input__inner) {
-  text-align: center;
-  font-weight: 900;
-  letter-spacing: 0.2em;
-  font-size: 1.1rem;
-}
+/* CSS cho Tabs */
+:deep(.custom-wallet-tabs .el-tabs__header) { margin: 0; padding: 12px 20px 0; background: #f8fafc; border-bottom: 1px solid #e2e8f0; border-radius: 24px 24px 0 0; }
+:deep(.custom-wallet-tabs .el-tabs__item) { font-weight: 700; color: #64748b; }
+:deep(.custom-wallet-tabs .el-tabs__item.is-active) { color: #4f46e5; }
+:deep(.custom-wallet-tabs .el-tabs__content) { flex: 1; overflow: hidden; }
 </style>
