@@ -350,7 +350,14 @@ class DiscService {
   // ==========================================
   // NHÓM 6: QUẢN LÝ REPORT & AI REVIEW
   // ==========================================
-  getPendingReports(params: { page?: number; limit?: number; status?: string } = {}) {
+  getPendingReports(params: { 
+    page?: number; 
+    limit?: number; 
+    status?: string;
+    keyword?: string;     // <-- THÊM MỚI
+    fromDate?: string;    // <-- THÊM MỚI
+    toDate?: string;      // <-- THÊM MỚI
+  } = {}) {
     const queryParams = { 
         status: 'PENDING_REVIEW',
         ...params 

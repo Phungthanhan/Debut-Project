@@ -256,7 +256,7 @@ onMounted(() => {
         </el-sub-menu>
         <el-sub-menu>
           <template #title>
-            <span>Quản lý ctv</span>
+            <span>Quản Lý Affiliate</span>
           </template>
           <el-menu-item index="/admin/gamification-badges">
             <el-icon><Award /></el-icon>

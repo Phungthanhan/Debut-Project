@@ -73,7 +73,14 @@ export const useDiscStore = defineStore('disc', {
       }
     },
 
-    async fetchPendingReports(params?: { page?: number; size?: number; status?: string }) {
+    async fetchPendingReports(params?: { 
+        page?: number; 
+        size?: number; 
+        status?: string;
+        keyword?: string;   // <-- THÊM
+        fromDate?: string;  // <-- THÊM
+        toDate?: string;    // <-- THÊM
+    }) {
       this.loading = true;
       
       // Merge tham số mới vào filter hiện tại
@@ -82,24 +89,39 @@ export const useDiscStore = defineStore('disc', {
       }
 
       try {
-        // Gọi API với tham số phân trang
-        // Lưu ý: Backend page bắt đầu từ 0, nhưng ElementUI bắt đầu từ 1 -> Cần trừ 1
+        // Gọi API với đầy đủ tham số
         const apiParams = {
-          page: this.reportFilter.page - 1,
+          page: this.reportFilter.page - 1, // Backend page bắt đầu từ 0
           size: this.reportFilter.size,
-          status: this.reportFilter.status
+          status: this.reportFilter.status,
+          keyword: this.reportFilter.keyword,     // <-- TRUYỀN XUỐNG API
+          fromDate: this.reportFilter.fromDate,   // <-- TRUYỀN XUỐNG API
+          toDate: this.reportFilter.toDate        // <-- TRUYỀN XUỐNG API
         };
 
         const res = await AdminDiscService.getPendingReports(apiParams);
         
         if (res.code === 1000) {
-          // Mapping dữ liệu từ Backend trả về
-          if (res.result && (res.result as any).content) {
-             this.pendingReports = (res.result as any).content;
-             this.totalReports = (res.result as any).totalElements; // Lấy tổng số để phân trang
-          } else if (Array.isArray(res.result)) {
-             this.pendingReports = res.result;
-             this.totalReports = res.result.length;
+          const resultData = res.result as any;
+          
+          if (resultData && resultData.content) {
+             this.pendingReports = resultData.content;
+             
+             // [ĐÃ FIX CHUẨN]: Lấy totalElements từ trong object "page"
+             if (resultData.page && resultData.page.totalElements !== undefined) {
+                 this.totalReports = resultData.page.totalElements;
+             } 
+             // Dự phòng cho các trường hợp cấu hình JSON khác
+             else if (resultData.totalElements !== undefined) {
+                 this.totalReports = resultData.totalElements;
+             } 
+             else {
+                 this.totalReports = resultData.content.length || 0;
+             }
+             
+          } else if (Array.isArray(resultData)) {
+             this.pendingReports = resultData;
+             this.totalReports = resultData.length;
           } else {
              this.pendingReports = [];
              this.totalReports = 0;
