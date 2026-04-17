@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { ref, onMounted, reactive } from "vue";
 import { useRouter } from "vue-router";
+import { debounce } from "lodash"; // Import lodash để search mượt
 import {
   Search,
   View,
   Refresh,
   Download,
-  DataAnalysis, // Thêm icon Header
-  Filter, // Thêm icon Lọc
-  Document, // Thêm icon Bài test
-  Calendar, // Thêm icon Lịch
+  DataAnalysis,
+  Filter,
+  Document,
+  Calendar,
   User,
 } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
@@ -55,7 +56,7 @@ const fetchData = async () => {
     const payload = {
       page: filters.page,
       limit: filters.limit,
-      keyword: filters.keyword,
+      keyword: filters.keyword.trim() || undefined,
       templateId: filters.templateId || undefined,
       status: filters.status || undefined,
       dateFrom: filters.dateRange?.[0],
@@ -65,8 +66,26 @@ const fetchData = async () => {
     const res = await DiscService.filterAttempts(payload);
 
     if (res.code === 1000) {
-      tableData.value = res.result.content;
-      total.value = res.result.totalElements;
+      const resultData = res.result as any;
+
+      if (resultData && resultData.content) {
+        tableData.value = resultData.content;
+
+        // [FIX LỖI TỔNG BẰNG 0]: Lấy chính xác totalElements từ Object Page
+        if (resultData.page && resultData.page.totalElements !== undefined) {
+          total.value = resultData.page.totalElements;
+        } else if (resultData.totalElements !== undefined) {
+          total.value = resultData.totalElements;
+        } else {
+          total.value = resultData.content.length || 0;
+        }
+      } else if (Array.isArray(resultData)) {
+        tableData.value = resultData;
+        total.value = resultData.length;
+      } else {
+        tableData.value = [];
+        total.value = 0;
+      }
     }
   } catch (e) {
     console.error(e);
@@ -80,6 +99,13 @@ const fetchData = async () => {
 const handleFilter = () => {
   filters.page = 1;
   fetchData();
+};
+
+// Thêm Debounce cho ô input tìm kiếm (để gõ xong nó tự tìm)
+const debouncedSearch = debounce(handleFilter, 500);
+
+const handleKeywordInput = () => {
+  debouncedSearch();
 };
 
 const handleReset = () => {
@@ -185,7 +211,7 @@ onMounted(() => {
         </el-button>
       </div>
 
-      <div class="p-6 md:p-8">
+      <div class="p-6 md:p-8 flex flex-col min-h-[600px]">
         <div
           class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-6 flex flex-col md:flex-row gap-4 items-center justify-between"
         >
@@ -195,8 +221,7 @@ onMounted(() => {
               placeholder="Tìm theo Email / Tên user..."
               clearable
               class="w-full"
-              @keyup.enter="handleFilter"
-              @change="handleFilter"
+              @input="handleKeywordInput"
               @clear="handleFilter"
             >
               <template #prefix
@@ -265,7 +290,7 @@ onMounted(() => {
         <el-table
           :data="tableData"
           v-loading="loading"
-          style="width: 100%"
+          style="width: 100%; flex-grow: 1"
           :header-cell-style="{
             background: '#f8fafc',
             color: '#64748b',
@@ -273,11 +298,17 @@ onMounted(() => {
           }"
           class="rounded-lg overflow-hidden border border-slate-100"
         >
-          <el-table-column prop="id" label="#" width="70" align="center" />
+          <el-table-column label="STT" width="70" align="center">
+            <template #default="{ $index }">
+              <span class="font-mono text-sm text-slate-400 font-semibold">
+                {{ (filters.page - 1) * filters.limit + $index + 1 }}
+              </span>
+            </template>
+          </el-table-column>
 
           <el-table-column label="Người dùng" min-width="220">
             <template #default="{ row }">
-              <div class="flex items-center gap-3 py-1">
+              <div class="flex items-center gap-3 py-1.5">
                 <el-avatar
                   :size="40"
                   class="!bg-blue-50 !text-blue-600 font-bold border border-blue-100 shadow-sm"
@@ -290,9 +321,9 @@ onMounted(() => {
                   >
                     {{ row.email }}
                   </span>
-                  <span class="text-xs text-slate-400 font-mono mt-0.5"
-                    >ID: {{ row.userId }}</span
-                  >
+                  <span class="text-xs text-slate-400 font-mono mt-0.5">
+                    User ID: {{ row.userId }} &bull; KQ ID: {{ row.id }}
+                  </span>
                 </div>
               </div>
             </template>
@@ -397,24 +428,26 @@ onMounted(() => {
           </el-table-column>
 
           <template #empty>
-            <div class="py-8">
+            <div class="py-12">
               <el-empty description="Không tìm thấy kết quả nào phù hợp" />
             </div>
           </template>
         </el-table>
 
         <div
-          class="flex justify-between items-center mt-6 pt-4 border-t border-slate-100"
+          class="flex flex-col md:flex-row justify-between items-center mt-6 pt-4 border-t border-slate-100 gap-4"
         >
-          <span class="text-sm text-slate-500 hidden md:inline-block">
+          <span class="text-sm text-slate-500">
             Hiển thị
             <strong class="text-slate-800">{{ tableData.length }}</strong> /
-            <strong class="text-slate-800">{{ total }}</strong> kết quả
+            <strong class="text-slate-800">{{ total || 0 }}</strong> kết quả
           </span>
           <el-pagination
+            v-if="(total || 0) > 0"
             background
             layout="sizes, prev, pager, next"
-            :total="total"
+            :total="total || 0"
+            :current-page="filters.page"
             :page-size="filters.limit"
             :page-sizes="[10, 20, 50, 100]"
             class="justify-end"
@@ -433,7 +466,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* Tuỳ chỉnh pagination của Element Plus cho bo tròn đẹp mắt */
 :deep(.el-pagination.is-background .el-pager li) {
   border-radius: 6px;
 }
@@ -443,6 +475,11 @@ onMounted(() => {
 }
 :deep(.el-input__wrapper),
 :deep(.el-select__wrapper) {
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05) !important;
+  border-radius: 8px;
+}
+:deep(.el-date-editor) {
+  --el-input-border-radius: 8px;
   box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05) !important;
 }
 </style>
