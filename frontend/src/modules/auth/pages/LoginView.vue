@@ -146,8 +146,8 @@ const handleAuthSuccess = async () => {
         if (userRoles.includes("SUPER_ADMIN")) router.push("/super-admin");
         else if (userRoles.includes("INSTRUCTOR")) router.push({ name: "InstructorDashboard" });
         else if (userRoles.includes("STUDENT")) router.push("/enrollment");
-        else router.push({ name: "dashboard" });
-    } catch { router.push({ name: "dashboard" }); }
+        else router.push("/portal/dashboard");
+    } catch { router.push("/portal/dashboard"); }
 };
 
 const handleLogin = async (formEl: FormInstance | undefined) => {
@@ -160,6 +160,7 @@ const handleLogin = async (formEl: FormInstance | undefined) => {
                 await authStore.login({ email: loginForm.email, password: loginForm.password });
                 await handleAuthSuccess();
             } catch (error: any) {
+                console.log(error)
                 errorMessage.value = error.response?.data?.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại.";
             } finally { isLoading.value = false; }
         }
