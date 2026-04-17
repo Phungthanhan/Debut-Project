@@ -274,12 +274,18 @@
             <div
               v-for="(course, index) in store.currentPathCourses"
               :key="course.id"
-              class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-4 group hover:border-indigo-300 transition-colors"
+              draggable="true" 
+              @dragstart="onDragStart($event, index)" 
+              @dragover.prevent 
+              @dragenter.prevent 
+              @drop="onDrop($event, index)"
+              @dragend="dragIndex = null"  class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-4 group hover:border-indigo-300 transition-colors cursor-move"
+              :class="{ 'opacity-40 border-dashed border-2 border-indigo-400': dragIndex === index }"
             >
-              <div class="flex items-center gap-4 flex-1 overflow-hidden">
-                <div
-                  class="w-10 h-10 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center shrink-0 shadow-md"
-                >
+              <div class="flex items-center gap-4 flex-1 overflow-hidden pointer-events-none">
+                <div class="text-slate-300 font-bold text-xl px-1">⋮⋮</div>
+                
+                <div class="w-10 h-10 rounded-full bg-indigo-600 text-white font-black flex items-center justify-center shrink-0 shadow-md">
                   {{ index + 1 }}
                 </div>
                 <div class="flex-1 min-w-0">
@@ -358,6 +364,7 @@ const showDrawer = ref(false);
 const selectedPath = ref<any>(null);
 const currentPage = ref(1);
 const pageSize = ref(6);
+const dragIndex = ref<number | null>(null);
 
   const openCreatePathModal = () => {
   isEditMode.value = false;
@@ -589,6 +596,36 @@ const confirmRemoveCourse = (course: any) => {
       }
     })
     .catch(() => {});
+};
+
+
+const onDragStart = (e: DragEvent, index: number) => {
+  dragIndex.value = index;
+  e.dataTransfer?.setData("text/plain", index.toString());
+};
+
+const onDrop = async (e: DragEvent, dropIndex: number) => {
+  if (dragIndex.value === null || dragIndex.value === dropIndex) {
+    dragIndex.value = null;
+    return;
+  }
+  
+  const courses = [...store.currentPathCourses];
+  const draggedItem = courses.splice(dragIndex.value, 1)[0];
+  
+  if (draggedItem) {
+    courses.splice(dropIndex, 0, draggedItem);
+    store.currentPathCourses = courses; // UI cập nhật tức thì
+
+    // 🌟 RESET NGAY LẬP TỨC Ở ĐÂY ĐỂ XÓA MỜ TRƯỚC KHI GỌI BACKEND
+    dragIndex.value = null; 
+
+    // Lấy ra mảng ID theo thứ tự mới
+    const courseIds = courses.map((c: any) => c.id);
+    
+    // Gửi mảng ID xuống Backend lưu lại (Chạy ngầm)
+    await store.reorderCoursesInPath(selectedPath.value.id, courseIds);
+  }
 };
 </script>
 <style scoped>

@@ -22,7 +22,6 @@ const router = useRouter();
 
 const activeTab = ref<'courses' | 'workshops' | 'group-coaching' | 'coaching'>('courses'); 
 const journeyStatus = computed(() => coachingStore.journeyStatus);
-const localFeedbackTargets = ref<Array<{id: number, fullName: string, role: string}>>([]);
 
 // Tham chiếu đến 2 Modal
 const feedbackModalRef = ref<InstanceType<typeof FeedbackModal> | null>(null);

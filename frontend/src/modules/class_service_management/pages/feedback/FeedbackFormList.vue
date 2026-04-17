@@ -136,23 +136,25 @@ const columns = computed(() => [
 ]);
 
 const validateField = (field: 'code' | 'name') => {
-    
     if (field === 'code') {
         errors.code = "";
         const val = formModel.code.trim();
-        
+        const isDuplicateCode = forms.value.some(f => f.code.trim().toLowerCase() === val.toLowerCase() && f.id !== (formModel as any).id);
+
         if (!val) {
             errors.code = "Mã Form không được để trống";
         } else if (val.length < 3 || val.length > 50) {
             errors.code = "Mã Form phải từ 3 đến 50 ký tự";
+        } else if (isDuplicateCode) {
+            errors.code = "Mã Form này đã tồn tại!";
         }
     }
     
     if (field === 'name') {
         errors.name = "";
         const val = formModel.name.trim();
-        
         const hasSpecialChars = /[^a-zA-ZÀ-ỹ\u0100-\u017F\u1EA0-\u1EF9\d\s]/.test(val);
+        const isDuplicateName = forms.value.some(f => f.name.trim().toLowerCase() === val.toLowerCase() && f.id !== (formModel as any).id);
 
         if (!val) {
             errors.name = "Tên Form không được để trống";
@@ -162,6 +164,8 @@ const validateField = (field: 'code' | 'name') => {
             errors.name = "Tên Form không được chứa số";
         } else if (hasSpecialChars) {
             errors.name = "Tên Form không được chứa ký tự đặc biệt";
+        } else if (isDuplicateName) {
+            errors.name = "Tên Form này đã tồn tại!";
         }
     }
 };

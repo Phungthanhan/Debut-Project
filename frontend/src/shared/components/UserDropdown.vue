@@ -1,3 +1,4 @@
+// frontend/src/shared/components/UserDropdown.vue
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
@@ -6,7 +7,7 @@ import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 import { 
   User as UserIcon, SwitchButton, Monitor, Setting, CaretBottom, 
-  CopyDocument, Select, Medal, Present 
+  CopyDocument, Select, Medal, Present, Wallet // 🔥 Thêm icon Wallet
 } from "@element-plus/icons-vue";
 
 const authStore = useAuthStore();
@@ -26,12 +27,15 @@ const profileRoute = computed(() => {
   return "/admin/profile"; 
 });
 
-// 🌟 THÊM LOGIC XỬ LÝ NÚT LỚP HỌC (Instructor / Student)
+// --- LOGIC XỬ LÝ ĐIỀU HƯỚNG ---
 const showLearningBtn = computed(() => isInstructor.value || isStudent.value);
 const learningRoute = computed(() => {
   if (isInstructor.value) return "/instructor/schedule"; // Giảng viên -> Lịch dạy
   return "/enrollment/my-learning";                      // Học viên -> My Learning
 });
+
+// 🔥 Bổ sung điều kiện hiển thị nút Ví Tín Dụng
+const showWalletBtn = computed(() => isStudent.value);
 
 
 // --- STATE REFERRAL WIDGET ---
@@ -116,6 +120,8 @@ const handleCommand = async (command: string) => {
           <el-dropdown-item :command="profileRoute" :icon="UserIcon">Hồ sơ cá nhân</el-dropdown-item>
           
           <el-dropdown-item v-if="showLearningBtn" :command="learningRoute" :icon="Monitor">Lớp học của tôi</el-dropdown-item>
+          
+          <el-dropdown-item v-if="showWalletBtn" command="/wallet" :icon="Wallet">Ví tín dụng</el-dropdown-item>
           
           <template v-if="isInternal">
             <el-dropdown-item divided command="/super-admin/dashboard" :icon="Setting">

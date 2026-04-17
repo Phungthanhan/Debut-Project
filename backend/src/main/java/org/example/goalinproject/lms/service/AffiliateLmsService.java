@@ -48,7 +48,7 @@ public interface AffiliateLmsService {
     void handleNewAffiliateRegistration(Long userId);
 
     void evaluatePathCompletion(Long userId);
-
+    void reorderCoursesInPath(Long pathId, List<Long> courseIds);
     AdminLmsDashboardResponse getAdminDashboardStats();
 
     List<AffiliateProfileResponse> getAllAffiliatesWithPaths1();

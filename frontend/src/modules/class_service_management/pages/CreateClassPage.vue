@@ -817,6 +817,16 @@ const formatLogTime = (time: string) =>
 
 const handleSaveAll = async () => {
   if (!formRef.value) return;
+  const titleTrimmed = form.title.trim().toLowerCase();
+  const classList = (classStore as any).classes || (classStore as any).classList || []; 
+  const isDuplicateClass = classList.some((c: any) => 
+      c.title.trim().toLowerCase() === titleTrimmed && 
+      c.id !== Number(classId.value)
+  );
+  if (isDuplicateClass) {
+      ElMessage.warning("Tên lớp học này đã tồn tại trong hệ thống!");
+      return;
+  }
   await formRef.value.validate(async (valid: boolean) => {
     if (valid) {
       // 1. Chặn Giảng viên (Giữ nguyên)
