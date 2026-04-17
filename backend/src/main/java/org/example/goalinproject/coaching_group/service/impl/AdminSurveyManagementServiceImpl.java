@@ -249,7 +249,6 @@ public class AdminSurveyManagementServiceImpl implements AdminSurveyManagementSe
         // 5. Đóng gói thành DTO trả về cho Frontend
         CreateSurveyRequest response = new CreateSurveyRequest();
         response.setTitle(survey.getTitle());
-        // response.setDescription(survey.getDescription()); // Bỏ comment nếu DTO của bác có trường này
         response.setQuestions(questionDtos);
 
         return response;

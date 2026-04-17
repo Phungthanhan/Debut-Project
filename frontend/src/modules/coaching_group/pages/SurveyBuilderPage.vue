@@ -1,3 +1,4 @@
+// frontend/src/modules/coaching_group/pages/SurveyBuilderPage.vue
 <template>
   <div class="p-6 bg-gray-50 min-h-screen">
     <div class="max-w-5xl mx-auto pb-24">
@@ -8,21 +9,19 @@
         </div>
       </div>
 
-      <el-form ref="formRef" :model="survey" :rules="rules" label-position="top">
+      <el-form ref="formRef" :model="survey" :rules="rules" label-position="top" @submit.prevent>
         <el-card shadow="never" class="rounded-xl border-gray-200 mb-6">
           <h3 class="font-bold text-gray-800 mb-4 border-b pb-2">Thông tin bài Khảo sát</h3>
-          <el-form-item label="Tiêu đề khảo sát" prop="title">
+          
+          <el-form-item label="Tiêu đề khảo sát" prop="title" class="mb-0">
             <el-input v-model="survey.title" placeholder="VD: Bài test phân loại tính cách DISC..." size="large" clearable />
-          </el-form-item>
-          <el-form-item label="Mô tả / Hướng dẫn" prop="description">
-            <el-input v-model="survey.description" type="textarea" :rows="2" placeholder="Nhập hướng dẫn cho học sinh làm bài..." />
           </el-form-item>
         </el-card>
 
         <div v-for="(question, qIndex) in survey.questions" :key="qIndex" class="mb-6 relative">
           <el-card shadow="hover" class="rounded-xl border-indigo-100 overflow-visible relative">
             
-            <BaseButton variant="destructive" size="icon" class="absolute -top-3 -right-3 z-10 shadow-md rounded-full w-8 h-8" @click="removeQuestion(qIndex)">
+            <BaseButton variant="destructive" size="icon" class="absolute -top-3 -right-3 z-10 shadow-md rounded-full w-8 h-8" @click.prevent="removeQuestion(qIndex)">
               <el-icon><Delete /></el-icon>
             </BaseButton>
 
@@ -60,12 +59,12 @@
                   </el-option>
                 </el-select>
 
-                <BaseButton variant="ghost" class="text-rose-500 hover:text-rose-700 hover:bg-rose-50 mt-1" size="icon" @click="removeOption(qIndex, oIndex)">
+                <BaseButton variant="ghost" class="text-rose-500 hover:text-rose-700 hover:bg-rose-50 mt-1" size="icon" @click.prevent="removeOption(qIndex, oIndex)">
                   <el-icon><Close /></el-icon>
                 </BaseButton>
               </div>
 
-              <BaseButton variant="secondary" size="sm" class="mt-3" @click="addOption(qIndex)">
+              <BaseButton variant="secondary" size="sm" class="mt-3" @click.prevent="addOption(qIndex)">
                 <el-icon class="mr-1"><Plus /></el-icon> Thêm đáp án
               </BaseButton>
             </div>
@@ -79,8 +78,8 @@
         </div>
 
         <div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-50 flex justify-end gap-4 pr-10">
-          <BaseButton variant="secondary" size="lg" @click="$router.back()">Hủy bỏ</BaseButton>
-          <BaseButton v-permission="'COACHING_SURVEY_MANAGE'" variant="primary" size="lg" class="w-48 font-bold" :loading="isSubmitting" @click="saveSurvey">
+          <BaseButton variant="secondary" size="lg" @click.prevent="$router.back()">Hủy bỏ</BaseButton>
+          <BaseButton v-permission="'COACHING_SURVEY_MANAGE'" variant="primary" size="lg" class="w-48 font-bold" :loading="isSubmitting" @click.prevent="saveSurvey">
             <el-icon class="mr-2"><DocumentChecked /></el-icon> Xuất bản Khảo sát
           </BaseButton>
         </div>
@@ -110,9 +109,9 @@ const loadingTags = ref(false);
 const availableTags = ref<TagResponse[]>([]);
 const formRef = ref<FormInstance>();
 
+// Đã xóa trường description
 const survey = ref({
   title: '',
-  description: '',
   questions: [
     {
       questionText: '',
@@ -124,13 +123,11 @@ const survey = ref({
 });
 
 // --- LUẬT VALIDATION CHỐNG XSS CHO FORM TỔNG ---
+// Đã xóa check validate của description
 const rules = reactive<FormRules>({
   title: [
     { required: true, message: 'Bắt buộc nhập tiêu đề', trigger: 'blur' },
     { min: 5, max: 200, message: 'Tiêu đề từ 5 - 200 ký tự', trigger: 'blur' },
-    { pattern: /^[^<>]*$/, message: 'Không được chứa ký tự < hoặc >', trigger: 'blur' }
-  ],
-  description: [
     { pattern: /^[^<>]*$/, message: 'Không được chứa ký tự < hoặc >', trigger: 'blur' }
   ]
 });
@@ -170,7 +167,7 @@ const loadSurveyDetail = async () => {
     const res = await AdminService.getSurveyDetail(surveyId);
     if (res.code === 1000 && res.result) {
       survey.value.title = res.result.title;
-      survey.value.description = res.result.description || '';
+      // Không gán trường description nữa
       if (res.result.questions && res.result.questions.length > 0) {
         survey.value.questions = res.result.questions;
       }
@@ -191,8 +188,23 @@ const addQuestion = () => {
 const removeQuestion = (qIndex: number) => { survey.value.questions.splice(qIndex, 1); };
 
 const addOption = (qIndex: number) => {
-  const nextChar = String.fromCharCode(65 + survey.value.questions[qIndex]!.options.length);
-  survey.value.questions[qIndex]!.options.push({ id: nextChar, content: '', assignTagId: undefined });
+  const options = survey.value.questions[qIndex]!.options;
+  let nextChar = 'A';
+  
+  if (options.length > 0) {
+    const lastOptionId = (options[options.length - 1]?.id ?? '').toUpperCase();
+    if (lastOptionId.length === 1) {
+      const charCode = lastOptionId.charCodeAt(0);
+      if (charCode >= 65 && charCode < 90) { // Từ A đến Y
+        nextChar = String.fromCharCode(charCode + 1);
+      } else {
+        nextChar = String.fromCharCode(65 + options.length);
+      }
+    } else {
+      nextChar = String.fromCharCode(65 + options.length);
+    }
+  }
+  options.push({ id: nextChar, content: '', assignTagId: undefined });
 };
 
 const removeOption = (qIndex: number, oIndex: number) => { survey.value.questions[qIndex]!.options.splice(oIndex, 1); };
@@ -201,32 +213,35 @@ const removeOption = (qIndex: number, oIndex: number) => { survey.value.question
 const saveSurvey = async () => {
   if (!formRef.value) return;
 
-  try {
-    const valid = await formRef.value.validate();
+  await formRef.value.validate(async (valid) => {
     if (!valid) {
       ElMessage.error('Vui lòng kiểm tra lại các trường bị lỗi màu đỏ!');
       return;
     }
+    
     if (survey.value.questions.length === 0) {
       ElMessage.warning('Phải có ít nhất 1 câu hỏi');
       return;
     }
 
     isSubmitting.value = true;
-    let success = false;
-    if (surveyId) {
-      success = await adminStore.updateSurvey(surveyId, survey.value);
-    } else {
-      success = await adminStore.createSurvey(survey.value);
+    try {
+      let success = false;
+      if (surveyId) {
+        success = await adminStore.updateSurvey(surveyId, survey.value);
+      } else {
+        success = await adminStore.createSurvey(survey.value);
+      }
+      
+      if (success) {
+        router.push('/admin/coaching-group/surveys'); 
+      }
+    } catch (e: any) {
+      // Store đã handle error message
+    } finally {
+      isSubmitting.value = false;
     }
-    if (success) {
-      router.push('/admin/coaching-group/surveys'); 
-    }
-  } catch (e: any) {
-    // Store đã handle error message
-  } finally {
-    isSubmitting.value = false;
-  }
+  });
 };
 
 onMounted(() => {

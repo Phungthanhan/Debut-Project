@@ -1468,4 +1468,29 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         // 3. Cuối cùng mới xóa Lộ trình
         pathRepository.delete(path);
     }
+    @Override
+    @Transactional
+    public void reorderCoursesInPath(Long pathId, List<Long> courseIds) {
+        // 1. Lấy toàn bộ bản ghi khóa học của lộ trình này
+        List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(pathId);
+
+        if (pathCourses.isEmpty() || courseIds == null || courseIds.isEmpty()) {
+            return;
+        }
+
+        // 2. Lặp qua danh sách ID mới nhận từ Frontend
+        for (int i = 0; i < courseIds.size(); i++) {
+            final int currentIndex = i;
+            Long currentCourseId = courseIds.get(i);
+
+            // 3. Tìm bản ghi tương ứng và cập nhật Order Index (i + 1)
+            pathCourses.stream()
+                    .filter(pc -> pc.getCourseId().equals(currentCourseId))
+                    .findFirst()
+                    .ifPresent(pc -> pc.setOrderIndex(currentIndex + 1));
+        }
+
+        // 4. Lưu toàn bộ sự thay đổi xuống DB
+        pathCourseRepository.saveAll(pathCourses);
+    }
 }

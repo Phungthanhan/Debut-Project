@@ -216,10 +216,30 @@
                     <div v-for="q in store.bankQuestions" :key="q.id" class="question-bank-row grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:border-indigo-300 hover:shadow-md md:grid-cols-[1fr_auto]">
                       <div class="flex-1">
                         <div class="flex flex-wrap items-center gap-2 mb-1.5">
-                          <el-tag size="small" :type="q.level === 'EASY' ? 'success' : q.level === 'MEDIUM' ? 'warning' : 'danger'" effect="plain" round class="font-bold">{{ q.level === "EASY" ? "Dễ" : q.level === "MEDIUM" ? "TB" : "Khó" }}</el-tag>
-                          <span class="text-xs font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">{{ getCategoryNameById(q.categoryId) }}</span>
-                          <span v-if="q.questionType === 'MULTIPLE_CHOICE'" class="text-xs font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">Nhiều đáp án</span>
-                          <span v-if="q.questionType === 'ESSAY'" class="text-xs font-bold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full flex items-center gap-1">Tự luận ({{ q.gradingMode === "AUTO_PASS" ? "Tự động đạt" : "Quản lý chấm" }})</span>
+                          <el-tag size="small" 
+                            :type="q.level === 'EASY' ? 'success' : q.level === 'MEDIUM' ? 'warning' : q.level === 'HARD' ? 'danger' : 'info'" 
+                            effect="plain" round class="font-bold">
+                            {{ q.level === "EASY" ? "Dễ" : q.level === "MEDIUM" ? "TB" : q.level === "HARD" ? "Khó" : "Chưa PL" }}
+                          </el-tag>
+                          
+                          <span class="text-xs font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
+                            {{ getCategoryNameById(q.categoryId || (q as any).category_id) }}
+                          </span>
+
+                          <span v-if="q.questionType === 'SINGLE_CHOICE' || (q as any).question_type === 'SINGLE_CHOICE'" 
+                                class="text-xs font-bold text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full">
+                            1 Đáp án
+                          </span>
+                          
+                          <span v-if="q.questionType === 'MULTIPLE_CHOICE' || (q as any).question_type === 'MULTIPLE_CHOICE'" 
+                                class="text-xs font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">
+                            Nhiều đáp án
+                          </span>
+                          
+                          <span v-if="q.questionType === 'ESSAY' || (q as any).question_type === 'ESSAY'" 
+                                class="text-xs font-bold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            Tự luận ({{ (q.gradingMode || (q as any).grading_mode) === "AUTO_PASS" ? "Tự động đạt" : "Quản lý chấm" }})
+                          </span>
                         </div>
                         <p class="font-bold text-slate-800 line-clamp-2 text-sm" :title="q.content">{{ q.content }}</p>
                       </div>
@@ -747,12 +767,39 @@ const handleSaveQuiz = async () => {
     return; 
   }
 
-  for (const q of quizForm.questions) {
-    if (!q.content) {
+for (const q of quizForm.questions) {
+    const contentTrimmed = q.content ? q.content.trim() : "";
+    
+    if (!contentTrimmed) {
       ElMessage.warning("Vui lòng điền đầy đủ nội dung câu hỏi ghim!");
       return;
     }
-    if (q.question_type !== "ESSAY") {
+
+    // ====================================================
+    // 🌟 VALIDATE ĐẶC BIỆT DÀNH CHO CÂU TỰ LUẬN (ESSAY)
+    // ====================================================
+    if (q.question_type === "ESSAY" || (q as any).questionType === "ESSAY") {
+      // 1. Check độ dài nội dung câu hỏi
+      if (contentTrimmed.length < 5 || contentTrimmed.length > 500) {
+        ElMessage.warning("Nội dung câu hỏi Tự luận phải từ 5 đến 500 ký tự!");
+        return;
+      }
+
+      const explanationTrimmed = q.explanation ? q.explanation.trim() : "";
+
+      // 2. Chấm Tự Động (AUTO_PASS) -> Bắt buộc có Đáp án mẫu
+      if ((q.gradingMode === "AUTO_PASS" || (q as any).grading_mode === "AUTO_PASS") && !explanationTrimmed) {
+        ElMessage.warning("Chế độ Chấm Tự Động: BẮT BUỘC phải điền Đáp án mẫu / Tiêu chí!");
+        return;
+      }
+
+      // 3. Check độ dài Đáp án mẫu (Nếu có điền)
+      if (explanationTrimmed && (explanationTrimmed.length < 5 || explanationTrimmed.length > 500)) {
+        ElMessage.warning("Đáp án mẫu / Tiêu chí phải từ 5 đến 500 ký tự!");
+        return;
+      }
+    } 
+    else {
       if (q.options.some((o: any) => !o.content)) {
         ElMessage.warning("Vui lòng điền đầy đủ nội dung các đáp án trắc nghiệm!");
         return;

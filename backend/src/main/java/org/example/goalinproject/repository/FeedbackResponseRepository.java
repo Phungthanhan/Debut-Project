@@ -40,9 +40,9 @@ public interface FeedbackResponseRepository extends JpaRepository<FeedbackRespon
             "ORDER BY AVG(a.rating) DESC, COUNT(DISTINCT r.id) DESC")
     List<Object[]> findTopInstructors(Pageable pageable);
     @Query("SELECT r FROM FeedbackResponse r " +
-            "JOIN StudentProfiles sp ON r.studentId = sp.id " +
+            "JOIN StudentProfiles sp ON r.studentId = sp.user.id " +
             "WHERE r.classId = :classId " +
-            "AND (LOWER(sp.fullName) LIKE :searchStudent)")
+            "AND (COALESCE(:searchStudent, '') = '' OR LOWER(sp.fullName) LIKE CONCAT('%', LOWER(:searchStudent), '%'))") // 🌟 ĐÃ SỬA: Dùng COALESCE để chiều lòng PostgreSQL
     Page<FeedbackResponse> findByClassAndFilters(
             @Param("classId") Long classId,
             @Param("searchStudent") String searchStudent,
@@ -50,9 +50,9 @@ public interface FeedbackResponseRepository extends JpaRepository<FeedbackRespon
     );
 
     @Query("SELECT r FROM FeedbackResponse r " +
-            "JOIN StudentProfiles sp ON r.studentId = sp.id " +
+            "JOIN StudentProfiles sp ON r.studentId = sp.user.id " +
             "WHERE r.instructorId = :instructorId " +
-            "AND (LOWER(sp.fullName) LIKE :searchStudent)")
+            "AND (COALESCE(:searchStudent, '') = '' OR LOWER(sp.fullName) LIKE CONCAT('%', LOWER(:searchStudent), '%'))") // 🌟 ĐÃ SỬA: Dùng COALESCE để chiều lòng PostgreSQL
     Page<FeedbackResponse> findByInstructorAndFilters(
             @Param("instructorId") Long instructorId,
             @Param("searchStudent") String searchStudent,

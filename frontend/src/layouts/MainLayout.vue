@@ -270,6 +270,14 @@ onMounted(() => {
             <el-icon><Award /></el-icon>
             <span>Quản lý LMS Assignments</span>
           </el-menu-item>
+          <el-menu-item index="/admin/lms-questions">
+            <el-icon><Award /></el-icon>
+            <span>Quản lý câu hỏi</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/lms-manager">
+            <el-icon><Award /></el-icon>
+            <span>Quản lý khóa học</span>
+          </el-menu-item>
         </el-sub-menu>
       </el-menu>
     </el-aside>

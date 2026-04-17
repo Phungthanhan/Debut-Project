@@ -134,7 +134,7 @@ const handleConfirmSchedule = async () => {
 };
 
 const handleCreate = async () => {
-    if (!formRef.value) return;
+    if (!formRef.value || checkDuplicateWorkshop()) return;
     await formRef.value.validate(async (valid: boolean) => {
         if (valid) {
             loading.value = true;
@@ -145,7 +145,7 @@ const handleCreate = async () => {
     });
 };
 const handleUpdateDraft = async () => {
-    if (!formRef.value) return;
+    if (!formRef.value || checkDuplicateWorkshop()) return;
     await formRef.value.validate(async (valid: boolean) => {
         if (valid) {
             loading.value = true;
@@ -157,7 +157,7 @@ const handleUpdateDraft = async () => {
 };
 
 const handleSubmit = async () => {
-    if (!formRef.value) return;
+    if (!formRef.value || checkDuplicateWorkshop()) return;
     await formRef.value.validate(async (valid: boolean) => {
         if (valid) {
             try {
@@ -173,6 +173,18 @@ const handleSubmit = async () => {
             } catch (e) { loading.value = false; }
         }
     });
+};
+const checkDuplicateWorkshop = () => {
+    const list = [...(store.myProposals || []), ...(store.adminProposals || [])];
+    
+    const isDuplicate = list.some((w: any) => 
+        w.topic.trim().toLowerCase() === form.topic.trim().toLowerCase() && 
+        w.id !== props.proposal?.id
+    );
+    if (isDuplicate) {
+        ElMessage.warning("Chủ đề Workshop này đã tồn tại!");
+    }
+    return isDuplicate;
 };
 </script>
 
@@ -374,28 +386,36 @@ const handleSubmit = async () => {
                         </el-form-item>
 
                         <div v-if="form.thumbnailUrl"
-                            class="relative mt-2 w-full h-28 rounded-xl overflow-hidden border border-gray-200 shadow-sm group bg-gray-100">
-                            <el-image :src="form.thumbnailUrl" class="w-full h-full" fit="cover">
-                                <template #error>
-                                    <div class="flex flex-col items-center justify-center h-full bg-red-50 text-red-500 p-2">
-                                        <AlertTriangle class="w-5 h-5 mb-1" />
-                                        <span class="text-xs text-center">Link không phải ảnh trực tiếp</span>
-                                    </div>
-                                </template>
-                            </el-image>
-                            <div v-if="!isReadOnly"
-                                class="absolute inset-0 bg-black/40 flex items-start justify-end p-2 opacity-0 group-hover:opacity-100 transition">
-                                <button @click="form.thumbnailUrl = ''"
-                                    class="w-6 h-6 rounded-full bg-white/90 text-red-500 text-xs font-bold flex items-center justify-center hover:bg-red-100 transition">
-                                    ✕
-                                </button>
+                            class="mt-3 p-4 bg-slate-50/80 rounded-2xl flex flex-col items-center justify-center border border-dashed border-slate-200 group">
+                            
+                            <span class="text-[10px] font-bold text-slate-400 mb-2 uppercase tracking-wider">
+                                Xem trước ảnh bìa
+                            </span>
+                            
+                            <div class="relative w-full h-32 rounded-xl overflow-hidden shadow-sm">
+                                <el-image :src="form.thumbnailUrl" class="w-full h-full hover:scale-105 transition-transform duration-500" fit="cover">
+                                    <template #error>
+                                        <div class="flex flex-col items-center justify-center h-full bg-red-50 border border-red-100 text-red-500 p-2">
+                                            <AlertTriangle class="w-5 h-5 mb-1 opacity-80" />
+                                            <span class="text-[11px] text-center font-bold">Link không phải ảnh trực tiếp</span>
+                                        </div>
+                                    </template>
+                                </el-image>
+
+                                <div v-if="!isReadOnly"
+                                    class="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300">
+                                    <button @click.prevent="form.thumbnailUrl = ''"
+                                        class="px-3 py-1.5 rounded-lg bg-red-500 text-white text-xs font-bold shadow-lg hover:bg-red-600 hover:scale-105 transition-all flex items-center gap-1.5">
+                                        ✕ Xóa ảnh
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
                         <div v-else
-                            class="mt-2 w-full h-28 border-2 border-dashed border-gray-200 rounded-xl flex flex-col items-center justify-center text-gray-300 bg-gray-50">
-                            <ImageIcon class="w-6 h-6 mb-1.5" />
-                            <span class="text-xs">Chưa có ảnh bìa</span>
+                            class="mt-3 w-full h-24 border border-dashed border-slate-300 rounded-2xl flex flex-col items-center justify-center text-slate-400 bg-slate-50/50 hover:bg-slate-50 transition-colors">
+                            <ImageIcon class="w-6 h-6 mb-1.5 opacity-50" />
+                            <span class="text-xs font-medium">Chưa có ảnh bìa</span>
                         </div>
 
                         <p class="text-[11px] text-gray-400 mt-1.5 flex items-start gap-1 italic">

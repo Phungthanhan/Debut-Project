@@ -1,6 +1,7 @@
 package org.example.goalinproject.customer_relationship_management.service.impl;
 
-import com.alibaba.excel.EasyExcel;
+import com.alibaba
+        .excel.EasyExcel;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.customer_relationship_management.dto.request.CrmSegmentRequest;

@@ -24,16 +24,27 @@ export const useFeedbackResultStore = defineStore("feedbackResult", {
     async fetchByClass(classId: number, page: number = 1, size: number = 10) {
       this.loading = true;
       try {
-        // Làm sạch params
         const params: Record<string, any> = { page, size, sortDir: this.filters.sortDir };
         if (this.filters.searchStudent?.trim()) {
             params.searchStudent = this.filters.searchStudent.trim();
         }
 
         const res: any = await FeedbackResultService.getByClass(classId, params);
+        
+        // 🌟 ĐÃ SỬA: Xử lý linh hoạt cả 2 trường hợp List và Page
         if (res && res.result) {
-            this.results = res.result.content || [];
-            this.total = res.result.totalElements || 0;
+            if (Array.isArray(res.result.content)) {
+                // Trường hợp API trả về Page
+                this.results = res.result.content;
+                this.total = res.result.page ? res.result.page.totalElements : (res.result.totalElements || 0);
+            } else if (Array.isArray(res.result)) {
+                // Trường hợp API trả về List phẳng
+                this.results = res.result;
+                this.total = res.result.length;
+            } else {
+                this.results = [];
+                this.total = 0;
+            }
         } else {
             this.results = [];
             this.total = 0;
@@ -55,9 +66,19 @@ export const useFeedbackResultStore = defineStore("feedbackResult", {
         }
 
         const res: any = await FeedbackResultService.getByInstructor(instructorId, params);
+        console.log("👉 KIỂM TRA DỮ LIỆU BACKEND TRẢ VỀ:", res.result);
+        // 🌟 ĐÃ SỬA: Xử lý linh hoạt cả 2 trường hợp List và Page
         if (res && res.result) {
-            this.results = res.result.content || [];
-            this.total = res.result.totalElements || 0;
+            if (Array.isArray(res.result.content)) {
+                this.results = res.result.content;
+                this.total = res.result.page ? res.result.page.totalElements : (res.result.totalElements || 0);
+            } else if (Array.isArray(res.result)) {
+                this.results = res.result;
+                this.total = res.result.length;
+            } else {
+                this.results = [];
+                this.total = 0;
+            }
         } else {
             this.results = [];
             this.total = 0;

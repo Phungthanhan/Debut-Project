@@ -1,4 +1,3 @@
-
 <script setup lang="ts">
 import { computed } from "vue";
 import { Users, ArrowRight, Zap, CheckCircle2 } from "lucide-vue-next";
@@ -26,26 +25,10 @@ const handleClick = () => {
 const getClassType = (pkg: any) =>
   pkg.classTypeName || pkg.class_type_name || "Khóa học";
 
-// 🔥 BẮT CHUẨN MỌI ĐỊNH DẠNG ẢNH TỪ API (thumbnailUrl, thumbnail, image)
-const coverImage = computed(() => {
-  const p = props.pkg as any;
-  return p.thumbnailUrl || p.thumbnail || p.image || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=800&auto=format&fit=crop';
-});
-
+// 🔥 BYPASS TYPESCRIPT ERROR & LẤY DỮ LIỆU UY TÍN TỪ API
 const difficulty = computed(() => (props.pkg as any).difficultyLevel);
 const enrolledCount = computed(() => (props.pkg as any).totalEnrolled);
-
-// 🔥 LẤY NGÀY DIỄN RA CHO WORKSHOP (Thay cho "12 Tháng 3" gõ cứng)
-const eventDate = computed(() => {
-  const dateStr = (props.pkg as any).startDate;
-  if (!dateStr) return null;
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return null;
-  return {
-    day: d.getDate(),
-    month: `Tháng ${d.getMonth() + 1}`
-  };
-});
+const coverImage = computed(() => (props.pkg as any).thumbnailUrl || props.pkg.image || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=800&auto=format&fit=crop');
 </script>
 
 <template>
@@ -63,20 +46,16 @@ const eventDate = computed(() => {
           :src="coverImage"
           class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
         />
-        
-        <div v-if="eventDate" class="absolute top-3 left-3 z-20 bg-orange-500 text-white px-3 py-1.5 rounded-xl flex flex-col items-center text-xs font-bold shadow-lg">
-          <span class="text-xl leading-none font-extrabold">{{ eventDate.day }}</span>
-          <span class="text-[9px] uppercase">{{ eventDate.month }}</span>
-        </div>
-        <div v-else class="absolute top-3 left-3 z-20 bg-orange-500 text-white px-3 py-1.5 rounded-xl flex items-center text-xs font-bold shadow-lg uppercase">
-          Sắp diễn ra
+        <div class="absolute top-3 left-3 z-20 bg-orange-500 text-white px-3 py-1.5 rounded-xl flex flex-col items-center text-xs font-bold shadow-lg">
+          <span class="text-xl leading-none font-extrabold">12</span>
+          <span class="text-[9px] uppercase">Tháng 3</span>
         </div>
       </div>
 
       <div class="flex-1 flex flex-col text-white">
         <div class="text-[11px] uppercase tracking-wider text-orange-300 font-bold mb-3 flex items-center gap-2">
           <div class="w-2 h-2 rounded-full bg-orange-400 animate-pulse"></div>
-          Workshop / Sự kiện
+          Workshop Online
         </div>
 
         <h3 class="text-2xl font-bold leading-tight mb-3 group-hover:text-orange-200 transition-colors line-clamp-2 drop-shadow-sm">
@@ -84,7 +63,7 @@ const eventDate = computed(() => {
         </h3>
 
         <p class="text-blue-100 text-sm line-clamp-2 mb-6 opacity-90">
-          {{ pkg.description || 'Chương trình mang lại kiến thức thực chiến và mở rộng mạng lưới quan hệ.' }}
+          {{ pkg.description }}
         </p>
 
         <div class="mt-auto flex items-center justify-between border-t border-white/10 pt-4">
@@ -146,7 +125,7 @@ const eventDate = computed(() => {
         <div class="flex items-center gap-5">
           <div class="flex items-center gap-1.5">
             <Users class="w-4 h-4 text-blue-500" />
-            <span>{{ (pkg as any).targetStudentCount ? `Tối đa ${(pkg as any).targetStudentCount} HV` : 'Lớp tiêu chuẩn' }}</span>
+            <span>Lớp tiêu chuẩn</span>
           </div>
           <div class="flex items-center gap-1.5">
             <CheckCircle2 class="w-4 h-4 text-green-500" />
@@ -162,7 +141,7 @@ const eventDate = computed(() => {
       </div>
 
       <p class="text-sm text-gray-600 line-clamp-2 mb-6 flex-1 leading-relaxed">
-        {{ pkg.description || 'Chương trình được thiết kế bài bản, tập trung vào thực chiến giúp bạn nắm vững kiến thức.' }}
+        {{ pkg.description }}
       </p>
 
       <div class="flex items-end justify-between pt-5 border-t border-gray-50 mt-auto">

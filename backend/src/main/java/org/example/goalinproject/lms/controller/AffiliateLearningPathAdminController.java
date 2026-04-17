@@ -193,4 +193,17 @@ public class AffiliateLearningPathAdminController {
                 .message("Đã xóa lộ trình thành công")
                 .build();
     }
+    @PutMapping("/{pathId}/courses/reorder")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> reorderCoursesInPath(
+            @PathVariable Long pathId,
+            @RequestBody List<Long> courseIds) {
+
+        lmsService.reorderCoursesInPath(pathId, courseIds);
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Cập nhật thứ tự khóa học thành công")
+                .build();
+    }
 }
