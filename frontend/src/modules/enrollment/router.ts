@@ -22,6 +22,12 @@ export const enrollmentRoutes: RouteRecordRaw[] = [
     meta: { title: 'Chi tiết khóa học' }
   },
   {
+    path: 'payment-result', 
+    name: 'PaymentResult',
+    component: PaymentResult,
+    meta: { title: 'Kết quả thanh toán' }
+  },
+  {
     path: 'my-learning',
     name: 'MyLearning',
     component: MyLearning,
