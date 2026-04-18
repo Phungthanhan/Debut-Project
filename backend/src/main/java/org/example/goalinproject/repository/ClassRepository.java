@@ -1,6 +1,7 @@
 package org.example.goalinproject.repository;
 
 import org.example.goalinproject.enrollment.enums.ClassStatus;
+import org.example.goalinproject.enrollment.enums.EClassType;
 import org.example.goalinproject.entity.ClassEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Repository
 public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
@@ -83,4 +85,9 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
     long countByStatusAndClassTypeId(org.example.goalinproject.enrollment.enums.ClassStatus status, Long classTypeId);
 
     List<ClassEntity> findByBlueprintIdAndStatus(Long blueprintId, ClassStatus status);
+
+    @Query("SELECT new map(c.id as id, c.title as name) FROM ClassEntity c " +
+            "JOIN ClassType ct ON c.classTypeId = ct.id " +
+            "WHERE ct.code = :typeEnum AND LOWER(c.title) LIKE LOWER(:keyword)")
+    List<Map<String, Object>> searchSimpleByTypeCode(@Param("typeEnum") EClassType typeEnum, @Param("keyword") String keyword);
 }

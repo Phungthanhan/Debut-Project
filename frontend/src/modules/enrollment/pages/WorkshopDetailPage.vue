@@ -6,9 +6,10 @@ import { useEnrollmentStore } from '../store';
 import { ElMessageBox, ElMessage } from 'element-plus';
 import { 
   Calendar, Clock, MapPin, CheckCircle2, 
-  ArrowRight, Mic2, PlayCircle, Share2, AlertCircle, User
+  ArrowRight, Mic2, PlayCircle, Share2, AlertCircle, User, Check 
 } from 'lucide-vue-next';
 
+import { TermService } from '@/modules/terms/service/term.service';
 import WorkshopSidebar from '../components/WorkshopSidebar.vue';
 
 const BookingWizard = defineAsyncComponent(() => import('../components/BookingWizard.vue'));
@@ -19,8 +20,24 @@ const store = useEnrollmentStore();
 
 const packageId = Number(route.params.id);
 const showBookingWizard = ref(false);
+const classTerm = ref<any>(null);
+const isAgreed = ref(false);
+const showTermDialog = ref(false);
+const submittingTerm = ref(false);
 
-// 🔥 FIX TS: Kiểm tra undefined chặt chẽ cho cls
+// 🌟 2. HÀM FETCH ĐIỀU KHOẢN WORKSHOP
+const fetchClassTerm = async (id: number) => {
+  try {
+    // Chú ý: Ở đây ta truyền 'WORKSHOP' để khớp với Enum Backend
+    const res: any = await TermService.getActiveTerm('WORKSHOP', id);
+    if (res.result) {
+      classTerm.value = res.result;
+    }
+  } catch (error) {
+    console.error("Lỗi khi tải điều khoản workshop:", error);
+  }
+};
+
 const workshopInfo = computed(() => {
   const pkg = store.currentPackage;
   if (!pkg || !pkg.availableClasses || pkg.availableClasses.length === 0) return null;
@@ -120,12 +137,17 @@ const calculatedAgenda = computed(() => {
 
 onMounted(async () => {
   await store.fetchWorkshopDetail(packageId);
+  if (workshopInfo.value && workshopInfo.value.classId) {
+    await fetchClassTerm(workshopInfo.value.classId);
+  }
 });
-
 const handleRegister = async () => {
-  // 🔥 FIX TS: Optional chaining cho an toàn tuyệt đối
   if (!workshopInfo.value || !workshopInfo.value?.classId) {
     ElMessage.warning("Sự kiện này hiện chưa có lớp chính thức để đăng ký.");
+    return;
+  }
+  if (classTerm.value && !isAgreed.value) {
+    showTermDialog.value = true;
     return;
   }
   
@@ -134,7 +156,6 @@ const handleRegister = async () => {
       await ElMessageBox.confirm('Xác nhận đăng ký tham gia Workshop này? (Miễn phí)', 'Đăng ký', { confirmButtonText: 'Đăng ký ngay', cancelButtonText: 'Hủy' });
       const result = await store.registerClass(workshopInfo.value.classId);
       if (result) {
-         // 🔥 FIX LỖI UX: Thông báo sát thực tế (Vào Không gian học tập)
          await ElMessageBox.alert('Bạn đã đăng ký thành công! Chi tiết sự kiện đã được cập nhật trong Không gian học tập.', 'Thành công', { type: 'success' });
          router.push('/enrollment/my-learning');
       }
@@ -143,7 +164,24 @@ const handleRegister = async () => {
     }
     return;
   }
+  
   showBookingWizard.value = true;
+};
+
+const handleAcceptTerm = async () => {
+  try {
+    submittingTerm.value = true;
+    await TermService.acceptTerm(classTerm.value.id); // Lưu bằng chứng xuống Backend
+    
+    isAgreed.value = true;
+    showTermDialog.value = false;
+    
+    handleRegister(); 
+  } catch (error) {
+     ElMessage.error("Có lỗi xảy ra khi xác nhận điều khoản.");
+  } finally {
+     submittingTerm.value = false;
+  }
 };
 
 const handleBookingSuccess = async () => {
@@ -335,6 +373,35 @@ const wizardPkg = computed(() => {
       <h3 class="text-xl font-bold text-gray-700">Sự kiện không tồn tại hoặc đã bị gỡ</h3>
       <button @click="router.push('/enrollment/packages')" class="mt-4 px-6 py-2 bg-blue-50 text-blue-600 rounded-xl font-bold hover:bg-blue-100 transition">Quay lại danh sách</button>
     </div>
+    <el-dialog 
+      v-model="showTermDialog" 
+      :title="classTerm?.title || 'Nội quy & Điều khoản Workshop'" 
+      width="750px" 
+      top="8vh"
+      class="premium-dialog"
+      append-to-body
+    >
+      <div class="mb-4 text-sm text-slate-600 bg-orange-50 p-3 rounded-lg border border-orange-100">
+        Vui lòng đọc kỹ và xác nhận đồng ý với các nội quy dưới đây để hoàn tất đăng ký sự kiện.
+      </div>
+      
+      <div class="ql-editor !p-0 max-h-[60vh] overflow-y-auto custom-scrollbar" v-html="classTerm?.content"></div>
+      
+      <template #footer>
+        <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
+          <el-button size="large" class="!rounded-xl" @click="showTermDialog = false">Hủy bỏ</el-button>
+          <el-button 
+            type="primary" 
+            size="large" 
+            class="!font-bold !px-6 !rounded-xl shadow-lg bg-orange-500 hover:bg-orange-600 border-none" 
+            :loading="submittingTerm"
+            @click="handleAcceptTerm"
+          >
+            <el-icon class="mr-2"><Check /></el-icon> Đã hiểu & Tiếp tục Đăng ký
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
 
     <BookingWizard v-if="showBookingWizard" :isOpen="showBookingWizard" :pkg="(wizardPkg as any)" :preSelectedClassId="workshopInfo?.classId" @close="showBookingWizard = false" @success="handleBookingSuccess" />
   </div>

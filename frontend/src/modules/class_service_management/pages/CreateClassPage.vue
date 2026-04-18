@@ -3,7 +3,8 @@
     class="page create-class-page min-h-screen bg-slate-50 pb-12 custom-inherit-font"
   >
     <div
-      class="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-slate-200 px-4 md:px-8 py-4 mb-8 shadow-sm transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
+      class="sticky top-0 z-[100] bg-white shadow-sm border-b border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 px-6 md:px-8 py-4 mb-8"
+      style="margin-top: -24px; margin-left: -24px; margin-right: -24px;"
     >
       <div class="flex items-center gap-4">
         <div
@@ -68,7 +69,7 @@
 
     <div class="max-w-[1600px] mx-auto px-4 md:px-8">
       <el-row :gutter="32">
-        <el-col :span="24" :lg="8" class="mb-8 lg:mb-0">
+        <el-col :span="24" :lg="10" class="mb-8 lg:mb-0">
           <div
             class="bg-white p-6 rounded-3xl shadow-lg border border-slate-200 h-full overflow-y-auto custom-scrollbar relative"
             style="max-height: 1050px"
@@ -145,13 +146,15 @@
                     <el-option
                       v-for="gv in instructorOptions"
                       :key="gv.id"
-                      :label="gv.fullName || gv.email"
+                      :label="gv.fullName ? `${gv.fullName} (${gv.email})` : gv.email"
                       :value="gv.id"
                     >
-                      <div class="flex justify-between items-center w-full">
-                        <span class="font-bold text-slate-800">{{
-                          gv.fullName || gv.email
-                        }}</span>
+                      <div class="flex justify-between items-center w-full py-1">
+                        <div class="flex flex-col leading-tight">
+                          <span class="font-bold text-slate-800">{{ gv.fullName || "Chưa cập nhật tên" }}</span>
+                          <span class="text-xs text-slate-500 mt-0.5">{{ gv.email }}</span>
+                        </div>
+                        
                         <el-tag
                           size="small"
                           type="warning"
@@ -159,8 +162,7 @@
                           round
                           v-if="gv.rankingScore"
                           class="shadow-sm"
-                          >⭐ {{ gv.rankingScore }}</el-tag
-                        >
+                        >⭐ {{ gv.rankingScore }}</el-tag>
                       </div>
                     </el-option>
                   </el-select>
@@ -248,7 +250,7 @@
                   >
                     <el-input-number
                       v-model="form.targetStudentCount"
-                      class="w-full premium-input"
+                      class="w-full premium-input-number-large"
                       size="large"
                       :disabled="isReadOnly"
                     />
@@ -256,21 +258,32 @@
                 </el-col>
               </el-row>
 
-              <el-form-item
+              <el-form-item 
                 label="Hạn đăng ký (*)"
                 prop="registrationDeadline"
-                class="font-bold text-slate-700"
+                class="font-bold text-slate-700 mb-6"
               >
                 <div class="flex gap-2 w-full">
-                  <el-date-picker
-                    v-model="form.registrationDeadline"
-                    type="datetime"
-                    class="flex-1 premium-input"
-                    size="large"
-                    format="DD/MM/YYYY HH:mm"
-                    :disabled-date="(time: Date) => time.getTime() < Date.now() - 86400000 || time.getTime() > maxDateLimit.getTime()"
-                    :disabled="isReadOnly || isClassOpen"
-                  />
+                  <el-tooltip :disabled="finalSchedules.length > 0" content="Vui lòng xếp lịch (tạo buổi học) trước khi chọn hạn đăng ký" placement="top">
+                    <div class="flex-1 w-full">
+                      <el-date-picker
+                        v-model="form.registrationDeadline"
+                        type="datetime"
+                        class="premium-input"
+                        style="width: 100% !important;" 
+                        size="large"
+                        format="DD/MM/YYYY HH:mm"
+                        :placeholder="finalSchedules.length === 0 ? 'Tạo buổi học trước...' : 'Chọn hạn đăng ký...'"
+                        :disabled-date="(time: Date) => {
+                           if (finalSchedules.length === 0) return true;
+                           
+                           const schedStart = new Date(finalSchedules[0].start || finalSchedules[0].startTime).getTime();
+                           return time.getTime() < Date.now() - 86400000 || time.getTime() >= schedStart;
+                        }"
+                        :disabled="isReadOnly || isClassOpen || finalSchedules.length === 0"
+                      />
+                    </div>
+                  </el-tooltip>
                   <el-button
                     v-if="['OPEN', 'CONFIRMED'].includes(form.status)"
                     type="warning"
@@ -299,25 +312,6 @@
                   </template>
                 </el-input>
               </el-form-item>
-
-              <div
-                class="bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100/50 mb-6 flex justify-between items-center transition-all hover:bg-indigo-50"
-              >
-                <div>
-                  <span class="text-sm font-extrabold text-slate-800 block"
-                    >Thanh toán ngay?</span
-                  >
-                  <span class="text-xs text-slate-500"
-                    >Yêu cầu đóng tiền trước khi chốt đơn.</span
-                  >
-                </div>
-                <el-switch
-                  v-model="form.requiresPaymentBeforeConfirm"
-                  :disabled="isReadOnly"
-                  style="--el-switch-on-color: #4f46e5"
-                />
-              </div>
-
               <div
                 v-if="finalSchedules.length > 0"
                 class="mt-6 pt-6 border-t border-slate-100"
@@ -367,7 +361,7 @@
           </div>
         </el-col>
 
-        <el-col :span="24" :lg="16">
+        <el-col :span="24" :lg="14">
           <div
             class="bg-white p-2 rounded-3xl shadow-lg border border-slate-200 h-full flex flex-col premium-tabs-wrapper"
           >
@@ -607,33 +601,40 @@ const form = reactive<any>({
 
 const rules = reactive({
   title: [
-    { required: true, message: "Vui lòng nhập tên lớp học!", trigger: "blur" },
-    { min: 3, message: "Tên lớp phải có ít nhất 3 ký tự!", trigger: "blur" },
-    { max: 150, message: "Tên lớp không được vượt quá 150 ký tự!", trigger: "blur" },
-    { pattern: /^[\p{L}0-9\s]+$/u, message: "Tên lớp không được chứa ký tự đặc biệt!", trigger: "blur" }
+    { required: true, message: "Vui lòng nhập tên lớp học!" },
+    { min: 3, message: "Tên lớp phải có ít nhất 3 ký tự!" },
+    { max: 150, message: "Tên lớp không được vượt quá 150 ký tự!" },
+    { pattern: /^[\p{L}0-9\s]+$/u, message: "Tên lớp không được chứa ký tự đặc biệt!" }
   ],
-  serviceId: [{ required: true, message: "Vui lòng chọn dịch vụ!", trigger: "change" }],
+  serviceId: [{ required: true, message: "Vui lòng chọn dịch vụ!" }],
   registrationDeadline: [
-    { required: true, message: "Vui lòng chọn hạn đăng ký!", trigger: "change" },
+    { required: true, message: "Vui lòng chọn hạn đăng ký!" },
     {
       validator: (rule: any, value: any, callback: any) => {
         if (!value) return callback(new Error("Vui lòng chọn hạn đăng ký!"));
         
+        if (finalSchedules.value.length === 0) {
+          return callback(new Error("Vui lòng tạo Buổi học trước để có thể đối chiếu Hạn đăng ký!"));
+        }
+
         const selectedTime = new Date(value).getTime();
         const now = Date.now();
-        
+        const scheduleStartTime = new Date(finalSchedules.value[0].start || finalSchedules.value[0].startTime).getTime();
+
+        // 🌟 ĐÃ SỬA: Chặn cả quá khứ VÀ chặn cả sau giờ khai giảng
         if (selectedTime <= now) {
           callback(new Error("Hạn đăng ký phải sau thời điểm hiện tại!"));
+        } else if (selectedTime >= scheduleStartTime) {
+          callback(new Error("Hạn đăng ký phải TRƯỚC thời gian diễn ra buổi học!"));
         } else if (selectedTime > maxDateLimit.getTime()) {
           callback(new Error("Không được xếp lịch quá 3 tháng (Tối đa 90 ngày)!"));
         } else {
           callback();
         }
-      },
-      trigger: "change",
+      }
     }
   ],
- meetLink: [
+  meetLink: [
     {
       validator: (rule: any, value: any, callback: any) => {
         if (value && value.trim() !== "") {
@@ -643,8 +644,7 @@ const rules = reactive({
           if (/[<>]/.test(value)) return callback(new Error("Link không được chứa ký tự độc hại (<, >)!"));
         }
         callback();
-      },
-      trigger: "blur"
+      }
     }
   ]
 });
@@ -827,6 +827,13 @@ const handleSaveAll = async () => {
       ElMessage.warning("Tên lớp học này đã tồn tại trong hệ thống!");
       return;
   }
+  if (finalSchedules.value.length === 0) {
+        return ElMessage.warning("Vui lòng tạo 1 buổi học cho lớp này!");
+      }
+      if (finalSchedules.value.length > 1) {
+        return ElMessage.warning("Lớp học Public chỉ được phép tạo ĐÚNG 1 BUỔI HỌC DUY NHẤT!");
+      }
+
   await formRef.value.validate(async (valid: boolean) => {
     if (valid) {
       // 1. Chặn Giảng viên (Giữ nguyên)
@@ -879,7 +886,7 @@ const handleSaveAll = async () => {
 
             const schedulePayload = {
               title: s.title,
-              startTime: moment(s.start || s.startTime).format("YYYY-MM-DDTHH:mm:ss"),
+              startTime: moment(s.start || s.startTime).format("YYYY-MM-DDTHH:mm:ss"),  
               endTime: moment(s.end || s.endTime).format("YYYY-MM-DDTHH:mm:ss"),
               meetingUrl: form.meetLink ? form.meetLink : (s.meetingUrl || ""),
             };
@@ -951,26 +958,26 @@ const selectedServiceFeedbackName = computed(() => {
   background-color: transparent;
 }
 
-/* Custom Inputs Premium */
-:deep(.premium-input .el-input__wrapper),
-:deep(.premium-input .el-select__wrapper) {
-  border-radius: 12px;
-  box-shadow: 0 0 0 1px #e2e8f0 inset;
-  background-color: #f8fafc;
-  transition: all 0.3s;
+/* 🌟 FIX SĨ SỐ TỐI ĐA TRONG SCOPED (CHUẨN 100%) */
+:deep(.premium-input-number-large.el-input-number) {
+  width: 100% !important;
 }
-:deep(.premium-input-number .el-input__wrapper) {
-  border-radius: 12px;
-  background-color: #f1f5f9;
-  cursor: not-allowed;
+:deep(.premium-input-number-large .el-input-number__increase),
+:deep(.premium-input-number-large .el-input-number__decrease) {
+  width: 45px !important;
+  background: #f8fafc !important;
+  border: none !important;
 }
-:deep(.premium-input .el-input__wrapper.is-focus),
-:deep(.premium-input .el-select__wrapper.is-focus) {
-  box-shadow: 0 0 0 2px #6366f1 inset;
-  background-color: #fff;
+/* Tắt padding của wrapper, đẩy padding thẳng vào lõi input */
+:deep(.premium-input-number-large .el-input__wrapper) {
+  padding: 0 !important; 
 }
-:deep(.premium-form .el-form-item__label) {
-  padding-bottom: 4px;
+:deep(.premium-input-number-large .el-input__inner) {
+  padding-left: 55px !important; 
+  padding-right: 55px !important;
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  color: #1e293b !important;
 }
 
 /* Custom Tabs Premium */
@@ -1033,5 +1040,15 @@ const selectedServiceFeedbackName = computed(() => {
   font-family: inherit !important;
   font-weight: 800;
   font-size: 1.2rem;
+}
+</style>
+
+<style>
+.el-select-dropdown__item {
+  height: auto !important;
+  line-height: 1.6 !important;
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+  white-space: normal !important; 
 }
 </style>

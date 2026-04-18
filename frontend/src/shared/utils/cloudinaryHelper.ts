@@ -12,7 +12,7 @@ export const optimizeCloudinaryAvatar = (
 ): string => {
   // 1. Trả về ảnh placeholder mặc định nếu không có URL
   if (!originalUrl || !originalUrl.startsWith("http")) {
-    return `https://via.placeholder.com/${size}?text=No+AVT`;
+    return `https://placehold.co/${size}x${size}/e2e8f0/64748b?text=No+AVT`;
   }
 
   // 2. Nếu không phải link Cloudinary (ví dụ link local cũ), trả về nguyên bản

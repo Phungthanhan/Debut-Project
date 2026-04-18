@@ -2,7 +2,7 @@
 import { RouterView } from 'vue-router'
 import { useAppStore } from '@/stores/app.store';
 import { onMounted } from 'vue';
-
+import SystemTermGuard from '@/modules/terms/components/SystemTermGuard.vue'; // Thay đổi đường dẫn cho đúng nơi bạn lưu file
 const appStore = useAppStore();
 
 onMounted(() => {
@@ -12,6 +12,7 @@ onMounted(() => {
 
 <template>
   <RouterView />
+  <SystemTermGuard />
 </template>
 
 <style>

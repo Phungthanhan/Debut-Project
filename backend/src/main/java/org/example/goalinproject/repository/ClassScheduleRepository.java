@@ -144,4 +144,6 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
 
     // Chỉ tìm theo thời gian kết thúc và chưa có link Record
     List<ClassSchedule> findByEndTimeBetweenAndRecordingUrlIsNull(LocalDateTime startTime, LocalDateTime endTime);
+    // Tìm danh sách lịch học của nhiều lớp học cùng lúc
+    List<ClassSchedule> findByClassIdIn(List<Long> classIds);
 }
