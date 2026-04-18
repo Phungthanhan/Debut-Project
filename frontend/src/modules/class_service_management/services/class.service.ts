@@ -61,6 +61,10 @@ export const ClassService = {
         });
     },
 
+    changeOperator(id: number, operatorId: number) {
+    return request.patch(`/admin/classes/${id}/operator`, { operatorId });
+    },
+    
     // 5. Lấy chi tiết 1 lớp (Dùng cho trang Edit)
     getClassDetail(id: number): Promise<ApiResponse> {
         return request.get(`/admin/classes/${id}`);

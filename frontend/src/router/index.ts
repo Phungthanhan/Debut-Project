@@ -36,6 +36,7 @@ import { adminDashboardRoutes } from "@/modules/admin_dashboard/router";
 import { mktAdminRoutes, mktAffiliateRoutes } from "@/modules/mkt_materials/router";
 import { analyticsRoutes } from "@/modules/analytics/router";
 import { adminCertificationRoutes, publicCertificationRoutes, studentCertificationRoutes } from "@/modules/certification/router";
+import termsRoutes from "@/modules/terms/terms.ts";
 
 // 3. ROUTE GIẢNG VIÊN (INSTRUCTOR)
 const instructorRoutes: RouteRecordRaw = {
@@ -88,8 +89,6 @@ const instructorRoutes: RouteRecordRaw = {
 
 // 4. RÁP TẤT CẢ VÀO MẢNG ROUTES CHÍNH
 const routes: RouteRecordRaw[] = [
-  // 🌟 KHU VỰC PUBLIC (Gồm Trang chủ, Về chúng tôi, Liên hệ, Điều khoản...)
-  // Giải thích: publicRoutes bên trong nó đã chứa sẵn object có path: '/' và PublicLayout rồi
   ...publicRoutes,
   
   // Các module độc lập (Không cần bọc Layout từ cha)
@@ -110,7 +109,7 @@ const routes: RouteRecordRaw[] = [
       { path: "e-contracts/manage", name: "AdminContractManager", component: () => import("@/modules/e_contract/pages/AdminContractManager.vue"), meta: { title: "Hợp Đồng" } },
       { path: "e-contracts/list", name: "AdminContractList", component: () => import("@/modules/e_contract/pages/AdminContractList.vue"), meta: { title: "Hồ sơ" } },
       // Trải phẳng toàn bộ module con của Admin
-      ...classServiceRoutes,...adminProfileRoute, ...coachingAdminRoutes, ...discManagerRoutes, ...operatingRoutes, ...classPrepRoutes, ...adminRoutes, ...adminPromotionRoutes, ...workshopRoutes, ...adminFinanceRoutes, ...crmAdminRoutes, ...adminDashboardRoutes, ...lmsAdminRoutes, ...mktAdminRoutes, ...analyticsRoutes, ...adminCertificationRoutes, ...adminReferralRoutes,
+      ...classServiceRoutes, ...termsRoutes, ...adminProfileRoute, ...coachingAdminRoutes, ...discManagerRoutes, ...operatingRoutes, ...classPrepRoutes, ...adminRoutes, ...adminPromotionRoutes, ...workshopRoutes, ...adminFinanceRoutes, ...crmAdminRoutes, ...adminDashboardRoutes, ...lmsAdminRoutes, ...mktAdminRoutes, ...analyticsRoutes, ...adminCertificationRoutes, ...adminReferralRoutes,
     ],
   },
 

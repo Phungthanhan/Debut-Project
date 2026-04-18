@@ -256,7 +256,7 @@ onMounted(() => {
             </el-icon>Lịch trực của tôi
           </el-menu-item>
         </el-sub-menu>
-        <el-sub-menu>
+        <el-sub-menu >
           <template #title>
             <span>Quản lý ctv</span>
           </template>

@@ -276,7 +276,7 @@
                       <el-checkbox v-else v-model="opt.is_correct" size="large" class="z-10" :disabled="q.fromBank"></el-checkbox>
                       <el-input v-model="opt.content" placeholder="Nội dung đáp án..." class="flex-1" :class="{'correct-option-input': q.question_type === 'SINGLE_CHOICE' ? oIndex === q.correctIndex : opt.is_correct}" :disabled="q.fromBank" />
                       <el-button v-if="!q.fromBank" type="danger" text circle size="small" class="opacity-0 group-hover:opacity-100 transition-opacity" @click="removeOption(qIndex, Number(oIndex))">Xóa</el-button>
-                      <span v-if="opt.is_correct" class="absolute -left-1 text-[9px] bg-green-500 text-white px-1.5 py-0.5 rounded font-bold uppercase z-20">Đúng</span>
+                      <span v-if="opt.is_correct" class="absolute -left-1 text-[9px] bg-green-500 text-white px-1.5 py-0.5 rounded font-bold uppercase z-20 pointer-events-none">Đúng</span>
                     </div>
                     <el-button v-if="!q.fromBank" type="primary" plain size="small" class="mt-3 !rounded-lg" @click="addOption(qIndex)">Thêm đáp án</el-button>
                   </div>
@@ -737,7 +737,13 @@ const addQuestion = () => {
 };
 
 const removeQuestion = (qIndex: number) => { quizForm.questions.splice(qIndex, 1); };
-const addOption = (qIndex: number) => { quizForm.questions[qIndex].options.push({ content: "", is_correct: false }); };
+const addOption = (qIndex: number) => { 
+  if (quizForm.questions[qIndex].options.length >= 4) {
+    ElMessage.warning("Một câu hỏi trắc nghiệm chỉ được có tối đa 4 đáp án!");
+    return;
+  }
+  quizForm.questions[qIndex].options.push({ content: "", is_correct: false }); 
+};
 const removeOption = (qIndex: number, oIndex: number) => { quizForm.questions[qIndex].options.splice(oIndex, 1); };
 
 const handleTypeChange = (qIndex: number) => {
@@ -761,51 +767,81 @@ const handleSaveQuiz = async () => {
     return;
   }
   
-  //  CHẶN LƯU NẾU KHO THIẾU CÂU HỎI
-  if (isNotEnoughQuestions.value) { 
+if (isNotEnoughQuestions.value) { 
     ElMessage.error("Không đủ câu hỏi trong ngân hàng để bốc ngẫu nhiên!");
     return; 
   }
 
-for (const q of quizForm.questions) {
+  // 🌟 1. CHECK TRÙNG LẶP NỘI DUNG GIỮA CÁC CÂU HỎI
+  const questionContents = quizForm.questions.map((q: any) => q.content ? q.content.trim().toLowerCase() : "");
+  const uniqueQuestions = new Set(questionContents);
+  if (uniqueQuestions.size !== questionContents.length) {
+    ElMessage.warning("Có câu hỏi bị trùng lặp nội dung trong danh sách! Vui lòng kiểm tra lại.");
+    return;
+  }
+
+  for (const q of quizForm.questions) {
     const contentTrimmed = q.content ? q.content.trim() : "";
-    
     if (!contentTrimmed) {
       ElMessage.warning("Vui lòng điền đầy đủ nội dung câu hỏi ghim!");
       return;
     }
 
+    // 🌟 2. KIỂM TRA ĐỘ DÀI CÂU HỎI (CHUNG CHO MỌI LOẠI)
+    if (contentTrimmed.length < 5 || contentTrimmed.length > 500) {
+      ElMessage.warning("Nội dung câu hỏi phải từ 5 đến 500 ký tự!");
+      return;
+    }
+
     // ====================================================
-    // 🌟 VALIDATE ĐẶC BIỆT DÀNH CHO CÂU TỰ LUẬN (ESSAY)
+    // 🌟 VALIDATE DÀNH CHO CÂU TỰ LUẬN (ESSAY)
     // ====================================================
     if (q.question_type === "ESSAY" || (q as any).questionType === "ESSAY") {
-      // 1. Check độ dài nội dung câu hỏi
-      if (contentTrimmed.length < 5 || contentTrimmed.length > 500) {
-        ElMessage.warning("Nội dung câu hỏi Tự luận phải từ 5 đến 500 ký tự!");
-        return;
-      }
-
       const explanationTrimmed = q.explanation ? q.explanation.trim() : "";
-
-      // 2. Chấm Tự Động (AUTO_PASS) -> Bắt buộc có Đáp án mẫu
+      
+      // Chấm Tự Động (AUTO_PASS) -> Bắt buộc có Đáp án mẫu
       if ((q.gradingMode === "AUTO_PASS" || (q as any).grading_mode === "AUTO_PASS") && !explanationTrimmed) {
         ElMessage.warning("Chế độ Chấm Tự Động: BẮT BUỘC phải điền Đáp án mẫu / Tiêu chí!");
         return;
       }
 
-      // 3. Check độ dài Đáp án mẫu (Nếu có điền)
+      // Check độ dài Đáp án mẫu (Nếu có điền)
       if (explanationTrimmed && (explanationTrimmed.length < 5 || explanationTrimmed.length > 500)) {
         ElMessage.warning("Đáp án mẫu / Tiêu chí phải từ 5 đến 500 ký tự!");
         return;
       }
     } 
     else {
-      if (q.options.some((o: any) => !o.content)) {
+      if (q.options.length < 2) {
+        ElMessage.warning("Câu hỏi trắc nghiệm phải có ít nhất 2 đáp án!");
+        return;
+      }
+
+      if (q.options.some((o: any) => !o.content || !o.content.trim())) {
         ElMessage.warning("Vui lòng điền đầy đủ nội dung các đáp án trắc nghiệm!");
         return;
       }
-      if (q.question_type === "MULTIPLE_CHOICE" && q.options.filter((o: any) => o.is_correct).length === 0) {
-        ElMessage.warning('Câu "Nhiều đáp án" phải có ít nhất 1 đáp án đúng!');
+
+      // 🌟 CHECK TRÙNG LẶP ĐÁP ÁN TRONG CÙNG 1 CÂU HỎI
+      const optionContents = q.options.map((o: any) => o.content.trim().toLowerCase());
+      const uniqueOptions = new Set(optionContents);
+      if (uniqueOptions.size !== optionContents.length) {
+        ElMessage.warning(`Các đáp án trong câu hỏi "${contentTrimmed.substring(0, 20)}..." đang bị trùng lặp nội dung!`);
+        return;
+      }
+
+      // 🌟 CHECK ĐIỀU KIỆN SỐ LƯỢNG ĐÁP ÁN ĐÚNG
+      const correctCount = q.options.filter((o: any) => o.is_correct || o.isCorrect).length;
+
+      // Loại 1 Đáp án -> Bắt buộc có CHÍNH XÁC 1 đáp án đúng
+      if (q.question_type === "SINGLE_CHOICE" && correctCount !== 1) {
+        ElMessage.warning(`Câu hỏi "${contentTrimmed.substring(0, 20)}...": Loại "1 Đáp án" bắt buộc phải chọn 1 đáp án đúng!`);
+        return;
+      }
+
+      // Loại Nhiều Đáp án -> Bắt buộc có TỪ 2 ĐÁP ÁN ĐÚNG TRỞ LÊN
+      if (q.question_type === "MULTIPLE_CHOICE" && correctCount < 1) {
+        ElMessage.warning(`Câu hỏi "${contentTrimmed.substring(0, 20)}...": Loại "Nhiều đáp án" phải có ít nhất 1 đáp án đúng!`);
         return;
       }
     }
@@ -924,5 +960,18 @@ const openCertificateManager = (course: any) => {
 .custom-scrollbar::-webkit-scrollbar-thumb {
   border-radius: 999px;
   background: #cbd5e1;
+}
+.custom-quiz-tabs :deep(.el-tabs__content) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.custom-quiz-tabs :deep(.el-tab-pane) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 100%;
 }
 </style>

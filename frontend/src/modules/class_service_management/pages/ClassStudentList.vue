@@ -105,8 +105,8 @@
 
         <el-table-column label="Xóa" width="80" align="center">
           <template #default="{ row }">
-            <div v-if="row.status !== 'CANCELLED'">
-              <el-popconfirm
+            <div v-if="['REGISTERED', 'STUDYING'].includes(row.status)">
+               <el-popconfirm
                 title="Xóa học viên khỏi lớp?"
                 width="200"
                 confirm-button-type="danger"
@@ -123,6 +123,19 @@
                   />
                 </template>
               </el-popconfirm>
+            </div>
+            
+            <div v-else>
+               <el-tooltip content="Không thể thao tác ở trạng thái này" placement="top">
+                  <el-button
+                    disabled
+                    type="info"
+                    plain
+                    circle
+                    size="small"
+                    icon="Lock"
+                  />
+                </el-tooltip>
             </div>
           </template>
         </el-table-column>

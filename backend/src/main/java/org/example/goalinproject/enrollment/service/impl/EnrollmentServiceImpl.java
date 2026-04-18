@@ -159,6 +159,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             }
 
             return MyClassResponse.builder()
+                    .participationId(p.getId())
                     .classId(tc.getId()).title(tc.getTitle()).thumbnail(tc.getThumbnail())
                     .instructorName(instructorName).classTypeName(classTypeName)
                     .startTime(start != null ? start : LocalDateTime.now().plusDays(7))

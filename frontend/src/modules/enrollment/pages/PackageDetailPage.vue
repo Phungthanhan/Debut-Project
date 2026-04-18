@@ -8,8 +8,8 @@ import {
   CheckCircle, Users, Clock, ShieldCheck, Zap, 
   BookOpen, Star, Target, Lightbulb, Map, ListChecks, GraduationCap
 } from 'lucide-vue-next';
-
-// Import Component Sidebar vừa tách
+import { TermService } from '@/modules/terms/service/term.service';
+import { Check } from '@element-plus/icons-vue'; // Import icon Check cho nút đồng ý
 import PackageSidebar from '../components/PackageSidebar.vue';
 import { formatCurrency } from '@/shared/utils/format';
 
@@ -22,14 +22,32 @@ const store = useEnrollmentStore();
 const packageId = Number(route.params.id);
 const selectedClassId = ref<number | null>(null);
 const showBookingWizard = ref(false);
+const classTerm = ref<any>(null);
+const isAgreed = ref(false);
+const showTermDialog = ref(false);
+const submittingTerm = ref(false);
+
+const fetchClassTerm = async (id: number) => {
+  try {
+    const res: any = await TermService.getActiveTerm('CLASS', id);
+    if (res.result) {
+      classTerm.value = res.result;
+    }
+  } catch (error) {
+    console.error("Lỗi khi tải điều khoản lớp học:", error);
+  }
+};
 
 onMounted(async () => {
   await store.fetchPackageDetail(packageId);
   if (store.packages.length === 0) {
     await store.fetchPackages();
   }
+  
   if (nearestClass.value) {
     selectedClassId.value = nearestClass.value.id;
+    // Lấy điều khoản dựa trên ID của lớp học gần nhất
+    await fetchClassTerm(nearestClass.value.id);
   }
 });
 
@@ -74,12 +92,34 @@ const handleRegisterClick = () => {
     ElMessage.warning('Khóa học này hiện đang cập nhật lịch khai giảng mới. Vui lòng quay lại sau!');
     return;
   }
+  
   if (nearestClass.value) {
     selectedClassId.value = nearestClass.value.id;
+  }
+  if (classTerm.value && !isAgreed.value) {
+    showTermDialog.value = true;
+    return;
   }
   showBookingWizard.value = true;
 };
 
+const handleAcceptTerm = async () => {
+  try {
+    submittingTerm.value = true;
+    // Gọi API lưu bằng chứng đã đồng ý
+    await TermService.acceptTerm(classTerm.value.id);
+    
+    isAgreed.value = true;
+    showTermDialog.value = false;
+    
+    // Tự động mở form đăng ký/thanh toán ngay sau khi đồng ý
+    showBookingWizard.value = true; 
+  } catch (error) {
+     ElMessage.error("Có lỗi xảy ra khi xác nhận điều khoản.");
+  } finally {
+     submittingTerm.value = false;
+  }
+};
 // NÚT CHAT BÁO BẢO TRÌ
 const handleChatClick = () => {
   ElMessage.info('Hệ thống Live Chat đang được nâng cấp. Vui lòng liên hệ Hotline: 1900 xxxx để được hỗ trợ nhanh nhất.');
@@ -309,4 +349,5 @@ const handleRelatedClick = (id: number) => {
     />
 
   </div>
+  
 </template>

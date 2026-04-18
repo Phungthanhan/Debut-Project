@@ -58,6 +58,16 @@ export const EnrollmentAPI = {
     });
   },
 
+  resolveRefund: (participationId: number) => {
+    return request.post(`/enrollment/participations/${participationId}/resolve-refund`);
+  },
+
+  resolveTransfer: (participationId: number, newClassId: number) => {
+    return request.post(`/enrollment/participations/${participationId}/resolve-transfer`, null, {
+      params: { newClassId }
+    });
+  },
+
   getMyClasses(params: { page?: number; limit?: number } = {}) {
     return request.get<ApiResponse<PageResponse<MyClass>>>('/enrollment/my/classes', { params });
   },
