@@ -3,6 +3,7 @@ package org.example.goalinproject.disc.test.service.impl;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.coaching_group.enums.WalletTransactionType;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.common.payment.vnpay.service.VnPayService;
@@ -40,6 +41,11 @@ public class PaymentServiceImpl implements PaymentService {
     private final StudentProfileRepository studentProfileRepository;
     private final org.example.goalinproject.referral.service.ReferralService referralService;
     private final UserRepository userRepository;
+    // Thêm 2 dependency này ở đầu class PaymentServiceImpl
+    private final UserWalletRepository userWalletRepository;
+    private final WalletTransactionRepository walletTransactionRepository;
+
+    private final ReferralCodeRepository referralCodeRepo;
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
@@ -117,7 +123,7 @@ public class PaymentServiceImpl implements PaymentService {
                 finalAmount = finalAmount.subtract(refResponse.getDiscountAmount());
 
                 // Tùy chọn: Nếu bạn có entity ReferralCodeRepository, lấy ID ra để lưu vào Transaction
-                // referralCodeIdToSave = referralCodeRepo.findByCode(request.getReferralCode()).get().getId();
+                 referralCodeIdToSave = referralCodeRepo.findByCode(request.getReferralCode()).get().getId();
             } else {
                 throw new AppException(ErrorCode.INVALID_REQUEST); // Hoặc ném lỗi báo mã sai
             }
@@ -165,6 +171,7 @@ public class PaymentServiceImpl implements PaymentService {
                 .currency("VND")
                 .txnRef(txnRef)
                 .bankCode(request.getBankCode())
+                .referralCodeId(referralCodeIdToSave)
                 .build();
 
         // NOTE: Your entity has `voucherIssuanceId` but not a direct `voucherId`.
@@ -265,6 +272,10 @@ public class PaymentServiceImpl implements PaymentService {
             recordVoucherUsage(txn);
             paymentRepository.save(txn);
 
+            if (txn.getReferralCodeId() != null) {
+                referralService.processReferralSuccess(txn.getId());
+            }
+
             // [NEW] Officially decrement voucher usage if not already handled or if using a reservation system
             // Note: Since we don't have voucherId directly in the transaction entity in your schema (only voucherIssuanceId),
             // we rely on the creation step logic. If you need strict inventory management on callback,
@@ -346,6 +357,11 @@ public class PaymentServiceImpl implements PaymentService {
                 recordVoucherUsage(txn);
                 paymentRepository.save(txn);
 
+                // 🔥 THÊM ĐOẠN NÀY: PHÁT THƯỞNG HOA HỒNG KHI VNPAY IPN SUCCESS
+                if (txn.getReferralCodeId() != null) {
+                    referralService.processReferralSuccess(txn.getId());
+                }
+
                 if (txn.getDiscTestAttemptId() != null) {
                     DiscTestAttempt attempt = attemptRepository.findById(txn.getDiscTestAttemptId()).orElse(null);
                     if (attempt != null) {
@@ -383,5 +399,101 @@ public class PaymentServiceImpl implements PaymentService {
         } else {
             log.info("Attempt {} requires extra steps (Holland/Survey). AI generation is skipped for now.", attempt.getId());
         }
+    }
+
+    // =================================================================
+    // MỚI: THANH TOÁN BẰNG VÍ WALLET
+    // =================================================================
+    @Override
+    @Transactional
+    public String processWalletPayment(Long userId, CreatePaymentRequest request) {
+        // 1. Lấy thông tin bài Test
+        DiscTestAttempt attempt = attemptRepository.findById(request.getDiscAttemptId())
+                .orElseThrow(() -> new RuntimeException("Bài test không tồn tại"));
+
+        if (!attempt.getUserId().equals(userId)) throw new RuntimeException("Access Denied");
+        if (attempt.getResultLevel() == DiscResultLevel.FULL) throw new RuntimeException("Bài test đã được mở khóa");
+
+        StudentProfiles studentProfile = studentProfileRepository.findByUserId(userId).orElseThrow();
+        DiscTest discTest = attempt.getDiscTest();
+        BigDecimal originalPrice = (discTest.getPrice() != null) ? discTest.getPrice() : BigDecimal.ZERO;
+
+        // 2. TÍNH TOÁN GIÁ CUỐI CÙNG (Giống hệt luồng VNPAY)
+        PriceCalculationResponse priceInfo = clientTestVoucherService.calculatePaymentAmount(userId, originalPrice, request.getVoucherCode());
+        BigDecimal finalAmount = priceInfo.getFinalPrice();
+
+        Long referralCodeIdToSave = null;
+        if (request.getReferralCode() != null && !request.getReferralCode().isBlank()) {
+            User currentUser = userRepository.findById(userId).orElseThrow();
+            var refResponse = referralService.validateCode(request.getReferralCode(), null, currentUser);
+            if (refResponse.isValid()) {
+                finalAmount = finalAmount.subtract(refResponse.getDiscountAmount());
+                referralCodeIdToSave = referralCodeRepo.findByCode(request.getReferralCode()).get().getId();
+            } else {
+                throw new RuntimeException("Mã giới thiệu không hợp lệ");
+            }
+        }
+        if (finalAmount.compareTo(BigDecimal.ZERO) < 0) finalAmount = BigDecimal.ZERO;
+
+        // 3. TRỪ TIỀN TRONG VÍ (NẾU SỐ TIỀN > 0)
+        if (finalAmount.compareTo(BigDecimal.ZERO) > 0) {
+            // Lấy ví (dùng lock để tránh race condition)
+            UserWallet wallet = userWalletRepository.findByUserIdWithLock(userId)
+                    .orElseThrow(() -> new RuntimeException("Bạn chưa có ví trên hệ thống"));
+
+            if (wallet.getAvailableCredit().compareTo(finalAmount) < 0) {
+                throw new RuntimeException("Số dư ví không đủ. Vui lòng nạp thêm hoặc dùng VNPAY.");
+            }
+
+            // Trừ tiền và lưu lại
+            wallet.setAvailableCredit(wallet.getAvailableCredit().subtract(finalAmount));
+            userWalletRepository.save(wallet);
+
+            // Lưu lịch sử giao dịch ví
+            WalletTransaction wTx = new WalletTransaction();
+            wTx.setWalletId(wallet.getId());
+            wTx.setAmount(finalAmount.negate()); // Số âm vì bị trừ
+            wTx.setTransactionType(WalletTransactionType.PAYMENT);
+            wTx.setReferenceId(attempt.getId());
+            wTx.setNote("Thanh toán bài test DISC #" + attempt.getId());
+            walletTransactionRepository.save(wTx);
+        }
+
+        // 4. MỞ KHÓA BÀI TEST & LƯU LỊCH SỬ THANH TOÁN
+        attempt.setResultLevel(DiscResultLevel.FULL);
+        attemptRepository.save(attempt);
+
+        String txnRef = "DISC_WALLET_" + attempt.getId() + "_" + System.currentTimeMillis();
+        PaymentTransaction txn = PaymentTransaction.builder()
+                .userId(userId)
+                .studentId(studentProfile.getId())
+                .discTestAttemptId(attempt.getId())
+                .transactionType(TransactionType.DISC)
+                .amount(finalAmount)
+                .originalAmount(originalPrice)
+                .voucherId(priceInfo.getVoucherId())
+                .status(TransactionStatus.PAID) // PAID LUÔN THAY VÌ PENDING
+                .provider("WALLET") // GHI NHẬN LÀ THANH TOÁN VÍ
+                .currency("VND")
+                .txnRef(txnRef)
+                .paymentTime(LocalDateTime.now())
+                .referralCodeId(referralCodeIdToSave)
+                .build();
+
+        paymentRepository.save(txn);
+
+        if (priceInfo.getVoucherId() != null) {
+            recordVoucherUsage(txn); // Trừ lượt dùng voucher
+        }
+        // 🔥 GỌI HÀM PHÁT THƯỞNG CHO NGƯỜI GIỚI THIỆU NGAY VÀ LUÔN!
+        if (referralCodeIdToSave != null) {
+            referralService.processReferralSuccess(txn.getId());
+        }
+
+        // Phát thưởng referral (nếu có) - Nhớ truyền referralCodeIdToSave vào txn nếu bạn có luồng này
+        triggerAiIfNotRequiredExtraSteps(attempt, discTest);
+
+        // Trả về thẳng link kết quả để Frontend redirect
+        return frontendUrl + "/disc/result/" + attempt.getId();
     }
 }

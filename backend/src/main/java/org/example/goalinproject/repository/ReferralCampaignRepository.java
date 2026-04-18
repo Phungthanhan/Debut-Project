@@ -18,6 +18,10 @@ public interface ReferralCampaignRepository extends JpaRepository<ReferralCampai
     @Query(value = "SELECT * FROM referral_campaigns WHERE is_active = true AND start_at <= :now AND (end_at IS NULL OR end_at >= :now) ORDER BY id DESC LIMIT 1", nativeQuery = true)
     Optional<ReferralCampaign> findActiveCampaign(@Param("now") LocalDateTime now);
 
+    // // Common
+    //    @Query("SELECT c FROM ReferralCampaign c WHERE c.isActive = true AND c.startAt <= :now AND (c.endAt IS NULL OR c.endAt >= :now)")
+    //    Optional<ReferralCampaign> findActiveCampaign(LocalDateTime now);
+
     // Super Admin
     boolean existsByName(String name);
 
