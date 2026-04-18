@@ -20,4 +20,6 @@ public interface PaymentService {
 
     // Xử lý IPN (Server gọi Server)
     VnPayIpnResponse processDiscIpn(HttpServletRequest request);
+
+    String processWalletPayment(Long userId, CreatePaymentRequest request);
 }

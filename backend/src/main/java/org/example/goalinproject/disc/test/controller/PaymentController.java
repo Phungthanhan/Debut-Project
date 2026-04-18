@@ -89,4 +89,13 @@ public class PaymentController {
         );
         return ResponseEntity.ok(ApiResponse.success(response));
     }
+
+    @PostMapping("/pay-with-wallet")
+    public ResponseEntity<ApiResponse<String>> payWithWallet(
+            @RequestBody CreatePaymentRequest requestPayload,
+            @CurrentUser User user) {
+
+        String resultUrl = paymentService.processWalletPayment(user.getId(), requestPayload);
+        return ResponseEntity.ok(ApiResponse.success(resultUrl));
+    }
 }

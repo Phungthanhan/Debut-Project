@@ -118,4 +118,7 @@ public class ClassEntity {
     // Nó sẽ tự động map vào biến currentStudents
     @Formula("(SELECT COUNT(*) FROM class_participations cp WHERE cp.class_id = id AND cp.status IN ('REGISTERED', 'STUDYING'))")
     private Integer currentStudents;
+
+    @Column(name = "cancel_reason", columnDefinition = "TEXT")
+    private String cancelReason;
 }

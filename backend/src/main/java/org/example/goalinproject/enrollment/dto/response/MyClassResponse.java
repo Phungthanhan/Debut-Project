@@ -14,7 +14,7 @@ public class MyClassResponse {
     private String thumbnail;
     private String instructorName;
     private EClassType classTypeName;
-
+    private Long participationId;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private LocalDateTime nextSession; // Buổi học tới

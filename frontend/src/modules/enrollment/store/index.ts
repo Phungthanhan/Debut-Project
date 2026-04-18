@@ -38,7 +38,7 @@ export const useEnrollmentStore = defineStore('enrollment', {
     feedbackMentors: [] as any[],
     myFeedbackResponse: null as any,
     isFetchingFeedback: false,
- 
+    pendingOrders: [] as any[],
   }),
 
   getters: {
