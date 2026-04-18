@@ -74,4 +74,34 @@ public class ReferralController {
         referralService.toggleReferralCode(id);
         return ResponseEntity.ok(ApiResponse.builder().code(1000).message("Thành công").build());
     }
+    @GetMapping("/config")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<?> getDefaultConfig() {
+        return ResponseEntity.ok(ApiResponse.builder()
+                .code(1000)
+                .result(referralService.getDefaultConfig())
+                .build());
+    }
+
+    @PutMapping("/config")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<?> updateDefaultConfig(
+            @RequestBody org.example.goalinproject.referral.dto.request.ReferralConfigDto dto,
+            @CurrentUser User currentUser) { // 🔥 Lấy user hiện tại để lưu updatedBy
+
+        referralService.updateDefaultConfig(dto, currentUser.getId());
+
+        return ResponseEntity.ok(ApiResponse.builder().code(1000).message("Cập nhật cấu hình thành công!").build());
+    }
+
+    @PostMapping("/fix-legacy-codes")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<?> fixLegacyCodes() {
+        int count = referralService.fixLegacyReferralCodes();
+        return ResponseEntity.ok(ApiResponse.builder()
+                .code(1000)
+                .message("Đã chuẩn hóa thành công " + count + " mã giới thiệu cũ!")
+                .result(count)
+                .build());
+    }
 }

@@ -1,4 +1,5 @@
 import { type RouteRecordRaw } from 'vue-router';
+import ReferralDefaultConfig from './pages/ReferralDefaultConfig.vue';
 
 const ReferralSimple = () => import('./pages/ReferralSimple.vue');
 const ReferralSmartView = () => import('./pages/ReferralSmartView.vue'); 
@@ -69,5 +70,11 @@ export const superAdminReferralRoutes: RouteRecordRaw[] = [
       requiresAuth: true,
       roles: ["SUPER_ADMIN"] // Chỉ Boss mới được vào
     },
+  },
+  {
+    path: 'referral-default-config',
+    name: 'ReferralDefaultConfig',
+    component: ReferralDefaultConfig,
+    meta: { title: 'Cấu hình Referral Mặc định', requiresAuth: true, roles: ["SUPER_ADMIN"] }
   }
 ];

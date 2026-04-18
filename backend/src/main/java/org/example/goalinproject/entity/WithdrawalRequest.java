@@ -47,6 +47,9 @@ public class WithdrawalRequest {
     @Column(name = "transaction_code", length = 100)
     private String transactionCode;
 
+    @Column(name = "receipt_url", length = 1000)
+    private String receiptUrl;
+
     @Column(name = "admin_note", length = 500)
     private String adminNote;
 

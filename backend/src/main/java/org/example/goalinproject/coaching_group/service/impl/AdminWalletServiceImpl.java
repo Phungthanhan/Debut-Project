@@ -45,6 +45,7 @@ public class AdminWalletServiceImpl implements AdminWalletService {
     private final HttpServletRequest httpServletRequest;
     private final UserRepository userRepository;
 
+
     @Override
     public List<AdminWithdrawalResponse> getWithdrawalRequests(String status) {
         List<WithdrawalRequest> requests = (status != null && !status.isEmpty())
@@ -114,7 +115,7 @@ public class AdminWalletServiceImpl implements AdminWalletService {
             throw new RuntimeException("Yêu cầu này không ở trạng thái chờ nhân viên xử lý");
         }
 
-        BigDecimal THRESHOLD_MANAGER = new BigDecimal("5000000");
+        BigDecimal THRESHOLD_MANAGER = new BigDecimal("5000000"); // 5 Triệu
 
         if (withdrawReq.getAmount().compareTo(THRESHOLD_MANAGER) >= 0) {
             if (request.getTxCode() == null || request.getTxCode().trim().isEmpty()) {
@@ -128,18 +129,25 @@ public class AdminWalletServiceImpl implements AdminWalletService {
             this.saveLog(admin, withdrawReq, "PROPOSE_APPROVAL",
                     "Đã kiểm tra đối soát, đề xuất Quản lý duyệt chi. Ghi chú NV: " + request.getTxCode());
         } else {
+            // ✅ Lệnh nhỏ: Nhân viên tự duyệt
             if (request.getTxCode() == null || request.getTxCode().trim().isEmpty()) {
                 throw new RuntimeException("Thao tác thất bại: Bắt buộc cung cấp Mã giao dịch (Trace ID) ngân hàng để làm chứng từ đối soát!");
             }
 
+            // 🔥 BẮT BUỘC CÓ ẢNH BIÊN LAI (UNC)
+            if (request.getReceiptUrl() == null || request.getReceiptUrl().trim().isEmpty()) {
+                throw new RuntimeException("Thao tác thất bại: Bắt buộc đính kèm ảnh Ủy nhiệm chi / Chuyển khoản!");
+            }
+
             withdrawReq.setStatus(WithdrawalStatus.APPROVED);
             withdrawReq.setTransactionCode(request.getTxCode());
+            withdrawReq.setReceiptUrl(request.getReceiptUrl()); // 🔥 LƯU VÀO DB
             withdrawReq.setAdminNote("Đã chuyển khoản (Mã GD: " + request.getTxCode() + ")");
             withdrawalRequestRepository.save(withdrawReq);
 
             WalletTransaction tx = new WalletTransaction();
             tx.setWalletId(withdrawReq.getWalletId());
-            tx.setAmount(withdrawReq.getAmount().negate()); // Ghi nhận số âm
+            tx.setAmount(withdrawReq.getAmount().negate());
             tx.setTransactionType(WalletTransactionType.WITHDRAWAL);
             tx.setReferenceId(withdrawReq.getId());
             tx.setNote("Rút tiền thành công về ngân hàng (Mã GD: " + request.getTxCode() + ")");
@@ -151,7 +159,6 @@ public class AdminWalletServiceImpl implements AdminWalletService {
         return true;
     }
 
-    // 🔥 HÀM MỚI CHO SẾP
     @Override
     @Transactional
     public Boolean approveByManager(Long withdrawId, ApproveWithdrawalRequest request, User manager) {
@@ -166,8 +173,14 @@ public class AdminWalletServiceImpl implements AdminWalletService {
             throw new RuntimeException("Thao tác thất bại: Quản lý vui lòng nhập Mã giao dịch (Trace ID) để hoàn tất đối soát!");
         }
 
+        // 🔥 BẮT BUỘC CÓ ẢNH BIÊN LAI (UNC)
+        if (request.getReceiptUrl() == null || request.getReceiptUrl().trim().isEmpty()) {
+            throw new RuntimeException("Thao tác thất bại: Bắt buộc đính kèm ảnh Ủy nhiệm chi / Chuyển khoản!");
+        }
+
         withdrawReq.setStatus(WithdrawalStatus.APPROVED);
         withdrawReq.setTransactionCode(request.getTxCode());
+        withdrawReq.setReceiptUrl(request.getReceiptUrl()); // 🔥 LƯU VÀO DB
         withdrawReq.setAdminNote("Sếp đã duyệt (Mã GD: " + request.getTxCode() + ")");
         withdrawalRequestRepository.save(withdrawReq);
 
@@ -317,4 +330,5 @@ public class AdminWalletServiceImpl implements AdminWalletService {
 
         return adminWalletLogRepository.searchLogs(safeKeyword, safeAction, pageable);
     }
+
 }

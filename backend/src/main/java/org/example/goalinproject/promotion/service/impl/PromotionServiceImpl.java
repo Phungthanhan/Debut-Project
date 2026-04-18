@@ -35,6 +35,10 @@ public class PromotionServiceImpl implements PromotionService {
     // ========================================================================
     @Override
     public VoucherValidateResult validateVoucher(String code, BigDecimal orderAmount, Long packageId, User currentUser) {
+        if (code == null || code.trim().isEmpty()) {
+            return new VoucherValidateResult(false, BigDecimal.ZERO, "Không có mã giảm giá", null);
+        }
+
         if (!systemConfigService.isFeatureEnabled("FEATURE_VOUCHER")) {
             return new VoucherValidateResult(false, BigDecimal.ZERO, "Tính năng voucher đang bảo trì.", null);
         }
@@ -83,12 +87,13 @@ public class PromotionServiceImpl implements PromotionService {
 
         return new VoucherValidateResult(true, discountAmount, "Áp dụng thành công", voucher.getId());
     }
-
-    // ========================================================================
     // 2. VALIDATE REFERRAL
-    // ========================================================================
     @Override
     public ReferralValidateResult validateReferral(String code, Long currentUserId) {
+        if (code == null || code.trim().isEmpty()) {
+            return new ReferralValidateResult(false, BigDecimal.ZERO, "Không có mã giới thiệu", null, "NONE");
+        }
+
         if (!systemConfigService.isFeatureEnabled("FEATURE_REFERRAL")) return new ReferralValidateResult(false, BigDecimal.ZERO, "Bảo trì.", null, "NONE");
 
         Optional<ReferralCode> referralOpt = referralRepo.findByCode(code);
@@ -97,21 +102,22 @@ public class PromotionServiceImpl implements PromotionService {
             if (!Boolean.TRUE.equals(referral.getIsActive())) throw new RuntimeException("Mã bị khóa.");
             if (referral.getOwnerId().equals(currentUserId)) throw new RuntimeException("Không thể tự nhập mã.");
 
-            return new ReferralValidateResult(true, new BigDecimal("50000"), "Hợp lệ", referral.getId(), "REFERRAL");
+            // 🔥 FIX BUG CŨ: Trả về BigDecimal.ZERO để mã giới thiệu KHÔNG LÀM GIẢM GIÁ TIỀN
+            return new ReferralValidateResult(true, BigDecimal.ZERO, "Hợp lệ", referral.getId(), "REFERRAL");
         }
 
-        // Check Hidden Voucher
+        // Check Hidden Voucher (Trường hợp mã công ty phát hành nhưng để ẩn)
         Optional<Voucher> voucherOpt = voucherRepo.findByCode(code);
         if (voucherOpt.isPresent()) {
             Voucher voucher = voucherOpt.get();
-            if (Boolean.TRUE.equals(voucher.getIsVisible())) throw new RuntimeException("Mã công khai, chọn trong list.");
-            if (voucher.getStatus() != VoucherStatus.ACTIVE) throw new RuntimeException("Mã không khả dụng.");
+            if (Boolean.TRUE.equals(voucher.getIsVisible())) throw new RuntimeException("Mã công khai, vui lòng chọn trong danh sách.");
+            if (voucher.getStatus() != VoucherStatus.ACTIVE) throw new RuntimeException("Mã giảm giá không khả dụng.");
+
             return new ReferralValidateResult(true, BigDecimal.ZERO, "Mã ưu đãi hợp lệ", voucher.getId(), "VOUCHER");
         }
 
         throw new RuntimeException("Mã không tồn tại.");
     }
-
     // ========================================================================
     // 3. AVAILABLE VOUCHERS
     // ========================================================================
