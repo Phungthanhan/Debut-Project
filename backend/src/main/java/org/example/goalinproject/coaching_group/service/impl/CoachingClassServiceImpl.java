@@ -324,6 +324,9 @@ public class CoachingClassServiceImpl implements CoachingClassService {
     // =================================================================
     // 4. XEM TRƯỚC HỦY VÀ HOÀN TIỀN
     // =================================================================
+    // =================================================================
+    // 4. XEM TRƯỚC HỦY VÀ HOÀN TIỀN
+    // =================================================================
     @Override
     public CancelPreviewResponse previewCancelRefund(Long userId, Long pathwayId) {
         log.info("Preview refund for User {} and Pathway ID {}", userId, pathwayId);
@@ -348,7 +351,6 @@ public class CoachingClassServiceImpl implements CoachingClassService {
             totalPaid = pathway.getPrice();
         }
 
-        // 🔥 FIX 3: ÁP DỤNG LUẬT TRÊN TỔNG GIÁ TRỊ GÓI THAY VÌ SỐ TIỀN ĐÃ CỌC
         String ruleCode = "WAITING_POOL";
         BigDecimal refundAmount = BigDecimal.ZERO;
         BigDecimal feeAmount = BigDecimal.ZERO;
@@ -356,39 +358,39 @@ public class CoachingClassServiceImpl implements CoachingClassService {
 
         StudentJourney journey = studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS).orElse(null);
 
+        // 🔥 CẬP NHẬT 1: HỦY KHI ĐANG HỌC DỞ (AFTER_START) -> BÁO TÍNH THỦ CÔNG
         if (booking.getStatus() == BookingStatus.CONFIRMED && journey != null && journey.getCurrentSessionIndex() > 1) {
-            ruleCode = "AFTER_START";
-            CoachingRefundRule rule = coachingRefundRuleRepository.findByRuleCodeAndIsActiveTrue(ruleCode)
-                    .orElseThrow(() -> new RuntimeException("Hệ thống chưa cấu hình luật hoàn tiền: AFTER_START"));
-            ruleDescription = rule.getDescription();
-
-            long totalSessions = journey.getTotalPurchasedSessions();
-            long pastSessions = journey.getCurrentSessionIndex() - 1;
-
-            if (totalSessions > 0) {
-                BigDecimal pricePerSession = pathway.getPrice().divide(BigDecimal.valueOf(totalSessions), 2, java.math.RoundingMode.HALF_UP);
-                feeAmount = pricePerSession.multiply(BigDecimal.valueOf(pastSessions));
-                refundAmount = totalPaid.subtract(feeAmount);
-            }
+            return CancelPreviewResponse.builder()
+                    .totalPaid(totalPaid)
+                    .feeAmount(BigDecimal.ZERO)
+                    .refundAmount(BigDecimal.ZERO)
+                    .appliedRule("Lớp đã bắt đầu học. Số tiền hoàn lại sẽ được kế toán tính toán thủ công dựa trên số buổi thực tế bạn đã học. Vui lòng xác nhận hủy để gửi yêu cầu.")
+                    .build();
         }
+        // TRƯỜNG HỢP CHƯA BẮT ĐẦU HỌC
         else {
             if (booking.getMatchedClassId() != null) {
                 ClassSchedule firstSchedule = classScheduleRepository.findFirstByClassIdOrderByStartTimeAsc(booking.getMatchedClassId()).orElse(null);
                 if (firstSchedule != null) {
                     long hoursUntilStart = java.time.temporal.ChronoUnit.HOURS.between(LocalDateTime.now(), firstSchedule.getStartTime());
+
+                    // 🔥 CẬP NHẬT 2: ÁP DỤNG BỘ RULE MỚI CÓ MỐC 24H VÀ 48H
                     if (hoursUntilStart >= 48) {
                         ruleCode = "BEFORE_48H";
+                    } else if (hoursUntilStart >= 24 && hoursUntilStart < 48) {
+                        ruleCode = "BETWEEN_24H_48H";
                     } else {
-                        ruleCode = "LESS_THAN_48H";
+                        ruleCode = "LESS_THAN_24H";
                     }
                 }
             }
+
             String errorMessage = "Hệ thống chưa cấu hình luật hoàn tiền: " + ruleCode;
             CoachingRefundRule rule = coachingRefundRuleRepository.findByRuleCodeAndIsActiveTrue(ruleCode)
                     .orElseThrow(() -> new RuntimeException(errorMessage));
             ruleDescription = rule.getDescription();
 
-            // Phạt theo % của TỔNG GIÁ GÓI (Dù học sinh mới cọc)
+            // Phạt theo % của TỔNG GIÁ GÓI
             feeAmount = pathway.getPrice().multiply(rule.getFeePercentage()).divide(new BigDecimal("100"), 0, java.math.RoundingMode.HALF_UP);
             refundAmount = totalPaid.subtract(feeAmount);
         }
@@ -426,16 +428,18 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                 userId, pathwayId, activeStatuses
         ).orElseThrow(() -> new RuntimeException("Không tìm thấy dữ liệu lớp học có thể hủy của bạn."));
 
-        // Hủy Booking
+        StudentJourney journey = studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS).orElse(null);
+        boolean isLearning = (booking.getStatus() == BookingStatus.CONFIRMED && journey != null && journey.getCurrentSessionIndex() > 1);
+
+        // Hủy Booking (Nếu đang học dở, bạn có thể chuyển thành trạng thái CANCELLED hoặc PENDING_REFUND tùy enum hiện tại của bạn)
         booking.setStatus(BookingStatus.CANCELLED);
         classBookingRepository.save(booking);
 
         // Hủy Student Journey nếu có
-        studentJourneyRepository.findByStudentIdAndStatus(userId, JourneyStatus.IN_PROGRESS)
-                .ifPresent(journey -> {
-                    journey.setStatus(JourneyStatus.CANCELLED);
-                    studentJourneyRepository.save(journey);
-                });
+        if (journey != null) {
+            journey.setStatus(JourneyStatus.CANCELLED);
+            studentJourneyRepository.save(journey);
+        }
 
         // Xóa khỏi class participation
         if (booking.getMatchedClassId() != null) {
@@ -448,6 +452,17 @@ public class CoachingClassServiceImpl implements CoachingClassService {
         }
 
         BigDecimal refundAmount = preview.getRefundAmount();
+
+        // 🔥 CẬP NHẬT 3: NẾU LÀ CA ĐANG HỌC DỞ (isLearning) -> KHÔNG CỘNG TIỀN TỰ ĐỘNG
+        if (isLearning) {
+            // Chỉ ghi log hoặc trả về thông báo, kế toán sẽ vào xử lý tay
+            return CancelClassResponse.builder()
+                    .refundedAmount(BigDecimal.ZERO)
+                    .refundTo("MANUAL_PROCESSING_REQUIRED")
+                    .build();
+        }
+
+        // CỘNG TIỀN TỰ ĐỘNG CHO CÁC CA HỦY TRƯỚC KHI BẮT ĐẦU HỌC
         if (refundAmount.compareTo(BigDecimal.ZERO) > 0) {
             UserWallet wallet = userWalletRepository.findByUserId(userId)
                     .orElseGet(() -> {

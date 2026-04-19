@@ -17,6 +17,10 @@ export interface BlueprintResponse {
   name: string;
   isActive: boolean; // 🔥 MỚI THÊM
   matchingTags?: string[];
+  description?: string;
+  durationMinutes?: number;
+  surveyId?: number;
+  matchingRule?: string; // 🔥 Thêm dòng này
 }
 
 export interface PathwaySessionDto {
@@ -76,7 +80,7 @@ export interface CoachingClassResponse {
   instructorName?: string;
   capacity: number;
   enrolledCount: number;
-  startDate: string;
+  startDate?: string;
   status: string; // DRAFT, OPEN, IN_PROGRESS, COMPLETED, CANCELLED
 }
 
@@ -89,7 +93,7 @@ class AdminService {
   deleteTag(id: number) { return request.delete<any, ApiResponse<boolean>>(`/admin/tags/${id}`); }
   // 2. Blueprints
   getAllBlueprints() { return request.get<any, ApiResponse<BlueprintResponse[]>>('/admin/blueprints'); }
-  createBlueprint(data: { name: string, description?: string, surveyId?: number, matchingTags: string[] }) {
+  createBlueprint(data: { name: string, description?: string,durationMinutes: number, surveyId?: number, matchingTags: string[], matchingRule: string }) { // Thêm matchingRule
     return request.post<any, ApiResponse<BlueprintResponse>>('/admin/blueprints', data);
   }
   // 3. Pathways
@@ -123,7 +127,9 @@ class AdminService {
     return request.put<any, ApiResponse<boolean>>(`/admin/coaching-surveys/${id}/full`, data);
   }
   // 5. Pool & Class Launcher
-  getPoolHeatmap() { return request.get<any, ApiResponse<PoolHeatmapResponse[]>>('/admin/pool/heatmap'); }
+  getPoolHeatmap() { 
+      return request.get<any, ApiResponse<PoolHeatmapResponse[]>>('/admin/pool/deepdive-heatmap'); 
+  }
   openClass(data: { blueprintId: number, timeSlot: string, coachId: number | null, maxSize: number }) {
     return request.post<any, ApiResponse<any>>('/admin/coaching-group/classes', data);
   }
@@ -173,9 +179,9 @@ class AdminService {
   addStudentToClass(classId: number, studentId: number) {
     return request.post<any, ApiResponse<boolean>>(`/admin/coaching-group/classes/${classId}/students/${studentId}`);
   }
-  getStudentsInHeatmapCell(tagKey: string, timeSlot: string) {
-    return request.get<any, ApiResponse<any[]>>('/admin/pool/heatmap/students', {
-      params: { tagKey, timeSlot }
+  getStudentsInHeatmapCell(tagKey: string, pathwayName: string, sessionIndex: number) {
+    return request.get<any, ApiResponse<any[]>>('/admin/pool/deepdive-heatmap/students', {
+      params: { tagKey, pathwayName, sessionIndex }
     });
   }
   // Tìm kiếm Operator
@@ -193,25 +199,19 @@ class AdminService {
     return request.get<any, ApiResponse<any>>('/admin/coaching-group/classes/statistics');
   }
   createDraftClassFromPool(data: {
-    targetType: string,
-    tagKey: string,
-    timeSlot: string,
-    startTime: string,
-    coachId: number | null,
-    studentIds: number[]
+    targetType: string, tagKey: string, timeSlot: string, startTime: string, coachId: number | null, studentIds: number[]
   }) {
-    // API URL này lát nữa ta sẽ viết ở Spring Boot
     return request.post<any, ApiResponse<boolean>>('/admin/pool/create-draft-class', data);
   }
 
   searchPoolStudents(keyword: string, targetType?: string) {
-    return request.get<any, ApiResponse<any[]>>('/admin/pool/search-students', {
+    return request.get<any, ApiResponse<any[]>>('/admin/pool/search', {
       params: { keyword, targetType }
     });
   }
 
   // --- BLUEPRINT API ---
-  updateBlueprint(id: number, data: { name: string, description?: string, surveyId?: number, matchingTags: string[] }) {
+  updateBlueprint(id: number, data: { name: string, description?: string, durationMinutes: number, surveyId?: number, matchingTags: string[], matchingRule: string }) { // Thêm matchingRule
     return request.put<any, ApiResponse<BlueprintResponse>>(`/admin/blueprints/${id}`, data);
   }
   toggleBlueprintStatus(id: number) {
@@ -247,17 +247,52 @@ class AdminService {
       responseType: 'blob', // Bắt buộc phải có để xử lý file nhị phân
     });
   }
-  getScheduleHeatmap() {
-    return request.get(`/admin/pool/schedule-heatmap`); // 👈 XÓA BỎ .then(res => res.data)
+  // Trong class AdminService
+  getAdminWalletLogs(params: { page: number, size: number, keyword?: string, action?: string }) {
+    return request.get<any, ApiResponse<any>>('/admin/wallet/logs', { params });
   }
-  getStudentsBySchedule(dayOfWeek: string, timeSlot: string) {
-    return request.get(`/admin/pool/schedule-students`, {
-      params: { dayOfWeek, timeSlot }
+  // --- BỔ SUNG: API KÉO THẢ HỌC VIÊN ---
+  moveStudent(data: { userId: number, fromPoolId?: number, toClassId: number, note: string }) {
+    return request.post<any, ApiResponse<boolean>>('/admin/pool/move-student', data);
+  }
+  // File: frontend/src/modules/coaching_group/services/admin.service.ts
+
+  // Thêm vào phần 7. Cron Jobs
+  runSplitClassJob() { 
+    return request.post<any, ApiResponse<any>>('/jobs/split-classes', {}, this.getCronHeaders()); 
+  }
+
+  // Thêm vào phần API: TẠO LỚP NHÁP & KÉO THẢ
+  returnStudentToPool(studentId: number, classId: number) {
+    return request.post<any, ApiResponse<boolean>>('/admin/pool/return-to-pool', null, {
+      params: { studentId, classId }
     });
   }
-  // Trong class AdminService
-getAdminWalletLogs(params: { page: number, size: number, keyword?: string, action?: string }) {
-  return request.get<any, ApiResponse<any>>('/admin/wallet/logs', { params });
-}
+
+  // Thêm vào vùng khai báo API Lớp Nháp
+  deleteDraftClass(classId: number) {
+    return request.delete<any, ApiResponse<boolean>>(`/admin/pool/draft-class/${classId}`);
+  }
+
+  createEmptyDraftClass(data: { blueprintId: number, title: string, timeSlot: string, capacity: number, startTime: string | null, coachId: number | null }) {
+    return request.post<any, ApiResponse<boolean>>('/admin/pool/empty-draft', data);
+  }
+
+  getScheduleHeatmap(pathwayId?: number) {
+    return request.get<any, ApiResponse<any>>(`/admin/pool/kickoff-heatmap`, { params: { pathwayId } }); 
+  }
+  
+  getStudentsBySchedule(dayOfWeek: string, timeSlot: string, pathwayId?: number) {
+    return request.get<any, ApiResponse<any>>('/admin/pool/kickoff-heatmap/students', {
+      params: { dayOfWeek, timeSlot, pathwayId }
+    });
+  }
+
+  // Gọi Smart Booking gợi ý giảng viên
+  suggestCoachForDraft(startTime: string, durationMinutes: number) {
+    return request.get<any, ApiResponse<any>>('/admin/pool/smart-booking/suggest-coach', {
+      params: { startTime, durationMinutes }
+    });
+  }
 }
 export default new AdminService();

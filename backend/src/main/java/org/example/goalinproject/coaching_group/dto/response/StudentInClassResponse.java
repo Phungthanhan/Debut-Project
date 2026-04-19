@@ -14,6 +14,7 @@ public class StudentInClassResponse {
     private String targetType;
     private String discType;
     private Long classId;
+    private Long bookingId;
 
     private LocalDateTime createdAt;
     private String timeSlot;

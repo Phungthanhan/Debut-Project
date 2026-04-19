@@ -20,7 +20,6 @@ public class TermOfServiceController {
 
     // --- API CHO ADMIN ---
     @PostMapping("/admin")
-//    @PreAuthorize("hasAuthority('SUPER_ADMIN')") // Phân quyền tùy dự án
     public ResponseEntity<ApiResponse> createTerm(@RequestBody CreateTermRequest request, @CurrentUser User currentUser) {
         return ResponseEntity.ok(ApiResponse.builder()
                 .message("Tạo điều khoản thành công")
@@ -28,22 +27,21 @@ public class TermOfServiceController {
                 .build());
     }
 
-    // --- API PUBLIC / HỌC VIÊN ---
-// Thêm hàm GET này ngay bên dưới hàm POST /admin
     @GetMapping("/admin")
-//    @PreAuthorize("hasAuthority('SUPER_ADMIN')") // Hoặc quyền tương ứng của dự án bạn
     public ResponseEntity<ApiResponse> getTermsList(@RequestParam TermType type) {
         return ResponseEntity.ok(ApiResponse.builder()
                 .result(termService.getAllByType(type))
                 .build());
     }
+
+    // --- API PUBLIC / HỌC VIÊN ---
+
     // 1. Lấy nội dung Điều khoản đang áp dụng
     @GetMapping("/active")
-    public ResponseEntity<ApiResponse> getActiveTerm(
-            @RequestParam TermType type,
-            @RequestParam(required = false) Long referenceId) {
+    public ResponseEntity<ApiResponse> getActiveTerm(@RequestParam TermType type) {
+        // 🔥 Đã xóa bỏ referenceId
         return ResponseEntity.ok(ApiResponse.builder()
-                .result(termService.getActiveTerm(type, referenceId).orElse(null))
+                .result(termService.getActiveTerm(type).orElse(null))
                 .build());
     }
 
@@ -54,7 +52,7 @@ public class TermOfServiceController {
             @CurrentUser User currentUser,
             HttpServletRequest request) {
 
-        String ipAddress = request.getRemoteAddr(); // Lấy IP để làm bằng chứng pháp lý
+        String ipAddress = request.getRemoteAddr();
         termService.acceptTerm(termId, currentUser, ipAddress);
 
         return ResponseEntity.ok(ApiResponse.builder().message("Đã xác nhận đồng ý điều khoản").build());
@@ -64,10 +62,9 @@ public class TermOfServiceController {
     @GetMapping("/check-acceptance")
     public ResponseEntity<ApiResponse> checkAcceptance(
             @RequestParam TermType type,
-            @RequestParam(required = false) Long referenceId,
             @CurrentUser User currentUser) {
-
-        boolean isAccepted = termService.checkUserAcceptedActiveTerm(currentUser, type, referenceId);
+        // 🔥 Đã xóa bỏ referenceId
+        boolean isAccepted = termService.checkUserAcceptedActiveTerm(currentUser, type);
         return ResponseEntity.ok(ApiResponse.builder().result(isAccepted).build());
     }
 }

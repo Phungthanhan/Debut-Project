@@ -11,7 +11,7 @@ import java.util.Optional;
 public interface TermOfServiceService {
     List<TermOfService> getAllByType(TermType type);
     TermOfService createTerm(CreateTermRequest request, User currentUser);
-    Optional<TermOfService> getActiveTerm(TermType type, Long referenceId);
+    Optional<TermOfService> getActiveTerm(TermType type);
     void acceptTerm(Long termId, User currentUser, String ipAddress);
-    boolean checkUserAcceptedActiveTerm(User currentUser, TermType type, Long referenceId);
+    boolean checkUserAcceptedActiveTerm(User currentUser, TermType type);
 }

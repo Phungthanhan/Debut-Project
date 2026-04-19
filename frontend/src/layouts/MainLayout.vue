@@ -181,6 +181,11 @@ onMounted(() => {
           <el-menu-item index="/admin/service-packages">
             <el-icon><DataAnalysis /></el-icon>Gói dịch vụ
           </el-menu-item>
+          
+          <el-menu-item index="/admin/terms">
+            <el-icon><Document /></el-icon>Quản lý Điều khoản
+          </el-menu-item>
+          
           <el-menu-item index="/admin/analytics">
             <el-icon><DataAnalysis /></el-icon>Báo cáo & Phân tích
           </el-menu-item>

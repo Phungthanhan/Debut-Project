@@ -104,12 +104,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, watch } from 'vue';
 import { Calendar, Loading } from '@element-plus/icons-vue';
 import AdminService from '@/modules/coaching_group/services/admin.service'; 
 import { ElMessage } from 'element-plus';
 
 const emit = defineEmits(['open-cell']);
+
+// 🔥 BƯỚC 1: NHẬN PROPS TỪ COMPONENT CHA
+const props = defineProps<{
+  pathwayId?: number | null;
+}>();
+
 const loading = ref(false);
 
 type DayKey = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
@@ -121,7 +127,6 @@ interface ShiftCount {
   EVENING: number;
 }
 
-// 🔥 FIX REACTIVITY: Dùng `reactive` thay cho `ref` để Vue luôn theo dõi sự thay đổi sâu bên trong
 const scheduleMatrix = reactive<Record<DayKey, ShiftCount>>({
   'MON': { MORNING: 0, AFTERNOON: 0, EVENING: 0 },
   'TUE': { MORNING: 0, AFTERNOON: 0, EVENING: 0 },
@@ -132,21 +137,18 @@ const scheduleMatrix = reactive<Record<DayKey, ShiftCount>>({
   'SUN': { MORNING: 0, AFTERNOON: 0, EVENING: 0 },
 });
 
+// 🔥 BƯỚC 2: CẬP NHẬT HÀM FETCH ĐỂ GỬI KÈM PARAM LỌC LỘ TRÌNH
 const fetchScheduleCounts = async () => {
   loading.value = true;
-  console.log("🚀 [BƯỚC 1] Bắt đầu gọi API getScheduleHeatmap()...");
   
   try {
-    const res: any = await AdminService.getScheduleHeatmap();
-    console.log("📦 [BƯỚC 2] Dữ liệu gốc trả về từ API:", res);
+    // TRUYỀN PARAM TỪ PROPS VÀO API
+    const res: any = await AdminService.getScheduleHeatmap(props.pathwayId || undefined);
     
-    // Tìm mảng data
     let realData: any[] = [];
     if (Array.isArray(res)) realData = res;
     else if (res && Array.isArray(res.result)) realData = res.result;
     else if (res?.data && Array.isArray(res.data.result)) realData = res.data.result;
-
-    console.log(`📊 [BƯỚC 3] Mảng dữ liệu bóc tách được: ${realData.length} bản ghi`, realData);
 
     // Reset sạch dữ liệu Ma trận về 0
     weekDays.forEach(day => {
@@ -156,20 +158,13 @@ const fetchScheduleCounts = async () => {
     });
 
     // Rót dữ liệu
-    realData.forEach((item: any, index: number) => {
-      console.log(`--- Đang xử lý Item thứ ${index + 1} ---`, item);
-
+    realData.forEach((item: any) => {
       const rawDay = String(item.dayOfWeek || item.day_of_week || '').toUpperCase();
       const rawSlot = String(item.timeSlot || item.time_slot || '').toUpperCase();
       const total = parseInt(item.studentCount || item.student_count || '0', 10);
 
-      console.log(`   + rawDay: "${rawDay}", rawSlot: "${rawSlot}", total: ${total}`);
-
       const validDay = weekDays.find(d => rawDay.includes(d));
-      if (!validDay) {
-        console.warn(`   ❌ Bỏ qua vì không tìm thấy ngày hợp lệ cho: ${rawDay}`);
-        return;
-      }
+      if (!validDay) return;
 
       let normalizedSlot: 'MORNING' | 'AFTERNOON' | 'EVENING' = 'EVENING'; 
 
@@ -186,21 +181,14 @@ const fetchScheduleCounts = async () => {
           if (hour >= 5 && hour < 12) normalizedSlot = 'MORNING';
           else if (hour >= 12 && hour < 18) normalizedSlot = 'AFTERNOON';
           else normalizedSlot = 'EVENING';
-        } else {
-          console.warn(`   ⚠️ Cảnh báo: Không parse được giờ "${rawSlot}", đẩy tạm vào TỐI`);
         }
       }
 
-      console.log(`   ✅ Map thành công vào -> Ngày: ${validDay}, Ca: ${normalizedSlot}, Cộng thêm: ${total}`);
       scheduleMatrix[validDay][normalizedSlot] += total;
     });
 
-    // In trạng thái của Ma trận cuối cùng ra xem có data không
-    console.log("🏁 [BƯỚC 4] Dữ liệu Ma trận cuối cùng:", JSON.parse(JSON.stringify(scheduleMatrix)));
-
   } catch (error: any) {
-    console.error("🚨 [LỖI NGẦM] Quá trình xử lý bị đứt gãy:", error);
-    ElMessage.error('Lỗi khi lấy dữ liệu Lịch rảnh. Xem log F12!');
+    ElMessage.error('Lỗi khi lấy dữ liệu Lịch rảnh.');
   } finally {
     loading.value = false;
   }
@@ -220,10 +208,22 @@ const getHeatmapColor = (count: number) => {
   return '';
 };
 
+// 🔥 BƯỚC 3: TRUYỀN CẢ PATHWAY_ID LÊN CHO THẺ CHA (Dùng cho Modal kéo thả)
 const emitOpenCell = (day: string, shift: string, count: number) => {
   if (count === 0) return;
-  emit('open-cell', { day, shift, count, isSchedule: true });
+  emit('open-cell', { 
+    day, 
+    shift, 
+    count, 
+    isSchedule: true,
+    pathwayId: props.pathwayId // Đưa param này lên để Admin.store có thể gọi API chi tiết học viên
+  });
 };
+
+// 🔥 BƯỚC 4: THEO DÕI SỰ THAY ĐỔI CỦA PROPS
+watch(() => props.pathwayId, () => {
+  fetchScheduleCounts();
+});
 
 onMounted(() => {
   fetchScheduleCounts();

@@ -30,14 +30,15 @@ public class SessionBlueprint {
     @Column(name = "prerequisite_blueprint_id")
     private Long prerequisiteBlueprintId;
 
+    // Thêm vào dưới trường durationMinutes
+    @Column(name = "matching_rule", length = 30)
+    private String matchingRule; // Giá trị: "SCHEDULE_DRIVEN" hoặc "TAG_DRIVEN"
+
     @Column(name = "survey_id")
     private Long surveyId;
 
     @Column(name = "duration_minutes")
     private Integer durationMinutes;
-
-//    @Column(name = "default_price")
-//    private BigDecimal defaultPrice;
 
     @Column(name = "is_active")
     private Boolean isActive;

@@ -8,4 +8,5 @@ public interface BackgroundJobService {
     MatchClassJobResponse matchClasses();
     FallbackJobResponse applyFallbackLogic();
     DeadlineCheckJobResponse checkDeadlines();
+    void executeClassSplitting();
 }
