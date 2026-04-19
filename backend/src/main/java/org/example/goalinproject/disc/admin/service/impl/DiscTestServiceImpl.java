@@ -284,32 +284,19 @@ public class DiscTestServiceImpl implements DiscTestService {
 
     @Override
     public Page<DiscTestResponse> getTemplates(int page, int limit, DiscTestStatus status, String keyword, AccessLevel accessLevel, Long filterByCreator) {
-        // 1. Xử lý Pageable
+        // 1. Xử lý Pageable (Không dùng Sort mặc định để nhường chỗ cho Custom Sort)
         int pageNo = (page > 0) ? page - 1 : 0;
-        Pageable pageable = PageRequest.of(pageNo, limit, Sort.by("createdAt").descending());
+        Pageable pageable = PageRequest.of(pageNo, limit);
 
-        // 2. [FIX LỖI 42P18] Dùng Specification thay vì @Query
+        // 2. Dùng Specification thay vì @Query để filter và sort động
         Specification<DiscTest> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // A. Lọc theo Status (Chỉ add điều kiện khi status != null) -> Tránh lỗi SQL Parameter Type
-            if (status != null) {
-                predicates.add(cb.equal(root.get("status"), status));
-            }
+            // A. Các điều kiện lọc (Filter)
+            if (status != null) predicates.add(cb.equal(root.get("status"), status));
+            if (accessLevel != null) predicates.add(cb.equal(root.get("accessLevel"), accessLevel));
+            if (filterByCreator != null) predicates.add(cb.equal(root.get("createdBy"), filterByCreator));
 
-            // B. Lọc theo AccessLevel
-            if (accessLevel != null) {
-                predicates.add(cb.equal(root.get("accessLevel"), accessLevel));
-            }
-
-            // C. Lọc theo Người tạo (Phân quyền)
-            // Nếu filterByCreator khác null (Nhân viên) -> Thêm điều kiện lọc
-            // Nếu filterByCreator là null (Admin) -> Không thêm điều kiện (Lấy hết)
-            if (filterByCreator != null) {
-                predicates.add(cb.equal(root.get("createdBy"), filterByCreator));
-            }
-
-            // D. Lọc theo Keyword
             if (keyword != null && !keyword.isEmpty()) {
                 String likePattern = "%" + keyword.toLowerCase() + "%";
                 Predicate likeCode = cb.like(cb.lower(root.get("code")), likePattern);
@@ -317,8 +304,27 @@ public class DiscTestServiceImpl implements DiscTestService {
                 predicates.add(cb.or(likeCode, likeTitle));
             }
 
-            // E. Chỉ lấy bài chưa bị xóa (isActive = true)
             predicates.add(cb.equal(root.get("isActive"), true));
+
+            // ==============================================================
+            // B. LOGIC SORT CUSTOM THEO MỨC ĐỘ ƯU TIÊN (Trọng số UX)
+            // ==============================================================
+            // Cần bọc if check Type để tránh lỗi SQL khi Spring JPA đếm số trang (Count Query)
+            if (query.getResultType() != Long.class && query.getResultType() != long.class) {
+
+                // Quy định trọng số đã được tối ưu UX:
+                jakarta.persistence.criteria.Expression<Integer> statusOrder = cb.<Integer>selectCase()
+                        .when(cb.equal(root.get("status"), DiscTestStatus.PENDING_REVIEW), 1) // Top 1: Cần duyệt gấp
+                        .when(cb.equal(root.get("status"), DiscTestStatus.DRAFT), 2)          // Top 2: Đang làm dở / Mới tạo
+                        .when(cb.equal(root.get("status"), DiscTestStatus.PUBLISHED), 3)      // Top 3: Đã ổn định
+                        .when(cb.equal(root.get("status"), DiscTestStatus.DEPRECATED), 4)     // Top 4: Xuống đáy
+                        .otherwise(5);
+
+                query.orderBy(
+                        cb.asc(statusOrder),                   // Ưu tiên 1: Xếp theo trọng số trạng thái
+                        cb.desc(root.get("createdAt"))         // Ưu tiên 2: Cùng trạng thái thì bài mới nhất (vừa tạo) lên trước
+                );
+            }
 
             return cb.and(predicates.toArray(new Predicate[0]));
         };
@@ -328,21 +334,15 @@ public class DiscTestServiceImpl implements DiscTestService {
 
         // 4. Map Entity sang DTO Response
         return pageResult.map(test -> {
-
-            // --- LOGIC LẤY TÊN NGƯỜI TẠO AN TOÀN ---
-            String creatorName = "Hệ thống"; // Mặc định nếu không có người tạo (bài cũ)
-
+            String creatorName = "Hệ thống";
             if (test.getCreatedBy() != null) {
                 try {
-                    // Chỉ gọi Service khi ID khác null
                     var u = userService.findById(test.getCreatedBy());
                     creatorName = u.getEmail();
                 } catch (Exception e) {
-                    // Trường hợp User đã bị xóa khỏi DB nhưng ID vẫn còn trong bài Test
                     creatorName = "User #" + test.getCreatedBy();
                 }
             }
-            // ----------------------------------------
 
             return DiscTestResponse.builder()
                     .id(test.getId())
@@ -356,7 +356,7 @@ public class DiscTestServiceImpl implements DiscTestService {
                     .version(test.getVersion())
                     .createdAt(test.getCreatedAt())
                     .updatedAt(test.getUpdatedAt())
-                    .createdBy(creatorName) // Sử dụng biến đã xử lý an toàn
+                    .createdBy(creatorName)
                     .hasHollandTest(test.getHasHollandTest())
                     .linkedSurveyId(test.getLinkedSurveyId())
                     .build();
@@ -794,11 +794,25 @@ public class DiscTestServiceImpl implements DiscTestService {
 
 
     @Override
-    @Transactional
-    public DiscImportResponse importQuestions(User user, Long templateId, MultipartFile file) {
+    @Transactional // QUAN TRỌNG: Phải có @Transactional để thực hiện rollback nếu lỗi
+    public DiscImportResponse importQuestions(User user, Long templateId, MultipartFile file, String mode) {
         // 1. Lấy thông tin bài Test
         DiscTest discTest = discTestRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
+
+        // [LOGIC MỚI]: Nếu người dùng chọn GHI ĐÈ (OVERWRITE), dọn sạch dữ liệu cũ
+        if ("OVERWRITE".equalsIgnoreCase(mode)) {
+            List<DiscQuestion> oldQuestions = discQuestionRepository.findAllByDiscTestIdOrderByIdAsc(templateId);
+            for (DiscQuestion q : oldQuestions) {
+                List<DiscOption> oldOptions = discOptionRepository.findAllByQuestionId(q.getId());
+                if (!oldOptions.isEmpty()) {
+                    discOptionRepository.deleteAll(oldOptions);
+                }
+            }
+            if (!oldQuestions.isEmpty()) {
+                discQuestionRepository.deleteAll(oldQuestions);
+            }
+        }
 
         int total = 0;
         int success = 0;
@@ -813,7 +827,6 @@ public class DiscTestServiceImpl implements DiscTestService {
 
                 total++; // Tổng số dòng đã quét qua (trừ header)
                 try {
-                    // ... (LOGIC ĐỌC VÀ LƯU CÂU HỎI GIỮ NGUYÊN NHƯ CŨ) ...
                     String qCode = getCellValue(row, 0);
                     String qContent = getCellValue(row, 1);
                     String optD = getCellValue(row, 2);
@@ -852,7 +865,7 @@ public class DiscTestServiceImpl implements DiscTestService {
             throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
         }
 
-        // --- PHẦN BỔ SUNG: LƯU LOG VÀO DB ---
+        // --- LƯU LOG VÀO DB ---
         DiscQuestionImportLog importLog = DiscQuestionImportLog.builder()
                 .discTest(discTest)
                 .fileName(file.getOriginalFilename()) // Tên file Excel
@@ -860,15 +873,15 @@ public class DiscTestServiceImpl implements DiscTestService {
                 .totalQuestions(total)
                 .successCount(success)
                 .failedCount(failed)
-                // createdAt tự động set bởi @PrePersist hoặc DB
                 .build();
 
         discQuestionImportLogRepository.save(importLog);
-        // -------------------------------------
+
         Map<String, Object> details = Map.of(
                 "fileName", file.getOriginalFilename(),
                 "success", success,
-                "failed", failed
+                "failed", failed,
+                "mode", mode
         );
         auditlogService.logAction(user.getId(), "IMPORT_DISC_QUESTIONS", "DiscTest", templateId, null, details);
 
@@ -1065,7 +1078,7 @@ public class DiscTestServiceImpl implements DiscTestService {
     }
 
     @Override
-    @Cacheable(value = "templateStats", key = "#templateId", unless = "#result == null")
+    @Cacheable(value = "template_stats", key = "#templateId", unless = "#result == null")
     public DiscTestStatsResponse getTemplateStats(Long templateId) {
         // 1. Lấy tổng số lượt thi (Dựa trên bảng DiscTestAttempt)
         long totalAttempts = discTestAttemptRepository.countByDiscTestId(templateId);
@@ -1718,5 +1731,46 @@ public class DiscTestServiceImpl implements DiscTestService {
             report.setLockedAt(null);
             detailedReportRepository.save(report);
         }
+    }
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteTemplate(Long templateId) {
+        DiscTest test = discTestRepository.findById(templateId)
+                .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
+
+        if (test.getStatus() != DiscTestStatus.DRAFT) {
+            throw new AppException(ErrorCode.DISC_ACTION_NOT_ALLOWED);
+        }
+
+        // [FIX LỖI fk_dt_parent] 0. Gỡ liên kết của các bài test con (được clone từ bài này)
+        List<DiscTest> childTests = discTestRepository.findAllByParentTemplateId(templateId);
+        if (childTests != null && !childTests.isEmpty()) {
+            for (DiscTest child : childTests) {
+                child.setParentTemplateId(null); // Cắt đứt liên kết cha-con
+            }
+            discTestRepository.saveAll(childTests);
+        }
+
+        // 1. Xóa các lịch sử Import Excel (Fix lỗi fk_dqil_dt)
+        var importLogs = discQuestionImportLogRepository.findByDiscTestId(templateId);
+        if (importLogs != null && !importLogs.isEmpty()) {
+            discQuestionImportLogRepository.deleteAll(importLogs);
+        }
+
+        // 2. Xóa các Scoring Rule
+        var rules = discScoringRuleRepository.findAllByDiscTestIdOrderByIdAsc(templateId);
+        if (!rules.isEmpty()) discScoringRuleRepository.deleteAll(rules);
+
+        // 3. Xóa các Câu hỏi và Đáp án
+        var questions = discQuestionRepository.findAllByDiscTestIdOrderByIdAsc(templateId);
+        for (DiscQuestion q : questions) {
+            var options = discOptionRepository.findAllByQuestionId(q.getId());
+            if (!options.isEmpty()) discOptionRepository.deleteAll(options);
+        }
+        if (!questions.isEmpty()) discQuestionRepository.deleteAll(questions);
+
+        // 4. Xóa bài Test gốc
+        discTestRepository.delete(test);
+        auditlogService.logAction(null, "DELETE_DISC_TEMPLATE", "DiscTest", templateId, test.getCode(), "DELETED");
     }
 }

@@ -1,228 +1,291 @@
 <script setup lang="ts">
-import { onMounted, computed } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { useDiscClientStore } from '../stores/disc.store';
-import { useAuthStore } from '@/modules/auth/stores/auth.store';
-import { 
-  Timer, 
-  Document, 
-  Money, 
-  VideoPlay, 
-  Check,
-  Back 
-} from '@element-plus/icons-vue';
+import { ref, onMounted } from "vue";
+import { useRouter, useRoute } from "vue-router";
+import { VideoPlay, Check, Close } from "@element-plus/icons-vue";
+// 1. Import Store chứa API khởi tạo bài test
+import { useDiscClientStore } from "../stores/disc.store";
+import { ElMessage } from "element-plus";
 
-const route = useRoute();
 const router = useRouter();
-const store = useDiscClientStore();
-const authStore = useAuthStore();
+const route = useRoute();
+const store = useDiscClientStore(); // Khởi tạo store
 
-const templateId = Number(route.params.id);
+const isAgreed = ref(false);
+const isGenerating = ref(false);
+const templateId = route.params.id;
 
 onMounted(() => {
-  if (templateId) {
-    store.fetchTemplateDetail(templateId);
-  }
+  window.scrollTo(0, 0);
 });
 
-// Format tiền tệ
-const formattedPrice = computed(() => {
-  const price = store.currentTemplate?.price || 0;
-  if (price === 0) return 'Miễn phí';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
-});
+// 2. Chuyển hàm startExam thành async để gọi API thật
+const startExam = async () => {
+  if (!isAgreed.value) return;
 
-// Xử lý nút Bắt đầu
-const handleStart = async () => {
-  // 1. Check Login
-  if (!authStore.accessToken) { 
-    const currentPath = route.fullPath;
-    router.push({ path: '/auth/login', query: { redirect: currentPath } });
-    return;
-  }
+  isGenerating.value = true;
 
-  // 2. Gọi API tạo session
-  const sessionId = await store.startTestSession(templateId);
-  
-  // 3. Chuyển trang (Logic chuyển trang đã nằm trong store hoặc xử lý ở đây)
-  if (sessionId) {
-    router.push({ name: 'DiscExam', params: { sessionId } });
+  try {
+    // 3. Gọi API tạo session thật thông qua Store
+    // Hàm này sẽ gọi Backend (POST /disc/sessions) và trả về ID của Attempt
+    const realSessionId = await store.startTestSession(Number(templateId));
+
+    if (realSessionId) {
+      // Nếu Backend tạo session thành công, chuyển sang phòng thi với ID thật
+      router.push({
+        name: "DiscExam",
+        params: { sessionId: realSessionId.toString() },
+      });
+    } else {
+      // Nếu null (có lỗi từ backend), tắt loading
+      isGenerating.value = false;
+    }
+  } catch (error) {
+    console.error("Lỗi khi tạo session:", error);
+    ElMessage.error("Có lỗi xảy ra khi tạo phòng thi. Vui lòng thử lại!");
+    isGenerating.value = false;
   }
 };
 </script>
 
 <template>
-  <div class="min-h-screen bg-white">
-    <div v-if="store.loading" class="container mx-auto px-4 py-10 max-w-5xl">
-      <el-skeleton animated>
-        <template #template>
-          <el-skeleton-item variant="rect" style="width: 100%; height: 200px; margin-bottom: 20px" />
-          <el-skeleton-item variant="h1" style="width: 50%" />
-          <el-skeleton-item variant="text" style="margin-top: 10px;" />
-          <el-skeleton-item variant="text" />
-        </template>
-      </el-skeleton>
+  <div
+    class="min-h-screen bg-slate-900 flex items-center justify-center p-4 relative overflow-hidden font-sans"
+  >
+    <div class="absolute inset-0 overflow-hidden pointer-events-none">
+      <div
+        class="absolute top-[-20%] left-[-10%] w-[70vw] h-[70vw] bg-blue-600/20 rounded-full blur-[100px] mix-blend-screen animate-pulse-slow"
+      ></div>
+      <div
+        class="absolute bottom-[-20%] right-[-10%] w-[60vw] h-[60vw] bg-indigo-600/20 rounded-full blur-[100px] mix-blend-screen animate-pulse-slow"
+        style="animation-delay: 2s"
+      ></div>
+      <div
+        class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMSIgY3k9IjEiIHI9IjEiIGZpbGw9InJnYmEoMjU1LDI1NSwyNTUsMC4wNSkiLz48L3N2Zz4=')]"
+      ></div>
     </div>
 
-    <div v-else-if="store.currentTemplate" class="pb-20">
-      
-      <div class="bg-gradient-to-br from-[#002140] to-[#004e92] text-white py-16 relative overflow-hidden">
-        <div class="absolute top-0 right-0 opacity-10 transform translate-x-1/4 -translate-y-1/4">
-          <svg width="400" height="400" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-            <path fill="#FFFFFF" d="M44.7,-76.4C58.9,-69.2,71.8,-59.1,81.6,-46.6C91.4,-34.1,98.1,-19.2,95.8,-4.9C93.5,9.4,82.2,23.1,70.8,34.2C59.4,45.3,47.9,53.8,36.2,60.8C24.5,67.8,12.6,73.4,-0.6,74.4C-13.8,75.4,-29.3,71.8,-42.6,63.9C-55.9,56,-67,43.8,-74.6,29.8C-82.2,15.8,-86.3,0,-83.4,-14.3C-80.5,-28.6,-70.6,-41.4,-58.5,-49.6C-46.4,-57.8,-32.1,-61.4,-18.6,-64.8C-5.1,-68.2,7.6,-71.4,20.5,-73.4C33.4,-75.4,46.5,-76.2,44.7,-76.4Z" transform="translate(100 100)" />
-          </svg>
-        </div>
+    <div
+      class="relative z-10 w-full max-w-4xl bg-white rounded-[2rem] shadow-2xl overflow-hidden flex flex-col md:flex-row animate-scale-up"
+    >
+      <div
+        class="w-full md:w-5/12 bg-slate-50 p-8 md:p-10 border-r border-slate-100 flex flex-col justify-center"
+      >
+        <h3
+          class="text-sm font-black uppercase tracking-widest text-blue-600 mb-6 flex items-center gap-2"
+        >
+          <span class="w-2 h-2 rounded-full bg-blue-600 animate-ping"></span>
+          Luật làm bài
+        </h3>
 
-        <div class="container mx-auto px-4 max-w-5xl relative z-10">
-          <el-button 
-            link 
-            class="!text-gray-300 hover:!text-white mb-6 pl-0" 
-            @click="router.push('/disc/library')"
-          >
-            <el-icon class="mr-1"><Back /></el-icon> Quay lại thư viện
-          </el-button>
+        <div class="space-y-6 relative">
+          <div
+            class="absolute left-4 top-4 bottom-4 w-0.5 bg-slate-200 z-0"
+          ></div>
 
-          <div class="flex flex-col md:flex-row gap-8 items-start">
-            <div class="flex-1">
-              <span class="inline-block px-3 py-1 bg-white/20 rounded-full text-xs font-bold mb-4 tracking-wide text-yellow-300">
-                RECOMMENDED
-              </span>
-              <h1 class="text-3xl md:text-5xl font-bold mb-4 leading-tight">
-                {{ store.currentTemplate.title }}
-              </h1>
-              <p class="text-gray-200 text-lg mb-8 max-w-2xl leading-relaxed">
-                {{ store.currentTemplate.description }}
+          <div class="relative z-10 flex gap-4">
+            <div
+              class="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold shrink-0 shadow-md"
+            >
+              1
+            </div>
+            <div>
+              <h4 class="font-bold text-slate-800 text-lg">Đọc 4 tính từ</h4>
+              <p class="text-slate-500 text-sm mt-1">
+                Mỗi câu hỏi sẽ đưa ra 4 tính từ mô tả tính cách khác nhau.
               </p>
-              
-              <div class="flex flex-wrap gap-4">
-                <el-button 
-                  type="primary" 
-                  size="large" 
-                  class="!px-8 !h-12 !text-lg !font-bold !rounded-full shadow-lg hover:shadow-xl transition-all"
-                  :loading="store.submitting"
-                  @click="handleStart"
+            </div>
+          </div>
+
+          <div class="relative z-10 flex gap-4">
+            <div
+              class="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold shrink-0 shadow-md"
+            >
+              2
+            </div>
+            <div>
+              <h4
+                class="font-bold text-slate-800 text-lg flex items-center gap-2"
+              >
+                Chọn 1 "Giống nhất"
+                <el-icon class="text-emerald-500"><Check /></el-icon>
+              </h4>
+              <p class="text-slate-500 text-sm mt-1">
+                Chọn 1 tính từ mà bạn thấy mô tả ĐÚNG NHẤT về bản thân mình.
+              </p>
+            </div>
+          </div>
+
+          <div class="relative z-10 flex gap-4">
+            <div
+              class="w-8 h-8 rounded-full bg-rose-500 text-white flex items-center justify-center font-bold shrink-0 shadow-md"
+            >
+              3
+            </div>
+            <div>
+              <h4
+                class="font-bold text-slate-800 text-lg flex items-center gap-2"
+              >
+                Chọn 1 "Khác nhất"
+                <el-icon class="text-rose-500"><Close /></el-icon>
+              </h4>
+              <p class="text-slate-500 text-sm mt-1">
+                Chọn 1 tính từ mà bạn thấy SAI NHẤT (ít giống nhất) về bạn.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="w-full md:w-7/12 p-8 md:p-12 flex flex-col justify-between bg-white"
+      >
+        <div>
+          <h2 class="text-3xl font-black text-slate-900 mb-2">
+            Ví dụ trực quan
+          </h2>
+          <p class="text-slate-500 mb-8">
+            Bạn bắt buộc phải tick đủ 2 cột cho mỗi câu hỏi.
+          </p>
+
+          <div
+            class="bg-slate-50 rounded-2xl p-5 border border-slate-200 mb-8 relative overflow-hidden pointer-events-none select-none"
+          >
+            <div class="flex justify-between items-center mb-4 border-b pb-2">
+              <span class="font-bold text-slate-700">Câu 1</span>
+              <div
+                class="flex gap-4 text-xs font-bold uppercase text-slate-400"
+              >
+                <span class="w-16 text-center text-emerald-600"
+                  >Giống nhất</span
                 >
-                  <el-icon class="mr-2"><VideoPlay /></el-icon>
-                  {{ authStore.accessToken ? 'Bắt đầu làm bài ngay' : 'Đăng nhập để làm bài' }}
-                </el-button>
-                <div class="flex items-center text-white/80 text-sm ml-2">
-                  <el-icon class="mr-1"><Check /></el-icon> Kết quả chính xác 99%
+                <span class="w-16 text-center text-rose-600">Khác nhất</span>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <div
+                class="flex justify-between items-center bg-white p-3 rounded-lg border border-slate-100 shadow-sm"
+              >
+                <span class="font-medium text-slate-700"
+                  >Nhiệt tình, năng nổ</span
+                >
+                <div class="flex gap-4">
+                  <div class="w-16 flex justify-center">
+                    <div
+                      class="w-5 h-5 rounded-full border-4 border-emerald-500 bg-white"
+                    ></div>
+                  </div>
+                  <div class="w-16 flex justify-center">
+                    <div
+                      class="w-5 h-5 rounded-full border-2 border-slate-300"
+                    ></div>
+                  </div>
                 </div>
+              </div>
+              <div
+                class="flex justify-between items-center bg-white p-3 rounded-lg border border-slate-100 shadow-sm"
+              >
+                <span class="font-medium text-slate-700"
+                  >Trầm tính, cẩn thận</span
+                >
+                <div class="flex gap-4">
+                  <div class="w-16 flex justify-center">
+                    <div
+                      class="w-5 h-5 rounded-full border-2 border-slate-300"
+                    ></div>
+                  </div>
+                  <div class="w-16 flex justify-center">
+                    <div
+                      class="w-5 h-5 rounded-full border-4 border-rose-500 bg-white"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="absolute right-12 bottom-6 animate-bounce">
+              <div
+                class="bg-slate-800 text-white text-xs py-1 px-2 rounded shadow-lg flex items-center gap-1"
+              >
+                👆 Chọn 2 ô
               </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <div class="border-b bg-white sticky top-[60px] z-40 shadow-sm">
-        <div class="container mx-auto px-4 max-w-5xl py-4 flex flex-wrap justify-around md:justify-start md:gap-12">
-          
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-              <el-icon size="20"><Document /></el-icon>
+        <div class="mt-auto">
+          <label class="flex items-start gap-3 cursor-pointer group mb-6">
+            <div class="relative flex items-start">
+              <input type="checkbox" v-model="isAgreed" class="peer sr-only" />
+              <div
+                class="w-6 h-6 rounded border-2 border-slate-300 peer-checked:bg-blue-600 peer-checked:border-blue-600 transition-colors flex items-center justify-center"
+              >
+                <el-icon v-if="isAgreed" class="text-white font-bold"
+                  ><Check
+                /></el-icon>
+              </div>
             </div>
-            <div>
-              <div class="text-xs text-gray-500 uppercase font-bold">Số câu hỏi</div>
-              <div class="font-bold text-gray-800">{{ store.currentTemplate.totalQuestions || 24 }} câu</div>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-3">
-             <div class="w-10 h-10 rounded-full bg-orange-50 flex items-center justify-center text-orange-600">
-              <el-icon size="20"><Timer /></el-icon>
-            </div>
-            <div>
-              <div class="text-xs text-gray-500 uppercase font-bold">Thời gian</div>
-              <div class="font-bold text-gray-800">{{ store.currentTemplate.estimatedDuration || 15 }} phút</div>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-3">
-             <div class="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center text-green-600">
-              <el-icon size="20"><Money /></el-icon>
-            </div>
-            <div>
-              <div class="text-xs text-gray-500 uppercase font-bold">Chi phí</div>
-              <div class="font-bold text-green-600">{{ formattedPrice }}</div>
-            </div>
-          </div>
-
-        </div>
-      </div>
-
-      <div class="container mx-auto px-4 max-w-5xl py-12 grid grid-cols-1 md:grid-cols-3 gap-8">
-        <div class="md:col-span-2 space-y-8">
-          <section>
-            <h2 class="text-2xl font-bold text-gray-800 mb-4">Về bài trắc nghiệm này</h2>
-            <div class="prose text-gray-600 leading-relaxed">
-              <p>
-                DISC là công cụ đánh giá hành vi cá nhân được sử dụng rộng rãi nhất trên thế giới. 
-                Bài test này sẽ giúp bạn hiểu rõ phong cách làm việc, cách giao tiếp và xu hướng hành vi của mình.
-              </p>
-              <ul class="list-disc pl-5 mt-4 space-y-2">
-                <li>Khám phá điểm mạnh và điểm yếu tiềm ẩn.</li>
-                <li>Cải thiện kỹ năng giao tiếp và làm việc nhóm.</li>
-                <li>Định hướng nghề nghiệp phù hợp với tính cách.</li>
-              </ul>
-              <div v-if="store.currentTemplate.fullDescription" v-html="store.currentTemplate.fullDescription" class="mt-4"></div>
-            </div>
-          </section>
-
-          <section class="bg-blue-50 p-6 rounded-xl border border-blue-100">
-            <h3 class="font-bold text-blue-800 mb-2">Lưu ý trước khi làm bài:</h3>
-            <ul class="space-y-2 text-sm text-blue-700">
-              <li class="flex items-start gap-2">
-                <el-icon class="mt-1"><Check /></el-icon> 
-                Hãy trả lời trung thực nhất với phản ứng tự nhiên của bạn.
-              </li>
-              <li class="flex items-start gap-2">
-                <el-icon class="mt-1"><Check /></el-icon> 
-                Không có câu trả lời đúng hay sai, chỉ có sự khác biệt về phong cách.
-              </li>
-              <li class="flex items-start gap-2">
-                <el-icon class="mt-1"><Check /></el-icon> 
-                Đảm bảo đường truyền mạng ổn định để không bị gián đoạn.
-              </li>
-            </ul>
-          </section>
-        </div>
-
-        <div class="hidden md:block">
-          <div class="sticky top-32 bg-white border rounded-xl p-6 shadow-sm">
-            <h3 class="text-lg font-bold text-gray-800 mb-4">Sẵn sàng chưa?</h3>
-            <p class="text-sm text-gray-500 mb-6">
-              Hơn 10,000 người đã tham gia bài test này để thấu hiểu bản thân.
-            </p>
-            <el-button 
-              type="primary" 
-              class="w-full !h-10 !font-bold" 
-              :loading="store.submitting"
-              @click="handleStart"
+            <span
+              class="text-slate-600 font-medium group-hover:text-slate-900 transition-colors pt-0.5"
             >
-              Làm bài ngay
-            </el-button>
-          </div>
+              Tôi đã hiểu luật !
+            </span>
+          </label>
+
+          <button
+            @click="startExam"
+            :disabled="!isAgreed || isGenerating || store.submitting"
+            class="w-full py-4 rounded-xl font-black text-lg transition-all duration-300 flex items-center justify-center gap-2"
+            :class="
+              isAgreed
+                ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-[0_10px_30px_rgba(37,99,235,0.3)] hover:-translate-y-1'
+                : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+            "
+          >
+            <el-icon
+              v-if="isGenerating || store.submitting"
+              class="is-loading text-xl"
+              ><VideoPlay
+            /></el-icon>
+            <el-icon v-else class="text-xl"><VideoPlay /></el-icon>
+            <span>{{
+              isGenerating || store.submitting
+                ? "Đang tạo phòng thi..."
+                : "Vào phòng thi"
+            }}</span>
+          </button>
         </div>
       </div>
-
-    </div>
-
-    <div v-else class="py-20 text-center">
-       <el-empty description="Không tìm thấy bài test này" />
-       <el-button @click="router.push('/disc/library')">Về danh sách</el-button>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* CSS cho phần content HTML nếu có */
-.prose h3 {
-  font-size: 1.25rem;
-  font-weight: 600;
-  margin-top: 1.5rem;
-  margin-bottom: 0.5rem;
+@keyframes pulse-slow {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.8;
+  }
 }
-.prose p {
-  margin-bottom: 1rem;
+.animate-pulse-slow {
+  animation: pulse-slow 6s infinite ease-in-out;
+}
+
+@keyframes scaleUp {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+.animate-scale-up {
+  animation: scaleUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 </style>

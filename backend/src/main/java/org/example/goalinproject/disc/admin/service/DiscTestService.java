@@ -43,7 +43,7 @@ public interface DiscTestService {
 
     void updateQuestionStatus(Long questionId, DiscQuestionStatus status);
 
-    DiscImportResponse importQuestions(User user, Long templateId, MultipartFile file);
+    DiscImportResponse importQuestions(User user, Long templateId, MultipartFile file, String mode);
 
     Map<String, Object> createScoringRule(User user, Long templateId, CreateDiscScoringRuleRequest request);
 
@@ -69,6 +69,8 @@ public interface DiscTestService {
     Page<DiscReportListResponse> getReports(String statusStr, String keyword, String fromDate, String toDate, int page, int size, Long currentUserId);
     // Thêm hàm này vào interface
     AdminDiscReportDetailResponse getReportDetail(Long reportId);
+
+    void deleteTemplate(Long templateId);
 
     void updateReport(Long reportId, AdminUpdateReportRequest request, Long adminId);
 
