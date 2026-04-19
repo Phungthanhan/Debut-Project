@@ -22,7 +22,7 @@ import { EnrollmentAPI } from "../services/api";
 import { useAuthStore } from "@/modules/auth/stores/auth.store"; 
 import request from "@/shared/services/request";
 import { ElMessage, ElMessageBox } from "element-plus";
-
+const isCheckingReferral = ref(false);
 const props = defineProps<{
   isOpen: boolean;
   pkg: Package | null;
@@ -173,26 +173,68 @@ const handleVoucherSelect = async () => {
     return;
   }
   if (!selectedClassId.value) return;
-  await store.checkVoucher(selectedVoucherCode.value, selectedClassId.value);
+  
+  try {
+    store.isCheckingPromo = true;
+    await store.checkVoucher(selectedVoucherCode.value, selectedClassId.value);
+    ElMessage.success("Áp dụng mã giảm giá thành công!");
+  } catch (e: any) {
+    const errorMsg = e.response?.data?.message || store.promoError || "Mã giảm giá không hợp lệ.";
+    ElMessage.error(errorMsg);
+    selectedVoucherCode.value = ""; // Reset select nếu lỗi
+  } finally {
+    store.isCheckingPromo = false;
+  }
 };
 
 const applyReferral = async () => {
   if (!referralInput.value) return;
   if (!selectedClassId.value) return;
-  const resultType = await store.checkReferral(referralInput.value, selectedClassId.value);
-  if (resultType === "IS_VOUCHER") {
-    selectedVoucherCode.value = store.voucherCode;
-    referralInput.value = "";
+
+  isCheckingReferral.value = true;
+  try {
+    const resultType = await store.checkReferral(referralInput.value, selectedClassId.value);
+    
+    // Nếu BE trả về đây là Voucher bị ẩn
+    if (resultType === "IS_VOUCHER") {
+      selectedVoucherCode.value = store.voucherCode;
+      referralInput.value = "";
+      ElMessage.success("Mã này là Voucher ưu đãi, đã tự động chuyển sang ô Mã giảm giá!");
+    } else {
+      // Thành công mã Referral
+      ElMessage.success("Kiểm tra mã giới thiệu thành công!");
+    }
+  } catch (e: any) {
+    const errorMsg = e.response?.data?.message || store.promoError || "Mã giới thiệu không hợp lệ.";
+    ElMessage.error(errorMsg);
+  } finally {
+    isCheckingReferral.value = false;
   }
 };
-
+const clearPromo = () => {
+  store.resetPromo();
+  referralInput.value = "";
+  selectedVoucherCode.value = "";
+};
 const handlePayment = async () => {
   if (!selectedClassId.value) return;
+  
   try {
+    store.isLoading = true;
     const paymentUrl = await store.registerClass(selectedClassId.value);
-    if (paymentUrl) window.location.href = paymentUrl;
+    if (paymentUrl) {
+       window.location.href = paymentUrl;
+    } 
+    // Nếu lớp Free, paymentUrl = null, store sẽ tự update UI hoặc ta redirect sang MyClass
+    else {
+       ElMessage.success("Đăng ký thành công!");
+       emit("close");
+    }
   } catch (e: any) {
-    console.error("Booking Error at Component:", e);
+    const errorMsg = e.response?.data?.message || "Có lỗi xảy ra khi xử lý đặt chỗ. Vui lòng thử lại!";
+    ElMessage.error(errorMsg);
+  } finally {
+    store.isLoading = false;
   }
 };
 const handleWaitlist = async () => {
@@ -355,15 +397,42 @@ const handleWaitlist = async () => {
             </div>
 
             <div v-if="!isSelectedClassFull" class="mb-8">
-              <label class="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2"><Gift class="w-4 h-4 text-purple-600" /> Mã giới thiệu</label>
+              <label class="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">
+                <Gift class="w-4 h-4 text-purple-600" /> Mã giới thiệu
+              </label>
+              
               <div class="flex gap-2">
-                <input v-model="referralInput" :disabled="store.referralDiscount > 0" type="text" placeholder="Nhập mã giới thiệu" class="flex-1 px-4 py-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 outline-none" />
-                <button v-if="!store.referralDiscount" @click="applyReferral" :disabled="!referralInput" class="bg-gray-100 text-gray-700 hover:bg-gray-200 px-5 py-2 rounded-xl text-xs font-bold transition">Áp dụng</button>
-                <button v-else @click="store.resetPromo" class="text-red-500 text-xs font-bold px-3">Xóa</button>
+                <input 
+                  v-model="referralInput" 
+                  :disabled="!!store.referralCode" 
+                  type="text" 
+                  placeholder="Nhập mã CTV / Người giới thiệu" 
+                  class="flex-1 px-4 py-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 outline-none disabled:bg-gray-100 disabled:text-gray-500" 
+                />
+                
+                <button 
+                  v-if="!store.referralCode" 
+                  @click="applyReferral" 
+                  :disabled="!referralInput || isCheckingReferral" 
+                  class="bg-gray-100 text-gray-700 hover:bg-gray-200 px-5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center min-w-[90px] disabled:opacity-50"
+                >
+                  <Loader2 v-if="isCheckingReferral" class="w-4 h-4 animate-spin" />
+                  <span v-else>Áp dụng</span>
+                </button>
+                
+                <button 
+                  v-else 
+                  @click="clearPromo" 
+                  class="text-red-500 text-xs font-bold px-4 hover:bg-red-50 rounded-xl transition"
+                >
+                  Xóa
+                </button>
               </div>
-              <div v-if="store.referralDiscount > 0" class="mt-2 text-blue-600 text-xs font-bold flex items-center gap-1">
-                <CheckCircle2 class="w-3 h-3" /> Mã hợp lệ: -{{ formatPrice(store.referralDiscount) }}
+
+              <div v-if="store.referralCode" class="mt-2 text-blue-600 text-xs font-bold flex items-center gap-1 animate-in fade-in slide-in-from-top-1">
+                <CheckCircle2 class="w-4 h-4" /> Đã ghi nhận mã giới thiệu: {{ store.referralCode }}
               </div>
+              
               <div v-if="store.promoError" class="mt-2 text-red-500 text-xs flex items-center gap-1">
                 <AlertTriangle class="w-3 h-3" /> {{ store.promoError }}
               </div>

@@ -1,6 +1,8 @@
 package org.example.goalinproject.enrollment.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.exception.AppException;
+import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.enrollment.dto.response.JoinInfoResponse;
 import org.example.goalinproject.enrollment.enums.CheckInMethod;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
@@ -31,18 +33,19 @@ public class ClassServiceImpl {
         if (currentUser == null) throw new RuntimeException("Bạn cần đăng nhập.");
 
         StudentProfiles student = studentProfileRepository.findByUserId(currentUser.getId())
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy hồ sơ học viên."));
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
         Long studentId = student.getId();
 
         // 2. Validate Quyền
         participationRepo.findByStudentIdAndClassIdAndStatusIn(
                 studentId, classId,
                 List.of(ParticipationStatus.REGISTERED, ParticipationStatus.STUDYING)
-        ).orElseThrow(() -> new RuntimeException("Bạn chưa đăng ký lớp học này."));
+        ).orElseThrow(() -> new AppException(ErrorCode.ACCESS_DENIED));
         // 3. Tìm buổi học
         LocalDateTime now = LocalDateTime.now();
         var sessionOpt = scheduleRepository.findRelevantSession(classId, now);
-        ClassEntity clazz = classRepository.findById(classId).orElseThrow();
+        ClassEntity clazz = classRepository.findById(classId)
+                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
 
         // --- 🔥 STUB DỮ LIỆU (NẾU DB TRỐNG HOẶC CHƯA CÓ LỊCH) ---
         String meetingUrl = "https://meet.google.com/stub-data-link-test"; // Link mặc định giả lập

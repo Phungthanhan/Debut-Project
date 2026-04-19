@@ -4,6 +4,7 @@ package org.example.goalinproject.enrollment.service.logic;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
+import org.example.goalinproject.enrollment.enums.EClassType;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.enrollment.dto.response.*;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
@@ -30,6 +31,7 @@ public class EnrollmentCatalogLogic {
     private final WorkshopProposalRepository workshopProposalRepository;
     private final ClassParticipationRepository classParticipationRepository;
     private final CoachingPathwayRepository coachingPathwayRepository; // 🔥 Inject thêm Repo này
+    private final ClassTypeRepository classTypeRepository;
 
     // 1. LẤY DANH SÁCH GÓI
     public Page<PackageResponse> getPackages(int page, int limit, String typeCode, String search) {
@@ -39,9 +41,22 @@ public class EnrollmentCatalogLogic {
         return resultPage.map(this::mapToPackageResponse);
     }
 
+    // Trong file EnrollmentCatalogLogic.java
+    // Trong file: EnrollmentCatalogLogic.java
     private PackageResponse mapToPackageResponse(ServiceQueryResult queryResult) {
         ServiceEntity entity = queryResult.getService();
         String typeName = queryResult.getClassTypeName();
+
+        org.example.goalinproject.enrollment.enums.EClassType classTypeCode = null;
+        if (entity.getClassTypeId() != null) {
+            classTypeCode = classTypeRepository.findById(entity.getClassTypeId())
+                    .map(ClassType::getCode)
+                    .orElse(null);
+        }
+        String thumbnailUrl = null;
+        if (entity.getImages() != null && !entity.getImages().isEmpty()) {
+            thumbnailUrl = entity.getImages().get(0);
+        }
 
         return PackageResponse.builder()
                 .id(entity.getId())
@@ -51,6 +66,8 @@ public class EnrollmentCatalogLogic {
                 .description(entity.getDescription())
                 .targetStudentCount(entity.getTargetStudentCount())
                 .classTypeName(typeName != null ? typeName : "N/A")
+                .classTypeCode(classTypeCode)
+                .thumbnailUrl(thumbnailUrl) // 🔥 Gắn Thumbnail thật vào DTO
                 .isPopular(false)
                 .build();
     }
@@ -214,6 +231,13 @@ public class EnrollmentCatalogLogic {
             }
         }
 
+        EClassType classTypeCode = null;
+        if (tc.getClassTypeId() != null) {
+            classTypeCode = classTypeRepository.findById(tc.getClassTypeId())
+                    .map(ClassType::getCode) 
+                    .orElse(null);
+        }
+
         return ClassResponse.builder()
                 .id(tc.getId())
                 .title(tc.getTitle())
@@ -228,6 +252,7 @@ public class EnrollmentCatalogLogic {
                 .capacity(tc.getTargetStudentCount())
                 .enrolledCount((int) enrolled)
                 .remainingSlots(tc.getTargetStudentCount() - (int) enrolled)
+                .classType(classTypeCode)
                 .build();
     }
 

@@ -55,8 +55,8 @@ const openPaymentModal = async (session: any) => {
 
   // Gọi API kiểm tra điều khoản của riêng buổi Coaching 1-1 này
   try {
-    const res: any = await TermService.getActiveTerm('COACHING_1_1', session.id);
-    if (res.result) {
+    const res: any = await TermService.getActiveTerm('COACHING_1_1');
+      if (res.result) {
       classTerm.value = res.result;
     }
   } catch (error) {
