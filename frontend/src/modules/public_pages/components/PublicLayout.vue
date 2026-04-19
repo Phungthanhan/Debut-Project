@@ -2,6 +2,8 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router';
 import AppHeader from '@/shared/components/AppHeader.vue';
+// ĐÃ SỬA: Bỏ chữ "src/" thừa đi, chỉ cần bắt đầu từ @/layouts/...
+import AppFooter from '@/layouts/AppFooter.vue';
 </script>
 
 <template>
@@ -9,12 +11,15 @@ import AppHeader from '@/shared/components/AppHeader.vue';
     
     <AppHeader />
 
-    <main class="flex-1 pt-20"> <router-view v-slot="{ Component }">
+    <main class="flex-1 pt-20"> 
+      <router-view v-slot="{ Component }">
         <transition name="fade" mode="out-in">
           <component :is="Component" />
         </transition>
       </router-view>
     </main>
+
+    <AppFooter />
 
   </div>
 </template>
