@@ -110,6 +110,15 @@
               <span v-if="selectedSlots.length === 0" class="text-sm text-rose-400 italic mt-1">Hãy chọn ít nhất 1 khung giờ</span>
             </div>
 
+            <label class="flex items-start gap-3 mt-4 mb-4 cursor-pointer group hover:bg-gray-50 p-2 rounded-lg transition-colors -ml-2">
+              <input type="checkbox" v-model="agreePolicy" class="mt-0.5 w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 transition-all">
+              <span class="text-xs text-gray-600 leading-relaxed font-medium">
+                Tôi đã đọc và hoàn toàn đồng ý với 
+                <a href="#" class="text-indigo-600 font-bold hover:underline" @click.prevent="showTermDialog = true">Điều khoản dịch vụ</a> và 
+                <a href="#" class="text-indigo-600 font-bold hover:underline" @click.prevent>Quy định hoàn tiền</a> của GoalIn.
+              </span>
+            </label>
+
             <div class="bg-amber-50 text-amber-800 text-sm p-4 rounded-lg mb-auto flex items-start border border-amber-200">
               <el-icon class="mr-2 mt-0.5 text-lg"><InfoFilled /></el-icon>
               <p>Sau khi đóng cọc, bạn sẽ được đưa vào "Bể chờ". Chúng tôi cam kết ghép lớp trong tối đa 14 ngày. Nếu không thành công, hoàn cọc tự động 100%.</p>
@@ -118,7 +127,7 @@
             <BaseButton 
               variant="primary" 
               class="w-full !h-14 text-lg mt-6 shadow-lg shadow-indigo-200"
-              :disabled="selectedSlots.length === 0"
+              :disabled="selectedSlots.length === 0 || !agreePolicy"
               :loading="store.processingDeposit"
               @click="handleCheckout"
             >
@@ -133,9 +142,28 @@
         <el-icon class="is-loading text-4xl text-indigo-600 mb-4"><Loading /></el-icon>
         <p class="text-gray-500">Đang tải thông tin Lộ trình...</p>
       </div>
-
     </div>
   </div>
+  <el-dialog
+    v-model="showTermDialog"
+    title="📜 Điều khoản Coaching Nhóm"
+    width="700px"
+    class="premium-dialog"
+    destroy-on-close
+  >
+    <div class="px-2" v-if="classTerm">
+      <h3 class="text-xl font-bold text-gray-900 mb-4">{{ classTerm.title }}</h3>
+      <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 max-h-[50vh] overflow-y-auto prose prose-sm max-w-none custom-scrollbar" v-html="classTerm.content"></div>
+    </div>
+    <div class="px-2" v-else>
+      <p class="text-gray-500 italic">Hệ thống chưa thiết lập điều khoản cho loại lớp này.</p>
+    </div>
+    <template #footer>
+      <div class="flex justify-end pt-4 border-t border-gray-100">
+        <el-button class="!rounded-xl" @click="showTermDialog = false">Đóng</el-button>
+      </div>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
@@ -147,11 +175,14 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import type { BookingSlotDto } from '../services/coaching_group.service';
 import BaseButton from '@/shared/components/base/BaseButton.vue';
 import BaseBadge from '@/shared/components/base/BaseBadge.vue';
+import { TermService } from '@/modules/terms/service/term.service';
 
 const route = useRoute();
 const router = useRouter();
 const store = useCoachingGroupStore();
-
+const agreePolicy = ref(false);
+const showTermDialog = ref(false);
+const classTerm = ref<any>(null);
 const pathwayId = Number(route.params.id);
 const paymentMethod = ref('VNPAY');
 
@@ -194,14 +225,35 @@ const depositAmount = computed(() => {
 
 const formatCurrency = (val: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
 
-onMounted(() => {
+onMounted(async () => {
   if (!pathway.value) store.fetchSuggestedPathways();
+
+  try {
+    const res: any = await TermService.getActiveTerm('GROUP_COACHING');
+    if (res.result) {
+      classTerm.value = res.result;
+    }
+  } catch (error) {
+    console.error("Lỗi lấy điều khoản:", error);
+  }
 });
 
 const handleCheckout = async () => {
   if (selectedSlots.value.length === 0) {
     ElMessage.warning('Vui lòng chọn ít nhất 1 khoảng thời gian bạn có thể học!');
     return;
+  }
+
+  if (!agreePolicy.value) {
+    ElMessage.warning('Vui lòng đồng ý với Điều khoản dịch vụ để tiếp tục!');
+    return;
+  }
+  try {
+    if (classTerm.value) {
+      await TermService.acceptTerm(classTerm.value.id);
+    }
+  } catch (error) {
+    console.error("Lỗi xác nhận điều khoản:", error);
   }
 
   const payload = { amount: depositAmount.value, paymentMethod: paymentMethod.value, availableSlots: selectedSlots.value };

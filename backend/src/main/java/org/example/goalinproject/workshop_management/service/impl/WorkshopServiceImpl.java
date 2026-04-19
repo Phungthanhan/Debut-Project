@@ -458,8 +458,8 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
             }
         }
         if (req.getGoogleEventId() != null) {
-            clazz.setGoogleEventId(req.getGoogleEventId()); // 1. Lưu vào ClassEntity
-            schedule.setGoogleEventId(req.getGoogleEventId()); // 2. Lưu vào ClassSchedule
+            clazz.setGoogleEventId(req.getGoogleEventId());
+            schedule.setGoogleEventId(req.getGoogleEventId());
 
             if (EOperatorStatus.ACCEPTED.equals(clazz.getOperatorStatus()) && clazz.getOperatorId() != null) {
                 userRepo.findById(clazz.getOperatorId()).ifPresent(op -> {
@@ -474,48 +474,42 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
             }
         }
 
-        if (newOperatorId != null && !newOperatorId.equals(oldOperatorId)) {
-            clazz.setOperatorId(newOperatorId);
-            clazz.setOperatorStatus(EOperatorStatus.PENDING);
-            schedule.setOperatorId(newOperatorId);
-            schedule.setOperatorStatus("PENDING");
+        // ==========================================
+        // 2. LOGIC ĐỔI OPERATOR (Hoàn thiện giống Public Class)
+        // ==========================================
+        if (newOperatorId != null) {
+            // 🔥 NÂNG CẤP: Đổi người MỚI, HOẶC người cũ nhưng họ đã từng TỪ CHỐI (REJECTED) -> Gửi lại thông báo
+            if (!newOperatorId.equals(oldOperatorId) || EOperatorStatus.REJECTED.equals(clazz.getOperatorStatus())) {
+                clazz.setOperatorId(newOperatorId);
+                clazz.setOperatorStatus(EOperatorStatus.PENDING);
 
-            userRepo.findById(newOperatorId).ifPresent(operator -> {
-                Map<String, Object> params = new HashMap<>();
-                params.put("operatorName", operator.getFullName());
-                params.put("classTitle", clazz.getTitle());
-                params.put("classId", clazz.getId());
-                String targetUrl = frontendUrl + "/workshop-operator-confirm?classId=" + clazz.getId();
-                notificationFacadeService.sendNotification(
-                        operator.getId(),
-                        "🎧 Yêu cầu hỗ trợ Workshop: " + clazz.getTitle(),
-                        "Bạn vừa được chỉ định làm Trợ giảng Workshop. Vui lòng xác nhận.",
-                        targetUrl,
-                        NotificationType.WORKSHOP_OPERATOR_INVITE,
-                        NotificationChannel.WEB_AND_EMAIL,
-                        params
-                );
-            });
-        } else if (newOperatorId == null && oldOperatorId != null) {
+                // Đồng bộ trạng thái xuống Schedule
+                schedule.setOperatorId(newOperatorId);
+                schedule.setOperatorStatus("PENDING");
+
+                userRepo.findById(newOperatorId).ifPresent(operator -> {
+                    Map<String, Object> params = new HashMap<>();
+                    params.put("operatorName", operator.getFullName());
+                    params.put("classTitle", clazz.getTitle());
+                    params.put("classId", clazz.getId());
+                    String targetUrl = frontendUrl + "/workshop-operator-confirm?classId=" + clazz.getId();
+                    notificationFacadeService.sendNotification(
+                            operator.getId(),
+                            "🎧 Yêu cầu hỗ trợ Workshop: " + clazz.getTitle(),
+                            "Bạn vừa được chỉ định làm Trợ giảng Workshop. Vui lòng xác nhận.",
+                            targetUrl,
+                            NotificationType.WORKSHOP_OPERATOR_INVITE,
+                            NotificationChannel.WEB_AND_EMAIL,
+                            params
+                    );
+                });
+            }
+        } else if (oldOperatorId != null) {
+            // Xóa người phụ trách
             clazz.setOperatorId(null);
             clazz.setOperatorStatus(null);
             schedule.setOperatorId(null);
             schedule.setOperatorStatus(null);
-        }
-
-        if (req.getGoogleEventId() != null) {
-            clazz.setGoogleEventId(req.getGoogleEventId());
-            schedule.setGoogleEventId(req.getGoogleEventId());
-            if (EOperatorStatus.ACCEPTED.equals(clazz.getOperatorStatus()) && clazz.getOperatorId() != null) {
-                userRepo.findById(clazz.getOperatorId()).ifPresent(op -> {
-                    try {
-                        googleMeetService.addAttendeeToEvent(null, req.getGoogleEventId(), op.getEmail());
-                        log.info("Đã tự động add Trợ giảng {} vào Calendar Workshop!", op.getEmail());
-                    } catch (Exception e) {
-                        log.error("Lỗi khi add Trợ giảng vào Workshop Calendar: {}", e.getMessage());
-                    }
-                });
-            }
         }
         if (clazz.getStatus() == ClassStatus.OPEN || clazz.getStatus() == ClassStatus.IN_PROGRESS) {
             if (schedule != null && schedule.getStartTime() != null) {

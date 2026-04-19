@@ -163,8 +163,13 @@ const handleSort = (key) => {
                     <TableHeader>
                         <TableRow class="bg-[var(--bg-hover)] hover:bg-[var(--bg-hover)]">
                             <TableHead v-for="col in columns" :key="col.key"
-                                :class="[col.sortable ? 'cursor-pointer hover:text-[var(--text-primary)] transition-colors' : '']"
-                                @click="col.sortable && handleSort(col.key)">
+                                :class="[
+                                    col.sortable ? 'cursor-pointer hover:text-[var(--text-primary)] transition-colors' : '', 
+                                    col.thClass || col.class
+                                ]"
+                                :style="{ width: col.width, minWidth: col.minWidth }"
+                                @click="col.sortable && handleSort(col.key)"
+                            >
                                 <div class="flex items-center gap-2">
                                     {{ col.label }}
                                     <div v-if="col.sortable" class="flex flex-col">
@@ -181,7 +186,7 @@ const handleSort = (key) => {
                     <TableBody>
                         <template v-if="paginatedData.length > 0">
                             <TableRow v-for="(row, idx) in paginatedData" :key="idx">
-                                <TableCell v-for="col in columns" :key="col.key">
+                                <TableCell v-for="col in columns" :key="col.key" :class="col.tdClass || col.class">
                                     <component v-if="col.render" :is="col.render(row[col.key], row)" />
                                     <template v-else>{{ row[col.key] }}</template>
                                 </TableCell>

@@ -154,6 +154,7 @@
                 format="DD/MM/YYYY HH:mm"
                 :default-time="defaultTime"
                 size="large"
+                :disabled-date="disabledDate" 
               />
             </el-form-item>
           </el-col>
@@ -236,6 +237,10 @@ const checkValidText = (rule: any, value: any, callback: any) => {
     );
   }
   callback();
+};
+
+const disabledDate = (time: Date) => {
+  return dayjs(time).isBefore(dayjs(), 'day') || dayjs(time).isAfter(dayjs().add(1, 'month'), 'day');
 };
 
 const form = reactive({

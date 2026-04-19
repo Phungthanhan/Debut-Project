@@ -1,5 +1,6 @@
 // frontend/src/modules/enrollment/pages/MyLearningPage.vue
 <script setup lang="ts">
+import { TermService } from "@/modules/terms/service/term.service";
 import { onMounted, ref, computed } from 'vue';
 import { useRouter } from 'vue-router'; 
 import { useEnrollmentStore } from '../store';
@@ -10,7 +11,6 @@ import {
   Mic, X, CheckCircle2, Users, ClipboardList, Search, CreditCard, Sparkles, MessageSquare, Star,
   AlertTriangle, RefreshCcw, DollarSign
 } from 'lucide-vue-next';
-import request from "@/shared/services/request";
 import { ElMessage } from 'element-plus';
 import FeedbackModal from '../components/FeedbackModal.vue';
 import CoachingTimelineModal from '../components/CoachingTimelineModal.vue';
@@ -24,6 +24,9 @@ const activeTab = ref<'courses' | 'workshops' | 'group-coaching' | 'coaching'>('
 const journeyStatus = computed(() => coachingStore.journeyStatus);
 const feedbackModalRef = ref<InstanceType<typeof FeedbackModal> | null>(null);
 const coachingModalRef = ref<InstanceType<typeof CoachingTimelineModal> | null>(null);
+const showTermDialog = ref(false);
+const coachingTerm = ref<any>(null);
+const pendingPaymentSession = ref<any>(null);
 
 // --- 1. CÁC HÀM FORMAT TRẠNG THÁI ---
 const getStatusText = (status: string) => {
@@ -97,12 +100,21 @@ const handleTransfer = () => {
   });
 };
 
-onMounted(() => {
+onMounted(async () => {
   store.fetchMyClasses();
   store.fetchMyCoachingSchedule(); 
   store.fetchPendingSurvey(); 
   coachingStore.fetchJourneyStatus(); 
   store.fetchPendingCoachingOrders();
+
+  try {
+    const res: any = await TermService.getActiveTerm("COACHING_1_1");
+    if (res.result) {
+      coachingTerm.value = res.result;
+    }
+  } catch (error) {
+    console.error("Lỗi khi tải điều khoản Coaching 1:1:", error);
+  }
 });
 
 // --- LỌC DATA ---
@@ -150,13 +162,47 @@ const goToCourseDetail = (classId: number) => {
   router.push({ name: 'CourseDashboard', params: { id: classId } });
 };
 
-const handleOpenPayment = (session: any) => {
+// SỬA LẠI HÀM NÀY
+const handleOpenPayment = async (session: any) => {
+  // Nếu hệ thống có thiết lập Điều khoản Coaching 1:1
+  if (coachingTerm.value) {
+    try {
+      const res: any = await TermService.checkAcceptance("COACHING_1_1");
+      if (!res.result) {
+        pendingPaymentSession.value = session;
+        showTermDialog.value = true;
+        return; 
+      }
+    } catch (e) {
+      console.error("Lỗi check điều khoản:", e);
+    }
+  }
+
   router.push({ name: 'PendingOrders' });
+};
+
+const handleAcceptCoachingTerm = async () => {
+  try {
+    await TermService.acceptTerm(coachingTerm.value.id);
+    showTermDialog.value = false;
+    
+    // Đồng ý xong thì tự động đẩy sang trang thanh toán luôn
+    if (pendingPaymentSession.value) {
+      router.push({ name: 'PendingOrders' });
+    }
+  } catch (error) {
+    ElMessage.error("Có lỗi xảy ra khi xác nhận điều khoản.");
+  }
 };
 
 // Gọi Modal từ Component Con
 const openFeedbackModal = (classId: number, title: string, type: string = 'CLASS') => {
   feedbackModalRef.value?.open(classId, title, type);
+};
+
+const handleFeedbackSuccess = () => {
+  store.fetchMyClasses();
+  store.fetchMyCoachingSchedule();
 };
 
 const openCoachingDetail = (session: any) => {
@@ -332,6 +378,45 @@ const openCoachingDetail = (session: any) => {
       </div>
 
       <div v-else-if="activeTab === 'group-coaching'" class="animate-fade-in">
+        <div v-if="store.pendingSurvey" class="mb-6 bg-gradient-to-r from-red-50 to-orange-50 border border-red-200 rounded-2xl p-5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
+          <div class="flex items-center gap-4">
+            <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center shrink-0">
+              <ClipboardList class="w-6 h-6 text-red-600" />
+            </div>
+            <div>
+              <h3 class="text-red-800 font-bold text-lg">Bạn có bài đánh giá cần hoàn thành!</h3>
+              <p class="text-red-600 text-sm mt-1">Hoàn thành bài test <strong>"{{ store.pendingSurvey.title }}"</strong> để AI xếp lớp.</p>
+            </div>
+          </div>
+          <button @click="$router.push('/enrollment/survey-submit')" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2.5 rounded-xl font-bold whitespace-nowrap shadow-md transition-all">Làm bài ngay</button>
+        </div>
+
+        <div v-if="journeyStatus?.currentStage === 'MATCHED'" class="mb-6 bg-gradient-to-r from-indigo-600 to-blue-700 rounded-2xl p-6 shadow-lg text-white flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
+          <Sparkles class="absolute top-2 right-2 w-24 h-24 text-white opacity-10" />
+          <div class="flex items-start gap-4 relative z-10">
+            <div class="w-14 h-14 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center border border-white/30"><CheckCircle2 class="w-8 h-8 text-white" /></div>
+            <div>
+              <h3 class="font-extrabold text-xl mb-1">AI Đã ghép lớp thành công!</h3>
+              <p class="text-indigo-100 text-sm leading-relaxed max-w-xl">Lớp học <strong class="text-white">"{{ journeyStatus.className || 'Phân loại tự động' }}"</strong> đã sẵn sàng. Vui lòng thanh toán phần học phí còn lại.</p>
+            </div>
+          </div>
+          <button @click="$router.push({ name: 'MatchedCheckout', params: { id: journeyStatus.matchedClassId } })" class="bg-white text-indigo-600 hover:bg-indigo-50 px-8 py-3 rounded-xl font-bold whitespace-nowrap shadow-md transition-all flex items-center gap-2 relative z-10">
+            <CreditCard class="w-5 h-5" /> Thanh toán ngay
+          </button>
+        </div>
+
+        <div v-else-if="journeyStatus?.currentStage === 'WAITING_POOL'" class="mb-6 bg-white border border-indigo-100 rounded-2xl p-6 flex flex-col md:flex-row gap-6 items-center">
+          <div class="relative w-20 h-20 flex items-center justify-center">
+            <div class="absolute inset-0 border-4 border-indigo-100 rounded-full"></div>
+            <div class="absolute inset-0 border-4 border-indigo-500 rounded-full border-t-transparent animate-spin"></div>
+            <Search class="w-8 h-8 text-indigo-600" />
+          </div>
+          <div class="flex-1 text-center md:text-left">
+            <h3 class="text-lg font-bold text-gray-900">AI Đang tìm kiếm đồng đội...</h3>
+            <p class="text-gray-500 text-sm mt-1">Đang chờ lớp cho <strong>{{ journeyStatus.pathwayName }}</strong>.</p>
+          </div>
+          <button @click="$router.push({ name: 'WaitingPool' })" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-6 py-2.5 rounded-xl font-bold border border-indigo-200">Xem Bể chờ</button>
+        </div>
         <div v-if="myGroupCoaching.length === 0 && (!journeyStatus || ['NO_PACKAGE', 'READY_TO_BOOK'].includes(journeyStatus.currentStage))" class="text-center py-24 bg-white rounded-3xl border border-dashed border-gray-300">
           <Users class="w-16 h-16 text-indigo-200 mx-auto mb-4" />
           <h3 class="text-lg font-bold text-gray-700">Chưa có lớp Coaching Nhóm nào</h3>
@@ -587,10 +672,46 @@ const openCoachingDetail = (session: any) => {
       </div>
     </el-dialog>
 
-    <FeedbackModal ref="feedbackModalRef" />
+    <FeedbackModal ref="feedbackModalRef" @success="handleFeedbackSuccess" /> 
     <CoachingTimelineModal ref="coachingModalRef" />
 
   </div>
+  <el-dialog
+      v-model="showTermDialog"
+      title="📜 Điều khoản Coaching 1:1"
+      width="700px"
+      class="premium-dialog"
+      destroy-on-close
+    >
+      <div class="px-2" v-if="coachingTerm">
+        <h3 class="text-xl font-bold text-gray-900 mb-4">{{ coachingTerm.title }}</h3>
+        
+        <div 
+          class="bg-gray-50 border border-gray-200 rounded-xl p-4 max-h-[50vh] overflow-y-auto prose prose-sm max-w-none custom-scrollbar"
+          v-html="coachingTerm.content"
+        ></div>
+        
+        <div class="mt-4 flex items-start gap-3 bg-purple-50 p-3 rounded-lg border border-purple-100">
+          <CheckCircle2 class="w-5 h-5 text-purple-600 shrink-0 mt-0.5" />
+          <p class="text-sm text-purple-800">
+            Bằng việc nhấn đồng ý, bạn xác nhận đã đọc và cam kết tuân thủ các quy định bảo mật và quy tắc ứng xử trong phiên Coaching 1:1.
+          </p>
+        </div>
+      </div>
+      
+      <template #footer>
+        <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
+          <el-button class="!rounded-xl" @click="showTermDialog = false">Hủy bỏ</el-button>
+          <el-button 
+            type="primary" 
+            class="!rounded-xl !px-6 font-bold bg-purple-600 hover:bg-purple-700 border-none" 
+            @click="handleAcceptCoachingTerm"
+          >
+            Tôi đã đọc và Đồng ý
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
 </template>
 
 <style scoped>

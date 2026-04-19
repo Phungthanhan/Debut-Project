@@ -39,7 +39,6 @@ public class CrmLeadServiceImpl implements CrmLeadService {
     private final SystemConfigRepository systemConfigRepository;
     private final CrmLeadSourceRepository crmLeadSourceRepository;
     private final CrmTaskRepository crmTaskRepository;
-    // 🌟 THÊM REPO NÀY ĐỂ TRA CỨU MÃ THANH TOÁN
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final CrmSalesKpiRepository kpiRepository;
     @Lazy

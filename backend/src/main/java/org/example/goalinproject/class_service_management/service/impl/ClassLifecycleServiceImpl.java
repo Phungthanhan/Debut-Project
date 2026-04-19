@@ -30,6 +30,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -215,7 +216,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     public Page<ClassEntity> getClasses(String keyword, Long classTypeId, ClassStatus status,
                                         Long instructorId, Long ownerId,
                                         LocalDateTime startDate, LocalDateTime endDate, Integer minStudent, Integer maxStudent,
-                                        int page, int limit, String sortStr ) {
+                                        int page, int limit, String sortStr) {
         Sort.Direction direction = Sort.Direction.DESC;
         if (sortStr != null && sortStr.toLowerCase().contains("asc")) {
             direction = Sort.Direction.ASC;
@@ -225,8 +226,9 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         // Xử lý keyword an toàn (Mẹo "%%" tránh lỗi Postgres)
         keyword = (keyword != null && !keyword.trim().isEmpty()) ? "%" + keyword.trim().toLowerCase() + "%" : "%%";
 
-        return classRepository.searchClasses(keyword, status, classTypeId, instructorId, ownerId, startDate, endDate, minStudent ,maxStudent , pageable);
+        return classRepository.searchClasses(keyword, status, classTypeId, instructorId, ownerId, startDate, endDate, minStudent, maxStudent, pageable);
     }
+
     // --- 2. CẬP NHẬT LỚP ---
     @Override
     @Transactional
@@ -288,7 +290,8 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
 
             String newName = "Đã gỡ GV";
             if (newInstId != null) {
-                if (!instructorProfileRepository.existsById(newInstId)) throw new RuntimeException("GV mới không tồn tại");
+                if (!instructorProfileRepository.existsById(newInstId))
+                    throw new RuntimeException("GV mới không tồn tại");
                 InstructorProfile newInstProfile = instructorProfileRepository.findById(newInstId)
                         .orElseThrow(() -> new RuntimeException("GV mới không tồn tại"));
                 newName = newInstProfile.getFullName();
@@ -392,7 +395,9 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
 
                 // 🌟 THAY ĐỔI: Chuyển sang chờ xử lý và lưu lại số tiền
                 p.setStatus(ParticipationStatus.PENDING_RESOLUTION);
-                p.setOriginalPrice(clazz.getPrice());
+                // 🔥 BỔ SUNG: Cộng bồi thường 1 lượt đổi lịch cho học viên do lỗi từ phía Admin/Hệ thống
+                int currentReschedules = p.getRescheduleCount() != null ? p.getRescheduleCount() : 0;
+                p.setRescheduleCount(currentReschedules + 1);
                 participationRepository.save(p);
                 studentProfileRepository.findById(p.getStudentId()).ifPresent(sp -> {
                     User studentUser = sp.getUser();
@@ -501,7 +506,8 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
 
         // 🌟 THAY ĐỔI: Đưa vào trạng thái chờ học viên quyết định
         participation.setStatus(ParticipationStatus.PENDING_RESOLUTION);
-        participation.setOriginalPrice(clazz.getPrice());
+        int currentReschedules = participation.getRescheduleCount() != null ? participation.getRescheduleCount() : 0;
+        participation.setRescheduleCount(currentReschedules + 1);
         participationRepository.save(participation);
 
         studentProfileRepository.findById(profileId).ifPresent(sp -> {
@@ -600,7 +606,6 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
                     if (p.getStatus() == ParticipationStatus.REGISTERED || p.getStatus() == ParticipationStatus.STUDYING) {
                         // Chuyển sang chờ xử lý và lưu lại số tiền
                         p.setStatus(ParticipationStatus.PENDING_RESOLUTION);
-                        p.setOriginalPrice(clazz.getPrice());
                         participationRepository.save(p);
                         studentProfileRepository.findById(p.getStudentId()).ifPresent(sp -> {
                             User studentUser = sp.getUser();
@@ -698,13 +703,25 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy Profile"));
         User user = profile.getUser();
 
-        // Thực hiện hoàn tiền vào ví (Logic cũ tái sử dụng)
-        BigDecimal refundAmount = p.getOriginalPrice() != null ? p.getOriginalPrice() : BigDecimal.ZERO;
+        // ==========================================
+        // 🔥 LOGIC MỚI: TÌM SỐ TIỀN THỰC TẾ ĐÃ TRẢ TỪ GIAO DỊCH GỐC
+        // ==========================================
+        BigDecimal refundAmount = BigDecimal.ZERO;
 
+        // Lấy giao dịch thanh toán thành công (PAID) của User này cho Lớp học này
+        Optional<PaymentTransaction> originalTxn = paymentTransactionRepository
+                .findFirstByUserIdAndClassIdAndStatusOrderByCreatedAtDesc(user.getId(), p.getClassId(), TransactionStatus.PAID);
+
+        if (originalTxn.isPresent()) {
+            // Lấy chính xác cột 'amount' (số tiền thực tế user bị trừ sau khi đã áp mã voucher)
+            refundAmount = originalTxn.get().getAmount();
+        }
+
+        // Thực hiện hoàn tiền vào ví nếu số tiền thanh toán lớn hơn 0 (Tránh trường hợp voucher 100% học free)
         if (refundAmount.compareTo(BigDecimal.ZERO) > 0) {
-            walletService.refundToWallet(user.getId(), refundAmount, "Hoàn tiền do thay đổi lớp học", p.getClassId());
+            walletService.refundToWallet(user.getId(), refundAmount, "Hoàn tiền do lớp học bị hủy/thay đổi", p.getClassId());
 
-            // Ghi log Transaction
+            // Ghi log Transaction hoàn tiền (Giữ nguyên logic của bạn)
             PaymentTransaction refundTxn = new PaymentTransaction();
             refundTxn.setUserId(user.getId());
             refundTxn.setStudentId(profile.getId());
@@ -716,12 +733,12 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
             refundTxn.setProvider("SYSTEM_REFUND");
             refundTxn.setPaymentTime(LocalDateTime.now());
             refundTxn.setTxnRef("REFUND_" + participationId + "_" + System.currentTimeMillis());
+
             paymentTransactionRepository.save(refundTxn);
         }
 
-        // Chốt trạng thái
+        // Chốt trạng thái (Code cũ của bạn đang set 2 lần, mình fix lại 1 lần cho chuẩn)
         p.setStatus(ParticipationStatus.REFUNDED);
-        p.setStatus(ParticipationStatus.CANCELLED);
         participationRepository.save(p);
     }
 
@@ -752,7 +769,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         newParticipation.setClassId(newClassId);
         newParticipation.setStudentId(oldParticipation.getStudentId());
         newParticipation.setStatus(ParticipationStatus.REGISTERED);
-        newParticipation.setOriginalPrice(newClass.getPrice());
+        newParticipation.setRescheduleCount(oldParticipation.getRescheduleCount());
         participationRepository.save(newParticipation);
     }
 

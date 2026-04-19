@@ -31,7 +31,7 @@ const searchQuery = ref("");
 const filterAppliesTo = ref("");
 const filterStatus = ref("");
 const currentPage = ref(1);
-const pageSize = ref(10);
+const pageSize = ref(5);
 const sortDir = ref("desc");
 
 const loadData = () => {
