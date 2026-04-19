@@ -29,6 +29,9 @@ import java.util.Map;
 public class EmailServiceImpl implements EmailService {
 
     private final RestTemplate restTemplate;
+    // 🔥 THÊM DÒNG NÀY ĐỂ ĐỌC DB
+    @Autowired
+    private org.example.goalinproject.repository.NotificationTemplateConfigRepository templateConfigRepository;
 
     @Autowired
     @Lazy
@@ -269,20 +272,21 @@ public class EmailServiceImpl implements EmailService {
 
         try {
             Long templateId = null;
-            NotificationType typeEnum = null;
 
-            // Nếu trong Queue đã ép sẵn ID Template (Dành cho CRM Automation)
+            // 1. Ưu tiên 1: Nếu trong Queue đã ép sẵn ID Template (Dành cho CRM Automation Custom)
             if (params.containsKey("templateId")) {
                 templateId = Long.valueOf(params.get("templateId").toString());
             } else {
-                // Lấy từ Enum theo tên loại thông báo
-                typeEnum = NotificationType.valueOf(notificationType);
-                templateId = typeEnum.getTemplateId();
+                // 2. Ưu tiên 2: Truy vấn thẳng vào Database để lấy Template ID linh động
+                templateId = templateConfigRepository.findByTypeCode(notificationType)
+                        .map(org.example.goalinproject.entity.NotificationTemplateConfig::getBrevoTemplateId)
+                        .orElse(null);
             }
 
-            // Fallback an toàn nếu chưa cấu hình ID -> Dùng Mẫu Thông báo chung (6)
+            // 3. Fallback an toàn (Nếu rủi ro mất DB hoặc chưa cấu hình)
             if (templateId == null || templateId == 0L) {
-                templateId = NotificationType.SYSTEM.getTemplateId();
+                log.warn("⚠️ Không tìm thấy Template ID cho type: {}. Sử dụng Default ID 6.", notificationType);
+                templateId = 6L; // Default ID
             }
 
             // Xử lý riêng cho luồng đính kèm PDF
@@ -293,9 +297,6 @@ public class EmailServiceImpl implements EmailService {
 
                 sendTemplateEmailWithAttachment(toEmail, templateId, params, "Ket_Qua_DISC_Goalin.pdf", pdfBytes);
             } else {
-                // Đảm bảo các biến chung luôn có giá trị
-
-                // [THÊM ĐOẠN CODE MAP DỮ LIỆU CŨ NÀY VÀO]
                 // Ánh xạ từ luồng code cũ (Facade) sang chuẩn mới
                 if (params.containsKey("MESSAGE") && !params.containsKey("mainMessage")) {
                     params.put("mainMessage", params.get("MESSAGE"));
@@ -304,19 +305,24 @@ public class EmailServiceImpl implements EmailService {
                     params.put("recipientName", params.get("userName"));
                 }
 
-                params.putIfAbsent("subjectTitle", typeEnum != null ? typeEnum.getDescription() : "Thông báo từ GoalIn");
+                params.putIfAbsent("subjectTitle", "Thông báo từ GoalIn");
                 params.putIfAbsent("recipientName", "bạn");
                 params.putIfAbsent("mainMessage", "Bạn có một thông báo mới.");
+                // [THÊM ĐOẠN NÀY ĐỂ BỌC DỮ LIỆU LẠI]
+                // 🔥 GIAI ĐOẠN 2: DỊCH SHORTCODE AN TOÀN
+                // Map toàn bộ dữ liệu nội bộ thành các biến Tiếng Việt chuẩn (TEN_NGUOI_NHAN, NOI_DUNG...)
+                Map<String, Object> finalBrevoParams = org.example.goalinproject.common.notification.utils.SmartTemplateMapper.mapToBrevoShortcodes(params);
 
-                // [THÊM DÒNG LOG NÀY ĐỂ DEBUG]
-                log.info("🔥 [DEBUG BREVO] Chuẩn bị gửi Template ID: {}. Dữ liệu params: {}", templateId, params);
+                log.info("🔥 [DB ROUTED] Đang gửi Template ID: {} (Loại: {}). Mapped Params: {}", templateId, notificationType, finalBrevoParams);
 
-                sendTemplateEmail(toEmail, templateId, params);
+                // 🔥 GỌI BREVO API VỚI BỘ PARAMS ĐÃ ĐƯỢC "VIỆT HÓA"
+                sendTemplateEmail(toEmail, templateId, finalBrevoParams);
             }
         } catch (Exception e) {
             log.error("Lỗi khi route email template cho type {}: {}", notificationType, e.getMessage());
         }
     }
+
     private String buildEmailLayout(String themeColor, String headerIcon, String title, String mainContent, String buttonHtml) {
         String btnRender = (buttonHtml != null && !buttonHtml.isBlank())
                 ? "<div style='text-align: center; margin-top: 25px;'>" + buttonHtml + "</div>"

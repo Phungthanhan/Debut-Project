@@ -396,7 +396,7 @@ onMounted(() => {
               <div
                 class="absolute -inset-1 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full blur opacity-25 hover:opacity-50 transition duration-300">
               </div>
-              <button @click="router.push('/auth/register')"
+              <button @click="router.push('/disc/library')"
                 class="relative w-full sm:w-auto px-8 md:px-12 py-4 md:py-4 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full text-white text-lg font-black tracking-wide shadow-xl hover:-translate-y-1 hover:shadow-2xl hover:brightness-110 transition-all duration-300 flex items-center justify-center gap-3">
                 <span>Làm bài Test ngay</span>
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"

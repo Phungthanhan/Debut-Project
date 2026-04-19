@@ -8,6 +8,7 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -60,4 +61,11 @@ public class ClassParticipation {
     @Column(name = "reschedule_count", nullable = false)
     @Builder.Default // Nếu bạn dùng Lombok @Builder
     private Integer rescheduleCount = 0;
+
+    @Column(name = "original_price")
+    private BigDecimal originalPrice;
+
+    @Column(name = "resolution_note", columnDefinition = "text")
+    private String resolutionNote;
+
 }

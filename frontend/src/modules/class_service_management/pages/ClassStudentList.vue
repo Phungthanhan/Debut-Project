@@ -105,7 +105,7 @@
 
         <el-table-column label="Xóa" width="80" align="center">
           <template #default="{ row }">
-            <div v-if="row.status !== 'CANCELLED'">
+            <div v-if="['REGISTERED', 'STUDYING'].includes(row.status) && props.classStatus !== 'CONFIRMED'">
               <el-popconfirm
                 title="Xóa học viên khỏi lớp?"
                 width="200"
@@ -123,6 +123,19 @@
                   />
                 </template>
               </el-popconfirm>
+            </div>
+            
+            <div v-else>
+               <el-tooltip content="Không thể thao tác ở trạng thái này" placement="top">
+                  <el-button
+                    disabled
+                    type="info"
+                    plain
+                    circle
+                    size="small"
+                    icon="Lock"
+                  />
+                </el-tooltip>
             </div>
           </template>
         </el-table-column>
@@ -267,7 +280,10 @@ import request from "@/shared/services/request";
 import dayjs from "dayjs";
 import { UserFilled, Search, Delete, Plus } from "@element-plus/icons-vue";
 
-const props = defineProps<{ classId: number | string }>();
+const props = defineProps<{ 
+  classId: number | string,
+  classStatus?: string 
+}>();
 const students = ref<any[]>([]);
 const loading = ref(false);
 

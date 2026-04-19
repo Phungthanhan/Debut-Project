@@ -181,6 +181,11 @@ onMounted(() => {
           <el-menu-item index="/admin/service-packages">
             <el-icon><DataAnalysis /></el-icon>Gói dịch vụ
           </el-menu-item>
+          
+          <el-menu-item index="/admin/terms">
+            <el-icon><Document /></el-icon>Quản lý Điều khoản
+          </el-menu-item>
+          
           <el-menu-item index="/admin/analytics">
             <el-icon><DataAnalysis /></el-icon>Báo cáo & Phân tích
           </el-menu-item>
@@ -241,6 +246,9 @@ onMounted(() => {
           <el-menu-item index="/admin/finance/settlement"
             >Đối soát Hoa hồng</el-menu-item
           >
+          <el-menu-item index="/admin/promotion/vouchers"
+            >Quản lý Khuyến Mãi</el-menu-item
+          >
         </el-sub-menu>
         <el-sub-menu
           index="/operator"
@@ -256,7 +264,7 @@ onMounted(() => {
         </el-sub-menu>
         <el-sub-menu>
           <template #title>
-            <span>Quản lý ctv</span>
+            <span>Quản Lý Affiliate</span>
           </template>
           <el-menu-item index="/admin/gamification-badges">
             <el-icon><Award /></el-icon>

@@ -6,14 +6,17 @@ import { formatCurrency } from '@/shared/utils/format';
 import { Clock, Calendar, User, CreditCard, Loader2, AlertCircle, CheckCircle, Gift, X, CheckCircle2 } from 'lucide-vue-next';
 import { ElMessage } from 'element-plus';
 import { useEnrollmentStore } from '../store'; // 🔥 Bổ sung Store
+import { TermService } from '@/modules/terms/service/term.service';
 
 const router = useRouter();
 const store = useEnrollmentStore(); // Dùng store để check mã
 const pendingSessions = ref<any[]>([]);
 const loading = ref(false);
 const processingId = ref<number | null>(null);
-
-// Modal State
+const classTerm = ref<any>(null);
+const isAgreed = ref(false);
+const showTermDialog = ref(false);
+const submittingTerm = ref(false);
 const showModal = ref(false);
 const selectedSession = ref<any>(null);
 const referralInput = ref('');
@@ -40,11 +43,25 @@ const fetchPendingOrders = async () => {
 };
 
 // 2. Mở Popup Thanh toán
-const openPaymentModal = (session: any) => {
+const openPaymentModal = async (session: any) => {
   selectedSession.value = session;
   referralInput.value = '';
-  store.resetPromo(); // Xóa mã cũ nếu có
+  store.resetPromo();
   showModal.value = true;
+  
+  // Reset lại trạng thái điều khoản mỗi khi mở session mới
+  isAgreed.value = false;
+  classTerm.value = null;
+
+  // Gọi API kiểm tra điều khoản của riêng buổi Coaching 1-1 này
+  try {
+    const res: any = await TermService.getActiveTerm('COACHING_1_1', session.id);
+    if (res.result) {
+      classTerm.value = res.result;
+    }
+  } catch (error) {
+    console.error("Lỗi lấy điều khoản:", error);
+  }
 };
 
 const closeModal = () => {
@@ -67,10 +84,19 @@ const finalPrice = computed(() => {
 });
 
 // 5. Submit Thanh toán
+// 5. Submit Thanh toán
 const handlePay = async () => {
   if (!selectedSession.value) return;
+
+  // 🌟 ĐÂY CHÍNH LÀ ĐOẠN CHỐT CHẶN BẠN BỊ THIẾU
+  // NẾU CÓ ĐIỀU KHOẢN MÀ CHƯA ĐỒNG Ý -> MỞ POPUP NỘI QUY RỒI DỪNG LẠI
+  if (classTerm.value && !isAgreed.value) {
+    showTermDialog.value = true;
+    return;
+  }
+
+  // NẾU KHÔNG CÓ ĐIỀU KHOẢN HOẶC ĐÃ ĐỒNG Ý -> CHẠY LOGIC THANH TOÁN
   processingId.value = selectedSession.value.id;
-  
   try {
     // 🔥 Gửi kèm referralCode lên Backend nếu có áp dụng mã
     const payload = {
@@ -81,15 +107,14 @@ const handlePay = async () => {
     
     let result = null;
     if (res.result) {
-        result = res.result; 
+        result = res.result;
     } else if (res.data && res.data.result) {
-        result = res.data.result; 
+        result = res.data.result;
     }
 
     const payment_url = result ? result.payment_url || result.paymentUrl : null;
-    
     if (payment_url) {
-      window.location.href = payment_url; 
+      window.location.href = payment_url;
     } else {
       ElMessage.error("Lỗi: Server không trả về link thanh toán");
     }
@@ -99,6 +124,24 @@ const handlePay = async () => {
     ElMessage.error(error.response?.data?.message || "Lỗi thanh toán");
   } finally {
     processingId.value = null;
+  }
+};
+
+const handleAcceptTerm = async () => {
+  try {
+    submittingTerm.value = true;
+    // Lưu API bằng chứng
+    await TermService.acceptTerm(classTerm.value.id);
+    
+    isAgreed.value = true;
+    showTermDialog.value = false;
+    
+    // 🔥 Tự động gọi lại hàm thanh toán VNPAY ngay sau khi đồng ý
+    handlePay(); 
+  } catch (error) {
+     ElMessage.error("Có lỗi xảy ra khi xác nhận điều khoản.");
+  } finally {
+     submittingTerm.value = false;
   }
 };
 
@@ -258,8 +301,36 @@ onMounted(fetchPendingOrders);
         </div>
       </div>
     </div>
-
   </div>
+  <el-dialog 
+      v-model="showTermDialog" 
+      :title="classTerm?.title || 'Cam kết Coaching 1:1'" 
+      width="750px" 
+      top="8vh"
+      class="premium-dialog"
+      append-to-body
+    >
+      <div class="mb-4 text-sm text-purple-600 bg-purple-50 p-3 rounded-lg border border-purple-100">
+        Để đảm bảo chất lượng cho phiên Coaching 1:1, vui lòng xác nhận các cam kết và nội quy dưới đây trước khi thanh toán.
+      </div>
+      
+      <div class="ql-editor !p-0 max-h-[60vh] overflow-y-auto custom-scrollbar" v-html="classTerm?.content"></div>
+      
+      <template #footer>
+        <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
+          <el-button size="large" class="!rounded-xl" @click="showTermDialog = false">Hủy bỏ</el-button>
+          <el-button 
+            type="primary" 
+            size="large" 
+            class="!font-bold !px-6 !rounded-xl shadow-lg bg-purple-600 hover:bg-purple-700 border-none" 
+            :loading="submittingTerm"
+            @click="handleAcceptTerm"
+          >
+            <el-icon class="mr-2"><CheckCircle2 /></el-icon> Tôi cam kết & Tới trang thanh toán
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
 </template>
 
 <style scoped>

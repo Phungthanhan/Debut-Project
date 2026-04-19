@@ -56,5 +56,8 @@ public class CoachingGroupPermissions {
 
     public static final String COACHING_REFUND_RULE_VIEW = "COACHING_REFUND_RULE_VIEW";
     public static final String COACHING_REFUND_RULE_MANAGE = "COACHING_REFUND_RULE_MANAGE";
-    public static final String COACHING_FINANCE_APPROVE_HIGH_VALUE = "COACHING_FINANCE_APPROVE_HIGH_VALUE"; // Dành cho Kế toán trưởng/Sếp (Checker)
+    public static final String COACHING_FINANCE_APPROVE_HIGH_VALUE = "COACHING_FINANCE_APPROVE_HIGH_VALUE";
+
+    // 🔥 QUYỀN MỚI: Quyền trực tiếp duyệt xuất quỹ chuyển tiền (Dành cho Maker/Checker)
+    public static final String FINANCE_APPROVE = "FINANCE_APPROVE";
 }

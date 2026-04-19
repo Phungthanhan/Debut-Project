@@ -8,18 +8,17 @@ import org.example.goalinproject.class_service_management.dto.request.*;
 import org.example.goalinproject.class_service_management.dto.response.ClassResponseDTO;
 import org.example.goalinproject.class_service_management.dto.response.InstructorProfileDTO;
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
-import org.example.goalinproject.class_service_management.service.ClassLifecycleService;
-import org.example.goalinproject.class_service_management.service.ClassRegistrationService;
-import org.example.goalinproject.class_service_management.service.ScheduleService;
-import org.example.goalinproject.class_service_management.service.SmartBookingService;
+import org.example.goalinproject.class_service_management.service.*;
 import org.example.goalinproject.class_service_management.service.impl.ClassLifecycleServiceImpl;
 import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.constant.ClassPermissions;
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
+import org.example.goalinproject.enrollment.enums.EClassType;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
+import org.example.goalinproject.terms.enums.TermType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -44,7 +43,7 @@ public class AdminClassController {
     private final ClassRegistrationService registrationService;
     private final SmartBookingService smartBookingService;
     private final ClassTypeRepository classTypeRepository;
-    // Repositories
+    private final CoachingSessionRepository coachingSessionRepository;
     private final FeedbackFormRepository feedbackFormRepository;
     private final ServiceEntityRepository serviceRepository;
     private final InstructorProfileRepository instructorProfileRepository;
@@ -54,7 +53,7 @@ public class AdminClassController {
     private final ClassScheduleRepository classScheduleRepository;
     private final ClassRepository classRepository; // 🔥 Cần thêm cái này để lookup ID
     private final GoogleMeetService googleMeetService;
-
+    private final ClassDeadlineScheduler classDeadlineScheduler;
     // ==========================================
     // 1. QUẢN LÝ LỚP HỌC (CRUD CƠ BẢN)
     // ==========================================
@@ -97,6 +96,21 @@ public class AdminClassController {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
 
+        Set<Long> operatorIds = entities.stream()
+                .map(ClassEntity::getOperatorId) // 🌟 THÊM ĐOẠN NÀY LẤY ID OPERATOR
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Set<Long> allUserIds = new HashSet<>();
+        allUserIds.addAll(ownerIds);
+        allUserIds.addAll(operatorIds);
+        List<Long> classIds = entities.stream().map(ClassEntity::getId).collect(Collectors.toList());
+        List<ClassSchedule> allSchedules = classScheduleRepository.findByClassIdIn(classIds);
+        Map<Long, List<ClassSchedule>> scheduleMap = allSchedules.stream()
+                .collect(Collectors.groupingBy(ClassSchedule::getClassId));
+        Map<Long, User> userMap = userRepository.findAllById(allUserIds)
+                .stream()
+                .collect(Collectors.toMap(User::getId, u -> u));
         // 3. Query DB lấy Map
         // Map Giảng viên
         Map<Long, String> instructorMap = instructorProfileRepository.findAllById(instructorIds)
@@ -120,6 +134,17 @@ public class AdminClassController {
                 ownerInfo = new ClassResponseDTO.OwnerInfo(owner.getId(), owner.getEmail(), owner.getFullName());
             }
 
+            List<ClassSchedule> mySchedules = scheduleMap.getOrDefault(entity.getId(), new ArrayList<>());
+            List<ClassScheduleDTO> scheduleDTOs = mySchedules.stream().map(s ->
+                    new ClassScheduleDTO(s.getId(), s.getStartTime(), s.getEndTime())
+            ).collect(Collectors.toList());
+
+            User operator = userMap.get(entity.getOperatorId());
+            ClassResponseDTO.OperatorInfo operatorInfo = null;
+            if (operator != null) {
+                operatorInfo = new ClassResponseDTO.OperatorInfo(operator.getId(), operator.getEmail(), operator.getFullName());
+            }
+
             return ClassResponseDTO.builder()
                     .id(entity.getId())
                     .title(entity.getTitle())
@@ -129,7 +154,10 @@ public class AdminClassController {
                     .targetStudentCount(entity.getTargetStudentCount())
                     .registrationDeadline(entity.getRegistrationDeadline())
                     .instructor(new ClassResponseDTO.InstructorInfo(entity.getInstructorId(), gvName))
-                    .owner(ownerInfo) // 👈 Gán Owner vào đây
+                    .owner(ownerInfo)
+                    .operator(operatorInfo)
+                    .schedules(scheduleDTOs)
+                    .operatorStatus(entity.getOperatorStatus() != null ? entity.getOperatorStatus().name() : null)
                     .build();
         }).collect(Collectors.toList());
 
@@ -269,6 +297,25 @@ public class AdminClassController {
         return ResponseEntity.ok(ApiResponse.builder()
                 .message("Đã cập nhật trạng thái: " + status)
                 .result(result)
+                .build());
+    }
+
+    @PatchMapping("/{id}/operator")
+    @PreAuthorize("hasAuthority('" + ClassPermissions.CLASS_OPERATOR_ASSIGN + "')")
+    public ResponseEntity<ApiResponse> changeOperator(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> payload
+    ) {
+        Long operatorId = payload.get("operatorId") != null ? Long.valueOf(payload.get("operatorId").toString()) : null;
+
+        String statusStr = payload.get("operatorStatus") != null ? payload.get("operatorStatus").toString() : "PENDING";
+        EOperatorStatus operatorStatus = EOperatorStatus.valueOf(statusStr);
+
+         classService.changeClassOperator(id, operatorId);
+
+        return ResponseEntity.ok(ApiResponse.builder()
+                .code(1000)
+                .message("Thay đổi trợ giảng thành công!")
                 .build());
     }
 
@@ -648,5 +695,55 @@ public class AdminClassController {
         }
 
         return ResponseEntity.ok(ApiResponse.builder().code(1000).result(options).build());
+    }
+    @PostMapping("/{id}/scan")
+    @PreAuthorize("hasAuthority('" + ClassPermissions.CLASS_UPDATE + "')")
+    public ResponseEntity<ApiResponse> scanClassManually(@PathVariable Long id) {
+        // Có thể tái sử dụng logic của Cronjob (nếu classDeadlineScheduler hỗ trợ quét theo ID)
+        // Hoặc tạm thời gọi quét toàn bộ để test
+        classDeadlineScheduler.scanExpiredClasses();
+
+        return ResponseEntity.ok(ApiResponse.builder()
+                .message("Đã quét lớp thành công!")
+                .build());
+    }
+    @GetMapping("/search-suggestion")
+    public ResponseEntity<ApiResponse> getSuggestions(
+            @RequestParam TermType type,
+            @RequestParam(required = false, defaultValue = "") String keyword) {
+
+        List<Map<String, Object>> suggestions = new ArrayList<>();
+        String searchKey = "%" + keyword.toLowerCase() + "%";
+
+        switch (type) {
+            case COACHING_1_1 -> {
+                Page<CoachingSession> sessions = coachingSessionRepository.findWithFilters(
+                        searchKey, null, null, null, null, null, null, null, null, PageRequest.of(0, 10)
+                );
+                suggestions = sessions.getContent().stream().map(s -> {
+                    Map<String, Object> map = new HashMap<>();
+                    map.put("id", s.getId());
+                    map.put("name", s.getTitle());
+                    return map;
+                }).collect(Collectors.toList());
+            }
+            case CLASS, GROUP_COACHING, WORKSHOP -> {
+                // 🌟 Đã sửa: Trả về EClassType thay vì String
+                EClassType classTypeEnum = mapTermTypeToClassTypeCode(type);
+                suggestions = classRepository.searchSimpleByTypeCode(classTypeEnum, searchKey);
+            }
+        }
+
+        return ResponseEntity.ok(ApiResponse.builder().result(suggestions).build());
+    }
+
+    // 🌟 Đã sửa: Hàm Helper trả về đúng Enum EClassType
+    private EClassType mapTermTypeToClassTypeCode(TermType type) {
+        return switch (type) {
+            case CLASS -> EClassType.CLASS;
+            case GROUP_COACHING -> EClassType.GROUP_COACHING;
+            case WORKSHOP -> EClassType.WORKSHOP;
+            default -> null;
+        };
     }
 }

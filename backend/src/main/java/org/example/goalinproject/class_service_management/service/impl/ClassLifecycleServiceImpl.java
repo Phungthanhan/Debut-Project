@@ -312,6 +312,12 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
             String oldName = "Chưa có";
             if (oldOpId != null) {
                 oldName = userRepository.findById(oldOpId).map(User::getEmail).orElse("ID: " + oldOpId);
+
+                // 🌟 BỔ SUNG: GỬI THÔNG BÁO CHO OPERATOR CŨ KHI BỊ GỠ KHỎI LỚP
+                userRepository.findById(oldOpId).ifPresent(oldOp -> {
+                    // BE lưu ý: Viết thêm hàm notifyOperatorRemoved trong NotificationService nhé
+                    notificationService.notifyOperatorRemoved(oldOp, clazz);
+                });
             }
 
             String newName = "Đã gỡ";
@@ -373,59 +379,37 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     @Override
     @Transactional
     public ClassEntity cancelClass(Long id, String reason) {
-        ClassEntity clazz = getClassDetail(id);
-        if (clazz.getStatus() == ClassStatus.CLOSED || clazz.getStatus() == ClassStatus.CANCELLED) {
-            throw new RuntimeException("Lớp đã kết thúc hoặc đã bị hủy.");
-        }
+        ClassEntity clazz = classRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Lớp học không tồn tại"));
 
-        // 1. Ghi log lý do Hủy vào bảng class_change_logs
-        logChange(id, 1L, "Admin", "Trạng thái", clazz.getStatus(), "CANCELLED. Lý do: " + reason);
         clazz.setStatus(ClassStatus.CANCELLED);
+        clazz.setCancelReason(reason);
 
-        // 2. GHI NHẬN HOÀN TIỀN (REFUND)
+        // Lấy danh sách học viên trong lớp
         List<ClassParticipation> participations = participationRepository.findByClassEntityId(id);
-        BigDecimal refundAmount = clazz.getPrice();
-        String refundNote = "Hoàn tiền học phí do hủy lớp: " + clazz.getTitle() + ". Lý do: " + reason;
+        for (ClassParticipation p : participations) {
+            if (p.getStatus() == ParticipationStatus.REGISTERED || p.getStatus() == ParticipationStatus.STUDYING) {
 
-        if (refundAmount != null && refundAmount.compareTo(BigDecimal.ZERO) > 0) {
-            for (ClassParticipation p : participations) {
-                Long studentProfileId = p.getStudentId();
-                if (studentProfileId == null) continue;
-
-                studentProfileRepository.findById(studentProfileId).ifPresent(sp -> {
+                // 🌟 THAY ĐỔI: Chuyển sang chờ xử lý và lưu lại số tiền
+                p.setStatus(ParticipationStatus.PENDING_RESOLUTION);
+                p.setOriginalPrice(clazz.getPrice());
+                participationRepository.save(p);
+                studentProfileRepository.findById(p.getStudentId()).ifPresent(sp -> {
                     User studentUser = sp.getUser();
                     if (studentUser != null) {
-
-                        walletService.refundToWallet(studentUser.getId(), refundAmount, refundNote, id);
-
-                        PaymentTransaction refundTxn = new PaymentTransaction();
-                        refundTxn.setUserId(studentUser.getId());
-                        refundTxn.setStudentId(studentProfileId);
-                        refundTxn.setClassId(id); // Mã lớp học bị hủy
-                        refundTxn.setAmount(refundAmount);
-                        refundTxn.setOriginalAmount(refundAmount);
-
-                        refundTxn.setStatus(TransactionStatus.PAID);
-                        refundTxn.setTransactionType(TransactionType.CLASS);
-                        refundTxn.setProvider("SYSTEM_REFUND");
-                        refundTxn.setPaymentTime(LocalDateTime.now());
-
-                        // Tạo mã tham chiếu nội bộ: REFUND_IDLỚP_IDUSER_TIME
-                        String refundRef = "REFUND_" + id + "_" + studentUser.getId() + "_" + System.currentTimeMillis();
-                        refundTxn.setTxnRef(refundRef);
-
-                        paymentTransactionRepository.save(refundTxn);
+                        notificationService.notifyStudentPendingResolution(
+                                studentUser, sp.getFullName(), clazz, clazz.getCancelReason()
+                        );
                     }
                 });
-
-                // Cập nhật trạng thái của học viên trong lớp
-                p.setStatus(ParticipationStatus.CANCELLED);
             }
-            participationRepository.saveAll(participations);
         }
 
+        // Xóa lịch học
+        scheduleRepository.deleteByClassId(id);
         return classRepository.save(clazz);
     }
+
     @Override
     public ClassEntity closeClass(Long id) {
         ClassEntity clazz = getClassDetail(id);
@@ -498,7 +482,9 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     @Override
     @Transactional
     public void removeStudentFromClass(Long classId, Long studentUserId) {
-        // 🔥 Logic mới: User ID -> Profile ID -> Xóa Participation
+        ClassEntity clazz = classRepository.findById(classId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học"));
+
         User studentUser = userRepository.findById(studentUserId)
                 .orElseThrow(() -> new RuntimeException("User không tồn tại"));
 
@@ -509,12 +495,20 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         Long profileId = studentUser.getStudentProfile().getId();
 
         ClassParticipation participation = participationRepository.findByClassEntityId(classId).stream()
-                .filter(p -> p.getStudentId().equals(profileId)) // So sánh Profile ID
+                .filter(p -> p.getStudentId().equals(profileId))
                 .findFirst()
                 .orElseThrow(() -> new RuntimeException("Học viên không có trong lớp!"));
 
-        participation.setStatus(ParticipationStatus.CANCELLED);
+        // 🌟 THAY ĐỔI: Đưa vào trạng thái chờ học viên quyết định
+        participation.setStatus(ParticipationStatus.PENDING_RESOLUTION);
+        participation.setOriginalPrice(clazz.getPrice());
         participationRepository.save(participation);
+
+        studentProfileRepository.findById(profileId).ifPresent(sp -> {
+            notificationService.notifyStudentPendingResolution(
+                    studentUser, sp.getFullName(), clazz, "Được điều chuyển bởi Quản trị viên"
+            );
+        });
     }
 
     @Override
@@ -598,36 +592,27 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
                 clazz.setStatus(ClassStatus.OPEN);
             }
             case "CANCEL" -> {
-                // 1. Đổi trạng thái lớp
                 clazz.setStatus(ClassStatus.CANCELLED);
+                clazz.setCancelReason(request.getCancelReason()); // Lưu lý do hủy
 
-                // 🔥 2. LOGIC HOÀN TIỀN TỰ ĐỘNG
-                // Lấy danh sách học viên trong lớp
                 List<ClassParticipation> participations = participationRepository.findByClassEntityId(classId);
-
-                BigDecimal refundAmount = clazz.getPrice(); // Hoàn 100% học phí
-                String refundNote = "Hoàn tiền học phí do hủy lớp: " + clazz.getTitle() + ". Lý do: " + request.getCancelReason();
-
-                if (refundAmount != null && refundAmount.compareTo(BigDecimal.ZERO) > 0) {
-                    for (ClassParticipation p : participations) {
-                        Long studentProfileId = p.getStudentId();
-                        if (studentProfileId == null) continue;
-
-                        // Từ Profile ID -> Tìm ra User ID để cộng tiền vào Ví
-                        studentProfileRepository.findById(studentProfileId).ifPresent(sp -> {
+                for (ClassParticipation p : participations) {
+                    if (p.getStatus() == ParticipationStatus.REGISTERED || p.getStatus() == ParticipationStatus.STUDYING) {
+                        // Chuyển sang chờ xử lý và lưu lại số tiền
+                        p.setStatus(ParticipationStatus.PENDING_RESOLUTION);
+                        p.setOriginalPrice(clazz.getPrice());
+                        participationRepository.save(p);
+                        studentProfileRepository.findById(p.getStudentId()).ifPresent(sp -> {
                             User studentUser = sp.getUser();
                             if (studentUser != null) {
-                                // Gọi hàm cộng tiền ở Bước 1
-                                walletService.refundToWallet(studentUser.getId(), refundAmount, refundNote, classId);
+                                notificationService.notifyStudentPendingResolution(
+                                        studentUser, sp.getFullName(), clazz, clazz.getCancelReason()
+                                );
                             }
                         });
-
-                        // Đổi trạng thái tham gia của học viên thành CANCELLED
-                        p.setStatus(ParticipationStatus.CANCELLED);
                     }
-                    // Lưu lại toàn bộ trạng thái Participation mới
-                    participationRepository.saveAll(participations);
                 }
+                scheduleRepository.deleteByClassId(classId);
             }
         }
 
@@ -653,6 +638,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         return classRepository.save(clazz);
     }
 
+    @Override
     @Transactional
     public void updateFeedbackForm(Long classId, Long newFeedbackFormId) {
         // 1. Lấy thông tin lớp học
@@ -695,5 +681,129 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         // 4. Lưu vào Database
         classEntity.setFeedbackFormId(newFeedbackFormId);
         classRepository.save(classEntity);
+    }
+
+    @Override
+    @Transactional
+    public void resolveWithRefund(Long participationId) {
+        ClassParticipation p = participationRepository.findById(participationId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin đăng ký"));
+
+        if (p.getStatus() != ParticipationStatus.PENDING_RESOLUTION) {
+            throw new RuntimeException("Trạng thái không hợp lệ để hoàn tiền!");
+        }
+
+        // Lấy thông tin User để hoàn tiền
+        StudentProfiles profile = studentProfileRepository.findById(p.getStudentId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy Profile"));
+        User user = profile.getUser();
+
+        // Thực hiện hoàn tiền vào ví (Logic cũ tái sử dụng)
+        BigDecimal refundAmount = p.getOriginalPrice() != null ? p.getOriginalPrice() : BigDecimal.ZERO;
+
+        if (refundAmount.compareTo(BigDecimal.ZERO) > 0) {
+            walletService.refundToWallet(user.getId(), refundAmount, "Hoàn tiền do thay đổi lớp học", p.getClassId());
+
+            // Ghi log Transaction
+            PaymentTransaction refundTxn = new PaymentTransaction();
+            refundTxn.setUserId(user.getId());
+            refundTxn.setStudentId(profile.getId());
+            refundTxn.setClassId(p.getClassId());
+            refundTxn.setAmount(refundAmount);
+            refundTxn.setOriginalAmount(refundAmount);
+            refundTxn.setStatus(TransactionStatus.PAID);
+            refundTxn.setTransactionType(TransactionType.CLASS);
+            refundTxn.setProvider("SYSTEM_REFUND");
+            refundTxn.setPaymentTime(LocalDateTime.now());
+            refundTxn.setTxnRef("REFUND_" + participationId + "_" + System.currentTimeMillis());
+            paymentTransactionRepository.save(refundTxn);
+        }
+
+        // Chốt trạng thái
+        p.setStatus(ParticipationStatus.REFUNDED);
+        p.setStatus(ParticipationStatus.CANCELLED);
+        participationRepository.save(p);
+    }
+
+    @Override
+    @Transactional
+    public void resolveWithTransfer(Long participationId, Long newClassId) {
+        ClassParticipation oldParticipation = participationRepository.findById(participationId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin đăng ký"));
+
+        if (oldParticipation.getStatus() != ParticipationStatus.PENDING_RESOLUTION) {
+            throw new RuntimeException("Trạng thái không hợp lệ để đổi lớp!");
+        }
+
+        ClassEntity newClass = classRepository.findById(newClassId)
+                .orElseThrow(() -> new RuntimeException("Lớp học mới không tồn tại"));
+
+        // Kiểm tra xem lớp mới có bị đầy không
+        if (newClass.getCurrentStudents() >= newClass.getTargetStudentCount()) {
+            throw new RuntimeException("Rất tiếc, lớp học mới đã đủ sĩ số!");
+        }
+
+        // 1. Cập nhật record cũ thành TRANSFERRED (Đã chuyển đi)
+        oldParticipation.setStatus(ParticipationStatus.TRANSFERRED);
+        participationRepository.save(oldParticipation);
+
+        // 2. Tạo record đăng ký MỚI cho lớp mới (Không cần thanh toán nữa)
+        ClassParticipation newParticipation = new ClassParticipation();
+        newParticipation.setClassId(newClassId);
+        newParticipation.setStudentId(oldParticipation.getStudentId());
+        newParticipation.setStatus(ParticipationStatus.REGISTERED);
+        newParticipation.setOriginalPrice(newClass.getPrice());
+        participationRepository.save(newParticipation);
+    }
+
+    @Override
+    @Transactional
+    public void changeClassOperator(Long classId, Long operatorId) {
+        // ==========================================
+        // 1. CẬP NHẬT Ở BẢNG LỚP HỌC (CLASS)
+        // ==========================================
+        ClassEntity classEntity = classRepository.findById(classId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học với ID: " + classId));
+
+        // Nếu cố tình chọn lại đúng người đang phụ trách hiện tại -> Bỏ qua
+        if (classEntity.getOperatorId() != null && classEntity.getOperatorId().equals(operatorId)) {
+            return;
+        }
+
+        if (operatorId != null) {
+            // Ép trạng thái của Lớp về PENDING
+            classEntity.setOperatorId(operatorId);
+            classEntity.setOperatorStatus(EOperatorStatus.PENDING);
+        } else {
+            // Nếu Admin chọn "Clear" (Xóa người phụ trách)
+            classEntity.setOperatorId(null);
+            classEntity.setOperatorStatus(null);
+        }
+        classRepository.save(classEntity);
+
+
+        // ==========================================
+        // 2. 🔥 CẬP NHẬT ĐỒNG BỘ XUỐNG BẢNG BUỔI HỌC (CLASS_SCHEDULE)
+        // ==========================================
+        // Lấy tất cả các buổi học của lớp này mà CHƯA DIỄN RA (StartTime > Now)
+        List<ClassSchedule> futureSchedules = scheduleRepository
+                .findByClassIdAndStartTimeAfter(classId, LocalDateTime.now());
+
+        if (operatorId != null) {
+            for (ClassSchedule schedule : futureSchedules) {
+                schedule.setOperatorId(operatorId);
+                // BẮT BUỘC set về PENDING để query bên OperatingService lấy được data ra màn hình "Yêu cầu mới"
+                schedule.setOperatorStatus("PENDING");
+            }
+        } else {
+            // Xóa người phụ trách khỏi các buổi học
+            for (ClassSchedule schedule : futureSchedules) {
+                schedule.setOperatorId(null);
+                schedule.setOperatorStatus(null);
+            }
+        }
+
+        // Lưu đồng loạt
+        scheduleRepository.saveAll(futureSchedules);
     }
 }

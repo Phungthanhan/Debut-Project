@@ -111,6 +111,10 @@ const hasPermission = (permissionCode: string) => {
           <el-menu-item index="/super-admin/referral-campaigns"
             >Cấu hình Chiến dịch</el-menu-item
           >
+          <el-menu-item index="/super-admin/referral-default-config"
+            >Cấu hình Mặc định</el-menu-item
+          >
+
         </el-sub-menu>
 
         <el-sub-menu

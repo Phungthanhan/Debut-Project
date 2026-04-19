@@ -7,25 +7,95 @@ import { useCoachingGroupStore } from '../../coaching_group/stores/coaching_grou
 import { 
   Clock, User, PlayCircle, BookOpen, AlertCircle, Loader2, 
   CalendarDays, Video, MoreVertical, GraduationCap, Ticket,
-  Mic, X, CheckCircle2, Users, ClipboardList, Search, CreditCard, Sparkles, MessageSquare, Star
+  Mic, X, CheckCircle2, Users, ClipboardList, Search, CreditCard, Sparkles, MessageSquare, Star,
+  AlertTriangle, RefreshCcw, DollarSign
 } from 'lucide-vue-next';
-import PaymentForCoaching11 from '../components/PaymentForCoaching1-1.vue';
+import request from "@/shared/services/request";
 import { ElMessage } from 'element-plus';
-
-// 🔥 IMPORT 2 COMPONENT VỪA TÁCH
 import FeedbackModal from '../components/FeedbackModal.vue';
 import CoachingTimelineModal from '../components/CoachingTimelineModal.vue';
+// Nhớ Import EnrollmentService 
+import { EnrollmentAPI } from '../services/api';
 
 const store = useEnrollmentStore();
 const coachingStore = useCoachingGroupStore();
 const router = useRouter(); 
-
 const activeTab = ref<'courses' | 'workshops' | 'group-coaching' | 'coaching'>('courses'); 
 const journeyStatus = computed(() => coachingStore.journeyStatus);
-
-// Tham chiếu đến 2 Modal
 const feedbackModalRef = ref<InstanceType<typeof FeedbackModal> | null>(null);
 const coachingModalRef = ref<InstanceType<typeof CoachingTimelineModal> | null>(null);
+
+// --- 1. CÁC HÀM FORMAT TRẠNG THÁI ---
+const getStatusText = (status: string) => {
+  const map: any = {
+    'REGISTERED': 'Chưa bắt đầu',
+    'STUDYING': 'Đang diễn ra',
+    'COMPLETED': 'Đã kết thúc',
+    'CANCELLED': 'Đã hủy',
+    'PENDING_PAYMENT': 'Chờ thanh toán',
+    'PENDING_RESOLUTION': 'Cần quyết định' 
+  };
+  return map[status] || status;
+};
+
+const getStatusColor = (status: string) => {
+  const map: any = {
+    'REGISTERED': 'warning',
+    'STUDYING': 'success',
+    'COMPLETED': 'info',
+    'CANCELLED': 'danger',
+    'PENDING_PAYMENT': 'warning',
+    'PENDING_RESOLUTION': 'danger' 
+  };
+  return map[status] || 'info';
+};
+
+// --- 2. LOGIC XỬ LÝ KHI LỚP BỊ HỦY ---
+const showResolutionDialog = ref(false);
+const selectedPendingClass = ref<any>(null);
+const isResolving = ref(false); 
+
+const openResolutionDialog = (cls: any) => {
+  selectedPendingClass.value = cls;
+  showResolutionDialog.value = true;
+};
+
+// Hàm xử lý Hoàn tiền
+const handleRefund = async () => {
+  try {
+    isResolving.value = true;
+        console.log("Dữ liệu lớp học hiện tại:", selectedPendingClass.value);
+    const targetId = selectedPendingClass.value.participationId || selectedPendingClass.value.id; 
+    
+    if (!targetId) {
+       return ElMessage.error("Không tìm thấy ID đăng ký của lớp học này!");
+    }
+
+    await EnrollmentAPI.resolveRefund(targetId);
+    
+    ElMessage.success('Đã hoàn tiền vào ví thành công!');
+    showResolutionDialog.value = false;
+    await store.fetchMyClasses();
+  } catch (error: any) {
+    ElMessage.error(error.response?.data?.message || 'Lỗi hoàn tiền');
+  } finally {
+    isResolving.value = false;
+  }
+};
+
+// Hàm xử lý Đổi lớp
+const handleTransfer = () => {
+  const targetId = selectedPendingClass.value.participationId || selectedPendingClass.value.id;
+  
+  if (!targetId) {
+    return ElMessage.error("Không tìm thấy ID đăng ký của lớp học này!");
+  }
+
+  router.push({
+    path: `/enrollment/packages/${selectedPendingClass.value.packageId}`,
+    query: { transferId: targetId }
+  });
+};
 
 onMounted(() => {
   store.fetchMyClasses();
@@ -47,12 +117,18 @@ const visibleCoachingSessions = computed(() => {
 
 // --- FORMAT THỜI GIAN ---
 const formatDateTime = (isoStr: string) => {
-  if (!isoStr) return 'Đang cập nhật'; 
+  if (!isoStr) return 'Đang cập nhật';
   const d = new Date(isoStr);
   return `${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')} - ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
 };
 const getDay = (isoStr: string) => (!isoStr ? '--' : new Date(isoStr).getDate());
 const getMonth = (isoStr: string) => (!isoStr ? '--' : `Tháng ${new Date(isoStr).getMonth() + 1}`);
+
+// THÊM HÀM NÀY: Kiểm tra xem đã đến giờ học chưa
+const isTimeToLearn = (timeStr: string) => {
+  if (!timeStr) return false;
+  return new Date(timeStr).getTime() <= Date.now();
+};
 
 // --- LOGIC VÀO LỚP HỌC (COURSES & WORKSHOPS) ---
 const joiningClassId = ref<number | null>(null);
@@ -61,7 +137,6 @@ const handleJoinClass = async (classId: number) => {
   if (joiningClassId.value) return; 
   joiningClassId.value = classId;
   try {
-    // Giả sử API joinClass sẽ trả về Link hoặc chuyển hướng
     await store.joinClass(classId);
     ElMessage.success('Đang chuyển hướng đến lớp học...');
   } catch (error) {
@@ -187,9 +262,14 @@ const openCoachingDetail = (session: any) => {
                   <span class="flex items-center gap-1.5 bg-gray-100 px-2 py-1 rounded text-gray-600">
                     <User class="w-4 h-4" /> GV: {{ item.instructorName }}
                   </span>
-                  <span v-if="['CANCELED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())" 
+                  
+                  <span v-if="item.participationStatus === 'PENDING_RESOLUTION'" 
                         class="flex items-center gap-1.5 px-2 py-1 rounded font-medium text-red-600 bg-red-50">
-                      <AlertCircle class="w-4 h-4" /> Đã hủy
+                    <AlertTriangle class="w-4 h-4" /> Cần Quyết Định
+                  </span>
+                  <span v-else-if="['CANCELED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())" 
+                        class="flex items-center gap-1.5 px-2 py-1 rounded font-medium text-red-600 bg-red-50">
+                    <AlertCircle class="w-4 h-4" /> Đã hủy
                   </span>
                   <span v-else 
                         class="flex items-center gap-1.5 px-2 py-1 rounded font-medium"
@@ -206,23 +286,45 @@ const openCoachingDetail = (session: any) => {
                   <span class="text-gray-600">Buổi tiếp: </span>
                   <span class="font-bold text-gray-900">{{ item.nextSession ? formatDateTime(item.nextSession) : 'Chưa có lịch' }}</span>
                 </div>
-                <button 
-                  v-if="!['COMPLETED', 'RATED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())"
-                  @click="handleJoinClass(item.classId)"
-                  :disabled="joiningClassId === item.classId"
-                  class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg font-bold text-sm shadow-md shadow-blue-200 transition-all flex items-center gap-2 disabled:opacity-70"
-                >
-                  <Loader2 v-if="joiningClassId === item.classId" class="w-4 h-4 animate-spin" />
-                  <Video v-else class="w-4 h-4" /> Vào học
-                </button>
-
-                <button v-if="item.participationStatus?.toUpperCase() === 'COMPLETED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-orange-100 hover:bg-orange-200 text-orange-600 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
-                  <Star class="w-4 h-4" /> Đánh giá
-                </button>
                 
-                <button v-else-if="item.participationStatus?.toUpperCase() === 'RATED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 border border-gray-200">
-                  <MessageSquare class="w-4 h-4" /> Xem đánh giá
-                </button>
+                <el-button 
+                  v-if="item.participationStatus === 'PENDING_RESOLUTION'" 
+                  type="danger" 
+                  class="!rounded-xl !font-bold shadow-lg shadow-red-200 animate-pulse" 
+                  @click="openResolutionDialog(item)"
+                >
+                  <el-icon class="mr-2"><AlertTriangle /></el-icon> Chọn phương án xử lý
+                </el-button>
+
+                <template v-else>
+                  <template v-if="!['COMPLETED', 'RATED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())">
+                    <button 
+                      v-if="isTimeToLearn(item.nextSession)"
+                      @click="handleJoinClass(item.classId)"
+                      :disabled="joiningClassId === item.classId"
+                      class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg font-bold text-sm shadow-md shadow-blue-200 transition-all flex items-center gap-2 disabled:opacity-70"
+                    >
+                      <Loader2 v-if="joiningClassId === item.classId" class="w-4 h-4 animate-spin" />
+                      <Video v-else class="w-4 h-4" /> Vào học
+                    </button>
+
+                    <button 
+                      v-else
+                      @click="goToCourseDetail(item.classId)"
+                      class="bg-white border-2 border-blue-100 text-blue-600 hover:bg-blue-50 hover:border-blue-300 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2"
+                    >
+                      <BookOpen class="w-4 h-4" /> Xem chi tiết
+                    </button>
+                  </template>
+
+                  <button v-if="item.participationStatus?.toUpperCase() === 'COMPLETED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-orange-100 hover:bg-orange-200 text-orange-600 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
+                    <Star class="w-4 h-4" /> Đánh giá
+                  </button>
+                  
+                  <button v-else-if="item.participationStatus?.toUpperCase() === 'RATED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 border border-gray-200">
+                    <MessageSquare class="w-4 h-4" /> Xem đánh giá
+                  </button>
+                </template>
               </div>
             </div>
           </div>
@@ -230,46 +332,6 @@ const openCoachingDetail = (session: any) => {
       </div>
 
       <div v-else-if="activeTab === 'group-coaching'" class="animate-fade-in">
-        <div v-if="store.pendingSurvey" class="mb-6 bg-gradient-to-r from-red-50 to-orange-50 border border-red-200 rounded-2xl p-5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
-          <div class="flex items-center gap-4">
-            <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center shrink-0">
-              <ClipboardList class="w-6 h-6 text-red-600" />
-            </div>
-            <div>
-              <h3 class="text-red-800 font-bold text-lg">Bạn có bài đánh giá cần hoàn thành!</h3>
-              <p class="text-red-600 text-sm mt-1">Hoàn thành bài test <strong>"{{ store.pendingSurvey.title }}"</strong> để AI xếp lớp.</p>
-            </div>
-          </div>
-          <button @click="$router.push('/enrollment/survey-submit')" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2.5 rounded-xl font-bold whitespace-nowrap shadow-md transition-all">Làm bài ngay</button>
-        </div>
-
-        <div v-if="journeyStatus?.currentStage === 'MATCHED'" class="mb-6 bg-gradient-to-r from-indigo-600 to-blue-700 rounded-2xl p-6 shadow-lg text-white flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
-          <Sparkles class="absolute top-2 right-2 w-24 h-24 text-white opacity-10" />
-          <div class="flex items-start gap-4 relative z-10">
-            <div class="w-14 h-14 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center border border-white/30"><CheckCircle2 class="w-8 h-8 text-white" /></div>
-            <div>
-              <h3 class="font-extrabold text-xl mb-1">AI Đã ghép lớp thành công!</h3>
-              <p class="text-indigo-100 text-sm leading-relaxed max-w-xl">Lớp học <strong class="text-white">"{{ journeyStatus.className || 'Phân loại tự động' }}"</strong> đã sẵn sàng. Vui lòng thanh toán phần học phí còn lại.</p>
-            </div>
-          </div>
-          <button @click="$router.push({ name: 'MatchedCheckout', params: { id: journeyStatus.matchedClassId } })" class="bg-white text-indigo-600 hover:bg-indigo-50 px-8 py-3 rounded-xl font-bold whitespace-nowrap shadow-md transition-all flex items-center gap-2 relative z-10">
-            <CreditCard class="w-5 h-5" /> Thanh toán ngay
-          </button>
-        </div>
-
-        <div v-else-if="journeyStatus?.currentStage === 'WAITING_POOL'" class="mb-6 bg-white border border-indigo-100 rounded-2xl p-6 flex flex-col md:flex-row gap-6 items-center">
-          <div class="relative w-20 h-20 flex items-center justify-center">
-            <div class="absolute inset-0 border-4 border-indigo-100 rounded-full"></div>
-            <div class="absolute inset-0 border-4 border-indigo-500 rounded-full border-t-transparent animate-spin"></div>
-            <Search class="w-8 h-8 text-indigo-600" />
-          </div>
-          <div class="flex-1 text-center md:text-left">
-            <h3 class="text-lg font-bold text-gray-900">AI Đang tìm kiếm đồng đội...</h3>
-            <p class="text-gray-500 text-sm mt-1">Đang chờ lớp cho <strong>{{ journeyStatus.pathwayName }}</strong>.</p>
-          </div>
-          <button @click="$router.push({ name: 'WaitingPool' })" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-6 py-2.5 rounded-xl font-bold border border-indigo-200">Xem Bể chờ</button>
-        </div>
-
         <div v-if="myGroupCoaching.length === 0 && (!journeyStatus || ['NO_PACKAGE', 'READY_TO_BOOK'].includes(journeyStatus.currentStage))" class="text-center py-24 bg-white rounded-3xl border border-dashed border-gray-300">
           <Users class="w-16 h-16 text-indigo-200 mx-auto mb-4" />
           <h3 class="text-lg font-bold text-gray-700">Chưa có lớp Coaching Nhóm nào</h3>
@@ -289,7 +351,12 @@ const openCoachingDetail = (session: any) => {
                   <span class="flex items-center gap-1.5 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100">
                     <User class="w-4 h-4 text-indigo-500" /> Mentor: <strong class="text-gray-800">{{ item.instructorName || 'Đang cập nhật' }}</strong>
                   </span>
-                  <span v-if="['CANCELED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium text-red-600 bg-red-50 border border-red-100">
+                  
+                  <span v-if="item.participationStatus === 'PENDING_RESOLUTION'" 
+                        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium text-red-600 bg-red-50 border border-red-100">
+                    <AlertTriangle class="w-4 h-4" /> Cần Quyết Định
+                  </span>
+                  <span v-else-if="['CANCELED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium text-red-600 bg-red-50 border border-red-100">
                     <X class="w-4 h-4" /> Đã hủy
                   </span>
                   <span v-else class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium border" :class="item.participationStatus === 'STUDYING' ? 'text-green-600 bg-green-50 border-green-100' : 'text-gray-600 bg-gray-50 border-gray-200'">
@@ -305,15 +372,44 @@ const openCoachingDetail = (session: any) => {
                   <span class="font-bold text-gray-900 bg-indigo-50 px-2 py-0.5 rounded">{{ item.nextSession ? formatDateTime(item.nextSession) : 'Đang sắp xếp' }}</span>
                 </div>
 
-               <button 
-                  v-if="!['COMPLETED', 'RATED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())"
-                  @click="handleJoinClass(item.classId)"
-                  :disabled="joiningClassId === item.classId || !item.nextSession"
-                  class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 disabled:opacity-70"
+                <el-button 
+                  v-if="item.participationStatus === 'PENDING_RESOLUTION'" 
+                  type="danger" 
+                  class="!rounded-xl !font-bold shadow-lg shadow-red-200 animate-pulse" 
+                  @click="openResolutionDialog(item)"
                 >
-                  <Loader2 v-if="joiningClassId === item.classId" class="w-4 h-4 animate-spin" />
-                  <Video v-else class="w-4 h-4" /> Vào phòng Meet
-                </button>
+                  <el-icon class="mr-2"><AlertTriangle /></el-icon> Chọn phương án xử lý
+                </el-button>
+
+                <template v-else>
+                  <template v-if="!['COMPLETED', 'RATED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())">
+                    <button 
+                      v-if="isTimeToLearn(item.nextSession)"
+                      @click="handleJoinClass(item.classId)"
+                      :disabled="joiningClassId === item.classId || !item.nextSession"
+                      class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 disabled:opacity-70"
+                    >
+                      <Loader2 v-if="joiningClassId === item.classId" class="w-4 h-4 animate-spin" />
+                      <Video v-else class="w-4 h-4" /> Vào phòng Meet
+                    </button>
+
+                    <button 
+                      v-else
+                      @click="goToCourseDetail(item.classId)"
+                      class="bg-white border-2 border-indigo-100 text-indigo-600 hover:bg-indigo-50 hover:border-indigo-300 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2"
+                    >
+                      <BookOpen class="w-4 h-4" /> Xem chi tiết
+                    </button>
+                  </template>
+
+                  <button v-if="item.participationStatus?.toUpperCase() === 'COMPLETED'" @click="openFeedbackModal(item.classId, item.title, 'GROUP_COACHING')" class="bg-orange-100 hover:bg-orange-200 text-orange-600 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
+                    <Star class="w-4 h-4" /> Đánh giá
+                  </button>
+
+                  <button v-else-if="item.participationStatus?.toUpperCase() === 'RATED'" @click="openFeedbackModal(item.classId, item.title, 'GROUP_COACHING')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 border border-gray-200">
+                    <MessageSquare class="w-4 h-4" /> Xem đánh giá
+                  </button>
+                </template>
               </div>
             </div>
           </div>
@@ -341,7 +437,9 @@ const openCoachingDetail = (session: any) => {
             <div class="flex-1 p-5 flex flex-col">
               <div class="flex justify-between items-start mb-2">
                 <span class="bg-gray-900 text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase">Workshop</span>
-                <span v-if="['CANCELED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())" class="text-xs text-red-600 font-bold flex items-center gap-1">Đã hủy</span>
+                
+                <span v-if="item.participationStatus === 'PENDING_RESOLUTION'" class="text-xs text-red-600 font-bold flex items-center gap-1">Cần Quyết Định</span>
+                <span v-else-if="['CANCELED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())" class="text-xs text-red-600 font-bold flex items-center gap-1">Đã hủy</span>
                 <span v-else class="text-xs text-green-600 font-bold flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> Sắp diễn ra</span>
               </div>
               <h3 class="text-lg font-bold text-gray-900 mb-2">{{ item.title }}</h3>
@@ -349,16 +447,45 @@ const openCoachingDetail = (session: any) => {
                 <Clock class="w-4 h-4 text-orange-400" />
                 {{ item.nextSession ? formatDateTime(item.nextSession) : 'Đang cập nhật giờ' }}
               </div>
+              
               <div class="mt-auto pt-4 border-t border-gray-100 flex justify-end">
-               <button 
-                  v-if="!['COMPLETED', 'RATED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())"
-                  @click="handleJoinClass(item.classId)"
-                  :disabled="joiningClassId === item.classId"
-                  class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 disabled:opacity-70"
+                <el-button 
+                  v-if="item.participationStatus === 'PENDING_RESOLUTION'" 
+                  type="danger" 
+                  class="!rounded-xl !font-bold shadow-lg shadow-red-200 animate-pulse" 
+                  @click="openResolutionDialog(item)"
                 >
-                  <Video class="w-4 h-4" /> Tham gia ngay
-                </button>
-                <button v-if="item.participationStatus?.toUpperCase() === 'COMPLETED'" @click="openFeedbackModal(item.classId, item.title, 'CLASS')" class="bg-orange-100 hover:bg-orange-200 text-orange-600 px-5 py-2 rounded-lg font-bold text-sm">Đánh giá</button>
+                  <el-icon class="mr-2"><AlertTriangle /></el-icon> Chọn phương án
+                </el-button>
+
+                <template v-else>
+                  <template v-if="!['COMPLETED', 'RATED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())">
+                    <button 
+                      v-if="isTimeToLearn(item.nextSession)"
+                      @click="handleJoinClass(item.classId)"
+                      :disabled="joiningClassId === item.classId"
+                      class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 disabled:opacity-70"
+                    >
+                      <Video class="w-4 h-4" /> Tham gia ngay
+                    </button>
+
+                    <button 
+                      v-else
+                      @click="goToCourseDetail(item.classId)"
+                      class="bg-white border-2 border-orange-100 text-orange-600 hover:bg-orange-50 hover:border-orange-300 px-6 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2"
+                    >
+                      <BookOpen class="w-4 h-4" /> Xem chi tiết
+                    </button>
+                  </template>
+
+                  <button v-if="item.participationStatus?.toUpperCase() === 'COMPLETED'" @click="openFeedbackModal(item.classId, item.title, 'WORKSHOP')" class="bg-orange-100 hover:bg-orange-200 text-orange-600 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
+                    <Star class="w-4 h-4" /> Đánh giá
+                  </button>
+
+                  <button v-else-if="item.participationStatus?.toUpperCase() === 'RATED'" @click="openFeedbackModal(item.classId, item.title, 'WORKSHOP')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 border border-gray-200">
+                    <MessageSquare class="w-4 h-4" /> Xem đánh giá
+                  </button>
+                </template>
               </div>
             </div>
           </div>
@@ -396,13 +523,69 @@ const openCoachingDetail = (session: any) => {
             </div>
             <div class="px-6 py-4 border-t border-gray-100 bg-gray-50 flex gap-3 justify-end items-center">
               <button class="px-4 py-2 rounded-lg font-bold text-sm bg-white border border-gray-200 text-gray-700">Chi tiết</button>
+              
               <button v-if="session.paymentStatus === 'PENDING' || !session.isPaid" @click.stop="handleOpenPayment(session)" class="px-5 py-2 rounded-lg font-bold text-sm bg-blue-600 text-white"><CreditCard class="w-4 h-4 inline" /> Thanh toán</button>
+
+              <template v-if="['COMPLETED', 'RATED'].includes(session.status?.toUpperCase())">
+                <button v-if="session.status?.toUpperCase() === 'COMPLETED'" @click.stop="openFeedbackModal(session.id, session.title, 'COACHING_1_1')" class="px-4 py-2 rounded-lg font-bold text-sm bg-orange-100 text-orange-600 border border-orange-200 flex items-center gap-2 transition-all">
+                  <Star class="w-4 h-4" /> Đánh giá
+                </button>
+
+                <button v-else-if="session.status?.toUpperCase() === 'RATED'" @click.stop="openFeedbackModal(session.id, session.title, 'COACHING_1_1')" class="px-4 py-2 rounded-lg font-bold text-sm bg-gray-100 text-gray-700 border border-gray-200 flex items-center gap-2 transition-all">
+                  <MessageSquare class="w-4 h-4" /> Xem đánh giá
+                </button>
+              </template>
+
             </div>
           </div>
         </div>
       </div>
 
     </div> 
+
+    <el-dialog 
+      v-model="showResolutionDialog" 
+      title="Cập nhật quan trọng về lớp học" 
+      width="600px" 
+      class="premium-dialog"
+      destroy-on-close
+    >
+      <div class="px-2 pb-4">
+        <div class="bg-red-50 p-4 rounded-xl border border-red-100 flex items-start gap-4 mb-6">
+          <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+            <AlertTriangle class="w-5 h-5" />
+          </div>
+          <div>
+            <h4 class="font-bold text-red-900 text-base mb-1">Lớp học này đã bị hủy/thay đổi!</h4>
+            <p class="text-sm text-red-700 leading-relaxed">
+              Chúng tôi rất tiếc vì sự bất tiện này. Lớp học <b>{{ selectedPendingClass?.title }}</b> đã bị điều chỉnh kế hoạch. Để đảm bảo quyền lợi, vui lòng chọn một trong hai phương án dưới đây.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="border-2 border-blue-100 hover:border-blue-500 bg-white rounded-2xl p-5 cursor-pointer transition-all group hover:shadow-lg hover:-translate-y-1" @click="handleTransfer">
+            <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center mb-4 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+              <RefreshCcw class="w-6 h-6" />
+            </div>
+            <h5 class="font-bold text-slate-800 text-lg mb-2">Đổi sang lớp khác</h5>
+            <p class="text-sm text-slate-500">Xem danh sách các lớp học cùng chủ đề nhưng khác thời gian/giảng viên và chuyển ngay.</p>
+          </div>
+
+          <div class="border-2 border-emerald-100 hover:border-emerald-500 bg-white rounded-2xl p-5 cursor-pointer transition-all group hover:shadow-lg hover:-translate-y-1 relative" @click="handleRefund">
+            <div v-if="isResolving" class="absolute inset-0 bg-white/80 rounded-2xl flex items-center justify-center z-10">
+              <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
+            </div>
+
+            <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center mb-4 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+              <DollarSign class="w-6 h-6" />
+            </div>
+            <h5 class="font-bold text-slate-800 text-lg mb-2">Hoàn tiền vào ví</h5>
+            <p class="text-sm text-slate-500">Toàn bộ học phí sẽ được hoàn trả ngay lập tức vào Ví GoalIn để bạn có thể sử dụng sau.</p>
+          </div>
+        </div>
+      </div>
+    </el-dialog>
 
     <FeedbackModal ref="feedbackModalRef" />
     <CoachingTimelineModal ref="coachingModalRef" />

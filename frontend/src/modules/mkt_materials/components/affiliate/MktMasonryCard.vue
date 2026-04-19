@@ -6,7 +6,7 @@
     <div class="relative w-full bg-gray-50">
       <img 
         v-if="material.type === 'BANNER' || material.type === 'VIDEO'"
-        :src="material.fileUrl || 'https://via.placeholder.com/400x500?text=No+Image'" 
+        :src="material.fileUrl || 'https://placehold.co/400x500/e2e8f0/64748b?text=No+Image'" 
         alt="Thumbnail"
         class="w-full h-auto object-cover"
       />

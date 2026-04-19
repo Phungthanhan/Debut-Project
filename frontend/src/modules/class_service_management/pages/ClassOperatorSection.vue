@@ -75,12 +75,23 @@
 
       <div
         v-if="isAccepted"
-        class="text-sm text-emerald-700 font-extrabold flex items-center mt-2 bg-emerald-50 px-4 py-3 rounded-xl border border-emerald-200 shadow-sm"
+        class="flex justify-between items-center mt-2 bg-emerald-50 px-4 py-3 rounded-xl border border-emerald-200 shadow-sm"
       >
-        <el-icon class="mr-2 text-xl text-emerald-500"
-          ><CircleCheckFilled
-        /></el-icon>
-        Đã sẵn sàng vận hành
+        <div class="text-sm text-emerald-700 font-extrabold flex items-center">
+          <el-icon class="mr-2 text-xl text-emerald-500"><CircleCheckFilled /></el-icon>
+          Đã sẵn sàng vận hành
+        </div>
+        
+        <el-button 
+          v-if="!isReadOnly"
+          type="danger" 
+          link 
+          size="small" 
+          class="!font-bold hover:text-rose-600"
+          @click="forceChangeOperator"
+        >
+          <el-icon class="mr-1"><RefreshLeft /></el-icon> Đổi nhân viên
+        </el-button>
       </div>
 
       <div v-else-if="isCurrentUserAssigned" class="flex gap-3 mt-4">
@@ -127,7 +138,7 @@ import {
   Loading,
 } from "@element-plus/icons-vue";
 import request from "@/shared/services/request";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { useClassStore } from "@/modules/class_service_management/stores/class.store";
 
 const props = defineProps({
@@ -195,6 +206,33 @@ const loadInitialOperator = async () => {
   }
 };
 
+// 🌟 HÀM MỚI: Ép buộc đổi Operator khi đã Accepted
+const forceChangeOperator = async () => {
+  try {
+    await ElMessageBox.confirm(
+      "Nhân viên này đã xác nhận nhận lớp. Bạn có chắc chắn muốn gỡ bỏ và chọn người khác không?",
+      "Cảnh báo đổi nhân sự",
+      {
+        confirmButtonText: "Đồng ý đổi",
+        cancelButtonText: "Hủy",
+        type: "warning",
+      }
+    );
+    
+    // 1. Reset giá trị trên màn hình
+    internalId.value = "" as any;
+    
+    // 2. Bắn tín hiệu ra Component cha (classCreate) để cập nhật Form
+    emit("update:operatorId", null);
+    emit("update:operatorStatus", "PENDING"); // Đưa về trạng thái chờ
+    
+    // 3. Thông báo cho Admin biết cần bấm Lưu
+    ElMessage.info("Đã mở khóa. Vui lòng chọn nhân viên mới và bấm 'Lưu Tất Cả' để hoàn tất!");
+    
+  } catch (error) {
+  }
+};
+
 const handleRespond = async (status: string) => {
   if (!props.classId) {
     emit("update:operatorStatus", status); // Báo ra ngoài là trạng thái đã đổi
@@ -252,5 +290,12 @@ watch(
 :deep(.premium-input .el-input__wrapper.is-focus) {
   box-shadow: 0 0 0 2px #f59e0b inset;
   background-color: #fff;
+}
+.el-select-dropdown__item {
+  height: auto !important;
+  line-height: 1.5 !important;
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+  white-space: normal !important; 
 }
 </style>

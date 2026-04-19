@@ -405,7 +405,7 @@ const handleWaitlist = async () => {
               <button v-else @click="handlePayment" :disabled="store.isLoading || !agreePolicy" class="w-full bg-primary hover:bg-primary-600 text-white font-bold py-4 rounded-xl shadow-lg shadow-primary/30 flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed">
                 <Loader2 v-if="store.isLoading" class="w-5 h-5 animate-spin" />
                 <span v-else>Thanh toán qua VNPAY</span>
-              </button>a
+              </button>
 
               <p v-if="isSelectedClassFull" class="text-xs text-center text-gray-400 mt-4">
                 *Bạn không cần thanh toán bây giờ. Chúng tôi sẽ thông báo qua Email khi có người hủy chỗ để bạn thanh toán.

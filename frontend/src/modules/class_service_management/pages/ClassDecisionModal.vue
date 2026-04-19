@@ -118,9 +118,9 @@
             placeholder="Chọn ngày giờ kết thúc tuyển sinh..."
             class="w-full premium-input"
             format="DD/MM/YYYY HH:mm"
-            :default-time="defaultTime"
             size="large"
-            :disabled-date="(time: Date) => time.getTime() < Date.now()"
+            :disabled-date="disabledDate"
+            :default-time="new Date(2000, 1, 1, 6, 0, 0)"
           />
         </div>
 
@@ -205,7 +205,7 @@
 
 <script setup lang="ts">
 import { reactive, ref, watch } from "vue";
-import { ElMessage } from "element-plus";
+import { ElMessage } from "element-plus"; // [cite: 26]
 import dayjs from "dayjs";
 import {
   WarningFilled,
@@ -213,15 +213,15 @@ import {
   Calendar,
   CircleCloseFilled,
   Select,
-} from "@element-plus/icons-vue";
+} from "@element-plus/icons-vue"; // [cite: 27]
 import { ClassService } from "../services/class.service";
 
-const props = defineProps({ visible: Boolean, classData: Object });
+const props = defineProps({ visible: Boolean, classData: Object }); // [cite: 28]
 const emit = defineEmits(["update:visible", "success"]);
 
 const loading = ref(false);
-const defaultTime = new Date(2000, 1, 1, 23, 59, 59);
-const form = reactive({ action: "EXTEND", newDeadline: "", cancelReason: "" });
+const defaultTime = new Date(2000, 1, 1, 23, 59, 59); // [cite: 29]
+const form = reactive({ action: "EXTEND", newDeadline: "", cancelReason: "" }); // [cite: 30]
 
 watch(
   () => props.visible,
@@ -232,36 +232,80 @@ watch(
       form.cancelReason = "";
     }
   },
-);
+); // [cite: 31]
+
+// Logic lấy thời gian bắt đầu học từ classData
+const getClassStartTime = () => {
+  if (!props.classData) return null;
+  if (props.classData.schedules && props.classData.schedules.length > 0) {
+    const s = props.classData.schedules[0];
+    return dayjs(s.startTime || s.start);
+  } else if (props.classData.startTime) {
+    return dayjs(props.classData.startTime);
+  }
+  return null;
+};
+
+// Vô hiệu hóa các ngày trong quá khứ và các ngày sau khi lớp đã bắt đầu
+const disabledDate = (time: Date) => {
+  // Chặn ngày trong quá khứ
+  if (time.getTime() < Date.now()) {
+    return true;
+  }
+  
+  const classStartTime = getClassStartTime();
+  if (classStartTime) {
+    // Chặn các ngày sau ngày bắt đầu học
+    return dayjs(time).isAfter(classStartTime, 'day');
+  }
+  
+  return false;
+};
 
 const handleSubmit = async () => {
-  if (!props.classData) return;
-  if (form.action === "EXTEND" && !form.newDeadline)
-    return ElMessage.warning("Vui lòng chọn hạn đăng ký mới!");
+  if (!props.classData) return; // 
+
+  // Xử lý riêng cho trường hợp EXTEND
+  if (form.action === "EXTEND") {
+    if (!form.newDeadline) {
+      return ElMessage.warning("Vui lòng chọn hạn đăng ký mới!"); // [cite: 33]
+    }
+
+    const classStartTime = getClassStartTime();
+    const selectedDeadline = dayjs(form.newDeadline);
+
+    // Kiểm tra chính xác đến từng giờ/phút
+    if (classStartTime && selectedDeadline.isAfter(classStartTime)) {
+      return ElMessage.warning(
+        `Hạn đăng ký không được vượt quá thời gian bắt đầu học (${classStartTime.format('DD/MM/YYYY HH:mm')})!`
+      );
+    }
+  }
+
   if (form.action === "CANCEL" && !form.cancelReason)
-    return ElMessage.warning("Vui lòng nhập lý do hủy lớp!");
+    return ElMessage.warning("Vui lòng nhập lý do hủy lớp!"); // [cite: 34]
 
   loading.value = true;
-  try {
+  try { // [cite: 35]
     const formattedDeadline = form.newDeadline
-      ? dayjs(form.newDeadline).format("YYYY-MM-DD HH:mm:ss")
+      ? dayjs(form.newDeadline).format("YYYY-MM-DD HH:mm:ss") // [cite: 36]
       : null;
     const payload = {
       action: form.action,
       newDeadline: formattedDeadline,
       cancelReason: form.cancelReason,
     };
-    console.log("🚀 Payload gửi lên Backend:", payload);
+    console.log("🚀 Payload gửi lên Backend:", payload); // 
     await ClassService.handlePendingDecision(props.classData.id, payload);
     ElMessage.success("Xử lý thành công!");
     emit("update:visible", false);
     emit("success");
-  } catch (error: any) {
+  } catch (error: any) { // [cite: 38]
     console.error("Lỗi khi xử lý lớp:", error);
     ElMessage.error(
-      error.response?.data?.message || "Có lỗi xảy ra khi gửi yêu cầu",
+      error.response?.data?.message || "Có lỗi xảy ra khi gửi yêu cầu", // [cite: 39]
     );
-  } finally {
+  } finally { // [cite: 40]
     loading.value = false;
   }
 };

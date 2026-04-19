@@ -84,9 +84,6 @@
       class="premium-dialog custom-inherit-font"
     >
      <el-form ref="scheduleFormRef" :rules="scheduleRules" label-position="top" :model="tempSchedule" class="px-2">
-        <el-form-item label="Tiêu đề buổi học (*)" prop="title" class="font-bold text-slate-700">
-            <el-input v-model="tempSchedule.title" class="premium-input" size="large" placeholder="VD: Buổi 1: Giới thiệu..." />
-        </el-form-item>
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="Bắt đầu" class="font-bold text-slate-700">
@@ -144,46 +141,49 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <div
-          class="flex justify-between w-full items-center custom-inherit-font border-t border-slate-100 pt-4 mt-2"
-        >
-          <el-button
-            v-if="isEditing"
-            type="danger"
-            text
-            @click="handleDelete"
-            class="!font-bold hover:bg-rose-50 !rounded-xl"
-            >Xóa lịch này</el-button
-          >
-          <div v-else></div>
-          <div class="flex gap-3">
+        <div class="flex justify-between w-full items-center custom-inherit-font border-t border-slate-100 pt-4 mt-2">
+          
+          <div class="flex items-center gap-2">
+            <el-button
+              v-if="isEditing"
+              type="danger"
+              text
+              @click="handleDelete"
+              class="!font-bold hover:bg-rose-50 !rounded-xl !m-0"
+            >
+              Xóa lịch này
+            </el-button>
+            
             <el-button
               v-if="isEditing"
               type="danger"
               plain
-              icon="Bell"
-              class="!rounded-xl !font-bold shadow-sm"
+              class="!rounded-xl !font-bold shadow-sm !m-0 bg-rose-50 hover:bg-rose-100 border-rose-200"
               @click="handleOpenSOS"
             >
-              Tìm GV dạy thay
+              <el-icon class="mr-1.5"><Bell /></el-icon> Tìm GV dạy thay
             </el-button>
+          </div>
+
+          <div class="flex items-center gap-3">
             <el-button
               size="large"
-              class="!rounded-xl hover:bg-slate-50"
+              class="!rounded-xl hover:bg-slate-50 !m-0"
               @click="showDialog = false"
-              >Hủy</el-button
             >
+              Hủy
+            </el-button>
             <el-button
               type="primary"
               size="large"
-              class="!rounded-xl !px-6 !font-bold shadow-indigo-glow border-none"
-              style="
-                background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-              "
+              class="!rounded-xl !px-6 !font-bold shadow-indigo-glow border-none !m-0"
+              style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);"
               @click="handleSave"
-              >Lưu</el-button
             >
+              Lưu
+            </el-button>
           </div>
+
         </div>
       </template>
     </el-dialog>
@@ -402,8 +402,6 @@ import request from "@/shared/services/request";
 import {
   Loading,
   Link,
-  UserFilled,
-  Lock,
   Check,
   Trophy,
   Bell,
@@ -456,12 +454,6 @@ const substituteModal = reactive({ visible: false, scheduleData: undefined as an
 const realInstructorName = ref("");
 
 const scheduleRules = reactive({
-  title: [
-    { required: true, message: "Vui lòng nhập tiêu đề buổi học!", trigger: "blur" },
-    { min: 3, message: "Tiêu đề phải có ít nhất 3 ký tự!", trigger: "blur" },
-    { max: 150, message: "Tiêu đề không được vượt quá 150 ký tự!", trigger: "blur" },
-    { pattern: /^[\p{L}0-9\s]+$/u, message: "Tiêu đề không được chứa ký tự đặc biệt!", trigger: "blur" }
-  ],
  meetingUrl: [
     {
       validator: (rule: any, value: any, callback: any) => {
@@ -662,6 +654,13 @@ const handleSelect = (info: any) => {
         "Không thể tạo lịch học cho ngày trong quá khứ!",
       );
     }
+    
+    // 🌟 THÊM CHỐT CHẶN Ở ĐÂY: Nếu đã có 1 buổi học thì cấm bôi đen tạo thêm
+    if (localSchedules.value.length >= 1) {
+      info.view.calendar.unselect();
+      return ElMessage.warning("Lớp học này chỉ được phép tạo TỐI ĐA 1 BUỔI HỌC!");
+    }
+
     tempSchedule.id = "draft_" + Date.now();
     tempSchedule.startTime = info.start;
     tempSchedule.endTime = info.end;
@@ -710,6 +709,10 @@ const handleEventClick = (info: any) => {
 
 const handleSave = async () => {
   if (!scheduleFormRef.value) return;
+  const scheduleStart = new Date(tempSchedule.startTime).getTime();
+  if (scheduleStart <= Date.now()) {
+    return ElMessage.warning("Thời gian bắt đầu buổi học phải ở TƯƠNG LAI (Sau thời điểm hiện tại)!");
+  }
   await scheduleFormRef.value.validate((valid: boolean, fields: any) => {
     if (valid) {
       const newItem = {
@@ -886,9 +889,6 @@ const isGeneratingMeet = ref(false);
 
 // 🔥 TẠO LINK GOOGLE MEET
 const handleGenerateMeet = async () => {
-  if (!tempSchedule.title) {
-    return ElMessage.warning("Vui lòng nhập tiêu đề buổi học trước khi tạo Link!");
-  }
   isGeneratingMeet.value = true;
   try {
     const payload = {
@@ -1047,5 +1047,15 @@ const handleConnectGoogle = async () => {
 :deep(.locked-slot-border) {
   border: 1px solid #fda4af !important;
   background-color: #fff1f2 !important;
+}
+/* 🌟 ĐỒNG BỘ CHỮ "CẢ NGÀY" TRONG LỊCH */
+:deep(.premium-calendar .fc-timegrid-axis-cushion),
+:deep(.premium-calendar .fc-timegrid-allday-label) {
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  color: #64748b !important;
+  text-transform: uppercase !important; 
+  padding: 8px !important;
 }
 </style>

@@ -28,6 +28,7 @@
     "@vueup/vue-quill": "^1.2.0",
     "apexcharts": "^5.10.4",
     "axios": "^1.13.2",
+    "browser-image-compression": "^2.0.2",
     "canvas-confetti": "^1.9.4",
     "chart.js": "^4.5.1",
     "class-variance-authority": "^0.7.1",
