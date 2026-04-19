@@ -266,6 +266,7 @@ export const useCoachingColumns = (
       key: "time",
       label: "Lịch trình",
       width: "180px",
+      class: "whitespace-nowrap",
       render: (_: any, row: CoachingSession) =>
         row.startTime
           ? h("div", { class: "text-sm" }, [
@@ -323,7 +324,7 @@ export const useCoachingColumns = (
       label: "Thao tác",
       width: "180px",
       align: "center",
-      fixed: "right",
+      class: "text-center whitespace-nowrap sticky right-0 bg-white z-20 shadow-[-4px_0_12px_rgba(0,0,0,0.05)]",
       render: (_: any, row: CoachingSession) => {
         const btns = [];
         const status = row.status!;

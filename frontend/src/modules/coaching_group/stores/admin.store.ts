@@ -643,8 +643,5 @@ const kickoffHeatmapData = ref<any[]>([]); // Thêm state riêng cho ma trận K
     exportWithdrawalExcel, logTotal,
     withdrawals, loadingFinance, fetchWithdrawals, handleWithdrawal,adminWalletLogs, fetchAdminWalletLogs,poolStudents, loadingPoolStudents, fetchStudentsByCell,fetchStudentsBySchedule, moveStudentToClass, removeStudentFromDraftPool, removeDraftClass,
     createEmptyDraft, selectedKickoffPathwayId, kickoffHeatmapData, suggestCoach
-
   };
-
 });
-

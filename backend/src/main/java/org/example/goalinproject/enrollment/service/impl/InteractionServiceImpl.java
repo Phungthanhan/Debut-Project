@@ -3,7 +3,6 @@ package org.example.goalinproject.enrollment.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.class_service_management.dto.request.SurveySubmitRequest;
 import org.example.goalinproject.class_service_management.dto.response.FeedbackDetailResponse;
-import org.example.goalinproject.class_service_management.dto.response.FeedbackQuestionResponse;
 import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
 import org.example.goalinproject.enrollment.dto.request.FeedbackDataResponse;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
@@ -17,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -41,7 +39,7 @@ public class InteractionServiceImpl implements InteractionService {
         Long[] tempFormId = { null };
         final List<FeedbackDataResponse.MentorInfo> mentors = new ArrayList<>();
 
-        if ("COACHING".equalsIgnoreCase(targetType)) {
+        if ("COACHING_1_1".equalsIgnoreCase(targetType)) {
             CoachingSession session = coachingRepo.findById(classId)
                     .orElseThrow(() -> new RuntimeException("Buổi Coaching không tồn tại"));
             tempFormId[0] = session.getFeedbackFormId();
@@ -96,7 +94,7 @@ public class InteractionServiceImpl implements InteractionService {
         Long finalFormId;
         Long instructorId;
 
-        if ("COACHING".equalsIgnoreCase(request.getTargetType())) {
+        if ("COACHING_1_1".equalsIgnoreCase(request.getTargetType())) {
             CoachingSession session = coachingRepo.findById(request.getClassId())
                     .orElseThrow(() -> new RuntimeException("Buổi Coaching không tồn tại"));
             finalFormId = session.getFeedbackFormId();
@@ -140,7 +138,7 @@ public class InteractionServiceImpl implements InteractionService {
         }).collect(Collectors.toList());
         feedbackAnswerRepository.saveAll(answers);
 
-        if ("COACHING".equalsIgnoreCase(request.getTargetType())) {
+        if ("COACHING_1_1".equalsIgnoreCase(request.getTargetType())) {
             // Cập nhật trạng thái Coaching
             coachingRepo.findById(request.getClassId()).ifPresent(session -> {
                 session.setStatus(ECoachingStatus.RATED);
@@ -174,7 +172,7 @@ public class InteractionServiceImpl implements InteractionService {
         }
 
         String displayName = "N/A";
-        if ("COACHING".equalsIgnoreCase(targetType)) {
+        if ("COACHING_1_1".equalsIgnoreCase(targetType)) {
             displayName = coachingRepo.findById(classId)
                     .map(CoachingSession::getTitle)
                     .orElse("Phiên Coaching 1-1");

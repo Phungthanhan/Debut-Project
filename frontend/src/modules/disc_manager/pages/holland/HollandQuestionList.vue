@@ -340,7 +340,7 @@ const searchKeyword = ref("");
 const filterCategory = ref("");
 const filterStatus = ref<"" | boolean>("");
 const currentPage = ref(1);
-const pageSize = ref(10);
+const pageSize = ref(5);
 
 // Form Model
 const formData = reactive({

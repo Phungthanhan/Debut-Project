@@ -16,7 +16,7 @@ const store = useServicePackageStore();
 const { services, loading, total, filters } = storeToRefs(store);
 
 const currentPage = ref(1);
-const pageSize = ref(10);
+const pageSize = ref(5);
 
 const showModal = ref(false);
 const selectedService = ref<ServicePackageExtended | null>(null);

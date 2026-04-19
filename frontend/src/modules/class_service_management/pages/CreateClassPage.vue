@@ -3,8 +3,8 @@
     class="page create-class-page min-h-screen bg-slate-50 pb-12 custom-inherit-font"
   >
     <div
-      class="sticky top-0 z-[100] bg-white shadow-sm border-b border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 px-6 md:px-8 py-4 mb-8"
-      style="margin-top: -24px; margin-left: -24px; margin-right: -24px;"
+      class="sticky z-[100] bg-white shadow-sm border-b border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 px-6 md:px-8 py-4 mb-8"
+      style="top: -24px; margin-top: -24px; margin-left: -24px; margin-right: -24px;"
     >
       <div class="flex items-center gap-4">
         <div

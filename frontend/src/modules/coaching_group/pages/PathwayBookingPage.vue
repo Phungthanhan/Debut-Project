@@ -17,7 +17,7 @@
               {{ pathway.name }}
             </h1>
             <p class="text-gray-500 text-sm mb-6">
-              Gói lộ trình gồm <strong>{{ pathway.totalSessions || 'nhiều' }} buổi học</strong> chuyên sâu. Bạn chỉ cần đặt cọc 1 lần, AI của chúng tôi sẽ tự động phân tích và ghép lớp.
+              Gói lộ trình gồm <strong>{{ pathway.totalSessions || 'nhiều' }} buổi học</strong> chuyên sâu. Bạn chỉ cần đặt cọc 1 lần, AI của chúng tôi sẽ tự động phân tích tính cách và ghép bạn vào các lớp học phù hợp nhất.
             </p>
 
             <div class="space-y-4 mb-6">
@@ -148,6 +148,15 @@
               <span v-if="selectedSlots.length === 0" class="text-sm text-rose-400 italic mt-1">Hãy chọn ít nhất 1 khung giờ</span>
             </div>
 
+            <label class="flex items-start gap-3 mt-4 mb-4 cursor-pointer group hover:bg-gray-50 p-2 rounded-lg transition-colors -ml-2">
+              <input type="checkbox" v-model="agreePolicy" class="mt-0.5 w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 transition-all">
+              <span class="text-xs text-gray-600 leading-relaxed font-medium">
+                Tôi đã đọc và hoàn toàn đồng ý với 
+                <a href="#" class="text-indigo-600 font-bold hover:underline" @click.prevent="showTermDialog = true">Điều khoản dịch vụ</a> và 
+                <a href="#" class="text-indigo-600 font-bold hover:underline" @click.prevent>Quy định hoàn tiền</a> của GoalIn.
+              </span>
+            </label>
+
             <div class="bg-amber-50 text-amber-800 text-sm p-4 rounded-lg mb-auto flex items-start border border-amber-200">
               <el-icon class="mr-2 mt-0.5 text-lg"><InfoFilled /></el-icon>
               <p>Sau khi đóng cọc, bạn sẽ được đưa vào "Bể chờ". Chúng tôi cam kết ghép lớp trong tối đa 14 ngày. Nếu không thành công, hoàn cọc tự động 100%.</p>
@@ -156,7 +165,7 @@
             <BaseButton 
               variant="primary" 
               class="w-full !h-14 text-lg mt-6 shadow-lg shadow-indigo-200"
-              :disabled="selectedSlots.length === 0 || promoStore.isLoading"
+              :disabled="selectedSlots.length === 0 || !agreePolicy || promoStore.isCheckingPromo"
               :loading="store.processingDeposit"
               @click="handleCheckout"
             >
@@ -171,18 +180,38 @@
         <el-icon class="is-loading text-4xl text-indigo-600 mb-4"><Loading /></el-icon>
         <p class="text-gray-500">Đang tải thông tin Lộ trình...</p>
       </div>
-
     </div>
   </div>
+
+  <el-dialog
+    v-model="showTermDialog"
+    title="📜 Điều khoản Coaching Nhóm"
+    width="700px"
+    class="premium-dialog"
+    destroy-on-close
+  >
+    <div class="px-2" v-if="classTerm">
+      <h3 class="text-xl font-bold text-gray-900 mb-4">{{ classTerm.title }}</h3>
+      <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 max-h-[50vh] overflow-y-auto prose prose-sm max-w-none custom-scrollbar" v-html="classTerm.content"></div>
+    </div>
+    <div class="px-2" v-else>
+      <p class="text-gray-500 italic">Hệ thống chưa thiết lập điều khoản cho loại lớp này.</p>
+    </div>
+    <template #footer>
+      <div class="flex justify-end pt-4 border-t border-gray-100">
+        <el-button class="!rounded-xl" @click="showTermDialog = false">Đóng</el-button>
+      </div>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useCoachingGroupStore } from '../stores/coaching_group.store';
-// Tái sử dụng store Enrollment để tận dụng logic Voucher/Referral đã viết sẵn
-import { useEnrollmentStore } from '@/modules/enrollment/store'; 
+import { useEnrollmentStore } from '@/modules/enrollment/store';
 import { EnrollmentAPI } from '@/modules/enrollment/services/api';
+import { TermService } from '@/modules/terms/service/term.service';
 
 import { Back, CreditCard, Wallet, Plus, Select, InfoFilled, Loading } from '@element-plus/icons-vue';
 import { Ticket, ChevronRight, CheckCircle2, Loader2 } from 'lucide-vue-next';
@@ -194,8 +223,11 @@ import BaseBadge from '@/shared/components/base/BaseBadge.vue';
 const route = useRoute();
 const router = useRouter();
 const store = useCoachingGroupStore();
-const promoStore = useEnrollmentStore(); // Xử lý Promo
+const promoStore = useEnrollmentStore();
 
+const agreePolicy = ref(false);
+const showTermDialog = ref(false);
+const classTerm = ref<any>(null);
 const pathwayId = Number(route.params.id);
 const paymentMethod = ref('VNPAY');
 
@@ -251,13 +283,21 @@ const finalDepositAmount = computed(() => {
 const formatCurrency = (val: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
 
 onMounted(async () => {
-  promoStore.resetPromo(); // Reset lại các khuyến mãi cũ
+  promoStore.resetPromo(); 
   if (!pathway.value) {
     await store.fetchSuggestedPathways();
   }
-  // Load voucher khả dụng dựa trên số tiền cọc
   if (depositAmount.value > 0) {
     loadVouchers(depositAmount.value);
+  }
+  
+  try {
+    const res: any = await TermService.getActiveTerm('GROUP_COACHING');
+    if (res.result) {
+      classTerm.value = res.result;
+    }
+  } catch (error) {
+    console.error("Lỗi lấy điều khoản:", error);
   }
 });
 
@@ -278,9 +318,7 @@ const handleVoucherSelect = async () => {
   }
   try {
     promoStore.isCheckingPromo = true;
-    // 🔥 TRUYỀN PARAM CHUẨN: code, classId (undefined), serviceId (pathwayId), amount (depositAmount.value)
     await promoStore.checkVoucher(selectedVoucherCode.value, undefined, pathwayId, depositAmount.value);
-    
     ElMessage.success("Áp dụng mã giảm giá thành công!");
   } catch (e: any) {
     const errorMsg = e.response?.data?.message || promoStore.promoError || "Mã giảm giá không hợp lệ.";
@@ -317,12 +355,18 @@ const clearPromo = () => {
   selectedVoucherCode.value = "";
 };
 
-// LOGIC THANH TOÁN
+// ================= LOGIC THANH TOÁN ĐÃ MERGE =================
 const handleCheckout = async () => {
   if (selectedSlots.value.length === 0) {
     ElMessage.warning('Vui lòng chọn ít nhất 1 khoảng thời gian bạn có thể học!');
     return;
   }
+
+  if (!agreePolicy.value) {
+    ElMessage.warning('Vui lòng đồng ý với Điều khoản dịch vụ để tiếp tục!');
+    return;
+  }
+
   if (paymentMethod.value === 'WALLET') {
     try {
       await ElMessageBox.confirm(
@@ -330,17 +374,24 @@ const handleCheckout = async () => {
         'Xác nhận thanh toán Ví',
         { 
           confirmButtonText: 'Đồng ý thanh toán', 
-          cancelButtonText: 'Hủy bỏ', 
+          cancelButtonText: 'Hủy bỏ',   
           type: 'warning',
-          dangerouslyUseHTMLString: true // Cho phép in đậm số tiền
+          dangerouslyUseHTMLString: true 
         }
       );
     } catch (e) {
-      return;
+      return; // Hủy nếu người dùng không đồng ý
     }
   }
 
-  // Đẩy cả mã Voucher và Referral lên Backend
+  try {
+    if (classTerm.value) {
+      await TermService.acceptTerm(classTerm.value.id);
+    }
+  } catch (error) {
+    console.error("Lỗi xác nhận điều khoản:", error);
+  }
+
   const payload = { 
     amount: finalDepositAmount.value, 
     paymentMethod: paymentMethod.value, 
@@ -351,12 +402,10 @@ const handleCheckout = async () => {
 
   try {
     const result = await store.processDeposit(pathwayId, payload);
-    
     if (result) {
       if (paymentMethod.value === 'VNPAY' && result.paymentUrl) {
         window.location.href = result.paymentUrl;
       } else {
-        // Trường hợp Wallet hoặc Đơn 0 đồng
         ElMessageBox.alert('Thanh toán cọc thành công! Bạn đã được thêm vào Bể chờ để AI quét lớp.', 'Hoàn tất', {
           confirmButtonText: 'Đến Bể chờ', type: 'success',
           callback: () => router.push('/enrollment/coaching-group/waiting-pool') 
@@ -364,7 +413,6 @@ const handleCheckout = async () => {
       }
     }
   } catch (e: any) {
-    // 🔥 BẮT LỖI TỪ BACKEND VÀ HIỂN THỊ (Sẽ bắt đúng câu "Đã ở trong waitlist" hoặc "Bạn đã đăng ký...")
     const errorMsg = e.response?.data?.message || "Thanh toán thất bại, vui lòng thử lại!";
     ElMessage.error(errorMsg);
   }

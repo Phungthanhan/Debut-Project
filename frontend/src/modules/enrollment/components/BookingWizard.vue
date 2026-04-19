@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from "vue";
 import { useEnrollmentStore } from "../store";
+import { TermService } from "@/modules/terms/service/term.service"; // Thêm dòng này
+import { Check } from "@element-plus/icons-vue";
 import {
   X,
   Calendar,
@@ -23,6 +25,9 @@ import { useAuthStore } from "@/modules/auth/stores/auth.store";
 import request from "@/shared/services/request";
 import { ElMessage, ElMessageBox } from "element-plus";
 const isCheckingReferral = ref(false);
+
+const showTermDialog = ref(false);
+const classTerm = ref<any>(null);
 const props = defineProps<{
   isOpen: boolean;
   pkg: Package | null;
@@ -148,6 +153,14 @@ onMounted(async () => {
       isLoadingDetail.value = false;
     }
   }
+  try {
+    const res: any = await TermService.getActiveTerm("CLASS");
+    if (res.result) {
+      classTerm.value = res.result;
+    }
+  } catch (error) {
+    console.error("Lỗi khi tải điều khoản:", error);
+  }
 });
 
 const loadVouchers = async (amount: number) => {
@@ -221,6 +234,10 @@ const handlePayment = async () => {
   
   try {
     store.isLoading = true;
+    if (classTerm.value) {
+      await TermService.acceptTerm(classTerm.value.id);
+    }
+
     const paymentUrl = await store.registerClass(selectedClassId.value);
     if (paymentUrl) {
        window.location.href = paymentUrl;
@@ -237,6 +254,7 @@ const handlePayment = async () => {
     store.isLoading = false;
   }
 };
+
 const handleWaitlist = async () => {
   if (!authStore.isAuthenticated) {
     return ElMessage.warning("Vui lòng đăng nhập để tham gia danh sách chờ!");
@@ -248,12 +266,15 @@ const handleWaitlist = async () => {
       "Xác nhận tham gia",
       { confirmButtonText: "Đồng ý", cancelButtonText: "Hủy", type: "info", center: true }
     );
-
     isWaitlisting.value = true;
+
+    if (classTerm.value) {
+      await TermService.acceptTerm(classTerm.value.id);
+    }
     await request.post(`/api/enrollment/classes/${selectedClassId.value}/waitlist`);
     
     ElMessage.success("Bạn đã vào danh sách chờ thành công!");
-    emit("close"); 
+    emit("close");
 
   } catch (error: any) {
     if (error !== 'cancel') {
@@ -454,7 +475,7 @@ const handleWaitlist = async () => {
                 <input type="checkbox" v-model="agreePolicy" class="mt-0.5 w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 transition-all">
                 <span class="text-xs text-gray-600 leading-relaxed font-medium">
                   Tôi đã đọc và hoàn toàn đồng ý với 
-                  <a href="#" class="text-blue-600 font-bold hover:underline" @click.prevent>Điều khoản dịch vụ</a> và 
+                  <a href="#" class="text-blue-600 font-bold hover:underline" @click.prevent="showTermDialog = true">Điều khoản dịch vụ</a> và 
                   <a href="#" class="text-blue-600 font-bold hover:underline" @click.prevent>Quy định hoàn tiền</a> của GoalIn.
                 </span>
               </label>
@@ -485,4 +506,29 @@ const handleWaitlist = async () => {
       </div>
     </div>
   </div>
+  <el-dialog
+      v-model="showTermDialog"
+      title="📜 Điều khoản tham gia Lớp học Public"
+      width="700px"
+      class="premium-dialog"
+      destroy-on-close
+    >
+      <div class="px-2" v-if="classTerm">
+        <h3 class="text-xl font-bold text-gray-900 mb-4">{{ classTerm.title }}</h3>
+        
+        <div 
+          class="bg-gray-50 border border-gray-200 rounded-xl p-4 max-h-[50vh] overflow-y-auto prose prose-sm max-w-none custom-scrollbar"
+          v-html="classTerm.content"
+        ></div>
+      </div>
+      <div class="px-2" v-else>
+        <p class="text-gray-500 italic">Hệ thống chưa thiết lập điều khoản cho loại lớp này.</p>
+      </div>
+      
+      <template #footer>
+        <div class="flex justify-end pt-4 border-t border-gray-100">
+          <el-button class="!rounded-xl" @click="showTermDialog = false">Đóng</el-button>
+        </div>
+      </template>
+    </el-dialog>
 </template>

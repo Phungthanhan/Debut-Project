@@ -1,41 +1,21 @@
 // frontend/src/modules/enrollment/pages/MyLearningPage.vue
 <script setup lang="ts">
-import { onMounted, ref, computed } from "vue";
-import { useRouter } from "vue-router";
-import { useEnrollmentStore } from "../store";
-import { useCoachingGroupStore } from "../../coaching_group/stores/coaching_group.store";
-import {
-  Clock,
-  User,
-  PlayCircle,
-  BookOpen,
-  AlertCircle,
-  Loader2,
-  CalendarDays,
-  Video,
-  MoreVertical,
-  GraduationCap,
-  Ticket,
-  Mic,
-  X,
-  CheckCircle2,
-  Users,
-  ClipboardList,
-  Search,
-  CreditCard,
-  Sparkles,
-  MessageSquare,
-  Star,
-  AlertTriangle,
-  RefreshCcw,
-  DollarSign,
-} from "lucide-vue-next";
-import request from "@/shared/services/request";
-import { ElMessage } from "element-plus";
-import FeedbackModal from "../components/FeedbackModal.vue";
-import CoachingTimelineModal from "../components/CoachingTimelineModal.vue";
-// Nhớ Import EnrollmentService
-import { EnrollmentAPI } from "../services/api";
+import { TermService } from "@/modules/terms/service/term.service";
+import { onMounted, ref, computed } from 'vue';
+import { useRouter } from 'vue-router'; 
+import { useEnrollmentStore } from '../store';
+import { useCoachingGroupStore } from '../../coaching_group/stores/coaching_group.store';
+import { 
+  Clock, User, PlayCircle, BookOpen, AlertCircle, Loader2, 
+  CalendarDays, Video, MoreVertical, GraduationCap, Ticket,
+  Mic, X, CheckCircle2, Users, ClipboardList, Search, CreditCard, Sparkles, MessageSquare, Star,
+  AlertTriangle, RefreshCcw, DollarSign
+} from 'lucide-vue-next';
+import { ElMessage } from 'element-plus';
+import FeedbackModal from '../components/FeedbackModal.vue';
+import CoachingTimelineModal from '../components/CoachingTimelineModal.vue';
+// Nhớ Import EnrollmentService 
+import { EnrollmentAPI } from '../services/api';
 
 const store = useEnrollmentStore();
 const coachingStore = useCoachingGroupStore();
@@ -45,9 +25,10 @@ const activeTab = ref<"courses" | "workshops" | "group-coaching" | "coaching">(
 );
 const journeyStatus = computed(() => coachingStore.journeyStatus);
 const feedbackModalRef = ref<InstanceType<typeof FeedbackModal> | null>(null);
-const coachingModalRef = ref<InstanceType<typeof CoachingTimelineModal> | null>(
-  null,
-);
+const coachingModalRef = ref<InstanceType<typeof CoachingTimelineModal> | null>(null);
+const showTermDialog = ref(false);
+const coachingTerm = ref<any>(null);
+const pendingPaymentSession = ref<any>(null);
 
 // --- 1. CÁC HÀM FORMAT TRẠNG THÁI ---
 const getStatusText = (status: string) => {
@@ -124,12 +105,21 @@ const handleTransfer = () => {
   });
 };
 
-onMounted(() => {
+onMounted(async () => {
   store.fetchMyClasses();
   store.fetchMyCoachingSchedule();
   store.fetchPendingSurvey();
   coachingStore.fetchJourneyStatus();
   store.fetchPendingCoachingOrders();
+
+  try {
+    const res: any = await TermService.getActiveTerm("COACHING_1_1");
+    if (res.result) {
+      coachingTerm.value = res.result;
+    }
+  } catch (error) {
+    console.error("Lỗi khi tải điều khoản Coaching 1:1:", error);
+  }
 });
 
 // --- LỌC DATA ---
@@ -199,8 +189,37 @@ const goToCourseDetail = (classId: number) => {
   router.push({ name: "d", params: { id: classId } });
 };
 
-const handleOpenPayment = (session: any) => {
-  router.push({ name: "PendingOrders" });
+// SỬA LẠI HÀM NÀY
+const handleOpenPayment = async (session: any) => {
+  // Nếu hệ thống có thiết lập Điều khoản Coaching 1:1
+  if (coachingTerm.value) {
+    try {
+      const res: any = await TermService.checkAcceptance("COACHING_1_1");
+      if (!res.result) {
+        pendingPaymentSession.value = session;
+        showTermDialog.value = true;
+        return; 
+      }
+    } catch (e) {
+      console.error("Lỗi check điều khoản:", e);
+    }
+  }
+
+  router.push({ name: 'PendingOrders' });
+};
+
+const handleAcceptCoachingTerm = async () => {
+  try {
+    await TermService.acceptTerm(coachingTerm.value.id);
+    showTermDialog.value = false;
+    
+    // Đồng ý xong thì tự động đẩy sang trang thanh toán luôn
+    if (pendingPaymentSession.value) {
+      router.push({ name: 'PendingOrders' });
+    }
+  } catch (error) {
+    ElMessage.error("Có lỗi xảy ra khi xác nhận điều khoản.");
+  }
 };
 
 // Gọi Modal từ Component Con
@@ -210,6 +229,11 @@ const openFeedbackModal = (
   type: string = "CLASS",
 ) => {
   feedbackModalRef.value?.open(classId, title, type);
+};
+
+const handleFeedbackSuccess = () => {
+  store.fetchMyClasses();
+  store.fetchMyCoachingSchedule();
 };
 
 const openCoachingDetail = (session: any) => {
@@ -454,8 +478,7 @@ const openCoachingDetail = (session: any) => {
       </div>
 
       <div v-else-if="activeTab === 'group-coaching'" class="animate-fade-in">
-        <div v-if="store.pendingSurvey"
-          class="mb-6 bg-gradient-to-r from-red-50 to-orange-50 border border-red-200 rounded-2xl p-5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
+        <div v-if="store.pendingSurvey" class="mb-6 bg-gradient-to-r from-red-50 to-orange-50 border border-red-200 rounded-2xl p-5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
           <div class="flex items-center gap-4">
             <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center shrink-0">
               <ClipboardList class="w-6 h-6 text-red-600" />
@@ -921,9 +944,45 @@ const openCoachingDetail = (session: any) => {
       </div>
     </el-dialog>
 
-    <FeedbackModal ref="feedbackModalRef" />
+    <FeedbackModal ref="feedbackModalRef" @success="handleFeedbackSuccess" /> 
     <CoachingTimelineModal ref="coachingModalRef" />
   </div>
+  <el-dialog
+      v-model="showTermDialog"
+      title="📜 Điều khoản Coaching 1:1"
+      width="700px"
+      class="premium-dialog"
+      destroy-on-close
+    >
+      <div class="px-2" v-if="coachingTerm">
+        <h3 class="text-xl font-bold text-gray-900 mb-4">{{ coachingTerm.title }}</h3>
+        
+        <div 
+          class="bg-gray-50 border border-gray-200 rounded-xl p-4 max-h-[50vh] overflow-y-auto prose prose-sm max-w-none custom-scrollbar"
+          v-html="coachingTerm.content"
+        ></div>
+        
+        <div class="mt-4 flex items-start gap-3 bg-purple-50 p-3 rounded-lg border border-purple-100">
+          <CheckCircle2 class="w-5 h-5 text-purple-600 shrink-0 mt-0.5" />
+          <p class="text-sm text-purple-800">
+            Bằng việc nhấn đồng ý, bạn xác nhận đã đọc và cam kết tuân thủ các quy định bảo mật và quy tắc ứng xử trong phiên Coaching 1:1.
+          </p>
+        </div>
+      </div>
+      
+      <template #footer>
+        <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
+          <el-button class="!rounded-xl" @click="showTermDialog = false">Hủy bỏ</el-button>
+          <el-button 
+            type="primary" 
+            class="!rounded-xl !px-6 font-bold bg-purple-600 hover:bg-purple-700 border-none" 
+            @click="handleAcceptCoachingTerm"
+          >
+            Tôi đã đọc và Đồng ý
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
 </template>
 
 <style scoped>

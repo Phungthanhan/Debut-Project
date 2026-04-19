@@ -90,7 +90,7 @@ const appStore = useAppStore();
 const isLoading = ref(true);
 const transactions = ref<StudentTransaction[]>([]);
 const currentPage = ref(1);
-const pageSize = ref(10);
+const pageSize = ref(5);
 const totalElements = ref(0);
 
 // Fetch Data
