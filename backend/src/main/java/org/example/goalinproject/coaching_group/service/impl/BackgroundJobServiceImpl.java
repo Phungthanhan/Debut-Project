@@ -6,6 +6,7 @@ import org.example.goalinproject.coaching_group.dto.response.DeadlineCheckJobRes
 import org.example.goalinproject.coaching_group.dto.response.FallbackJobResponse;
 import org.example.goalinproject.coaching_group.dto.response.MatchClassJobResponse;
 import org.example.goalinproject.coaching_group.enums.BookingStatus;
+import org.example.goalinproject.coaching_group.enums.JourneyStatus;
 import org.example.goalinproject.coaching_group.service.BackgroundJobService;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.entity.*;
@@ -38,7 +39,9 @@ public class BackgroundJobServiceImpl implements BackgroundJobService {
     // ... các repo cũ ...
     private final UserTagRepository userTagRepository;
     private final ClassTypeRepository classTypeRepository;
-
+    private final PathwaySessionRepository pathwaySessionRepository;
+    private final SurveyResponseRepository surveyResponseRepository;
+    private final StudentJourneyRepository studentJourneyRepository;
     // =======================================================================
     // JOB 7.1: TRỢ LÝ MÁY HỌC GOM LỚP ĐỀ XUẤT (PROPOSED MATCHING)
     // =======================================================================
@@ -499,43 +502,89 @@ public class BackgroundJobServiceImpl implements BackgroundJobService {
     }
 
     // =======================================================================
-    // JOB 7.4: CLASS SPLITTING ENGINE (CƠ CHẾ RÃ LỚP DỰA TRÊN SURVEY/KẾT THÚC)
-    // =======================================================================
+// JOB 7.4: CLASS SPLITTING ENGINE (CƠ CHẾ RÃ LỚP LẠC QUAN & MÁY TRẠNG THÁI)
+// =======================================================================
     @Override
     @Transactional
     public void executeClassSplitting() {
         log.info("🌪️ [SPLITTING ENGINE] Bắt đầu quét rã lớp và phân hóa học sinh...");
         int studentsSplit = 0;
 
-        // BƯỚC A: Tìm các Booking đủ điều kiện rã lớp (Đã học xong VÀ đã có điểm Survey)
+        // BƯỚC A: Tìm các Booking đủ điều kiện rã lớp (Chỉ cần Lớp đã COMPLETED)
         List<ClassBooking> finishedBookings = classBookingRepository.findReadyToSplitBookings();
+        log.info("Số lượng học viên cần rã lớp: {}", finishedBookings.size());
 
         for (ClassBooking booking : finishedBookings) {
 
-            Integer nextSession = (booking.getTargetSessionIndex() != null ? booking.getTargetSessionIndex() : 1) + 1;
+            Integer currentSession = booking.getTargetSessionIndex() != null ? booking.getTargetSessionIndex() : 1;
+            Integer nextSession = currentSession + 1;
+
+            // 1. KIỂM TRA NỢ KHẢO SÁT CỦA BUỔI VỪA HỌC XONG (TRƯỚC KHI ĐỔI BLUEPRINT)
+            boolean owesSurvey = false;
+            SessionBlueprint oldBlueprint = sessionBlueprintRepository.findById(booking.getBlueprintId()).orElse(null);
+
+            if (oldBlueprint != null && oldBlueprint.getSurveyId() != null) {
+                // Nếu Blueprint cũ có gắn Survey, check xem User đã làm chưa
+                boolean hasDoneSurvey = surveyResponseRepository.existsBySurveyIdAndStudentId(oldBlueprint.getSurveyId(), booking.getStudentId());
+                owesSurvey = !hasDoneSurvey;
+            }
+
+            // 2. RÃ LỚP (Giải phóng Resource)
+            booking.setMatchedClassId(null);
+            booking.setWaitingSince(LocalDateTime.now());
 
             // Lấy thông tin Gói Lộ Trình (Pathway) để kiểm tra tổng số buổi
             CoachingPathway pathway = pathwayRepository.findById(booking.getPathwayId()).orElse(null);
             int totalSessions = (pathway != null && pathway.getTotalSessions() != null)
                     ? pathway.getTotalSessions() : 99;
 
+            // 3. CẬP NHẬT TAPLO TRACKING (STUDENT JOURNEY)
+            StudentJourney journey = studentJourneyRepository
+                    .findByStudentIdAndPathwayId(booking.getStudentId(), booking.getPathwayId())
+                    .orElse(null);
+
+            // 4. PHÂN NHÁNH LOGIC TRẠNG THÁI
             if (nextSession > totalSessions) {
                 // Đã học xong buổi cuối cùng -> Tốt nghiệp
                 booking.setStatus(BookingStatus.COMPLETED);
-                booking.setMatchedClassId(null);
+
+                if (journey != null) {
+                    journey.setStatus(JourneyStatus.COMPLETED);
+                    studentJourneyRepository.save(journey);
+                }
                 log.info("🎓 [SPLITTING] TỐT NGHIỆP: User {} hoàn thành toàn bộ lộ trình.", booking.getStudentId());
+
             } else {
-                // CHƯA học xong -> Rã lớp hiện tại, tống xuống Bể chờ tiếp theo
+                // CHƯA học xong -> Chuyển sang buổi tiếp theo
                 booking.setTargetSessionIndex(nextSession);
-                booking.setStatus(BookingStatus.WAITING);
-                booking.setMatchedClassId(null);
-                booking.setWaitingSince(LocalDateTime.now());
 
-                // (Tùy chọn) Cập nhật lại BlueprintId cho tương ứng với session tiếp theo
-                // blueprintId = pathwaySessionRepository.findByPathwayIdAndSessionIndex(...).getBlueprintId();
+                if (journey != null) {
+                    journey.setCurrentSessionIndex(nextSession);
+                    studentJourneyRepository.save(journey);
+                }
 
-                log.info("🌪️ [SPLITTING] RÃ LỚP: User {} vừa học xong buổi {}, được đẩy xuống Deep-dive Pool của buổi {}.",
-                        booking.getStudentId(), nextSession - 1, nextSession);
+                // Gán trạng thái tùy thuộc vào việc có nợ khảo sát hay không
+                if (owesSurvey) {
+                    booking.setStatus(BookingStatus.PENDING_SURVEY);
+                    log.warn("⚠️ [SPLITTING] User {} rã lớp buổi {} nhưng NỢ KHẢO SÁT. Trạng thái: PENDING_SURVEY.",
+                            booking.getStudentId(), currentSession);
+                } else {
+                    booking.setStatus(BookingStatus.WAITING);
+                    log.info("🌪️ [SPLITTING] RÃ LỚP: User {} học xong buổi {}, được đẩy xuống Pool chờ của buổi {}.",
+                            booking.getStudentId(), currentSession, nextSession);
+                }
+
+                // 5. CẬP NHẬT BLUEPRINT MỚI (Lên tàu mới)
+                Long nextBlueprintId = pathwaySessionRepository
+                        .findByPathwayIdAndSessionIndex(booking.getPathwayId(), nextSession)
+                        .map(PathwaySession::getBlueprintId)
+                        .orElse(null);
+
+                if (nextBlueprintId != null) {
+                    booking.setBlueprintId(nextBlueprintId);
+                } else {
+                    log.warn("Lỗi Data: Lộ trình {} không có Blueprint cấu hình cho Buổi {}", booking.getPathwayId(), nextSession);
+                }
             }
 
             classBookingRepository.save(booking);

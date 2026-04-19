@@ -11,4 +11,6 @@ public interface SurveyResponseRepository extends JpaRepository<SurveyResponse, 
     Optional<SurveyResponse> findTopByStudentIdAndSurveyIdOrderBySubmittedAtDesc(Long studentId, Long surveyId);
 
     Optional<SurveyResponse> findByDiscAttemptId(Long discAttemptId);
+
+    boolean existsBySurveyIdAndStudentId(Long surveyId, Long studentId);
 }

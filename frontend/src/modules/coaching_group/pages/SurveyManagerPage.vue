@@ -50,33 +50,35 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="Hành động" width="150" align="center" fixed="right">
+        <el-table-column label="Hành động" width="180" align="center" fixed="right">
           <template #default="{ row }">
             <div class="flex items-center justify-center gap-2">
-              <BaseButton
-                v-permission="'COACHING_SURVEY_MANAGE'"
-                variant="outline"
-                size="sm"
-                @click="goToBuilder(row.id)"
-              >
-                <el-icon><Edit /></el-icon>
-              </BaseButton>
+              <el-tooltip content="Xem Thống kê Phản hồi" placement="top">
+                <BaseButton
+                  v-permission="'COACHING_SURVEY_VIEW'"
+                  variant="outline"
+                  size="sm"
+                  class="text-emerald-600 hover:bg-emerald-50 border-emerald-200"
+                  @click="goToAnalytics(row.id)"
+                >
+                  <el-icon><PieChart /></el-icon>
+                </BaseButton>
+              </el-tooltip>
 
-              <el-popconfirm
-                title="Bạn có chắc muốn xóa khảo sát này?"
-                confirm-button-text="Xóa"
-                cancel-button-text="Hủy"
-                @confirm="handleDelete(row.id)"
-              >
+              <el-tooltip content="Sửa Khảo sát & Luật" placement="top">
+                <BaseButton v-permission="'COACHING_SURVEY_MANAGE'" variant="outline" size="sm" @click="goToBuilder(row.id)">
+                  <el-icon><Edit /></el-icon>
+                </BaseButton>
+              </el-tooltip>
+
+              <el-popconfirm title="Bạn có chắc muốn xóa khảo sát này?" confirm-button-text="Xóa" cancel-button-text="Hủy" @confirm="handleDelete(row.id)">
                 <template #reference>
                   <span>
-                    <BaseButton
-                      v-permission="'COACHING_SURVEY_MANAGE'"
-                      variant="destructive"
-                      size="sm"
-                    >
-                      <el-icon><Delete /></el-icon>
-                    </BaseButton>
+                    <el-tooltip content="Xóa" placement="top">
+                      <BaseButton v-permission="'COACHING_SURVEY_MANAGE'" variant="destructive" size="sm">
+                        <el-icon><Delete /></el-icon>
+                      </BaseButton>
+                    </el-tooltip>
                   </span>
                 </template>
               </el-popconfirm>
@@ -100,7 +102,7 @@ import { onMounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 import { useAdminStore } from "../stores/admin.store";
-import { Plus, Edit, Delete, Document } from "@element-plus/icons-vue";
+import { Plus, Edit, Delete, Document, PieChart } from "@element-plus/icons-vue";
 import BaseButton from '@/shared/components/base/BaseButton.vue';
 import BaseCard from '@/shared/components/base/BaseCard.vue';
 
@@ -127,6 +129,10 @@ const goToBuilder = (id?: number) => {
 
 const handleDelete = async (id: number) => {
   await adminStore.deleteSurvey(id);
+};
+
+const goToAnalytics = (id: number) => {
+  router.push(`/admin/coaching-group/surveys/analytics/${id}`);
 };
 
 onMounted(() => {

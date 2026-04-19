@@ -294,5 +294,10 @@ class AdminService {
       params: { startTime, durationMinutes }
     });
   }
+
+  // Trong class AdminService, thêm hàm này:
+  getSurveyAnalytics(surveyId: number) {
+    return request.get<any, ApiResponse<any>>(`/admin/coaching-surveys/${surveyId}/analytics`);
+  }
 }
 export default new AdminService();

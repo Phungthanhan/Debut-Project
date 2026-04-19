@@ -26,10 +26,15 @@
             <div 
               v-for="stu in store.poolStudents" 
               :key="stu.studentId" 
-              draggable="true"
+              :draggable="stu.bookingStatus !== 'PENDING_SURVEY'"
               @dragstart="onDragStart($event, stu)"
-              class="flex flex-col p-4 border-2 rounded-xl shadow-sm transition-all cursor-grab active:cursor-grabbing hover:-translate-y-1 hover:shadow-md relative bg-white" 
-              :class="isOverdue(stu.createdAt) ? 'border-red-300 bg-red-50/30' : 'border-gray-100'"
+              class="flex flex-col p-4 border-2 rounded-xl shadow-sm transition-all relative bg-white" 
+              :class="[
+                isOverdue(stu.createdAt) ? 'border-red-300 bg-red-50/30' : 'border-gray-100',
+                stu.bookingStatus === 'PENDING_SURVEY' 
+                  ? 'opacity-60 cursor-not-allowed bg-gray-50 grayscale-[30%]' 
+                  : 'cursor-grab active:cursor-grabbing hover:-translate-y-1 hover:shadow-md'
+              ]"
             >
               <div v-if="isOverdue(stu.createdAt)" class="absolute -top-2 -right-2">
                 <span class="flex h-5 w-5 relative">
@@ -49,8 +54,11 @@
               </div>
 
               <div class="flex flex-wrap gap-2">
-                <BaseBadge v-if="stu.bookingStatus === 'PROPOSED_MATCH'" variant="warning" size="sm">🔒 Kẹt ở Lớp Nháp</BaseBadge>
-                <BaseBadge v-if="stu.discType && stu.discType !== 'N/A'" variant="destructive" size="sm">DISC_{{ stu.discType }}</BaseBadge>
+                <BaseBadge v-if="stu.bookingStatus === 'PROPOSED_MATCH'" variant="warning" size="sm">🔒 Kẹt Lớp Nháp</BaseBadge>
+                
+                <BaseBadge v-if="stu.bookingStatus === 'PENDING_SURVEY'" variant="destructive" size="sm">⏳ Nợ Khảo Sát</BaseBadge>
+                
+                <BaseBadge v-if="stu.discType && stu.discType !== 'N/A' && stu.bookingStatus !== 'PENDING_SURVEY'" variant="destructive" size="sm">DISC_{{ stu.discType }}</BaseBadge>
                 <BaseBadge v-if="stu.targetType && stu.targetType !== 'N/A'" variant="primary" size="sm">{{ stu.targetType }}</BaseBadge>
               </div>
             </div>
@@ -283,12 +291,17 @@ const submitCreateEmptyDraft = async () => {
 // DRAG & DROP LOGIC (KANBAN)
 // ==========================================
 const onDragStart = (event: DragEvent, student: any) => {
-  // Chỉ cần gán object vào biến Vue là đủ
+  // 🔥 CHẶN ĐỨNG HÀNH VI KÉO NẾU ĐANG NỢ SURVEY
+  if (student.bookingStatus === 'PENDING_SURVEY') {
+    event.preventDefault();
+    ElMessage.warning('Học viên này đang nợ khảo sát, hệ thống đã khóa không cho xếp lớp!');
+    return;
+  }
+
   draggedStudent.value = student;
   
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = 'move';
-    // Vẫn cần set 1 data rác để trình duyệt hiểu đây là sự kiện Drag hợp lệ
     event.dataTransfer.setData('text/plain', 'dragging'); 
   }
 };

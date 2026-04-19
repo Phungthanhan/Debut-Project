@@ -441,13 +441,14 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
             booking.setMatchedClassId(null);
 
             // 🔥 LOGIC MỚI: BẢO LƯU TRẠNG THÁI ĐÓNG TIỀN
-            if (booking.getStatus() == BookingStatus.CONFIRMED) {
-                // Đã đóng full 100%: Giữ nguyên chữ CONFIRMED để làm "bùa hộ mệnh" không bị đòi tiền nữa.
-                // AI sẽ tự biết vớt những ông mang bùa này.
-            } else {
-                // Mới cọc 30% (MATCHED) hoặc đang kẹt (PROPOSED_MATCH): Trả về WAITING như bình thường
-                booking.setStatus(BookingStatus.WAITING);
-            }
+//            if (booking.getStatus() == BookingStatus.CONFIRMED) {
+//                // Đã đóng full 100%: Giữ nguyên chữ CONFIRMED để làm "bùa hộ mệnh" không bị đòi tiền nữa.
+//                // AI sẽ tự biết vớt những ông mang bùa này.
+//            } else {
+//                // Mới cọc 30% (MATCHED) hoặc đang kẹt (PROPOSED_MATCH): Trả về WAITING như bình thường
+//                booking.setStatus(BookingStatus.WAITING);
+//            }
+            booking.setStatus(BookingStatus.WAITING);
 
             classBookingRepository.save(booking);
 
