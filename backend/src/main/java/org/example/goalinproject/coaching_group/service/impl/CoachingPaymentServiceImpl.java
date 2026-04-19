@@ -169,6 +169,7 @@ public class CoachingPaymentServiceImpl implements CoachingPaymentService {
                     // TRƯỜNG HỢP 2: ĐÓNG NỐT 70% THÀNH CÔNG -> XÁC NHẬN VÀO LỚP VÀ IN VÉ TÀU
                     else if ("FIN".equals(prefix)) {
                         booking.setStatus(BookingStatus.CONFIRMED);
+                        booking.setIsFullyPaid(true);
                         classBookingRepository.save(booking);
 
                         ClassParticipation participation = new ClassParticipation();

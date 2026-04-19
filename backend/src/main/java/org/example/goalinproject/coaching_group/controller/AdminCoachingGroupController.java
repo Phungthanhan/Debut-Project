@@ -132,7 +132,7 @@ public class AdminCoachingGroupController {
     public ApiResponse<Boolean> removeStudentFromClass(
             @PathVariable("class_id") Long classId,
             @PathVariable("student_id") Long studentId,
-            @CurrentUser User user) { // studentId ở đây là user_id
+            @CurrentUser User user) {
 
         Boolean result = adminClassManagementService.removeStudentAndReturnToPool(classId, studentId, user.getId());
         return ApiResponse.<Boolean>builder().code(1000).message("Đã trả học sinh về Bể chờ thành công").result(result).build();

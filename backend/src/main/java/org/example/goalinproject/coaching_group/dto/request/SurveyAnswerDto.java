@@ -5,9 +5,7 @@ import lombok.Data;
 
 @Data
 public class SurveyAnswerDto {
-    @JsonProperty("question_id")
     private Long questionId;
 
-    @JsonProperty("selected_option_id")
     private String selectedOptionId;
 }

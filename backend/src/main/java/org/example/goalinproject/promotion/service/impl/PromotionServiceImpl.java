@@ -1,7 +1,10 @@
 package org.example.goalinproject.promotion.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.common.exception.AppException;
+import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.entity.*;
+import org.example.goalinproject.promotion.dto.request.VoucherCondition;
 import org.example.goalinproject.promotion.dto.response.ReferralValidateResult;
 import org.example.goalinproject.promotion.dto.response.VoucherResponse;
 import org.example.goalinproject.promotion.dto.response.VoucherValidateResult;
@@ -42,35 +45,36 @@ public class PromotionServiceImpl implements PromotionService {
         if (!systemConfigService.isFeatureEnabled("FEATURE_VOUCHER")) {
             return new VoucherValidateResult(false, BigDecimal.ZERO, "Tính năng voucher đang bảo trì.", null);
         }
-        Voucher voucher = voucherRepo.findByCode(code).orElseThrow(() -> new RuntimeException("Mã giảm giá không tồn tại"));
+        Voucher voucher = voucherRepo.findByCode(code)
+                .orElseThrow(() -> new AppException(ErrorCode.VOUCHER_NOT_FOUND));
 
-        if (voucher.getStatus() != VoucherStatus.ACTIVE) throw new RuntimeException("Mã giảm giá không khả dụng.");
+        if (voucher.getStatus() != VoucherStatus.ACTIVE) throw new AppException(ErrorCode.VOUCHER_NOT_FOUND);
+
         LocalDateTime now = LocalDateTime.now();
-        if (voucher.getValidFrom() != null && now.isBefore(voucher.getValidFrom())) throw new RuntimeException("Mã chưa đến thời gian hiệu lực.");
-        if (voucher.getValidTo() != null && now.isAfter(voucher.getValidTo())) throw new RuntimeException("Mã đã hết hạn sử dụng.");
-        if (voucher.getUsageLimit() != null && voucher.getUsedCount() >= voucher.getUsageLimit()) throw new RuntimeException("Mã đã hết lượt sử dụng.");
-        if (voucher.getMinOrderAmount() != null && orderAmount.compareTo(voucher.getMinOrderAmount()) < 0) {
-            throw new RuntimeException("Đơn hàng chưa đủ điều kiện tối thiểu.");
-        }
+        if (voucher.getValidFrom() != null && now.isBefore(voucher.getValidFrom())) throw new AppException(ErrorCode.INVALID_VOUCHER);
+        if (voucher.getValidTo() != null && now.isAfter(voucher.getValidTo())) throw new AppException(ErrorCode.VOUCHER_EXPIRED);
+        if (voucher.getUsageLimit() != null && voucher.getUsedCount() >= voucher.getUsageLimit()) throw new AppException(ErrorCode.VOUCHER_OUT_OF_STOCK);
 
-        // Check Conditions (JSON)
-        org.example.goalinproject.promotion.dto.request.VoucherCondition conditions = voucher.getConditions();
+        if (voucher.getMinOrderAmount() != null && orderAmount.compareTo(voucher.getMinOrderAmount()) < 0) {
+            throw new AppException(ErrorCode.ORDER_VALUE_NOT_MET);
+        }
+        VoucherCondition conditions = voucher.getConditions();
         if (conditions != null) {
             if (conditions.getAllowedPackageIds() != null && !conditions.getAllowedPackageIds().isEmpty()) {
                 if (packageId == null || !conditions.getAllowedPackageIds().contains(packageId)) {
-                    throw new RuntimeException("Mã này không áp dụng cho khóa học này.");
+                    throw new AppException(ErrorCode.VOUCHER_NOT_APPLICABLE);
                 }
             }
             if (conditions.getAllowedEmailDomains() != null && !conditions.getAllowedEmailDomains().isEmpty()) {
-                if (currentUser == null) throw new RuntimeException("Vui lòng đăng nhập.");
+                if (currentUser == null) throw new AppException(ErrorCode.UNAUTHENTICATED);
                 String email = currentUser.getEmail().toLowerCase();
                 boolean isDomainValid = conditions.getAllowedEmailDomains().stream().anyMatch(email::endsWith);
-                if (!isDomainValid) throw new RuntimeException("Mã này chỉ dành riêng cho tổ chức.");
+                if (!isDomainValid) throw new AppException(ErrorCode.VOUCHER_NOT_APPLICABLE);
             }
             if (Boolean.TRUE.equals(conditions.getIsNewUserOnly())) {
-                if (currentUser == null) throw new RuntimeException("Vui lòng đăng nhập.");
+                if (currentUser == null) throw new AppException(ErrorCode.UNAUTHENTICATED);
                 boolean hasPaidOrders = paymentRepo.existsByUserIdAndStatus(currentUser.getId(), TransactionStatus.PAID);
-                if (hasPaidOrders) throw new RuntimeException("Mã này chỉ dành cho khách hàng mới.");
+                if (hasPaidOrders) throw new AppException(ErrorCode.VOUCHER_NOT_APPLICABLE);
             }
         }
 
@@ -99,24 +103,22 @@ public class PromotionServiceImpl implements PromotionService {
         Optional<ReferralCode> referralOpt = referralRepo.findByCode(code);
         if (referralOpt.isPresent()) {
             ReferralCode referral = referralOpt.get();
-            if (!Boolean.TRUE.equals(referral.getIsActive())) throw new RuntimeException("Mã bị khóa.");
-            if (referral.getOwnerId().equals(currentUserId)) throw new RuntimeException("Không thể tự nhập mã.");
+            if (!Boolean.TRUE.equals(referral.getIsActive())) throw new AppException(ErrorCode.INVALID_VOUCHER);
+            if (referral.getOwnerId().equals(currentUserId)) throw new AppException(ErrorCode.SELF_ACTION_NOT_ALLOWED);
 
-            // 🔥 FIX BUG CŨ: Trả về BigDecimal.ZERO để mã giới thiệu KHÔNG LÀM GIẢM GIÁ TIỀN
             return new ReferralValidateResult(true, BigDecimal.ZERO, "Hợp lệ", referral.getId(), "REFERRAL");
         }
 
-        // Check Hidden Voucher (Trường hợp mã công ty phát hành nhưng để ẩn)
         Optional<Voucher> voucherOpt = voucherRepo.findByCode(code);
         if (voucherOpt.isPresent()) {
             Voucher voucher = voucherOpt.get();
-            if (Boolean.TRUE.equals(voucher.getIsVisible())) throw new RuntimeException("Mã công khai, vui lòng chọn trong danh sách.");
-            if (voucher.getStatus() != VoucherStatus.ACTIVE) throw new RuntimeException("Mã giảm giá không khả dụng.");
+            if (Boolean.TRUE.equals(voucher.getIsVisible())) throw new AppException(ErrorCode.INVALID_VOUCHER); // Bắt lỗi mã public không được nhập tại đây
+            if (voucher.getStatus() != VoucherStatus.ACTIVE) throw new AppException(ErrorCode.VOUCHER_NOT_FOUND);
 
             return new ReferralValidateResult(true, BigDecimal.ZERO, "Mã ưu đãi hợp lệ", voucher.getId(), "VOUCHER");
         }
 
-        throw new RuntimeException("Mã không tồn tại.");
+        throw new AppException(ErrorCode.VOUCHER_NOT_FOUND);
     }
     // ========================================================================
     // 3. AVAILABLE VOUCHERS

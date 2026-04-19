@@ -23,4 +23,7 @@ public class BookClassRequest {
     // 🔥 Thêm useCredit để dự phòng nếu dùng checkbox giống màn PayFinal
     @JsonProperty("useCredit")
     private Boolean useCredit;
+
+    private String voucherCode;
+    private String referralCode;
 }

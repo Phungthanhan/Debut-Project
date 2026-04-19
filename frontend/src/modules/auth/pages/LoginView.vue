@@ -160,6 +160,7 @@ const handleLogin = async (formEl: FormInstance | undefined) => {
                 await authStore.login({ email: loginForm.email, password: loginForm.password });
                 await handleAuthSuccess();
             } catch (error: any) {
+                console.log(error)
                 errorMessage.value = error.response?.data?.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại.";
             } finally { isLoading.value = false; }
         }

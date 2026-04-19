@@ -24,5 +24,5 @@ public class UserTermAcceptance {
     @PrePersist
     protected void onCreate() {
         acceptedAt = LocalDateTime.now();
-    }
+    }   
 }

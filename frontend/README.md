@@ -168,3 +168,41 @@ Plaintext
       │
       ├── /refund-rules             # ⚖️ Cấu hình Luật Rút/Hoàn tiền
       └── /withdrawals              # 💰 Kế toán: Duyệt lệnh rút tiền
+
+
+      Hiểu ý bạn rồi. Để thể hiện rõ tư duy của một Fullstack Developer thiết kế hệ thống theo hướng chia module cực kỳ rõ ràng, chúng ta sẽ cấu trúc README dạng **Directory Map** (Sơ đồ thư mục). 
+Cách viết này giúp bất kỳ developer nào mới gia nhập dự án cũng có thể nhìn vào và biết ngay tính năng mình cần sửa nằm ở folder nào, từ Frontend (Vue.js) cho đến Backend (Java/Spring Boot).
+Dưới đây là template chi tiết bạn có thể dùng thẳng cho file `README.md`:
+---
+## 📂 System Architecture & Folder Structure
+Hệ thống **Goalin** được thiết kế theo kiến trúc Modular, tách biệt rõ ràng các domain nghiệp vụ (tư vấn định hướng, CRM, Affiliate, quản trị hệ thống) để dễ dàng bảo trì và mở rộng quy mô.
+### 💻 1. Frontend (Vue 3 + Vite + Pinia)
+Mã nguồn giao diện được đặt tại `frontend/src`[cite: 1]. Cấu trúc tập trung vào thư mục `modules`, nơi chứa toàn bộ logic nghiệp vụ độc lập:
+
+* **`assets/`**: Chứa các tài nguyên tĩnh như hình ảnh minh họa (vlog, mockup, giảng viên), logo và các file CSS dùng chung (variables, ui-utilities)
+* **`layouts/`**: Chứa bộ khung giao diện cho từng nhóm người dùng (AdminLayout, ClientLayout, InstructorLayout, MainLayout...)
+* **`shared/`**: Các UI components dùng chung toàn hệ thống (BaseButton, BaseTable, DonutChart, StarRating, v.v.) và các helper utils (format, text-validator)
+* **`modules/`**: **(Trái tim của Frontend)** - Mỗi folder ở đây tương ứng với một Domain nghiệp vụ:
+    * `auth/` & `Profiles_roles/`: Quản lý xác thực (đăng nhập, quên mật khẩu) và hồ sơ người dùng (học viên, giảng viên)
+    * `customer_relationship_management/`: Hệ thống CRM nội bộ. Chứa giao diện quản lý Lead, Automation Workflow Builder, Smart Kanban và quản lý nhân viên Sale
+    * `disc_test/` & `disc_manager/`: Nơi thực hiện và quản lý các bài kiểm tra định hướng (DISC, Holland, Survey). Chứa UI làm bài test, sinh biểu đồ và xử lý thanh toán
+    * `class_preparation/` & `class_service_management/`: Quản lý vận hành lớp học, lên lịch (Coaching, Workshop) và tích hợp các trợ lý AI (AIPsychologist, AIMentor)
+    * `affiliate/` & `lms_affiliate/`: Hệ thống dành riêng cho đối tác/CTV bán khóa học, chứa Dashboard hoa hồng, KYC, rút tiền và bài giảng nội bộ cho Affiliate
+    * `e_contract/`: Quản lý hợp đồng điện tử và chữ ký số (SignaturePad).
+    * `enrollment/` & `finance/`: Nơi học viên đặt lịch (Booking Wizard), thanh toán và hệ thống đối soát tài chính
+---
+### ⚙️ 2. Backend (Java / Spring Boot)
+Mã nguồn server được tổ chức tại `backend/src/main/java/org/example/goalinproject`. Khác với mô hình MVC truyền thống, Goalin sử dụng kiến trúc **Domain-Driven Design (DDD)** linh hoạt.
+* **`common/`**: Chứa các cấu hình cốt lõi của hệ thống (Security, Async, WebSocket), hằng số phân quyền (Permissions), xử lý Exception và Cron Jobs
+* **`entity/`**: Chứa toàn bộ các class Database Models (được map với tables trong PostgreSQL/SQLite). Ví dụ: `ClassEntity`, `CrmLead`, `DiscTest`, `AffiliateProfile`
+* **`repository/`**: Lớp Data Access Data (JPA Repositories) để giao tiếp với database cho từng entity
+* **Các Modules Nghiệp Vụ Chính (Domains):** Mỗi thư mục sẽ bao gồm các layer nội bộ (`controller`, `dto`, `service`, `enums`):
+    * `customer_relationship_management/`: Domain xử lý CRM cực kỳ đồ sộ. Bao gồm logic phân phối Lead, tính toán KPI Sales, chạy vòng lặp Automation và tích hợp Brevo API
+    * `disc/`: Xử lý nghiệp vụ đánh giá năng lực. Đặc biệt có thư mục `ai` và `gemini` để gọi API tạo báo cáo sinh trắc/tâm lý, cùng `PdfGenerationService` để xuất file
+    *`class_service_management/` & `coaching_group/`: Logic cốt lõi về quản lý ca dạy, ghép lịch (Match Class Job), tạo link Google Meet tự động, và xử lý vắng/dạy thay
+    * `affiliate/` & `commission/`: Hệ thống mạng lưới đối tác, tính toán hoa hồng nhiều tầng (Commission Engine), xét duyệt KYC và cấp bậc Affiliate
+    * `enrollment/` & `payment/`: Xử lý luồng đăng ký học, tích hợp cổng thanh toán trực tuyến (VnPayConfig, VnPayService) và cấp mã QR
+    * `notification/`: Hệ thống hàng đợi (Queue) và Dispatcher để gửi Email/Thông báo real-time tới người dùng dựa trên các mẫu có sẵn (SmartTemplateMapper)
+    * `system_governance/`: Quản trị rủi ro hệ thống, bao gồm Audit Logs, Master Recovery và Feature Flags để bật/tắt tính năng an toàn
+---
+Cách chia cấu trúc này nhìn rất chuyên nghiệp và thể hiện rõ tư duy "chia để trị" của hệ thống lớn. Bạn có muốn bổ sung thêm một phần về **Quy trình triển khai (Deployment/Docker)** hay **Hướng dẫn thiết lập môi trường (Setup Guide)** để cái README này hoàn hảo 100% không?

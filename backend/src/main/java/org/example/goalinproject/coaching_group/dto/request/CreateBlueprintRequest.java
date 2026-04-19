@@ -15,8 +15,14 @@ public class CreateBlueprintRequest {
     @JsonProperty("matchingTags")
     private List<String> matchingTags;
 
+    @JsonProperty("durationMinutes")
+    private Integer durationMinutes;
+
     @JsonProperty("defaultPrice")
     private BigDecimal defaultPrice; // Nên truyền giá tiền của buổi này vào
+
+    @JsonProperty("matchingRule")
+    private String matchingRule;
 
     private String description;
     private Long surveyId;

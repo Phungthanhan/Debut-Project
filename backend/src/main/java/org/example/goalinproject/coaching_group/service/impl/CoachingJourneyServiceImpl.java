@@ -146,52 +146,81 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
         boolean isRated = false;
 
         // =================================================================
-        // 1. QUÉT BỂ CHỜ (Class Booking) - ĐÂY LÀ CHÂN ÁI ĐỂ TÌM TIỀN!
+        // 1. QUÉT HÀNH TRÌNH CHUNG (Macro-state) TRƯỚC
         // =================================================================
+        List<StudentJourney> journeys = studentJourneyRepository.findAllByStudentId(userId);
+        StudentJourney activeJourney = journeys.stream()
+                .filter(j -> j.getStatus() == JourneyStatus.IN_PROGRESS || j.getStatus() == JourneyStatus.COMPLETED)
+                .findFirst()
+                .orElse(null);
+
+        if (activeJourney != null) {
+            targetSessionIndex = activeJourney.getCurrentSessionIndex();
+            totalSessions = activeJourney.getTotalPurchasedSessions();
+            currentPathwayId = activeJourney.getPathwayId();
+
+            if (currentPathwayId != null) {
+                pathwayName = coachingPathwayRepository.findById(currentPathwayId)
+                        .map(CoachingPathway::getName)
+                        .orElse("Lộ trình Coaching chuyên sâu");
+
+                Optional<FeedbackResponse> fb = feedbackResponseRepository
+                        .findByStudentIdAndClassIdAndTargetType(userId, currentPathwayId, "PATHWAY");
+                isRated = fb.isPresent();
+            }
+        }
+
+        // =================================================================
+        // 2. QUÉT BỂ CHỜ (Micro-state) ĐỂ QUYẾT ĐỊNH MÀN HÌNH FRONTEND
+        // =================================================================
+        // 🔥 FIX 1: Bổ sung PENDING_SURVEY
         List<BookingStatus> activeStatuses = Arrays.asList(
                 BookingStatus.WAITING,
                 BookingStatus.PROPOSED_MATCH,
                 BookingStatus.MATCHED,
-                BookingStatus.CONFIRMED
+                BookingStatus.CONFIRMED,
+                BookingStatus.PENDING_SURVEY
         );
 
         Optional<ClassBooking> activeBooking = classBookingRepository
                 .findFirstByStudentIdAndStatusInOrderByUpdatedAtDesc(userId, activeStatuses);
 
-        if (activeBooking.isPresent()) {
+        // 🔥 FIX 2: BẢNG CỬU CHƯƠNG TRẠNG THÁI
+        if (activeJourney != null && activeJourney.getStatus() == JourneyStatus.COMPLETED) {
+            currentStage = "COMPLETED"; // Ưu tiên 1: Đã tốt nghiệp thì chốt luôn
+        }
+        else if (activeBooking.isPresent()) {
+            // Đang học dở (IN_PROGRESS) -> Xem Booking nó đang ở bước nào
             ClassBooking booking = activeBooking.get();
             BookingStatus status = booking.getStatus();
-            log.info("Booking status {}", status);
             matchedClassId = booking.getMatchedClassId();
-            targetSessionIndex = booking.getTargetSessionIndex() != null ? booking.getTargetSessionIndex() : 1;
 
+            // Cập nhật lại targetSessionIndex cho chính xác nhất theo Bể chờ
+            targetSessionIndex = booking.getTargetSessionIndex() != null ? booking.getTargetSessionIndex() : targetSessionIndex;
             currentPathwayId = booking.getPathwayId();
 
-            // 🔥 TÍNH TOÁN TIỀN NONG TỪ PATHWAY ID TRONG BOOKING
+            // Tính tiền
             if (booking.getPathwayId() != null) {
                 CoachingPathway pathway = coachingPathwayRepository.findById(booking.getPathwayId()).orElse(null);
                 if (pathway != null) {
                     pathwayName = pathway.getName();
                     totalSessions = pathway.getTotalSessions();
                     totalPrice = pathway.getPrice();
-
-                    // Lấy số tiền ĐÃ CỌC THỰC TẾ từ DB (Hoặc tự nhân 30% nếu lỡ DB lưu null)
                     depositAmount = booking.getDepositAmount() != null ? booking.getDepositAmount() : totalPrice.multiply(new BigDecimal("0.30"));
-
-                    // Phần còn lại = Tổng - Cọc
                     finalAmount = totalPrice.subtract(depositAmount);
                 }
             }
 
             // Tính số ngày đã chờ
-            daysWaiting = (int) java.time.temporal.ChronoUnit.DAYS.between(booking.getCreatedAt(), LocalDateTime.now());
+            daysWaiting = (int) java.time.temporal.ChronoUnit.DAYS.between(
+                    booking.getWaitingSince() != null ? booking.getWaitingSince() : booking.getCreatedAt(),
+                    LocalDateTime.now()
+            );
             if (daysWaiting < 1) daysWaiting = 1;
 
-            // Lấy danh sách khung giờ đã đăng ký
-            // Lấy danh sách khung giờ đã đăng ký
+            // Xử lý Slot...
             List<BookingTimeSlot> timeSlots = bookingTimeSlotRepository.findByBookingId(booking.getId());
             for (BookingTimeSlot ts : timeSlots) {
-                // Dịch thứ trong tuần (DayOfWeekEnum)
                 String dayName = "Chưa rõ";
                 if (ts.getDayOfWeek() != null) {
                     switch (ts.getDayOfWeek()) {
@@ -204,93 +233,46 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
                         case SUN: dayName = "Chủ nhật"; break;
                     }
                 }
-
-                // Dịch khung giờ (timeSlot)
-                String timeLabel = ts.getTimeSlot(); // Gốc có thể là MORNING, AFTERNOON...
+                String timeLabel = ts.getTimeSlot();
                 if (timeLabel != null) {
                     switch (timeLabel.toUpperCase()) {
                         case "MORNING": timeLabel = "Sáng (08:00 - 12:00)"; break;
                         case "AFTERNOON": timeLabel = "Chiều (13:00 - 17:00)"; break;
                         case "EVENING": timeLabel = "Tối (18:00 - 22:00)"; break;
-                        // Nếu vẫn còn lọt data cũ kiểu "19:00" thì nó sẽ hiển thị nguyên gốc
                     }
                 }
-
                 selectedSlots.add(dayName + " - " + timeLabel);
             }
 
-            // Lấy tên Lớp do AI ghép (nếu đã Matched)
+            // Lấy tên lớp
             if (matchedClassId != null) {
-                ClassEntity matchedClass = classRepository.findById(matchedClassId).orElse(null);
-                if (matchedClass != null) {
-                    className = matchedClass.getTitle(); // Lôi tên lớp AI ra khoe với học sinh
-                }
+                className = classRepository.findById(matchedClassId)
+                        .map(ClassEntity::getTitle) // Nếu có class, lấy Title
+                        .orElse(className);         // Nếu không có, giữ nguyên giá trị cũ của className
             }
 
-            // SET CURRENT STAGE CHO FRONTEND BIẾT ĐƯỜNG MÀ ĐI
+            // 🔥 QUYẾT ĐỊNH FRONTEND RENDER MÀN NÀO DỰA VÀO BOOKING
             switch (status) {
-                case WAITING:
-                    log.info("Waiting for journey status {}", status);
-                    currentStage = "WAITING_POOL";
+                case PENDING_SURVEY:
+                    currentStage = "PENDING_SURVEY"; // UI sẽ hiển thị Nút làm bài Survey
                     break;
+                case WAITING:
                 case PROPOSED_MATCH:
-                    currentStage = "WAITING_POOL";
+                    currentStage = "WAITING_POOL"; // UI sẽ hiển thị Màn hình "Đang chờ xếp lớp"
                     break;
                 case MATCHED:
-                    currentStage = "MATCHED"; // Frontend thấy chữ này sẽ nhảy sang trang Thanh Toán 70%
+                    currentStage = "MATCHED"; // UI hiển thị nút Đóng tiền 70%
                     break;
                 case CONFIRMED:
-                    currentStage = "IN_CLASS";
+                    currentStage = "IN_CLASS"; // UI hiển thị thông tin lớp học, link meet
                     break;
             }
-        } else {
-            // Không tìm thấy vé Booking nào. Kiểm tra ví xem có credit không.
+        }
+        else {
+            // Không có Booking nào active (Vd: Chưa mua, hoặc đã hủy)
             UserWallet wallet = userWalletRepository.findByUserId(userId).orElse(null);
             if (wallet != null && wallet.getAvailableCredit() != null && wallet.getAvailableCredit().intValue() > 0) {
                 currentStage = "READY_TO_BOOK";
-            }
-        }
-
-        // =================================================================
-        // 2. KIỂM TRA HÀNH TRÌNH (Student Journey) ĐỂ XEM TIẾN ĐỘ
-        // =================================================================
-
-        // 🔥 THÊM MỚI: Lấy cả hành trình IN_PROGRESS (Đang học) VÀ COMPLETED (Đã tốt nghiệp)
-        List<JourneyStatus> checkStatuses = Arrays.asList(JourneyStatus.IN_PROGRESS, JourneyStatus.COMPLETED);
-
-        // Giả sử repository của bạn có hàm findFirstByStudentIdAndStatusIn...
-        // NẾU KHÔNG CÓ HÀM NÀY, tôi viết logic lấy List rồi lấy phần tử đầu tiên để dễ chạy nhất:
-        List<StudentJourney> journeys = studentJourneyRepository.findAllByStudentId(userId); // Bạn cần có hàm này
-
-        StudentJourney activeJourney = journeys.stream()
-                .filter(j -> j.getStatus() == JourneyStatus.IN_PROGRESS || j.getStatus() == JourneyStatus.COMPLETED)
-                .findFirst()
-                .orElse(null);
-
-        if (activeJourney != null) {
-            targetSessionIndex = activeJourney.getCurrentSessionIndex();
-            totalSessions = activeJourney.getTotalPurchasedSessions();
-            currentPathwayId = activeJourney.getPathwayId();
-
-            // 🔥 SỬA LỖI Ở ĐÂY: Dùng pathwayId query sang bảng Pathway để lấy Tên
-            if (currentPathwayId != null) {
-                pathwayName = coachingPathwayRepository.findById(currentPathwayId)
-                        .map(CoachingPathway::getName)
-                        .orElse("Lộ trình Coaching chuyên sâu");
-            }
-
-            // Quyết định trạng thái trả về Frontend
-            if (activeJourney.getStatus() == JourneyStatus.COMPLETED) {
-                currentStage = "COMPLETED"; // 🔥 Đã tốt nghiệp
-            } else {
-                currentStage = "IN_CLASS"; // Đang học
-            }
-
-            // 🔥 KIỂM TRA ĐÁNH GIÁ (Chỉ khi đã có Pathway ID)
-            if (currentPathwayId != null) {
-                Optional<FeedbackResponse> fb = feedbackResponseRepository
-                        .findByStudentIdAndClassIdAndTargetType(userId, currentPathwayId, "PATHWAY");
-                isRated = fb.isPresent();
             }
         }
 

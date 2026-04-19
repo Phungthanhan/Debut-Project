@@ -285,9 +285,10 @@ class DiscService {
     return request.delete<any, ApiResponse<any>>(`/admin/disc/templates/${templateId}/questions/${questionId}`);
   }
 
-  importQuestions(templateId: number, file: File) {
+  importQuestions(templateId: number, file: File, mode: 'OVERWRITE' | 'APPEND' = 'APPEND') {
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('mode', mode); // <-- Thêm dòng này để gửi mode xuống Backend
     return request.post<any, ApiResponse<any>>(`/admin/disc/templates/${templateId}/questions/import`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     });
@@ -456,6 +457,11 @@ class DiscService {
   // Cập nhật câu hỏi (Content, Category hoặc Active/Inactive)
   updateHollandQuestion(id: number, data: { content?: string; riasecCategory?: string; isActive?: boolean }) {
     return request.put<any, ApiResponse<HollandQuestion>>(`/admin/holland/questions/${id}`, data);
+  }
+
+  // 1.8. Xóa vĩnh viễn Template
+  deleteTemplate(id: number) {
+    return request.delete<any, ApiResponse<any>>(`/admin/disc/templates/${id}`);
   }
 }
 

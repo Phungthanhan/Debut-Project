@@ -160,6 +160,18 @@ export const coachingAdminRoutes: RouteRecordRaw[] = [
       permissions: ['COACHING_REFUND_RULE_VIEW']
     }
   },
+  // Thêm route này vào dưới route 'AdminSurveyBuilder'
+  {
+    path: 'coaching-group/surveys/analytics/:id',
+    name: 'AdminSurveyAnalytics',
+    component: () => import('./pages/SurveyAnalyticsPage.vue'),
+    meta: { 
+      title: 'Thống kê Khảo sát', 
+      requiresAuth: true, 
+      requiresAdmin: true,
+      permissions: ['COACHING_SURVEY_VIEW'] 
+    }
+  },
 ];
 
 export const coachingInstructorRoutes: RouteRecordRaw[] = [

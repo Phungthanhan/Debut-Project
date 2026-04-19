@@ -81,6 +81,9 @@ public interface DiscTestRepository extends JpaRepository<DiscTest, Long>, JpaSp
             Long excludeId
     );
 
+    // Tìm tất cả các bài test được clone từ bài test gốc này
+    List<DiscTest> findAllByParentTemplateId(Long parentTemplateId);
+
     // [QUAN TRỌNG] Cập nhật hàm search để hỗ trợ lọc theo người tạo
     // Logic:
     // - Nếu createdBy == null (là Admin) -> lấy hết.

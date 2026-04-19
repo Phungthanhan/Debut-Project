@@ -51,4 +51,12 @@ public class ClassBooking {
     @LastModifiedDate
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    // 🔥 BỔ SUNG TRƯỜNG NÀY ĐỂ TRACK THỜI GIAN CHỜ CHUẨN XÁC
+    @Column(name = "waiting_since")
+    private LocalDateTime waitingSince;
+
+    @Column(name = "is_fully_paid")
+    @Builder.Default
+    private Boolean isFullyPaid = false;
 }

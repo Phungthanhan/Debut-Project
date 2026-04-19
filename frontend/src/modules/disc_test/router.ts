@@ -28,7 +28,7 @@ const discTestRoutes: RouteRecordRaw[] = [
             {
                 // URL: /disc/intro/1
                 path: 'intro/:id',
-                name: 'DiscIntro',
+                name: 'DiscInstruction',
                 component: () => import('./pages/DiscIntroPage.vue'), // Bạn cần tạo file này
                 meta: {
                     title: 'Chi tiết bài Test',

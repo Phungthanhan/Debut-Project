@@ -2,9 +2,10 @@ package org.example.goalinproject.promotion.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.annotation.CurrentUser;
+import org.example.goalinproject.common.exception.AppException;
+import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.ClassEntity;
-import org.example.goalinproject.entity.ServiceEntity; // Import thêm
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.promotion.dto.response.ReferralValidateResult;
 import org.example.goalinproject.promotion.dto.response.VoucherValidateResult;
@@ -24,37 +25,38 @@ public class PromotionController {
 
     private final PromotionService promotionService;
     private final ClassRepository classRepository;
-    private final ServiceRepository serviceRepository; // 🔥 FIX: Inject thêm repo này
+    private final ServiceRepository serviceRepository; // Inject repo này
 
-    // --- 1. VALIDATE VOUCHER ---
+    // --- 1. VALIDATE VOUCHER TỔNG HỢP ---
     @GetMapping("/validate-voucher")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> validateVoucher(
             @RequestParam String code,
-            @RequestParam Long classId,
+            @RequestParam(required = false) Long classId,
+            @RequestParam(required = false) Long serviceId,
+            @RequestParam(required = false) BigDecimal amount,
             @CurrentUser User currentUser
     ) {
-        ClassEntity clazz = classRepository.findById(classId)
-                .orElseThrow(() -> new RuntimeException("Lớp học không tồn tại"));
+        BigDecimal orderAmount = BigDecimal.ZERO;
+        Long packageId = null;
 
-        BigDecimal originalPrice = clazz.getPrice() != null ? clazz.getPrice() : BigDecimal.ZERO;
-
-        // 🔥 [FIX QUAN TRỌNG] Lấy PackageID từ serviceId (Long) thay vì getService().getId()
-        Long packageId = clazz.getServiceId();
-
-        if (clazz.getServiceId() != null) {
-            // Kiểm tra xem service có tồn tại không (optional, nhưng nên làm để chắc chắn)
-            ServiceEntity service = serviceRepository.findById(clazz.getServiceId()).orElse(null);
-            if (service != null) {
-                packageId = service.getId();
-            }
+        // KỊCH BẢN 1: Mua lớp học Public / Workshop
+        if (classId != null) {
+            ClassEntity clazz = classRepository.findById(classId)
+                    .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+            orderAmount = clazz.getPrice() != null ? clazz.getPrice() : BigDecimal.ZERO;
+            packageId = clazz.getServiceId();
+        }
+        // KỊCH BẢN 2: Mua Gói Lộ Trình (Coaching Group)
+        else if (serviceId != null) {
+            orderAmount = amount != null ? amount : BigDecimal.ZERO;
+            packageId = serviceId; // Cả Service và Pathway đều share chung bảng hoặc logic PackageId
+        } else {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
         }
 
         VoucherValidateResult result = promotionService.validateVoucher(
-                code,
-                originalPrice,
-                packageId,
-                currentUser
+                code, orderAmount, packageId, currentUser
         );
 
         return ResponseEntity.ok(ApiResponse.builder()
@@ -72,12 +74,10 @@ public class PromotionController {
             @CurrentUser User currentUser
     ) {
         if (currentUser == null) {
-            throw new RuntimeException("Bạn cần đăng nhập để sử dụng mã giới thiệu");
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
         }
 
-        Long currentUserId = currentUser.getId();
-
-        ReferralValidateResult result = promotionService.validateReferral(code, currentUserId);
+        ReferralValidateResult result = promotionService.validateReferral(code, currentUser.getId());
 
         return ResponseEntity.ok(ApiResponse.builder()
                 .code(1000)
@@ -100,7 +100,7 @@ public class PromotionController {
     @GetMapping("/my-vouchers")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> getMyVouchers(@CurrentUser User currentUser) {
-        if (currentUser == null) throw new RuntimeException("Vui lòng đăng nhập");
+        if (currentUser == null) throw new AppException(ErrorCode.UNAUTHENTICATED);
         return ResponseEntity.ok(ApiResponse.builder()
                 .code(1000)
                 .result(promotionService.getMyVouchers(currentUser.getId()))

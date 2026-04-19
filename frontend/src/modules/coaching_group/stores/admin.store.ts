@@ -16,6 +16,8 @@ export const useAdminStore = defineStore('adminStore', () => {
   // ==========================================
   const heatmapData = ref<PoolHeatmapResponse[]>([]);
   const loadingHeatmap = ref(false);
+  const selectedKickoffPathwayId = ref<number | null>(null); // State mới
+const kickoffHeatmapData = ref<any[]>([]); // Thêm state riêng cho ma trận Kickoff
  
   const withdrawals = ref<AdminWithdrawalResponse[]>([]);
   const loadingFinance = ref(false);
@@ -46,14 +48,20 @@ export const useAdminStore = defineStore('adminStore', () => {
   const adminWalletLogs = ref<any[]>([]);
   const logTotal = ref(0); // Tổng số bản ghi để phân trang
   const loadingLogs = ref(false);
+  const poolStudents = ref<any[]>([]);
+  const loadingPoolStudents = ref(false);
   // ==========================================
   // 2. ACTIONS: BỂ CHỜ & LỚP HỌC (HEATMAP & CLASSES)
   // ==========================================
   const fetchHeatmap = async () => {
     loadingHeatmap.value = true;
     try {
-      const res = await AdminService.getPoolHeatmap();
-      if (res.code === 1000) heatmapData.value = res.result || [];
+      const [deepDiveRes, kickoffRes] = await Promise.all([
+        AdminService.getPoolHeatmap(), 
+        AdminService.getScheduleHeatmap(selectedKickoffPathwayId.value || undefined)
+      ]);
+      if (deepDiveRes.code === 1000) heatmapData.value = deepDiveRes.result || [];
+      if (kickoffRes.code === 1000) kickoffHeatmapData.value = kickoffRes.result || [];
     } catch (e) {
       ElMessage.error('Lỗi tải Heatmap');
     } finally {
@@ -523,6 +531,99 @@ export const useAdminStore = defineStore('adminStore', () => {
     return false;
   };
 
+  // Lấy học sinh theo Tag (Deep-dive Pool)
+  const fetchStudentsByCell = async (tagKey: string, pathwayName: string, sessionIndex: number) => {
+    loadingPoolStudents.value = true;
+    try {
+      const res = await AdminService.getStudentsInHeatmapCell(tagKey, pathwayName, sessionIndex);
+      if (res.code === 1000) poolStudents.value = res.result || [];
+    } catch (e) {
+      ElMessage.error('Lỗi tải danh sách học viên trong ô này.');
+    } finally {
+      loadingPoolStudents.value = false;
+    }
+  };
+  // Lấy học sinh theo Lịch (Kickoff Pool)
+  const fetchStudentsBySchedule = async (dayOfWeek: string, timeSlot: string) => {
+    loadingPoolStudents.value = true;
+    try {
+      const res = await AdminService.getStudentsBySchedule(dayOfWeek, timeSlot);
+      if (res.code === 1000) poolStudents.value = res.result || [];
+    } catch (e) {
+      ElMessage.error('Lỗi tải danh sách học viên theo lịch.');
+    } finally {
+      loadingPoolStudents.value = false;
+    }
+  };
+
+  // Hàm Kéo Thả
+  const moveStudentToClass = async (payload: { userId: number, fromPoolId?: number, toClassId: number, note: string }) => {
+    try {
+      const res = await AdminService.moveStudent(payload);
+      return res.code === 1000;
+    } catch (error) {
+      console.error('Lỗi kéo thả học viên', error);
+      return false;
+    }
+  };
+
+  const removeStudentFromDraftPool = async (studentId: number, classId: number) => {
+    try {
+      const res = await AdminService.returnStudentToPool(studentId, classId);
+      return res.code === 1000;
+    } catch (error) {
+      console.error('Lỗi khi trả học viên về bể chờ', error);
+      return false;
+    }
+  };
+
+  // Thêm Action này:
+  const removeDraftClass = async (classId: number) => {
+    try {
+      const res = await AdminService.deleteDraftClass(classId);
+      if (res.code === 1000) {
+        ElMessage.success('Đã dọn dẹp lớp nháp thành công!');
+        return true;
+      }
+    } catch (e: any) {
+      ElMessage.error(e.response?.data?.message || 'Lỗi khi xóa lớp nháp');
+    }
+    return false;
+  };
+
+  const createEmptyDraft = async (payload: any) => {
+    try {
+      const res = await AdminService.createEmptyDraftClass(payload);
+      if (res.code === 1000) {
+        ElMessage.success('Đã tạo khung lớp nháp thành công!');
+        await fetchDraftClasses(); // Tải lại danh sách cột phải
+        return true;
+      }
+    } catch (e: any) {
+      ElMessage.error(e.response?.data?.message || 'Lỗi tạo lớp nháp trống');
+    }
+    return false;
+  };
+
+  // Hàm mới gọi Smart Booking
+  const suggestCoach = async (startTime: string, durationMinutes: number) => {
+    try {
+      const res = await AdminService.suggestCoachForDraft(startTime, durationMinutes);
+      if (res.code === 1000 && res.result) {
+        ElMessage.success(`Smart Booking: Đề xuất ${res.result.fullName}`);
+        return res.result.id; // Trả về ID của giảng viên tốt nhất
+      } else {
+        ElMessage.warning(res.message || 'Không có giảng viên phù hợp');
+        return null;
+      }
+    } catch (e: any) {
+      ElMessage.error(e.response?.data?.message || 'Lỗi hệ thống Smart Booking');
+      return null;
+    }
+  };
+
+  // Nhớ thêm "createEmptyDraft" vào return { ... } ở cuối file
+
   return {
     // Heatmap & Class
     heatmapData, loadingHeatmap, fetchHeatmap, openNewClass, approveDraftClass,
@@ -540,9 +641,7 @@ export const useAdminStore = defineStore('adminStore', () => {
     availableStudentsPool, fetchAvailableStudentsForClass, addStudentToClass, statistics, fetchClassStatistics,fetchUserWalletHistory,
     // Finance
     exportWithdrawalExcel, logTotal,
-    withdrawals, loadingFinance, fetchWithdrawals, handleWithdrawal,adminWalletLogs, fetchAdminWalletLogs,
-
+    withdrawals, loadingFinance, fetchWithdrawals, handleWithdrawal,adminWalletLogs, fetchAdminWalletLogs,poolStudents, loadingPoolStudents, fetchStudentsByCell,fetchStudentsBySchedule, moveStudentToClass, removeStudentFromDraftPool, removeDraftClass,
+    createEmptyDraft, selectedKickoffPathwayId, kickoffHeatmapData, suggestCoach
   };
-
 });
-

@@ -13,6 +13,8 @@ public class BlueprintResponse {
     private String name;
     private Boolean isActive;
     private String description;
+    private Integer durationMinutes;
     private Long surveyId;
     private List<String> matchingTags;
+    private String matchingRule;
 }

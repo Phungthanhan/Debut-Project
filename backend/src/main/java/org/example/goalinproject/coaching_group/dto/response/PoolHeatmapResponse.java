@@ -29,4 +29,8 @@ public class PoolHeatmapResponse {
 
     @JsonProperty("session_index")
     private Integer sessionIndex;
+
+    @JsonProperty("has_overdue")
+    private Boolean hasOverdue;
+
 }

@@ -109,6 +109,37 @@
       <div class="xl:col-span-1">
         <el-card shadow="never" class="rounded-xl border-gray-200 h-full">
           <el-table :data="pathways" v-loading="loadingList" stripe border height="600px">
+            <el-table-column type="expand">
+              <template #default="{ row }">
+                <div class="p-6 bg-indigo-50/40 mx-4 my-2 rounded-2xl border border-indigo-100 shadow-inner">
+                  <h4 class="font-black text-indigo-800 mb-4 flex items-center gap-2">
+                    <el-icon class="text-xl"><Guide /></el-icon> Luồng Giáo Trình Chi Tiết (Flow)
+                  </h4>
+                  
+                  <div class="flex flex-wrap items-center gap-3">
+                    <template v-for="(session, idx) in sortSessions(row.sessions)" :key="session.sessionIndex">
+                      <div class="bg-white border border-indigo-200 p-4 rounded-xl shadow-sm min-w-[200px] flex-1 max-w-[280px] hover:-translate-y-1 transition-transform">
+                        <div class="text-[11px] uppercase tracking-widest font-black text-indigo-500 mb-1.5 flex items-center justify-between">
+                          <span>Buổi {{ session.sessionIndex }}</span>
+                          <el-icon v-if="session.sessionIndex === 1" class="text-orange-500 text-lg" title="Kickoff Pool"><LocationInformation /></el-icon>
+                        </div>
+                        <div class="text-sm font-bold text-gray-800 line-clamp-2 leading-snug" :title="getBlueprintName(session.blueprintId)">
+                          {{ getBlueprintName(session.blueprintId) }}
+                        </div>
+                      </div>
+
+                      <div v-if="idx < row.sessions.length - 1" class="flex flex-col items-center justify-center text-indigo-300">
+                        <el-icon class="text-2xl font-black"><ArrowRightBold /></el-icon>
+                      </div>
+                    </template>
+                  </div>
+
+                  <div v-if="!row.sessions || row.sessions.length === 0" class="text-sm text-gray-400 italic py-4">
+                    Gói lộ trình này chưa có cấu hình buổi học nào.
+                  </div>
+                </div>
+              </template>
+            </el-table-column>
             <el-table-column label="Tên Gói" prop="name" min-width="200">
               <template #default="{ row }">
                 <div class="font-bold" :class="row.isActive ? 'text-gray-800' : 'text-gray-400 line-through'">{{ row.name }}</div>
@@ -148,7 +179,7 @@
 import { ref, reactive, onMounted } from "vue";
 import type { FormInstance, FormRules } from "element-plus";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { Box, EditPen, CirclePlus, Refresh } from '@element-plus/icons-vue';
+import { Box, EditPen, CirclePlus, Refresh, Guide, ArrowRightBold, LocationInformation } from '@element-plus/icons-vue';
 import { useAdminStore } from "../stores/admin.store";
 import AdminService, { type PathwayDetailResponse } from "../services/admin.service";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
@@ -336,6 +367,18 @@ const loadFeedbackForms = async () => {
     });
     if (res.code === 1000 || res.code === 200) feedbackForms.value = res.result?.content || res.result || [];
   } catch (e) { console.error("Lỗi tải form feedback", e); }
+};
+
+const sortSessions = (sessions: any[]) => {
+  if (!sessions) return [];
+  // Sắp xếp các buổi học theo đúng thứ tự 1 -> N
+  return [...sessions].sort((a, b) => a.sessionIndex - b.sessionIndex);
+};
+
+const getBlueprintName = (blueprintId: number) => {
+  // Lấy tên Blueprint từ danh sách availableBlueprints đã load sẵn
+  const bp = availableBlueprints.value.find(b => b.id === blueprintId);
+  return bp ? bp.name : `Giáo trình cũ (ID: ${blueprintId})`;
 };
 
 onMounted(() => {

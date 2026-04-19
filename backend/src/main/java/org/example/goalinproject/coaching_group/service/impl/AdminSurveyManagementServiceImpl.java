@@ -1,16 +1,15 @@
 package org.example.goalinproject.coaching_group.service.impl;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.coaching_group.dto.request.*;
+import org.example.goalinproject.coaching_group.dto.response.SurveyAnalyticsResponse;
 import org.example.goalinproject.coaching_group.service.AdminSurveyManagementService;
 import org.example.goalinproject.entity.*;
-import org.example.goalinproject.repository.CoachingSurveyQuestionRepository;
-import org.example.goalinproject.repository.CoachingSurveyRepository;
-import org.example.goalinproject.repository.CoachingSurveyTagMappingRepository;
-import org.example.goalinproject.repository.TagRepository;
+import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +28,7 @@ public class AdminSurveyManagementServiceImpl implements AdminSurveyManagementSe
     private final CoachingSurveyRepository coachingSurveyRepository;
     private final CoachingSurveyQuestionRepository surveyQuestionRepository;
     private final CoachingSurveyTagMappingRepository mappingRepository;
+    private final CoachingSurveyResponseRepository coachingSurveyResponseRepository;
     private final TagRepository tagRepository;
     private final ObjectMapper objectMapper;
 
@@ -339,5 +339,98 @@ public class AdminSurveyManagementServiceImpl implements AdminSurveyManagementSe
             }
         }
         return true;
+    }
+
+    @Override
+    public SurveyAnalyticsResponse getSurveyAnalytics(Long surveyId) {
+        log.info("Admin is fetching analytics for Survey ID: {}", surveyId);
+
+        // 1. Lấy thông tin Survey và Questions
+        CoachingSurvey survey = coachingSurveyRepository.findById(surveyId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bài khảo sát"));
+
+        List<CoachingSurveyQuestion> questions = surveyQuestionRepository.findBySurveyIdOrderByOrderIndexAsc(surveyId);
+
+        // 2. Lấy tất cả bài làm (responses) của học sinh
+        List<CoachingSurveyResponse> responses = coachingSurveyResponseRepository.findBySurveyId(surveyId);
+        long totalResponses = responses.size();
+
+        // 3. Map đếm số lượng: Key = questionId_optionId, Value = Số lượt chọn
+        Map<String, Long> optionCounts = new java.util.HashMap<>();
+
+        // 4. Lấy Mapping (Để biết đáp án nào gắn Tag phân luồng)
+        List<CoachingSurveyTagMapping> mappings = mappingRepository.findBySurveyId(surveyId);
+        Map<String, String> tagLookup = mappings.stream()
+                .collect(Collectors.toMap(
+                        m -> m.getQuestionId() + "_" + m.getOptionId(),
+                        CoachingSurveyTagMapping::getTagKey
+                ));
+
+        // 5. Giải mã JSON và Đếm
+        for (CoachingSurveyResponse res : responses) {
+            try {
+                // Parse JSON: [{"questionId": 1, "selectedOptionId": "A"}, ...]
+                List<Map<String, Object>> answers = objectMapper.readValue(
+                        res.getAnswersJson(),
+                        new com.fasterxml.jackson.core.type.TypeReference<List<Map<String, Object>>>() {}
+                );
+
+                for (Map<String, Object> ans : answers) {
+                    String qId = String.valueOf(ans.get("questionId"));
+                    String optId = String.valueOf(ans.get("selectedOptionId"));
+                    String key = qId + "_" + optId; // VD: "1_A"
+
+                    optionCounts.put(key, optionCounts.getOrDefault(key, 0L) + 1);
+                }
+            } catch (Exception e) {
+                log.error("Lỗi parse JSON câu trả lời của ID {}: {}", res.getId(), e.getMessage());
+            }
+        }
+
+        // 6. Xây dựng kết quả trả về
+        List<SurveyAnalyticsResponse.QuestionStatDto> questionStats = new ArrayList<>();
+
+        for (CoachingSurveyQuestion q : questions) {
+            List<SurveyAnalyticsResponse.OptionStatDto> optionStats = new ArrayList<>();
+
+            try {
+                // Lấy danh sách các đáp án của câu hỏi này (từ options_json)
+                List<OptionDto> options = objectMapper.readValue(
+                        q.getOptionsJson(),
+                        new com.fasterxml.jackson.core.type.TypeReference<List<OptionDto>>() {}
+                );
+
+                for (OptionDto opt : options) {
+                    String key = q.getId() + "_" + opt.getId(); // VD: "1_A"
+                    long count = optionCounts.getOrDefault(key, 0L);
+                    double percentage = totalResponses > 0 ? ((double) count / totalResponses) * 100 : 0;
+                    String tag = tagLookup.get(key); // Lấy tên Tag nếu có
+
+                    optionStats.add(SurveyAnalyticsResponse.OptionStatDto.builder()
+                            .optionId(opt.getId())
+                            .content(opt.getContent())
+                            .count(count)
+                            .percentage(Math.round(percentage * 10.0) / 10.0) // Làm tròn 1 chữ số thập phân
+                            .tagKey(tag)
+                            .build());
+                }
+            } catch (Exception e) {
+                log.error("Lỗi parse JSON options của câu hỏi ID {}: {}", q.getId(), e.getMessage());
+            }
+
+            questionStats.add(SurveyAnalyticsResponse.QuestionStatDto.builder()
+                    .questionId(q.getId())
+                    .questionText(q.getQuestionText())
+                    .questionType(q.getQuestionType())
+                    .options(optionStats)
+                    .build());
+        }
+
+        return SurveyAnalyticsResponse.builder()
+                .surveyId(survey.getId())
+                .title(survey.getTitle())
+                .totalResponses(totalResponses)
+                .questions(questionStats)
+                .build();
     }
 }

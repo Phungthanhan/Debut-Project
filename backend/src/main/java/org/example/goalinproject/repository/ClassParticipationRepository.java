@@ -17,6 +17,20 @@ import java.util.Optional;
 @Repository
 public interface ClassParticipationRepository extends JpaRepository<ClassParticipation, Long> {
 
+    @Query("SELECT bp.surveyId FROM ClassParticipation cp " +
+            "JOIN ClassEntity c ON cp.classId = c.id " +
+            "JOIN SessionBlueprint bp ON c.blueprintId = bp.id " +
+            "WHERE cp.studentId = :studentId " +
+            "AND c.status = 'COMPLETED' " +  // Lớp cũ đã kết thúc
+            "AND bp.surveyId IS NOT NULL " + // Lớp đó có yêu cầu làm khảo sát
+            "AND NOT EXISTS (" +
+            "    SELECT 1 FROM CoachingSurveyResponse csr " +
+            "    WHERE csr.surveyId = bp.surveyId " +
+            "    AND csr.studentId = :userId" +
+            ") " +
+            "ORDER BY c.updatedAt DESC")   // Lấy lớp mới học xong gần nhất
+    List<Long> findPendingSurveyIds(@Param("userId") Long userId, @Param("studentId") Long studentId);
+
     // Hàm đếm số học viên trong một lớp cụ thể với trạng thái nhất định
     // Ví dụ: Đếm số người đang học (STUDYING) trong lớp 1001
     long countByClassIdAndStatus(Long classId, ParticipationStatus status);

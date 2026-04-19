@@ -22,11 +22,13 @@ export interface Package {
   description: string;
   class_type_name?: string; 
   classTypeName?: string;   
+  classTypeCode?: string;
   target_student_count?: number;
   targetStudentCount?: number;
   is_popular?: boolean;
   isPopular?: boolean;
   image?: string;
+  thumbnailUrl?: string;
 }
 
 // 🔥 UPDATE: Thêm các trường cần thiết cho Workshop Detail
@@ -153,19 +155,6 @@ export interface JoinInfo {
   }[];
 }
 
-export interface ClassDetail {
-  id: number;
-  title: string;
-  description: string;
-  instructor_name: string;
-  schedules: {
-    id: number;
-    start_time: string;
-    end_time: string;
-    content: string;
-  }[];
-}
-
 
 export interface CoachingSlot {
   id: number;
@@ -204,4 +193,34 @@ export interface ExpertProfile {
   specialization: string;
   experienceYears: number;
   ratingAvg: number;
+}
+
+export interface ClassScheduleDto {
+  id: number;
+  startTime: string; // Đổi từ start_time thành startTime theo chuẩn DTO backend
+  endTime: string;   // Đổi từ end_time thành endTime
+  content: string;
+}
+
+export interface ClassBasicInfo {
+  id: number;
+  title: string;
+  thumbnail?: string;
+  price: number;
+  status: string;
+  instructorId?: number;
+  instructorName: string;
+  instructorAvatar?: string;
+  startDate?: string;
+  scheduleTime?: string;
+  capacity: number;
+  enrolledCount: number;
+  remainingSlots: number;
+  classType?: string; // Đã thêm EClassType từ Backend (COACHING_1_1, WORKSHOP...)
+}
+
+export interface ClassDetail {
+  basicInfo: ClassBasicInfo;
+  description: string;
+  schedules: ClassScheduleDto[];
 }

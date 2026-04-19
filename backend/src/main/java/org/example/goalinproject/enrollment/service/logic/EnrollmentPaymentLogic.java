@@ -137,32 +137,25 @@ public class EnrollmentPaymentLogic {
                     request.getVoucherCode(), originalPrice, serviceId, currentUser
             );
 
-            if (vRes.isValid()) {
-                finalAmount = finalAmount.subtract(vRes.getDiscountAmount());
-                Voucher voucherEntity = voucherRepository.findByCode(request.getVoucherCode())
-                        .orElseThrow(() -> new AppException(ErrorCode.INVALID_VOUCHER));
+            // Nếu chạy được tới đây nghĩa là Voucher hợp lệ
+            finalAmount = finalAmount.subtract(vRes.getDiscountAmount());
+            Voucher voucherEntity = voucherRepository.findByCode(request.getVoucherCode())
+                    .orElseThrow(() -> new AppException(ErrorCode.VOUCHER_NOT_FOUND));
 
-                VoucherIssuance issuance = new VoucherIssuance();
-                issuance.setVoucherId(voucherEntity.getId());
-                issuance.setStudentId(student.getId());
-                issuance.setIssuedReason("Booking Class: " + clazz.getTitle());
-                issuance.setUsedAt(null);
-                issuance = issuanceRepository.save(issuance);
-                voucherIssuanceId = issuance.getId();
-            } else {
-                throw new AppException(ErrorCode.INVALID_VOUCHER);
-            }
+            VoucherIssuance issuance = new VoucherIssuance();
+            issuance.setVoucherId(voucherEntity.getId());
+            issuance.setStudentId(student.getId());
+            issuance.setIssuedReason("Booking Class: " + clazz.getTitle());
+            issuance.setUsedAt(null);
+            issuance = issuanceRepository.save(issuance);
+            voucherIssuanceId = issuance.getId();
         }
-
-        // REFERRAL LOGIC
         if (request.getReferralCode() != null && !request.getReferralCode().isEmpty()) {
             ReferralValidateResult rRes = promotionService.validateReferral(request.getReferralCode(), userId);
-            if (rRes.isValid()) {
-                finalAmount = finalAmount.subtract(rRes.getDiscountAmount());
-                if ("REFERRAL".equals(rRes.getType())) {
-                    ReferralCode ref = referralCodeRepository.findByCode(request.getReferralCode()).orElse(null);
-                    if (ref != null) referralCodeId = ref.getId();
-                }
+            finalAmount = finalAmount.subtract(rRes.getDiscountAmount());
+            if ("REFERRAL".equals(rRes.getType())) {
+                ReferralCode ref = referralCodeRepository.findByCode(request.getReferralCode()).orElse(null);
+                if (ref != null) referralCodeId = ref.getId();
             }
         }
 
