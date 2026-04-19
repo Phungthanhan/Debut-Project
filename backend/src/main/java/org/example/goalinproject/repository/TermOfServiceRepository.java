@@ -23,4 +23,12 @@ public interface TermOfServiceRepository extends JpaRepository<TermOfService, Lo
 
     // Thêm dòng này vào repo để lấy danh sách sắp xếp mới nhất lên đầu
     List<TermOfService> findByTermTypeOrderByCreatedAtDesc(TermType termType);
+
+    // 1. Tìm điều khoản Active bằng Type (Bỏ referenceId đi)
+    Optional<TermOfService> findFirstByTermTypeAndIsActiveTrueOrderByCreatedAtDesc(TermType termType);
+
+    // 2. Hàm Deactivate (Bỏ referenceId đi)
+    @Modifying
+    @Query("UPDATE TermOfService t SET t.isActive = false WHERE t.termType = :termType")
+    void deactivateOldTermsByType(@Param("termType") TermType termType);
 }

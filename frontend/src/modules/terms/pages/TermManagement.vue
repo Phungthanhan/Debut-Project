@@ -29,8 +29,11 @@
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="p-4 border-b border-slate-100 flex gap-4">
           <el-radio-group v-model="filter.type" size="large" @change="fetchTerms" class="custom-radio-tabs">
-            <el-radio-button label="SYSTEM">Hệ thống</el-radio-button>
-            <el-radio-button label="CLASS">Lớp học</el-radio-button>
+          <el-radio-button label="SYSTEM">Hệ thống</el-radio-button>
+          <el-radio-button label="CLASS">Public</el-radio-button>
+          <el-radio-button label="COACHING_1_1">Coaching 1:1</el-radio-button>
+          <el-radio-button label="GROUP_COACHING">Coaching Group</el-radio-button>
+          <el-radio-button label="WORKSHOP">Workshop</el-radio-button>
           </el-radio-group>
         </div>
 
@@ -44,11 +47,6 @@
             <template #default="{ row }">
               <div class="font-bold text-slate-800">{{ row.title }}</div>
               <div class="text-[10px] text-indigo-500 font-bold uppercase mt-0.5">Version: {{ row.version }}</div>
-            </template>
-          </el-table-column>
-          <el-table-column v-if="filter.type === 'CLASS'" prop="referenceId" label="Mã Lớp" width="100" align="center">
-             <template #default="{ row }">
-              <el-tag size="small" effect="plain" type="info">Lớp #{{ row.referenceId }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column label="Trạng thái" width="150" align="center">
@@ -100,45 +98,14 @@
         </el-row>
 
         <el-row :gutter="24">
-          <el-col :span="12">
+          <el-col :span="24">
             <el-form-item label="Phạm vi áp dụng (*)" prop="termType" class="font-bold text-slate-700">
               <el-select v-model="form.termType" size="large" class="w-full premium-input">
                 <el-option label="Hệ thống (Toàn bộ User)" value="SYSTEM" />
-                
                 <el-option label="Lớp học thông thường" value="CLASS" /> 
-                
                 <el-option label="Coaching 1:1" value="COACHING_1_1" />
-                
                 <el-option label="Coaching Group" value="GROUP_COACHING" /> 
-                
                 <el-option label="Workshop / Sự kiện" value="WORKSHOP" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          
-          <el-col :span="12" v-if="form.termType !== 'SYSTEM'">
-            <el-form-item 
-              :label="`Tìm & Chọn ${getTermTypeName(form.termType)} (*)`" 
-              prop="referenceId" 
-              class="font-bold text-slate-700"
-            >
-              <el-select
-                v-model="form.referenceId"
-                filterable
-                remote
-                reserve-keyword
-                :placeholder="`Gõ tên ${getTermTypeName(form.termType)} để tìm...`"
-                :remote-method="handleRemoteSearch"
-                :loading="searchLoading"
-                size="large"
-                class="w-full premium-input"
-              >
-                <el-option
-                  v-for="item in searchOptions"
-                  :key="item.id"
-                  :label="`[#${item.id}] ${item.name}`"
-                  :value="item.id"
-                />
               </el-select>
             </el-form-item>
           </el-col>
@@ -214,15 +181,11 @@ const tableData = computed(() => termStore.adminTerms);
 const loading = computed(() => termStore.loading);
 const previewData = ref<any>({});
 
-const searchLoading = ref(false);
-const searchOptions = ref<any[]>([]);
-
 // 🌟 1. KHAI BÁO FORM TRƯỚC TIÊN (Quan trọng nhất để không bị lỗi)
 const form = reactive({
   title: '',
   content: '',
   termType: 'SYSTEM',
-  referenceId: null as number | null,
   version: '1.0',
   isActive: true
 });
@@ -232,57 +195,7 @@ const rules = computed(() => ({
   title: [{ required: true, message: 'Vui lòng nhập tiêu đề văn bản', trigger: 'blur' }],
   termType: [{ required: true, message: 'Vui lòng chọn loại áp dụng', trigger: 'change' }],
   content: [{ required: true, message: 'Nội dung điều khoản không được để trống', trigger: 'blur' }],
-  referenceId: [
-    { 
-      required: form.termType !== 'SYSTEM', 
-      message: 'Vui lòng chọn thực thể liên kết', 
-      trigger: 'change' 
-    }
-  ]
 }));
-
-// 🌟 3. WATCHER ĐẶT Ở ĐÂY (Nằm dưới form)
-watch(() => form.termType, () => {
-  form.referenceId = null;
-  searchOptions.value = [];
-  if (timeout) clearTimeout(timeout);
-});
-
-// Hàm hỗ trợ hiển thị Label
-const getTermTypeName = (type: string) => {
-  const map: Record<string, string> = {
-    // 🌟 CHỖ NÀY CŨNG ĐỔI THÀNH CLASS
-    CLASS: 'Lớp học', 
-    COACHING_1_1: 'Lớp Coaching 1:1',
-    GROUP_COACHING: 'Lớp Coaching Group',
-    WORKSHOP: 'Workshop'
-  };
-  return map[type] || 'Dịch vụ';
-};
-
-// Hàm tìm kiếm có Debounce (Chống lag)
-let timeout: any;
-const handleRemoteSearch = (query: string) => {
-  if (query.length < 2) {
-    searchOptions.value = [];
-    return;
-  }
-
-  if (timeout) clearTimeout(timeout);
-  searchLoading.value = true;
-
-  timeout = setTimeout(async () => {
-    try {
-      const res: any = await TermService.getSuggestions(form.termType, query);
-      searchOptions.value = res.result || [];
-    } catch (error) {
-      console.error("Lỗi tìm kiếm gợi ý:", error);
-      searchOptions.value = [];
-    } finally {
-      searchLoading.value = false;
-    }
-  }, 500);
-};
 
 const fetchTerms = async () => {
   try {
@@ -296,7 +209,6 @@ const openCreateDialog = () => {
   form.title = '';
   form.content = '';
   form.termType = filter.type;
-  form.referenceId = null;
   form.version = (tableData.value.length + 1).toFixed(1);
   form.isActive = true;
   dialogVisible.value = true;

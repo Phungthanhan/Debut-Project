@@ -28,15 +28,16 @@ public class TermOfServiceServiceImpl implements TermOfServiceService {
     @Override
     @Transactional
     public TermOfService createTerm(CreateTermRequest request, User currentUser) {
-        // Nếu tạo mới và yêu cầu Active luôn -> Phải tắt các cái cũ đi
+        // 🔥 LOGIC MỚI: Chỉ cần dựa vào TermType để de-active các điều khoản cũ
         if (Boolean.TRUE.equals(request.getIsActive())) {
-            termRepository.deactivateOldTerms(request.getTermType(), request.getReferenceId());
+            termRepository.deactivateOldTermsByType(request.getTermType());
         }
 
         TermOfService term = TermOfService.builder()
                 .title(request.getTitle())
                 .content(request.getContent())
                 .termType(request.getTermType())
+                // ReferenceId vẫn lưu vào DB (nếu có truyền) nhưng không dùng để query nữa
                 .referenceId(request.getReferenceId())
                 .version(request.getVersion())
                 .isActive(request.getIsActive() != null ? request.getIsActive() : false)
@@ -47,18 +48,14 @@ public class TermOfServiceServiceImpl implements TermOfServiceService {
     }
 
     @Override
-    public Optional<TermOfService> getActiveTerm(TermType type, Long referenceId) {
-        if (type == TermType.SYSTEM) {
-            return termRepository.findFirstByTermTypeAndReferenceIdIsNullAndIsActiveTrueOrderByCreatedAtDesc(type);
-        } else {
-            return termRepository.findFirstByTermTypeAndReferenceIdAndIsActiveTrueOrderByCreatedAtDesc(type, referenceId);
-        }
+    public Optional<TermOfService> getActiveTerm(TermType type) {
+        // 🔥 LOGIC MỚI: Bỏ qua referenceId, tìm luôn Điều khoản active nhất của loại này
+        return termRepository.findFirstByTermTypeAndIsActiveTrueOrderByCreatedAtDesc(type);
     }
 
     @Override
     @Transactional
     public void acceptTerm(Long termId, User currentUser, String ipAddress) {
-        // Kiểm tra xem đã đồng ý chưa, tránh spam DB
         if (acceptanceRepository.existsByUserIdAndTermId(currentUser.getId(), termId)) {
             return;
         }
@@ -73,10 +70,12 @@ public class TermOfServiceServiceImpl implements TermOfServiceService {
     }
 
     @Override
-    public boolean checkUserAcceptedActiveTerm(User currentUser, TermType type, Long referenceId) {
-        Optional<TermOfService> activeTerm = getActiveTerm(type, referenceId);
+    public boolean checkUserAcceptedActiveTerm(User currentUser, TermType type) {
+        // 🔥 LOGIC MỚI: Không cần truyền referenceId xuống nữa
+        Optional<TermOfService> activeTerm = getActiveTerm(type);
+
         if (activeTerm.isEmpty()) {
-            return true; // Nếu hệ thống chưa có điều khoản nào active, mặc định cho qua
+            return true; // Không có điều khoản nào -> Mặc định pass
         }
         return acceptanceRepository.existsByUserIdAndTermId(currentUser.getId(), activeTerm.get().getId());
     }

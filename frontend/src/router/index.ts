@@ -151,6 +151,7 @@ const routes: RouteRecordRaw[] = [
   { path: "/:pathMatch(.*)*", name: "not-found-fallback", component: NotFoundView, meta: { title: "Không tìm thấy trang" } },
 ];
 
+
 // 5. KHỞI TẠO ROUTER
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
