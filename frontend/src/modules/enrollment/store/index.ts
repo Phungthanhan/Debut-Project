@@ -147,34 +147,22 @@ export const useEnrollmentStore = defineStore('enrollment', {
       }
     },
 
-    async checkVoucher(code: string, classId: number) {
-      this.isCheckingPromo = true;
+    async checkVoucher(code: string, classId?: number, serviceId?: number, amount?: number) {
       this.promoError = null;
-      this.promoSuccess = null;
-      
       try {
-        const res = await EnrollmentAPI.validateVoucher(code, classId);
-        const result = res.data?.result || (res as any).result;
-        
-        if (result && result.valid) {
+        const res: any = await EnrollmentAPI.validateVoucher(code, classId, serviceId, amount);
+        if (res.result.valid) {
+          this.voucherDiscount = res.result.discountAmount;
           this.voucherCode = code;
-          this.voucherDiscount = result.discountAmount;
-          this.promoSuccess = `Áp dụng mã ${code} thành công! -${new Intl.NumberFormat('vi-VN').format(result.discountAmount)}đ`;
-          return true;
+          return res.result;
         } else {
-          this.promoError = result.message || 'Mã không hợp lệ';
-          this.voucherDiscount = 0;
-          this.voucherCode = '';
-          return false;
+          this.promoError = res.result.message || 'Mã giảm giá không hợp lệ';
+          throw new Error(this.promoError!);
         }
-      } catch (err: any) {
-        this.promoError = err.response?.data?.message || 'Lỗi kiểm tra mã';
+      } catch (error: any) {
         this.voucherDiscount = 0;
         this.voucherCode = '';
-        return false;
-      } finally {
-        this.isCheckingPromo = false;
-        this.calculateTotalDiscount();
+        throw error;
       }
     },
 
