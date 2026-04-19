@@ -30,7 +30,7 @@ public class CoachingGroupPermissions {
     // 4. QUẢN LÝ BỂ CHỜ (WAITING POOL) - Controller: AdminPoolController
     // =========================================================================
     public static final String COACHING_POOL_VIEW = "COACHING_POOL_VIEW";     // Xem biểu đồ Heatmap Bể chờ và DS học sinh đang chờ
-    public static final String COACHING_POOL_MOVE = "COACHING_POOL_MOVE";     // Chuyển lớp thủ công (Gắp cá từ Bể chờ vào Lớp)
+    public static final String COACHING_POOL_MANAGE = "COACHING_POOL_MANAGE";
 
     // =========================================================================
     // 5. QUẢN LÝ LỚP HỌC (CLASS OPERATIONS) - Controller: AdminCoachingGroupController

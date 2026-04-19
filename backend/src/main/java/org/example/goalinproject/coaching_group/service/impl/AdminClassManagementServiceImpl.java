@@ -175,7 +175,7 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
             String studentName = studentUser != null ? studentUser.getFullName() : "Học viên";
             String studentEmail = studentUser != null ? studentUser.getEmail() : null;
 
-            if (currentSession == 1) {
+            if (currentSession == 1 && !Boolean.TRUE.equals(booking.getIsFullyPaid())) {
                 // Đợi buổi 1 -> Cọc 30% -> Chuyển thành MATCHED
                 booking.setStatus(BookingStatus.MATCHED);
 
@@ -434,8 +434,6 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
         }
 
         // 3. NHẢ HỌC SINH VỀ LẠI BỂ CHỜ
-        // Tìm tất cả các vé (bookings) đang được gắn với lớp này
-        // 3. NHẢ HỌC SINH VỀ LẠI BỂ CHỜ
         List<ClassBooking> bookings = classBookingRepository.findByMatchedClassId(classId);
 
         for (ClassBooking booking : bookings) {
@@ -533,7 +531,7 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
 
         } else {
             // LỚP ĐÃ MỞ (OPEN / IN_PROGRESS...)
-            if (currentSession == 1) {
+            if (currentSession == 1 && Boolean.FALSE.equals(booking.getIsFullyPaid())) {
                 // Buổi 1: Đòi nốt 70% tiền
                 booking.setStatus(BookingStatus.MATCHED);
                 log.info("Admin đã thêm thủ công User {} vào LỚP MỞ {}. Đòi nốt 70% (MATCHED).", userId, classId);

@@ -87,6 +87,31 @@
               </el-select>
             </el-form-item>
 
+            <el-form-item label="Quy tắc Ghép Lớp AI (Matching Rule)" prop="matchingRule">
+              <el-select
+                v-model="form.matchingRule"
+                placeholder="Chọn quy tắc ghép lớp..."
+                class="w-full"
+              >
+                <el-option label="Ưu tiên Lịch rảnh (Thường dùng cho Buổi 1 / Kickoff)" value="SCHEDULE_DRIVEN" />
+                <el-option label="Ưu tiên Tag Tính cách (Thường dùng từ Buổi 2 trở đi)" value="TAG_DRIVEN" />
+              </el-select>
+            </el-form-item>
+
+            <el-form-item label="Thời lượng học (Phút)" prop="durationMinutes">
+              <el-input-number 
+                v-model="form.durationMinutes" 
+                :min="15" 
+                :max="480" 
+                :step="15" 
+                class="w-full" 
+                controls-position="right"
+              />
+              <div class="text-xs text-gray-400 mt-1 w-full">
+                Thời gian này được AI dùng để tính toán Giờ Kết Thúc dự kiến khi gom lớp.
+              </div>
+            </el-form-item>
+
             <div class="bg-indigo-50 text-indigo-700 p-3 rounded-lg text-xs mb-4 border border-indigo-100 flex gap-2 items-start">
               <el-icon class="text-lg mt-0.5"><InfoFilled /></el-icon>
               <div>
@@ -161,6 +186,11 @@
                 </BaseButton>
               </template>
             </el-table-column>
+            <el-table-column label="Thời lượng" prop="durationMinutes" width="100" align="center">
+              <template #default="{ row }">
+                <span class="font-medium text-gray-600">{{ row.durationMinutes || 120 }}p</span>
+              </template>
+            </el-table-column>
           </el-table>
         </el-card>
       </div>
@@ -200,8 +230,10 @@ const formRef = ref<FormInstance>();
 const form = ref({
   name: "",
   description: "",
+  durationMinutes: 120,
   surveyId: undefined as number | undefined,
   matchingTags: [] as string[],
+  matchingRule: "TAG_DRIVEN",
 });
 
 // ==========================================
@@ -218,6 +250,9 @@ const rules = reactive<FormRules>({
       trigger: 'blur' 
     }
   ],
+  durationMinutes: [ // 🔥 Thêm rule này
+    { required: true, message: 'Bắt buộc nhập thời lượng', trigger: 'blur' }
+  ],
   description: [
     { max: 1000, message: 'Mô tả không được vượt quá 1000 ký tự', trigger: 'blur' },
     { 
@@ -226,6 +261,9 @@ const rules = reactive<FormRules>({
       message: 'Mô tả không được chứa ký tự < hoặc >', 
       trigger: 'blur' 
     }
+  ],
+  matchingRule: [ // 🔥 Thêm cục rule này
+    { required: true, message: 'Vui lòng chọn quy tắc ghép lớp', trigger: 'change' }
   ]
 });
 
@@ -271,8 +309,10 @@ const editBlueprint = (row: any) => {
   form.value = {
     name: row.name,
     description: row.description,
+    durationMinutes: row.durationMinutes || 120,
     surveyId: row.surveyId,
     matchingTags: row.matchingTags ? [...row.matchingTags] : [],
+    matchingRule: row.matchingRule || "TAG_DRIVEN", // 🔥 Gán giá trị khi mở Form Sửa
   };
 };
 
@@ -282,8 +322,10 @@ const cancelEdit = () => {
   form.value = {
     name: "",
     description: "",
+    durationMinutes: 120,
     surveyId: undefined,
     matchingTags: [],
+    matchingRule: "TAG_DRIVEN", // 🔥 Reset lại mặc định
   };
   if (formRef.value) formRef.value.clearValidate();
 };

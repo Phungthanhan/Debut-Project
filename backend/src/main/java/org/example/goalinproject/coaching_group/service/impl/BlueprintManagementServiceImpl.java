@@ -42,6 +42,8 @@ public class BlueprintManagementServiceImpl implements BlueprintManagementServic
                 .description(request.getDescription())
                 .prerequisiteBlueprintId(request.getPrerequisiteId())
                 .surveyId(request.getSurveyId())
+                .durationMinutes(120) // Hoặc lấy từ request nếu có
+                .matchingRule(request.getMatchingRule() != null ? request.getMatchingRule() : "TAG_DRIVEN") // 🔥 Bổ sung dòng này
                 .isActive(true)
                 .build();
 
@@ -80,6 +82,7 @@ public class BlueprintManagementServiceImpl implements BlueprintManagementServic
                 .isActive(bp.getIsActive())
                 .description(bp.getDescription()) // 🔥 Thêm dòng này
                 .surveyId(bp.getSurveyId())       // 🔥 Thêm dòng này
+                .matchingRule(bp.getMatchingRule())
                 .matchingTags(savedTags)
                 .build();
     }
@@ -108,9 +111,11 @@ public class BlueprintManagementServiceImpl implements BlueprintManagementServic
                 BlueprintResponse.builder()
                         .id(bp.getId())
                         .name(bp.getName())
+                        .durationMinutes(bp.getDurationMinutes())
                         .isActive(bp.getIsActive())
-                        .description(bp.getDescription()) // 🔥 Thêm dòng này
-                        .surveyId(bp.getSurveyId())       // 🔥 Thêm dòng này
+                        .description(bp.getDescription())
+                        .surveyId(bp.getSurveyId())
+                        .matchingRule(bp.getMatchingRule()) // 🔥 Bổ sung dòng này
                         .matchingTags(tagsByBlueprint.getOrDefault(bp.getId(), new ArrayList<>()))
                         .build()
         ).collect(Collectors.toList());
@@ -129,8 +134,13 @@ public class BlueprintManagementServiceImpl implements BlueprintManagementServic
         bp.setName(request.getName());
         bp.setDescription(request.getDescription());
         bp.setPrerequisiteBlueprintId(request.getPrerequisiteId());
+        bp.setDurationMinutes(request.getDurationMinutes());
         bp.setSurveyId(request.getSurveyId());
+        if (request.getMatchingRule() != null) {
+            bp.setMatchingRule(request.getMatchingRule()); // 🔥 Bổ sung dòng này
+        }
         bp = sessionBlueprintRepository.save(bp);
+
         auditlogService.logAction(adminId, "UPDATE", "SessionBlueprint", bp.getId(), oldBp, bp);
 
         // 🔥 Xử lý Tag: Xóa toàn bộ Tag cũ của Blueprint này, sau đó Insert lại Tag mới
@@ -159,6 +169,7 @@ public class BlueprintManagementServiceImpl implements BlueprintManagementServic
                 .description(bp.getDescription()) // 🔥 Thêm dòng này
                 .surveyId(bp.getSurveyId())       // 🔥 Thêm dòng này
                 .matchingTags(savedTags)
+                .matchingRule(bp.getMatchingRule())
                 .build();
     }
 

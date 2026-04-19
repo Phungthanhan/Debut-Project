@@ -3,6 +3,7 @@ package org.example.goalinproject.coaching_group.service.impl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.coaching_group.dto.request.CreateDraftClassFromPoolRequest;
+import org.example.goalinproject.coaching_group.dto.request.CreateEmptyDraftRequest;
 import org.example.goalinproject.coaching_group.dto.request.MoveStudentRequest;
 import org.example.goalinproject.coaching_group.dto.response.PoolHeatmapResponse;
 import org.example.goalinproject.coaching_group.dto.response.ScheduleHeatmapResponse;
@@ -17,7 +18,10 @@ import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -37,45 +41,18 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
     private final ClassTypeRepository classTypeRepository;
     private final BlueprintMatchingTagRepository blueprintMatchingTagRepository;
     private final TagRepository tagRepository;
+    private final UserTagRepository userTagRepository;
 
     @Override
-    public List<PoolHeatmapResponse> getPoolHeatmap() {
-        log.info("Admin is fetching Pool Heatmap data...");
-
-        List<Object[]> results = classBookingRepository.getPoolHeatmapData();
-
-        return results.stream().map(row -> {
-            String dayOfWeek = row[0].toString();
-            String rawTimeSlot = row[1].toString();
-            String tagKey = row[2].toString();
-            Long count = (Long) row[3];
-
-            // Bốc 3 trường mới ra (Nhớ check null cho an toàn)
-            String targetType = row[4] != null ? row[4].toString() : "UNKNOWN";
-            String pathwayName = row[5] != null ? row[5].toString() : "Lộ trình Coaching";
-            Integer sessionIndex = row[6] != null ? (Integer) row[6] : 1;
-
-            String formattedTimeSlot = formatTimeSlotDisplay(dayOfWeek, rawTimeSlot);
-
-            return PoolHeatmapResponse.builder()
-                    .timeSlot(formattedTimeSlot)
-                    .tagKey(tagKey)
-                    .waitingCount(count)
-                    .targetType(targetType)      // Map vào DTO
-                    .pathwayName(pathwayName)    // Map vào DTO
-                    .sessionIndex(sessionIndex)  // Map vào DTO
-                    .build();
-        }).collect(Collectors.toList());
-    }
-
-    private String formatTimeSlotDisplay(String dayOfWeek, String timeSlot) {
-        try {
-            String shortDay = dayOfWeek.length() >= 3 ? dayOfWeek.substring(0, 3).toUpperCase() : dayOfWeek;
-            String shortTime = timeSlot.replace(":00", "").replace("-", "_").trim();
-            return shortDay + "_" + shortTime;
-        } catch (Exception e) {
-            return dayOfWeek + "_" + timeSlot;
-        }
+    @Transactional(readOnly = true)
+    public List<ScheduleHeatmapResponse> getKickoffHeatmap(Long pathwayId) {
+        List<Object[]> results = classBookingRepository.countWaitingStudentsForKickoff(pathwayId);
+        return results.stream().map(row -> ScheduleHeatmapResponse.builder()
+                .dayOfWeek(row[0] != null ? row[0].toString() : "MON")
+                .timeSlot(row[1] != null ? row[1].toString() : "MORNING")
+                .studentCount(((Number) row[2]).longValue())
+                .build()
+        ).collect(Collectors.toList());
     }
 
     @Override
@@ -113,7 +90,7 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
             // Lớp đã KHAI GIẢNG hoặc MỞ (OPEN)
             int currentSession = booking.getTargetSessionIndex() != null ? booking.getTargetSessionIndex() : 1;
 
-            if (currentSession == 1) {
+            if (currentSession == 1 && !Boolean.TRUE.equals(booking.getIsFullyPaid())) {
                 // Đang chờ học Buổi 1 -> Cần đóng nốt 70% tiền -> Status = MATCHED
                 booking.setStatus(BookingStatus.MATCHED);
                 log.info("Đã ghép User {} vào Lớp {}. Chờ học viên thanh toán nốt 70%.", request.getUserId(), targetClass.getId());
@@ -137,31 +114,6 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
         classBookingRepository.save(booking);
 
         return true;
-    }
-
-    // =======================================================================
-    // 5. LẤY CHI TIẾT HỌC SINH ĐANG CHỜ TRONG 1 Ô HEATMAP (Bổ sung cờ hiệu)
-    // =======================================================================
-    @Override
-    public List<StudentInClassResponse> getStudentsByHeatmapCell(String tagKey, String timeSlot) {
-        log.info("Admin is viewing Pool Group - Tag: {}", tagKey);
-        List<ClassBooking> waitingBookings = classBookingRepository.findWaitingBookingsByTag(tagKey);
-
-        return waitingBookings.stream().map(booking -> {
-            StudentProfiles profile = studentProfileRepository.findByUserId(booking.getStudentId()).orElse(null);
-            boolean isInOtherDraft = booking.getStatus() == BookingStatus.PROPOSED_MATCH && booking.getMatchedClassId() != null;
-
-            return StudentInClassResponse.builder()
-                    .studentId(booking.getStudentId())
-                    .studentName(profile != null && profile.getFullName() != null ? profile.getFullName() : "Học viên ẩn danh")
-                    .targetType(profile != null ? profile.getTargetType() : "UNKNOWN")
-                    .discType(profile != null ? profile.getLatestDiscType() : tagKey)
-                    .classId(booking.getMatchedClassId())
-                    .createdAt(booking.getUpdatedAt() != null ? booking.getUpdatedAt() : booking.getCreatedAt())
-                    .isInOtherDraft(isInOtherDraft)
-                    .isAlreadyMatched(false)
-                    .build();
-        }).collect(Collectors.toList());
     }
 
     // =======================================================================
@@ -295,40 +247,17 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
                     .build();
         }).collect(Collectors.toList());
     }
+
     @Override
     @Transactional(readOnly = true)
-    public List<StudentInClassResponse> getStudentsBySchedule(String dayOfWeek, String timeSlot) {
-        // Parse String sang Enum
+    public List<StudentInClassResponse> getStudentsBySchedule(String dayOfWeek, String timeSlot, Long pathwayId) { // Bổ sung tham số
         DayOfWeekEnum dayEnum = DayOfWeekEnum.valueOf(dayOfWeek.toUpperCase());
         String shift = timeSlot.toUpperCase();
 
-        // Gọi Repo
-        List<ClassBooking> bookings = classBookingRepository.findWaitingBookingsBySchedule(dayEnum, shift);
-
-        // Map sang DTO trả về cho Frontend (Dùng chung DTO với hàm getStudentsInHeatmapCell)
-        return bookings.stream().map(booking -> {
-            StudentProfiles student = studentProfileRepository.findByUserId(booking.getStudentId()).orElse(null);
-            String studentName = student != null ? student.getFullName() : "Unknown";
-            String targetType = student != null ? student.getTargetType() : "N/A";
-
-            // Lấy tag_key từ BlueprintMatchingTag (nếu có) để hiển thị DISC tag
-            String discType = "N/A";
-            List<BlueprintMatchingTag> tags = blueprintMatchingTagRepository.findByBlueprintId((booking.getBlueprintId()));
-            if (!tags.isEmpty()) {
-                Tag tag = tagRepository.findById(tags.get(0).getTagId()).orElse(null);
-                if (tag != null) discType = tag.getTagKey();
-            }
-
-            return StudentInClassResponse.builder()
-                    .studentId(booking.getStudentId())
-                    .studentName(studentName)
-                    .bookingStatus(booking.getStatus().name())
-                    .createdAt(booking.getCreatedAt())
-                    .targetType(targetType)
-                    .discType(discType)
-                    .build();
-        }).collect(Collectors.toList());
+        List<ClassBooking> bookings = classBookingRepository.findKickoffBookingsBySchedule(dayEnum, shift, pathwayId);
+        return mapBookingListToResponse(bookings);
     }
+
     @Override
     @Transactional(readOnly = true)
     public List<ScheduleHeatmapResponse> getScheduleHeatmap() {
@@ -340,5 +269,341 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
                 .studentCount(((Number) row[2]).longValue())
                 .build()
         ).collect(Collectors.toList());
+    }
+
+    // ==========================================================
+    // 2. DEEP-DIVE POOL (TAG DRIVEN - TAB 2) - SMART BUCKET ENGINE
+    // ==========================================================
+    @Override
+    public List<PoolHeatmapResponse> getDeepDiveHeatmap() {
+        log.info("Admin is fetching Deep-dive Pool Heatmap data (Smart Bucket Engine)...");
+
+        // 1. Lấy tất cả học sinh đang ở Bể chờ
+        List<ClassBooking> allWaiting = classBookingRepository.findStudentsForAiMatching();
+        if (allWaiting.isEmpty()) return new ArrayList<>();
+
+        // 2. Lọc ra những booking thuộc diện TAG_DRIVEN (Chuyên sâu)
+        List<Long> blueprintIds = allWaiting.stream().map(ClassBooking::getBlueprintId).distinct().collect(Collectors.toList());
+        Map<Long, SessionBlueprint> bpMap = sessionBlueprintRepository.findAllById(blueprintIds).stream()
+                .collect(Collectors.toMap(SessionBlueprint::getId, bp -> bp));
+
+        List<ClassBooking> tagDrivenBookings = allWaiting.stream()
+                .filter(b -> {
+                    SessionBlueprint bp = bpMap.get(b.getBlueprintId());
+                    return bp != null && "TAG_DRIVEN".equals(bp.getMatchingRule());
+                })
+                .collect(Collectors.toList());
+
+        if (tagDrivenBookings.isEmpty()) return new ArrayList<>();
+
+        // 3. Chuẩn bị "Ba lô" chứa Thẻ (Tags) của học sinh
+        List<Long> studentIds = tagDrivenBookings.stream().map(ClassBooking::getStudentId).distinct().collect(Collectors.toList());
+        List<UserTag> dynamicUserTags = userTagRepository.findByUserIdIn(studentIds);
+        Map<Long, String> tagIdToKeyMap = tagRepository.findAll().stream().collect(Collectors.toMap(Tag::getId, Tag::getTagKey));
+
+        Map<Long, List<String>> userDynamicTagsMap = dynamicUserTags.stream()
+                .collect(Collectors.groupingBy(UserTag::getUserId,
+                        Collectors.mapping(ut -> tagIdToKeyMap.getOrDefault(ut.getTagId(), ""), Collectors.toList())));
+
+        Map<Long, List<String>> studentTagsMap = studentProfileRepository.findByUserIdIn(studentIds).stream()
+                .collect(Collectors.toMap(p -> p.getUser().getId(), p -> {
+                    List<String> tags = new ArrayList<>();
+                    if (p.getLatestDiscType() != null) tags.add("DISC_" + p.getLatestDiscType());
+                    if (p.getTargetType() != null) tags.add(p.getTargetType());
+                    tags.addAll(userDynamicTagsMap.getOrDefault(p.getUser().getId(), new ArrayList<>()));
+                    return tags;
+                }));
+
+        List<PoolHeatmapResponse> responses = new ArrayList<>();
+
+        // 4. Nhóm học sinh theo [Pathway + SessionIndex + Blueprint]
+        Map<String, List<ClassBooking>> groupedBookings = tagDrivenBookings.stream()
+                .collect(Collectors.groupingBy(b -> b.getPathwayId() + "_" + b.getTargetSessionIndex() + "_" + b.getBlueprintId()));
+
+        for (Map.Entry<String, List<ClassBooking>> entry : groupedBookings.entrySet()) {
+            List<ClassBooking> group = entry.getValue();
+            ClassBooking sample = group.get(0);
+            Long blueprintId = sample.getBlueprintId();
+
+            CoachingPathway pathway = pathwayRepository.findById(sample.getPathwayId()).orElse(null);
+            String pathwayName = (pathway != null) ? pathway.getName() : "Lộ trình Coaching";
+            String targetType = (pathway != null && pathway.getTargetAgeGroup() != null) ? pathway.getTargetAgeGroup() : "CHƯA PHÂN LOẠI";
+            Integer sessionIndex = sample.getTargetSessionIndex() != null ? sample.getTargetSessionIndex() : 1;
+
+            // 5. Tìm xem Blueprint này yêu cầu những Tag gì
+            List<BlueprintMatchingTag> reqMappings = blueprintMatchingTagRepository.findByBlueprintId(blueprintId);
+            List<String> blueprintTags = reqMappings.stream()
+                    .map(m -> tagIdToKeyMap.getOrDefault(m.getTagId(), "UNKNOWN"))
+                    .filter(t -> !t.equals("UNKNOWN"))
+                    .collect(Collectors.toList());
+
+            // 6. KHỞI TẠO CÁC XÔ ĐẾM (Đảm bảo Blueprint có tag gì thì hiển thị ra tag đó dù 0 người)
+            Map<String, Long> tagCounts = new java.util.HashMap<>();
+            for (String bTag : blueprintTags) {
+                tagCounts.put(bTag, 0L);
+            }
+            String noTagBucket = "CHƯA LÀM KHẢO SÁT / THIẾU THẺ";
+            tagCounts.put(noTagBucket, 0L);
+
+            // 7. Thả học sinh vào các xô
+            for (ClassBooking booking : group) {
+                List<String> myTags = studentTagsMap.getOrDefault(booking.getStudentId(), new ArrayList<>());
+                String assignedBucket = noTagBucket;
+
+                for (String bTag : blueprintTags) {
+                    if (myTags.contains(bTag)) {
+                        assignedBucket = bTag;
+                        break;
+                    }
+                }
+                tagCounts.put(assignedBucket, tagCounts.get(assignedBucket) + 1);
+            }
+
+            // 8. Đóng gói kết quả gửi lên UI
+            for (Map.Entry<String, Long> tagEntry : tagCounts.entrySet()) {
+                if (tagEntry.getKey().equals(noTagBucket) && tagEntry.getValue() == 0) {
+                    continue; // Ẩn xô "Chưa có thẻ" nếu rỗng cho đỡ rác UI
+                }
+
+                // Check cảnh báo chờ lâu (hasOverdue)
+                boolean hasOverdue = group.stream().anyMatch(b -> {
+                    List<String> myTags = studentTagsMap.getOrDefault(b.getStudentId(), new ArrayList<>());
+                    boolean isThisBucket = false;
+                    if (tagEntry.getKey().equals(noTagBucket)) {
+                        isThisBucket = blueprintTags.stream().noneMatch(myTags::contains);
+                    } else {
+                        isThisBucket = myTags.contains(tagEntry.getKey());
+                    }
+
+                    if (isThisBucket) {
+                        LocalDateTime waitTime = b.getWaitingSince() != null ? b.getWaitingSince() : b.getCreatedAt();
+                        return waitTime.isBefore(LocalDateTime.now().minusDays(3));
+                    }
+                    return false;
+                });
+
+                responses.add(PoolHeatmapResponse.builder()
+                        .timeSlot("FLEXIBLE") // Deep-dive ko cần giờ cụ thể
+                        .tagKey(tagEntry.getKey())
+                        .waitingCount(tagEntry.getValue())
+                        .targetType(targetType)
+                        .pathwayName(pathwayName)
+                        .sessionIndex(sessionIndex)
+                        .hasOverdue(hasOverdue)
+                        .build());
+            }
+        }
+        return responses;
+    }
+
+    @Override
+    public List<StudentInClassResponse> getStudentsByHeatmapCell(String tagKey, String pathwayName, Integer sessionIndex) {
+        log.info("Admin is viewing Deep-Dive Pool - Tag: {}, Pathway: {}, Session: {}", tagKey, pathwayName, sessionIndex);
+
+        // 1. Lấy tất cả bookings thuộc TAG_DRIVEN
+        List<ClassBooking> allWaiting = classBookingRepository.findStudentsForAiMatching();
+
+        List<Long> blueprintIds = allWaiting.stream().map(ClassBooking::getBlueprintId).distinct().collect(Collectors.toList());
+        Map<Long, SessionBlueprint> bpMap = sessionBlueprintRepository.findAllById(blueprintIds).stream()
+                .collect(Collectors.toMap(SessionBlueprint::getId, bp -> bp));
+
+        List<ClassBooking> tagDrivenBookings = allWaiting.stream()
+                .filter(b -> {
+                    SessionBlueprint bp = bpMap.get(b.getBlueprintId());
+                    return bp != null && "TAG_DRIVEN".equals(bp.getMatchingRule());
+                })
+                .collect(Collectors.toList());
+
+        // 2. Lọc chính xác theo Lộ trình và Buổi học (Tránh mix lộn xộn các Lộ trình với nhau)
+        List<ClassBooking> targetBookings = tagDrivenBookings.stream()
+                .filter(b -> {
+                    CoachingPathway pathway = pathwayRepository.findById(b.getPathwayId()).orElse(null);
+                    String pName = (pathway != null) ? pathway.getName() : "Lộ trình Coaching";
+                    Integer sIndex = b.getTargetSessionIndex() != null ? b.getTargetSessionIndex() : 1;
+                    return pName.equals(pathwayName) && sIndex.equals(sessionIndex);
+                })
+                .collect(Collectors.toList());
+
+        if (targetBookings.isEmpty()) return new ArrayList<>();
+
+        // 3. Phân bucket y như Heatmap để bốc đúng danh sách học sinh
+        List<Long> studentIds = targetBookings.stream().map(ClassBooking::getStudentId).distinct().collect(Collectors.toList());
+        List<UserTag> dynamicUserTags = userTagRepository.findByUserIdIn(studentIds);
+        Map<Long, String> tagIdToKeyMap = tagRepository.findAll().stream().collect(Collectors.toMap(Tag::getId, Tag::getTagKey));
+
+        Map<Long, List<String>> userDynamicTagsMap = dynamicUserTags.stream()
+                .collect(Collectors.groupingBy(UserTag::getUserId,
+                        Collectors.mapping(ut -> tagIdToKeyMap.getOrDefault(ut.getTagId(), ""), Collectors.toList())));
+
+        Map<Long, List<String>> studentTagsMap = studentProfileRepository.findByUserIdIn(studentIds).stream()
+                .collect(Collectors.toMap(p -> p.getUser().getId(), p -> {
+                    List<String> tags = new ArrayList<>();
+                    if (p.getLatestDiscType() != null) tags.add("DISC_" + p.getLatestDiscType());
+                    if (p.getTargetType() != null) tags.add(p.getTargetType());
+                    tags.addAll(userDynamicTagsMap.getOrDefault(p.getUser().getId(), new ArrayList<>()));
+                    return tags;
+                }));
+
+        Long blueprintId = targetBookings.get(0).getBlueprintId();
+        List<BlueprintMatchingTag> reqMappings = blueprintMatchingTagRepository.findByBlueprintId(blueprintId);
+        List<String> blueprintTags = reqMappings.stream()
+                .map(m -> tagIdToKeyMap.getOrDefault(m.getTagId(), "UNKNOWN"))
+                .filter(t -> !t.equals("UNKNOWN"))
+                .collect(Collectors.toList());
+
+        String noTagBucket = "CHƯA LÀM KHẢO SÁT / THIẾU THẺ";
+        List<ClassBooking> matchingBookings = new ArrayList<>();
+
+        for (ClassBooking booking : targetBookings) {
+            List<String> myTags = studentTagsMap.getOrDefault(booking.getStudentId(), new ArrayList<>());
+            String assignedBucket = noTagBucket;
+
+            for (String bTag : blueprintTags) {
+                if (myTags.contains(bTag)) {
+                    assignedBucket = bTag;
+                    break;
+                }
+            }
+
+            // Nếu học sinh nằm đúng trong Xô mà Admin đang click xem -> Thêm vào list trả về
+            if (tagKey.equals(assignedBucket)) {
+                matchingBookings.add(booking);
+            }
+        }
+
+        return mapBookingListToResponse(matchingBookings);
+    }
+
+    private List<StudentInClassResponse> mapBookingListToResponse(List<ClassBooking> bookings) {
+        return bookings.stream().map(booking -> {
+            StudentProfiles profile = studentProfileRepository.findByUserId(booking.getStudentId()).orElse(null);
+            boolean isInOtherDraft = booking.getStatus() == BookingStatus.PROPOSED_MATCH && booking.getMatchedClassId() != null;
+
+            String discType = "N/A";
+            List<BlueprintMatchingTag> tags = blueprintMatchingTagRepository.findByBlueprintId((booking.getBlueprintId()));
+            if (!tags.isEmpty()) {
+                Tag tag = tagRepository.findById(tags.get(0).getTagId()).orElse(null);
+                if (tag != null) discType = tag.getTagKey();
+            }
+
+            return StudentInClassResponse.builder()
+                    .bookingId(booking.getId())
+                    .studentId(booking.getStudentId())
+                    .studentName(profile != null && profile.getFullName() != null ? profile.getFullName() : "Học viên ẩn danh")
+                    .targetType(profile != null ? profile.getTargetType() : "UNKNOWN")
+                    .discType(discType)
+                    .classId(booking.getMatchedClassId())
+                    .createdAt(booking.getWaitingSince() != null ? booking.getWaitingSince() : booking.getCreatedAt())
+                    .isInOtherDraft(isInOtherDraft)
+                    .isAlreadyMatched(false)
+                    .build();
+        }).collect(Collectors.toList());
+    }
+
+    private String formatTimeSlotDisplay(String dayOfWeek, String timeSlot) {
+        try {
+            String shortDay = dayOfWeek.length() >= 3 ? dayOfWeek.substring(0, 3).toUpperCase() : dayOfWeek;
+            String shortTime = timeSlot.replace(":00", "").replace("-", "_").trim();
+            return shortDay + "_" + shortTime;
+        } catch (Exception e) {
+            return dayOfWeek + "_" + timeSlot;
+        }
+    }
+
+    // =======================================================================
+    // 8. ĐẨY HỌC VIÊN TỪ LỚP NHÁP TRỞ LẠI BỂ CHỜ (KANBAN UNDO)
+    // =======================================================================
+    @Override
+    @Transactional
+    public Boolean returnStudentToPool(Long studentId, Long classId) {
+        log.info("Admin is kicking Student {} out of Draft Class {} back to Pool", studentId, classId);
+
+        // Tìm booking đang bị kẹt ở lớp nháp này
+        ClassBooking booking = classBookingRepository.findByStudentIdAndMatchedClassIdAndStatus(
+                        studentId, classId, BookingStatus.PROPOSED_MATCH)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy học viên này trong Lớp Nháp tương ứng."));
+
+        // Trả về Bể chờ
+        booking.setMatchedClassId(null);
+        booking.setStatus(BookingStatus.WAITING);
+        classBookingRepository.save(booking);
+
+        return true;
+    }
+
+    // =======================================================================
+    // 9. XÓA LỚP NHÁP (DRAFT) VÀ GIẢI PHÓNG HỌC VIÊN
+    // =======================================================================
+    @Override
+    @Transactional
+    public Boolean deleteDraftClass(Long classId) {
+        log.info("Admin is deleting Draft Class {}", classId);
+        ClassEntity draftClass = classRepository.findById(classId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy Lớp Nháp này."));
+
+        if (draftClass.getStatus() != ClassStatus.DRAFT) {
+            throw new RuntimeException("Chỉ được xóa lớp ở trạng thái DRAFT (Nháp).");
+        }
+
+        // 1. Giải phóng toàn bộ học sinh đang bị kẹt trong lớp nháp này
+        List<ClassBooking> stuckBookings = classBookingRepository.findByMatchedClassId(classId);
+        for (ClassBooking booking : stuckBookings) {
+            booking.setMatchedClassId(null);
+            booking.setStatus(BookingStatus.WAITING);
+        }
+        classBookingRepository.saveAll(stuckBookings);
+
+        // 2. Xóa Lịch dự kiến (nếu có)
+        classScheduleRepository.findFirstByClassIdOrderByStartTimeAsc(classId)
+                .ifPresent(classScheduleRepository::delete);
+
+        // 3. Xóa bản ghi Lớp
+        classRepository.delete(draftClass);
+
+        return true;
+    }
+
+    // =======================================================================
+    // 10. TẠO KHUNG LỚP NHÁP TRỐNG (ĐỂ ADMIN KÉO THẢ VÀO)
+    // =======================================================================
+    @Override
+    @Transactional
+    public Boolean createEmptyDraft(CreateEmptyDraftRequest request) {
+        log.info("Admin is creating an EMPTY Draft Class: {}", request.getTitle());
+
+        SessionBlueprint blueprint = sessionBlueprintRepository.findById(request.getBlueprintId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy Blueprint."));
+
+        // 1. Tạo Lớp
+        ClassEntity draftClass = new ClassEntity();
+        draftClass.setStatus(ClassStatus.DRAFT);
+        draftClass.setBlueprintId(blueprint.getId());
+        draftClass.setInstructorId(request.getCoachId());
+        draftClass.setTargetStudentCount(request.getCapacity() != null ? request.getCapacity() : 10);
+        draftClass.setSchedulePattern(request.getTimeSlot());
+        draftClass.setTitle(request.getTitle() != null ? request.getTitle() : "Lớp Nháp: " + blueprint.getName());
+        draftClass.setRequiresPaymentBeforeConfirm(true);
+
+        // Lấy ID loại lớp Coaching
+        draftClass.setClassTypeId(classTypeRepository.findByCode(EClassType.GROUP_COACHING).get().getId());
+        draftClass = classRepository.save(draftClass);
+
+        // 2. Tạo lịch học (nếu có chọn ngày)
+        if (request.getStartTime() != null) {
+            int duration = blueprint.getDurationMinutes() != null ? blueprint.getDurationMinutes() : 120;
+            ClassSchedule schedule = ClassSchedule.builder()
+                    .classId(draftClass.getId())
+                    .instructorId(request.getCoachId())
+                    .startTime(request.getStartTime())
+                    .endTime(request.getStartTime().plusMinutes(duration))
+                    .title(blueprint.getName())
+                    .operatorStatus("PENDING")
+                    .recapStatus("DRAFT")
+                    .isCompleted(false)
+                    .isCancelled(false)
+                    .build();
+            classScheduleRepository.save(schedule);
+        }
+        return true;
     }
 }
