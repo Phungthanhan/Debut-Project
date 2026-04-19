@@ -157,7 +157,7 @@ public class AdminClassController {
                     .owner(ownerInfo)
                     .operator(operatorInfo)
                     .schedules(scheduleDTOs)
-
+                    .operatorStatus(entity.getOperatorStatus() != null ? entity.getOperatorStatus().name() : null)
                     .build();
         }).collect(Collectors.toList());
 
@@ -311,7 +311,7 @@ public class AdminClassController {
         String statusStr = payload.get("operatorStatus") != null ? payload.get("operatorStatus").toString() : "PENDING";
         EOperatorStatus operatorStatus = EOperatorStatus.valueOf(statusStr);
 
-        ((ClassLifecycleServiceImpl) classService).changeClassOperator(id, operatorId, operatorStatus);
+         classService.changeClassOperator(id, operatorId);
 
         return ResponseEntity.ok(ApiResponse.builder()
                 .code(1000)
