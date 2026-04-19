@@ -638,6 +638,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         return classRepository.save(clazz);
     }
 
+    @Override
     @Transactional
     public void updateFeedbackForm(Long classId, Long newFeedbackFormId) {
         // 1. Lấy thông tin lớp học
@@ -681,6 +682,8 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         classEntity.setFeedbackFormId(newFeedbackFormId);
         classRepository.save(classEntity);
     }
+
+    @Override
     @Transactional
     public void resolveWithRefund(Long participationId) {
         ClassParticipation p = participationRepository.findById(participationId)
@@ -722,7 +725,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         participationRepository.save(p);
     }
 
-    // 2. Logic khi học viên chọn ĐỔI LỚP
+    @Override
     @Transactional
     public void resolveWithTransfer(Long participationId, Long newClassId) {
         ClassParticipation oldParticipation = participationRepository.findById(participationId)
@@ -753,22 +756,54 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         participationRepository.save(newParticipation);
     }
 
+    @Override
     @Transactional
-    public void changeClassOperator(Long classId, Long operatorId, EOperatorStatus status) {
-        // 1. Tìm lớp học
+    public void changeClassOperator(Long classId, Long operatorId) {
+        // ==========================================
+        // 1. CẬP NHẬT Ở BẢNG LỚP HỌC (CLASS)
+        // ==========================================
         ClassEntity classEntity = classRepository.findById(classId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học với ID: " + classId));
 
-        // 2. Validate Trợ giảng (nếu có id truyền lên)
-        if (operatorId != null) {
-            User operator = userRepository.findById(operatorId)
-                    .orElseThrow(() -> new RuntimeException("Không tìm thấy User trợ giảng với ID: " + operatorId));
+        // Nếu cố tình chọn lại đúng người đang phụ trách hiện tại -> Bỏ qua
+        if (classEntity.getOperatorId() != null && classEntity.getOperatorId().equals(operatorId)) {
+            return;
         }
 
-        classEntity.setOperatorId(operatorId);
-        classEntity.setOperatorStatus(status);
-
-        // 4. Lưu vào Database
+        if (operatorId != null) {
+            // Ép trạng thái của Lớp về PENDING
+            classEntity.setOperatorId(operatorId);
+            classEntity.setOperatorStatus(EOperatorStatus.PENDING);
+        } else {
+            // Nếu Admin chọn "Clear" (Xóa người phụ trách)
+            classEntity.setOperatorId(null);
+            classEntity.setOperatorStatus(null);
+        }
         classRepository.save(classEntity);
+
+
+        // ==========================================
+        // 2. 🔥 CẬP NHẬT ĐỒNG BỘ XUỐNG BẢNG BUỔI HỌC (CLASS_SCHEDULE)
+        // ==========================================
+        // Lấy tất cả các buổi học của lớp này mà CHƯA DIỄN RA (StartTime > Now)
+        List<ClassSchedule> futureSchedules = scheduleRepository
+                .findByClassIdAndStartTimeAfter(classId, LocalDateTime.now());
+
+        if (operatorId != null) {
+            for (ClassSchedule schedule : futureSchedules) {
+                schedule.setOperatorId(operatorId);
+                // BẮT BUỘC set về PENDING để query bên OperatingService lấy được data ra màn hình "Yêu cầu mới"
+                schedule.setOperatorStatus("PENDING");
+            }
+        } else {
+            // Xóa người phụ trách khỏi các buổi học
+            for (ClassSchedule schedule : futureSchedules) {
+                schedule.setOperatorId(null);
+                schedule.setOperatorStatus(null);
+            }
+        }
+
+        // Lưu đồng loạt
+        scheduleRepository.saveAll(futureSchedules);
     }
 }

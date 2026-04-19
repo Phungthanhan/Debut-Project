@@ -20,6 +20,8 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
     @Query("SELECT MIN(s.startTime) FROM ClassSchedule s WHERE s.classId = :classId")
     LocalDateTime findStartDateByClassId(@Param("classId") Long classId);
 
+    List<ClassSchedule> findByClassIdAndStartTimeAfter(Long classId, LocalDateTime startTime);
+
     @Query("SELECT s FROM ClassSchedule s, ClassEntity c " +
             "WHERE s.classId = c.id " +
             "AND s.endTime < :now " +

@@ -382,12 +382,8 @@
                 />
               </el-tab-pane>
 
-              <el-tab-pane
-                label="🎓 Học viên chính thức"
-                v-if="isEditMode"
-                class="p-2"
-              >
-                <ClassStudentList :class-id="Number(classId)" />
+              <el-tab-pane label="🎓 Học viên chính thức" v-if="isEditMode" class="p-2">
+                <ClassStudentList :class-id="Number(classId)" :class-status="form.status" />
               </el-tab-pane>
 
               <el-tab-pane

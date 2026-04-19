@@ -25,7 +25,7 @@ public class ClassResponseDTO {
 
     // Thông tin Giảng viên (Đã có)
     private InstructorInfo instructor;
-
+    private String operatorStatus;
     // 🔥 THÊM MỚI: Thông tin Owner (Người tạo)
     private OwnerInfo owner;
 

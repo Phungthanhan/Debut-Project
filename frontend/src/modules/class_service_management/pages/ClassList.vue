@@ -263,7 +263,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column
+        <el-table-column
             fixed="right"
             label="Thao tác"
             width="280"
@@ -272,75 +272,78 @@
             <template #default="{ row }">
               <div class="flex justify-center items-center gap-2 flex-wrap py-1">
                 
-                <el-button 
-                  v-if="row.status === 'PENDING_DECISION'" 
-                  type="danger" 
-                  icon="Warning" 
-                  class="animate-pulse shadow-sm !font-bold" 
-                  size="small" 
-                  @click="openDecisionModal(row)"
-                >
-                  Xử lý gấp
-                </el-button>
-
-                <el-button 
-                  v-if="['OPEN', 'CONFIRMED'].includes(row.status)" 
-                  type="danger" 
-                  plain 
-                  size="small" 
-                  class="shadow-sm border-rose-300"
-                  @click="openSubstituteModal(row)"
-                >
-                  <span class="font-extrabold text-[11px] tracking-widest text-rose-600">SOS</span>
-                </el-button>
-
-                <el-tooltip content="Chỉnh sửa chi tiết" placement="top" v-if="['DRAFT', 'OPEN'].includes(row.status)">
-                  <el-button type="primary" plain circle size="small" @click="handleEdit(row.id)">
-                    <el-icon><Edit /></el-icon>
+                <template v-if="row.status === 'PENDING_DECISION'">
+                  <el-button 
+                    type="danger" 
+                    icon="Warning" 
+                    class="animate-pulse shadow-sm !font-bold" 
+                    size="small" 
+                    @click="openDecisionModal(row)"
+                  >
+                    Xử lý gấp
                   </el-button>
-                </el-tooltip>
+                </template>
 
-                <el-tooltip content="Đổi Trợ giảng" placement="top" v-if="!['CLOSED', 'CANCELLED'].includes(row.status)">
-                  <el-button type="warning" plain circle size="small" @click="openOperatorModal(row)">
-                    <el-icon><User /></el-icon>
+                <template v-else>
+                  <el-button 
+                    v-if="['OPEN', 'CONFIRMED'].includes(row.status)" 
+                    type="danger" 
+                    plain 
+                    size="small" 
+                    class="shadow-sm border-rose-300"
+                    @click="openSubstituteModal(row)"
+                  >
+                    <span class="font-extrabold text-[11px] tracking-widest text-rose-600">SOS</span>
                   </el-button>
-                </el-tooltip>
 
-                <el-tooltip content="Quét điều kiện lớp" placement="top" v-if="row.status === 'OPEN'">
-                  <el-button type="info" plain circle size="small" @click="handleScanClass(row.id)">
-                    <el-icon class="text-blue-500"><Refresh /></el-icon>
-                  </el-button>
-                </el-tooltip>
+                  <el-tooltip content="Chỉnh sửa chi tiết" placement="top" v-if="['DRAFT', 'OPEN'].includes(row.status)">
+                    <el-button type="primary" plain circle size="small" @click="handleEdit(row.id)">
+                      <el-icon><Edit /></el-icon>
+                    </el-button>
+                  </el-tooltip>
 
-                <el-tooltip content="Mở lớp" placement="top" v-if="row.status === 'DRAFT'">
-                  <el-button type="success" plain circle size="small" @click="handlePublish(row.id)">
-                    <el-icon><VideoPlay /></el-icon>
-                  </el-button>
-                </el-tooltip>
+                  <el-tooltip content="Đổi Trợ giảng" placement="top" v-if="!['CLOSED', 'CANCELLED'].includes(row.status)">
+                    <el-button type="warning" plain circle size="small" @click="openOperatorModal(row)">
+                      <el-icon><User /></el-icon>
+                    </el-button>
+                  </el-tooltip>
 
-                <el-tooltip content="Chốt lớp" placement="top" v-if="row.status === 'OPEN'">
-                  <el-button type="success" plain circle size="small" @click="handleConfirm(row.id)">
-                    <el-icon><CircleCheck /></el-icon>
-                  </el-button>
-                </el-tooltip>
+                  <el-tooltip content="Quét điều kiện lớp" placement="top" v-if="row.status === 'OPEN'">
+                    <el-button type="info" plain circle size="small" @click="handleScanClass(row.id)">
+                      <el-icon class="text-blue-500"><Refresh /></el-icon>
+                    </el-button>
+                  </el-tooltip>
 
-                <el-tooltip content="Kết thúc" placement="top" v-if="['OPEN', 'CONFIRMED'].includes(row.status)">
-                  <el-button type="info" plain circle size="small" @click="handleClose(row.id)">
-                    <el-icon class="text-indigo-500"><Finished /></el-icon>
-                  </el-button>
-                </el-tooltip>
+                  <el-tooltip content="Mở lớp" placement="top" v-if="row.status === 'DRAFT'">
+                    <el-button type="success" plain circle size="small" @click="handlePublish(row.id)">
+                      <el-icon><VideoPlay /></el-icon>
+                    </el-button>
+                  </el-tooltip>
 
-                <el-tooltip content="Xóa bản nháp" placement="top" v-if="row.status === 'DRAFT'">
-                  <el-button type="danger" plain circle size="small" @click="handleDelete(row.id)">
-                    <el-icon><Delete /></el-icon>
-                  </el-button>
-                </el-tooltip>
+                  <el-tooltip content="Chốt lớp" placement="top" v-if="row.status === 'OPEN'">
+                    <el-button type="success" plain circle size="small" @click="handleConfirm(row.id)">
+                      <el-icon><CircleCheck /></el-icon>
+                    </el-button>
+                  </el-tooltip>
 
-                <el-tooltip content="Hủy lớp" placement="top" v-if="['OPEN', 'CONFIRMED'].includes(row.status)">
-                  <el-button type="danger" plain circle size="small" @click="handleCancel(row.id)">
-                    <el-icon><CircleClose /></el-icon>
-                  </el-button>
-                </el-tooltip>
+                  <el-tooltip content="Kết thúc" placement="top" v-if="['OPEN', 'CONFIRMED'].includes(row.status)">
+                    <el-button type="info" plain circle size="small" @click="handleClose(row.id)">
+                      <el-icon class="text-indigo-500"><Finished /></el-icon>
+                    </el-button>
+                  </el-tooltip>
+
+                  <el-tooltip content="Xóa bản nháp" placement="top" v-if="row.status === 'DRAFT'">
+                    <el-button type="danger" plain circle size="small" @click="handleDelete(row.id)">
+                      <el-icon><Delete /></el-icon>
+                    </el-button>
+                  </el-tooltip>
+
+                  <el-tooltip content="Hủy lớp" placement="top" v-if="row.status === 'OPEN'">
+                    <el-button type="danger" plain circle size="small" @click="handleCancel(row.id)">
+                      <el-icon><CircleClose /></el-icon>
+                    </el-button>
+                  </el-tooltip>
+                </template>
 
               </div>
             </template>
@@ -358,8 +361,9 @@
             layout="sizes, prev, pager, next, jumper"
             :page-sizes="[5, 10, 20, 50, 100]"
             :total="total"
-            v-model:page-size="filter.limit"
-            v-model:current-page="filter.page"
+            :page-size="filter.limit"
+            :pager-count="5"
+            :current-page="filter.page"
             @current-change="handlePageChange"
             @size-change="handleSizeChange"
           />
@@ -524,11 +528,23 @@ const fetchData = async () => {
     delete apiParams.sortDir;
 
     const res: any = await ClassService.getClasses(apiParams);
+    
     if (res.code === 1000 || res.code === 200) {
       if (res.result && res.result.content !== undefined) {
         tableData.value = res.result.content;
-        // 🌟 ĐÃ SỬA: Quét mọi trường hợp tên biến trả về tổng số lượng từ Backend
-        total.value = res.result.totalElements || res.result.total || res.result.content.length || 0;
+
+        // 🌟 1. THÊM DÒNG LOG NÀY ĐỂ BẮT TẬN TAY CẤU TRÚC BACKEND:
+        console.log("🚀 [DEBUG] Dữ liệu phân trang BE trả về:", res.result);
+
+        // 🌟 2. QUÉT SẠCH MỌI CẤU TRÚC PHÂN TRANG CỦA SPRING BOOT:
+        total.value = 
+          res.result.totalElements ??        
+          res.result.total_elements ??      
+          res.result.total ??                
+          res.result.page?.totalElements ??  
+          res.result.meta?.total ??         
+          res.result.content.length ?? 0;    
+          
       } else {
         tableData.value = Array.isArray(res.result) ? res.result : [];
         total.value = Array.isArray(res.result) ? res.result.length : 0;
@@ -543,9 +559,11 @@ const fetchData = async () => {
 
 watch(
   () => [filter.keyword, filter.status, filter.capacity, filter.instructorId, filter.ownerId, filter.dateRange, filter.sortDir], 
-  () => {
-    filter.page = 1; 
-    fetchData();
+  (newValues, oldValues) => {
+    if (JSON.stringify(newValues) !== JSON.stringify(oldValues)) {
+      filter.page = 1; 
+      fetchData();
+    }
   },
   { deep: true }
 );

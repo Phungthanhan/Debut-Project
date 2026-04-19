@@ -31,5 +31,5 @@ public interface ClassLifecycleService {
     void updateFeedbackForm(Long classId, Long newFeedbackFormId);
     void resolveWithRefund(Long participationId);
     void resolveWithTransfer(Long participationId, Long newClassId);
-    void changeClassOperator(Long classId, Long operatorId, EOperatorStatus status);
+    void changeClassOperator(Long classId, Long operatorId);
 }

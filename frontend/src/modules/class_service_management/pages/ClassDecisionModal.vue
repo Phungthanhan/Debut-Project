@@ -118,9 +118,9 @@
             placeholder="Chọn ngày giờ kết thúc tuyển sinh..."
             class="w-full premium-input"
             format="DD/MM/YYYY HH:mm"
-            :default-time="defaultTime"
             size="large"
             :disabled-date="disabledDate"
+            :default-time="new Date(2000, 1, 1, 6, 0, 0)"
           />
         </div>
 
