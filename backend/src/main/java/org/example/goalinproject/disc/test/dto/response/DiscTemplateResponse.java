@@ -15,5 +15,5 @@ public class DiscTemplateResponse {
     private BigDecimal price;
     private Integer totalQuestions;    // MapStruct đang tìm trường này
     private Integer estimatedDuration;
-    private String targetType; // Trả về String cho FE dễ hiển thị
+    private String targetType; // Trả về String cho FE dễ hiển th
 }

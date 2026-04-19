@@ -14,9 +14,9 @@ import {
   Check,
   Close,
   Lock,
-  User, // Thêm Icon User
-  Document, // Thêm Icon Document
-  Filter, // Thêm Icon Filter
+  User,
+  Document,
+  Filter,
 } from "@element-plus/icons-vue";
 
 // 1. Import Store & Service
@@ -57,11 +57,32 @@ const loading = computed(() => discStore.loading);
 // VALIDATION LOGIC
 // ==========================================
 
+// ==========================================
+// TÌM KIẾM "GÕ ĐẾN ĐÂU TÌM ĐẾN ĐÓ" (DEBOUNCE 300ms)
+// ==========================================
+let searchTimeout: ReturnType<typeof setTimeout> | null = null;
+
 const handleKeywordInput = (val: string) => {
-  if (!val) return;
-  let sanitized = val.replace(/<[^>]*>?/gm, "");
-  sanitized = sanitized.replace(/[^\w\s\-_À-ỹ]/gi, "");
-  filter.keyword = sanitized;
+  // 1. Lọc ký tự đặc biệt / HTML (Giữ nguyên logic bảo mật của bạn)
+  if (val) {
+    let sanitized = val.replace(/<[^>]*>?/gm, "");
+    sanitized = sanitized.replace(/[^\w\s\-_À-ỹ]/gi, "");
+    
+    // Cập nhật lại giá trị đã lọc
+    if (filter.keyword !== sanitized) {
+      filter.keyword = sanitized;
+    }
+  }
+
+  // 2. Clear đồng hồ đếm ngược cũ nếu người dùng vẫn đang gõ liên tục
+  if (searchTimeout) {
+    clearTimeout(searchTimeout);
+  }
+
+  // 3. Đặt đồng hồ 300ms, nếu sau 0.3s không gõ thêm phím nào nữa thì mới gọi API
+  searchTimeout = setTimeout(() => {
+    handleSearch();
+  }, 300);
 };
 
 // ==========================================
@@ -87,6 +108,12 @@ const handleSearch = () => {
 const handlePageChange = (page: number) => {
   filter.page = page;
   fetchData();
+};
+
+// Hàm xử lý khi đổi số dòng / trang
+const handleSizeChange = (size: number) => {
+  filter.limit = size;
+  handleSearch(); // Đổi size thì đưa về trang 1
 };
 
 const handleSubmitReview = async (row: DiscTemplate) => {
@@ -159,12 +186,31 @@ const handleClone = (row: DiscTemplate) => {
 };
 
 const handleDelete = async (row: DiscTemplate) => {
-  await ElMessageBox.confirm("Chắc chắn xóa (ẩn)?", "Warning", {
-    type: "warning",
-  });
-  await DiscService.updateStatus(row.id, DiscStatus.DEPRECATED);
-  ElMessage.success("Đã xóa");
-  fetchData();
+  try {
+    if (row.status === DiscStatus.DRAFT) {
+      // LUỒNG 1: Bản nháp -> Cảnh báo đỏ và Xóa vĩnh viễn
+      await ElMessageBox.confirm(
+        `Đề thi "${row.title}" đang là Bản nháp. Bạn có chắc chắn muốn XÓA VĨNH VIỄN không?`,
+        "Xóa bản nháp",
+        { confirmButtonText: "Xóa vĩnh viễn", cancelButtonText: "Hủy", type: "error" },
+      );
+      await DiscService.deleteTemplate(row.id);
+      ElMessage.success("Đã xóa vĩnh viễn bản nháp");
+      
+    } else {
+      // LUỒNG 2: Đã sử dụng -> Cảnh báo vàng và Xóa ẩn
+      await ElMessageBox.confirm(
+        `Đề thi "${row.title}" đã được sử dụng. Hệ thống sẽ vô hiệu hóa (Xóa ẩn) để giữ lại lịch sử làm bài. Tiếp tục?`,
+        "Vô hiệu hóa đề thi",
+        { confirmButtonText: "Xóa ẩn", cancelButtonText: "Hủy", type: "warning" },
+      );
+      await DiscService.updateStatus(row.id, DiscStatus.DEPRECATED);
+      ElMessage.success("Đã vô hiệu hóa đề thi");
+    }
+    fetchData();
+  } catch (e) {
+    if (e !== "cancel") ElMessage.error("Thao tác thất bại");
+  }
 };
 
 const goToCreate = () => router.push("/admin/disc/templates/create");
@@ -210,6 +256,8 @@ onMounted(async () => {
   }
   fetchData();
 });
+
+
 </script>
 
 <template>
@@ -259,7 +307,6 @@ onMounted(async () => {
               maxlength="100"
               class="w-full"
               @input="handleKeywordInput"
-              @change="handleSearch"
             >
               <template #prefix
                 ><el-icon><Search /></el-icon
@@ -394,12 +441,12 @@ onMounted(async () => {
 
           <el-table-column
             label="Thao tác"
-            width="200"
+            width="240" 
             align="right"
             fixed="right"
           >
             <template #default="{ row }">
-              <div class="flex justify-end items-center gap-1">
+              <div class="flex justify-end items-center gap-1.5 flex-nowrap">
                 <el-tooltip
                   v-if="!isOfficeAdmin && row.status === DiscStatus.DRAFT"
                   content="Gửi duyệt"
@@ -410,7 +457,7 @@ onMounted(async () => {
                     type="success"
                     plain
                     size="small"
-                    class="!px-2"
+                    class="!px-2 shrink-0"
                     @click="handleSubmitReview(row)"
                   >
                     <el-icon><Promotion /></el-icon>
@@ -424,7 +471,7 @@ onMounted(async () => {
                       row.status === DiscStatus.DRAFT)
                   "
                   v-permission="'DISC_TEMPLATE_PUBLISH'"
-                  class="flex items-center bg-orange-50/50 p-1 rounded-lg border border-orange-100 mr-1"
+                  class="flex items-center gap-1.5 bg-orange-50/50 py-1 px-1.5 rounded-lg border border-orange-100 shrink-0"
                 >
                   <el-tooltip
                     :content="
@@ -437,7 +484,7 @@ onMounted(async () => {
                       type="success"
                       size="small"
                       circle
-                      class="shadow-sm"
+                      class="shadow-sm !m-0"
                       @click="handleApprove(row, true)"
                     >
                       <el-icon><Check /></el-icon>
@@ -452,7 +499,7 @@ onMounted(async () => {
                       type="danger"
                       size="small"
                       circle
-                      class="shadow-sm ml-1"
+                      class="shadow-sm !m-0"
                       @click="handleApprove(row, false)"
                     >
                       <el-icon><Close /></el-icon>
@@ -460,50 +507,51 @@ onMounted(async () => {
                   </el-tooltip>
                 </div>
 
-                <el-tooltip content="Chỉnh sửa" placement="top">
+                <el-tooltip 
+                  v-if="row.status !== DiscStatus.PUBLISHED && authStore.hasPermission('DISC_TEMPLATE_UPDATE')" 
+                  content="Chỉnh sửa" 
+                  placement="top"
+                >
                   <el-button
-                    v-if="row.status !== DiscStatus.PUBLISHED"
-                    v-permission="'DISC_TEMPLATE_UPDATE'"
                     type="primary"
                     link
-                    class="!p-2 hover:bg-blue-50 rounded-md transition-colors"
+                    class="!p-2 hover:bg-blue-50 rounded-md transition-colors shrink-0"
                     @click="goToEdit(row.id)"
                   >
                     <el-icon size="18"><Edit /></el-icon>
                   </el-button>
                 </el-tooltip>
 
-                <el-tooltip content="Nhân bản" placement="top">
+                <el-tooltip 
+                  v-if="authStore.hasPermission('DISC_TEMPLATE_CLONE')" 
+                  content="Nhân bản" 
+                  placement="top"
+                >
                   <el-button
-                    v-permission="'DISC_TEMPLATE_CLONE'"
                     type="warning"
                     link
-                    class="!p-2 hover:bg-orange-50 rounded-md transition-colors"
+                    class="!p-2 hover:bg-orange-50 rounded-md transition-colors shrink-0"
                     @click="handleClone(row)"
                   >
                     <el-icon size="18"><CopyDocument /></el-icon>
                   </el-button>
                 </el-tooltip>
 
-                <el-dropdown trigger="click" placement="bottom-end">
-                  <el-button
-                    link
-                    class="!p-2 hover:bg-slate-100 rounded-md transition-colors"
-                  >
-                    <el-icon size="18" class="rotate-90 text-slate-500"
-                      ><MoreFilled
-                    /></el-icon>
+                <el-dropdown trigger="click" placement="bottom-end" class="shrink-0">
+                  <el-button link class="!p-2 hover:bg-slate-100 rounded-md transition-colors">
+                    <el-icon size="18" class="rotate-90 text-slate-500"><MoreFilled /></el-icon>
                   </el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
                       <el-dropdown-item
-                        v-permission="'DISC_TEMPLATE_VIEW'"
+                        v-if="authStore.hasPermission('DISC_TEMPLATE_VIEW')"
                         :icon="View"
                       >
                         Xem trước
                       </el-dropdown-item>
+                      
                       <el-dropdown-item
-                        v-permission="'DISC_TEMPLATE_DELETE'"
+                        v-if="authStore.hasPermission('DISC_TEMPLATE_DELETE')"
                         :icon="Delete"
                         class="!text-red-600 hover:!bg-red-50"
                         @click="handleDelete(row)"
@@ -519,18 +567,23 @@ onMounted(async () => {
         </el-table>
 
         <div
-          class="flex justify-between items-center mt-6 pt-4 border-t border-slate-100"
+          class="flex flex-col md:flex-row justify-between items-center mt-6 pt-4 border-t border-slate-100 gap-4"
         >
           <span class="text-sm text-slate-500">
-            Tổng cộng <strong class="text-slate-800">{{ total }}</strong> bản
-            ghi
+            Tổng cộng
+            <strong class="text-slate-800">{{ total || 0 }}</strong> bản ghi
           </span>
           <el-pagination
+            v-if="(total || 0) > 0"
             background
-            layout="prev, pager, next"
-            :total="total"
+            layout="sizes, prev, pager, next"
+            :total="total || 0"
+            :current-page="filter.page"
             :page-size="filter.limit"
+            :page-sizes="[10, 20, 50]"
+            class="justify-end"
             @current-change="handlePageChange"
+            @size-change="handleSizeChange"
           />
         </div>
       </div>
@@ -539,12 +592,16 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-/* Tuỳ chỉnh nhẹ lại Element Plus Pagination để đồng bộ với theme bo tròn */
 :deep(.el-pagination.is-background .el-pager li) {
   border-radius: 6px;
 }
 :deep(.el-pagination.is-background .btn-next),
 :deep(.el-pagination.is-background .btn-prev) {
   border-radius: 6px;
+}
+:deep(.el-input__wrapper),
+:deep(.el-select__wrapper) {
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05) !important;
+  border-radius: 8px;
 }
 </style>

@@ -88,6 +88,10 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
 
     // Helper function để map dữ liệu
     private DiscTemplateResponse mapToDTO(DiscTest entity) {
+        // 1. Tái sử dụng logic đếm câu hỏi giống hệt trang Detail
+        int realQuestionCount = discQuestionRepository.countByDiscTestIdAndStatus(entity.getId(), DiscQuestionStatus.ACTIVE);
+        int estimatedDuration = (int) Math.ceil((realQuestionCount * 0.5) + 1);
+
         return DiscTemplateResponse.builder()
                 .id(entity.getId())
                 .code(entity.getCode())
@@ -95,6 +99,9 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
                 .description(entity.getDescription())
                 .price(entity.getPrice() != null ? entity.getPrice() : BigDecimal.ZERO)
                 .targetType(entity.getTargetType().name())
+                // 2. Bổ sung thêm 2 trường này vào DTO trả về
+                .totalQuestions(realQuestionCount)
+                .estimatedDuration(estimatedDuration)
                 .build();
     }
 

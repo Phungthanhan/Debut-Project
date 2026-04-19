@@ -39,14 +39,34 @@ export const useDiscStore = defineStore('disc', {
 
   // 3. ACTIONS: Logic nghiệp vụ & Gọi API
   actions: {
-    // A. Lấy danh sách (Gọi từ màn hình List)
     async fetchTemplates(params: any) {
       this.loading = true;
       try {
         const res = await DiscService.getTemplates(params);
         if (res.code === 1000) {
-          this.templates = res.result.content;
-          this.totalTemplates = res.result.totalElements;
+          const resultData = res.result as any;
+          
+          if (resultData && resultData.content) {
+             this.templates = resultData.content;
+             
+             // [FIX TỔNG SỐ BẢN GHI]: Lưới lọc nhiều tầng giống trang Queue
+             if (resultData.page && resultData.page.totalElements !== undefined) {
+                 this.totalTemplates = resultData.page.totalElements;
+             } 
+             else if (resultData.totalElements !== undefined) {
+                 this.totalTemplates = resultData.totalElements;
+             } 
+             else {
+                 this.totalTemplates = resultData.content.length || 0;
+             }
+             
+          } else if (Array.isArray(resultData)) {
+             this.templates = resultData;
+             this.totalTemplates = resultData.length;
+          } else {
+             this.templates = [];
+             this.totalTemplates = 0;
+          }
         }
       } catch (error) {
         console.error(error);
