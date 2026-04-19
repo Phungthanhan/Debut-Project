@@ -187,28 +187,23 @@ public interface ClassBookingRepository extends JpaRepository<ClassBooking, Long
     // =========================================================================
     @Query("SELECT cb FROM ClassBooking cb " +
             "JOIN ClassEntity c ON cb.matchedClassId = c.id " +
-            "JOIN SessionBlueprint sb ON cb.blueprintId = sb.id " +
             "WHERE cb.status = 'CONFIRMED' " +
-            "AND c.status = 'COMPLETED' " +
-            "AND (sb.surveyId IS NULL OR EXISTS (" +
-            "   SELECT 1 FROM CoachingSurveyResponse csr " +
-            "   WHERE csr.surveyId = sb.surveyId AND csr.studentId = cb.studentId" +
-            "))")
+            "AND c.status = 'COMPLETED'")
     List<ClassBooking> findReadyToSplitBookings();
 
-    @Query("SELECT bp.surveyId FROM ClassBooking cb " +
-            "JOIN ClassEntity c ON cb.matchedClassId = c.id " +
-            "JOIN SessionBlueprint bp ON cb.blueprintId = bp.id " +
-            "WHERE cb.studentId = :userId " +
-            "AND cb.status = 'CONFIRMED' " + // Vé đã được duyệt vào học
-            "AND c.status = 'COMPLETED' " +  // Lớp đã kết thúc
-            "AND bp.surveyId IS NOT NULL " + // Blueprint có bài khảo sát
-            "AND NOT EXISTS (" +
-            "    SELECT 1 FROM CoachingSurveyResponse csr " +
-            "    WHERE csr.surveyId = bp.surveyId " +
-            "    AND csr.studentId = :userId" +
-            ")")
-    Long findFirstPendingSurveyId(@Param("userId") Long userId);
+//    @Query("SELECT bp.surveyId FROM ClassBooking cb " +
+//            "JOIN ClassEntity c ON cb.matchedClassId = c.id " +
+//            "JOIN SessionBlueprint bp ON cb.blueprintId = bp.id " +
+//            "WHERE cb.studentId = :userId " +
+//            "AND cb.status = 'CONFIRMED' " + // Vé đã được duyệt vào học
+//            "AND c.status = 'COMPLETED' " +  // Lớp đã kết thúc
+//            "AND bp.surveyId IS NOT NULL " + // Blueprint có bài khảo sát
+//            "AND NOT EXISTS (" +
+//            "    SELECT 1 FROM CoachingSurveyResponse csr " +
+//            "    WHERE csr.surveyId = bp.surveyId " +
+//            "    AND csr.studentId = :userId" +
+//            ")")
+//    Long findFirstPendingSurveyId(@Param("userId") Long userId);
 
     List<ClassBooking> findByMatchedClassIdAndStatus(Long classId, BookingStatus status);
 

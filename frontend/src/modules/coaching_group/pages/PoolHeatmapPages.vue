@@ -140,7 +140,7 @@
                 <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 p-5 bg-gray-50/50">
                   <el-tooltip v-for="(item, idx) in pathwayGroup" :key="idx" content="Click để kéo-thả ghép lớp" placement="top">
                     <div class="relative rounded-2xl p-6 border-2 transition-all duration-300 cursor-pointer hover:-translate-y-1.5"
-                         :class="getHeatmapColor(item.waiting_count, item.has_overdue)"
+                         :class="getHeatmapColor(item.waiting_count, item.has_overdue, item.tag_key)"
                          @click="openDetails(item, targetKey.toString(), pathwayKey.toString())">
                       
                       <div v-if="item.has_overdue" class="absolute -top-3 -right-3 w-8 h-8 flex items-center justify-center bg-red-500 rounded-full text-white text-lg animate-bounce drop-shadow-md border-2 border-white z-10">🚨</div>
@@ -358,7 +358,12 @@ const groupedHeatmap = computed(() => {
 // Helper Functions
 const calculateTotalWaiting = (pathwayGroup: any[]) => pathwayGroup.reduce((sum, item) => sum + item.waiting_count, 0);
 const formatTargetType = (key: string) => key === 'TARGET_9_11' ? 'Lớp 9 đến Lớp 11' : key === 'TARGET_12' ? 'Lớp 12 & Đại học' : key;
-const getHeatmapColor = (count: number, hasOverdue: boolean) => {
+const getHeatmapColor = (count: number, hasOverdue: boolean, tagKey?: string) => {
+  // 🔥 Nếu là ô Nợ Survey -> Đổi sang màu Xám sọc đứt nét
+  if (tagKey && tagKey.includes('CHƯA LÀM KHẢO SÁT')) {
+    return 'bg-gray-100 text-gray-500 border-gray-300 border-dashed opacity-80 hover:opacity-100';
+  }
+  
   if (hasOverdue) return 'bg-red-50 text-red-900 border-red-300 shadow-[0_0_15px_rgba(239,68,68,0.3)] hover:shadow-[0_0_20px_rgba(239,68,68,0.5)] hover:border-red-400';
   if (count >= 5) return 'bg-gradient-to-br from-indigo-500 to-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-200/50 hover:shadow-indigo-300/60';
   if (count >= 2) return 'bg-blue-50/80 text-blue-900 border-blue-200 hover:bg-blue-100 hover:border-blue-300';

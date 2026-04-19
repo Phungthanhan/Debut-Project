@@ -217,6 +217,23 @@ const openCoachingDetail = (session: any) => {
     </div>
 
     <div class="container mx-auto px-4 py-8">
+
+      <div v-if="store.pendingSurvey" class="mb-8 bg-gradient-to-r from-orange-50 to-red-50 border border-orange-200 rounded-2xl p-5 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4 animate-in fade-in zoom-in duration-300">
+        <div class="flex items-center gap-4">
+          <div class="w-12 h-12 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center shrink-0 animate-bounce">
+            <AlertTriangle class="w-6 h-6" />
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-gray-900">Bạn có một bài đánh giá chưa hoàn thành!</h3>
+            <p class="text-sm text-gray-600 mt-1">
+              Vui lòng hoàn tất bài <strong class="text-orange-600">"{{ store.pendingSurvey.title }}"</strong> để hệ thống AI sắp xếp lộ trình tiếp theo cho bạn.
+            </p>
+          </div>
+        </div>
+        <button @click="router.push('/enrollment/survey-submit')" class="w-full md:w-auto px-6 py-3 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl shadow-md shadow-orange-200 transition-all whitespace-nowrap flex items-center justify-center gap-2">
+          Làm bài ngay
+        </button>
+      </div>
       
       <div v-if="store.isFetchingClasses || store.isFetchingCoaching" class="flex flex-col items-center justify-center py-20">
         <Loader2 class="w-10 h-10 animate-spin text-blue-500 mb-3" />

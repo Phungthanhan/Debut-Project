@@ -13,4 +13,6 @@ public interface StudentJourneyRepository extends JpaRepository<StudentJourney, 
     List<StudentJourney> findAllByStudentId(Long studentId);
     // Tìm hành trình đang học của 1 user
     Optional<StudentJourney> findByStudentIdAndStatus(Long studentId, JourneyStatus status);
+
+    Optional<StudentJourney> findByStudentIdAndPathwayId(Long studentId, Long pathwayId);
 }

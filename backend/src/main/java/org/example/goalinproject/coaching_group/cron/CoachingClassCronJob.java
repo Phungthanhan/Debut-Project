@@ -26,7 +26,7 @@ public class CoachingClassCronJob {
     private final InstructorAvailabilityRepository instructorAvailabilityRepository;
     private final WalletOtpRepository otpRepository;
     // Chạy mỗi 15 phút một lần
-    @Scheduled(cron = "0 0/15 * * * *")
+    @Scheduled(cron = "0 0/1 * * * *")
     @Transactional
     public void autoCompleteClasses() {
         log.info("[CRONJOB] Đang quét các lớp học đã qua thời gian kết thúc...");

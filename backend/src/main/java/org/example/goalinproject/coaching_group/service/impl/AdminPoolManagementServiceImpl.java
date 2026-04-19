@@ -479,11 +479,18 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
             StudentProfiles profile = studentProfileRepository.findByUserId(booking.getStudentId()).orElse(null);
             boolean isInOtherDraft = booking.getStatus() == BookingStatus.PROPOSED_MATCH && booking.getMatchedClassId() != null;
 
-            String discType = "N/A";
-            List<BlueprintMatchingTag> tags = blueprintMatchingTagRepository.findByBlueprintId((booking.getBlueprintId()));
-            if (!tags.isEmpty()) {
-                Tag tag = tagRepository.findById(tags.get(0).getTagId()).orElse(null);
-                if (tag != null) discType = tag.getTagKey();
+            // 🔥 FIX 1: Lấy chuẩn xác DISC Type từ Hồ sơ học sinh
+            String actualDiscType = (profile != null && profile.getLatestDiscType() != null)
+                    ? profile.getLatestDiscType()
+                    : "CHƯA TEST";
+
+            // 🔥 FIX 2: Bổ sung Pathway (Lộ trình) để UI không bị null
+            String pName = "N/A";
+            if (booking.getPathwayId() != null) {
+                CoachingPathway pathway = pathwayRepository.findById(booking.getPathwayId()).orElse(null);
+                if (pathway != null) {
+                    pName = pathway.getName();
+                }
             }
 
             return StudentInClassResponse.builder()
@@ -491,11 +498,19 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
                     .studentId(booking.getStudentId())
                     .studentName(profile != null && profile.getFullName() != null ? profile.getFullName() : "Học viên ẩn danh")
                     .targetType(profile != null ? profile.getTargetType() : "UNKNOWN")
-                    .discType(discType)
+
+                    // Gắn lại đúng biến
+                    .discType(actualDiscType)
+
                     .classId(booking.getMatchedClassId())
                     .createdAt(booking.getWaitingSince() != null ? booking.getWaitingSince() : booking.getCreatedAt())
                     .isInOtherDraft(isInOtherDraft)
                     .isAlreadyMatched(false)
+
+                    // Gắn nốt các trường còn thiếu
+                    .pathwayId(booking.getPathwayId())
+                    .pathwayName(pName)
+                    .bookingStatus(booking.getStatus() != null ? booking.getStatus().name() : null)
                     .build();
         }).collect(Collectors.toList());
     }

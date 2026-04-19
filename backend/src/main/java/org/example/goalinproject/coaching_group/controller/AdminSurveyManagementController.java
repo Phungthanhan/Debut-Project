@@ -3,6 +3,7 @@ package org.example.goalinproject.coaching_group.controller;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.coaching_group.dto.request.ConfigureSurveyRulesRequest;
 import org.example.goalinproject.coaching_group.dto.request.CreateSurveyRequest;
+import org.example.goalinproject.coaching_group.dto.response.SurveyAnalyticsResponse;
 import org.example.goalinproject.coaching_group.service.AdminSurveyManagementService;
 import org.example.goalinproject.common.constant.CoachingGroupPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
@@ -118,6 +119,17 @@ public class AdminSurveyManagementController { // Đổi tên class một chút 
         return ApiResponse.<Boolean>builder()
                 .code(1000)
                 .message("Cập nhật bài khảo sát thành công")
+                .result(result)
+                .build();
+    }
+
+    @GetMapping("/{id}/analytics")
+    @PreAuthorize("hasAuthority('" + CoachingGroupPermissions.COACHING_SURVEY_VIEW + "')")
+    public ApiResponse<SurveyAnalyticsResponse> getSurveyAnalytics(@PathVariable("id") Long id) {
+        SurveyAnalyticsResponse result = adminSurveyManagementService.getSurveyAnalytics(id);
+        return ApiResponse.<SurveyAnalyticsResponse>builder()
+                .code(1000)
+                .message("Lấy dữ liệu thống kê thành công")
                 .result(result)
                 .build();
     }
