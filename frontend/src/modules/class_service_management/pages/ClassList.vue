@@ -302,7 +302,13 @@
                     </el-button>
                   </el-tooltip>
 
-                  <el-tooltip content="Đổi Trợ giảng" placement="top" v-if="!['CLOSED', 'CANCELLED'].includes(row.status)">
+                  <el-tooltip content="Xem chi tiết" placement="top" v-else>
+                    <el-button type="info" plain circle size="small" @click="handleEdit(row.id)">
+                      <el-icon><View /></el-icon>
+                    </el-button>
+                  </el-tooltip>
+
+                  <el-tooltip content="Đổi Trợ giảng" placement="top" v-if="['DRAFT', 'OPEN'].includes(row.status)">
                     <el-button type="warning" plain circle size="small" @click="openOperatorModal(row)">
                       <el-icon><User /></el-icon>
                     </el-button>
@@ -456,6 +462,7 @@ import {
   Search,
   Refresh, 
   Calendar,
+  View,
   Platform,
 } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
@@ -763,6 +770,9 @@ const getStatusColor = (status: string) => {
       return "info";
     case "CANCELLED":
       return "danger";
+    
+    case "COMPLETED":
+      return "success";
     default:
       return "info";
   }
@@ -782,6 +792,9 @@ const getStatusLabel = (status: string) => {
       return "Đã đóng";
     case "CANCELLED":
       return "Đã hủy";
+    
+    case "COMPLETED":
+      return "Đã hoàn thành";
     default:
       return status;
   }
