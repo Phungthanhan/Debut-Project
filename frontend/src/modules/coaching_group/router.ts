@@ -43,7 +43,7 @@ export const coachingStudentRoutes: RouteRecordRaw[] = [
     meta: { title: 'Xác nhận vào lớp', requiresAuth: true }
   },
   {
-    path: 'coaching-group/wallet',//ok
+    path: '/wallet',//ok
     name: 'MyCreditWallet',
     component: () => import('./pages/WalletPage.vue'),
     meta: { title: 'Ví tín dụng', requiresAuth: true }

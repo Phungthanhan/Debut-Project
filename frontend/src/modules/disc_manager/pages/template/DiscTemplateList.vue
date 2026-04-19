@@ -14,6 +14,9 @@ import {
   Check,
   Close,
   Lock,
+  User, // Thêm Icon User
+  Document, // Thêm Icon Document
+  Filter, // Thêm Icon Filter
 } from "@element-plus/icons-vue";
 
 // 1. Import Store & Service
@@ -54,12 +57,9 @@ const loading = computed(() => discStore.loading);
 // VALIDATION LOGIC
 // ==========================================
 
-// Validate ô tìm kiếm ngay khi gõ (Chặn HTML & Ký tự đặc biệt)
 const handleKeywordInput = (val: string) => {
   if (!val) return;
-  // 1. Loại bỏ các thẻ giống HTML (<tag>)
   let sanitized = val.replace(/<[^>]*>?/gm, "");
-  // 2. Chỉ cho phép chữ (có dấu), số, khoảng trắng, dấu -, _
   sanitized = sanitized.replace(/[^\w\s\-_À-ỹ]/gi, "");
   filter.keyword = sanitized;
 };
@@ -72,7 +72,7 @@ const fetchData = () => {
   const params = {
     page: filter.page,
     limit: filter.limit,
-    keyword: filter.keyword.trim() || undefined, // Trim trước khi gửi lên API
+    keyword: filter.keyword.trim() || undefined,
     status: filter.status || undefined,
     accessLevel: filter.accessLevel || undefined,
   };
@@ -109,7 +109,6 @@ const handleApprove = async (row: DiscTemplate, isApproved: boolean) => {
     let rejectReason = "";
 
     if (!isApproved) {
-      // Validate Prompt: Lý do từ chối
       const { value } = await ElMessageBox.prompt(
         "Vui lòng nhập lý do từ chối:",
         "Từ chối duyệt",
@@ -117,17 +116,12 @@ const handleApprove = async (row: DiscTemplate, isApproved: boolean) => {
           confirmButtonText: "Trả về",
           cancelButtonText: "Hủy",
           inputPlaceholder: "Nhập lý do...",
-          // Hàm Validate Custom cho Prompt
           inputValidator: (val) => {
-            if (!val || val.trim().length === 0) {
+            if (!val || val.trim().length === 0)
               return "Lý do không được để trống!";
-            }
-            if (val.length > 255) {
-              return "Lý do quá dài (tối đa 255 ký tự).";
-            }
-            if (/<[^>]*>?/gm.test(val)) {
+            if (val.length > 255) return "Lý do quá dài (tối đa 255 ký tự).";
+            if (/<[^>]*>?/gm.test(val))
               return "Lý do không được chứa thẻ HTML!";
-            }
             return true;
           },
         },
@@ -176,7 +170,7 @@ const handleDelete = async (row: DiscTemplate) => {
 const goToCreate = () => router.push("/admin/disc/templates/create");
 const goToEdit = (id: number) => router.push(`/admin/disc/templates/${id}`);
 
-// Helper Styles
+// Helper Styles đã được tinh chỉnh màu sắc cho "Tây" hơn
 const getStatusTag = (status: DiscStatus) => {
   switch (status) {
     case DiscStatus.PUBLISHED:
@@ -195,11 +189,13 @@ const getStatusTag = (status: DiscStatus) => {
 const getAccessLevelStyle = (level: DiscAccessLevel) => {
   switch (level) {
     case DiscAccessLevel.OPEN:
-      return { color: "#10b981", borderColor: "#10b981", bg: "#ecfdf5" };
+      return { color: "#059669", borderColor: "#a7f3d0", bg: "#ecfdf5" };
     case DiscAccessLevel.INTERNAL:
-      return { color: "#3b82f6", borderColor: "#3b82f6", bg: "#eff6ff" };
+      return { color: "#2563eb", borderColor: "#bfdbfe", bg: "#eff6ff" };
+    case DiscAccessLevel.PRIVATE_LINK:
+      return { color: "#7c3aed", borderColor: "#ddd6fe", bg: "#f5f3ff" };
     default:
-      return { color: "#6b7280", borderColor: "#dcdfe6", bg: "#f9fafb" };
+      return { color: "#4b5563", borderColor: "#e5e7eb", bg: "#f9fafb" };
   }
 };
 
@@ -217,254 +213,338 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page p-6">
-    <div class="bg-white p-6 rounded-lg shadow-sm">
-      <div class="flex justify-between items-center mb-6">
-        <div>
-          <h1 class="text-2xl font-bold text-gray-800">Quản lý Đề thi DISC</h1>
-          <p class="text-gray-500 text-sm">
-            Phân quyền, phê duyệt và xuất bản đề thi.
-          </p>
+  <div class="page min-h-screen bg-slate-50 p-4 md:p-8">
+    <div
+      class="mx-auto max-w-7xl bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden"
+    >
+      <div
+        class="p-6 md:p-8 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4"
+      >
+        <div class="flex items-center gap-4">
+          <div
+            class="flex items-center justify-center w-12 h-12 bg-blue-50 text-blue-600 rounded-xl"
+          >
+            <el-icon :size="24"><Document /></el-icon>
+          </div>
+          <div>
+            <h1 class="text-2xl font-bold text-slate-800 tracking-tight">
+              Quản lý Đề thi DISC
+            </h1>
+            <p class="text-slate-500 text-sm mt-1">
+              Khởi tạo, phân quyền, phê duyệt và xuất bản đề thi trắc nghiệm
+              tính cách.
+            </p>
+          </div>
         </div>
         <el-button
           v-permission="'DISC_TEMPLATE_CREATE'"
           type="primary"
           size="large"
+          class="!rounded-lg shadow-blue-500/30 shadow-md hover:shadow-lg transition-shadow"
           @click="goToCreate"
         >
-          <el-icon class="mr-2"><Plus /></el-icon> Tạo đề mới
+          <el-icon class="mr-2"><Plus /></el-icon> Thêm Đề Mới
         </el-button>
       </div>
 
-      <div
-        class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6 bg-gray-50 p-4 rounded-lg"
-      >
-        <el-input
-          v-model="filter.keyword"
-          placeholder="Tìm kiếm..."
-          clearable
-          maxlength="100"
-          @input="handleKeywordInput"
-          @change="handleSearch"
+      <div class="p-6 md:p-8">
+        <div
+          class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-6 flex flex-col md:flex-row gap-4"
         >
-          <template #prefix
-            ><el-icon><Search /></el-icon
-          ></template>
-        </el-input>
+          <div class="flex-1">
+            <el-input
+              v-model="filter.keyword"
+              placeholder="Tìm kiếm tên đề thi, mã code..."
+              clearable
+              maxlength="100"
+              class="w-full"
+              @input="handleKeywordInput"
+              @change="handleSearch"
+            >
+              <template #prefix
+                ><el-icon><Search /></el-icon
+              ></template>
+            </el-input>
+          </div>
 
-        <el-select
-          v-model="filter.status"
-          placeholder="Trạng thái"
-          clearable
-          @change="handleSearch"
+          <div class="flex gap-4 w-full md:w-auto">
+            <el-select
+              v-model="filter.status"
+              placeholder="Trạng thái"
+              clearable
+              class="w-full md:w-44"
+              @change="handleSearch"
+            >
+              <template #prefix
+                ><el-icon><Filter /></el-icon
+              ></template>
+              <el-option
+                label="Đang chạy (Published)"
+                :value="DiscStatus.PUBLISHED"
+              />
+              <el-option
+                label="Chờ duyệt (Pending)"
+                :value="DiscStatus.PENDING_REVIEW"
+              />
+              <el-option label="Bản nháp (Draft)" :value="DiscStatus.DRAFT" />
+              <el-option
+                label="Đã ẩn (Deprecated)"
+                :value="DiscStatus.DEPRECATED"
+              />
+            </el-select>
+
+            <el-select
+              v-model="filter.accessLevel"
+              placeholder="Phạm vi"
+              clearable
+              class="w-full md:w-44"
+              @change="handleSearch"
+            >
+              <template #prefix
+                ><el-icon><Lock /></el-icon
+              ></template>
+              <el-option label="Công khai" :value="DiscAccessLevel.OPEN" />
+              <el-option label="Nội bộ" :value="DiscAccessLevel.INTERNAL" />
+              <el-option
+                label="Riêng tư"
+                :value="DiscAccessLevel.PRIVATE_LINK"
+              />
+            </el-select>
+          </div>
+        </div>
+
+        <el-table
+          :data="tableData"
+          v-loading="loading"
+          style="width: 100%"
+          :header-cell-style="{
+            background: '#f8fafc',
+            color: '#64748b',
+            fontWeight: '600',
+          }"
+          class="rounded-lg overflow-hidden border border-slate-100"
         >
-          <el-option
-            label="Đang chạy (Published)"
-            :value="DiscStatus.PUBLISHED"
-          />
-          <el-option
-            label="Chờ duyệt (Pending)"
-            :value="DiscStatus.PENDING_REVIEW"
-          />
-          <el-option label="Bản nháp (Draft)" :value="DiscStatus.DRAFT" />
-          <el-option
-            label="Đã ẩn (Deprecated)"
-            :value="DiscStatus.DEPRECATED"
-          />
-        </el-select>
-        <el-select
-          v-model="filter.accessLevel"
-          placeholder="Phạm vi"
-          clearable
-          @change="handleSearch"
-        >
-          <el-option label="Công khai" :value="DiscAccessLevel.OPEN" />
-          <el-option label="Nội bộ" :value="DiscAccessLevel.INTERNAL" />
-          <el-option label="Riêng tư" :value="DiscAccessLevel.PRIVATE_LINK" />
-        </el-select>
-      </div>
-
-      <el-table :data="tableData" v-loading="loading" style="width: 100%">
-        <el-table-column label="Thông tin đề thi" min-width="280">
-          <template #default="{ row }">
-            <div class="flex flex-col gap-1">
-              <div
-                class="font-bold text-gray-800 text-base hover:text-blue-600 cursor-pointer"
-                @click="goToEdit(row.id)"
-              >
-                {{ row.title }}
-              </div>
-
-              <div class="flex items-center gap-2">
-                <el-tag
-                  size="small"
-                  type="info"
-                  effect="plain"
-                  class="font-mono"
-                  >{{ row.code }}</el-tag
-                >
-
-                <div
-                  v-if="row.createdBy"
-                  class="flex items-center gap-1 text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full"
-                >
-                  <span class="font-semibold">👤 {{ row.createdBy }}</span>
+          <el-table-column label="Thông tin đề thi" min-width="320">
+            <template #default="{ row }">
+              <div class="flex items-start gap-3 py-1">
+                <div class="mt-1 text-slate-400">
+                  <el-icon :size="18"><Document /></el-icon>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <span
+                    class="font-semibold text-slate-800 text-base hover:text-blue-600 cursor-pointer transition-colors"
+                    @click="goToEdit(row.id)"
+                  >
+                    {{ row.title }}
+                  </span>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <el-tag
+                      size="small"
+                      type="info"
+                      class="font-mono bg-slate-100 border-slate-200 text-slate-600"
+                    >
+                      {{ row.code }}
+                    </el-tag>
+                    <div
+                      v-if="row.createdBy"
+                      class="flex items-center gap-1.5 text-xs text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md"
+                    >
+                      <el-icon><User /></el-icon>
+                      <span class="font-medium">{{ row.createdBy }}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </template>
-        </el-table-column>
+            </template>
+          </el-table-column>
 
-        <el-table-column label="Trạng thái" width="150" align="center">
-          <template #default="{ row }">
-            <div
-              v-if="row.status === DiscStatus.PENDING_REVIEW"
-              class="animate-pulse"
-            >
-              <el-tag type="warning" effect="dark" round>Chờ duyệt</el-tag>
-            </div>
-            <el-tag
-              v-else
-              :type="getStatusTag(row.status).type"
-              effect="light"
-              round
-            >
-              {{ getStatusTag(row.status).label }}
-            </el-tag>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="Phạm vi" width="140" align="center">
-          <template #default="{ row }">
-            <span
-              class="text-xs font-bold px-2 py-1 rounded border"
-              :style="getAccessLevelStyle(row.accessLevel)"
-            >
-              {{ row.accessLevel }}
-            </span>
-          </template>
-        </el-table-column>
-
-        <el-table-column
-          label="Hành động"
-          width="220"
-          align="right"
-          fixed="right"
-        >
-          <template #default="{ row }">
-            <div class="flex justify-end items-center gap-2">
-              <el-tooltip
-                v-if="!isOfficeAdmin && row.status === DiscStatus.DRAFT"
-                content="Gửi duyệt"
-              >
-                <el-button
-                  v-permission="'DISC_TEMPLATE_UPDATE'"
-                  type="success"
-                  plain
-                  size="small"
-                  @click="handleSubmitReview(row)"
+          <el-table-column label="Trạng thái" width="160" align="center">
+            <template #default="{ row }">
+              <div class="flex items-center justify-center">
+                <el-tag
+                  :type="getStatusTag(row.status).type"
+                  effect="light"
+                  round
+                  class="!border-0 px-3 py-1 font-medium shadow-sm flex items-center gap-1.5"
                 >
-                  <el-icon class="mr-1"><Promotion /></el-icon> Gửi
-                </el-button>
-              </el-tooltip>
-
-              <div
-                v-if="
-                  isOfficeAdmin &&
-                  (row.status === DiscStatus.PENDING_REVIEW ||
-                    row.status === DiscStatus.DRAFT)
-                "
-                v-permission="'DISC_TEMPLATE_PUBLISH'"
-                class="flex bg-orange-50 px-2 py-1 rounded border border-orange-200"
-              >
-                <el-tooltip
-                  :content="
-                    row.status === DiscStatus.DRAFT
-                      ? 'Xuất bản ngay'
-                      : 'Duyệt & Xuất bản'
-                  "
-                >
-                  <el-button
-                    type="success"
-                    size="small"
-                    circle
-                    @click="handleApprove(row, true)"
-                  >
-                    <el-icon><Check /></el-icon>
-                  </el-button>
-                </el-tooltip>
-
-                <el-tooltip
-                  v-if="row.status === DiscStatus.PENDING_REVIEW"
-                  content="Từ chối / Trả về"
-                >
-                  <el-button
-                    type="danger"
-                    size="small"
-                    circle
-                    @click="handleApprove(row, false)"
-                  >
-                    <el-icon><Close /></el-icon>
-                  </el-button>
-                </el-tooltip>
+                  <span
+                    v-if="row.status === DiscStatus.PENDING_REVIEW"
+                    class="w-2 h-2 rounded-full bg-orange-400 animate-pulse"
+                  ></span>
+                  {{ getStatusTag(row.status).label }}
+                </el-tag>
               </div>
+            </template>
+          </el-table-column>
 
-              <el-tooltip content="Chỉnh sửa">
-                <el-button
-                  v-if="row.status !== DiscStatus.PUBLISHED"
-                  v-permission="'DISC_TEMPLATE_UPDATE'"
-                  type="primary"
-                  link
-                  @click="goToEdit(row.id)"
-                >
-                  <el-icon size="18"><Edit /></el-icon>
-                </el-button>
-              </el-tooltip>
-
-              <el-button
-                v-permission="'DISC_TEMPLATE_CLONE'"
-                type="warning"
-                link
-                @click="handleClone(row)"
+          <el-table-column label="Phạm vi truy cập" width="160" align="center">
+            <template #default="{ row }">
+              <span
+                class="text-xs font-semibold px-2.5 py-1 rounded-full border"
+                :style="{
+                  color: getAccessLevelStyle(row.accessLevel).color,
+                  backgroundColor: getAccessLevelStyle(row.accessLevel).bg,
+                  borderColor: getAccessLevelStyle(row.accessLevel).borderColor,
+                }"
               >
-                <el-icon size="18"><CopyDocument /></el-icon>
-              </el-button>
+                {{ row.accessLevel }}
+              </span>
+            </template>
+          </el-table-column>
 
-              <el-dropdown trigger="click">
-                <el-button link
-                  ><el-icon size="18" class="rotate-90"><MoreFilled /></el-icon
-                ></el-button>
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item
-                      v-permission="'DISC_TEMPLATE_VIEW'"
-                      :icon="View"
-                      >Xem trước</el-dropdown-item
-                    >
-                    <el-dropdown-item
-                      v-permission="'DISC_TEMPLATE_DELETE'"
-                      :icon="Delete"
-                      class="!text-red-500"
-                      @click="handleDelete(row)"
-                      >Xóa</el-dropdown-item
-                    >
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+          <el-table-column
+            label="Thao tác"
+            width="200"
+            align="right"
+            fixed="right"
+          >
+            <template #default="{ row }">
+              <div class="flex justify-end items-center gap-1">
+                <el-tooltip
+                  v-if="!isOfficeAdmin && row.status === DiscStatus.DRAFT"
+                  content="Gửi duyệt"
+                  placement="top"
+                >
+                  <el-button
+                    v-permission="'DISC_TEMPLATE_UPDATE'"
+                    type="success"
+                    plain
+                    size="small"
+                    class="!px-2"
+                    @click="handleSubmitReview(row)"
+                  >
+                    <el-icon><Promotion /></el-icon>
+                  </el-button>
+                </el-tooltip>
 
-      <div class="flex justify-end mt-4">
-        <el-pagination
-          background
-          layout="total, prev, pager, next"
-          :total="total"
-          :page-size="filter.limit"
-          @current-change="handlePageChange"
-        />
+                <div
+                  v-if="
+                    isOfficeAdmin &&
+                    (row.status === DiscStatus.PENDING_REVIEW ||
+                      row.status === DiscStatus.DRAFT)
+                  "
+                  v-permission="'DISC_TEMPLATE_PUBLISH'"
+                  class="flex items-center bg-orange-50/50 p-1 rounded-lg border border-orange-100 mr-1"
+                >
+                  <el-tooltip
+                    :content="
+                      row.status === DiscStatus.DRAFT
+                        ? 'Xuất bản ngay'
+                        : 'Duyệt & Xuất bản'
+                    "
+                  >
+                    <el-button
+                      type="success"
+                      size="small"
+                      circle
+                      class="shadow-sm"
+                      @click="handleApprove(row, true)"
+                    >
+                      <el-icon><Check /></el-icon>
+                    </el-button>
+                  </el-tooltip>
+
+                  <el-tooltip
+                    v-if="row.status === DiscStatus.PENDING_REVIEW"
+                    content="Từ chối / Trả về"
+                  >
+                    <el-button
+                      type="danger"
+                      size="small"
+                      circle
+                      class="shadow-sm ml-1"
+                      @click="handleApprove(row, false)"
+                    >
+                      <el-icon><Close /></el-icon>
+                    </el-button>
+                  </el-tooltip>
+                </div>
+
+                <el-tooltip content="Chỉnh sửa" placement="top">
+                  <el-button
+                    v-if="row.status !== DiscStatus.PUBLISHED"
+                    v-permission="'DISC_TEMPLATE_UPDATE'"
+                    type="primary"
+                    link
+                    class="!p-2 hover:bg-blue-50 rounded-md transition-colors"
+                    @click="goToEdit(row.id)"
+                  >
+                    <el-icon size="18"><Edit /></el-icon>
+                  </el-button>
+                </el-tooltip>
+
+                <el-tooltip content="Nhân bản" placement="top">
+                  <el-button
+                    v-permission="'DISC_TEMPLATE_CLONE'"
+                    type="warning"
+                    link
+                    class="!p-2 hover:bg-orange-50 rounded-md transition-colors"
+                    @click="handleClone(row)"
+                  >
+                    <el-icon size="18"><CopyDocument /></el-icon>
+                  </el-button>
+                </el-tooltip>
+
+                <el-dropdown trigger="click" placement="bottom-end">
+                  <el-button
+                    link
+                    class="!p-2 hover:bg-slate-100 rounded-md transition-colors"
+                  >
+                    <el-icon size="18" class="rotate-90 text-slate-500"
+                      ><MoreFilled
+                    /></el-icon>
+                  </el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item
+                        v-permission="'DISC_TEMPLATE_VIEW'"
+                        :icon="View"
+                      >
+                        Xem trước
+                      </el-dropdown-item>
+                      <el-dropdown-item
+                        v-permission="'DISC_TEMPLATE_DELETE'"
+                        :icon="Delete"
+                        class="!text-red-600 hover:!bg-red-50"
+                        @click="handleDelete(row)"
+                      >
+                        Xóa đề thi
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div
+          class="flex justify-between items-center mt-6 pt-4 border-t border-slate-100"
+        >
+          <span class="text-sm text-slate-500">
+            Tổng cộng <strong class="text-slate-800">{{ total }}</strong> bản
+            ghi
+          </span>
+          <el-pagination
+            background
+            layout="prev, pager, next"
+            :total="total"
+            :page-size="filter.limit"
+            @current-change="handlePageChange"
+          />
+        </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Tuỳ chỉnh nhẹ lại Element Plus Pagination để đồng bộ với theme bo tròn */
+:deep(.el-pagination.is-background .el-pager li) {
+  border-radius: 6px;
+}
+:deep(.el-pagination.is-background .btn-next),
+:deep(.el-pagination.is-background .btn-prev) {
+  border-radius: 6px;
+}
+</style>

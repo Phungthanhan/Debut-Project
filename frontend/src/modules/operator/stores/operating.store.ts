@@ -51,7 +51,7 @@ export const useOperatingStore = defineStore('operating', () => {
       // 🔥 FIX LỖI NGÀY: Ép to_date bằng luôn from_date để luôn tìm kiếm trọn vẹn trong 1 ngày được chọn
       const paramsAccepted: any = {
         from_date: filters.value.fromDate,
-        to_date: filters.value.fromDate, 
+        to_date: filters.value.toDate,
         status: 'ACCEPTED' 
       };
 

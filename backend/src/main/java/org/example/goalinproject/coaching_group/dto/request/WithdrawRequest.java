@@ -1,6 +1,7 @@
 package org.example.goalinproject.coaching_group.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.persistence.Column;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -17,6 +18,9 @@ public class WithdrawRequest {
 
     @JsonProperty("accountName")
     private String accountName;
+
+    @Column(name = "receipt_url", length = 1000)
+    private String receiptUrl;
 
     @JsonProperty("otp") // 🔥 Thêm trường nhận OTP từ Frontend
     private String otp;

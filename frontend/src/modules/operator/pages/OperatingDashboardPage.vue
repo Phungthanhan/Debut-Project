@@ -44,14 +44,17 @@
         </div>
 
         <el-date-picker
-          v-model="store.filters.fromDate"
-          type="date"
+          v-model="dateRange"
+          type="daterange"
+          range-separator="đến"
+          start-placeholder="Từ ngày"
+          end-placeholder="Đến ngày"
           format="DD/MM/YYYY"
           value-format="YYYY-MM-DD"
-          placeholder="Từ ngày"
           size="large"
-          class="!w-[180px]"
-          @change="store.fetchSchedules"
+          class="!w-[280px]"
+          clearable
+          @change="handleDateRangeChange"
         />
 
         <el-select
@@ -172,10 +175,15 @@
                     Vào ca trực <el-icon class="ml-2"><Right /></el-icon>
                   </el-button>
 
-                  <div class="flex gap-1.5 shrink-0 bg-slate-50 p-1 rounded-xl border border-slate-200 shadow-inner">
-                    
+                  <div
+                    class="flex gap-1.5 shrink-0 bg-slate-50 p-1 rounded-xl border border-slate-200 shadow-inner"
+                  >
                     <el-tooltip
-                      :content="item.meeting_link ? 'Copy Link Phòng Học' : 'Chưa có Link Meet'"
+                      :content="
+                        item.meeting_link
+                          ? 'Copy Link Phòng Học'
+                          : 'Chưa có Link Meet'
+                      "
                       placement="top"
                     >
                       <el-button
@@ -183,14 +191,20 @@
                         :plain="!item.meeting_link"
                         class="!rounded-lg !h-9 !w-9 !p-0 !border-none hover:!bg-blue-100"
                         :disabled="!item.meeting_link"
-                        @click="copyToClipboard(item.meeting_link, 'Link Phòng Học')"
+                        @click="
+                          copyToClipboard(item.meeting_link, 'Link Phòng Học')
+                        "
                       >
                         <el-icon class="text-lg"><Link /></el-icon>
                       </el-button>
                     </el-tooltip>
 
                     <el-tooltip
-                      :content="item.recording_url ? 'Copy Link Video Record' : 'Đang chờ quét Video...'"
+                      :content="
+                        item.recording_url
+                          ? 'Copy Link Video Record'
+                          : 'Đang chờ quét Video...'
+                      "
                       placement="top"
                     >
                       <el-button
@@ -198,12 +212,16 @@
                         :plain="!item.recording_url"
                         class="!rounded-lg !h-9 !w-9 !p-0 !border-none hover:!bg-green-100"
                         :disabled="!item.recording_url"
-                        @click="copyToClipboard(item.recording_url, 'Link Video Record')"
+                        @click="
+                          copyToClipboard(
+                            item.recording_url,
+                            'Link Video Record',
+                          )
+                        "
                       >
                         <el-icon class="text-lg"><VideoCamera /></el-icon>
                       </el-button>
                     </el-tooltip>
-                    
                   </div>
                 </div>
               </div>
@@ -339,7 +357,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useOperatingStore } from "../stores/operating.store";
 import { ElMessageBox, ElMessage } from "element-plus";
@@ -353,37 +371,38 @@ import {
   Check,
   Close,
   Link,
-  VideoCamera
+  VideoCamera,
 } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 
-
-// Hàm Copy đa năng
-const copyToClipboard = (url?: string, typeName: string = 'Link') => {
+const copyToClipboard = (url?: string, typeName: string = "Link") => {
   if (!url) return;
-  navigator.clipboard.writeText(url).then(() => {
-    ElMessage.success(`Đã copy ${typeName} thành công!`);
-  }).catch(() => {
-    ElMessage.error(`Lỗi khi copy ${typeName}!`);
-  });
+  navigator.clipboard
+    .writeText(url)
+    .then(() => {
+      ElMessage.success(`Đã copy ${typeName} thành công!`);
+    })
+    .catch(() => {
+      ElMessage.error(`Lỗi khi copy ${typeName}!`);
+    });
 };
 
 const router = useRouter();
 const store = useOperatingStore();
 const activeTab = ref("accepted");
 
-
-// Hàm Copy nhanh ra Clipboard
 const copyRecordLink = (url?: string) => {
   if (!url) return;
-  navigator.clipboard.writeText(url).then(() => {
-    ElMessage.success("Đã copy Link Record!");
-  }).catch(() => {
-    ElMessage.error("Lỗi khi copy link!");
-  });
+  navigator.clipboard
+    .writeText(url)
+    .then(() => {
+      ElMessage.success("Đã copy Link Record!");
+    })
+    .catch(() => {
+      ElMessage.error("Lỗi khi copy link!");
+    });
 };
 
-// --- LOGIC CHẶN CHỌN NGÀY TRONG QUÁ KHỨ ---
 const disabledPastDates = (time: Date) => {
   return dayjs(time).isBefore(dayjs(), "day");
 };
@@ -395,19 +414,42 @@ const dateRange = ref<[string, string]>([
   dayjs().add(30, "day").format("YYYY-MM-DD"),
 ]);
 
+
+// --- XỬ LÝ KHI CHỌN KHOẢNG THỜI GIAN ---
+const handleDateRangeChange = (val: [string, string] | null) => {  
+  if (val && val.length === 2) {
+    // Dùng setFilters (giống code gốc của bạn) cho an toàn state Pinia
+    store.setFilters({
+      ...store.filters,
+      fromDate: val[0],
+      toDate: val[1],
+    });
+  } else {
+    store.setFilters({
+      ...store.filters,
+      fromDate: "",
+      toDate: "",
+    });
+  }
+  
+  store.fetchSchedules();
+};
+
 // --- FILTER LOGIC ---
 const applyFilters = () => {
+
   if (dateRange.value) {
     store.setFilters({
+      ...store.filters,
       fromDate: dateRange.value[0],
       toDate: dateRange.value[1],
       keyword: keyword.value,
-      status: store.filters.status,
     });
+    
+    store.fetchSchedules(); 
   }
 };
 
-// --- LOGIC TÌM KIẾM TỰ ĐỘNG (DEBOUNCE) ---
 let searchTimeout: ReturnType<typeof setTimeout> | null = null;
 
 const handleSearchInput = () => {

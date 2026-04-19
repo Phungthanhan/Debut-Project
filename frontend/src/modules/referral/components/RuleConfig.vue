@@ -175,13 +175,15 @@
           </div>
 
           <div>
-            <label class="block text-[12px] font-bold text-gray-500 mb-1"
-              >Giá trị</label
-            >
-            <BaseInput
+            <label class="block text-[12px] font-bold text-gray-500 mb-1">Giá trị</label>
+            <el-input-number
               v-model="form.rewardValue"
-              type="number"
+              :min="0"
+              :step="uiState.calcMethod === 'PERCENTAGE' ? 1 : 10000"
+              :max="uiState.calcMethod === 'PERCENTAGE' ? 100 : 999999999"
+              class="!w-full"
               placeholder="0"
+              controls-position="right"
             />
           </div>
         </div>
@@ -320,6 +322,17 @@ const openModal = (rule: any, defaultRole?: string) => {
 };
 
 const save = async () => {
+  // FIX 3: BỔ SUNG VALIDATE CHỐNG NHẬP BẬY
+  if (form.rewardValue === null || form.rewardValue === undefined) {
+    return ElMessage.warning("Vui lòng nhập giá trị thưởng!");
+  }
+  if (form.rewardValue < 0) {
+    return ElMessage.warning("Giá trị thưởng không được là số âm!");
+  }
+  if (uiState.calcMethod === 'PERCENTAGE' && form.rewardValue > 100) {
+    return ElMessage.warning("Phần trăm thưởng không được vượt quá 100%!");
+  }
+
   isSubmitting.value = true;
   const payload = {
     ...form,

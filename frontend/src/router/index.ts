@@ -141,7 +141,7 @@ const routes: RouteRecordRaw[] = [
     path: "/enrollment",
     component: UserLayout,
     meta: { requiresAuth: true, roles: ["STUDENT"] },
-    children: [ ...enrollmentRoutes,...studentProfileRoute, ...coachingStudentRoutes, ...studentFinanceRoutes, ...studentCertificationRoutes, ...studentReferralRoutes ],
+    children: [ ...enrollmentRoutes,...studentProfileRoute, ...coachingStudentRoutes, ...studentFinanceRoutes, ...studentCertificationRoutes, ...studentReferralRoutes, ],
   },
 
   // KÝ HỢP ĐỒNG (Dùng chung)

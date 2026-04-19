@@ -1,167 +1,308 @@
 <template>
-  <div class="holland-question-page p-6">
-    <div class="flex justify-between items-center mb-6">
-      <div>
-        <h2 class="text-2xl font-bold text-gray-800">Kho câu hỏi Holland</h2>
-        <p class="text-gray-500 text-sm mt-1">
-          Quản lý các câu hỏi trắc nghiệm cho 6 nhóm tính cách (RIASEC)
-        </p>
-      </div>
-      <el-button
-        v-permission="'HOLLAND_QUESTION_MANAGE'"
-        type="primary"
-        @click="openModal()"
+  <div class="page min-h-screen bg-slate-50 p-4 md:p-8 font-sans">
+    <div
+      class="mx-auto max-w-7xl bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden"
+    >
+      <div
+        class="p-6 md:p-8 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4"
       >
-        <el-icon class="mr-2"><Plus /></el-icon> Thêm câu hỏi
-      </el-button>
-    </div>
-
-    <div class="bg-white p-4 rounded shadow-sm mb-4 flex gap-4 items-center">
-      <span class="text-sm font-semibold text-gray-600">Lọc theo nhóm:</span>
-      <el-radio-group v-model="filterCategory" size="small">
-        <el-radio-button label="">Tất cả</el-radio-button>
-        <el-radio-button
-          v-for="(label, key) in RIASEC_MAP"
-          :key="key"
-          :label="key"
+        <div class="flex items-center gap-4">
+          <div
+            class="flex items-center justify-center w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl"
+          >
+            <el-icon :size="24"><List /></el-icon>
+          </div>
+          <div>
+            <h2 class="text-2xl font-bold text-slate-800 tracking-tight">
+              Kho câu hỏi Holland
+            </h2>
+            <p class="text-slate-500 text-sm mt-1">
+              Quản lý thư viện câu hỏi trắc nghiệm cho 6 nhóm tính cách
+              (RIASEC).
+            </p>
+          </div>
+        </div>
+        <el-button
+          v-permission="'HOLLAND_QUESTION_MANAGE'"
+          type="primary"
+          size="large"
+          class="!rounded-lg shadow-blue-500/30 shadow-md hover:shadow-lg transition-shadow"
+          :icon="Plus"
+          @click="openModal()"
         >
-          {{ key }} - {{ label }}
-        </el-radio-button>
-      </el-radio-group>
-    </div>
+          Thêm Câu Hỏi
+        </el-button>
+      </div>
 
-    <el-card shadow="never" v-loading="loading">
-      <el-table
-        :data="filteredQuestions"
-        style="width: 100%"
-        stripe
-        height="600"
-      >
-        <el-table-column type="index" label="STT" width="70" align="center" />
+      <div class="p-6 md:p-8">
+        <div
+          class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-6 grid grid-cols-1 md:grid-cols-12 gap-4 items-center"
+        >
+          <div class="md:col-span-5">
+            <el-input
+              v-model="searchKeyword"
+              placeholder="Tìm kiếm nội dung câu hỏi..."
+              clearable
+              class="w-full"
+              @input="handleFilterChange"
+            >
+              <template #prefix
+                ><el-icon><Search /></el-icon
+              ></template>
+            </el-input>
+          </div>
 
-        <el-table-column label="Nội dung câu hỏi" min-width="400">
-          <template #default="{ row }">
-            <span class="font-medium text-gray-700">{{ row.content }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="Nhóm RIASEC" width="150" align="center">
-          <template #default="{ row }">
-            <el-tag :type="getRiasecColor(row.riasecCategory)" effect="dark">
-              {{ row.riasecCategory }}
-            </el-tag>
-            <div class="text-xs text-gray-400 mt-1">
-              {{ RIASEC_MAP[row.riasecCategory] }}
+          <div class="md:col-span-4">
+            <el-select
+              v-model="filterCategory"
+              placeholder="Lọc theo nhóm RIASEC"
+              clearable
+              class="w-full"
+              @change="handleFilterChange"
+            >
+              <template #prefix
+                ><el-icon><Filter /></el-icon
+              ></template>
+              <el-option label="Tất cả các nhóm" value="" />
+              <el-option
+                v-for="(label, key) in RIASEC_MAP"
+                :key="key"
+                :label="`${key} - ${label}`"
+                :value="key"
+              />
+            </el-select>
+          </div>
+
+          <div class="md:col-span-3">
+            <el-select
+              v-model="filterStatus"
+              placeholder="Trạng thái"
+              clearable
+              class="w-full"
+              @change="handleFilterChange"
+            >
+              <template #prefix
+                ><el-icon><Filter /></el-icon
+              ></template>
+              <el-option label="Tất cả trạng thái" value="" />
+              <el-option label="Đang sử dụng" :value="true" />
+              <el-option label="Đang tắt" :value="false" />
+            </el-select>
+          </div>
+        </div>
+
+        <el-table
+          :data="paginatedQuestions"
+          v-loading="loading"
+          style="width: 100%"
+          :header-cell-style="{
+            background: '#f8fafc',
+            color: '#64748b',
+            fontWeight: '600',
+          }"
+          class="rounded-lg overflow-hidden border border-slate-100"
+        >
+          <el-table-column label="STT" width="70" align="center">
+            <template #default="{ $index }">
+              <span class="font-mono text-sm text-slate-400 font-semibold">
+                {{ (currentPage - 1) * pageSize + $index + 1 }}
+              </span>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="Nội dung câu hỏi" min-width="400">
+            <template #default="{ row }">
+              <div class="py-2">
+                <span class="font-medium text-slate-800">{{
+                  row.content
+                }}</span>
+                <div class="text-xs text-slate-400 font-mono mt-1">
+                  ID: {{ row.id }}
+                </div>
+              </div>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="Nhóm RIASEC" width="180" align="center">
+            <template #default="{ row }">
+              <div class="flex flex-col items-center justify-center gap-1.5">
+                <el-tag
+                  :type="getRiasecColor(row.riasecCategory)"
+                  effect="dark"
+                  class="font-bold tracking-wider shadow-sm !rounded-md w-10 text-center !border-0"
+                >
+                  {{ row.riasecCategory }}
+                </el-tag>
+                <span class="text-xs text-slate-500 font-medium">
+                  {{ RIASEC_MAP[row.riasecCategory] }}
+                </span>
+              </div>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="Trạng thái" width="140" align="center">
+            <template #default="{ row }">
+              <el-switch
+                v-model="row.isActive"
+                inline-prompt
+                active-text="Bật"
+                inactive-text="Tắt"
+                :disabled="!authStore.hasPermission('HOLLAND_QUESTION_MANAGE')"
+                style="
+                  --el-switch-on-color: #10b981;
+                  --el-switch-off-color: #94a3b8;
+                "
+                @change="toggleStatus(row)"
+              />
+            </template>
+          </el-table-column>
+
+          <el-table-column
+            label="Thao tác"
+            width="120"
+            align="right"
+            fixed="right"
+          >
+            <template #default="{ row }">
+              <el-button
+                v-permission="'HOLLAND_QUESTION_MANAGE'"
+                type="primary"
+                plain
+                size="small"
+                class="!rounded-lg !px-3 shadow-sm hover:shadow transition-all"
+                :icon="Edit"
+                @click="openModal(row)"
+              >
+                Sửa
+              </el-button>
+            </template>
+          </el-table-column>
+
+          <template #empty>
+            <div class="py-12">
+              <el-empty description="Không tìm thấy câu hỏi nào phù hợp" />
             </div>
           </template>
-        </el-table-column>
+        </el-table>
 
-        <el-table-column label="Trạng thái" width="120" align="center">
-          <template #default="{ row }">
-            <el-switch
-              v-model="row.isActive"
-              @change="toggleStatus(row)"
-              active-color="#13ce66"
-              inactive-color="#ff4949"
-              :disabled="!authStore.hasPermission('HOLLAND_QUESTION_MANAGE')"
-            />
-          </template>
-        </el-table-column>
-
-        <el-table-column
-          label="Thao tác"
-          width="100"
-          align="right"
-          fixed="right"
+        <div
+          class="flex flex-col md:flex-row justify-between items-center mt-6 pt-4 border-t border-slate-100 gap-4"
         >
-          <template #default="{ row }">
+          <span class="text-sm text-slate-500">
+            Hiển thị
+            <strong class="text-slate-800">{{
+              filteredQuestions.length
+            }}</strong>
+            câu hỏi
+          </span>
+          <el-pagination
+            v-model:current-page="currentPage"
+            v-model:page-size="pageSize"
+            :total="filteredQuestions.length"
+            :page-sizes="[10, 20, 50, 100]"
+            layout="sizes, prev, pager, next"
+            background
+            class="justify-end"
+          />
+        </div>
+      </div>
+
+      <el-dialog
+        v-model="dialogVisible"
+        :title="isEditMode ? 'Cập nhật câu hỏi' : 'Thêm câu hỏi mới'"
+        width="500px"
+        class="!rounded-xl overflow-hidden"
+        destroy-on-close
+      >
+        <div class="pt-2">
+          <el-form
+            ref="formRef"
+            :model="formData"
+            :rules="rules"
+            label-position="top"
+          >
+            <el-form-item
+              label="Nội dung câu hỏi"
+              prop="content"
+              class="font-medium"
+            >
+              <el-input
+                v-model="formData.content"
+                type="textarea"
+                :rows="4"
+                maxlength="500"
+                show-word-limit
+                class="!rounded-lg"
+                placeholder="Ví dụ: Tôi thích làm việc với máy móc..."
+                @input="handleContentInput"
+              />
+            </el-form-item>
+
+            <el-form-item
+              label="Thuộc nhóm tính cách (RIASEC)"
+              prop="riasecCategory"
+              class="font-medium"
+            >
+              <el-select
+                v-model="formData.riasecCategory"
+                placeholder="Chọn nhóm tính cách"
+                class="w-full"
+                size="large"
+              >
+                <el-option
+                  v-for="(label, key) in RIASEC_MAP"
+                  :key="key"
+                  :label="`${key} - ${label}`"
+                  :value="key"
+                />
+              </el-select>
+            </el-form-item>
+
+            <el-form-item
+              v-if="isEditMode"
+              label="Trạng thái"
+              class="font-medium mb-0"
+            >
+              <div
+                class="flex items-center gap-3 bg-slate-50 px-4 py-2 rounded-lg border border-slate-100 w-full"
+              >
+                <el-switch
+                  v-model="formData.isActive"
+                  style="--el-switch-on-color: #10b981"
+                />
+                <span
+                  class="text-sm"
+                  :class="
+                    formData.isActive
+                      ? 'text-green-600 font-medium'
+                      : 'text-slate-500'
+                  "
+                >
+                  {{ formData.isActive ? "Đang sử dụng" : "Đang tắt" }}
+                </span>
+              </div>
+            </el-form-item>
+          </el-form>
+        </div>
+
+        <template #footer>
+          <div class="flex justify-end gap-3 pt-2">
+            <el-button class="!rounded-lg" @click="dialogVisible = false"
+              >Hủy bỏ</el-button
+            >
             <el-button
               v-permission="'HOLLAND_QUESTION_MANAGE'"
               type="primary"
-              link
-              icon="Edit"
-              @click="openModal(row)"
+              :loading="submitting"
+              class="!rounded-lg shadow-sm"
+              @click="submitForm"
             >
+              {{ isEditMode ? "Lưu thay đổi" : "Tạo mới" }}
             </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <div class="mt-4 text-right text-gray-500 text-sm">
-        Tổng số: {{ filteredQuestions.length }} câu hỏi
-      </div>
-    </el-card>
-
-    <el-dialog
-      v-model="dialogVisible"
-      :title="isEditMode ? 'Cập nhật câu hỏi' : 'Thêm câu hỏi mới'"
-      width="500px"
-      destroy-on-close
-    >
-      <el-form
-        ref="formRef"
-        :model="formData"
-        :rules="rules"
-        label-position="top"
-      >
-        <el-form-item label="Nội dung câu hỏi" prop="content">
-          <el-input
-            v-model="formData.content"
-            type="textarea"
-            :rows="3"
-            maxlength="500"
-            show-word-limit
-            placeholder="Ví dụ: Tôi thích làm việc với máy móc..."
-            @input="handleContentInput"
-          />
-        </el-form-item>
-
-        <el-form-item
-          label="Thuộc nhóm tính cách (RIASEC)"
-          prop="riasecCategory"
-        >
-          <el-select
-            v-model="formData.riasecCategory"
-            placeholder="Chọn nhóm"
-            class="w-full"
-          >
-            <el-option
-              v-for="(label, key) in RIASEC_MAP"
-              :key="key"
-              :label="key + ' - ' + label"
-              :value="key"
-            />
-          </el-select>
-        </el-form-item>
-
-        <el-form-item label="Trạng thái" v-if="isEditMode">
-          <el-switch v-model="formData.isActive" active-text="Đang sử dụng" />
-        </el-form-item>
-      </el-form>
-
-      <template #footer>
-        <div class="dialog-footer">
-          <el-button @click="dialogVisible = false">Hủy</el-button>
-          <el-button
-            v-if="isEditMode"
-            v-permission="'HOLLAND_QUESTION_MANAGE'"
-            type="primary"
-            :loading="submitting"
-            @click="submitForm"
-          >
-            Lưu thay đổi
-          </el-button>
-          <el-button
-            v-else
-            v-permission="'HOLLAND_QUESTION_MANAGE'"
-            type="primary"
-            :loading="submitting"
-            @click="submitForm"
-          >
-            Tạo mới
-          </el-button>
-        </div>
-      </template>
-    </el-dialog>
+          </div>
+        </template>
+      </el-dialog>
+    </div>
   </div>
 </template>
 
@@ -173,7 +314,7 @@ import {
   type FormInstance,
   type FormRules,
 } from "element-plus";
-import { Plus, Edit } from "@element-plus/icons-vue";
+import { Plus, Edit, List, Search, Filter } from "@element-plus/icons-vue";
 import DiscService, { type HollandQuestion } from "../../services/disc.service";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 
@@ -192,8 +333,14 @@ const questions = ref<HollandQuestion[]>([]);
 const loading = ref(false);
 const submitting = ref(false);
 const dialogVisible = ref(false);
-const filterCategory = ref("");
 const formRef = ref<FormInstance>();
+
+// Filter & Pagination States
+const searchKeyword = ref("");
+const filterCategory = ref("");
+const filterStatus = ref<"" | boolean>("");
+const currentPage = ref(1);
+const pageSize = ref(10);
 
 // Form Model
 const formData = reactive({
@@ -206,9 +353,8 @@ const formData = reactive({
 const isEditMode = computed(() => !!formData.id);
 
 // ==========================================
-// THÊM VALIDATE VÀ FORMATTER Ở ĐÂY
+// VALIDATE & FORMATTER
 // ==========================================
-
 const validateNotBlank = (rule: any, value: string, callback: any) => {
   if (!value || value.trim().length === 0) {
     callback(new Error("Nội dung không được để trống (hoặc toàn dấu cách)!"));
@@ -239,18 +385,46 @@ const rules = reactive<FormRules>({
 });
 
 // ==========================================
-// LOGIC GỐC (GIỮ NGUYÊN 100%)
+// LOGIC LỌC VÀ PHÂN TRANG (CLIENT-SIDE)
 // ==========================================
 
-// --- Computed ---
+// Reset lại trang 1 mỗi khi đổi filter
+const handleFilterChange = () => {
+  currentPage.value = 1;
+};
+
 const filteredQuestions = computed(() => {
-  if (!filterCategory.value) return questions.value;
-  return questions.value.filter(
-    (q) => q.riasecCategory === filterCategory.value,
-  );
+  let result = questions.value;
+
+  // Lọc theo nhóm RIASEC
+  if (filterCategory.value) {
+    result = result.filter((q) => q.riasecCategory === filterCategory.value);
+  }
+
+  // Lọc theo trạng thái
+  if (filterStatus.value !== "") {
+    result = result.filter((q) => q.isActive === filterStatus.value);
+  }
+
+  // Lọc theo từ khóa
+  if (searchKeyword.value.trim()) {
+    const keyword = searchKeyword.value.toLowerCase().trim();
+    result = result.filter((q) => q.content.toLowerCase().includes(keyword));
+  }
+
+  return result;
 });
 
-// --- Methods ---
+// Cắt mảng theo trang hiện tại
+const paginatedQuestions = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value;
+  const end = start + pageSize.value;
+  return filteredQuestions.value.slice(start, end);
+});
+
+// ==========================================
+// LOGIC GỐC (GIỮ NGUYÊN 100%)
+// ==========================================
 
 // 1. Load danh sách
 const fetchQuestions = async () => {
@@ -258,9 +432,10 @@ const fetchQuestions = async () => {
   try {
     const res = await DiscService.getHollandQuestions();
     if (res.code === 1000) {
-      // CÁCH SỬA LỖI: Sort mảng theo ID giảm dần (Câu hỏi mới nhất có ID lớn nhất sẽ lên đầu)
       const data = res.result || [];
-      questions.value = data.sort((a: HollandQuestion, b: HollandQuestion) => b.id - a.id);
+      questions.value = data.sort(
+        (a: HollandQuestion, b: HollandQuestion) => b.id - a.id,
+      );
     }
   } catch (error) {
     ElMessage.error("Lỗi tải danh sách câu hỏi");
@@ -272,13 +447,11 @@ const fetchQuestions = async () => {
 // 2. Mở Modal (Create hoặc Edit)
 const openModal = (row?: HollandQuestion) => {
   if (row) {
-    // Edit Mode
     formData.id = row.id;
     formData.content = row.content;
     formData.riasecCategory = row.riasecCategory;
     formData.isActive = row.isActive;
   } else {
-    // Create Mode
     formData.id = null;
     formData.content = "";
     formData.riasecCategory = "";
@@ -286,7 +459,6 @@ const openModal = (row?: HollandQuestion) => {
   }
   dialogVisible.value = true;
 
-  // Xóa đỏ form khi mở lại Modal
   setTimeout(() => {
     formRef.value?.clearValidate();
   }, 50);
@@ -297,7 +469,6 @@ const submitForm = async () => {
   if (!formRef.value) return;
   await formRef.value.validate(async (valid) => {
     if (valid) {
-      // --- THÊM CONFIRM Ở ĐÂY ---
       try {
         const actionText = isEditMode.value ? "lưu thay đổi" : "tạo mới";
         await ElMessageBox.confirm(
@@ -310,16 +481,14 @@ const submitForm = async () => {
           },
         );
       } catch (cancel) {
-        return; // User bấm hủy thì dừng lại, không gọi API
+        return;
       }
-      // -------------------------
 
       submitting.value = true;
       try {
-        const payloadContent = formData.content.trim(); // Trim kỹ lại trước khi gửi
+        const payloadContent = formData.content.trim();
 
         if (isEditMode.value && formData.id) {
-          // Update
           const res = await DiscService.updateHollandQuestion(formData.id, {
             content: payloadContent,
             riasecCategory: formData.riasecCategory,
@@ -327,18 +496,17 @@ const submitForm = async () => {
           });
           if (res.code === 1000) {
             ElMessage.success("Cập nhật thành công");
-            fetchQuestions(); // Reload list
+            fetchQuestions();
             dialogVisible.value = false;
           }
         } else {
-          // Create
           const res = await DiscService.createHollandQuestion({
             content: payloadContent,
             riasecCategory: formData.riasecCategory,
           });
           if (res.code === 1000) {
             ElMessage.success("Thêm mới thành công");
-            fetchQuestions(); // Reload list
+            fetchQuestions();
             dialogVisible.value = false;
           }
         }
@@ -356,7 +524,6 @@ const submitForm = async () => {
 // 4. Toggle nhanh trạng thái Active ở bảng
 const toggleStatus = async (row: HollandQuestion) => {
   try {
-    // 1. Hiện Popup xác nhận
     await ElMessageBox.confirm(
       `Bạn có chắc chắn muốn ${row.isActive ? "BẬT" : "TẮT"} câu hỏi #${row.id} không?`,
       "Xác nhận trạng thái",
@@ -366,8 +533,7 @@ const toggleStatus = async (row: HollandQuestion) => {
     await DiscService.updateHollandQuestion(row.id, { isActive: row.isActive });
     ElMessage.success(`Đã ${row.isActive ? "bật" : "tắt"} câu hỏi #${row.id}`);
   } catch (e: any) {
-    row.isActive = !row.isActive; // Revert nếu lỗi
-    // Chỉ báo màu đỏ nếu lỗi thực sự từ phía Server
+    row.isActive = !row.isActive;
     if (e !== "cancel") {
       ElMessage.error("Không thể cập nhật trạng thái");
     }
@@ -381,7 +547,7 @@ const getRiasecColor = (code: string) => {
     I: "warning",
     A: "success",
     S: "primary",
-    E: "",
+    E: "info",
     C: "info",
   };
   return map[code] || "info";
@@ -394,15 +560,28 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.holland-question-page {
-  background-color: #f5f7fa;
-  min-height: 100vh;
-}
-
-/* THUỐC ĐẶC TRỊ LỖI BỊ DẸT INPUT */
 :deep(.el-form-item__error) {
   font-size: 12px;
   font-weight: 500;
-  padding-top: 2px;
+  padding-top: 4px;
+}
+:deep(.el-input__wrapper),
+:deep(.el-select__wrapper) {
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05) !important;
+  border-radius: 8px;
+}
+:deep(.el-dialog__header) {
+  margin-right: 0;
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 16px;
+  font-weight: 600;
+}
+/* Tuỳ chỉnh pagination của Element Plus cho bo tròn đẹp mắt */
+:deep(.el-pagination.is-background .el-pager li) {
+  border-radius: 6px;
+}
+:deep(.el-pagination.is-background .btn-next),
+:deep(.el-pagination.is-background .btn-prev) {
+  border-radius: 6px;
 }
 </style>

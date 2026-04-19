@@ -66,8 +66,7 @@ public interface DiscTestService {
 
     void deleteQuestion(Long templateId, Long questionId);
 
-    Page<DiscReportListResponse> getReports(String statusStr, int page, int size, Long currentUserId);
-
+    Page<DiscReportListResponse> getReports(String statusStr, String keyword, String fromDate, String toDate, int page, int size, Long currentUserId);
     // Thêm hàm này vào interface
     AdminDiscReportDetailResponse getReportDetail(Long reportId);
 

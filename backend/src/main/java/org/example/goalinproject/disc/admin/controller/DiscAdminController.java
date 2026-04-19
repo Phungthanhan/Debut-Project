@@ -361,12 +361,15 @@ public class DiscAdminController {
     @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_REPORT_VIEW_QUEUE + "')")
     public ApiResponse<Page<DiscReportListResponse>> getReports(
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,      // <-- THÊM MỚI
+            @RequestParam(required = false) String fromDate,     // <-- THÊM MỚI
+            @RequestParam(required = false) String toDate,       // <-- THÊM MỚI
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @CurrentUser User user
     ) {
-        // Service sẽ lo việc convert String status -> Enum
-        var result = discTestService.getReports(status, page, size, user.getId());
+        // Truyền thêm 3 tham số mới vào Service
+        var result = discTestService.getReports(status, keyword, fromDate, toDate, page, size, user.getId());
 
         return ApiResponse.<Page<DiscReportListResponse>>builder()
                 .result(result)
