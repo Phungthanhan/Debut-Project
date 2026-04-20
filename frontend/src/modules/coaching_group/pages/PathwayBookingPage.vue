@@ -25,12 +25,13 @@
                 <span class="text-gray-600">Học phí trọn gói</span>
                 <span class="font-bold text-gray-800">{{ formatCurrency(pathway.price || pathway.defaultPrice) }}</span>
               </div>
-              <div class="flex justify-between items-center py-3">
-                <div>
-                  <span class="font-bold text-indigo-700 text-lg">Tiền cọc gốc (30%)</span>
-                </div>
-                <span class="text-lg font-bold text-gray-500 line-through" v-if="promoStore.voucherDiscount > 0">{{ formatCurrency(depositAmount) }}</span>
-                <span v-else class="text-xl font-bold text-indigo-600">{{ formatCurrency(depositAmount) }}</span>
+              <div class="flex justify-between items-center py-3 text-sm text-gray-500">
+                <span>Ước tính cọc đợt 1 (30%)</span>
+                <span>{{ formatCurrency(depositAmount) }}</span>
+              </div>
+              <div v-if="totalDiscountAmount > 0" class="flex justify-between items-center py-1 text-sm text-green-600 font-medium">
+                <span>Tổng khuyến mãi áp dụng đợt này</span>
+                <span>- {{ formatCurrency(totalDiscountAmount) }}</span>
               </div>
             </div>
 
@@ -268,18 +269,33 @@ const getLabel = (dayVal: string, timeVal: string) => {
 
 const pathway = computed(() => store.getPathwayById(pathwayId));
 
-const depositAmount = computed(() => {
+// Tính giá gốc của Lộ trình
+const originalPrice = computed(() => {
   if (!pathway.value) return 0;
-  const price = pathway.value.price || pathway.value.defaultPrice || 0;
-  return Math.round(price * 0.3);
+  return pathway.value.price || pathway.value.defaultPrice || 0;
 });
 
-// Tiền cuối cùng = Tiền cọc - Voucher
-const finalDepositAmount = computed(() => {
-  const total = depositAmount.value - promoStore.voucherDiscount;
+// Tiền cọc gốc luôn là 30% của giá trị khóa học
+const depositAmount = computed(() => {
+  return Math.round(originalPrice.value * 0.3);
+});
+
+// Tổng tiền khuyến mãi (Gồm Voucher và Referral)
+const totalDiscountAmount = computed(() => {
+  return promoStore.voucherDiscount || 0; // Thêm referral discount nếu trong promoStore của bạn có lưu
+});
+
+// Tổng tiền cần thanh toán cho CẢ KHÓA HỌC sau khi trừ KM
+const finalTotalPrice = computed(() => {
+  const total = originalPrice.value - totalDiscountAmount.value;
   return total > 0 ? total : 0;
 });
 
+// 🎯 ĐÂY LÀ TRÁI TIM LOGIC: Tiền cọc đợt 1
+// Bằng 30% gốc. Trừ phi khách được giảm khủng đến mức Tổng tiền còn thấp hơn cả tiền cọc 30%
+const finalDepositAmount = computed(() => {
+  return Math.min(depositAmount.value, finalTotalPrice.value);
+});
 const formatCurrency = (val: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
 
 onMounted(async () => {

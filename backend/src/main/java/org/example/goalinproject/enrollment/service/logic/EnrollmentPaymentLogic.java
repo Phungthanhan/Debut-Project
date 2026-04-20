@@ -55,6 +55,8 @@ public class EnrollmentPaymentLogic {
     private final CommissionEngineService commissionEngineService;
 
     private final Map<Long, Long> bookingRateLimit = new ConcurrentHashMap<>();
+    private final VoucherHistoryLogRepository voucherHistoryLogRepository;
+
     @Transactional
     public void registerWaitlist(Long classId, User currentUser) {
         if (currentUser == null) throw new AppException(ErrorCode.UNAUTHORIZED);
@@ -137,11 +139,18 @@ public class EnrollmentPaymentLogic {
                     request.getVoucherCode(), originalPrice, serviceId, currentUser
             );
 
-            // Nếu chạy được tới đây nghĩa là Voucher hợp lệ
             finalAmount = finalAmount.subtract(vRes.getDiscountAmount());
             Voucher voucherEntity = voucherRepository.findByCode(request.getVoucherCode())
                     .orElseThrow(() -> new AppException(ErrorCode.VOUCHER_NOT_FOUND));
 
+            // Khóa Voucher: Trừ số lượt sử dụng ngay lập tức
+            voucherEntity.setUsedCount((voucherEntity.getUsedCount() == null ? 0 : voucherEntity.getUsedCount()) + 1);
+            if (voucherEntity.getUsageLimit() != null && voucherEntity.getUsedCount() >= voucherEntity.getUsageLimit()) {
+                voucherEntity.setStatus(VoucherStatus.DISABLED);
+            }
+            voucherRepository.save(voucherEntity);
+
+            // Tạo Issuance (Vé sử dụng) nhưng để trạng thái TẠM KHÓA (used_at = null)
             VoucherIssuance issuance = new VoucherIssuance();
             issuance.setVoucherId(voucherEntity.getId());
             issuance.setStudentId(student.getId());
@@ -149,6 +158,15 @@ public class EnrollmentPaymentLogic {
             issuance.setUsedAt(null);
             issuance = issuanceRepository.save(issuance);
             voucherIssuanceId = issuance.getId();
+
+            // 🔥 GHI LOG: Đã khóa Voucher cho đơn hàng đang chờ thanh toán
+            VoucherHistoryLog logEntry = new VoucherHistoryLog();
+            logEntry.setVoucherId(voucherEntity.getId());
+            logEntry.setVoucherIssuanceId(issuance.getId());
+            logEntry.setStudentId(student.getId());
+            logEntry.setAction("LOCKED");
+            logEntry.setNote("Tạm khóa Voucher cho giao dịch chờ thanh toán VNPay.");
+            voucherHistoryLogRepository.save(logEntry);
         }
         if (request.getReferralCode() != null && !request.getReferralCode().isEmpty()) {
             ReferralValidateResult rRes = promotionService.validateReferral(request.getReferralCode(), userId);
@@ -174,13 +192,15 @@ public class EnrollmentPaymentLogic {
                 issuanceRepository.findById(voucherIssuanceId).ifPresent(issuance -> {
                     issuance.setUsedAt(LocalDateTime.now());
                     issuanceRepository.save(issuance);
-                    voucherRepository.findById(issuance.getVoucherId()).ifPresent(voucher -> {
-                        voucher.setUsedCount((voucher.getUsedCount() == null ? 0 : voucher.getUsedCount()) + 1);
-                        if (voucher.getUsageLimit() != null && voucher.getUsedCount() >= voucher.getUsageLimit()) {
-                            voucher.setStatus(VoucherStatus.DISABLED);
-                        }
-                        voucherRepository.save(voucher);
-                    });
+
+                    // 🔥 GHI LOG: Áp dụng thành công (Đơn 0đ)
+                    VoucherHistoryLog logEntry = new VoucherHistoryLog();
+                    logEntry.setVoucherId(issuance.getVoucherId());
+                    logEntry.setVoucherIssuanceId(issuance.getId());
+                    logEntry.setStudentId(issuance.getStudentId());
+                    logEntry.setAction("APPLIED");
+                    logEntry.setNote("Đã sử dụng Voucher (Đơn 0đ).");
+                    voucherHistoryLogRepository.save(logEntry);
                 });
             }
 
@@ -299,7 +319,8 @@ public class EnrollmentPaymentLogic {
         if (txn.getStatus() == TransactionStatus.PENDING) {
             txn.setStatus(TransactionStatus.FAILED);
             if (txn.getVoucherIssuanceId() != null) {
-                issuanceRepository.deleteById(txn.getVoucherIssuanceId());
+                // 🔥 THU HỒI VOUCHER THAY VÌ XÓA CỨNG
+                promotionService.restoreVoucher(txn.getVoucherIssuanceId(), txn.getId());
                 txn.setVoucherIssuanceId(null);
             }
             if (student != null && classId != null) {
@@ -361,20 +382,20 @@ public class EnrollmentPaymentLogic {
                 }
             }
 
+            // VNPay THÀNH CÔNG -> Chốt dùng Voucher
             if (txn.getVoucherIssuanceId() != null) {
                 VoucherIssuance issuance = issuanceRepository.findById(txn.getVoucherIssuanceId()).orElse(null);
                 if (issuance != null && issuance.getUsedAt() == null) {
-                    Voucher voucher = voucherRepository.findById(issuance.getVoucherId()).orElse(null);
                     issuance.setUsedAt(LocalDateTime.now());
                     issuanceRepository.save(issuance);
-
-                    if (voucher != null) {
-                        voucher.setUsedCount(voucher.getUsedCount() + 1);
-                        if (voucher.getUsageLimit() != null && voucher.getUsedCount() >= voucher.getUsageLimit()) {
-                            voucher.setStatus(VoucherStatus.DISABLED);
-                        }
-                        voucherRepository.save(voucher);
-                    }
+                    VoucherHistoryLog logEntry = new VoucherHistoryLog();
+                    logEntry.setVoucherId(issuance.getVoucherId());
+                    logEntry.setVoucherIssuanceId(issuance.getId());
+                    logEntry.setStudentId(issuance.getStudentId());
+                    logEntry.setAction("APPLIED");
+                    logEntry.setReferenceTxnId(txn.getId());
+                    logEntry.setNote("Áp dụng Voucher thành công sau khi VNPay trả về mã 00.");
+                    voucherHistoryLogRepository.save(logEntry);
                 }
             }
 
@@ -383,7 +404,7 @@ public class EnrollmentPaymentLogic {
         } else {
             txn.setStatus(TransactionStatus.FAILED);
             if (txn.getVoucherIssuanceId() != null) {
-                issuanceRepository.deleteById(txn.getVoucherIssuanceId());
+                promotionService.restoreVoucher(txn.getVoucherIssuanceId(), txn.getId());
                 txn.setVoucherIssuanceId(null);
             }
             transactionRepository.save(txn);
@@ -439,16 +460,18 @@ public class EnrollmentPaymentLogic {
                 if (txn.getVoucherIssuanceId() != null) {
                     VoucherIssuance issuance = issuanceRepository.findById(txn.getVoucherIssuanceId()).orElse(null);
                     if (issuance != null && issuance.getUsedAt() == null) {
-                        Voucher voucher = voucherRepository.findById(issuance.getVoucherId()).orElse(null);
                         issuance.setUsedAt(LocalDateTime.now());
                         issuanceRepository.save(issuance);
-                        if (voucher != null) {
-                            voucher.setUsedCount(voucher.getUsedCount() + 1);
-                            if (voucher.getUsageLimit() != null && voucher.getUsedCount() >= voucher.getUsageLimit()) {
-                                voucher.setStatus(VoucherStatus.DISABLED);
-                            }
-                            voucherRepository.save(voucher);
-                        }
+
+                        // 🔥 GHI LOG: Áp dụng thành công
+                        VoucherHistoryLog logEntry = new VoucherHistoryLog();
+                        logEntry.setVoucherId(issuance.getVoucherId());
+                        logEntry.setVoucherIssuanceId(issuance.getId());
+                        logEntry.setStudentId(issuance.getStudentId());
+                        logEntry.setAction("APPLIED");
+                        logEntry.setReferenceTxnId(txn.getId());
+                        logEntry.setNote("Áp dụng Voucher thành công sau khi VNPay trả về mã 00.");
+                        voucherHistoryLogRepository.save(logEntry);
                     }
                 }
 
@@ -456,9 +479,10 @@ public class EnrollmentPaymentLogic {
             } else {
                 txn.setStatus(TransactionStatus.FAILED);
                 if (txn.getVoucherIssuanceId() != null) {
-                    issuanceRepository.deleteById(txn.getVoucherIssuanceId());
+                    promotionService.restoreVoucher(txn.getVoucherIssuanceId(), txn.getId());
                     txn.setVoucherIssuanceId(null);
                 }
+                transactionRepository.save(txn);
                 transactionRepository.save(txn);
                 slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
             }

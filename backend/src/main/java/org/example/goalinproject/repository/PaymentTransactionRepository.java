@@ -55,6 +55,14 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
             Long classId,
             TransactionStatus status
     );
+
+    @Query("SELECT DISTINCT pt FROM PaymentTransaction pt " +
+            "JOIN ReferralEvent re ON pt.id = re.paymentTransactionId " +
+            "JOIN ReferralReward rw ON re.id = rw.referralEventId " +
+            "WHERE rw.isSettled = false")
+    List<PaymentTransaction> findTransactionsWithPendingRewards();
+
+    List<PaymentTransaction> findByUserIdAndStatus(Long userId, TransactionStatus status);
 }
 
 

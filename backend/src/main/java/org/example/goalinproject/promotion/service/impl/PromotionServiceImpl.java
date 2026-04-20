@@ -1,6 +1,7 @@
 package org.example.goalinproject.promotion.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.entity.*;
@@ -15,12 +16,14 @@ import org.example.goalinproject.promotion.service.PromotionService;
 import org.example.goalinproject.repository.*;
 import org.example.goalinproject.system_governance.service.SystemConfigService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PromotionServiceImpl implements PromotionService {
@@ -32,6 +35,8 @@ public class PromotionServiceImpl implements PromotionService {
 
     private final VoucherIssuanceRepository issuanceRepo;
     private final StudentProfileRepository studentRepo;
+    private final VoucherHistoryLogRepository voucherHistoryLogRepository;
+
 
     // ========================================================================
     // 1. VALIDATE VOUCHER
@@ -200,5 +205,41 @@ public class PromotionServiceImpl implements PromotionService {
                 .isEligible(isEligible)
                 .reason(reason)
                 .build();
+    }
+    @Transactional
+    public void restoreVoucher(Long issuanceId, Long transactionId) {
+        if (issuanceId == null) return;
+
+        issuanceRepo.findById(issuanceId).ifPresent(issuance -> {
+            issuance.setUsedAt(null); // Mở khóa Issuance
+            issuanceRepo.save(issuance);
+
+            voucherRepo.findById(issuance.getVoucherId()).ifPresent(voucher -> {
+                // Trừ đi 1 lượt đã dùng
+                int newCount = (voucher.getUsedCount() == null || voucher.getUsedCount() <= 0) ? 0 : voucher.getUsedCount() - 1;
+                voucher.setUsedCount(newCount);
+
+                // Mở lại ACTIVE nếu voucher từng bị khóa vì hết lượt
+                if (voucher.getStatus() == org.example.goalinproject.promotion.enums.VoucherStatus.DISABLED
+                        && voucher.getUsageLimit() != null
+                        && newCount < voucher.getUsageLimit()) {
+                    voucher.setStatus(org.example.goalinproject.promotion.enums.VoucherStatus.ACTIVE);
+                }
+                voucherRepo.save(voucher);
+
+                // 🔥 ĐÃ FIX: Đổi tên biến thành 'historyLog' để không đụng hàng với Slf4j
+                VoucherHistoryLog historyLog = new VoucherHistoryLog();
+                historyLog.setVoucherId(voucher.getId());
+                historyLog.setVoucherIssuanceId(issuance.getId());
+                historyLog.setStudentId(issuance.getStudentId());
+                historyLog.setAction("RESTORED");
+                historyLog.setReferenceTxnId(transactionId);
+                historyLog.setNote("Phục hồi lượt dùng do Giao dịch #" + transactionId + " bị hủy/hoàn tiền.");
+                voucherHistoryLogRepository.save(historyLog); // Sửa gọi lưu đúng tên biến
+
+                // Lúc này Java sẽ hiểu 'log' dưới đây là của hệ thống
+                log.info("Đã phục hồi và ghi log cho Voucher ID: {}", voucher.getId());
+            });
+        });
     }
 }

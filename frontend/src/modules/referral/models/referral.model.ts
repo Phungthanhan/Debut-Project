@@ -15,7 +15,7 @@ export interface ReferralLead {
   studentId: number;
   studentName: string;
   classTitle: string;
-  leadStatus: 'NEW' | 'PENDING' | 'PAID' | 'CANCELLED';
+  leadStatus: string; 
   amount: number;
   createdAt: string;
 }
@@ -25,7 +25,11 @@ export interface ReferralDashboardData {
   totalEarned: number;
   pendingAmount: number;
   totalInvited: number;
-  monthlyUsage?: number; // Optional
+  monthlyUsage?: number;
+  successCount: number;
+  pendingCount: number;
+  cancelledCount: number;
+  
   recentLeads: ReferralLead[];
 }
 
@@ -37,33 +41,18 @@ export interface ReferralCodeMgmt {
   ownerStatus: string;
   isActive: boolean;
   usageCount: number;
+  successCount: number;
+  pendingCount: number;
+  cancelledCount: number;
 }
-
-interface Campaign {
+export interface Campaign {
   id: number;
   name: string;
   isActive: boolean;
   startAt: string;
   endAt: string;
 }
-
-interface RewardRule {
-  id: number | null;
-  campaignId: number | null;
-  beneficiaryType: string;
-  rewardType: string;
-  rewardValue: number;
-  conditionJson: string | null;
-  isActive: boolean;
-}
-
-interface Campaign {
-  id: number;
-  name: string;
-  isActive: boolean;
-}
-
-interface RewardRule {
+export interface RewardRule {
   id: number | null;
   campaignId: number | null;
   beneficiaryType: string;

@@ -43,7 +43,8 @@ export interface JourneyStatusResponse {
   matchedClassId?: number;
   className?: string;            
   totalPrice?: number;
-  depositAmount?: number;    
+  depositAmount?: number;   
+  discountAmount?: number; 
   finalAmount?: number;      
   blueprintName?: string;
   currentSessionIndex?: number;
