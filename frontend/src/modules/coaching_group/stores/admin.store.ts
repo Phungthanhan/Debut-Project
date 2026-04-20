@@ -557,13 +557,15 @@ const kickoffHeatmapData = ref<any[]>([]); // Thêm state riêng cho ma trận K
   };
 
   // Hàm Kéo Thả
+  // Hàm Kéo Thả
   const moveStudentToClass = async (payload: { userId: number, fromPoolId?: number, toClassId: number, note: string }) => {
     try {
       const res = await AdminService.moveStudent(payload);
       return res.code === 1000;
     } catch (error) {
       console.error('Lỗi kéo thả học viên', error);
-      return false;
+      // 🔥 FIX TẠI ĐÂY: Ném lỗi ra ngoài để Component (PoolActionModals) bắt được
+      throw error; 
     }
   };
 

@@ -343,26 +343,35 @@ const onDrop = async (event: DragEvent, draftClassId: number) => {
   };
 
   // Gọi API Kéo Thả Backend
-  const success = await store.moveStudentToClass(payload);
+  try {
+    const success = await store.moveStudentToClass(payload);
 
-  if (success) {
-    // Xóa khỏi UI Bể chờ để realtime
-    cellStudents.value = cellStudents.value.filter(s => s.studentId !== stuId);
-    if (targetClass) {
-      if (targetClass.enrolledCount !== undefined) targetClass.enrolledCount++;
-      else if (targetClass.currentCount !== undefined) targetClass.currentCount++;
+    if (success) {
+      store.poolStudents = store.poolStudents.filter((s: any) => s.studentId !== stuId);
+      
+      if (targetClass) {
+        if (targetClass.enrolledCount !== undefined) targetClass.enrolledCount++;
+        else if (targetClass.currentCount !== undefined) targetClass.currentCount++;
+      }
+      ElMessage.success('Đã ghép lớp thành công!');
+      
+      emit('refresh-heatmap');
+      store.fetchDraftClasses(); 
     }
-    ElMessage.success('Đã ghép lớp thành công!');
+  } catch (error: any) {
+    // Lấy thông báo lỗi do Spring Boot Exception Handler trả về
+    const errorMessage = error.response?.data?.message || error.message || 'Ghép lớp thất bại.';
     
-    // Refresh lại data ngầm
-    emit('refresh-heatmap');
-    store.fetchDraftClasses(); 
-  } else {
-    ElMessage.error('Ghép lớp thất bại.');
+    // Hiển thị Popup báo lỗi màu đỏ
+    ElMessage.error({
+      message: errorMessage,
+      duration: 5000, // Hiển thị 5 giây cho Admin kịp đọc
+      showClose: true
+    });
+  } finally {
+    // Dù thành công hay thất bại thì cũng phải reset lại trạng thái kéo thả
+    draggedStudent.value = null;
   }
-  
-  // Reset lại trạng thái kéo
-  draggedStudent.value = null;
 };
 
 // Xóa học viên khỏi lớp nháp

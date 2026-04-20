@@ -5,7 +5,7 @@ import request from '@/shared/services/request';
 // ==========================================
 
 // 1. Loại lịch (Thêm COACHING_SESSION để xử lý logic Pending)
-export type ScheduleType = 'CLASS' | 'COACHING' | 'COACHING_SESSION';
+export type ScheduleType = 'CLASS' | 'COACHING' | 'COACHING_SESSION' | 'GROUP_COACHING';
 
 // 2. Response chung
 export interface ApiResponse<T> {
