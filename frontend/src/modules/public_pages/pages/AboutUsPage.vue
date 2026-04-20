@@ -2,6 +2,9 @@
 import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue';
 import { ElRow, ElCol, ElCarousel, ElCarouselItem, ElAvatar, ElButton, ElCollapseTransition } from 'element-plus';
 import { ArrowDown, ArrowUp } from '@element-plus/icons-vue';
+import { useSmartIntro } from '@/composables/useSmartIntro';
+
+
 
 // --- IMPORT HÌNH ẢNH ---
 import imgMember1 from '@/assets/images/about/team/member-1.png';
@@ -14,6 +17,8 @@ import imgHopGoalin from '@/assets/images/about/HopGoalin.png';
 import imgHeroBg from '@/assets/images/about/hero-bg.png';
 import imgLogo from '@/assets/images/about/Logo.png'; 
 
+const { shouldPlayIntro, introCompleted, showLogo, playIntroSequence } = useSmartIntro();
+
 // ==============================================================
 // 🌟 LOGIC ĐIỀU KHIỂN INTRO (CHỈ CHẠY KHI F5 HOẶC MỞ WEB MỚI)
 // ==============================================================
@@ -25,9 +30,7 @@ if (isFirstAppLoad) {
   (window as any).__GLOBAL_APP_LOADED = true;
 }
 
-const shouldPlayIntro = isFirstAppLoad;
-const introCompleted = ref(!shouldPlayIntro); 
-const showLogo = ref(shouldPlayIntro); 
+
 
 // --- State ---
 const isTextHovered = ref(false);
@@ -137,6 +140,15 @@ onMounted(() => {
 });
 
 onUnmounted(() => { 
+  // Ép cuộn lên top
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  
+  // Khởi chạy các animation tĩnh của trang (Marquee, Reveal...)
+  // nextTick(() => animateMarquee());
+
+  // 2. Gọi hàm chạy kịch bản Intro (Nó sẽ tự biết lúc nào nên chạy, lúc nào nên bỏ qua)
+  playIntroSequence();
+  
   window.removeEventListener('resize', updateWidth); 
   cancelAnimationFrame(animationFrameId);
 });
@@ -175,7 +187,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div :class="shouldPlayIntro ? ('transition-opacity duration-700 delay-200 ' + (introCompleted ? 'opacity-100' : 'opacity-0')) : ''">
+    <div :class="shouldPlayIntro ? ('transition-opacity duration-700 ' + (introCompleted ? 'opacity-100' : 'opacity-0')) : ''">
       
       <div class="relative w-full h-[40vh] min-h-[350px] md:h-[calc(100vh-60px)] md:min-h-[600px] flex items-center justify-center overflow-hidden">
         

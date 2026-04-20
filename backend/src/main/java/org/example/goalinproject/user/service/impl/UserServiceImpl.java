@@ -48,8 +48,6 @@ public class UserServiceImpl implements UserService {
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
-
-    // --- SỬ DỤNG FACADE THAY CHO EMAIL SERVICE ---
     private final NotificationFacadeService notificationFacadeService;
 
     // ========================================================================

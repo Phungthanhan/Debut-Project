@@ -1,14 +1,34 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { storeToRefs } from 'pinia';
+
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
+import { useNotificationStore } from '@/modules/notification/stores/notification.store';
+
 import UserDropdown from '@/shared/components/UserDropdown.vue';
-import { Menu, Close, ArrowDown, Position, Compass } from '@element-plus/icons-vue';
+import NotificationPopup from '@/modules/notification/components/NotificationPopup.vue';
+
+// ĐÃ SỬA LỖI: Chuyển Document, Trophy, Wallet, Bell về đúng thư viện của Element Plus
+import { 
+  Menu, Close, ArrowDown, Position, Compass, 
+  Bell, Document, Trophy, Wallet 
+} from '@element-plus/icons-vue';
+
+// Giữ lại đúng icon của lucide-vue-next
 import { GraduationCap, History } from 'lucide-vue-next';
 
-const isMobileMenuOpen = ref(false);
-const authStore = useAuthStore();
 const router = useRouter();
+
+// Store
+const authStore = useAuthStore();
+const notificationStore = useNotificationStore();
+const { unreadCount } = storeToRefs(notificationStore);
+
+// State quản lý hiển thị
+const isMobileMenuOpen = ref(false);
+const popoverVisibleDesktop = ref(false);
+const popoverVisibleMobile = ref(false);
 
 const closeMenu = () => {
   isMobileMenuOpen.value = false;
@@ -109,7 +129,32 @@ const closeMenu = () => {
         </nav>
 
         <div class="hidden lg:flex items-center gap-4">
-          <UserDropdown v-if="authStore.isAuthenticated" />
+          <template v-if="authStore.isAuthenticated">
+            <el-popover
+              v-model:visible="popoverVisibleDesktop"
+              placement="bottom-end"
+              :width="350"
+              trigger="click"
+              popper-class="!p-0 rounded-xl shadow-xl overflow-hidden"
+            >
+              <template #reference>
+                <div class="mt-1.5 mr-2 outline-none">
+                  <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="cursor-pointer">
+                    <el-icon
+                      :size="22"
+                      class="text-slate-500 hover:text-primary transition-colors"
+                    >
+                      <Bell />
+                    </el-icon>
+                  </el-badge>
+                </div>
+              </template>
+              
+              <NotificationPopup @close="popoverVisibleDesktop = false" />
+            </el-popover>
+
+            <UserDropdown />
+          </template>
 
           <div v-else class="flex items-center gap-3">
             <router-link to="/auth/login"
@@ -123,13 +168,39 @@ const closeMenu = () => {
           </div>
         </div>
 
-        <button class="lg:hidden p-2 text-slate-600 hover:text-primary transition-colors z-50"
-          @click="isMobileMenuOpen = !isMobileMenuOpen">
-          <el-icon :size="28">
-            <Menu v-if="!isMobileMenuOpen" />
-            <Close v-else />
-          </el-icon>
-        </button>
+        <div class="lg:hidden flex items-center gap-4 z-50">
+          <el-popover
+            v-if="authStore.isAuthenticated"
+            v-model:visible="popoverVisibleMobile"
+            placement="bottom-end"
+            :width="320"
+            trigger="click"
+            popper-class="!p-0 rounded-xl shadow-xl overflow-hidden"
+          >
+            <template #reference>
+              <div class="mt-1 outline-none">
+                <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="cursor-pointer">
+                  <el-icon
+                    :size="22"
+                    class="text-slate-500 hover:text-primary transition-colors"
+                  >
+                    <Bell />
+                  </el-icon>
+                </el-badge>
+              </div>
+            </template>
+
+            <NotificationPopup @close="popoverVisibleMobile = false" />
+          </el-popover>
+
+          <button class="p-2 text-slate-600 hover:text-primary transition-colors"
+            @click="isMobileMenuOpen = !isMobileMenuOpen">
+            <el-icon :size="28">
+              <Menu v-if="!isMobileMenuOpen" />
+              <Close v-else />
+            </el-icon>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -195,7 +266,6 @@ const closeMenu = () => {
 <style scoped>
 .nav-link {
   color: #475569;
-  /* slate-600 */
   font-weight: 600;
   transition: color 0.2s ease;
 }

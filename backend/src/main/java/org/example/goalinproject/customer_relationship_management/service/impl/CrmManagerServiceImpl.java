@@ -32,10 +32,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     private final VerificationCodeRepository verificationCodeRepository;
     private final CrmStageRepository crmStageRepository;
     private final CrmAuditLogService crmAuditLogService;
-
-    // 🌟 THAY ĐỔI Ở ĐÂY
     private final NotificationFacadeService notificationFacadeService;
-
     private final CrmLostReasonRepository lostReasonRepository;
     private final CrmSalePipelineConfigRepository pipelineConfigRepository;
     private final CrmPipelineRepository crmPipelineRepository;
