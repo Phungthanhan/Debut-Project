@@ -1,78 +1,70 @@
 <template>
   <div class="min-h-screen bg-[#F8FAFC] flex font-sans text-gray-800">
-    
-    <aside 
-      class="bg-white transition-all duration-300 flex flex-col fixed h-full z-20 border-r border-gray-100"
-      :class="isSidebarOpen ? 'w-64' : 'w-20'"
-    >
+
+    <aside class="bg-white transition-all duration-300 flex flex-col fixed h-full z-20 border-r border-gray-100"
+      :class="isSidebarOpen ? 'w-64' : 'w-20'">
       <div class="h-20 flex items-center px-6 border-b border-gray-50">
         <div v-if="isSidebarOpen" class="flex items-center gap-3">
-          <div class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-lg shadow-md shadow-blue-500/20">G</div>
+          <div
+            class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-lg shadow-md shadow-blue-500/20">
+            G</div>
           <div class="flex flex-col">
             <span class="font-extrabold text-xl tracking-tight text-gray-900 leading-none">GoalIn</span>
             <span class="text-[10px] font-bold text-blue-600 tracking-widest uppercase">Portal</span>
           </div>
         </div>
-        <div v-else class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-lg mx-auto shadow-md shadow-blue-500/20">G</div>
+        <div v-else
+          class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-lg mx-auto shadow-md shadow-blue-500/20">
+          G</div>
       </div>
 
       <nav class="flex-1 py-6 px-4 space-y-2 overflow-y-auto custom-scrollbar">
-        <router-link 
-          v-for="item in filteredMenu" 
-          :key="item.path"
-          :to="item.path"
+        <router-link v-for="item in filteredMenu" :key="item.path" :to="item.path"
           class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group relative font-semibold text-[14px]"
-          :class="route.path.startsWith(item.path) ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'"
-        >
-          <component 
-            :is="item.icon" 
-            class="w-5 h-5 shrink-0 transition-colors" 
-            :class="route.path.startsWith(item.path) ? 'text-white' : 'text-gray-400 group-hover:text-blue-500'" 
-          />
+          :class="route.path.startsWith(item.path) ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'">
+          <component :is="item.icon" class="w-5 h-5 shrink-0 transition-colors"
+            :class="route.path.startsWith(item.path) ? 'text-white' : 'text-gray-400 group-hover:text-blue-500'" />
           <span v-if="isSidebarOpen" class="tracking-wide">{{ item.title }}</span>
         </router-link>
       </nav>
-    </aside> 
+    </aside>
 
-    <div class="flex-1 flex flex-col transition-all duration-300 min-h-screen" :class="isSidebarOpen ? 'ml-64' : 'ml-20'">
-      
-      <header class="h-20 bg-white/80 backdrop-blur-md border-b border-gray-100 flex items-center justify-between px-8 sticky top-0 z-10">
+    <div class="flex-1 flex flex-col transition-all duration-300 min-h-screen"
+      :class="isSidebarOpen ? 'ml-64' : 'ml-20'">
+
+      <header
+        class="h-20 bg-white/80 backdrop-blur-md border-b border-gray-100 flex items-center justify-between px-8 sticky top-0 z-10">
         <div class="flex items-center gap-6 w-1/2">
-          <button @click="isSidebarOpen = !isSidebarOpen" class="p-2 hover:bg-gray-100 rounded-xl text-gray-500 transition-colors">
+          <button @click="isSidebarOpen = !isSidebarOpen"
+            class="p-2 hover:bg-gray-100 rounded-xl text-gray-500 transition-colors">
             <Menu class="w-5 h-5" />
           </button>
-          
+
           <div class="relative w-full max-w-md hidden md:block">
             <Search class="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input 
-              type="text" 
-              placeholder="Tìm kiếm khách hàng, tài liệu MKT..." 
-              class="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-4 py-2.5 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all"
-            >
+            <input type="text" placeholder="Tìm kiếm khách hàng, tài liệu MKT..."
+              class="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-4 py-2.5 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all">
           </div>
         </div>
 
         <div class="flex items-center gap-5">
-          
-          <el-popover
-            placement="bottom-end"
-            :width="350"
-            trigger="click"
-            popper-style="padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);"
-          >
+
+          <el-popover v-model:visible="isNotificationVisible" placement="bottom-end" :width="350" trigger="click"
+            popper-style="padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); border: 1px solid #f1f5f9;">
             <template #reference>
-              <button class="relative p-2.5 bg-gray-50 hover:bg-gray-100 rounded-full text-gray-600 transition-colors">
-                <Bell class="w-5 h-5" />
-                <span 
-                  v-if="unreadCount > 0"
-                  class="absolute top-0 right-0 w-5 h-5 bg-red-500 text-white text-[10px] font-black flex items-center justify-center rounded-full border-2 border-white shadow-sm"
-                >
+              <button
+                class="relative p-2.5 bg-gray-50 hover:bg-gray-100 rounded-full text-gray-600 transition-all duration-200 focus:outline-none cursor-pointer">
+                <el-icon :size="22" class="flex items-center justify-center">
+                  <Bell />
+                </el-icon>
+                <span v-if="unreadCount > 0"
+                  class="absolute top-0 right-0 transform translate-x-1/4 -translate-y-1/4 w-5 h-5 bg-[#FF3B30] text-white text-[10px] font-black flex items-center justify-center rounded-full border-2 border-white shadow-sm">
                   {{ unreadCount > 99 ? '99+' : unreadCount }}
                 </span>
               </button>
             </template>
-            
-            <NotificationPopup />
+
+            <NotificationPopup @close="isNotificationVisible = false" />
           </el-popover>
 
           <UserDropdown />
@@ -102,8 +94,8 @@ import NotificationPopup from '@/modules/notification/components/NotificationPop
 import { useNotificationStore } from '@/modules/notification/stores/notification.store';
 import { storeToRefs } from 'pinia';
 
-import { 
-  LayoutDashboard, 
+import {
+  LayoutDashboard,
   Map,
   BookOpenCheck,
   Trophy,
@@ -116,7 +108,7 @@ import {
   KanbanSquare,
   FolderOpen,
   ListTodo,
-  Menu, 
+  Menu,
   Search,
   Bell // 🔥 THÊM ICON CHUÔNG
 } from 'lucide-vue-next';
@@ -158,22 +150,48 @@ const menuItems = [
 const filteredMenu = computed(() => {
   const userRoles = authStore.user?.roles || [];
   const userPermissions = authStore.user?.permissions || [];
-  
+
   return menuItems.filter(item => {
     const matchRole = item.roles.includes('ALL') || item.roles.some(r => userRoles.includes(r));
     const matchPermission = !item.permission || userPermissions.includes(item.permission);
     return matchRole && matchPermission;
   });
 });
+
+// tắt popup thông báo khi truy cập 1 trang khác
+const isNotificationVisible = ref(false);
 </script>
 
 <style scoped>
-.fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease-in-out, transform 0.2s ease; }
-.fade-enter-from { opacity: 0; transform: translateY(5px); }
-.fade-leave-to { opacity: 0; transform: translateY(-5px); }
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease-in-out, transform 0.2s ease;
+}
 
-.custom-scrollbar::-webkit-scrollbar { width: 4px; }
-.custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-.custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
-.custom-scrollbar:hover::-webkit-scrollbar-thumb { background: #cbd5e1; }
+.fade-enter-from {
+  opacity: 0;
+  transform: translateY(5px);
+}
+
+.fade-leave-to {
+  opacity: 0;
+  transform: translateY(-5px);
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #e2e8f0;
+  border-radius: 10px;
+}
+
+.custom-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
 </style>

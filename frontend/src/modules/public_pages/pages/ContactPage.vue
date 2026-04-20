@@ -89,7 +89,7 @@ onUnmounted(() => {
     <div class="relative z-20 flex flex-col transition-opacity duration-700 bg-transparent pb-24" :class="introCompleted ? 'opacity-100' : 'opacity-0'">
       
       <div class="flex flex-col items-center justify-center min-h-[50vh] md:min-h-[60vh] px-4 pt-16 md:pt-0 text-center cursor-default">
-        <h1 class="inline-block text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-black mb-4 md:mb-6 tracking-tight transition-all duration-500 ease-out hover:scale-105 three-d-text" :class="isScrolled ? 'opacity-20' : 'opacity-100'">
+        <h1 class="inline-block text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-black mb-4 md:mb-6 tracking-tight transition-all duration-500 ease-out hover:scale-105 three-d-text break-words" :class="isScrolled ? 'opacity-20' : 'opacity-100'">
           Liên hệ với Goalin
         </h1>
         <p class="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-black leading-snug md:leading-relaxed mt-2 max-w-4xl mx-auto transition-all duration-500 ease-out hover:scale-105 px-2" :class="isScrolled ? 'opacity-20' : 'opacity-100 delay-100'">
@@ -138,7 +138,7 @@ onUnmounted(() => {
           </el-col>
 
           <el-col :xs="24" :lg="14">
-             <div class="w-full h-full min-h-[350px] lg:min-h-full bg-white/90 backdrop-blur-md rounded-2xl md:rounded-3xl overflow-hidden shadow-[0_15px_40px_rgba(0,0,0,0.1)] border-4 border-white relative hover:-translate-y-1 transition-transform duration-300">
+             <div class="w-full h-[300px] md:h-[400px] lg:h-full bg-white/90 backdrop-blur-md rounded-2xl md:rounded-3xl overflow-hidden shadow-[0_15px_40px_rgba(0,0,0,0.1)] border-4 border-white relative hover:-translate-y-1 transition-transform duration-300">
                <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3724.64654923485!2d105.8407455153135!3d21.00679819390234!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3135ac76ccab6dd7%3A0x55e92a5b07a97d03!2zxJDhuqFpIGjhu41jIELDoWNoIGtob2EgSMOgIE7hu5lp!5e0!3m2!1svi!2s!4v1680100000000!5m2!1svi!2s" width="100%" height="100%" style="border:0; position: absolute; top:0; left:0;" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
              </div>
           </el-col>
@@ -147,35 +147,35 @@ onUnmounted(() => {
         <div class="pt-8 pb-10">
           
           <div class="text-center mb-12 md:mb-16 reveal-on-scroll">
-            <h3 class="text-4xl md:text-5xl font-black text-slate-900 tracking-tight py-2">Kênh hỗ trợ chuyên trách</h3>
-            <p class="text-slate-500 font-medium mt-2 text-lg">Hover vào từng mục để xem chi tiết hạng mục hỗ trợ.</p>
+            <h3 class="text-3xl md:text-5xl font-black text-slate-900 tracking-tight py-2">Kênh hỗ trợ chuyên trách</h3>
+            <p class="text-slate-500 font-medium mt-2 text-base md:text-lg">Hover vào từng mục để xem chi tiết hạng mục hỗ trợ.</p>
           </div>
           
-          <div class="flex flex-col gap-8 md:gap-12 w-full">
+          <div class="flex flex-col gap-8 md:gap-12 w-full max-w-[950px] mx-auto">
             
             <div class="flex justify-center w-full reveal-on-scroll" style="transition-delay: 0ms;">
-              <div class="group relative flex w-[90%] sm:w-[400px] md:w-[450px] lg:hover:w-[950px] h-[260px] md:h-[280px] transition-all duration-[700ms] ease-[cubic-bezier(0.25,1,0.5,1)] rounded-[2rem] overflow-hidden shadow-lg hover:shadow-2xl hover:-translate-y-1">
+              <div class="group relative flex w-full max-w-[360px] sm:max-w-[400px] md:max-w-[450px] lg:max-w-none lg:w-[450px] lg:hover:w-[950px] h-[260px] md:h-[280px] transition-all duration-[700ms] ease-[cubic-bezier(0.25,1,0.5,1)] rounded-[2rem] overflow-hidden shadow-lg hover:shadow-2xl hover:-translate-y-1 mx-auto">
                 
                 <div class="absolute inset-0 bg-slate-200 group-hover:bg-blue-300 transition-colors duration-500 z-0"></div>
                 <div class="absolute top-1/2 left-1/2 w-[300%] h-[300%] -translate-x-1/2 -translate-y-1/2 origin-center animate-spin-border bg-[conic-gradient(from_0deg,transparent_0%,#3b82f6_20%,transparent_50%)] z-0 opacity-40 group-hover:opacity-100 transition-opacity duration-500"></div>
                 
                 <div class="absolute inset-[3px] bg-white rounded-[29px] z-10 flex overflow-hidden">
                   
-                  <div class="w-[100vw] sm:w-[394px] md:w-[444px] shrink-0 flex flex-col justify-center items-center text-center p-6 md:p-8 bg-white z-20">
+                  <div class="w-full lg:w-[444px] shrink-0 flex flex-col justify-center items-center text-center p-6 md:p-8 bg-white z-20">
                      <div class="flex items-center gap-3 mb-6 font-black text-3xl md:text-4xl text-[#0047AB]">
                        <el-icon class="p-3 bg-blue-50 rounded-2xl group-hover:scale-110 transition-transform duration-300"><UserFilled /></el-icon> Học viên
                      </div>
-                     <a href="mailto:support@goalin.vn" class="font-black text-lg md:text-xl text-slate-800 hover:text-[#0047AB] transition-colors mb-3 flex items-center gap-2">
-                        <el-icon><Message/></el-icon> support@goalin.vn
+                     <a href="mailto:support@goalin.vn" class="font-black text-base md:text-xl text-slate-800 hover:text-[#0047AB] transition-colors mb-3 flex items-center gap-2 break-all">
+                        <el-icon class="shrink-0"><Message/></el-icon> support@goalin.vn
                      </a>
-                     <a href="#" class="font-black text-lg md:text-xl text-slate-800 hover:text-[#0047AB] transition-colors flex items-center gap-2">
-                        <el-icon><Phone/></el-icon> Zalo OA: Goalin Support
+                     <a href="#" class="font-black text-base md:text-xl text-slate-800 hover:text-[#0047AB] transition-colors flex items-center gap-2">
+                        <el-icon class="shrink-0"><Phone/></el-icon> Zalo OA: Goalin Support
                      </a>
                   </div>
 
-                  <div class="flex-grow min-w-[400px] md:min-w-[500px] bg-blue-50/40 flex flex-col justify-center px-8 md:px-12 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150 border-l border-blue-100 z-10">
+                  <div class="hidden lg:flex flex-grow min-w-[500px] bg-blue-50/40 flex-col justify-center px-12 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150 border-l border-blue-100 z-10">
                      <h4 class="font-black text-xl text-[#0047AB] mb-4 border-b border-blue-100 pb-2">Hỗ trợ các vấn đề:</h4>
-                     <ul class="space-y-4 text-slate-700 font-bold text-base md:text-lg">
+                     <ul class="space-y-4 text-slate-700 font-bold text-lg">
                         <li class="flex items-start gap-3"><el-icon class="mt-1 text-[#0047AB] text-xl shrink-0"><Check/></el-icon> Hỗ trợ tạo tài khoản, khôi phục mật khẩu.</li>
                         <li class="flex items-start gap-3"><el-icon class="mt-1 text-[#0047AB] text-xl shrink-0"><Check/></el-icon> Giải đáp chi tiết kết quả bài Test DISC.</li>
                         <li class="flex items-start gap-3"><el-icon class="mt-1 text-[#0047AB] text-xl shrink-0"><Check/></el-icon> Tư vấn lộ trình, hỗ trợ xếp lớp & đổi lịch.</li>
@@ -186,29 +186,29 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div class="flex justify-center w-full reveal-on-scroll" style="transition-delay: 200ms;">
-              <div class="group relative flex w-[90%] sm:w-[400px] md:w-[450px] lg:hover:w-[950px] h-[260px] md:h-[280px] transition-all duration-[700ms] ease-[cubic-bezier(0.25,1,0.5,1)] rounded-[2rem] overflow-hidden shadow-lg hover:shadow-2xl hover:-translate-y-1">
+            <div class="flex justify-center w-full reveal-on-scroll" style="transition-delay: 150ms;">
+              <div class="group relative flex w-full max-w-[360px] sm:max-w-[400px] md:max-w-[450px] lg:max-w-none lg:w-[450px] lg:hover:w-[950px] h-[260px] md:h-[280px] transition-all duration-[700ms] ease-[cubic-bezier(0.25,1,0.5,1)] rounded-[2rem] overflow-hidden shadow-lg hover:shadow-2xl hover:-translate-y-1 mx-auto">
                 
                 <div class="absolute inset-0 bg-slate-200 group-hover:bg-orange-300 transition-colors duration-500 z-0"></div>
                 <div class="absolute top-1/2 left-1/2 w-[300%] h-[300%] -translate-x-1/2 -translate-y-1/2 origin-center animate-spin-border bg-[conic-gradient(from_0deg,transparent_0%,#f97316_20%,transparent_50%)] z-0 opacity-40 group-hover:opacity-100 transition-opacity duration-500"></div>
                 
                 <div class="absolute inset-[3px] bg-white rounded-[29px] z-10 flex overflow-hidden">
                   
-                  <div class="w-[100vw] sm:w-[394px] md:w-[444px] shrink-0 flex flex-col justify-center items-center text-center p-6 md:p-8 bg-white z-20">
+                  <div class="w-full lg:w-[444px] shrink-0 flex flex-col justify-center items-center text-center p-6 md:p-8 bg-white z-20">
                      <div class="flex items-center gap-3 mb-6 font-black text-3xl md:text-4xl text-orange-600">
                        <el-icon class="p-3 bg-orange-50 rounded-2xl group-hover:scale-110 transition-transform duration-300"><Briefcase /></el-icon> Giảng viên
                      </div>
-                     <a href="mailto:tuyendung@goalin.vn" class="font-black text-lg md:text-xl text-slate-800 hover:text-orange-600 transition-colors mb-3 flex items-center gap-2">
-                        <el-icon><Message/></el-icon> tuyendung@goalin.vn
+                     <a href="mailto:tuyendung@goalin.vn" class="font-black text-base md:text-xl text-slate-800 hover:text-orange-600 transition-colors mb-3 flex items-center gap-2 break-all">
+                        <el-icon class="shrink-0"><Message/></el-icon> tuyendung@goalin.vn
                      </a>
-                     <a href="tel:0988123456" class="font-black text-lg md:text-xl text-slate-800 hover:text-orange-600 transition-colors flex items-center gap-2">
-                        <el-icon><Phone/></el-icon> Hotline NS: 0988 123 456
+                     <a href="tel:0988123456" class="font-black text-base md:text-xl text-slate-800 hover:text-orange-600 transition-colors flex items-center gap-2">
+                        <el-icon class="shrink-0"><Phone/></el-icon> Hotline NS: 0988 123 456
                      </a>
                   </div>
 
-                  <div class="flex-grow min-w-[400px] md:min-w-[500px] bg-orange-50/40 flex flex-col justify-center px-8 md:px-12 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150 border-l border-orange-100 z-10">
+                  <div class="hidden lg:flex flex-grow min-w-[500px] bg-orange-50/40 flex-col justify-center px-12 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150 border-l border-orange-100 z-10">
                      <h4 class="font-black text-xl text-orange-600 mb-4 border-b border-orange-100 pb-2">Hỗ trợ các vấn đề:</h4>
-                     <ul class="space-y-4 text-slate-700 font-bold text-base md:text-lg">
+                     <ul class="space-y-4 text-slate-700 font-bold text-lg">
                         <li class="flex items-start gap-3"><el-icon class="mt-1 text-orange-500 text-xl shrink-0"><Check/></el-icon> Tư vấn quy trình xét duyệt hồ sơ năng lực.</li>
                         <li class="flex items-start gap-3"><el-icon class="mt-1 text-orange-500 text-xl shrink-0"><Check/></el-icon> Hỗ trợ cung cấp giáo trình & nghiệp vụ sư phạm.</li>
                         <li class="flex items-start gap-3"><el-icon class="mt-1 text-orange-500 text-xl shrink-0"><Check/></el-icon> Phân bổ, điều phối và xử lý sự cố lịch giảng dạy.</li>
@@ -219,29 +219,29 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div class="flex justify-center w-full reveal-on-scroll" style="transition-delay: 400ms;">
-              <div class="group relative flex w-[90%] sm:w-[400px] md:w-[450px] lg:hover:w-[950px] h-[260px] md:h-[280px] transition-all duration-[700ms] ease-[cubic-bezier(0.25,1,0.5,1)] rounded-[2rem] overflow-hidden shadow-lg hover:shadow-2xl hover:-translate-y-1">
+            <div class="flex justify-center w-full reveal-on-scroll" style="transition-delay: 300ms;">
+              <div class="group relative flex w-full max-w-[360px] sm:max-w-[400px] md:max-w-[450px] lg:max-w-none lg:w-[450px] lg:hover:w-[950px] h-[260px] md:h-[280px] transition-all duration-[700ms] ease-[cubic-bezier(0.25,1,0.5,1)] rounded-[2rem] overflow-hidden shadow-lg hover:shadow-2xl hover:-translate-y-1 mx-auto">
                 
                 <div class="absolute inset-0 bg-slate-200 group-hover:bg-green-300 transition-colors duration-500 z-0"></div>
                 <div class="absolute top-1/2 left-1/2 w-[300%] h-[300%] -translate-x-1/2 -translate-y-1/2 origin-center animate-spin-border bg-[conic-gradient(from_0deg,transparent_0%,#16a34a_20%,transparent_50%)] z-0 opacity-40 group-hover:opacity-100 transition-opacity duration-500"></div>
                 
                 <div class="absolute inset-[3px] bg-white rounded-[29px] z-10 flex overflow-hidden">
                   
-                  <div class="w-[100vw] sm:w-[394px] md:w-[444px] shrink-0 flex flex-col justify-center items-center text-center p-6 md:p-8 bg-white z-20">
+                  <div class="w-full lg:w-[444px] shrink-0 flex flex-col justify-center items-center text-center p-6 md:p-8 bg-white z-20">
                      <div class="flex items-center gap-3 mb-6 font-black text-3xl md:text-4xl text-green-600">
                        <el-icon class="p-3 bg-green-50 rounded-2xl group-hover:scale-110 transition-transform duration-300"><OfficeBuilding /></el-icon> Đối tác B2B
                      </div>
-                     <a href="mailto:contact@goalin.vn" class="font-black text-lg md:text-xl text-slate-800 hover:text-green-600 transition-colors mb-3 flex items-center gap-2">
-                        <el-icon><Message/></el-icon> contact@goalin.vn
+                     <a href="mailto:contact@goalin.vn" class="font-black text-base md:text-xl text-slate-800 hover:text-green-600 transition-colors mb-3 flex items-center gap-2 break-all">
+                        <el-icon class="shrink-0"><Message/></el-icon> contact@goalin.vn
                      </a>
-                     <a href="tel:0988899789" class="font-black text-lg md:text-xl text-slate-800 hover:text-green-600 transition-colors flex items-center gap-2">
-                        <el-icon><Phone/></el-icon> 098 8899 789
+                     <a href="tel:0988899789" class="font-black text-base md:text-xl text-slate-800 hover:text-green-600 transition-colors flex items-center gap-2">
+                        <el-icon class="shrink-0"><Phone/></el-icon> 098 8899 789
                      </a>
                   </div>
 
-                  <div class="flex-grow min-w-[400px] md:min-w-[500px] bg-green-50/40 flex flex-col justify-center px-8 md:px-12 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150 border-l border-green-100 z-10">
+                  <div class="hidden lg:flex flex-grow min-w-[500px] bg-green-50/40 flex-col justify-center px-12 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150 border-l border-green-100 z-10">
                      <h4 class="font-black text-xl text-green-600 mb-4 border-b border-green-100 pb-2">Hỗ trợ các vấn đề:</h4>
-                     <ul class="space-y-4 text-slate-700 font-bold text-base md:text-lg">
+                     <ul class="space-y-4 text-slate-700 font-bold text-lg">
                         <li class="flex items-start gap-3"><el-icon class="mt-1 text-green-600 text-xl shrink-0"><Check/></el-icon> Giải pháp đánh giá năng lực nhân sự doanh nghiệp.</li>
                         <li class="flex items-start gap-3"><el-icon class="mt-1 text-green-600 text-xl shrink-0"><Check/></el-icon> Ký kết đối tác cung ứng tài nguyên giáo dục.</li>
                         <li class="flex items-start gap-3"><el-icon class="mt-1 text-green-600 text-xl shrink-0"><Check/></el-icon> Chăm sóc đại lý, đàm phán hợp đồng & hóa đơn.</li>

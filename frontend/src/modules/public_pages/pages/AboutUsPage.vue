@@ -2,6 +2,9 @@
 import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue';
 import { ElRow, ElCol, ElCarousel, ElCarouselItem, ElAvatar, ElButton, ElCollapseTransition } from 'element-plus';
 import { ArrowDown, ArrowUp } from '@element-plus/icons-vue';
+import { useSmartIntro } from '@/composables/useSmartIntro';
+
+
 
 // --- IMPORT HÌNH ẢNH ---
 import imgMember1 from '@/assets/images/about/team/member-1.png';
@@ -12,12 +15,22 @@ import imgMember5 from '@/assets/images/about/team/member-5.png';
 
 import imgHopGoalin from '@/assets/images/about/HopGoalin.png';
 import imgHeroBg from '@/assets/images/about/hero-bg.png';
-// [MỚI]: Import Logo cho màn hình Intro
 import imgLogo from '@/assets/images/about/Logo.png'; 
 
-// --- State Intro Animation ---
-const introCompleted = ref(false); 
-const showLogo = ref(true); 
+const { shouldPlayIntro, introCompleted, showLogo, playIntroSequence } = useSmartIntro();
+
+// ==============================================================
+// 🌟 LOGIC ĐIỀU KHIỂN INTRO (CHỈ CHẠY KHI F5 HOẶC MỞ WEB MỚI)
+// ==============================================================
+// Nếu biến này chưa tồn tại, nghĩa là ứng dụng vừa được nạp mới (F5)
+const isFirstAppLoad = typeof (window as any).__GLOBAL_APP_LOADED === 'undefined';
+
+// Ngay lập tức đánh dấu là đã nạp để các trang khác (hoặc lúc chuyển trang lại) không bị chạy Intro
+if (isFirstAppLoad) {
+  (window as any).__GLOBAL_APP_LOADED = true;
+}
+
+
 
 // --- State ---
 const isTextHovered = ref(false);
@@ -32,7 +45,6 @@ let animationFrameId: number;
 const storyRawText = "Xuất phát từ trăn trở của hàng triệu học sinh Việt Nam khi đứng trước ngưỡng cửa chọn nghề, Goalin ra đời với sứ mệnh kết nối người học với những người dẫn đường tận tâm nhất. Chúng tôi tin rằng, mỗi cá nhân là một bản thể độc nhất với lộ trình riêng biệt.";
 const storyWords = storyRawText.split(' ');
 
-// Hàm kiểm tra từ khóa thương hiệu
 const isBrandName = (word: string) => {
   const cleanWord = word.replace(/[.,;!?]/g, '').toLowerCase();
   return cleanWord === 'goalin';
@@ -100,9 +112,7 @@ const updateWidth = () => { windowWidth.value = window.innerWidth; };
 const carouselType = computed(() => windowWidth.value < 768 ? '' : 'card');
 const carouselHeight = computed(() => windowWidth.value < 768 ? '480px' : '500px');
 
-// [MỚI]: Hàm kiểm soát hover Hero Banner theo thiết bị
 const handleHeroMouseEnter = () => {
-  // Chỉ bật hiệu ứng Hover trên màn hình Desktop (PC)
   if (windowWidth.value >= 768) {
     isTextHovered.value = true;
   }
@@ -116,19 +126,29 @@ onMounted(() => {
   window.addEventListener('resize', updateWidth); 
   nextTick(() => animateMarquee());
 
-  // [MỚI]: Intro Animation Sequence
-  // 1. Ẩn Logo sau 0.8s
+  // Nếu không chạy intro thì kết thúc ngay tại đây, nội dung đã hiện sẵn
+  if (!shouldPlayIntro) return;
+
+  // Nếu chạy intro thì đếm giờ
   setTimeout(() => {
     showLogo.value = false;
   }, 800);
 
-  // 2. Chuyển sang màn hình chính sau 1.8s
   setTimeout(() => {
     introCompleted.value = true;
   }, 1800);
 });
 
 onUnmounted(() => { 
+  // Ép cuộn lên top
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  
+  // Khởi chạy các animation tĩnh của trang (Marquee, Reveal...)
+  // nextTick(() => animateMarquee());
+
+  // 2. Gọi hàm chạy kịch bản Intro (Nó sẽ tự biết lúc nào nên chạy, lúc nào nên bỏ qua)
+  playIntroSequence();
+  
   window.removeEventListener('resize', updateWidth); 
   cancelAnimationFrame(animationFrameId);
 });
@@ -138,7 +158,7 @@ onUnmounted(() => {
   <div class="about-page font-sans text-gray-800 overflow-x-hidden relative bg-slate-50 min-h-screen">
     
     <div 
-      v-if="!introCompleted"
+      v-if="shouldPlayIntro && !introCompleted"
       class="fixed inset-0 z-[100] bg-white flex items-center justify-center overflow-hidden transition-opacity duration-500 ease-out"
       :class="{'opacity-0 pointer-events-none': introCompleted}"
     >
@@ -167,7 +187,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div class="transition-opacity duration-700 delay-200" :class="introCompleted ? 'opacity-100' : 'opacity-0'">
+    <div :class="shouldPlayIntro ? ('transition-opacity duration-700 ' + (introCompleted ? 'opacity-100' : 'opacity-0')) : ''">
       
       <div class="relative w-full h-[40vh] min-h-[350px] md:h-[calc(100vh-60px)] md:min-h-[600px] flex items-center justify-center overflow-hidden">
         

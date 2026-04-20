@@ -723,6 +723,7 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
             workbook.write(response.getOutputStream());
         }
     }
+
     @Override
     public WorkshopProposal submitProposal(Long id) {
         WorkshopProposal proposal = proposalRepo.findById(id)
@@ -885,6 +886,7 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
         classScheduleRepo.save(schedule);
         classRepo.save(clazz);
     }
+
     @Override
     public InstructorDashboardResponse getInstructorDashboardStats() {
         User user = getCurrentUser();

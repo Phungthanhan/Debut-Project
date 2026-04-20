@@ -27,8 +27,6 @@ public class AffiliateGradingServiceImpl implements AffiliateGradingService {
     private final AffiliateQuizQuestionRepository questionRepository;
     private final AffiliateQuizRepository quizRepository;
     private final AffiliateProfileRepository profileRepository;
-
-    // 🌟 ĐÃ THÊM: Inject Hệ thống gửi thông báo chung
     private final NotificationFacadeService notificationFacadeService;
 
     @Override

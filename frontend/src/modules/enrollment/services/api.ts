@@ -51,7 +51,7 @@ export const EnrollmentAPI = {
     if (classId) params.classId = classId;
     if (serviceId) params.serviceId = serviceId;
     if (amount !== undefined) params.amount = amount;
-    
+
     return request.get('/promotion/validate-voucher', { params });
   },
 

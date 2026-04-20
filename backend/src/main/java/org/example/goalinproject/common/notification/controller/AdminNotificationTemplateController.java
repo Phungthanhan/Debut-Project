@@ -74,4 +74,27 @@ public class AdminNotificationTemplateController {
                 .result(templateService.createEmptyTemplateOnBrevo(id))
                 .build();
     }
+
+    @PostMapping("/custom")
+    @PreAuthorize("hasAuthority('NOTIFICATION_TEMPLATE_MANAGE')")
+    public ApiResponse<NotificationTemplateConfig> createCustom(@RequestBody Map<String, String> request) {
+        String typeName = request.get("typeName");
+        String moduleName = request.get("moduleName");
+
+        return ApiResponse.<NotificationTemplateConfig>builder()
+                .code(1000)
+                .message("Tạo chiến dịch tự do thành công")
+                .result(templateService.createCustomTemplate(typeName, moduleName))
+                .build();
+    }
+
+    @DeleteMapping("/custom/{id}")
+    @PreAuthorize("hasAuthority('NOTIFICATION_TEMPLATE_MANAGE')")
+    public ApiResponse<Void> deleteCustom(@PathVariable Long id) {
+        templateService.deleteCustomTemplate(id);
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã xóa chiến dịch thành công")
+                .build();
+    }
 }
