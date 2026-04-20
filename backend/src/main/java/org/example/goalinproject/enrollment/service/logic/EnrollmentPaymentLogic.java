@@ -186,6 +186,7 @@ public class EnrollmentPaymentLogic {
             participation.setClassId(clazz.getId());
             participation.setStatus(ParticipationStatus.REGISTERED);
             participation.setCreatedAt(LocalDateTime.now());
+            participation.setRescheduleCount(2);
             classParticipationRepository.save(participation);
 
             if (voucherIssuanceId != null) {
@@ -292,6 +293,7 @@ public class EnrollmentPaymentLogic {
         participation.setClassId(clazz.getId());
         participation.setStatus(ParticipationStatus.REGISTERED);
         participation.setCreatedAt(LocalDateTime.now());
+        participation.setRescheduleCount(2);
         classParticipationRepository.save(participation);
 
         String txnRef = "FREE-" + System.currentTimeMillis() + "-" + userId;
@@ -367,6 +369,7 @@ public class EnrollmentPaymentLogic {
                     p.setStudentId(student.getId());
                     p.setClassId(txn.getClassId());
                     p.setStatus(ParticipationStatus.REGISTERED);
+                    p.setRescheduleCount(2);
                     classParticipationRepository.save(p);
                 }
                 if (student != null && txn.getClassId() != null) {
@@ -454,6 +457,7 @@ public class EnrollmentPaymentLogic {
                 p.setStudentId(student.getId());
                 p.setClassId(clazz.getId());
                 p.setStatus(ParticipationStatus.REGISTERED);
+                p.setRescheduleCount(2);
                 classParticipationRepository.save(p);
                 slotLockRepository.deleteByStudentIdAndTeachingClassId(student.getId(), clazz.getId());
 

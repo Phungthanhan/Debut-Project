@@ -70,6 +70,13 @@ request.interceptors.response.use(
             return Promise.reject(error);
         }
 
+        // 🌟 BƯỚC QUAN TRỌNG: KIỂM TRA CỜ "SKIP-AUTH"
+        // Nếu API này được thiết kế là có thể public (vd: lấy danh sách test), 
+        // ta không cần cố gắng Refresh Token hay Redirect làm gì, cứ trả về lỗi rỗng để trang không sập.
+        if (originalRequest.headers && originalRequest.headers['Skip-Auth-Redirect'] === 'true') {
+            return Promise.reject(error); // Bỏ qua toàn bộ logic bên dưới
+        }
+
         if (isRefreshing) {
             // Trả về một Promise "treo" để đưa request này vào hàng đợi
             return new Promise(function(resolve, reject) {

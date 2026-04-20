@@ -21,14 +21,16 @@ class NotificationService {
     return request.patch<any, ApiResponse<any>>(`/users/me/notifications/${id}/read`);
   }
 
-  /**
+/**
    * 3. Đánh dấu đã đọc TẤT CẢ
    * Endpoint: /users/me/notifications/read
    */
   markAllRead() {
     const payload = { 
       markAll: true,
-      notificationIds: [] 
+      mark_all: true, // Thêm biến snake_case để tránh lỗi Jackson Spring Boot
+      notificationIds: [],
+      notification_ids: [] // Thêm biến snake_case
     };
     return request.patch<any, ApiResponse<any>>('/users/me/notifications/read', payload);
   }

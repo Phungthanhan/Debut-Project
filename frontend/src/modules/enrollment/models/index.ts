@@ -126,6 +126,7 @@ export interface PackageSearchParams {
 }
 
 export interface MyClass {
+  packageId?: number;
   classId: number;
   title: string;
   packageId?: number;        // 🔥 Bổ sung trường này
@@ -139,6 +140,7 @@ export interface MyClass {
   participationStatus: string;
   progressPercent: number;
   isRated: boolean;
+  rescheduleCount?: number;
 }
 export interface MyLearningItem extends MyClass {
   packageId?: number;

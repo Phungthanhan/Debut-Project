@@ -42,7 +42,10 @@ public class SecurityConfig {
             "/api/v1/public/track/**",
             "/public/track/**",
             "/api/v1/public/webhooks/**",
-            "/public/webhooks/**"
+            "/public/webhooks/**",
+            // 🔥 1. THÊM DÒNG NÀY ĐỂ MỞ KHÓA API LẤY DANH SÁCH BÀI TEST CHO KHÁCH
+            "/disc/templates/available",
+            "/disc/templates/**" // Mở thêm dấu ** để phòng hờ có path variable
     };
 
     /**
@@ -109,7 +112,7 @@ public class SecurityConfig {
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
 
         // Cho phép các headers
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "x-no-retry", "X-Cron-Secret")); // THÊM X-Cron-Secret ĐỂ KHÔNG BỊ CORS CHẶN HEADER NÀY
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "x-no-retry", "X-Cron-Secret","Skip-Auth-Redirect")); // THÊM X-Cron-Secret ĐỂ KHÔNG BỊ CORS CHẶN HEADER NÀY
 
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);

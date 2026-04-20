@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
+import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.enrollment.enums.EClassType;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.enrollment.dto.request.BookingRequest;
@@ -21,9 +22,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -160,6 +164,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             }
 
             return MyClassResponse.builder()
+                    .packageId(tc.getServiceId())
                     .participationId(p.getId())
                     .packageId(tc.getServiceId()) // 🔥 FIX: Lấy Service ID (Package ID) gán vào DTO
                     .classId(tc.getId())
@@ -188,6 +193,136 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         if (currentUser != null) studentRepository.findByUserId(currentUser.getId()).ifPresent(entity::setStudent);
         if (req.getServiceId() != null) serviceRepository.findById(req.getServiceId()).ifPresent(entity::setService);
         consultationRepository.save(entity);
+    }
+
+    @Override
+    public List<ClassResponse> getAvailableClassesForReschedule(Long participationId, User currentUser) {
+        // 1. Tìm bản ghi đăng ký
+        ClassParticipation participation = participationRepository.findById(participationId)
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        // 2. Tìm lớp hiện tại để lấy serviceId
+        ClassEntity currentClass = classRepository.findById(participation.getClassId())
+                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+
+        Long serviceId = currentClass.getServiceId();
+
+        // 3. Sử dụng Query có sẵn trong Repo để lấy danh sách lớp CÙNG GÓI, ĐANG MỞ và CÒN HẠN ĐĂNG KÝ
+        List<ClassEntity> availableClasses = classRepository.findAvailableClassesByService(
+                        serviceId,
+                        ClassStatus.OPEN,
+                        LocalDateTime.now()
+                ).stream()
+                .filter(c -> !c.getId().equals(currentClass.getId())) // Bỏ qua lớp hiện tại đang học
+                .filter(c -> {
+                    // Kiểm tra lớp có còn chỗ trống không (Dùng @Formula)
+                    int enrolled = c.getCurrentStudents() != null ? c.getCurrentStudents() : 0;
+                    return c.getTargetStudentCount() == null || enrolled < c.getTargetStudentCount();
+                })
+                .collect(Collectors.toList());
+
+        // 4. Trả về danh sách ClassResponse
+        return availableClasses.stream().map(c -> {
+            // Lấy ngày khai giảng
+            LocalDateTime start = scheduleRepository.findStartDateByClassId(c.getId());
+
+            // Xử lý thông tin giảng viên
+            String instructorName = "Đang cập nhật";
+            String instructorAvatar = null;
+            if (c.getInstructorId() != null) {
+                var instructorOpt = instructorProfileRepository.findById(c.getInstructorId());
+                if (instructorOpt.isPresent()) {
+                    instructorName = instructorOpt.get().getFullName();
+                    instructorAvatar = instructorOpt.get().getAvatar();
+                }
+            }
+
+            // Xử lý thông tin chỗ ngồi
+            int enrolled = c.getCurrentStudents() != null ? c.getCurrentStudents() : 0;
+            int capacity = c.getTargetStudentCount() != null ? c.getTargetStudentCount() : 0;
+            int remaining = (capacity > enrolled) ? (capacity - enrolled) : 0;
+
+            // Xử lý ClassType
+            EClassType classTypeEnum = null;
+            if (c.getClassTypeId() != null) {
+                classTypeEnum = classTypeRepository.findById(c.getClassTypeId())
+                        .map(ClassType::getCode).orElse(null);
+            }
+
+            // Build DTO trả về cho Frontend
+            return ClassResponse.builder()
+                    .id(c.getId())
+                    .title(c.getTitle())
+                    .thumbnail(c.getThumbnail())
+                    .price(c.getPrice())
+                    .status(c.getStatus() != null ? c.getStatus().name() : "OPEN")
+                    .instructorId(c.getInstructorId())
+                    .instructorName(instructorName)
+                    .instructorAvatar(instructorAvatar)
+                    .startDate(start)
+                    .scheduleTime(c.getSchedulePattern()) // Lấy schedulePattern từ Entity
+                    .capacity(capacity)
+                    .enrolledCount(enrolled)
+                    .remainingSlots(remaining)
+                    .classType(classTypeEnum)
+                    .build();
+        }).collect(Collectors.toList());
+    }
+
+    @Transactional
+    @Override
+    public void rescheduleClass(Long participationId, Long newClassId, User currentUser) {
+        // 1. Kiểm tra User & Participation
+        StudentProfiles student = studentRepository.findByUserId(currentUser.getId())
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        ClassParticipation participation = participationRepository.findById(participationId)
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        // 2. Validate quyền sở hữu
+        if (!participation.getStudentId().equals(student.getId())) {
+            throw new AppException(ErrorCode.PERMISSION_DENIED);
+        }
+
+        // 3. Validate số lượt đổi
+        if (participation.getRescheduleCount() <= 0) {
+            throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
+        }
+
+        // 4. Lấy thông tin lớp cũ và kiểm tra thời gian
+        ClassEntity oldClass = classRepository.findById(participation.getClassId())
+                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+
+        LocalDateTime oldStart = scheduleRepository.findStartDateByClassId(oldClass.getId());
+        if (oldStart != null && LocalDateTime.now().isAfter(oldStart)) {
+            throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
+        }
+
+        // 5. Kiểm tra lớp mới
+        ClassEntity newClass = classRepository.findById(newClassId)
+                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+
+        LocalDateTime newStart = scheduleRepository.findStartDateByClassId(newClass.getId());
+        if (newStart != null && LocalDateTime.now().isAfter(newStart)) {
+            throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
+        }
+
+        // 6. Kiểm tra xem có cùng Service không
+        if (!oldClass.getServiceId().equals(newClass.getServiceId())) { // Đã sửa thành getServiceId
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+
+        // 7. Kiểm tra sức chứa của lớp mới (Dùng luôn @Formula)
+        int enrolledCount = newClass.getCurrentStudents() != null ? newClass.getCurrentStudents() : 0;
+        if (newClass.getTargetStudentCount() != null && enrolledCount >= newClass.getTargetStudentCount()) {
+            throw new AppException(ErrorCode.CLASS_IS_FULL);
+        }
+
+        // 8. Thực thi cập nhật
+        participation.setClassId(newClassId);
+        participation.setRescheduleCount(participation.getRescheduleCount() - 1); // Trừ 1 lượt đổi
+        participation.setUpdatedAt(LocalDateTime.now());
+        participationRepository.save(participation);
     }
 
     @Override

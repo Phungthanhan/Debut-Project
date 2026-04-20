@@ -94,6 +94,16 @@ const discTestRoutes: RouteRecordRaw[] = [
                     requiresAuth: false // Không bắt buộc auth để tránh lỗi redirect
                 }
             },
+            {
+                // URL: /disc/hollandintro
+                path: 'hollandintro', // BỎ /:id ĐI NHÉ BẠN
+                name: 'HollandIntro',
+                component: () => import('./pages/HollandIntroPage.vue'),
+                meta: {
+                    title: 'Hướng dẫn bài Test Holland',
+                    requiresAuth: false // Hoặc true tùy vào logic bảo vệ route của bạn
+                }
+            },
         ]
     },
 

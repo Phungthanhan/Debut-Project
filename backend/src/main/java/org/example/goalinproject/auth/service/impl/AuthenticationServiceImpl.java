@@ -70,7 +70,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         safeData.put("id", user.getId());
         safeData.put("email", user.getEmail());
         safeData.put("status", user.getStatus());
-        safeData.put("mustChangePassword", user.isMustChangePassword());
+        safeData.put("mustChangePassword", user.getMustChangePassword());
         safeData.put("passwordSetAt", user.getPasswordSetAt());
         // KHÔNG put "password" vào đây
         return safeData;

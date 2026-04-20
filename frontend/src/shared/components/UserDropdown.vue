@@ -7,7 +7,7 @@ import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 import { 
   User as UserIcon, SwitchButton, Monitor, Setting, CaretBottom, 
-  CopyDocument, Select, Medal, Present, Wallet, // 🔥 Thêm icon Wallet
+  CopyDocument, Select, Medal, Present, Wallet,
   Trophy
 } from "@element-plus/icons-vue";
 
@@ -74,13 +74,9 @@ const handleCommand = async (command: string) => {
 <template>
   <el-dropdown trigger="click" @command="handleCommand" placement="bottom-end">
     <div class="user-trigger">
-      <el-avatar :size="34" :src="userAvatar" class="avatar-border bg-gradient-to-tr from-blue-500 to-indigo-500 text-white font-bold">
+      <el-avatar :size="38" :src="userAvatar" class="avatar-border bg-gradient-to-tr from-blue-500 to-indigo-500 text-white font-bold transition-transform hover:scale-105">
         {{ !userAvatar ? userName.charAt(0).toUpperCase() : '' }}
       </el-avatar>
-      <div class="user-info hidden-xs-only">
-        <span class="user-name">{{ userName }}</span>
-        <el-icon class="caret"><CaretBottom /></el-icon>
-      </div>
     </div>
 
     <template #dropdown>
@@ -142,20 +138,23 @@ const handleCommand = async (command: string) => {
 </template>
 
 <style scoped>
+/* ĐÃ SỬA: Tinh chỉnh lại CSS cho nút Avatar gọn gàng hơn */
 .user-trigger {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
   cursor: pointer;
-  padding: 4px 12px;
-  border-radius: 20px;
+  border-radius: 50%;
   transition: all 0.3s;
-  background-color: var(--el-fill-color-lighter);
+  outline: none;
 }
-.user-trigger:hover { background-color: var(--el-fill-color); }
-.user-name { font-weight: 600; font-size: 14px; color: var(--el-text-color-primary); }
-.caret { font-size: 12px; color: var(--el-text-color-secondary); margin-top: 2px; }
-.avatar-border { border: 2px solid #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+.user-trigger:hover { 
+  opacity: 0.85; 
+}
+.avatar-border { 
+  border: 2px solid #fff; 
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1); 
+}
 
 .custom-dropdown {
   min-width: 260px;
@@ -244,4 +243,9 @@ const handleCommand = async (command: string) => {
 }
 .logout-btn { color: var(--el-color-danger) !important; font-weight: 600; }
 .logout-btn:hover { background-color: var(--el-color-danger-light-9) !important; }
+
+/* Bỏ outline khi click vào dropdown trigger */
+:deep(.el-tooltip__trigger:focus-visible) {
+  outline: none;
+}
 </style>

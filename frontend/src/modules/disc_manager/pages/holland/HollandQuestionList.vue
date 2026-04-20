@@ -22,16 +22,31 @@
             </p>
           </div>
         </div>
-        <el-button
-          v-permission="'HOLLAND_QUESTION_MANAGE'"
-          type="primary"
-          size="large"
-          class="!rounded-lg shadow-blue-500/30 shadow-md hover:shadow-lg transition-shadow"
-          :icon="Plus"
-          @click="openModal()"
-        >
-          Thêm Câu Hỏi
-        </el-button>
+
+        <div class="flex items-center gap-3">
+          <el-button
+            v-permission="'HOLLAND_QUESTION_MANAGE'"
+            type="success"
+            size="large"
+            plain
+            class="!rounded-lg"
+            :icon="Upload"
+            @click="openImportModal"
+          >
+            Nhập Excel
+          </el-button>
+
+          <el-button
+            v-permission="'HOLLAND_QUESTION_MANAGE'"
+            type="primary"
+            size="large"
+            class="!rounded-lg shadow-blue-500/30 shadow-md hover:shadow-lg transition-shadow"
+            :icon="Plus"
+            @click="openModal()"
+          >
+            Thêm Câu Hỏi
+          </el-button>
+        </div>
       </div>
 
       <div class="p-6 md:p-8">
@@ -302,6 +317,102 @@
           </div>
         </template>
       </el-dialog>
+
+      <el-dialog
+        v-model="importDialogVisible"
+        title="Nhập danh sách từ Excel"
+        width="550px"
+        class="!rounded-xl"
+        destroy-on-close
+      >
+        <div
+          class="flex justify-between items-center bg-blue-50 p-4 rounded-xl mb-6 border border-blue-100"
+        >
+          <div class="flex items-center gap-2 text-blue-800 text-sm">
+            <el-icon :size="18"><InfoFilled /></el-icon>
+            <span>Vui lòng tải file mẫu để đảm bảo định dạng dữ liệu.</span>
+          </div>
+          <el-button
+            size="small"
+            type="primary"
+            plain
+            :icon="Download"
+            @click="handleDownloadTemplate"
+          >
+            Tải file mẫu
+          </el-button>
+        </div>
+
+        <el-form label-position="top">
+          <el-form-item label="Phương thức nhập" class="font-medium" v-if="questions.length > 0">
+            <el-radio-group v-model="importMode" class="flex flex-col items-start gap-3 w-full">
+              <el-radio 
+                label="APPEND" 
+                class="!mr-0 w-full border border-slate-200 rounded-lg p-3 sm:p-4 !h-auto !items-start" 
+                :class="{'bg-slate-50 border-blue-300': importMode === 'APPEND'}"
+              >
+                <div class="whitespace-normal flex flex-col pt-0.5">
+                  <span class="font-medium text-slate-700 text-sm">Thêm vào danh sách hiện tại</span>
+                  <span class="text-xs text-slate-500 font-normal mt-1 leading-snug">
+                    Các câu hỏi trong file Excel sẽ được thêm nối tiếp vào danh sách câu hỏi đang có.
+                  </span>
+                </div>
+              </el-radio>
+
+              <el-radio 
+                label="OVERWRITE" 
+                class="!mr-0 w-full border border-slate-200 rounded-lg p-3 sm:p-4 !h-auto !items-start" 
+                :class="{'bg-red-50 border-red-300': importMode === 'OVERWRITE'}"
+              >
+                <div class="whitespace-normal flex flex-col pt-0.5">
+                  <span class="font-medium text-red-600 text-sm">Ghi đè toàn bộ dữ liệu</span>
+                  <span class="text-xs text-red-500/80 font-normal mt-1 leading-snug">
+                    ⚠️ Xóa sạch {{ questions.length }} câu hỏi hiện tại và thay thế bằng dữ liệu trong file Excel.
+                  </span>
+                </div>
+              </el-radio>
+            </el-radio-group>
+          </el-form-item>
+
+          <el-form-item
+            label="Tập tin dữ liệu (*.xlsx, *.xls)"
+            class="font-medium mt-4"
+          >
+            <el-upload
+              class="w-full"
+              drag
+              action="#"
+              :auto-upload="false"
+              :on-change="handleFileChange"
+              :on-remove="handleFileRemove"
+              :limit="1"
+              accept=".xlsx, .xls"
+            >
+              <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+              <div class="el-upload__text">
+                Kéo thả file vào đây hoặc <em>nhấn để chọn file</em>
+              </div>
+            </el-upload>
+          </el-form-item>
+        </el-form>
+
+        <template #footer>
+          <div class="flex justify-end gap-3 pt-2">
+            <el-button class="!rounded-lg" @click="importDialogVisible = false"
+              >Hủy bỏ</el-button
+            >
+            <el-button
+              type="primary"
+              :loading="importing"
+              class="!rounded-lg"
+              :disabled="!selectedFile"
+              @click="submitImport"
+            >
+              Tiến hành Nhập
+            </el-button>
+          </div>
+        </template>
+      </el-dialog>
     </div>
   </div>
 </template>
@@ -311,10 +422,21 @@ import { ref, computed, onMounted, reactive } from "vue";
 import {
   ElMessage,
   ElMessageBox,
+  ElNotification,
   type FormInstance,
   type FormRules,
 } from "element-plus";
-import { Plus, Edit, List, Search, Filter } from "@element-plus/icons-vue";
+import {
+  Plus,
+  Edit,
+  List,
+  Search,
+  Filter,
+  Upload,
+  Download,
+  UploadFilled,
+  InfoFilled,
+} from "@element-plus/icons-vue";
 import DiscService, { type HollandQuestion } from "../../services/disc.service";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 
@@ -335,12 +457,18 @@ const submitting = ref(false);
 const dialogVisible = ref(false);
 const formRef = ref<FormInstance>();
 
-// Filter & Pagination States
+// Filter & Pagination
 const searchKeyword = ref("");
 const filterCategory = ref("");
 const filterStatus = ref<"" | boolean>("");
 const currentPage = ref(1);
-const pageSize = ref(5);
+const pageSize = ref(10);
+
+// --- State Import ---
+const importDialogVisible = ref(false);
+const importing = ref(false);
+const importMode = ref<"APPEND" | "OVERWRITE">("APPEND");
+const selectedFile = ref<File | null>(null);
 
 // Form Model
 const formData = reactive({
@@ -364,12 +492,11 @@ const validateNotBlank = (rule: any, value: string, callback: any) => {
 };
 
 const handleContentInput = (val: string) => {
-  let s = val.replace(/^\s+/, ""); // Chặn dấu cách đầu tiên
-  s = s.replace(/<[^>]*>?/gm, ""); // Chặn thẻ HTML
+  let s = val.replace(/^\s+/, "");
+  s = s.replace(/<[^>]*>?/gm, "");
   formData.content = s;
 };
 
-// Validation Rules
 const rules = reactive<FormRules>({
   content: [
     {
@@ -385,37 +512,27 @@ const rules = reactive<FormRules>({
 });
 
 // ==========================================
-// LOGIC LỌC VÀ PHÂN TRANG (CLIENT-SIDE)
+// LOGIC LỌC VÀ PHÂN TRANG
 // ==========================================
-
-// Reset lại trang 1 mỗi khi đổi filter
 const handleFilterChange = () => {
   currentPage.value = 1;
 };
 
 const filteredQuestions = computed(() => {
   let result = questions.value;
-
-  // Lọc theo nhóm RIASEC
   if (filterCategory.value) {
     result = result.filter((q) => q.riasecCategory === filterCategory.value);
   }
-
-  // Lọc theo trạng thái
   if (filterStatus.value !== "") {
     result = result.filter((q) => q.isActive === filterStatus.value);
   }
-
-  // Lọc theo từ khóa
   if (searchKeyword.value.trim()) {
     const keyword = searchKeyword.value.toLowerCase().trim();
     result = result.filter((q) => q.content.toLowerCase().includes(keyword));
   }
-
   return result;
 });
 
-// Cắt mảng theo trang hiện tại
 const paginatedQuestions = computed(() => {
   const start = (currentPage.value - 1) * pageSize.value;
   const end = start + pageSize.value;
@@ -423,16 +540,15 @@ const paginatedQuestions = computed(() => {
 });
 
 // ==========================================
-// LOGIC GỐC (GIỮ NGUYÊN 100%)
+// LOGIC CƠ BẢN (CRUD)
 // ==========================================
-
-// 1. Load danh sách
 const fetchQuestions = async () => {
   loading.value = true;
   try {
     const res = await DiscService.getHollandQuestions();
     if (res.code === 1000) {
       const data = res.result || [];
+      // Sắp xếp tự động lên đầu tiên
       questions.value = data.sort(
         (a: HollandQuestion, b: HollandQuestion) => b.id - a.id,
       );
@@ -444,7 +560,6 @@ const fetchQuestions = async () => {
   }
 };
 
-// 2. Mở Modal (Create hoặc Edit)
 const openModal = (row?: HollandQuestion) => {
   if (row) {
     formData.id = row.id;
@@ -458,36 +573,16 @@ const openModal = (row?: HollandQuestion) => {
     formData.isActive = true;
   }
   dialogVisible.value = true;
-
-  setTimeout(() => {
-    formRef.value?.clearValidate();
-  }, 50);
+  setTimeout(() => formRef.value?.clearValidate(), 50);
 };
 
-// 3. Submit Form
 const submitForm = async () => {
   if (!formRef.value) return;
   await formRef.value.validate(async (valid) => {
     if (valid) {
-      try {
-        const actionText = isEditMode.value ? "lưu thay đổi" : "tạo mới";
-        await ElMessageBox.confirm(
-          `Bạn có chắc chắn muốn ${actionText} câu hỏi này?`,
-          "Xác nhận",
-          {
-            confirmButtonText: "Đồng ý",
-            cancelButtonText: "Hủy",
-            type: "info",
-          },
-        );
-      } catch (cancel) {
-        return;
-      }
-
       submitting.value = true;
       try {
         const payloadContent = formData.content.trim();
-
         if (isEditMode.value && formData.id) {
           const res = await DiscService.updateHollandQuestion(formData.id, {
             content: payloadContent,
@@ -515,32 +610,122 @@ const submitForm = async () => {
       } finally {
         submitting.value = false;
       }
-    } else {
-      ElMessage.warning("Vui lòng kiểm tra lại thông tin nhập!");
     }
   });
 };
 
-// 4. Toggle nhanh trạng thái Active ở bảng
 const toggleStatus = async (row: HollandQuestion) => {
   try {
-    await ElMessageBox.confirm(
-      `Bạn có chắc chắn muốn ${row.isActive ? "BẬT" : "TẮT"} câu hỏi #${row.id} không?`,
-      "Xác nhận trạng thái",
-      { confirmButtonText: "Đồng ý", cancelButtonText: "Hủy", type: "warning" },
-    );
-
     await DiscService.updateHollandQuestion(row.id, { isActive: row.isActive });
     ElMessage.success(`Đã ${row.isActive ? "bật" : "tắt"} câu hỏi #${row.id}`);
   } catch (e: any) {
     row.isActive = !row.isActive;
-    if (e !== "cancel") {
-      ElMessage.error("Không thể cập nhật trạng thái");
-    }
+    ElMessage.error("Không thể cập nhật trạng thái");
   }
 };
 
-// Helper màu sắc cho Tag
+// ==========================================
+// LOGIC IMPORT EXCEL
+// ==========================================
+const openImportModal = () => {
+  importDialogVisible.value = true;
+  selectedFile.value = null;
+  // Nếu list trống -> Mặc định là APPEND và UI sẽ tự ẩn nút ghi đè (nhờ v-if trên form)
+  importMode.value = "APPEND";
+};
+
+const handleDownloadTemplate = async () => {
+  try {
+    const response = await DiscService.downloadHollandTemplate();
+    const blob = new Blob([response as any], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "Holland_Template.xlsx";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(link.href);
+  } catch (error) {
+    ElMessage.error("Không thể tải file mẫu. Vui lòng thử lại.");
+  }
+};
+
+const handleFileChange = (uploadFile: any) => {
+  selectedFile.value = uploadFile.raw;
+};
+
+const handleFileRemove = () => {
+  selectedFile.value = null;
+};
+
+const submitImport = async () => {
+  if (!selectedFile.value) return;
+
+  if (importMode.value === "OVERWRITE") {
+    try {
+      await ElMessageBox.confirm(
+        "Thao tác này sẽ xóa toàn bộ câu hỏi Holland hiện tại. Bạn có chắc chắn muốn tiếp tục?",
+        "Cảnh báo ghi đè",
+        {
+          confirmButtonText: "Xác nhận ghi đè",
+          cancelButtonText: "Hủy",
+          type: "error",
+        },
+      );
+    } catch {
+      return; // Hủy thao tác
+    }
+  }
+
+  importing.value = true;
+  try {
+    const isOverwrite = importMode.value === "OVERWRITE";
+    const res = await DiscService.importHollandQuestions(
+      selectedFile.value,
+      isOverwrite,
+    );
+
+    if (res.code === 1000) {
+      const result = res.result;
+
+      // Báo cáo thành công
+      if (result.successCount > 0) {
+        ElMessage.success(
+          `Đã import thành công ${result.successCount} câu hỏi!`,
+        );
+      }
+
+      // Xử lý báo lỗi chi tiết nếu có
+      if (
+        result.errorCount > 0 &&
+        result.errorMessages &&
+        result.errorMessages.length > 0
+      ) {
+        ElNotification({
+          title: "Import có lỗi",
+          message: `Có ${result.errorCount} dòng dữ liệu bị lỗi. Vui lòng kiểm tra lại file.`,
+          type: "warning",
+          duration: 0, // Không tự tắt để user đọc
+        });
+        console.warn("Chi tiết lỗi import:", result.errorMessages);
+      }
+
+      importDialogVisible.value = false;
+
+      // Reset về trang 1 và tải lại danh sách
+      currentPage.value = 1;
+      fetchQuestions();
+    }
+  } catch (error) {
+    ElMessage.error("Lỗi hệ thống khi import dữ liệu.");
+  } finally {
+    importing.value = false;
+  }
+};
+
+// Helper
 const getRiasecColor = (code: string) => {
   const map: any = {
     R: "danger",
@@ -553,7 +738,6 @@ const getRiasecColor = (code: string) => {
   return map[code] || "info";
 };
 
-// Lifecycle
 onMounted(() => {
   fetchQuestions();
 });
@@ -576,12 +760,23 @@ onMounted(() => {
   padding-bottom: 16px;
   font-weight: 600;
 }
-/* Tuỳ chỉnh pagination của Element Plus cho bo tròn đẹp mắt */
-:deep(.el-pagination.is-background .el-pager li) {
-  border-radius: 6px;
-}
+:deep(.el-pagination.is-background .el-pager li),
 :deep(.el-pagination.is-background .btn-next),
 :deep(.el-pagination.is-background .btn-prev) {
   border-radius: 6px;
+}
+
+/* Custom CSS cho Radio box Import */
+:deep(.el-radio.is-bordered.is-checked) {
+  border-color: var(--el-color-primary);
+}
+:deep(.el-upload-dragger) {
+  padding: 30px 10px;
+  border-radius: 12px;
+  background-color: #f8fafc;
+}
+:deep(.el-upload-dragger:hover) {
+  border-color: #3b82f6;
+  background-color: #eff6ff;
 }
 </style>

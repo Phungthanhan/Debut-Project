@@ -25,10 +25,10 @@ const publicRoutes: RouteRecordRaw[] = [
         meta: { title: 'Phương pháp DISC', requiresAuth: false }
       },
       {
-        path: 'user-guide',
+        path: 'goalin-journey',
         name: 'public-user-guide',
         component: () => import('../pages/UserGuidePage.vue'),
-        meta: { title: 'Hướng dẫn sử dụng', requiresAuth: false }
+        meta: { title: 'Hành trình Goalin', requiresAuth: false }
       },
       {
         path: 'lecturer-hiring',

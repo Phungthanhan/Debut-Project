@@ -5,10 +5,9 @@ import { storeToRefs } from 'pinia';
 import { useRouter, useRoute } from 'vue-router';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
-import 'dayjs/locale/vi'; // Import tiếng Việt
+import 'dayjs/locale/vi';
 import { Bell, Check, Delete } from '@element-plus/icons-vue';
 
-// Cấu hình thời gian hiển thị dạng "2 phút trước"
 dayjs.extend(relativeTime);
 dayjs.locale('vi');
 
@@ -17,45 +16,43 @@ const store = useNotificationStore();
 const { notifications, loading, unreadCount } = storeToRefs(store);
 const router = useRouter();
 
-// Load dữ liệu khi component được mount (khi mở popup)
+// 🌟 THÊM DÒNG NÀY: Định nghĩa sự kiện 'close' để gửi ra ngoài
+const emit = defineEmits(['close']);
+
 onMounted(() => {
   if (notifications.value.length === 0) {
     store.fetchNotifications(true);
   }
 });
 
-// 🌟 ĐÃ SỬA: Xử lý click vào thông báo (Action-Based Routing)
 const handleItemClick = async (item: any) => {
-  // 1. Đánh dấu đã đọc
   await store.markAsRead(item);
   
-  // 2. Xử lý chuyển hướng
   const url = item.target_url || item.targetUrl || item.actionTarget;
   if (url) {
     if (url.startsWith('ACTION:COURSE_DETAIL:')) {
-      // Tách lấy ID khóa học từ chuỗi "ACTION:COURSE_DETAIL:123"
       const courseId = url.split(':')[2];
       router.push({ name: 'AffiliateCourseDetail', params: { id: courseId } });
     } else if (url.startsWith('http')) {
-      // Mở tab mới nếu là link ngoài
       window.open(url, '_blank');
     } else {
-      // Link nội bộ thông thường
       router.push(url);
     }
   }
+  
+  // 🌟 THÊM DÒNG NÀY: Ra lệnh đóng popup sau khi bấm vào 1 thông báo
+  emit('close');
 };
 
 const formatTime = (time: string) => dayjs(time).fromNow();
 
 const viewAll = () => {
-    if (route.path.startsWith('/instructor')) {
-        router.push('/instructor/notifications');
-    } else if (route.path.startsWith('/enrollment')) {
-        router.push('/enrollment/notifications');
-    } else {
-        router.push('/admin/notifications');
-    }
+    const pathSegments = route.path.split('/').filter(Boolean);
+    const rootPrefix = pathSegments.length > 0 ? `/${pathSegments[0]}` : '/admin';
+    router.push(`${rootPrefix}/notifications`);
+    
+    // 🌟 THÊM DÒNG NÀY: Ra lệnh đóng popup sau khi bấm "Xem tất cả"
+    emit('close');
 };
 </script>
 

@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { onMounted, computed } from "vue";
-import { useRouter } from "vue-router";
+import { useRouter, useRoute } from "vue-router";
 import { useDiscClientStore } from "../stores/disc.store";
+
+// 🌟 IMPORT THÊM AUTH STORE ĐỂ CHECK ĐĂNG NHẬP
+import { useAuthStore } from "@/modules/auth/stores/auth.store";
+
 import { Clock, Document, ArrowRight, PriceTag } from "@element-plus/icons-vue";
 import { UserGroupIcon, LightBulbIcon } from "@heroicons/vue/24/outline";
 
 const router = useRouter();
+const route = useRoute();
 const store = useDiscClientStore();
+const authStore = useAuthStore(); // Khởi tạo Auth Store
 
 onMounted(() => {
   store.fetchAvailableTemplates();
@@ -70,7 +76,6 @@ const uiThemes: Record<string, any> = {
     bgBlur: "bg-purple-50/70",
     textColor: "text-purple-700",
     badgeBg: "bg-purple-100",
-    // Đã thay ảnh mới, góc chụp tập trung hơn, xoá ảo giác mép cửa sổ
     imageUrl:
       "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?q=80&w=800&auto=format&fit=crop",
   },
@@ -136,8 +141,23 @@ const premiumTemplates = computed(() => {
   });
 });
 
+// 🌟 LOGIC KIỂM TRA ĐĂNG NHẬP TRƯỚC KHI LÀM BÀI
 const handleSelectTest = (id: number) => {
-  router.push({ name: "DiscInstruction", params: { id } });
+  if (!authStore.isAuthenticated) {
+    
+    // BƯỚC SỬA: Nhờ Vue Router tự tính toán đường dẫn thực tế của trang "DiscInstruction"
+    const targetRoute = router.resolve({ name: "DiscInstruction", params: { id } });
+    
+    // Đẩy về trang đăng nhập với URL đã được tính toán chính xác
+    router.push({
+      path: '/auth/login',
+      query: { redirect: targetRoute.path } // Gắn chính xác path vào đây
+    });
+    
+  } else {
+    // Đã đăng nhập rồi -> Vào thẳng trang làm bài
+    router.push({ name: "DiscInstruction", params: { id } });
+  }
 };
 </script>
 
@@ -250,7 +270,7 @@ const handleSelectTest = (id: number) => {
             class="w-full md:w-7/12 flex flex-col justify-center text-left py-4"
           >
             <h2
-              class="text-3xl md:text-4xl lg:text-5xl font-black text-slate-950 mb-4 leading-tight group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-slate-950 group-hover:to-slate-700 transition-all duration-300"
+              class="text-3xl md:text-4xl lg:text-5xl font-black text-slate-950 mb-4 leading-normal pb-2 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-slate-950 group-hover:to-slate-700 transition-all duration-300"
             >
               {{ item.displayName }}
             </h2>

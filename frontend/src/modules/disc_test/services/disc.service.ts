@@ -138,7 +138,11 @@ export interface PaymentTransaction {
 class DiscClientService {
   // API 1: Lấy danh sách bài test khả dụng
   getAvailableTemplates() {
-    return request.get<any, ApiResponse<DiscAvailableTemplate[]>>('/disc/templates/available');
+    return request.get<any, ApiResponse<DiscAvailableTemplate[]>>('/disc/templates/available', {
+      headers: {
+        'Skip-Auth-Redirect': 'true' // Báo cho Axios Interceptor biết: Đừng đá văng khách nếu lỡ bị 401
+      }
+    });
   }
 
   // 2. [MỚI] Lấy chi tiết bài test
