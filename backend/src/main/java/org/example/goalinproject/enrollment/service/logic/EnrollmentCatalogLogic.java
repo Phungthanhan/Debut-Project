@@ -34,11 +34,30 @@ public class EnrollmentCatalogLogic {
     private final ClassTypeRepository classTypeRepository;
 
     // 1. LẤY DANH SÁCH GÓI
+    // 1. LẤY DANH SÁCH GÓI (Đã vá lỗi hiển thị sự kiện quá hạn)
     public Page<PackageResponse> getPackages(int page, int limit, String typeCode, String search) {
         if (page < 1) page = 1;
         Pageable pageable = PageRequest.of(page - 1, limit);
         Page<ServiceQueryResult> resultPage = serviceRepository.searchPackages(typeCode, search, pageable);
-        return resultPage.map(this::mapToPackageResponse);
+
+        List<PackageResponse> activePackages = resultPage.stream()
+                .map(this::mapToPackageResponse)
+                .filter(pkg -> {
+                    if (pkg.getClassTypeCode() != null && "WORKSHOP".equals(pkg.getClassTypeCode().name())) {
+                        List<ClassEntity> classes = classRepository.findAvailableClassesByService(
+                                pkg.getId(), ClassStatus.OPEN, LocalDateTime.now());
+
+                        if (classes.isEmpty()) return false;
+                        ClassSchedule schedule = classScheduleRepository.findFirstByClassIdOrderByStartTimeAsc(classes.get(0).getId()).orElse(null);
+                        if (schedule != null && schedule.getStartTime() != null && schedule.getStartTime().isBefore(LocalDateTime.now())) {
+                            return false; // Thời gian sự kiện đã ở trong quá khứ -> Ẩn
+                        }
+                    }
+                    return true;
+                })
+                .collect(Collectors.toList());
+
+        return new org.springframework.data.domain.PageImpl<>(activePackages, pageable, resultPage.getTotalElements());
     }
 
     // Trong file EnrollmentCatalogLogic.java
@@ -149,6 +168,8 @@ public class EnrollmentCatalogLogic {
         ServiceEntity service = serviceRepository.findById(packageId)
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
 
+        // Note: Nếu bạn muốn khóa hiển thị hoàn toàn thì có thể bỏ logic ở hàm getPackages.
+        // Còn ở đây là để chặn những ai có link cũ vẫn vào xem chi tiết nhưng không đăng ký được.
         List<ClassEntity> classes = classRepository.findAvailableClassesByService(
                 packageId, ClassStatus.OPEN, LocalDateTime.now());
 
@@ -180,6 +201,19 @@ public class EnrollmentCatalogLogic {
         long enrolled = classParticipationRepository.countByClassIdAndStatus(clazz.getId(), ParticipationStatus.REGISTERED);
         long remaining = Math.max(0, capacity - enrolled);
 
+        // ==========================================
+        // 🔥 BỌC THÉP LOGIC: KIỂM TRA SỰ KIỆN QUÁ HẠN
+        // ==========================================
+        LocalDateTime startTime = schedule.getStartTime();
+        boolean isExpired = startTime != null && startTime.isBefore(LocalDateTime.now());
+
+        String displayStatus = "OPEN";
+        if (isExpired) {
+            displayStatus = "EXPIRED"; // Đã qua thời gian tổ chức
+        } else if (remaining <= 0) {
+            displayStatus = "FULL"; // Hết chỗ
+        }
+
         return WorkshopEnrollmentResponse.builder()
                 .id(service.getId())
                 .classId(clazz.getId())
@@ -195,7 +229,7 @@ public class EnrollmentCatalogLogic {
                 .maxParticipants(capacity)
                 .enrolledCount(enrolled)
                 .remainingSlots(remaining)
-                .status(remaining > 0 ? "OPEN" : "FULL")
+                .status(displayStatus) // Trả về trạng thái chuẩn
                 .instructorName(instructorName)
                 .instructorAvatar(instructorAvatar)
                 .instructorBio(instructorBio)

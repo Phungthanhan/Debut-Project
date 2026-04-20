@@ -36,6 +36,7 @@ public class PromotionServiceImpl implements PromotionService {
     private final VoucherIssuanceRepository issuanceRepo;
     private final StudentProfileRepository studentRepo;
     private final VoucherHistoryLogRepository voucherHistoryLogRepository;
+    private final StudentProfileRepository studentProfileRepository;
 
 
     // ========================================================================
@@ -50,6 +51,7 @@ public class PromotionServiceImpl implements PromotionService {
         if (!systemConfigService.isFeatureEnabled("FEATURE_VOUCHER")) {
             return new VoucherValidateResult(false, BigDecimal.ZERO, "Tính năng voucher đang bảo trì.", null);
         }
+
         Voucher voucher = voucherRepo.findByCode(code)
                 .orElseThrow(() -> new AppException(ErrorCode.VOUCHER_NOT_FOUND));
 
@@ -63,6 +65,28 @@ public class PromotionServiceImpl implements PromotionService {
         if (voucher.getMinOrderAmount() != null && orderAmount.compareTo(voucher.getMinOrderAmount()) < 0) {
             throw new AppException(ErrorCode.ORDER_VALUE_NOT_MET);
         }
+
+        // ==========================================================
+        // 🔥 BỔ SUNG LỚP BẢO VỆ 1: CHỐNG XÀI CHÙA MÃ ẨN (PRIVATE VOUCHER)
+        // ==========================================================
+        // Lấy thông tin Student để check (Bắt buộc phải có để đối chiếu)
+        Long studentId = null;
+        if (currentUser != null) {
+            studentId = studentProfileRepository.findByUserId(currentUser.getId())
+                    .map(StudentProfiles::getId).orElse(null);
+        }
+
+        if (Boolean.FALSE.equals(voucher.getIsVisible())) {
+            if (studentId == null) throw new AppException(ErrorCode.UNAUTHENTICATED);
+
+            // Nếu là voucher ẩn, chỉ những người có tên trong bảng Issuance (Được CSKH cấp) mới được xài
+            boolean isIssuedToMe = issuanceRepo.existsByVoucherIdAndStudentId(voucher.getId(), studentId);
+            if (!isIssuedToMe) {
+                throw new AppException(ErrorCode.VOUCHER_NOT_APPLICABLE);
+            }
+        }
+
+        // Kiểm tra các Conditions nâng cao
         VoucherCondition conditions = voucher.getConditions();
         if (conditions != null) {
             if (conditions.getAllowedPackageIds() != null && !conditions.getAllowedPackageIds().isEmpty()) {
@@ -81,8 +105,22 @@ public class PromotionServiceImpl implements PromotionService {
                 boolean hasPaidOrders = paymentRepo.existsByUserIdAndStatus(currentUser.getId(), TransactionStatus.PAID);
                 if (hasPaidOrders) throw new AppException(ErrorCode.VOUCHER_NOT_APPLICABLE);
             }
+
+            // ==========================================================
+            // 🔥 BỔ SUNG LỚP BẢO VỆ 2: CHỐNG SPAM MÃ (MAX USAGE PER USER)
+            // ==========================================================
+            // Cần thêm trường Integer maxUsagePerUser vào class VoucherCondition của bạn
+            /* if (conditions.getMaxUsagePerUser() != null && conditions.getMaxUsagePerUser() > 0) {
+                if (studentId == null) throw new AppException(ErrorCode.UNAUTHENTICATED);
+                long timesUsed = issuanceRepo.countByVoucherIdAndStudentIdAndUsedAtIsNotNull(voucher.getId(), studentId);
+                if (timesUsed >= conditions.getMaxUsagePerUser()) {
+                    throw new AppException(ErrorCode.VOUCHER_OUT_OF_STOCK, "Bạn đã hết lượt sử dụng mã này");
+                }
+            }
+            */
         }
 
+        // Tính toán số tiền được giảm
         BigDecimal discountAmount = BigDecimal.ZERO;
         if (voucher.getDiscountType() == DiscountType.FIXED) {
             discountAmount = voucher.getDiscountValue();
@@ -92,6 +130,8 @@ public class PromotionServiceImpl implements PromotionService {
                 discountAmount = voucher.getMaxDiscountAmount();
             }
         }
+
+        // Đảm bảo không giảm lố giá trị đơn hàng
         if (discountAmount.compareTo(orderAmount) > 0) discountAmount = orderAmount;
 
         return new VoucherValidateResult(true, discountAmount, "Áp dụng thành công", voucher.getId());

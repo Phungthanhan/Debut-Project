@@ -16,6 +16,7 @@ import FeedbackModal from '../components/FeedbackModal.vue';
 import CoachingTimelineModal from '../components/CoachingTimelineModal.vue';
 // Nhớ Import EnrollmentService 
 import { EnrollmentAPI } from '../services/api';
+import type { MyLearningItem } from "../models";
 
 const store = useEnrollmentStore();
 const coachingStore = useCoachingGroupStore();
@@ -53,6 +54,15 @@ const getStatusColor = (status: string) => {
     PENDING_RESOLUTION: "danger",
   };
   return map[status] || "info";
+};
+const goToWorkshopDetail = (item: MyLearningItem) => {
+  const targetId = item.packageId || item.serviceId;
+  
+  if (!targetId) {
+    ElMessage.error("Lỗi dữ liệu: Backend chưa trả về packageId/serviceId cho sự kiện này!");
+    return;
+  }
+  router.push({ name: "WorkshopDetail", params: { id: targetId } });
 };
 
 // --- 2. LOGIC XỬ LÝ KHI LỚP BỊ HỦY ---
@@ -186,7 +196,7 @@ const handleJoinClass = async (classId: number) => {
 };
 
 const goToCourseDetail = (classId: number) => {
-  router.push({ name: "d", params: { id: classId } });
+  router.push({ name: "DetailPublicClass", params: { id: classId } });
 };
 
 // SỬA LẠI HÀM NÀY
@@ -755,16 +765,13 @@ const openCoachingDetail = (session: any) => {
                       item.participationStatus?.toUpperCase(),
                     )
                   ">
-                    <button v-if="isTimeToLearn(item.nextSession)" @click="handleJoinClass(item.classId)"
-                      :disabled="joiningClassId === item.classId"
-                      class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 disabled:opacity-70">
-                      <Video class="w-4 h-4" /> Tham gia ngay
-                    </button>
+                    <button v-if="isTimeToLearn(item.nextSession)" @click="handleJoinClass(item.classId)" :disabled="joiningClassId === item.classId" class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 disabled:opacity-70">
+      <Video class="w-4 h-4" /> Tham gia ngay
+    </button>
 
-                    <button v-else @click="goToCourseDetail(item.classId)"
-                      class="bg-white border-2 border-orange-100 text-orange-600 hover:bg-orange-50 hover:border-orange-300 px-6 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
-                      <BookOpen class="w-4 h-4" /> Xem chi tiết
-                    </button>
+    <button v-else @click="goToWorkshopDetail(item)" class="bg-white border-2 border-orange-100 text-orange-600 hover:bg-orange-50 hover:border-orange-300 px-6 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
+      <BookOpen class="w-4 h-4" /> Xem chi tiết
+    </button>
                   </template>
 
                   <button v-if="

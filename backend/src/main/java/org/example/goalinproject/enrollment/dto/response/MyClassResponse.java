@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 @Builder
 public class MyClassResponse {
     private Long classId;
+    private Long packageId;
     private String title;
     private String thumbnail;
     private String instructorName;

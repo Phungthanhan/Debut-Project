@@ -5,6 +5,7 @@ import org.example.goalinproject.entity.VoucherIssuance;
 import org.example.goalinproject.promotion.dto.request.ManualIssuanceRequest;
 import org.example.goalinproject.promotion.dto.response.VoucherResponse;
 import org.example.goalinproject.promotion.dto.response.VoucherStatsResponse;
+import org.example.goalinproject.promotion.dto.response.VoucherUsageResponse;
 import org.example.goalinproject.promotion.enums.VoucherStatus;
 import org.springframework.data.domain.Page;
 
@@ -20,7 +21,7 @@ public interface VoucherService {
     // Admin Actions
     void changeStatus(Long id, VoucherStatus status);
     void deleteVoucher(Long id); // Soft delete
-    Page<VoucherIssuance> getVoucherUsages(Long voucherId, int page, int limit);
+    Page<VoucherUsageResponse> getVoucherUsages(Long voucherId, int page, int limit);
     VoucherStatsResponse getVoucherStats(Long voucherId);
     void manualIssueVoucher(ManualIssuanceRequest req);
 

@@ -138,6 +138,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
             if (tc == null) {
                 return MyClassResponse.builder()
+                        .participationId(p.getId())
                         .classId(classId).title("Lớp học không tồn tại")
                         .participationStatus(pStatusName).build();
             }
@@ -160,12 +161,19 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
             return MyClassResponse.builder()
                     .participationId(p.getId())
-                    .classId(tc.getId()).title(tc.getTitle()).thumbnail(tc.getThumbnail())
-                    .instructorName(instructorName).classTypeName(classTypeName)
+                    .packageId(tc.getServiceId()) // 🔥 FIX: Lấy Service ID (Package ID) gán vào DTO
+                    .classId(tc.getId())
+                    .title(tc.getTitle())
+                    .thumbnail(tc.getThumbnail())
+                    .instructorName(instructorName)
+                    .classTypeName(classTypeName)
                     .startTime(start != null ? start : LocalDateTime.now().plusDays(7))
-                    .endTime(end).nextSession(nextSession)
-                    .participationStatus(pStatusName).progressPercent(pProgress)
-                    .isRated(false).build();
+                    .endTime(end)
+                    .nextSession(nextSession)
+                    .participationStatus(pStatusName)
+                    .progressPercent(pProgress)
+                    .isRated(false)
+                    .build();
         });
     }
 
