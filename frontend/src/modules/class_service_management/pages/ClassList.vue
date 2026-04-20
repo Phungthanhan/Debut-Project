@@ -133,27 +133,38 @@
           <el-table-column label="Thông tin lớp học" min-width="300">
             <template #default="{ row }">
               <div class="py-2 pr-4">
-                <div
-                  class="font-bold text-slate-800 text-base mb-1 hover:text-indigo-600 transition-colors cursor-pointer line-clamp-1"
-                >
-                  {{ row.title }}
-                </div>
-                <div class="text-xs text-slate-500 line-clamp-2 mb-2">
-                  {{ row.description }}
-                </div>
-                <div class="flex flex-wrap gap-2">
+                  <div
+                    class="font-bold text-slate-800 text-base mb-1 hover:text-indigo-600 transition-colors cursor-pointer line-clamp-1"
+                  >
+                    {{ row.title }}
+                  </div>
+                  <div class="text-xs text-slate-500 line-clamp-2 mb-2">
+                    {{ row.description }}
+                  </div>
+                  <div class="flex flex-wrap gap-2 mt-2">
                   <span
                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-50 text-amber-600 text-xs font-medium border border-amber-100"
                   >
                     <el-icon><Calendar /></el-icon>
                     Hạn ĐK: {{ formatDate(row.registrationDeadline) }}
                   </span>
+
                   <span
-                    v-if="row.owner"
-                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-600 text-xs font-medium border border-indigo-100"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-600 text-xs font-medium border border-emerald-100"
                   >
-                    👑 Owner: {{ row.owner.email }}
+                    <el-icon><Clock /></el-icon>
+                    Lịch học: {{ getScheduleTime(row) }}
                   </span>
+
+                  <el-tooltip content="Bấm vào đây để thay đổi Người phụ trách" placement="top">
+                    <span
+                      @click="openTransferModal(row)"
+                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-600 text-xs font-medium border border-indigo-100 cursor-pointer hover:bg-indigo-100 hover:shadow-sm transition-all"
+                    >
+                      👑 Owner: {{ row.owner?.email || row.owner?.email || 'Chưa gán' }}
+                      <el-icon class="ml-1"><Edit /></el-icon>
+                    </span>
+                  </el-tooltip>
                 </div>
               </div>
             </template>
@@ -252,165 +263,115 @@
             </template>
           </el-table-column>
 
-          <el-table-column
+        <el-table-column
             fixed="right"
             label="Thao tác"
-            width="260"
+            width="280"
             align="center"
           >
             <template #default="{ row }">
-              <div class="flex justify-center items-center gap-1.5">
-                <el-tooltip
-                  content="🆘 Tìm GV dạy thay"
-                  placement="top"
-                  v-if="['OPEN', 'CONFIRMED'].includes(row.status)"
-                >
-                  <el-button
-                    type="danger"
-                    plain
-                    circle
-                    size="small"
+              <div class="flex justify-center items-center gap-2 flex-wrap py-1">
+                
+                <template v-if="row.status === 'PENDING_DECISION'">
+                  <el-button 
+                    type="danger" 
+                    icon="Warning" 
+                    class="animate-pulse shadow-sm !font-bold" 
+                    size="small" 
+                    @click="openDecisionModal(row)"
+                  >
+                    Xử lý gấp
+                  </el-button>
+                </template>
+
+                <template v-else>
+                  <el-button 
+                    v-if="['OPEN', 'CONFIRMED'].includes(row.status)" 
+                    type="danger" 
+                    plain 
+                    size="small" 
+                    class="shadow-sm border-rose-300"
                     @click="openSubstituteModal(row)"
                   >
-                    <span class="font-bold text-[10px]">SOS</span>
+                    <span class="font-extrabold text-[11px] tracking-widest text-rose-600">SOS</span>
                   </el-button>
-                </el-tooltip>
 
-                <el-tooltip
-                  content="Xử lý hồ sơ gấp"
-                  placement="top"
-                  v-if="row.status === 'PENDING_DECISION'"
-                >
-                  <el-button
-                    type="danger"
-                    icon="Warning"
-                    class="animate-pulse"
-                    circle
-                    size="small"
-                    @click="openDecisionModal(row)"
-                  />
-                </el-tooltip>
+                  <el-tooltip content="Chỉnh sửa chi tiết" placement="top" v-if="['DRAFT', 'OPEN'].includes(row.status)">
+                    <el-button type="primary" plain circle size="small" @click="handleEdit(row.id)">
+                      <el-icon><Edit /></el-icon>
+                    </el-button>
+                  </el-tooltip>
 
-                <el-tooltip
-                  content="Chuyển Owner"
-                  placement="top"
-                  v-if="!['CLOSED', 'CANCELLED'].includes(row.status)"
-                >
-                  <el-button
-                    type="info"
-                    plain
-                    circle
-                    size="small"
-                    @click="openTransferModal(row)"
-                  >
-                    <el-icon><Switch /></el-icon>
-                  </el-button>
-                </el-tooltip>
+                  <el-tooltip content="Xem chi tiết" placement="top" v-else>
+                    <el-button type="info" plain circle size="small" @click="handleEdit(row.id)">
+                      <el-icon><View /></el-icon>
+                    </el-button>
+                  </el-tooltip>
 
-                <el-tooltip
-                  content="Chỉnh sửa"
-                  placement="top"
-                  v-if="['DRAFT', 'OPEN'].includes(row.status)"
-                >
-                  <el-button
-                    type="primary"
-                    plain
-                    circle
-                    icon="Edit"
-                    size="small"
-                    @click="handleEdit(row.id)"
-                  />
-                </el-tooltip>
+                  <el-tooltip content="Đổi Trợ giảng" placement="top" v-if="['DRAFT', 'OPEN'].includes(row.status)">
+                    <el-button type="warning" plain circle size="small" @click="openOperatorModal(row)">
+                      <el-icon><User /></el-icon>
+                    </el-button>
+                  </el-tooltip>
 
-                <el-tooltip
-                  content="Chốt lớp"
-                  placement="top"
-                  v-if="row.status === 'OPEN'"
-                >
-                  <div class="inline-block mx-0.5"> 
-                    <el-popconfirm
-                      title="Chốt lớp này?"
-                      @confirm="handleConfirm(row.id)"
-                      width="200"
-                      confirm-button-text="Chốt"
-                      cancel-button-text="Hủy"
-                      confirm-button-type="warning"
-                    >
-                      <template #reference>
-                        <el-button type="warning" plain circle icon="CircleCheck" size="small" />
-                      </template>
-                    </el-popconfirm>
-                  </div>
-                </el-tooltip>
+                  <el-tooltip content="Quét điều kiện lớp" placement="top" v-if="row.status === 'OPEN'">
+                    <el-button type="info" plain circle size="small" @click="handleScanClass(row.id)">
+                      <el-icon class="text-blue-500"><Refresh /></el-icon>
+                    </el-button>
+                  </el-tooltip>
 
-                <el-tooltip
-                  content="Mở lớp"
-                  placement="top"
-                  v-if="row.status === 'DRAFT'"
-                >
-                  <el-button
-                    type="success"
-                    plain
-                    circle
-                    icon="VideoPlay"
-                    size="small"
-                    @click="handlePublish(row.id)"
-                  />
-                </el-tooltip>
+                  <el-tooltip content="Mở lớp" placement="top" v-if="row.status === 'DRAFT'">
+                    <el-button type="success" plain circle size="small" @click="handlePublish(row.id)">
+                      <el-icon><VideoPlay /></el-icon>
+                    </el-button>
+                  </el-tooltip>
 
-                <el-tooltip
-                  content="Kết thúc"
-                  v-if="['OPEN', 'CONFIRMED'].includes(row.status)"
-                >
-                  <el-button
-                    plain
-                    circle
-                    icon="Finished"
-                    size="small"
-                    @click="handleClose(row.id)"
-                    class="text-indigo-500 border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300"
-                  />
-                </el-tooltip>
+                  <el-tooltip content="Chốt lớp" placement="top" v-if="row.status === 'OPEN'">
+                    <el-button type="success" plain circle size="small" @click="handleConfirm(row.id)">
+                      <el-icon><CircleCheck /></el-icon>
+                    </el-button>
+                  </el-tooltip>
 
-                <el-tooltip content="Xóa" v-if="row.status === 'DRAFT'">
-                  <div class="inline-block mx-0.5">
-                    <el-button type="danger" plain circle icon="Delete" size="small" @click="handleDelete(row.id)" />
-                  </div>
-                </el-tooltip>
+                  <el-tooltip content="Kết thúc" placement="top" v-if="['OPEN', 'CONFIRMED'].includes(row.status)">
+                    <el-button type="info" plain circle size="small" @click="handleClose(row.id)">
+                      <el-icon class="text-indigo-500"><Finished /></el-icon>
+                    </el-button>
+                  </el-tooltip>
 
-                <el-tooltip
-                  content="Hủy"
-                  v-if="['OPEN', 'CONFIRMED'].includes(row.status)"
-                >
-                  <el-button
-                    type="danger"
-                    plain
-                    circle
-                    icon="CircleClose"
-                    size="small"
-                    @click="handleCancel(row.id)"
-                  />
-                </el-tooltip>
+                  <el-tooltip content="Xóa bản nháp" placement="top" v-if="row.status === 'DRAFT'">
+                    <el-button type="danger" plain circle size="small" @click="handleDelete(row.id)">
+                      <el-icon><Delete /></el-icon>
+                    </el-button>
+                  </el-tooltip>
+
+                  <el-tooltip content="Hủy lớp" placement="top" v-if="row.status === 'OPEN'">
+                    <el-button type="danger" plain circle size="small" @click="handleCancel(row.id)">
+                      <el-icon><CircleClose /></el-icon>
+                    </el-button>
+                  </el-tooltip>
+                </template>
+
               </div>
             </template>
           </el-table-column>
         </el-table>
 
         <div
-          class="flex justify-between items-center p-4 bg-white border-t border-slate-100"
+          class="flex flex-col md:flex-row justify-between items-center p-4 bg-white border-t border-slate-100 gap-4"
         >
           <span class="text-sm text-slate-500"
-            >Tổng cộng: <b class="text-slate-800">{{ total }}</b> lớp học</span
+            >Tổng cộng: <b class="text-indigo-600 font-extrabold text-base">{{ total }}</b> lớp học</span
           >
           <el-pagination
             background
-            layout="prev, pager, next"
+            layout="sizes, prev, pager, next, jumper"
+            :page-sizes="[5, 10, 20, 50, 100]"
             :total="total"
             :page-size="filter.limit"
+            :pager-count="5"
             :current-page="filter.page"
-            @update:page-size="filter.limit = $event"
-            @update:current-page="filter.page = $event"
             @current-change="handlePageChange"
+            @size-change="handleSizeChange"
           />
         </div>
       </div>
@@ -432,6 +393,63 @@
       :schedule-data="substituteModal.scheduleData"
       @success="fetchData"
     />
+
+    <el-dialog
+      v-model="operatorModal.visible"
+      title="Phân công / Đổi Trợ Giảng"
+      width="450px"
+      class="premium-dialog custom-inherit-font"
+      destroy-on-close
+    >
+      <div class="px-2 pb-4">
+        <el-form label-position="top">
+          <el-form-item label="Chọn Trợ giảng mới" class="font-bold text-slate-700">
+            <el-select
+              v-model="operatorModal.operatorId"
+              placeholder="-- Chọn người phụ trách --"
+              class="w-full premium-input"
+              size="large"
+              clearable
+              filterable
+            >
+              <el-option
+                v-for="op in ownerOptions"
+                :key="op.id"
+                :label="op.fullName ? `${op.fullName} (${op.email})` : op.email"
+                :value="op.id"
+              />
+            </el-select>
+          </el-form-item>
+
+          <el-form-item label="Trạng thái hiện tại" v-if="operatorModal.operatorId" class="font-bold text-slate-700">
+            <el-tag
+              :type="operatorModal.operatorStatus === 'ACCEPTED' ? 'success' : operatorModal.operatorStatus === 'REJECTED' ? 'danger' : 'warning'"
+              effect="light"
+              class="!rounded-md !px-4 !py-1 font-bold text-sm shadow-sm border-none"
+            >
+              {{ 
+                operatorModal.operatorStatus === 'ACCEPTED' ? '✅ Đã đồng ý (Accepted)' : 
+                operatorModal.operatorStatus === 'REJECTED' ? '❌ Từ chối (Rejected)' : 
+                '⏳ Chờ xác nhận (Pending)' 
+              }}
+            </el-tag>
+          </el-form-item>
+        </el-form>
+      </div>
+      <template #footer>
+        <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
+          <el-button @click="operatorModal.visible = false" class="!px-6 !rounded-xl">Hủy</el-button>
+          <el-button 
+            type="primary" 
+            @click="submitChangeOperator" 
+            :loading="operatorModal.loading" 
+            class="!px-6 !rounded-xl font-bold"
+          >
+            Lưu Thay Đổi
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -442,12 +460,14 @@ import { ElMessage, ElMessageBox, ElDatePicker, ElSelect, ElOption } from "eleme
 import {
   Plus,
   Search,
-  Switch, 
+  Refresh, 
   Calendar,
+  View,
   Platform,
 } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 
+import request from "@/shared/services/request";
 import { ClassService } from "../services/class.service";
 import { useClassStore } from "@/modules/class_service_management/stores/class.store"; 
 import ClassDecisionModal from "@/modules/class_service_management/pages/ClassDecisionModal.vue";
@@ -460,7 +480,7 @@ const loading = ref(false);
 const tableData = ref([]);
 const total = ref(0);
 const filter = reactive({ 
-  page: 1, limit: 10, keyword: "", status: "", class_type_id: 1,
+  page: 1, limit: 5, keyword: "", status: "", class_type_id: 1,
   instructorId: null as number | null, ownerId: null as number | null,
   dateRange: null as any,
   capacity: "",
@@ -469,6 +489,7 @@ const filter = reactive({
 
 const instructorOptions = computed(() => classStore.instructors);
 const ownerOptions = ref<any[]>([]);
+
 
 const loadFilterOptions = async () => {
   await classStore.fetchInstructors(); // Lấy GV từ store
@@ -514,9 +535,27 @@ const fetchData = async () => {
     delete apiParams.sortDir;
 
     const res: any = await ClassService.getClasses(apiParams);
+    
     if (res.code === 1000 || res.code === 200) {
-      tableData.value = res.result?.content || res.result || [];
-      total.value = res.result?.totalElements || res.result?.length || 0;
+      if (res.result && res.result.content !== undefined) {
+        tableData.value = res.result.content;
+
+        // 🌟 1. THÊM DÒNG LOG NÀY ĐỂ BẮT TẬN TAY CẤU TRÚC BACKEND:
+        console.log("🚀 [DEBUG] Dữ liệu phân trang BE trả về:", res.result);
+
+        // 🌟 2. QUÉT SẠCH MỌI CẤU TRÚC PHÂN TRANG CỦA SPRING BOOT:
+        total.value = 
+          res.result.totalElements ??        
+          res.result.total_elements ??      
+          res.result.total ??                
+          res.result.page?.totalElements ??  
+          res.result.meta?.total ??         
+          res.result.content.length ?? 0;    
+          
+      } else {
+        tableData.value = Array.isArray(res.result) ? res.result : [];
+        total.value = Array.isArray(res.result) ? res.result.length : 0;
+      }
     }
   } catch (error) {
     ElMessage.error("Không thể tải danh sách lớp học");
@@ -527,12 +566,40 @@ const fetchData = async () => {
 
 watch(
   () => [filter.keyword, filter.status, filter.capacity, filter.instructorId, filter.ownerId, filter.dateRange, filter.sortDir], 
-  () => {
-    filter.page = 1; 
-    fetchData();
+  (newValues, oldValues) => {
+    if (JSON.stringify(newValues) !== JSON.stringify(oldValues)) {
+      filter.page = 1; 
+      fetchData();
+    }
   },
   { deep: true }
 );
+
+// 🌟 HÀM MỚI: Gọi API quét lớp thủ công
+const handleScanClass = async (id: number) => {
+  try {
+    await ElMessageBox.confirm(
+      "Hệ thống sẽ kiểm tra sĩ số, hạn đăng ký và các điều kiện khác để xem lớp này có cần xử lý gấp không. Bạn muốn tiếp tục?", 
+      "Quét kiểm tra lớp", 
+      {
+        confirmButtonText: "Quét ngay",
+        cancelButtonText: "Hủy",
+        type: "info",
+      }
+    );
+    
+    // Yêu cầu Backend viết 1 API riêng: POST /admin/classes/{id}/scan
+    // API này sẽ chạy lại đúng logic của Cronjob nhưng chỉ áp dụng cho 1 class này.
+    await request.post(`/admin/classes/${id}/scan`); 
+    
+    ElMessage.success("Đã quét xong! Dữ liệu đang được làm mới.");
+    fetchData(); // Tải lại bảng để cập nhật trạng thái mới
+  } catch (e: any) {
+    if (e !== "cancel") {
+      ElMessage.error(e.response?.data?.message || "Lỗi khi quét lớp");
+    }
+  }
+};
 
 const openDecisionModal = (row: any) => {
   decisionModal.data = row;
@@ -614,6 +681,28 @@ const handleCancel = async (id: number) => {
   }
 };
 
+// 🌟 ĐÃ SỬA: Quét toàn bộ các biến có thể chứa thông tin lịch học
+const getScheduleTime = (row: any) => {
+  // 1. Trường hợp Backend trả về mảng schedules
+  if (row.schedules && row.schedules.length > 0) {
+    const s = row.schedules[0];
+    const date = dayjs(s.startTime || s.start).format("DD/MM/YYYY");
+    const start = dayjs(s.startTime || s.start).format("HH:mm");
+    const end = dayjs(s.endTime || s.end).format("HH:mm");
+    return `${date} (${start} - ${end})`;
+  }
+  
+  // 2. Trường hợp Backend trả về trực tiếp startTime / endTime ở ngoài
+  if (row.startTime && row.endTime) {
+    const date = dayjs(row.startTime).format("DD/MM/YYYY");
+    const start = dayjs(row.startTime).format("HH:mm");
+    const end = dayjs(row.endTime).format("HH:mm");
+    return `${date} (${start} - ${end})`;
+  }
+
+  return "Chưa xếp lịch";
+};
+
 const handleClose = async (id: number) => {
   try {
     await ElMessageBox.confirm("Kết thúc khóa học này?", "Xác nhận", {
@@ -632,11 +721,18 @@ const handleClose = async (id: number) => {
 
 const handleConfirm = async (id: number) => {
   try {
+    // Thêm đoạn xác nhận này vào để an toàn
+    await ElMessageBox.confirm("Bạn có chắc chắn muốn chốt lớp này không?", "Xác nhận", {
+      confirmButtonText: "Chốt lớp",
+      cancelButtonText: "Hủy",
+      type: "warning",
+    });
+
     await ClassService.confirmClass(id);
     ElMessage.success("Đã chốt lớp!");
     fetchData();
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.message || "Lỗi chốt lớp");
+    if (e !== "cancel") ElMessage.error(e.response?.data?.message || "Lỗi chốt lớp");
   }
 };
 
@@ -645,6 +741,11 @@ const handleEdit = (id: number) => {
 };
 const handlePageChange = (page: number) => {
   filter.page = page;
+  fetchData();
+};
+const handleSizeChange = (size: number) => {
+  filter.limit = size;
+  filter.page = 1; // Tự động quay về trang 1 khi đổi số lượng
   fetchData();
 };
 
@@ -669,6 +770,9 @@ const getStatusColor = (status: string) => {
       return "info";
     case "CANCELLED":
       return "danger";
+    
+    case "COMPLETED":
+      return "success";
     default:
       return "info";
   }
@@ -688,8 +792,50 @@ const getStatusLabel = (status: string) => {
       return "Đã đóng";
     case "CANCELLED":
       return "Đã hủy";
+    
+    case "COMPLETED":
+      return "Đã hoàn thành";
     default:
       return status;
+  }
+};
+
+const operatorModal = reactive({
+  visible: false,
+  loading: false,
+  classId: null as number | null,
+  operatorId: null as number | null,
+  operatorStatus: null as string | null
+});
+
+const openOperatorModal = (row: any) => {
+  operatorModal.classId = row.id;
+  // Gán giá trị cũ nếu có
+  operatorModal.operatorId = row.operatorId || row.operator?.id || null;
+  operatorModal.operatorStatus = row.operatorStatus || 'PENDING';
+  operatorModal.visible = true;
+};
+
+const submitChangeOperator = async () => {
+  if (!operatorModal.operatorId) {
+    return ElMessage.warning("Vui lòng chọn Trợ giảng!");
+  }
+  
+  operatorModal.loading = true;
+  try {
+    // Sử dụng ClassService thay vì request trực tiếp
+    await ClassService.changeOperator(
+      Number(operatorModal.classId), 
+      operatorModal.operatorId
+    );
+    
+    ElMessage.success("Đổi trợ giảng thành công!");
+    operatorModal.visible = false;
+    fetchData(); // Tải lại danh sách lớp học
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.message || "Có lỗi xảy ra khi đổi trợ giảng");
+  } finally {
+    operatorModal.loading = false;
   }
 };
 

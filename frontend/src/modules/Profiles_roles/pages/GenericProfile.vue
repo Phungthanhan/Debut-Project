@@ -3,13 +3,29 @@
     
     <div class="bg-white rounded-[var(--radius-lg)] shadow-sm p-6 flex flex-col md:flex-row items-center md:items-start gap-6">
       
-      <div class="relative">
-        <el-avatar 
-          :size="100" 
-          :src="user?.profile?.avatar || displayAvatarUrl"
-          class="border-4 border-[var(--bg-body)] shadow-md"
-        />
-        <div class="absolute bottom-1 right-1 bg-green-500 w-4 h-4 rounded-full border-2 border-white"></div>
+      <div class="relative flex flex-col items-center">
+        <div class="relative group cursor-pointer" @click="triggerFileInput">
+          <el-avatar 
+            :size="100" 
+            :src="previewAvatar || user?.profile?.avatar || displayAvatarUrl"
+            class="border-4 border-[var(--bg-body)] shadow-md group-hover:opacity-80 transition-opacity"
+          />
+          <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/40 rounded-full">
+            <el-icon class="text-white text-3xl"><Camera /></el-icon>
+          </div>
+          <div v-if="!previewAvatar" class="absolute bottom-1 right-1 bg-green-500 w-4 h-4 rounded-full border-2 border-white"></div>
+        </div>
+        
+        <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="handleFileChange" />
+
+        <div v-if="previewAvatar" class="flex gap-2 mt-3">
+          <el-button type="primary" size="small" @click="handleSaveAvatar" :loading="isSavingAvatar" class="!rounded-full font-bold">
+            <el-icon class="mr-1"><Check /></el-icon> Lưu
+          </el-button>
+          <el-button size="small" @click="cancelAvatarChange" :disabled="isSavingAvatar" class="!rounded-full">
+            <el-icon class="mr-1"><Close /></el-icon> Hủy
+          </el-button>
+        </div>
       </div>
 
       <div class="flex-1 text-center md:text-left space-y-2">
@@ -166,19 +182,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
 import BaseButton from '@/shared/components/base/BaseButton.vue';
-import { Lock, SwitchButton, User, CircleCheck, Warning, Clock, Trophy, Monitor, Key } from '@element-plus/icons-vue';
+import { Lock, SwitchButton, User, CircleCheck, Warning, Clock, Trophy, Monitor, Key, Camera, Check, Close } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import request from '@/shared/services/request'; // Thêm request để gọi API logout thiết bị khác
+import { lecturerService } from '@/modules/Profiles_roles/services/Instructor.service';
 
 const router = useRouter();
 const authStore = useAuthStore();
 const user = computed<any>(() => authStore.user);
+const fileInput = ref<HTMLInputElement | null>(null);
+const previewAvatar = ref<string | null>(null);
+const selectedFile = ref<File | null>(null);
+const isSavingAvatar = ref(false);
 
-// Tạo avatar mặc định chữ cái đầu nếu không có ảnh
+const triggerFileInput = () => {
+  fileInput.value?.click();
+};
 const displayAvatarUrl = computed(() => {
     return `https://ui-avatars.com/api/?name=${encodeURIComponent(user.value?.fullName || 'User')}&background=random&color=fff`;
 });
@@ -192,6 +215,66 @@ const goToChangePassword = () => {
 const formatDate = (dateStr: string | undefined) => {
     if (!dateStr) return 'Chưa có thông tin';
     return new Date(dateStr).toLocaleString('vi-VN');
+};
+
+const handleFileChange = (event: Event) => {
+  const target = event.target as HTMLInputElement;
+  if (target.files && target.files[0]) {
+    const file = target.files[0];
+    
+    // Validate ảnh
+    const isImage = file.type.startsWith('image/');
+    const isLt5M = file.size / 1024 / 1024 < 5; // Tối đa 5MB
+
+    if (!isImage) {
+      ElMessage.error('Avatar phải là định dạng ảnh!');
+      return;
+    }
+    if (!isLt5M) {
+      ElMessage.error('Kích thước ảnh không được vượt quá 5MB!');
+      return;
+    }
+
+    selectedFile.value = file;
+    previewAvatar.value = URL.createObjectURL(file); // Hiển thị ảnh tạm thời
+  }
+};
+
+const cancelAvatarChange = () => {
+  previewAvatar.value = null;
+  selectedFile.value = null;
+  if (fileInput.value) fileInput.value.value = ''; // Reset input file
+};
+
+const handleSaveAvatar = async () => {
+  if (!selectedFile.value) return;
+  isSavingAvatar.value = true;
+  
+  try {
+    const formData = new FormData();
+    formData.append('file', selectedFile.value);
+
+    // 1. Sử dụng service uploadFile của bạn [cite: 1748-1749]
+    const uploadRes: any = await lecturerService.uploadFile(formData);
+    const avatarUrl = uploadRes.result || uploadRes.url || uploadRes.data?.url;
+
+    // 2. Sử dụng service updateProfile của bạn [cite: 1749]
+    // Gửi payload chứa đường link ảnh mới
+    await lecturerService.updateProfile({ avatar: avatarUrl });
+
+    ElMessage.success('Cập nhật ảnh đại diện thành công!'); 
+    
+    // Cập nhật lại thông tin user trong store [cite: 1750]
+    await authStore.fetchUserProfile();
+    
+    // 3. Thoát ra luôn (Chuyển hướng về trang trước đó) [cite: 1751]
+    router.back();
+
+  } catch (error: any) {
+    ElMessage.error(error.response?.data?.message || 'Có lỗi xảy ra khi lưu ảnh đại diện!'); 
+  } finally {
+    isSavingAvatar.value = false;
+  }
 };
 
 const isSocialUser = computed(() => {

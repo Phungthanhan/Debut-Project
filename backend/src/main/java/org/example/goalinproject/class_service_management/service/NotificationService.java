@@ -268,4 +268,51 @@ public class NotificationService {
                 NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
         );
     }
+    // ==========================================
+    // 7. GỬI THÔNG BÁO CHO TRỢ GIẢNG KHI BỊ GỠ (OPERATOR REMOVED)
+    // ==========================================
+    @Transactional
+    public void notifyOperatorRemoved(User operatorUser, ClassEntity clazz) {
+        String title = "🚫 Thông báo: Ngừng phụ trách lớp " + clazz.getTitle();
+        String content = String.format("Bạn đã được quản trị viên gỡ khỏi vai trò Trợ giảng của lớp '%s'. Bạn sẽ không còn phụ trách lớp học này nữa.", clazz.getTitle());
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("recipientName", operatorUser.getFullName());
+        params.put("classTitle", clazz.getTitle());
+        params.put("classId", clazz.getId());
+        String targetUrl = frontendUrl + "/admin/classes"; // Đẩy về trang danh sách lớp chung
+
+        notificationFacadeService.sendNotification(
+                operatorUser.getId(), title, content, targetUrl,
+                NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
+        );
+    }
+    // ==========================================
+    // 8. GỬI YÊU CẦU CHỌN PHƯƠNG ÁN (HOÀN TIỀN / ĐỔI LỚP)
+    // ==========================================
+    @Transactional
+    public void notifyStudentPendingResolution(User studentUser, String studentName, ClassEntity clazz, String reason) {
+        String title = "⚠️ Cập nhật quan trọng: Yêu cầu xử lý lớp học " + clazz.getTitle();
+
+        String safeReason = (reason != null && !reason.trim().isEmpty()) ? reason : "Thay đổi kế hoạch giảng dạy từ trung tâm";
+
+        String content = String.format("Rất tiếc, lớp học '%s' đã bị hủy/thay đổi với lý do: %s. " +
+                        "Để đảm bảo quyền lợi, vui lòng truy cập hệ thống để lựa chọn phương án: HOÀN TIỀN hoặc ĐỔI SANG LỚP KHÁC.",
+                clazz.getTitle(), safeReason);
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("recipientName", studentName);
+        params.put("classTitle", clazz.getTitle());
+        params.put("reason", safeReason);
+        params.put("actionRequired", "Vui lòng đăng nhập và chọn phương án xử lý.");
+
+        // Đưa học viên về thẳng Không gian học tập, nơi sẽ hiển thị Banner màu cam bắt họ chọn
+        String targetUrl = frontendUrl + "/enrollment/my-learning";
+
+        // Tái sử dụng NotificationType.CLASS_STATUS_UPDATE hoặc tạo type mới tùy hệ thống của bạn
+        notificationFacadeService.sendNotification(
+                studentUser.getId(), title, content, targetUrl,
+                NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
+        );
+    }
 }

@@ -20,6 +20,8 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
     @Query("SELECT MIN(s.startTime) FROM ClassSchedule s WHERE s.classId = :classId")
     LocalDateTime findStartDateByClassId(@Param("classId") Long classId);
 
+    List<ClassSchedule> findByClassIdAndStartTimeAfter(Long classId, LocalDateTime startTime);
+
     @Query("SELECT s FROM ClassSchedule s, ClassEntity c " +
             "WHERE s.classId = c.id " +
             "AND s.endTime < :now " +
@@ -144,4 +146,6 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
 
     // Chỉ tìm theo thời gian kết thúc và chưa có link Record
     List<ClassSchedule> findByEndTimeBetweenAndRecordingUrlIsNull(LocalDateTime startTime, LocalDateTime endTime);
+    // Tìm danh sách lịch học của nhiều lớp học cùng lúc
+    List<ClassSchedule> findByClassIdIn(List<Long> classIds);
 }

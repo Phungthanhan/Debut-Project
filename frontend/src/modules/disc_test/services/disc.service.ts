@@ -274,9 +274,25 @@ class DiscClientService {
   }
 
   // [SỬA] 16. Gọi API tạo URL VNPAY (Gửi cả Voucher Code)
+  // SỬA: ApiResponse<string> -> ApiResponse<any>
   createPaymentUrl(data: { discAttemptId: number, voucherCode?: string | null }) {
-    // API backend mới nhận body JSON chứ không phải query param nữa
-    return request.post<any, ApiResponse<string>>('/disc/payment/create-url', data);
+    return request.post<any, ApiResponse<any>>('/disc/payment/create-url', data);
+  }
+
+  // Gọi API lấy số dư ví (Dùng endpoint bạn đã có sẵn ở WalletController)
+  getWalletBalance() {
+    return request.get<any, ApiResponse<any>>('/wallet/balance');
+  }
+
+  // Gọi API thanh toán bằng ví
+  payWithWallet(data: { discAttemptId: number, voucherCode?: string | null, referralCode?: string | null }) {
+    return request.post<any, ApiResponse<string>>('/disc/payment/pay-with-wallet', data);
+  }
+
+  // [MỚI] Thêm hàm này vào disc.service.ts để lấy danh sách Voucher cho Dropdown
+  getAvailableVouchers(amount: number) {
+    // Thay đổi endpoint này cho khớp với API của bạn (có thể dùng chung với API của Enrollment)
+    return request.get<any, ApiResponse<any[]>>(`/vouchers/available?amount=${amount}`);
   }
 }
 

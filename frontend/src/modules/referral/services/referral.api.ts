@@ -3,7 +3,8 @@ import type {
   ApiResponse, 
   ReferralDashboardData, 
   ReferralLead, 
-  ReferralCodeMgmt 
+  ReferralCodeMgmt, 
+  ReferralConfigDto
 } from '../models/referral.model';
 
 export const referralService = {
@@ -21,5 +22,19 @@ export const referralService = {
 
   toggleReferral(id: number) {
     return request.put(`/referral/admin/${id}/toggle`);
+  },
+  // Thêm hàm validate code
+  validateCode(data: { referralCode: string; classId?: number | null }) {
+    return request.post<any, ApiResponse<any>>('/referral/validate', data);
+  },
+  getDefaultConfig() {
+    return request.get<any, ApiResponse<ReferralConfigDto>>('/referral/config');
+  },
+  updateDefaultConfig(payload: ReferralConfigDto) {
+    return request.put<any, ApiResponse<any>>('/referral/config', payload);
+  },
+  fixLegacyCodes() {
+    return request.post<any, ApiResponse<number>>('/referral/fix-legacy-codes');
   }
+
 };

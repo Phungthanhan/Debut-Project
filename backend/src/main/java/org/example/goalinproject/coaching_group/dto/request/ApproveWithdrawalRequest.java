@@ -7,6 +7,7 @@ import lombok.Data;
 public class ApproveWithdrawalRequest {
     @JsonProperty("tx_code")
     private String txCode;
-
+    @JsonProperty("receipt_url")
+    private String receiptUrl;
     private String note;
 }

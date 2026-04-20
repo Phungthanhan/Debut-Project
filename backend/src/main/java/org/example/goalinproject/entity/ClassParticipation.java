@@ -8,6 +8,7 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -43,10 +44,6 @@ public class ClassParticipation {
     @Column(name = "registration_data", columnDefinition = "jsonb")
     private String registrationData;
 
-    @Column(name = "change_count")
-    @Builder.Default
-    private Integer changeCount = 0;
-
     // --- AUDIT ---
     @CreatedDate
     @Column(name = "created_at", updatable = false)
@@ -60,4 +57,8 @@ public class ClassParticipation {
     @Column(name = "reschedule_count", nullable = false)
     @Builder.Default // Nếu bạn dùng Lombok @Builder
     private Integer rescheduleCount = 0;
+
+    @Column(name = "resolution_note", columnDefinition = "text")
+    private String resolutionNote;
+
 }

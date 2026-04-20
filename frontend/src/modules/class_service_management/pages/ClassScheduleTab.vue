@@ -84,9 +84,6 @@
       class="premium-dialog custom-inherit-font"
     >
      <el-form ref="scheduleFormRef" :rules="scheduleRules" label-position="top" :model="tempSchedule" class="px-2">
-        <el-form-item label="Tiêu đề buổi học (*)" prop="title" class="font-bold text-slate-700">
-            <el-input v-model="tempSchedule.title" class="premium-input" size="large" placeholder="VD: Buổi 1: Giới thiệu..." />
-        </el-form-item>
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="Bắt đầu" class="font-bold text-slate-700">
@@ -144,46 +141,49 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <div
-          class="flex justify-between w-full items-center custom-inherit-font border-t border-slate-100 pt-4 mt-2"
-        >
-          <el-button
-            v-if="isEditing"
-            type="danger"
-            text
-            @click="handleDelete"
-            class="!font-bold hover:bg-rose-50 !rounded-xl"
-            >Xóa lịch này</el-button
-          >
-          <div v-else></div>
-          <div class="flex gap-3">
+        <div class="flex justify-between w-full items-center custom-inherit-font border-t border-slate-100 pt-4 mt-2">
+          
+          <div class="flex items-center gap-2">
+            <el-button
+              v-if="isEditing"
+              type="danger"
+              text
+              @click="handleDelete"
+              class="!font-bold hover:bg-rose-50 !rounded-xl !m-0"
+            >
+              Xóa lịch này
+            </el-button>
+            
             <el-button
               v-if="isEditing"
               type="danger"
               plain
-              icon="Bell"
-              class="!rounded-xl !font-bold shadow-sm"
+              class="!rounded-xl !font-bold shadow-sm !m-0 bg-rose-50 hover:bg-rose-100 border-rose-200"
               @click="handleOpenSOS"
             >
-              Tìm GV dạy thay
+              <el-icon class="mr-1.5"><Bell /></el-icon> Tìm GV dạy thay
             </el-button>
+          </div>
+
+          <div class="flex items-center gap-3">
             <el-button
               size="large"
-              class="!rounded-xl hover:bg-slate-50"
+              class="!rounded-xl hover:bg-slate-50 !m-0"
               @click="showDialog = false"
-              >Hủy</el-button
             >
+              Hủy
+            </el-button>
             <el-button
               type="primary"
               size="large"
-              class="!rounded-xl !px-6 !font-bold shadow-indigo-glow border-none"
-              style="
-                background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-              "
+              class="!rounded-xl !px-6 !font-bold shadow-indigo-glow border-none !m-0"
+              style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);"
               @click="handleSave"
-              >Lưu</el-button
             >
+              Lưu
+            </el-button>
           </div>
+
         </div>
       </template>
     </el-dialog>
@@ -204,6 +204,7 @@
             class="w-full premium-input"
             size="large"
             value-format="YYYY-MM-DD"
+            :disabled-date="disabledPastDates" 
           />
         </el-form-item>
         <el-row :gutter="20">
@@ -228,13 +229,15 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <el-form-item label="Lý do báo bận" class="font-bold text-slate-700">
+        <el-form-item label="Lý do báo bận" class="font-bold text-slate-700" required>
           <el-input 
-          v-model="lockForm.reason" 
-          maxlength="255" 
-          show-word-limit placeholder="VD: Việc gia đình..." 
-          class="premium-input" 
-          size="large" />
+            v-model="lockForm.reason" 
+            maxlength="500" 
+            show-word-limit 
+            placeholder="VD: Việc gia đình (Bắt buộc nhập)..." 
+            class="premium-input" 
+            size="large" 
+          />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -380,6 +383,78 @@
       </template>
     </el-dialog>
 
+    <el-dialog
+      v-model="showDetailDialog"
+      title="📌 Chi tiết lịch bận"
+      width="450px"
+      append-to-body
+      class="premium-dialog custom-inherit-font"
+    >
+      <div class="px-2" v-if="detailEvent">
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 mb-2">
+          
+          <div class="flex items-center gap-2 mb-4 text-indigo-600 font-extrabold text-base border-b border-slate-200 pb-3">
+            <el-icon class="text-lg"><Clock /></el-icon>
+            <span>{{ formatDateTime(detailEvent.start) }} - {{ formatTime(detailEvent.end) }}</span>
+          </div>
+
+          <div v-if="detailEvent.type === 'LOCKED'">
+            <div class="text-xs text-slate-500 mb-1 uppercase font-bold tracking-wide">Lý do báo bận:</div>
+            <div class="font-bold text-rose-600 text-lg">{{ detailEvent.reason }}</div>
+          </div>
+
+          <div v-else-if="detailEvent.type === 'BUSY'">
+            <div class="text-xs text-slate-500 mb-1 uppercase font-bold tracking-wide">Đang dạy lớp:</div>
+            <div class="font-bold text-slate-800 text-base mb-3">{{ detailEvent.classTitle }}</div>
+            
+            <div class="text-xs text-slate-500 mb-1 uppercase font-bold tracking-wide">Nội dung buổi học:</div>
+            <div class="font-bold text-slate-800">{{ detailEvent.title }}</div>
+          </div>
+          
+        </div>
+      </div>
+      <template #footer>
+        <div class="flex justify-end gap-3 pt-2">
+          <el-button class="!rounded-xl" @click="showDetailDialog = false">Đóng</el-button>
+          
+          <el-button
+            v-if="detailEvent?.type === 'LOCKED'"
+            type="danger"
+            class="!rounded-xl !font-bold shadow-rose-glow border-none"
+            @click="handleUnlock"
+          >
+            Mở khóa lịch này
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+  v-model="showInstructorDialog"
+  title="👨‍🏫 Chọn Giảng Viên"
+  width="500px"
+  append-to-body
+  class="premium-dialog custom-inherit-font"
+>
+  <div class="px-2">
+    <p class="text-sm text-slate-500 mb-4 font-medium">Chọn một giảng viên từ danh sách để bắt đầu xếp lịch.</p>
+    <el-select
+      v-model="tempInstructorId"
+      placeholder="-- Chọn Giảng Viên --"
+      class="w-full premium-input"
+      size="large"
+      filterable
+      @change="handleInstructorChange"
+    >
+      <el-option
+        v-for="gv in instructorOptions"
+        :key="gv.id"
+        :label="gv.fullName || gv.email"
+        :value="gv.id"
+      />
+    </el-select>
+  </div>
+</el-dialog>
     <SubstituteRequestModal
       v-model:visible="substituteModal.visible"
       :class-data="
@@ -395,6 +470,7 @@
 import { ref, reactive, watch, computed } from "vue";
 import FullCalendar from "@fullcalendar/vue3";
 import dayGridPlugin from "@fullcalendar/daygrid";
+import { useClassStore } from "@/modules/class_service_management/stores/class.store";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import moment from "moment";
@@ -402,8 +478,6 @@ import request from "@/shared/services/request";
 import {
   Loading,
   Link,
-  UserFilled,
-  Lock,
   Check,
   Trophy,
   Bell,
@@ -420,11 +494,16 @@ const props = defineProps<{
 }>();
 const emit = defineEmits(["update:schedules", "select-instructor"]);
 
+const classStore = useClassStore();
+const tempInstructorId = ref<number | null>(null);
+const instructorOptions = computed(() => classStore.instructors);
+const showInstructorDialog = ref(false);
 const isLoading = ref(false);
 const calendarEvents = ref<any[]>([]);
 const localSchedules = ref<any[]>([]);
 const serverBusyEvents = ref<any[]>([]);
-
+const formatDateTime = (d: any) => d ? moment(d).format("HH:mm - DD/MM/YYYY") : "";
+const formatTime = (d: any) => d ? moment(d).format("HH:mm") : "";
 const showDialog = ref(false);
 const showDetailDialog = ref(false);
 const detailEvent = ref<any>({});
@@ -456,12 +535,6 @@ const substituteModal = reactive({ visible: false, scheduleData: undefined as an
 const realInstructorName = ref("");
 
 const scheduleRules = reactive({
-  title: [
-    { required: true, message: "Vui lòng nhập tiêu đề buổi học!", trigger: "blur" },
-    { min: 3, message: "Tiêu đề phải có ít nhất 3 ký tự!", trigger: "blur" },
-    { max: 150, message: "Tiêu đề không được vượt quá 150 ký tự!", trigger: "blur" },
-    { pattern: /^[\p{L}0-9\s]+$/u, message: "Tiêu đề không được chứa ký tự đặc biệt!", trigger: "blur" }
-  ],
  meetingUrl: [
     {
       validator: (rule: any, value: any, callback: any) => {
@@ -583,7 +656,7 @@ const loadData = async () => {
             textColor: "#e11d48",
             editable: false,
             classNames: ["locked-slot-border"],
-            extendedProps: { type: "LOCKED", dbId: l.id },
+            extendedProps: { type: "LOCKED", dbId: l.id, reason: l.reason },
           };
         });
 
@@ -595,6 +668,15 @@ const loadData = async () => {
     console.error(e);
   } finally {
     isLoading.value = false;
+  }
+};
+
+const handleInstructorChange = (id: number) => {
+  const gv = instructorOptions.value.find((i: any) => i.id === id);
+  if (gv) {
+    emit('select-instructor', gv);
+    showInstructorDialog.value = false;
+    tempInstructorId.value = null; 
   }
 };
 
@@ -636,32 +718,86 @@ watch(
 
 const handleSelect = (info: any) => {
   if (!props.instructorId) {
-    searchDebugTime.value = `${moment(info.start).format("HH:mm")} - ${moment(info.end).format("HH:mm")}`;
+    const calendarApi = info.view.calendar;
+    calendarApi.unselect();
+
     if (moment(info.start).isBefore(moment(), "day")) {
-      info.view.calendar.unselect();
       return ElMessage.warning("Không thể tìm giảng viên cho quá khứ!");
     }
-    let s = moment(info.start).format("YYYY-MM-DDTHH:mm:ss");
-    let e = moment(info.end).format("YYYY-MM-DDTHH:mm:ss");
-    showAutoAssign.value = true;
-    isSearching.value = true;
-    bestCandidate.value = null;
-    request
-      .post("/admin/classes/suggest-instructor", { startTime: s, endTime: e })
-      .then((res: any) => {
-        if (res.result) bestCandidate.value = res.result;
-      })
-      .catch((err) => {
-        ElMessage.error("Lỗi khi tìm giảng viên");
-      })
-      .finally(() => (isSearching.value = false));
+
+    // Tích hợp logic Confirm theo snippet của bạn
+    ElMessageBox.confirm(
+      "Vui lòng chọn giảng viên trước khi sắp xếp lịch học. Bạn có muốn chọn giảng viên ngay không?",
+      "Chưa chọn giảng viên",
+      {
+        confirmButtonText: "Chọn giảng viên",
+        cancelButtonText: "Hủy (Dùng Smart Booking)",
+        type: "warning",
+      }
+    ).then(() => {
+      // HÀNH ĐỘNG: Mở dialog để chọn giảng viên thủ công [cite: 653]
+      showInstructorDialog.value = true;
+    }).catch((action) => {
+      // TÍCH HỢP: Nếu bấm Hủy, hệ thống vẫn chạy logic Smart Booking cũ 
+      if (action === 'cancel') {
+        searchDebugTime.value = `${moment(info.start).format("HH:mm")} - ${moment(info.end).format("HH:mm")}`;
+        let s = moment(info.start).format("YYYY-MM-DDTHH:mm:ss");
+        let e = moment(info.end).format("YYYY-MM-DDTHH:mm:ss");
+        
+        showAutoAssign.value = true;
+        isSearching.value = true;
+        bestCandidate.value = null;
+        
+        request
+          .post("/admin/classes/suggest-instructor", { startTime: s, endTime: e })
+          .then((res: any) => {
+            if (res.result) bestCandidate.value = res.result;
+          })
+          .catch(() => {
+            ElMessage.error("Lỗi khi tìm giảng viên");
+          })
+          .finally(() => (isSearching.value = false));
+      }
+    });
+
   } else {
+    // 2. TRƯỜNG HỢP: ĐÃ CÓ GIẢNG VIÊN (Giữ nguyên các bước validate 1-7 của bạn) [cite: 903-917]
     if (moment(info.start).isBefore(moment(), "day")) {
       info.view.calendar.unselect();
-      return ElMessage.warning(
-        "Không thể tạo lịch học cho ngày trong quá khứ!",
-      );
+      return ElMessage.warning("Không thể tạo lịch học cho ngày trong quá khứ!");
     }
+
+    const selectStart = moment(info.start);
+    const selectEnd = moment(info.end);
+
+    if (!selectEnd.isAfter(selectStart)) {
+      info.view.calendar.unselect();
+      return ElMessage.warning("Giờ kết thúc phải sau giờ bắt đầu!");
+    }
+
+    const durationMinutes = selectEnd.diff(selectStart, 'minutes');
+    if (durationMinutes < 30) {
+      info.view.calendar.unselect();
+      return ElMessage.warning("Thời gian buổi học phải kéo dài ít nhất 30 phút!");
+    }
+    
+    // Kiểm tra trùng lịch Server & Local [cite: 909-913]
+    const isOverlapping = serverBusyEvents.value.some((event: any) => {
+      if (event.extendedProps?.type !== "LOCKED" && event.extendedProps?.type !== "SCHEDULED") return false;
+      return selectStart.isBefore(moment(event.end)) && selectEnd.isAfter(moment(event.start));
+    });
+
+    if (isOverlapping) {
+      info.view.calendar.unselect();
+      return ElMessage.warning("Khoảng thời gian này đã có lịch, vui lòng chọn giờ khác!");
+    }
+
+    if (localSchedules.value.length >= 1) {
+      info.view.calendar.unselect();
+      return ElMessage.warning("Lớp học này chỉ được phép tạo tối đa 1 buổi học!");
+    }
+
+    // Mở popup nhập thông tin buổi học [cite: 916-917]
     tempSchedule.id = "draft_" + Date.now();
     tempSchedule.startTime = info.start;
     tempSchedule.endTime = info.end;
@@ -674,18 +810,23 @@ const handleSelect = (info: any) => {
 
 const handleEventClick = (info: any) => {
   const p = info.event.extendedProps;
+
+  // 1. Nếu click vào Lịch Báo Bận (LOCKED)
   if (p.type === "LOCKED") {
-    ElMessageBox.confirm("Mở khóa lịch này?", "Xác nhận", {
-      type: "warning",
-      confirmButtonText: "Mở khóa",
-    }).then(async () => {
-      await request.delete(`/admin/classes/instructors/availability/${p.dbId}`);
-      loadData();
-    });
+    detailEvent.value = {
+      type: "LOCKED",
+      id: p.dbId,
+      reason: p.reason || info.event.title.replace('⛔ ', ''),
+      start: info.event.start,
+      end: info.event.end,
+    };
+    showDetailDialog.value = true;
     return;
   }
+
   if (p.type === "BUSY") {
     detailEvent.value = {
+      type: "BUSY",
       title: p.realTitle || info.event.title,
       classTitle: p.classTitle || "Lớp khác",
       classStatus: p.classStatus,
@@ -695,6 +836,7 @@ const handleEventClick = (info: any) => {
     showDetailDialog.value = true;
     return;
   }
+
   const eventId = String(info.event.id);
   const draft = localSchedules.value.find((x) => String(x.id) === eventId);
   if (draft) {
@@ -708,28 +850,98 @@ const handleEventClick = (info: any) => {
   }
 };
 
+const handleUnlock = async () => {
+  try {
+    await ElMessageBox.confirm("Bạn có chắc chắn muốn mở khóa lịch bận này không?", "Xác nhận mở khóa", {
+      type: "warning",
+      confirmButtonText: "Mở khóa",
+      cancelButtonText: "Hủy"
+    });
+    await request.delete(`/admin/classes/instructors/availability/${detailEvent.value.id}`);
+    ElMessage.success("Đã mở khóa lịch thành công!");
+    showDetailDialog.value = false;
+    loadData();
+  } catch (e: any) {
+    if (e !== "cancel") ElMessage.error("Lỗi khi mở khóa lịch!");
+  }
+};
+
 const handleSave = async () => {
   if (!scheduleFormRef.value) return;
+
+  const scheduleStart = moment(tempSchedule.startTime);
+  const scheduleEnd = moment(tempSchedule.endTime);
+
+  // 1. Thời gian bắt đầu phải ở TƯƠNG LAI
+  if (scheduleStart.isSameOrBefore(moment())) {
+    return ElMessage.warning("Thời gian bắt đầu buổi học phải ở TƯƠNG LAI (Sau thời điểm hiện tại)!");
+  }
+
+  // 2. Giờ kết thúc phải SAU giờ bắt đầu
+  if (scheduleEnd.isSameOrBefore(scheduleStart)) {
+    return ElMessage.warning("Giờ kết thúc phải sau giờ bắt đầu!");
+  }
+
+  // 3. Thời lượng tối thiểu 30 PHÚT
+  const durationMinutes = scheduleEnd.diff(scheduleStart, 'minutes');
+  if (durationMinutes < 30) {
+    return ElMessage.warning("Thời gian buổi học phải kéo dài ít nhất 30 phút!");
+  }
+
+  // 4. CHỐNG TRÙNG LỊCH (Overlap) với lịch Server (Trừ chính nó nếu đang edit)
+  const isOverlappingServer = serverBusyEvents.value.some((event: any) => {
+    if (event.extendedProps?.type !== "LOCKED" && event.extendedProps?.type !== "SCHEDULED") return false;
+    if (String(event.id) === String(tempSchedule.id)) return false; // Bỏ qua chính nó
+
+    const eventStart = moment(event.start);
+    const eventEnd = moment(event.end);
+    return scheduleStart.isBefore(eventEnd) && scheduleEnd.isAfter(eventStart);
+  });
+
+  if (isOverlappingServer) {
+    return ElMessage.warning("Khung giờ này trùng với lịch bận hoặc lịch dạy khác của Giảng viên!");
+  }
+
+  // 5. CHỐNG TRÙNG LỊCH với các buổi Nháp khác (Local Drafts)
+  const isOverlappingLocal = localSchedules.value.some((draft: any) => {
+    if (String(draft.id) === String(tempSchedule.id)) return false; // Bỏ qua chính nó
+    
+    const draftStart = moment(draft.start || draft.startTime);
+    const draftEnd = moment(draft.end || draft.endTime);
+    return scheduleStart.isBefore(draftEnd) && scheduleEnd.isAfter(draftStart);
+  });
+
+  if (isOverlappingLocal) {
+    return ElMessage.warning("Khung giờ này bị trùng với một buổi học nháp khác bạn vừa tạo!");
+  }
+
+  // Vượt qua hết vòng gửi xe thì mới cho Validate Form và Lưu
   await scheduleFormRef.value.validate((valid: boolean, fields: any) => {
     if (valid) {
       const newItem = {
         id: tempSchedule.id,
         title: tempSchedule.title,
-        start: moment(tempSchedule.startTime).format("YYYY-MM-DDTHH:mm:ss"),
-        end: moment(tempSchedule.endTime).format("YYYY-MM-DDTHH:mm:ss"),
+        start: scheduleStart.format("YYYY-MM-DDTHH:mm:ss"),
+        end: scheduleEnd.format("YYYY-MM-DDTHH:mm:ss"),
         meetingUrl: tempSchedule.meetingUrl,
       };
+      
       const idx = localSchedules.value.findIndex((d) => d.id === newItem.id);
       if (idx !== -1) localSchedules.value[idx] = newItem;
       else localSchedules.value.push(newItem);
+      
       emit("update:schedules", localSchedules.value);
       loadData();
       showDialog.value = false;
     } else {
-        ElMessage.warning("Vui lòng kiểm tra lại các trường bị báo đỏ!");
-        console.log("Lỗi validate:", fields);
+      ElMessage.warning("Vui lòng kiểm tra lại các trường bị báo đỏ!");
+      console.log("Lỗi validate:", fields);
     }
   });
+};
+
+const disabledPastDates = (time: Date) => {
+  return time.getTime() < new Date().setHours(0, 0, 0, 0);
 };
 
 const handleDelete = async () => {
@@ -763,27 +975,38 @@ const handleDelete = async () => {
 
 const handleLockSchedule = async () => {
   if (!lockForm.date || !lockForm.startTime || !lockForm.endTime)
-    return ElMessage.warning("Nhập đủ thời gian");
+    return ElMessage.warning("Vui lòng nhập đủ thời gian!");
+
+  if (!lockForm.reason || !lockForm.reason.trim()) {
+    return ElMessage.warning("Vui lòng nhập lý do báo bận!");
+  }
+
+  const start = moment(lockForm.startTime, "HH:mm:ss");
+  const end = moment(lockForm.endTime, "HH:mm:ss");
+
+  if (end.isSameOrBefore(start)) {
+    return ElMessage.warning("Giờ kết thúc báo bận phải sau giờ bắt đầu!");
+  }
+
   isLocking.value = true;
   try {
-    const sTime = moment(lockForm.startTime).format("HH:mm:ss");
-    const eTime = moment(lockForm.endTime).format("HH:mm:ss");
+    const sTime = start.format("HH:mm:ss");
+    const eTime = end.format("HH:mm:ss");
+    
     await request.post(
       `/admin/classes/instructors/${props.instructorId}/availability/lock`,
       {
         startDate: lockForm.date,
         startTime: sTime,
         endTime: eTime,
-        reason: lockForm.reason,
+        reason: lockForm.reason.trim(),
       },
     );
-    ElMessage.success("Đã khóa lịch!");
-    showLockDialog.value = false;
     
-    // 🔥 Reset lại form cho sạch sẽ
+    ElMessage.success("Đã khóa lịch thành công!");
+    showLockDialog.value = false;
     lockForm.date = "";
     lockForm.reason = "";
-    
     loadData();
   } catch (e) {
     ElMessage.error("Lỗi khóa lịch");
@@ -886,9 +1109,6 @@ const isGeneratingMeet = ref(false);
 
 // 🔥 TẠO LINK GOOGLE MEET
 const handleGenerateMeet = async () => {
-  if (!tempSchedule.title) {
-    return ElMessage.warning("Vui lòng nhập tiêu đề buổi học trước khi tạo Link!");
-  }
   isGeneratingMeet.value = true;
   try {
     const payload = {
@@ -1047,5 +1267,15 @@ const handleConnectGoogle = async () => {
 :deep(.locked-slot-border) {
   border: 1px solid #fda4af !important;
   background-color: #fff1f2 !important;
+}
+/* 🌟 ĐỒNG BỘ CHỮ "CẢ NGÀY" TRONG LỊCH */
+:deep(.premium-calendar .fc-timegrid-axis-cushion),
+:deep(.premium-calendar .fc-timegrid-allday-label) {
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  color: #64748b !important;
+  text-transform: uppercase !important; 
+  padding: 8px !important;
 }
 </style>

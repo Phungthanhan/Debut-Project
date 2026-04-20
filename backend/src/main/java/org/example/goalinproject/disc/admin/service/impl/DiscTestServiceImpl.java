@@ -41,7 +41,10 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -1424,27 +1427,51 @@ public class DiscTestServiceImpl implements DiscTestService {
     }
 
     @Override
-    public Page<DiscReportListResponse> getReports(String statusStr, int page, int size, Long currentUserId) {
+    public Page<DiscReportListResponse> getReports(String statusStr, String keyword, String fromDateStr, String toDateStr, int page, int size, Long currentUserId) {
 
         Pageable pageable = PageRequest.of(page, size);
 
-        // 1. Xử lý Status (Giữ nguyên logic cũ của bạn)
+        // 1. Xử lý Status
         ReportStatus statusEnum = safeConvertEnum(statusStr, ReportStatus.class);
         String statusDbValue = (statusEnum != null) ? statusEnum.name() : null;
 
-        // 2. [THAY ĐỔI] Tính thời gian hết hạn khóa (15 phút trước)
+        // 2. Xử lý Keyword (Thêm % để dùng toán tử LIKE trong SQL)
+        String keywordParam = (keyword != null && !keyword.trim().isEmpty())
+                ? "%" + keyword.trim().toLowerCase() + "%"
+                : null;
+
+        // 3. Xử lý Ngày tháng
+        LocalDateTime fromDate = null;
+        LocalDateTime toDate = null;
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
+        try {
+            if (fromDateStr != null && !fromDateStr.trim().isEmpty()) {
+                fromDate = LocalDate.parse(fromDateStr, formatter).atStartOfDay(); // Lấy 00:00:00
+            }
+            if (toDateStr != null && !toDateStr.trim().isEmpty()) {
+                toDate = LocalDate.parse(toDateStr, formatter).atTime(LocalTime.MAX); // Lấy 23:59:59
+            }
+        } catch (Exception e) {
+            // Log lỗi nhưng không làm chết chương trình nếu parse sai
+            System.out.println("Lỗi parse ngày tháng: " + e.getMessage());
+        }
+
+        // 4. Tính thời gian hết hạn khóa (15 phút trước)
         LocalDateTime expiryTime = LocalDateTime.now().minusMinutes(15);
 
-        // 3. [THAY ĐỔI] Gọi Query "findAvailableReports" thay vì "findAllReports"
-        // Hàm này sẽ lọc bỏ các bài đang bị người khác khóa
-        Page<DiscReportProjection> projPage = detailedReportRepository.findAvailableReports(
+        // 5. Gọi Query có chứa tham số lọc mới
+        Page<DiscReportProjection> projPage = detailedReportRepository.findAvailableReportsWithFilters(
                 statusDbValue,
+                keywordParam,
+                fromDate,
+                toDate,
                 currentUserId,
                 expiryTime,
                 pageable
         );
 
-        // 4. Map Projection -> DTO Response (Giữ nguyên logic cũ của bạn)
+        // 6. Map Projection -> DTO Response
         return projPage.map(p -> new DiscReportListResponse(
                 p.getReportId(),
                 p.getAttemptId(),

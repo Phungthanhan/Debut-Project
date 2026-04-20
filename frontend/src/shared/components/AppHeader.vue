@@ -106,6 +106,26 @@ const closeMenu = () => {
               </el-dropdown-menu>
             </template>
           </el-dropdown>
+
+          <el-dropdown v-if="authStore.user" trigger="click" popper-class="custom-dropdown">
+            <div class="nav-link flex items-center gap-1 cursor-pointer outline-none text-slate-600 hover:text-primary transition">
+              Góc bài test <el-icon class="mt-0.5"><ArrowDown /></el-icon>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item>
+                  <router-link to="/disc/library" class="flex items-center gap-2 w-full text-slate-700 hover:text-primary">
+                    <el-icon><Document /></el-icon> Thư viện Test
+                  </router-link>
+                </el-dropdown-item>
+                <el-dropdown-item>
+                  <router-link to="/disc/my-results" class="flex items-center gap-2 w-full text-slate-700 hover:text-primary">
+                    <el-icon><Trophy /></el-icon> Kết quả của tôi
+                  </router-link>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </nav>
 
         <div class="hidden lg:flex items-center gap-4">

@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus';
 import { BookOpen, Users, CheckCircle2, Star, MessageSquare } from 'lucide-vue-next';
 
 const store = useEnrollmentStore();
-
+const emit = defineEmits(['success']);
 const showFeedbackModal = ref(false);
 const feedbackClassId = ref<number | null>(null);
 const feedbackClassName = ref('');
@@ -178,7 +178,8 @@ const submitFeedbackForm = async () => {
     });
     ElMessage.success('Cảm ơn bạn đã gửi đánh giá!');
     showFeedbackModal.value = false;
-    store.fetchMyClasses();
+    emit('success');
+
   } catch (error: any) {
     ElMessage.error(error.response?.data?.message || 'Không thể gửi đánh giá lúc này.');
   }

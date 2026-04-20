@@ -46,15 +46,28 @@ export const EnrollmentAPI = {
     return request.post<ApiResponse<BookingResponse>>('/enrollment/bookings', payload);
   },
 
-  validateVoucher(code: string, classId: number) {
-    return request.get(`/promotion/validate-voucher`, { 
-      params: { code, classId } 
-    });
+ validateVoucher: (code: string, classId?: number, serviceId?: number, amount?: number) => {
+    const params: any = { code };
+    if (classId) params.classId = classId;
+    if (serviceId) params.serviceId = serviceId;
+    if (amount !== undefined) params.amount = amount;
+    
+    return request.get('/promotion/validate-voucher', { params });
   },
 
   validateReferral(code: string) {
     return request.get(`/promotion/validate-referral`, { 
       params: { code } 
+    });
+  },
+
+  resolveRefund: (participationId: number) => {
+    return request.post(`/enrollment/participations/${participationId}/resolve-refund`);
+  },
+
+  resolveTransfer: (participationId: number, newClassId: number) => {
+    return request.post(`/enrollment/participations/${participationId}/resolve-transfer`, null, {
+      params: { newClassId }
     });
   },
 

@@ -1,3 +1,4 @@
+// frontend/src/modules/coaching_group/pages/WalletPage.vue
 <template>
   <div class="min-h-screen bg-gray-50 py-10 px-4 sm:px-6 lg:px-8">
     <div class="max-w-4xl mx-auto">
@@ -121,6 +122,44 @@
                       <p class="text-gray-700 italic text-xs leading-relaxed">
                         {{ req.adminNote || 'Đang chờ Kế toán tiếp nhận và xử lý lệnh rút của bạn.' }}
                       </p>
+
+                      <div v-if="req.status === 'APPROVED' && req.receiptUrl" class="mt-4 pt-3 border-t border-gray-200 border-dashed">
+                        <span class="text-[10px] font-black text-gray-400 mb-2 block uppercase tracking-widest">Chứng từ giao dịch</span>
+                        <div class="flex items-center gap-4">
+                          
+                          <div class="relative group cursor-pointer w-20 h-20 rounded-lg overflow-hidden border-2 border-indigo-100 shadow-sm flex-shrink-0 bg-white">
+                             <el-image
+                               class="w-full h-full"
+                               :src="req.receiptUrl"
+                               :preview-src-list="[req.receiptUrl]"
+                               fit="cover"
+                               hide-on-click-modal
+                               preview-teleported
+                             >
+                               <template #error>
+                                 <div class="flex items-center justify-center h-full w-full bg-gray-100 text-gray-400">
+                                   <el-icon><Picture /></el-icon>
+                                 </div>
+                               </template>
+                             </el-image>
+                             <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                               <el-icon class="text-white text-xl"><View /></el-icon>
+                             </div>
+                          </div>
+
+                          <div class="flex-1 min-w-0">
+                            <div class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Mã tham chiếu (TxID)</div>
+                            <div class="font-mono text-sm font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-1.5 rounded-lg inline-block w-full truncate select-all" :title="req.transactionCode">
+                              {{ req.transactionCode || 'N/A' }}
+                            </div>
+                            <div class="text-[10px] text-gray-400 mt-1.5 italic flex items-center gap-1">
+                              <el-icon><Pointer /></el-icon> Click vào ảnh biên lai để xem chi tiết
+                            </div>
+                          </div>
+
+                        </div>
+                      </div>
+
                     </div>
                     <div class="text-[10px] text-gray-400 mt-3 flex items-center gap-1 font-medium">
                       <el-icon><Clock /></el-icon> Ngày tạo lệnh: {{ formatDate(req.createdAt) }}
@@ -258,14 +297,13 @@ import request from '@/shared/services/request';
 import { 
   Wallet, Money, List, Refresh, Download, Upload, InfoFilled, 
   OfficeBuilding, CreditCard, Check, ArrowRight, Clock, User, 
-  Lock, Message, ChatDotRound
+  Lock, Message, ChatDotRound, View, Pointer, Picture // 🔥 Đã import đầy đủ icon
 } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 
 const store = useCoachingGroupStore();
 const activeTab = ref('transactions');
 
-// State cho Tiến độ rút tiền
 const myWithdrawals = ref<any[]>([]);
 const loadingWithdrawals = ref(false);
 
@@ -281,7 +319,6 @@ const fetchMyWithdrawals = async () => {
   }
 };
 
-// Form Rút tiền
 const showWithdrawDialog = ref(false);
 const withdrawForm = ref({
   amount: 50000,
@@ -291,7 +328,6 @@ const withdrawForm = ref({
   otp: '' 
 });
 
-// Logic Đếm ngược OTP
 const countdown = ref(0);
 const sendingOtp = ref(false);
 let timer: ReturnType<typeof setInterval>;
@@ -320,7 +356,6 @@ const handleSendOtp = async () => {
   }
 };
 
-// Validate Form
 const isValidForm = computed(() => {
   return withdrawForm.value.amount >= 50000 
       && withdrawForm.value.amount <= store.walletBalance
@@ -356,13 +391,11 @@ const submitWithdraw = async () => {
     countdown.value = 0;
     clearInterval(timer);
     
-    // Refresh lại và tự động chuyển qua tab Tiến độ
     refreshData();
     activeTab.value = 'withdrawals'; 
   }
 };
 
-// Utils cho Tab 2 (Tiến độ rút tiền)
 const getStatusType = (status: string) => {
   if (status.includes('PENDING')) return 'warning';
   if (status === 'APPROVED') return 'success';
@@ -391,11 +424,9 @@ const pendingAmount = computed(() => {
     .reduce((sum, req) => sum + req.amount, 0);
 });
 
-// Utils Formatting
 const formatCurrency = (val: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
 const formatDate = (iso: string) => iso ? new Date(iso).toLocaleString('vi-VN', { hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit', year:'numeric'}) : '';
 
-// Utils cho Tab 1 (Lịch sử)
 const getTxnIcon = (type: string) => type === 'REFUND' ? Download : (type === 'WITHDRAWAL' ? Upload : Wallet);
 const getTxnIconClass = (type: string) => type === 'REFUND' ? 'bg-green-100 text-green-600' : (type === 'WITHDRAWAL' ? 'bg-orange-100 text-orange-600' : 'bg-blue-100 text-blue-600');
 const getTxnName = (type: string) => type === 'REFUND' ? 'Hoàn tiền Lộ trình' : (type === 'WITHDRAWAL' ? 'Rút tiền về Ngân hàng' : 'Thanh toán Lộ trình');
@@ -408,7 +439,6 @@ const getTxnName = (type: string) => type === 'REFUND' ? 'Hoàn tiền Lộ trì
 .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
-/* CSS cho Popup Rút tiền */
 :deep(.custom-withdraw-dialog) { border-radius: 20px; overflow: hidden; }
 :deep(.custom-withdraw-dialog .el-dialog__header) { background: #f8fafc; margin-bottom: 0; padding: 20px 24px; border-bottom: 1px solid #e2e8f0; }
 :deep(.custom-withdraw-dialog .el-dialog__title) { font-weight: 900; color: #1e293b; }
@@ -416,7 +446,6 @@ const getTxnName = (type: string) => type === 'REFUND' ? 'Hoàn tiền Lộ trì
 :deep(.withdraw-amount-input .el-input__inner) { font-size: 1.5rem; font-weight: 900; color: #4f46e5; }
 :deep(.otp-input .el-input__inner) { text-align: center; font-weight: 900; letter-spacing: 0.2em; font-size: 1.1rem; }
 
-/* CSS cho Tabs */
 :deep(.custom-wallet-tabs .el-tabs__header) { margin: 0; padding: 12px 20px 0; background: #f8fafc; border-bottom: 1px solid #e2e8f0; border-radius: 24px 24px 0 0; }
 :deep(.custom-wallet-tabs .el-tabs__item) { font-weight: 700; color: #64748b; }
 :deep(.custom-wallet-tabs .el-tabs__item.is-active) { color: #4f46e5; }

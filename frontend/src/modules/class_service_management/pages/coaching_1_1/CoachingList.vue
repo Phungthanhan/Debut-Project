@@ -27,7 +27,7 @@ const operators = ref<UserShortInfo[]>([]);
 const currentUser = ref<any>(null);
 
 const currentPage = ref(1);
-const pageSize = ref(10);
+const pageSize = ref(5);
 
 const showFormModal = ref(false);
 const showScheduleModal = ref(false);
@@ -227,10 +227,6 @@ onMounted(() => {
 </script>
 
 <template>
-  <div
-    class="page min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/60"
-  >
-    <div class="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <div
         class="mb-7 overflow-hidden rounded-[28px] border border-white/70 bg-white/85 shadow-xl shadow-blue-100/60 backdrop-blur"
       >
@@ -279,7 +275,7 @@ onMounted(() => {
               type="primary"
               size="large"
               @click="openCreate"
-              class="!h-12 !rounded-2xl !px-6 !font-bold shadow-lg shadow-blue-500/25 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-blue-500/30"
+              class="!h-12 !rounded-2xl !px-6 !font-bold shadow-lg shadow-blue-500/25 transition-all "
             >
               <el-icon class="mr-2">
                 <Plus />
@@ -290,9 +286,6 @@ onMounted(() => {
         </div>
       </div>
 
-      <div
-        class="ui-card min-h-[620px] overflow-hidden rounded-[28px] border border-white/80 bg-white/95 shadow-xl shadow-slate-200/70 backdrop-blur"
-      >
         <div class="border-b border-slate-100 bg-slate-50/50 p-5">
           <CoachingFilter
             v-model:search="filters.search"
@@ -363,7 +356,6 @@ onMounted(() => {
             @current-change="handleCurrentChange"
           />
         </div>
-      </div>
 
       <CoachingFormModal
         v-model="showFormModal"
@@ -379,8 +371,6 @@ onMounted(() => {
         v-model="showDetailModal"
         :session-data="selectedSession"
       />
-    </div>
-  </div>
 </template>
 
 <style scoped>

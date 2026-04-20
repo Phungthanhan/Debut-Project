@@ -8,8 +8,6 @@ import {
   CheckCircle, Users, Clock, ShieldCheck, Zap, 
   BookOpen, Star, Target, Lightbulb, Map, ListChecks, GraduationCap
 } from 'lucide-vue-next';
-
-// Import Component Sidebar vừa tách
 import PackageSidebar from '../components/PackageSidebar.vue';
 import { formatCurrency } from '@/shared/utils/format';
 
@@ -28,6 +26,7 @@ onMounted(async () => {
   if (store.packages.length === 0) {
     await store.fetchPackages();
   }
+  
   if (nearestClass.value) {
     selectedClassId.value = nearestClass.value.id;
   }
@@ -68,16 +67,15 @@ const difficultyText = computed(() => {
   return 'Mọi Trình Độ';
 });
 
-// --- ACTIONS ---
 const handleRegisterClick = () => {
   if (!hasAvailableClasses.value) {
-    ElMessage.warning('Khóa học này hiện đang cập nhật lịch khai giảng mới. Vui lòng quay lại sau!');
+    ElMessage.warning("Khóa học này hiện đang cập nhật lịch khai giảng mới. Vui lòng quay lại sau!");
     return;
   }
   if (nearestClass.value) {
     selectedClassId.value = nearestClass.value.id;
   }
-  showBookingWizard.value = true;
+  showBookingWizard.value = true; 
 };
 
 // NÚT CHAT BÁO BẢO TRÌ
@@ -307,6 +305,6 @@ const handleRelatedClick = (id: number) => {
       :preSelectedClassId="selectedClassId" 
       @close="showBookingWizard = false"
     />
-
   </div>
+  
 </template>

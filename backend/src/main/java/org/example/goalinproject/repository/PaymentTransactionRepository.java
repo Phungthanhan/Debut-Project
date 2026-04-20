@@ -49,6 +49,12 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
             Long studentId,
             TransactionStatus status
     );
+    // Tìm giao dịch thanh toán thành công gần nhất của user cho 1 lớp cụ thể
+    Optional<PaymentTransaction> findFirstByUserIdAndClassIdAndStatusOrderByCreatedAtDesc(
+            Long userId,
+            Long classId,
+            TransactionStatus status
+    );
 }
 
 

@@ -141,7 +141,7 @@ const store = useMktMaterialStore();
 const searchQuery = ref("");
 let searchTimeout: any = null;
 const currentPage = ref(1);
-const pageSize = ref(10);
+const pageSize = ref(5);
 
 // State Drawer
 const isDrawerVisible = ref(false);

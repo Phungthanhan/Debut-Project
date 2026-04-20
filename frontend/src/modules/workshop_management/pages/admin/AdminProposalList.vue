@@ -2,7 +2,7 @@
 import { ref, onMounted, h, watch, onActivated, computed, reactive } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { Search, RefreshCcw, FileText, CheckCircle, XCircle, Eye, Settings, User, Calendar, Link as LinkIcon, Image as ImageIcon, BookOpen, Info, Clock, Video, CheckSquare } from 'lucide-vue-next';
-import { ElMessage, ElTag, ElButton, ElMessageBox, ElDatePicker, ElSelect, ElOption, ElInput } from 'element-plus';
+import { ElMessage, ElTag, ElButton, ElMessageBox, ElDatePicker, ElSelect, ElOption, ElInput, ElPagination } from 'element-plus';
 import DataTable from '@/shared/components/base/BaseTable.vue';
 import { useWorkshopStore, type WorkshopProposal } from '@/modules/workshop_management/stores/workshop.store';
 import { storeToRefs } from 'pinia';
@@ -13,7 +13,8 @@ const route = useRoute();
 const router = useRouter();
 const store = useWorkshopStore();
 const { adminProposals: proposals, loading } = storeToRefs(store);
-
+const currentPage = ref(1);
+const pageSize = ref(5);
 const showDetailModal = ref(false);
 const selectedProposal = ref<WorkshopProposal | null>(null);
 const processing = ref(false);
@@ -24,6 +25,12 @@ const filter = reactive({
     instructorName: '',
     dateRange: null as any,
     sortDir: 'desc'
+});
+
+const paginatedProposals = computed(() => {
+    const start = (currentPage.value - 1) * pageSize.value;
+    const end = start + pageSize.value;
+    return filteredProposals.value.slice(start, end);
 });
 
 const filteredProposals = computed(() => {
@@ -220,7 +227,18 @@ const columns = [
 
 onMounted(fetchData);
 watch(() => route.path, () => { fetchData(); });
+watch(filter, () => {
+    currentPage.value = 1;
+}, { deep: true });
 onActivated(() => { fetchData(); });
+const handleSizeChange = (val: number) => {
+    pageSize.value = val;
+    currentPage.value = 1;
+};
+
+const handleCurrentChange = (val: number) => {
+    currentPage.value = val;
+};
 </script>
 
 <template>
@@ -275,14 +293,24 @@ onActivated(() => { fetchData(); });
                 </div>
             </div>
 
-            <!-- Table -->
-            <DataTable :data="filteredProposals" :columns="columns" v-loading="loading" />
+            <DataTable :data="paginatedProposals" :columns="columns" v-loading="loading" />
 
-            <!-- Footer count -->
-            <div class="px-6 py-3 border-t border-gray-100 bg-gray-50/40">
-                <span class="text-xs text-gray-400">
-                    Hiển thị {{ filteredProposals.length }} / {{ proposals?.length || 0 }} đề xuất
+            <div v-if="filteredProposals.length > 0" class="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-t border-gray-100 bg-gray-50/40 gap-4">
+                <span class="text-sm text-gray-500 font-medium">
+                    Hiển thị <strong>{{ (currentPage - 1) * pageSize + 1 }}-{{ Math.min(currentPage * pageSize, filteredProposals.length) }}</strong> 
+                    trong tổng số <strong>{{ filteredProposals.length }}</strong> đề xuất
                 </span>
+                
+                <el-pagination
+                    v-model:current-page="currentPage"
+                    v-model:page-size="pageSize"
+                    :page-sizes="[5, 10, 20, 50]"
+                    :background="true"
+                    layout="sizes, prev, pager, next, jumper"
+                    :total="filteredProposals.length"
+                    @size-change="handleSizeChange"
+                    @current-change="handleCurrentChange"
+                />
             </div>
         </div>
 

@@ -1,3 +1,4 @@
+// frontend/src/modules/coaching_group/pages/WithdrawalManagerPage.vue
 <template>
   <div class="p-6 bg-gray-50 min-h-screen font-sans">
     <div class="mb-8">
@@ -230,7 +231,7 @@
       </div>
     </el-drawer>
 
-    <el-dialog v-model="showConfirm" width="450px" align-center class="rounded-2xl" destroy-on-close>
+    <el-dialog v-model="showConfirm" width="480px" align-center class="rounded-2xl" destroy-on-close>
       <template #header>
         <div class="font-bold text-gray-800 text-lg flex items-center gap-2 uppercase">
           <el-icon class="text-indigo-600"><Monitor /></el-icon> 
@@ -239,6 +240,7 @@
       </template>
 
       <el-form ref="actionFormRef" :model="actionForm" :rules="actionRules" @submit.prevent>
+        
         <div v-if="actionType === 'propose'" class="text-center py-2">
           <div class="w-16 h-16 bg-orange-50 text-orange-500 rounded-full flex items-center justify-center mx-auto mb-4">
             <el-icon class="text-4xl"><Position /></el-icon>
@@ -257,9 +259,33 @@
           </div>
           <p class="text-gray-500 mb-2 font-medium">Xác nhận chuyển khoản số tiền</p>
           <div class="text-3xl font-black text-gray-900 mb-6 tracking-tight">{{ formatCurrency(selectedRow?.amount || 0) }}</div>
-          <el-form-item prop="note" class="mb-0 text-left">
+          
+          <el-form-item prop="note" class="mb-4 text-left">
             <template #label><span class="font-bold text-gray-700">Mã giao dịch (Trace ID)</span></template>
             <el-input v-model="actionForm.note" placeholder="Dán mã giao dịch từ app ngân hàng..." size="large" class="font-mono" clearable />
+          </el-form-item>
+
+          <el-form-item prop="receiptUrl" class="mb-0 text-left">
+            <template #label><span class="font-bold text-gray-700">Ảnh Ủy nhiệm chi (Bắt buộc)</span></template>
+            
+            <div class="border-2 border-dashed border-gray-300 rounded-xl p-4 w-full text-center hover:bg-gray-50 transition-colors relative overflow-hidden h-40 flex flex-col justify-center items-center">
+              <input type="file" accept="image/*" @change="handleFileUpload" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" :disabled="isUploadingImage" />
+              
+              <div v-if="actionForm.receiptUrl" class="flex flex-col items-center">
+                <img :src="actionForm.receiptUrl" class="h-24 object-contain rounded-lg shadow-sm mb-2" />
+                <span class="text-xs text-emerald-600 font-bold flex items-center gap-1"><el-icon><Check /></el-icon> Tải lên thành công</span>
+              </div>
+              <div v-else class="flex flex-col items-center text-gray-400">
+                <el-icon class="text-3xl mb-2"><UploadFilled /></el-icon>
+                <span class="text-sm font-bold">Bấm hoặc kéo thả ảnh bill vào đây</span>
+                <span class="text-[10px] mt-1">(Hệ thống tự nén ảnh xuống &lt; 200KB)</span>
+              </div>
+              
+              <div v-if="isUploadingImage" class="absolute inset-0 bg-white/90 flex flex-col items-center justify-center z-20">
+                <el-icon class="is-loading text-3xl text-indigo-600 mb-2"><Loading /></el-icon>
+                <span class="text-xs font-bold text-indigo-600 animate-pulse">Đang nén & Tải lên...</span>
+              </div>
+            </div>
           </el-form-item>
         </div>
         
@@ -281,7 +307,8 @@
           <BaseButton 
             :variant="actionType === 'reject' ? 'destructive' : (actionType === 'propose' ? 'warning' : 'success')" 
             @click="submitAction" 
-            class="flex-1 !h-11 shadow-lg">
+            class="flex-1 !h-11 shadow-lg"
+          >
             XÁC NHẬN
           </BaseButton>
         </div>
@@ -294,10 +321,13 @@
 import { ref, reactive, onMounted, computed, watch } from 'vue';
 import type { FormInstance, FormRules } from 'element-plus';
 import { useAdminStore } from '../stores/admin.store';
+import request from '@/shared/services/request';
+import imageCompression from 'browser-image-compression'; // 🔥 Khai báo thư viện nén ảnh
 import { 
   Refresh, Clock, Search, List, CircleCheckFilled, 
   Calendar, DocumentCopy, Download, Money, Memo, 
-  Location, WarningFilled, RefreshRight, Monitor, Position
+  Location, WarningFilled, RefreshRight, Monitor, Position,
+  UploadFilled, Loading, Check // 🔥 Import icon mới dùng cho Upload
 } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 
@@ -326,10 +356,12 @@ const showConfirm = ref(false);
 const actionType = ref<'approve' | 'manager-approve' | 'propose' | 'reject'>('approve');
 const selectedRow = ref<any>(null);
 
-// Form Validate Modal
+// Form Validate Modal (🔥 Bổ sung receiptUrl)
 const actionFormRef = ref<FormInstance>();
-const actionForm = reactive({ note: '' });
+const actionForm = reactive({ note: '', receiptUrl: '' });
+const isUploadingImage = ref(false);
 
+// BỘ RULES VALIDATE ANTI-XSS LINH HOẠT THEO ACTION
 const actionRules = computed<FormRules>(() => {
   const antiXssRule = { pattern: /^[^<>]*$/, message: 'Không được chứa ký tự < hoặc >', trigger: 'blur' };
   
@@ -351,6 +383,7 @@ watch(showConfirm, (val) => {
   if (!val && actionFormRef.value) {
     actionFormRef.value.resetFields();
     actionForm.note = '';
+    actionForm.receiptUrl = ''; // 🔥 Xóa ảnh cũ
   }
 });
 
@@ -372,7 +405,36 @@ const handleAction = (row: any, type: 'approve' | 'manager-approve' | 'propose' 
   selectedRow.value = row;
   actionType.value = type;
   actionForm.note = '';
+  actionForm.receiptUrl = '';
   showConfirm.value = true;
+};
+
+// 🔥 HÀM MỚI: XỬ LÝ UPLOAD VÀ NÉN ẢNH
+const handleFileUpload = async (event: Event) => {
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (!file) return;
+
+  isUploadingImage.value = true;
+  try {
+    const options = { maxSizeMB: 0.2, maxWidthOrHeight: 1200, useWebWorker: true };
+    const compressedFile = await imageCompression(file, options);
+    
+    const formData = new FormData();
+    formData.append('file', compressedFile);
+    
+    const res: any = await request.post('/admin/wallet/upload-receipt', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+    
+    if (res.code === 1000) {
+      actionForm.receiptUrl = res.result; 
+      ElMessage.success("Đã tải ảnh lên thành công!");
+    }
+  } catch (error) {
+    ElMessage.error("Lỗi khi tải ảnh lên hệ thống.");
+  } finally {
+    isUploadingImage.value = false;
+  }
 };
 
 const submitAction = async () => {
@@ -381,11 +443,18 @@ const submitAction = async () => {
   await actionFormRef.value.validate(async (valid) => {
     if (!valid) return;
 
-    // Dựng Payload gửi lên Backend
+    // 🔥 CHỐT CHẶN BẮT BUỘC CÓ ẢNH TRƯỚC KHI GỬI API (Chỉ áp dụng khi Duyệt)
+    if ((actionType.value === 'approve' || actionType.value === 'manager-approve') && !actionForm.receiptUrl) {
+      ElMessage.error('Bắt buộc phải tải lên ảnh Ủy nhiệm chi (Bill) trước khi duyệt!');
+      return;
+    }
+
+    // Dựng Payload gửi lên Backend (Bổ sung receipt_url)
     const payload = actionType.value === 'reject' 
       ? { reason: actionForm.note } 
       : { 
-          txCode: actionForm.note, 
+          tx_code: actionForm.note, 
+          receipt_url: actionForm.receiptUrl, 
           note: actionType.value === 'propose' ? "Nhân viên đề xuất Sếp duyệt" : "Đã chuyển khoản thành công" 
         };
     
@@ -455,7 +524,6 @@ onMounted(() => { loadData(); });
 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
 
-/* line-clamp compatibility */
 .line-clamp-2 {
   display: -webkit-box;
   -webkit-box-orient: vertical;

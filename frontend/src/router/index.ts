@@ -127,15 +127,12 @@ const routes: RouteRecordRaw[] = [
   ...superAdminRoutes.filter(r => r.path.startsWith('/')),
 
   // 🌟 INTERNAL PORTAL (Khu vực chốt sale, cộng tác viên)
- {
+  {
     path: "/portal",
     component: InternalLayout,
     meta: { requiresAuth: true, requiresStaff: true },
     children: [
       { path: "dashboard", name: "PortalDashboard", component: () => import("@/modules/dashboard/pages/StaffDashboard.vue") },
-      // THÊM DÒNG NÀY VÀO ĐÂY:
-      { path: "notifications", name: "PortalNotifications", component: () => import("@/modules/notification/pages/NotificationPage.vue"), meta: { title: "Thông báo" } },
-      
       ...crmPortalRoutes, ...affiliateRoutes, ...lmsAffiliateRoutes, ...mktAffiliateRoutes, ...staffReferralRoutes,
     ],
   },
@@ -145,12 +142,7 @@ const routes: RouteRecordRaw[] = [
     path: "/enrollment",
     component: UserLayout,
     meta: { requiresAuth: true, roles: ["STUDENT"] },
-    children: [ 
-      // THÊM DÒNG NÀY VÀO ĐÂY:
-      { path: "notifications", name: "StudentNotifications", component: () => import("@/modules/notification/pages/NotificationPage.vue"), meta: { title: "Thông báo" } },
-      
-      ...enrollmentRoutes,...studentProfileRoute, ...coachingStudentRoutes, ...studentFinanceRoutes, ...studentCertificationRoutes, ...studentReferralRoutes 
-    ],
+    children: [ ...enrollmentRoutes,...studentProfileRoute, ...coachingStudentRoutes, ...studentFinanceRoutes, ...studentCertificationRoutes, ...studentReferralRoutes ],
   },
 
   // KÝ HỢP ĐỒNG (Dùng chung)
@@ -193,7 +185,7 @@ router.beforeEach(async (to, from, next) => {
   if (isAuthenticated && to.path.startsWith("/auth")) {
     if (userRoles.includes("SUPER_ADMIN")) return next("/super-admin/dashboard");
     if (userRoles.includes("INSTRUCTOR")) return next("/instructor/dashboard");
-    if (userRoles.includes("STUDENT") && userRoles.length === 1) return next("/");
+    if (userRoles.includes("STUDENT") && userRoles.length === 1) return next("/enrollment/my-learning");
     return next({ name: "PortalDashboard" }); 
   }
 

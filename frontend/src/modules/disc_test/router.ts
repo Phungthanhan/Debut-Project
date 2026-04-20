@@ -1,7 +1,7 @@
+import UserLayout from '@/layouts/UserLayout.vue';
 import type { RouteRecordRaw } from 'vue-router';
 
 // Import Layouts (Lazy load để tối ưu performance)
-const ClientLayout = () => import('@/layouts/ClientLayout.vue');
 const FocusLayout = () => import('@/layouts/FocusLayout.vue');
 
 const discTestRoutes: RouteRecordRaw[] = [
@@ -11,7 +11,7 @@ const discTestRoutes: RouteRecordRaw[] = [
     // ===========================================
     {
         path: '/disc',
-        component: ClientLayout,
+        component: UserLayout,
         redirect: '/disc/library', // Mặc định vào thư viện
         children: [
             {
