@@ -18,4 +18,7 @@ export const UserService = {
     getAvailableOperators() {
     return request.get("/admin/users/operators");
   },
+    updateMyInfo(payload: any) {
+        return request.put('/users/me', payload); 
+    }
 };

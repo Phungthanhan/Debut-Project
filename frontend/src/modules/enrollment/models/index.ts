@@ -126,6 +126,7 @@ export interface PackageSearchParams {
 }
 
 export interface MyClass {
+  packageId?: number;
   classId: number;
   title: string;
   thumbnail: string;
@@ -137,6 +138,7 @@ export interface MyClass {
   participationStatus: string;
   progressPercent: number;
   isRated: boolean;
+  rescheduleCount?: number;
 }
 
 export interface JoinInfo {

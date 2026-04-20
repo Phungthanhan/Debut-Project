@@ -7,6 +7,7 @@ import org.example.goalinproject.entity.ConsultationRequest;
 import org.example.goalinproject.entity.User;
 import org.springframework.data.domain.Page;
 
+import java.util.List;
 import java.util.Map;
 
 public interface EnrollmentService {
@@ -21,11 +22,12 @@ public interface EnrollmentService {
     Page<MyClassResponse> getMyClasses(int page, int limit, String status, User currentUser);
     Map<String, Object> getJoinInfo(Long classId, User currentUser);
     void createConsultationRequest(ConsultationRequestModel request, User currentUser);
-
+    List<ClassResponse> getAvailableClassesForReschedule(Long participationId, User currentUser);
     Page<ConsultationRequest> getMyConsultationRequests(int page, int limit);
     VnPayIpnResponse processVnPayIPN(HttpServletRequest request);
     WorkshopEnrollmentResponse getWorkshopDetailForEnrollment(Long packageId);
     BookingResponse createCoachingPayment(Long sessionId, User currentUser, String clientIp);
     Map<String, Object> registerFreeClass(Long classId, User currentUser);
     void registerWaitlist(Long classId, User currentUser);
+    void rescheduleClass(Long participationId, Long newClassId, User currentUser);
 }

@@ -1,5 +1,6 @@
 package org.example.goalinproject.user.service;
 
+import org.example.goalinproject.user.dto.request.UserUpdateRequest;
 import org.example.goalinproject.user_management.dto.request.AssignRoleRequest;
 import org.example.goalinproject.user_management.dto.request.CreateOfficeAdminRequest;
 import org.example.goalinproject.user_management.dto.request.UpdateUserStatusRequest;
@@ -13,11 +14,7 @@ import java.util.List;
 import java.util.List;
 
 public interface UserService {
-    /**
-     * Lấy thông tin chi tiết của người dùng hiện tại đang đăng nhập
-     *
-     * @return UserResponse chứa thông tin cá nhân và profile tương ứng (Student/Instructor)
-     */
+    UserResponse updateMyInfo(UserUpdateRequest request);
     UserResponse getMyInfo(User user);
     List<User> findAllById(List<Long> userIds);
 

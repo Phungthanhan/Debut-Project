@@ -143,7 +143,7 @@ const handleAuthSuccess = async () => {
         const redirectPath = route.query.redirect as string;
         if (redirectPath) { router.push(redirectPath); return; }
         const userRoles = authStore.user?.roles || [];
-        if (userRoles.includes("SUPER_ADMIN")) router.push("/super-admin");
+        if (userRoles.includes("SUPER_ADMIN")) router.push("/super-admin/dashboard");
         else if (userRoles.includes("INSTRUCTOR")) router.push({ name: "InstructorDashboard" });
         else if (userRoles.includes("STUDENT")) router.push("/enrollment");
         else router.push("/portal/dashboard");

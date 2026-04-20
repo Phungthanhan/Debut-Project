@@ -745,6 +745,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     @Override
     @Transactional
     public void resolveWithTransfer(Long participationId, Long newClassId) {
+        // 1. Lấy thông tin bản ghi tham gia cũ (lớp bị hủy)
         ClassParticipation oldParticipation = participationRepository.findById(participationId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin đăng ký"));
 
@@ -752,23 +753,34 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
             throw new RuntimeException("Trạng thái không hợp lệ để đổi lớp!");
         }
 
+        // 2. Kiểm tra lớp mới
         ClassEntity newClass = classRepository.findById(newClassId)
                 .orElseThrow(() -> new RuntimeException("Lớp học mới không tồn tại"));
 
-        // Kiểm tra xem lớp mới có bị đầy không
         if (newClass.getCurrentStudents() >= newClass.getTargetStudentCount()) {
             throw new RuntimeException("Rất tiếc, lớp học mới đã đủ sĩ số!");
         }
 
-        // 1. Cập nhật record cũ thành TRANSFERRED (Đã chuyển đi)
-        oldParticipation.setStatus(ParticipationStatus.TRANSFERRED);
+        // --- 🌟 BỔ SUNG: KIỂM TRA TRÙNG LẶP (Tránh lỗi 2 results were returned) 🌟 ---
+        // Kiểm tra xem học viên này đã có bản ghi tham gia trong lớp mới chưa
+        List<ClassParticipation> existing = participationRepository.findByClassEntityId(newClassId);
+        boolean isAlreadyIn = existing.stream()
+                .anyMatch(p -> p.getStudentId().equals(oldParticipation.getStudentId())
+                        && p.getStatus() != ParticipationStatus.CANCELLED);
+        if (isAlreadyIn) {
+            throw new RuntimeException("Bạn đã có mặt trong lớp học này rồi, không thể chuyển sang chính nó!");
+        }
+
+        oldParticipation.setStatus(ParticipationStatus.CANCELLED);
         participationRepository.save(oldParticipation);
 
-        // 2. Tạo record đăng ký MỚI cho lớp mới (Không cần thanh toán nữa)
         ClassParticipation newParticipation = new ClassParticipation();
         newParticipation.setClassId(newClassId);
         newParticipation.setStudentId(oldParticipation.getStudentId());
+
+        // Hiện trạng thái "Sắp khai giảng" cho lớp mới
         newParticipation.setStatus(ParticipationStatus.REGISTERED);
+
         newParticipation.setRescheduleCount(oldParticipation.getRescheduleCount());
         participationRepository.save(newParticipation);
     }

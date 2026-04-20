@@ -1,6 +1,6 @@
 // @/modules/lecturer/stores/lecturer.store.ts
 import { defineStore } from "pinia";
-import { lecturerService } from "@/modules/Profiles_roles/services/Instructor.service";
+import { uploadService } from "@/modules/profiles_roles/services/upload.service";
 
 export const useLecturerStore = defineStore("lecturer", {
   state: () => ({
@@ -15,6 +15,7 @@ export const useLecturerStore = defineStore("lecturer", {
       const map: Record<string, string> = {
         ACTIVE: "success",
         PENDING: "warning",
+        REJECTED: "danger",
         SUSPENDED: "danger",
       };
       return map[state.profile.status.toUpperCase()] || "default";
@@ -24,7 +25,8 @@ export const useLecturerStore = defineStore("lecturer", {
       if (!state.profile?.status) return "Chưa xác định";
       const map: Record<string, string> = {
         ACTIVE: "Đang hoạt động",
-        PENDING: "Chờ duyệt",
+        PENDING: "Đang chờ duyệt",
+        REJECTED: "Hồ sơ bị từ chối",
         SUSPENDED: "Đang tạm khóa",
       };
       return map[state.profile.status.toUpperCase()] || state.profile.status;
@@ -36,7 +38,7 @@ export const useLecturerStore = defineStore("lecturer", {
       this.loading = true;
       this.error = null;
       try {
-        const res = await lecturerService.getProfile();
+        const res = await uploadService.getProfile();
 
         let rawData = res.data || res;
         if (rawData.data) rawData = rawData.data;
@@ -55,7 +57,7 @@ export const useLecturerStore = defineStore("lecturer", {
     },
 
     async updateProfile(payload: any) {
-      await lecturerService.updateProfile(payload);
+      await uploadService.updateProfile(payload);
       await this.fetchProfile();
     },
 
@@ -65,7 +67,7 @@ export const useLecturerStore = defineStore("lecturer", {
       formData.append("folder", "lecturer_profiles");
 
       try {
-        const res: any = await lecturerService.uploadFile(formData);
+        const res: any = await uploadService.uploadFile(formData);
 
         console.log("Dữ liệu BE trả về sau khi up ảnh:", res);
 

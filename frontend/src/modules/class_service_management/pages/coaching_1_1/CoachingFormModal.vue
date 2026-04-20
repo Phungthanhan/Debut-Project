@@ -17,7 +17,7 @@ import BaseTextarea from "@/shared/components/base/BaseTextarea.vue";
 import {
   UserService,
   type UserShortInfo,
-} from "@/modules/Profiles_roles/services/user.service";
+} from "@/modules/profiles_roles/services/user.service";
 import {
   useCoachingStore,
   type CoachingSession,
