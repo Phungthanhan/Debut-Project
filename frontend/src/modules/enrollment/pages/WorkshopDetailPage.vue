@@ -312,7 +312,7 @@ const wizardPkg = computed(() => {
                 >
                   {{ 
                     isAlreadyRegistered 
-                      ? (isTimeToLearn ? '🎥 Vào phòng Meet ngay' : '⏳ Chưa đến giờ (Chưa có link)') 
+                      ? (isTimeToLearn ? 'Vào phòng Meet ngay' : 'Chưa đến giờ (Chưa có link)') 
                       : (!workshopInfo?.classId ? 'Sắp mở cổng đăng ký' : (classStatus === 'expired' ? 'Sự kiện đã kết thúc' : (classStatus === 'full' ? 'Đã hết chỗ' : 'Đăng ký tham gia ngay'))) 
                   }}
                   <ArrowRight v-if="classStatus === 'open' && !isAlreadyRegistered && workshopInfo?.classId" class="w-5 h-5 group-hover:translate-x-1 transition-transform" />

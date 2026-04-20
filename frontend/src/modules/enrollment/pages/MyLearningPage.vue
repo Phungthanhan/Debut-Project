@@ -108,16 +108,6 @@ const goToWorkshopDetail = (item: MyLearningItem) => {
   }
   router.push({ name: "WorkshopDetail", params: { id: targetId } });
 };
-const goToWorkshopDetail = (item: MyLearningItem) => {
-  const targetId = item.packageId || item.serviceId;
-  
-  if (!targetId) {
-    ElMessage.error("Lỗi dữ liệu: Backend chưa trả về packageId/serviceId cho sự kiện này!");
-    return;
-  }
-  router.push({ name: "WorkshopDetail", params: { id: targetId } });
-};
-
 // --- 2. LOGIC XỬ LÝ KHI LỚP BỊ HỦY ---
 const showResolutionDialog = ref(false);
 const selectedPendingClass = ref<any>(null);

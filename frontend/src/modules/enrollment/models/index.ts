@@ -128,8 +128,7 @@ export interface PackageSearchParams {
 export interface MyClass {
   packageId?: number;
   classId: number;
-  title: string;
-  packageId?: number;        // 🔥 Bổ sung trường này
+  title: string;      // 🔥 Bổ sung trường này
   participationId?: number;
   thumbnail: string;
   instructorName: string;

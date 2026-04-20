@@ -11,7 +11,6 @@ import java.time.LocalDateTime;
 public class MyClassResponse {
     private Long packageId;
     private Long classId;
-    private Long packageId;
     private String title;
     private String thumbnail;
     private String instructorName;
