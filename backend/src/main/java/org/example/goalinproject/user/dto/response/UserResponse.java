@@ -3,6 +3,7 @@ package org.example.goalinproject.user.dto.response;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
 
+import java.time.LocalDateTime;
 import java.util.Set;
 
 @Data
@@ -28,6 +29,9 @@ public class UserResponse {
     // Dành cho Student (chứa phone, studentCode...)
     // Để kiểu Object để linh động, hoặc tạo class StudentProfileDTO riêng
     private Object profile;
-
+    private LocalDateTime lastLoginAt;
+    private LocalDateTime passwordSetAt;
+    private LocalDateTime createdAt;
+    private Boolean mustChangePassword;
 
 }

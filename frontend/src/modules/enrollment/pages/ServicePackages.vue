@@ -15,12 +15,15 @@ onMounted(() => {
 
 // 🔥 HÀM CHUẨN HÓA DATA: Map chuỗi tiếng Việt về 4 ENUM chuẩn
 const getNormalizedType = (pkg: any) => {
+  if (pkg.classTypeCode) {
+    return pkg.classTypeCode.toUpperCase();
+  }
   const typeName = (pkg.classTypeName || pkg.class_type_name || '').toUpperCase();
-  if (typeName.includes('WORKSHOP') || typeName.includes('SỰ KIỆN')) return 'WORKSHOP';
-  if (typeName.includes('NHÓM') || typeName.includes('GROUP')) return 'GROUP_COACHING';
+  if (typeName.includes('WORKSHOP')) return 'WORKSHOP';
   if (typeName.includes('1-1') || typeName.includes('1:1') || typeName.includes('1_1')) return 'COACHING_1_1';
+  if (typeName.includes('COACHING NHÓM') || typeName.includes('GROUP COACHING')) return 'GROUP_COACHING';
   if (typeName === 'N/A' || typeName === '') return 'UNKNOWN';
-  return 'CLASS'; // Mặc định nếu không thuộc 3 cái trên
+  return 'CLASS';
 };
 
 // 1. VALIDATE: Lọc bỏ các data rác, data null
@@ -30,7 +33,9 @@ const validPackages = computed(() => {
     pkg.name && 
     pkg.name.trim() !== '' && 
     pkg.name.toLowerCase() !== 'test' &&
-    getNormalizedType(pkg) !== 'UNKNOWN'
+    getNormalizedType(pkg) !== 'UNKNOWN' &&
+    getNormalizedType(pkg) !== 'COACHING_1_1' &&   // 🔥 BỔ SUNG: Chặn Coaching 1-1 hiển thị ở trang này
+    getNormalizedType(pkg) !== 'GROUP_COACHING'    // 🔥 BỔ SUNG: Chặn Group Coaching hiển thị ở trang này
   );
 });
 
@@ -40,7 +45,7 @@ const workshopPackages = computed(() => {
 });
 
 const standardPackages = computed(() => {
-  return validPackages.value.filter(pkg => getNormalizedType(pkg) !== 'WORKSHOP');
+  return validPackages.value.filter(pkg => getNormalizedType(pkg) === 'CLASS');
 });
 
 // 3. GIỚI HẠN HIỂN THỊ (SHOWCASE)

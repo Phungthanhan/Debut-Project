@@ -14,4 +14,7 @@ public interface NotificationTemplateConfigService {
     NotificationTemplateConfig createTemplateOnBrevo(Long configId);
     // Thêm hàm này vào interface
     NotificationTemplateConfig createEmptyTemplateOnBrevo(Long configId);
+
+    NotificationTemplateConfig createCustomTemplate(String typeName, String moduleName);
+    void deleteCustomTemplate(Long id);
 }

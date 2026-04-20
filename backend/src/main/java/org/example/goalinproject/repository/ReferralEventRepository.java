@@ -23,4 +23,6 @@ public interface ReferralEventRepository extends JpaRepository<ReferralEvent, Lo
     Long countByReferrerAndDateRange(@Param("referrerId") Long referrerId,
                                      @Param("startDate") LocalDateTime startDate,
                                      @Param("endDate") LocalDateTime endDate);
+
+    List<ReferralEvent> findByPaymentTransactionId(Long paymentTransactionId);
 }

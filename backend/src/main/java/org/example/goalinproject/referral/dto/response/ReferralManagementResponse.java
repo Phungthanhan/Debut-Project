@@ -13,4 +13,7 @@ public class ReferralManagementResponse {
     private String ownerStatus; // ACTIVE, SUSPENDED...
     private Boolean isActive;
     private Integer usageCount;
+    private Long pendingCount;
+    private Long successCount;
+    private Long cancelledCount;
 }

@@ -16,6 +16,7 @@ import FeedbackModal from '../components/FeedbackModal.vue';
 import CoachingTimelineModal from '../components/CoachingTimelineModal.vue';
 // Nhớ Import EnrollmentService 
 import { EnrollmentAPI } from '../services/api';
+import type { MyLearningItem } from "../models";
 
 const store = useEnrollmentStore();
 const coachingStore = useCoachingGroupStore();
@@ -29,32 +30,84 @@ const coachingModalRef = ref<InstanceType<typeof CoachingTimelineModal> | null>(
 const showTermDialog = ref(false);
 const coachingTerm = ref<any>(null);
 const pendingPaymentSession = ref<any>(null);
+const showRescheduleModal = ref(false);
+const availableClasses = ref<any[]>([]);
+const isLoadingAvailableClasses = ref(false);
+const selectedNewClassId = ref<number | null>(null);
+const currentParticipationForReschedule = ref<any>(null);
+const isSubmittingReschedule = ref(false);
+const showTransferModal = ref(false);
+const transferClasses = ref<any[]>([]);
+const isLoadingTransferClasses = ref(false);
+const selectedTransferClassId = ref<number | null>(null);
+const isSubmittingTransfer = ref(false);
 
-// --- 1. CÁC HÀM FORMAT TRẠNG THÁI ---
-const getStatusText = (status: string) => {
-  const map: any = {
-    REGISTERED: "Chưa bắt đầu",
-    STUDYING: "Đang diễn ra",
-    COMPLETED: "Đã kết thúc",
-    CANCELLED: "Đã hủy",
-    PENDING_PAYMENT: "Chờ thanh toán",
-    PENDING_RESOLUTION: "Cần quyết định",
-  };
-  return map[status] || status;
+const openRescheduleModal = async (classItem: any) => {
+  currentParticipationForReschedule.value = classItem;
+  showRescheduleModal.value = true;
+  selectedNewClassId.value = null;
+  isLoadingAvailableClasses.value = true;
+
+  // BỎ LỌC 2 TIẾNG Ở ĐÂY ĐỂ MODAL VẪN HIỂN THỊ DANH SÁCH LỚP BÌNH THƯỜNG
+  try {
+    const res: any = await EnrollmentAPI.getAvailableClassesForReschedule(classItem.participationId);
+    const data = res.data?.result || res.result;
+    
+    if (data) {
+        availableClasses.value = data.filter((cls: any) => {
+            const isFuture = cls.startDate && new Date(cls.startDate).getTime() > Date.now();
+            const isOpen = cls.status === 'OPEN';
+            return isFuture && isOpen;
+        });
+    } else {
+        availableClasses.value = [];
+    }
+  } catch (error: any) {
+    ElMessage.error(error.response?.data?.message || "Không thể tải danh sách lớp khả dụng.");
+    availableClasses.value = [];
+  } finally {
+    isLoadingAvailableClasses.value = false;
+  }
 };
 
-const getStatusColor = (status: string) => {
-  const map: any = {
-    REGISTERED: "warning",
-    STUDYING: "success",
-    COMPLETED: "info",
-    CANCELLED: "danger",
-    PENDING_PAYMENT: "warning",
-    PENDING_RESOLUTION: "danger",
-  };
-  return map[status] || "info";
-};
+const submitReschedule = async () => {
+  if (!selectedNewClassId.value) return;
+  const TWO_HOURS_IN_MS = 2 * 60 * 60 * 1000;
+  const timeUntilClass = currentParticipationForReschedule.value.startTime 
+    ? new Date(currentParticipationForReschedule.value.startTime).getTime() - Date.now() 
+    : 0;
+  
+  if (timeUntilClass < TWO_HOURS_IN_MS) {
+    // Nếu vi phạm luật 2 tiếng mới bắn thông báo chặn lại
+    ElMessage.warning("Bạn chỉ có thể đổi lịch ít nhất 2 tiếng trước khi lớp hiện tại bắt đầu!");
+    return;
+  }
 
+  isSubmittingReschedule.value = true;
+  try {
+    await EnrollmentAPI.rescheduleClass(
+        currentParticipationForReschedule.value.participationId, 
+        selectedNewClassId.value
+    );
+    ElMessage.success("Đổi lịch học thành công!");
+    showRescheduleModal.value = false;
+    
+    await store.fetchMyClasses();
+  } catch (error: any) {
+    ElMessage.error(error.response?.data?.message || "Đổi lịch thất bại. Vui lòng thử lại!");
+  } finally {
+    isSubmittingReschedule.value = false;
+  }
+};
+const goToWorkshopDetail = (item: MyLearningItem) => {
+  const targetId = item.packageId || item.serviceId;
+  
+  if (!targetId) {
+    ElMessage.error("Lỗi dữ liệu: Backend chưa trả về packageId/serviceId cho sự kiện này!");
+    return;
+  }
+  router.push({ name: "WorkshopDetail", params: { id: targetId } });
+};
 // --- 2. LOGIC XỬ LÝ KHI LỚP BỊ HỦY ---
 const showResolutionDialog = ref(false);
 const selectedPendingClass = ref<any>(null);
@@ -91,18 +144,55 @@ const handleRefund = async () => {
 };
 
 // Hàm xử lý Đổi lớp
-const handleTransfer = () => {
-  const targetId =
-    selectedPendingClass.value.participationId || selectedPendingClass.value.id;
-
+const handleTransfer = async () => {
+  const targetId = selectedPendingClass.value.participationId || selectedPendingClass.value.id;
   if (!targetId) {
     return ElMessage.error("Không tìm thấy ID đăng ký của lớp học này!");
   }
 
-  router.push({
-    path: `/enrollment/packages/${selectedPendingClass.value.packageId}`,
-    query: { transferId: targetId },
-  });
+  // Đóng dialog quyết định cũ để mở modal chọn lớp
+  showResolutionDialog.value = false;
+  showTransferModal.value = true;
+  selectedTransferClassId.value = null;
+  isLoadingTransferClasses.value = true;
+
+  try {
+    // Sử dụng chung API lấy lớp khả dụng (cùng Service, đang OPEN)
+    const res: any = await EnrollmentAPI.getAvailableClassesForReschedule(targetId);
+    const data = res.data?.result || res.result;
+    
+    if (data) {
+        transferClasses.value = data.filter((cls: any) => {
+            const isFuture = cls.startDate && new Date(cls.startDate).getTime() > Date.now();
+            const isOpen = cls.status === 'OPEN';
+            return isFuture && isOpen;
+        });
+    }
+  } catch (error: any) {
+    ElMessage.error("Không thể tải danh sách lớp học mới.");
+  } finally {
+    isLoadingTransferClasses.value = false;
+  }
+};
+
+const submitTransfer = async () => {
+  if (!selectedTransferClassId.value) return;
+
+  const targetId = selectedPendingClass.value.participationId || selectedPendingClass.value.id;
+  
+  isSubmittingTransfer.value = true;
+  try {
+    await EnrollmentAPI.resolveTransfer(targetId, selectedTransferClassId.value);
+    
+    ElMessage.success("Đã chuyển bạn sang lớp học mới thành công!");
+    showTransferModal.value = false;
+    
+    await store.fetchMyClasses();
+  } catch (error: any) {
+    ElMessage.error(error.response?.data?.message || "Lỗi khi chuyển lớp.");
+  } finally {
+    isSubmittingTransfer.value = false;
+  }
 };
 
 onMounted(async () => {
@@ -185,8 +275,26 @@ const handleJoinClass = async (classId: number) => {
   }
 };
 
-const goToCourseDetail = (classId: number) => {
-  router.push({ name: "d", params: { id: classId } });
+// THÊM HÀM NÀY: Kiểm tra xem lớp có đủ điều kiện đổi lịch không
+// KIỂM TRA ĐIỀU KIỆN HIỆN NÚT ĐỔI LỊCH
+const canReschedule = (item: any) => {
+  if (item.participationStatus !== 'REGISTERED') return false;
+  if ((item.rescheduleCount || 0) <= 0) return false;
+    if (item.startTime && new Date(item.startTime).getTime() <= Date.now()) {
+    return false;
+  }
+  
+  return true;
+};
+
+// Thay id: item.packageId thành id: item.classId
+const goToCourseDetail = (item: any) => {
+  // Bỏ luôn đoạn check packageId đi cho gọn
+  if (!item.classId) {
+    ElMessage.warning("Không tìm thấy ID của lớp học này!");
+    return;
+  }
+  router.push({ name: "DetailPublicClass", params: { id: item.classId } });
 };
 
 // SỬA LẠI HÀM NÀY
@@ -358,7 +466,7 @@ const openCoachingDetail = (session: any) => {
             <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-500 rounded-l-2xl"></div>
 
             <div class="w-full md:w-64 h-40 rounded-xl overflow-hidden bg-gray-100 shrink-0 relative cursor-pointer"
-              @click="goToCourseDetail(item.classId)">
+              @click="goToCourseDetail(item)">
               <img v-if="item.thumbnail" :src="item.thumbnail"
                 class="w-full h-full object-cover transition-transform group-hover:scale-105" />
               <div v-else
@@ -377,12 +485,9 @@ const openCoachingDetail = (session: any) => {
               <div>
                 <div class="flex justify-between items-start mb-2">
                   <h3 class="text-xl font-bold text-gray-900 group-hover:text-blue-600 transition-colors cursor-pointer"
-                    @click="goToCourseDetail(item.classId)">
+                    @click="goToCourseDetail(item)">
                     {{ item.title }}
                   </h3>
-                  <button class="text-gray-400 hover:text-gray-600">
-                    <MoreVertical class="w-5 h-5" />
-                  </button>
                 </div>
 
                 <div class="flex items-center gap-4 text-sm text-gray-500 mb-4">
@@ -435,11 +540,13 @@ const openCoachingDetail = (session: any) => {
                 </el-button>
 
                 <template v-else>
-                  <template v-if="
-                    !['COMPLETED', 'RATED', 'CANCELLED'].includes(
-                      item.participationStatus?.toUpperCase(),
-                    )
-                  ">
+                  <template v-if="!['COMPLETED', 'RATED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase(),)">
+                    <button v-if="canReschedule(item)" 
+                            @click="openRescheduleModal(item)"
+                            class="bg-white border-2 border-orange-100 text-orange-600 hover:bg-orange-50 hover:border-orange-300 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
+                        <RefreshCcw class="w-4 h-4" /> 
+                        Đổi lịch (Còn {{ item.rescheduleCount }} lượt)
+                    </button>
                     <button v-if="isTimeToLearn(item.nextSession)" @click="handleJoinClass(item.classId)"
                       :disabled="joiningClassId === item.classId"
                       class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg font-bold text-sm shadow-md shadow-blue-200 transition-all flex items-center gap-2 disabled:opacity-70">
@@ -447,7 +554,7 @@ const openCoachingDetail = (session: any) => {
                       <Video v-else class="w-4 h-4" /> Vào học
                     </button>
 
-                    <button v-else @click="goToCourseDetail(item.classId)"
+                    <button v-else @click="goToCourseDetail(item)"
                       class="bg-white border-2 border-blue-100 text-blue-600 hover:bg-blue-50 hover:border-blue-300 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
                       <BookOpen class="w-4 h-4" /> Xem chi tiết
                     </button>
@@ -650,7 +757,7 @@ const openCoachingDetail = (session: any) => {
                       <Video v-else class="w-4 h-4" /> Vào phòng Meet
                     </button>
 
-                    <button v-else @click="goToCourseDetail(item.classId)"
+                    <button v-else @click="goToCourseDetail(item)"
                       class="bg-white border-2 border-indigo-100 text-indigo-600 hover:bg-indigo-50 hover:border-indigo-300 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
                       <BookOpen class="w-4 h-4" /> Xem chi tiết
                     </button>
@@ -755,16 +862,13 @@ const openCoachingDetail = (session: any) => {
                       item.participationStatus?.toUpperCase(),
                     )
                   ">
-                    <button v-if="isTimeToLearn(item.nextSession)" @click="handleJoinClass(item.classId)"
-                      :disabled="joiningClassId === item.classId"
-                      class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 disabled:opacity-70">
-                      <Video class="w-4 h-4" /> Tham gia ngay
-                    </button>
+                    <button v-if="isTimeToLearn(item.nextSession)" @click="handleJoinClass(item.classId)" :disabled="joiningClassId === item.classId" class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 disabled:opacity-70">
+      <Video class="w-4 h-4" /> Tham gia ngay
+    </button>
 
-                    <button v-else @click="goToCourseDetail(item.classId)"
-                      class="bg-white border-2 border-orange-100 text-orange-600 hover:bg-orange-50 hover:border-orange-300 px-6 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
-                      <BookOpen class="w-4 h-4" /> Xem chi tiết
-                    </button>
+    <button v-else @click="goToWorkshopDetail(item)" class="bg-white border-2 border-orange-100 text-orange-600 hover:bg-orange-50 hover:border-orange-300 px-6 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2">
+      <BookOpen class="w-4 h-4" /> Xem chi tiết
+    </button>
                   </template>
 
                   <button v-if="
@@ -946,7 +1050,6 @@ const openCoachingDetail = (session: any) => {
 
     <FeedbackModal ref="feedbackModalRef" @success="handleFeedbackSuccess" /> 
     <CoachingTimelineModal ref="coachingModalRef" />
-  </div>
   <el-dialog
       v-model="showTermDialog"
       title="📜 Điều khoản Coaching 1:1"
@@ -983,6 +1086,134 @@ const openCoachingDetail = (session: any) => {
         </div>
       </template>
     </el-dialog>
+    <el-dialog v-model="showRescheduleModal" title="Đổi lịch học" width="650px" class="premium-dialog" destroy-on-close>
+      
+      <div class="bg-orange-50 text-orange-700 p-3 rounded-xl text-sm mb-4 flex gap-2 border border-orange-200">
+         <AlertCircle class="w-5 h-5 shrink-0" />
+         <p><strong>Lưu ý:</strong> Bạn chỉ có thể thực hiện đổi lịch ít nhất <strong>2 tiếng</strong> trước khi lớp học hiện tại diễn ra.</p>
+      </div>
+      <div v-if="isLoadingAvailableClasses" class="flex flex-col items-center justify-center p-8">
+         <Loader2 class="w-10 h-10 animate-spin text-blue-500 mb-3" />
+         <p class="text-gray-500">Đang tìm các lớp học phù hợp...</p>
+      </div>
+      
+      <div v-else-if="availableClasses.length === 0" class="text-center p-10 bg-gray-50 rounded-2xl border border-dashed border-gray-300">
+         <CalendarDays class="w-12 h-12 text-gray-300 mx-auto mb-3" />
+         <h4 class="font-bold text-gray-700">Chưa có lớp học nào khả dụng</h4>
+         <p class="text-sm text-gray-500 mt-1">Hiện tại chưa có lớp học nào khác cùng chương trình. Vui lòng quay lại sau!</p>
+      </div>
+      
+      <div v-else class="space-y-4 max-h-[50vh] overflow-y-auto custom-scrollbar pr-2 pt-2">
+         <div class="bg-blue-50 text-blue-700 p-3 rounded-xl text-sm mb-4 flex gap-2">
+             <AlertCircle class="w-5 h-5 shrink-0" />
+             <p>Bạn đang đổi lịch cho: <strong>{{ currentParticipationForReschedule?.title }}</strong></p>
+         </div>
+
+         <div v-for="cls in availableClasses" :key="cls.id" 
+              class="border-2 rounded-xl p-4 flex justify-between items-center cursor-pointer transition-all hover:shadow-md"
+              :class="selectedNewClassId === cls.id ? 'border-blue-500 bg-blue-50/50' : 'border-gray-200 bg-white hover:border-blue-300'"
+              @click="selectedNewClassId = cls.id">
+            <div class="flex-1">
+               <h4 class="font-bold text-gray-900 mb-2">{{ cls.title }}</h4>
+               <div class="space-y-1.5">
+                   <p class="text-sm text-gray-600 flex items-center gap-2">
+                       <CalendarDays class="w-4 h-4 text-gray-400"/> 
+                       Khai giảng: <strong class="text-gray-800">{{ formatDateTime(cls.startDate) }}</strong>
+                   </p>
+                   <p class="text-sm text-gray-600 flex items-center gap-2">
+                       <Clock class="w-4 h-4 text-gray-400"/> 
+                       Lịch học: <strong>{{ cls.scheduleTime || 'Đang cập nhật' }}</strong>
+                   </p>
+                   <p class="text-sm text-gray-600 flex items-center gap-2">
+                       <User class="w-4 h-4 text-gray-400"/> 
+                       Giảng viên: <strong>{{ cls.instructorName }}</strong>
+                   </p>
+               </div>
+            </div>
+            <div class="shrink-0 flex flex-col items-end gap-3 pl-4 border-l border-gray-100">
+               <div class="w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors"
+                    :class="selectedNewClassId === cls.id ? 'border-blue-500 bg-blue-500' : 'border-gray-300'">
+                  <CheckCircle2 v-if="selectedNewClassId === cls.id" class="w-4 h-4 text-white" />
+               </div>
+               <span class="text-xs font-medium px-2 py-1 rounded-md" 
+                     :class="cls.remainingSlots > 5 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'">
+                   Còn {{ cls.remainingSlots }} chỗ
+               </span>
+            </div>
+         </div>
+      </div>
+      
+      <template #footer>
+         <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
+             <el-button @click="showRescheduleModal = false" class="!rounded-xl">Hủy bỏ</el-button>
+             <el-button type="primary" 
+                        class="!rounded-xl !px-6 font-bold" 
+                        :disabled="!selectedNewClassId" 
+                        :loading="isSubmittingReschedule" 
+                        @click="submitReschedule">
+                Xác nhận đổi lịch
+             </el-button>
+         </div>
+      </template>
+    </el-dialog>
+    <el-dialog v-model="showTransferModal" title="Chọn lớp học thay thế" width="650px" class="premium-dialog" destroy-on-close>
+      <div class="bg-blue-50 text-blue-700 p-3 rounded-xl text-sm mb-4 flex gap-2 border border-blue-200">
+         <Sparkles class="w-5 h-5 shrink-0" />
+         <p>Chọn một lớp học khác cùng chương trình để tiếp tục lộ trình học tập của bạn (Miễn phí).</p>
+      </div>
+
+      <div v-if="isLoadingTransferClasses" class="flex flex-col items-center justify-center p-8">
+         <Loader2 class="w-10 h-10 animate-spin text-blue-500 mb-3" />
+         <p class="text-gray-500">Đang tìm các lớp học phù hợp...</p>
+      </div>
+      
+      <div v-else-if="transferClasses.length === 0" class="text-center p-10 bg-gray-50 rounded-2xl border border-dashed border-gray-300">
+         <CalendarDays class="w-12 h-12 text-gray-300 mx-auto mb-3" />
+         <h4 class="font-bold text-gray-700">Chưa có lớp học thay thế</h4>
+         <p class="text-sm text-gray-500 mt-1">Hiện không có lớp nào đang mở cho chương trình này. Vui lòng chọn "Hoàn tiền".</p>
+      </div>
+      
+      <div v-else class="space-y-4 max-h-[50vh] overflow-y-auto custom-scrollbar pr-2 pt-2">
+         <div v-for="cls in transferClasses" :key="cls.id" 
+              class="border-2 rounded-xl p-4 flex justify-between items-center cursor-pointer transition-all hover:shadow-md"
+              :class="selectedTransferClassId === cls.id ? 'border-indigo-500 bg-indigo-50/50' : 'border-gray-200 bg-white hover:border-indigo-300'"
+              @click="selectedTransferClassId = cls.id">
+            <div class="flex-1">
+               <h4 class="font-bold text-gray-900 mb-2">{{ cls.title }}</h4>
+               <div class="space-y-1.5">
+                   <p class="text-sm text-gray-600 flex items-center gap-2">
+                       <CalendarDays class="w-4 h-4 text-gray-400"/> 
+                       Khai giảng: <strong class="text-gray-800">{{ formatDateTime(cls.startDate) }}</strong>
+                   </p>
+                   <p class="text-sm text-gray-600 flex items-center gap-2">
+                       <Clock class="w-4 h-4 text-gray-400"/> 
+                       Lịch học: <strong>{{ cls.scheduleTime || 'Đang cập nhật' }}</strong>
+                   </p>
+               </div>
+            </div>
+            <div class="shrink-0">
+               <div class="w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors"
+                    :class="selectedTransferClassId === cls.id ? 'border-indigo-500 bg-indigo-500' : 'border-gray-300'">
+                  <CheckCircle2 v-if="selectedTransferClassId === cls.id" class="w-4 h-4 text-white" />
+               </div>
+            </div>
+         </div>
+      </div>
+      
+      <template #footer>
+         <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
+             <el-button @click="showTransferModal = false" class="!rounded-xl">Quay lại</el-button>
+             <el-button type="primary" 
+                        class="!rounded-xl !px-6 font-bold bg-indigo-600 border-none" 
+                        :disabled="!selectedTransferClassId" 
+                        :loading="isSubmittingTransfer" 
+                        @click="submitTransfer">
+                Xác nhận chuyển lớp
+             </el-button>
+         </div>
+      </template>
+    </el-dialog>
+  </div>
 </template>
 
 <style scoped>

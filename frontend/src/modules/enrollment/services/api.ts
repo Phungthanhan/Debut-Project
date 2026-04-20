@@ -46,12 +46,12 @@ export const EnrollmentAPI = {
     return request.post<ApiResponse<BookingResponse>>('/enrollment/bookings', payload);
   },
 
-  validateVoucher: (code: string, classId?: number, serviceId?: number, amount?: number) => {
+ validateVoucher: (code: string, classId?: number, serviceId?: number, amount?: number) => {
     const params: any = { code };
     if (classId) params.classId = classId;
     if (serviceId) params.serviceId = serviceId;
     if (amount !== undefined) params.amount = amount;
-    
+
     return request.get('/promotion/validate-voucher', { params });
   },
 
@@ -145,5 +145,16 @@ export const EnrollmentAPI = {
 registerFreeClass(classId: number) {
     // Ép kiểu generic nếu cấu trúc bạn muốn là ApiResponse cơ bản
     return request.post<ApiResponse<any>>(`/enrollment/classes/${classId}/register`);
+  },
+  // 1. Lấy danh sách lớp có thể đổi (cùng gói, chưa khai giảng, còn chỗ)
+  getAvailableClassesForReschedule(participationId: number) {
+    return request.get<ApiResponse<any[]>>(`/enrollment/participations/${participationId}/available-classes-for-reschedule`);
+  },
+
+  // 2. Thực hiện đổi lịch sang lớp mới
+  rescheduleClass(participationId: number, newClassId: number) {
+    return request.post<ApiResponse<any>>(`/enrollment/participations/${participationId}/reschedule`, null, {
+      params: { newClassId }
+    });
   },
 };

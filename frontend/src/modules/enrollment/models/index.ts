@@ -126,8 +126,10 @@ export interface PackageSearchParams {
 }
 
 export interface MyClass {
+  packageId?: number;
   classId: number;
-  title: string;
+  title: string;      // 🔥 Bổ sung trường này
+  participationId?: number;
   thumbnail: string;
   instructorName: string;
   classTypeName: string;
@@ -137,6 +139,12 @@ export interface MyClass {
   participationStatus: string;
   progressPercent: number;
   isRated: boolean;
+  rescheduleCount?: number;
+}
+export interface MyLearningItem extends MyClass {
+  packageId?: number;
+  serviceId?: number; // 🔥 Thêm serviceId dự phòng
+  participationId?: number;
 }
 
 export interface JoinInfo {

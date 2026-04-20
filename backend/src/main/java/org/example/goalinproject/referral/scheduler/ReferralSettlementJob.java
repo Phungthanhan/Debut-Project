@@ -1,15 +1,19 @@
+// backend/src/main/java/org/example/goalinproject/referral/scheduler/ReferralSettlementJob.java
 package org.example.goalinproject.referral.scheduler;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
+import org.example.goalinproject.coaching_group.enums.BookingStatus;
+import org.example.goalinproject.enrollment.enums.TransactionType;
 import org.example.goalinproject.entity.*;
+import org.example.goalinproject.enrollment.enums.ClassStatus;
+import org.example.goalinproject.coaching_group.enums.JourneyStatus;
 import org.example.goalinproject.promotion.enums.TransactionStatus;
-import org.example.goalinproject.promotion.enums.VoucherStatus;
-import org.example.goalinproject.promotion.service.VoucherService; // Dùng để tạo voucher issuance
+import org.example.goalinproject.referral.service.ReferralService;
 import org.example.goalinproject.repository.*;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -19,89 +23,80 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ReferralSettlementJob {
 
-    private final ReferralRewardRepository rewardRepo;
-    private final ReferralEventRepository eventRepo;
     private final PaymentTransactionRepository transactionRepo;
-    private final VoucherRepository voucherRepo;
-    private final VoucherIssuanceRepository issuanceRepo;
-    private final StudentProfileRepository studentRepo;
+    private final ClassRepository classRepo;
+    private final StudentJourneyRepository journeyRepo;
 
-    // Chạy lúc 02:00 sáng hàng ngày
+    // Dùng lại đúng trái tim logic ta đã xây dựng
+    private final ReferralService referralService;
+    private final CoachingRepository coachingRepository;
+    private final ClassBookingRepository classBookingRepository;
+
+
     @Scheduled(cron = "0 0 2 * * ?")
     public void processSettlement() {
-        log.info("=== BẮT ĐẦU QUÉT THƯỞNG REFERRAL ===");
+        log.info("=== BẮT ĐẦU QUÉT ĐỐI SOÁT REFERRAL ===");
 
-        // Thời gian "chín muồi": 7 ngày trước (để trừ hao thời gian hoàn tiền)
-        LocalDateTime threshold = LocalDateTime.now().minusDays(7);
+        List<PaymentTransaction> pendingTransactions = transactionRepo.findTransactionsWithPendingRewards();
 
-        List<ReferralReward> pendingRewards = rewardRepo.findPendingRewards(threshold);
-        log.info("Tìm thấy {} khoản thưởng cần xử lý.", pendingRewards.size());
-
-        for (ReferralReward reward : pendingRewards) {
+        for (PaymentTransaction txn : pendingTransactions) {
             try {
-                settleSingleReward(reward);
+                // 1. Nếu đơn hàng gốc đã bị Refund/Failed -> Hủy thưởng ngay
+                if (txn.getStatus() == TransactionStatus.REFUNDED || txn.getStatus() == TransactionStatus.FAILED) {
+                    referralService.cancelReferralReward(txn.getId());
+                    continue;
+                }
+
+                // 2. XỬ LÝ THEO LOẠI HÌNH HỌC TẬP
+
+                // KỊCH BẢN: COACHING GROUP (Cọc 30%)
+                if (txn.getTransactionType() == TransactionType.COACHING_PACKAGE && txn.getStudentId() != null) {
+
+                    // Kiểm tra xem học viên này đã đóng đủ 100% tiền chưa?
+                    // (Giả sử ta dựa vào field isFullyPaid trong ClassBooking mà bạn vừa thêm)
+                    ClassBooking booking = classBookingRepository.findFirstByStudentIdAndPathwayIdOrderByCreatedAtDesc(
+                            txn.getStudentId(), txn.getPackageId()
+                    ).orElse(null);
+
+                    if (booking != null) {
+                        // TRƯỜNG HỢP 1: Đã đóng đủ 100% và Lớp đã COMPLETED
+                        if (Boolean.TRUE.equals(booking.getIsFullyPaid())) {
+                            StudentJourney journey = journeyRepo.findByStudentIdAndPathwayId(txn.getStudentId(), txn.getPackageId()).orElse(null);
+                            if (journey != null && journey.getStatus() == JourneyStatus.COMPLETED) {
+                                log.info("Giao dịch {} đủ điều kiện: Đã đóng đủ & Học xong.", txn.getId());
+                                referralService.settleReferralReward(txn.getId());
+                            }
+                        }
+                        // TRƯỜNG HỢP 2: DỌN DẸP - Nếu quá 30 ngày kể từ khi cọc mà vẫn chưa đóng 70%
+                        // Hoặc Booking đã bị CANCELLED do bỏ cọc
+                        else if (booking.getStatus() == BookingStatus.CANCELLED ||
+                                booking.getCreatedAt().isBefore(LocalDateTime.now().minusDays(30))) {
+                            log.warn("Hủy hoa hồng giao dịch {} do học viên bỏ cọc hoặc quá hạn đóng 70%.", txn.getId());
+                            referralService.cancelReferralReward(txn.getId());
+                        }
+                    }
+                }
+
+                // KỊCH BẢN: LỚP PUBLIC (Trả thẳng 100%)
+                else if (txn.getClassId() != null) {
+                    ClassEntity clazz = classRepo.findById(txn.getClassId()).orElse(null);
+                    if (clazz != null && clazz.getStatus() == ClassStatus.COMPLETED) {
+                        referralService.settleReferralReward(txn.getId());
+                    }
+                }
+
+                // KỊCH BẢN: COACHING 1-1
+                else if (txn.getCoachingSessionId() != null) {
+                    CoachingSession session = coachingRepository.findById(txn.getCoachingSessionId()).orElse(null);
+                    if (session != null && session.getStatus() == ECoachingStatus.COMPLETED) {
+                        referralService.settleReferralReward(txn.getId());
+                    }
+                }
+
             } catch (Exception e) {
-                log.error("Lỗi xử lý reward ID {}: {}", reward.getId(), e.getMessage());
+                log.error("Lỗi đối soát Transaction ID {}: {}", txn.getId(), e.getMessage());
             }
         }
-
-        log.info("=== KẾT THÚC QUÉT THƯỞNG ===");
-    }
-
-    @Transactional
-    public void settleSingleReward(ReferralReward reward) {
-        if ("CASH".equals(reward.getRewardType())) {
-            log.info("Bỏ qua Reward ID {} vì đây là CASH, cần Kế toán duyệt tay.", reward.getId());
-            return;
-        }
-
-        // 1. Truy ngược về Transaction gốc để check trạng thái
-        ReferralEvent event = eventRepo.findById(reward.getReferralEventId())
-                .orElseThrow(() -> new RuntimeException("Event not found"));
-
-        PaymentTransaction txn = transactionRepo.findById(event.getPaymentTransactionId())
-                .orElseThrow(() -> new RuntimeException("Transaction not found"));
-
-        // 2. Nếu đơn hàng bị Hoàn tiền hoặc Lỗi -> HỦY THƯỞNG
-        if (txn.getStatus() == TransactionStatus.REFUNDED || txn.getStatus() == TransactionStatus.FAILED) {
-            log.warn("Hủy thưởng ID {} do đơn hàng {} trạng thái {}", reward.getId(), txn.getTxnRef(), txn.getStatus());
-            // Có thể xóa reward hoặc set status = CANCELLED (nếu entity có field status)
-            // Ở đây ta xóa để sạch data hoặc set isSettled=true nhưng value=0 (tùy nghiệp vụ)
-            rewardRepo.delete(reward);
-            return;
-        }
-
-        // 3. THỰC HIỆN TRẢ THƯỞNG (Ở đây demo trả bằng VOUCHER 50K)
-        // Tìm Student Profile của người được thưởng
-        StudentProfiles beneficiary = studentRepo.findByUserId(reward.getBeneficiaryId())
-                .orElse(null);
-
-        if (beneficiary == null) {
-            log.warn("Không tìm thấy profile học viên cho user ID {}", reward.getBeneficiaryId());
-            return; // Skip
-        }
-
-        // Tìm Voucher mẫu để tặng (Ví dụ mã voucher hệ thống: "REWARD_REF_50K")
-        // Bạn cần tạo sẵn 1 voucher master trong DB với code này
-        Voucher rewardVoucher = voucherRepo.findByCode("REWARD_REF_50K").orElse(null);
-
-        if (rewardVoucher != null) {
-            // Cấp voucher
-            VoucherIssuance issuance = new VoucherIssuance();
-            issuance.setVoucherId(rewardVoucher.getId());
-            issuance.setStudentId(beneficiary.getId());
-            issuance.setIssuedReason("Thưởng giới thiệu từ đơn hàng " + txn.getTxnRef());
-            issuance = issuanceRepo.save(issuance);
-
-            // Link vào reward
-            reward.setVoucherIssuanceId(issuance.getId());
-        }
-
-        // 4. Đánh dấu đã trả thưởng
-        reward.setIsSettled(true);
-        reward.setSettledAt(LocalDateTime.now());
-        rewardRepo.save(reward);
-
-        log.info("Đã trả thưởng thành công cho Reward ID {}", reward.getId());
+        log.info("=== KẾT THÚC ĐỐI SOÁT ===");
     }
 }

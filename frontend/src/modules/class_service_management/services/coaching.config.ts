@@ -13,7 +13,7 @@ import {
   Banknote,
   Headset,
 } from "lucide-vue-next";
-import type { UserShortInfo } from "@/modules/Profiles_roles/services/user.service";
+import type { UserShortInfo } from "@/modules/profiles_roles/services/user.service";
 
 // Import Type & Enum từ Store
 import {

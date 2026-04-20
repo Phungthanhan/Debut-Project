@@ -39,6 +39,11 @@ public class NotificationTemplateConfig {
     @Column(name = "allowed_shortcodes", columnDefinition = "text")
     private String allowedShortcodes;
 
+    // 🔥 TRƯỜNG MỚI THÊM VÀO
+    @Column(name = "is_custom", nullable = false)
+    @Builder.Default
+    private Boolean isCustom = false;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

@@ -8,6 +8,7 @@ import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 // ------------------------------------------
+import org.example.goalinproject.user.dto.request.UserUpdateRequest;
 import org.example.goalinproject.user_management.dto.request.AssignRoleRequest;
 import org.example.goalinproject.user_management.dto.request.CreateOfficeAdminRequest;
 import org.example.goalinproject.user_management.dto.request.UpdateUserStatusRequest;
@@ -45,11 +46,10 @@ public class UserServiceImpl implements UserService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
+    private final StaffProfileRepository staffProfileRepository;
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
-
-    // --- SỬ DỤNG FACADE THAY CHO EMAIL SERVICE ---
     private final NotificationFacadeService notificationFacadeService;
 
     // ========================================================================
@@ -105,6 +105,14 @@ public class UserServiceImpl implements UserService {
                         .map(Role::getName)
                         .collect(Collectors.toSet()))
                 .authProvider((user.getPassword() == null || user.getPassword().isEmpty()) ? "GOOGLE" : "LOCAL")
+
+                // 👇 BỔ SUNG 4 DÒNG NÀY VÀO BUILDER 👇
+                .lastLoginAt(user.getLastLoginAt())
+                .passwordSetAt(user.getPasswordSetAt())
+                .createdAt(user.getCreatedAt())
+                .mustChangePassword(user.getMustChangePassword())
+                // 👆 ------------------------------ 👆
+
                 .build();
 
         Set<String> roles = response.getRoles();
@@ -113,6 +121,9 @@ public class UserServiceImpl implements UserService {
             handleStudentProfile(user, response);
         } else if (roles.contains("INSTRUCTOR")) {
             handleInstructorProfile(user, response);
+        }
+        else {
+            handleStaffProfile(user, response);
         }
 
         if (response.getFullName() == null) {
@@ -438,5 +449,56 @@ public class UserServiceImpl implements UserService {
                     return request.getRemoteAddr();
                 })
                 .orElse("Unknown");
+    }
+    private void handleStaffProfile(User user, UserResponse response) {
+        staffProfileRepository.findByUserId(user.getId())
+                .ifPresent(profile -> {
+                    response.setFullName(profile.getFullName());
+                    response.setAvatar(profile.getAvatar());
+                    response.setProfile(new Object() {
+                        public final String phone = profile.getPhone();
+                    });
+                });
+    }
+    @Transactional
+    @Override
+    public UserResponse updateMyInfo(UserUpdateRequest request) {
+        var context = SecurityContextHolder.getContext();
+        String email = context.getAuthentication().getName();
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        Set<String> roles = user.getRoles().stream()
+                .map(Role::getName)
+                .collect(Collectors.toSet());
+
+        // 1. Chặn: Nếu là Học viên hoặc Giảng viên thì không được dùng API này
+        if (roles.contains("STUDENT") || roles.contains("INSTRUCTOR")) {
+            throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
+        }
+
+        // 2. Lưu thông tin vào bảng staff_profiles
+        staffProfileRepository.findByUserId(user.getId()).ifPresentOrElse(
+                profile -> {
+                    // Đã có profile -> Cập nhật
+                    if (request.getFullName() != null) profile.setFullName(request.getFullName());
+                    if (request.getAvatar() != null) profile.setAvatar(request.getAvatar());
+                    if (request.getPhone() != null) profile.setPhone(request.getPhone());
+                    staffProfileRepository.save(profile);
+                },
+                () -> {
+                    // Chưa có profile -> Tạo mới lần đầu
+                    StaffProfile newProfile = new StaffProfile();
+                    newProfile.setUser(user); // Liên kết khóa ngoại với User
+                    newProfile.setFullName(request.getFullName());
+                    newProfile.setAvatar(request.getAvatar());
+                    newProfile.setPhone(request.getPhone());
+                    staffProfileRepository.save(newProfile);
+                }
+        );
+
+        // 3. Trả về dữ liệu mới nhất
+        return getMyInfo();
     }
 }

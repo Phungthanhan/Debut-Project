@@ -29,6 +29,8 @@ public interface ReferralService {
     ReferralConfigDto getDefaultConfig();
     void updateDefaultConfig(ReferralConfigDto dto, Long adminId); // 🔥 Thêm tham số adminId
     int fixLegacyReferralCodes();
+    void cancelReferralReward(Long transactionId);
+    void settleReferralReward(Long transactionId);
 //    void voidReferralReward(Long userId, Long pathwayId);
 //    void settleReferralRewardOnCompletion(Long userId, Long pathwayId);
 }

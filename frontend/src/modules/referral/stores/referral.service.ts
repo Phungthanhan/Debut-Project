@@ -2,6 +2,8 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { referralService } from '../services/referral.api';
 import type { ReferralDashboardData, ReferralCodeMgmt } from '../models/referral.model';
+import request from '@/shared/services/request';
+import { ElMessage } from 'element-plus';
 
 export const useReferralStore = defineStore('referral', () => {
   // --- State ---
@@ -13,19 +15,21 @@ export const useReferralStore = defineStore('referral', () => {
   // --- Actions ---
 
   // 1. Lấy dữ liệu Dashboard (KPI cá nhân)
-  const fetchDashboard = async () => {
-    isLoading.value = true;
-    error.value = null;
-    try {
-      const res: any = await referralService.getDashboard();
-      dashboardData.value = res.result || res.data?.result || res;
-    } catch (err: any) {
-      console.error("Error fetching dashboard:", err);
-      error.value = err.message || "Lỗi tải dữ liệu dashboard";
-    } finally {
-      isLoading.value = false;
+const fetchDashboard = async () => {
+  if (isLoading.value) return; 
+  
+  isLoading.value = true;
+  try {
+    const res: any = await request.get('/referral/dashboard');
+    if (res && res.code === 1000) {
+      dashboardData.value = res.result;
     }
-  };
+  } catch (error) {
+    ElMessage.error('Không thể tải thông tin giới thiệu lúc này.');
+  } finally {
+    isLoading.value = false; // Xong việc mới mở khóa van
+  }
+};
 
   // 2. Lấy danh sách tất cả mã giới thiệu (Admin quản lý)
   const fetchAllReferrals = async () => {

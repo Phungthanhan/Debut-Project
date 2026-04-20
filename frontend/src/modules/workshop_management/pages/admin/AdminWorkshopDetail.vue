@@ -26,7 +26,7 @@ import { storeToRefs } from "pinia";
 import {
   UserService,
   type UserShortInfo,
-} from "@/modules/Profiles_roles/services/user.service";
+} from "@/modules/profiles_roles/services/user.service";
 
 const route = useRoute();
 const router = useRouter();

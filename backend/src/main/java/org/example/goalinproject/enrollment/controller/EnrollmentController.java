@@ -194,4 +194,23 @@ public class EnrollmentController {
                 .message("Đã chuyển học viên sang lớp mới thành công")
                 .build());
     }
+    // API Lấy danh sách lớp có thể đổi lịch (Cùng Package, chưa bắt đầu, còn chỗ)
+    @GetMapping("/participations/{participationId}/available-classes-for-reschedule")
+    public ResponseEntity<?> getAvailableClassesForReschedule(
+            @PathVariable Long participationId,
+            @CurrentUser User currentUser) {
+        return ResponseEntity.ok(ApiResponse.success(
+                enrollmentService.getAvailableClassesForReschedule(participationId, currentUser)
+        ));
+    }
+
+    // API Thực hiện đổi lịch
+    @PostMapping("/participations/{participationId}/reschedule")
+    public ResponseEntity<?> rescheduleClass(
+            @PathVariable Long participationId,
+            @RequestParam Long newClassId,
+            @CurrentUser User currentUser) {
+        enrollmentService.rescheduleClass(participationId, newClassId, currentUser);
+        return ResponseEntity.ok(ApiResponse.success("Đổi lịch học thành công!"));
+    }
 }

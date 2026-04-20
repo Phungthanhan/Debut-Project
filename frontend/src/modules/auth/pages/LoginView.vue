@@ -1,6 +1,5 @@
 <template>
     <div class="w-full">
-        <!-- Header -->
         <div class="text-center mb-7">
             <h2 class="text-xl font-bold text-gray-800">Chào mừng trở lại! 👋</h2>
             <p class="text-sm text-gray-400 mt-1">Nhập thông tin bên dưới để truy cập vào Goalin.</p>
@@ -9,7 +8,6 @@
         <el-form ref="ruleFormRef" :model="loginForm" :rules="rules" label-position="top"
             @keyup.enter="handleLogin(ruleFormRef)" @submit.prevent class="space-y-4">
 
-            <!-- Error alert -->
             <div v-if="errorMessage" class="flex items-start gap-3 p-3.5 rounded-xl bg-red-50 border border-red-200">
                 <svg class="w-4 h-4 text-red-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -18,7 +16,6 @@
                 <p class="text-sm text-red-700">{{ errorMessage }}</p>
             </div>
 
-            <!-- Email -->
             <el-form-item prop="email" class="!mb-0">
                 <template #label>
                     <span class="text-sm font-semibold text-gray-700">Email</span>
@@ -26,7 +23,6 @@
                 <el-input v-model="loginForm.email" placeholder="admin@goalin.com" :prefix-icon="Message" />
             </el-form-item>
 
-            <!-- Mật khẩu -->
             <el-form-item prop="password" class="!mb-0">
                 <template #label>
                     <span class="text-sm font-semibold text-gray-700">Mật khẩu</span>
@@ -35,7 +31,6 @@
                     show-password :prefix-icon="Lock" />
             </el-form-item>
 
-            <!-- Ghi nhớ + quên mật khẩu -->
             <div class="flex items-center justify-between">
                 <el-checkbox v-model="loginForm.remember">
                     <span class="text-xs text-gray-500">Ghi nhớ đăng nhập</span>
@@ -46,21 +41,18 @@
                 </router-link>
             </div>
 
-            <!-- Nút đăng nhập -->
             <el-button type="primary" native-type="button" :loading="isLoading"
                 class="!w-full !h-11 !rounded-xl !font-bold !text-sm !bg-indigo-600 !border-indigo-600 hover:!bg-indigo-700 !shadow-md !shadow-indigo-200"
                 @click="handleLogin(ruleFormRef)">
                 {{ isLoading ? 'Đang xử lý...' : 'Đăng nhập' }}
             </el-button>
 
-            <!-- Divider -->
             <div class="flex items-center gap-3">
                 <div class="flex-1 h-px bg-gray-100" />
                 <span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Hoặc</span>
                 <div class="flex-1 h-px bg-gray-100" />
             </div>
 
-            <!-- Google -->
             <button type="button" :disabled="isGoogleLoading" @click="handleGoogleLogin"
                 class="w-full flex items-center justify-center gap-2.5 h-11 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 bg-white hover:bg-gray-50 transition shadow-sm disabled:opacity-60">
                 <img v-if="!isGoogleLoading"
@@ -74,7 +66,6 @@
             </button>
         </el-form>
 
-        <!-- ── Phần đăng ký: 3 vai trò dạng card grid ── -->
         <div class="mt-6 pt-5 border-t border-gray-100">
             <p class="text-xs text-center text-gray-400 mb-3">
                 Chưa có tài khoản? Chọn vai trò để đăng ký
@@ -136,14 +127,24 @@ const rules = reactive<FormRules>({
     ],
 });
 
+// 🌟 ĐÃ SỬA: Hàm xử lý điều hướng sau đăng nhập
 const handleAuthSuccess = async () => {
     try {
         await authStore.fetchUserProfile();
         ElMessage.success("Đăng nhập thành công!");
+        
+        // 1. Ưu tiên kiểm tra biến redirect trên URL trước
         const redirectPath = route.query.redirect as string;
-        if (redirectPath) { router.push(redirectPath); return; }
+        
+        if (redirectPath) {
+            // Dùng decodeURIComponent để giải mã URL an toàn (phòng trường hợp URL chứa query params khác)
+            router.push(decodeURIComponent(redirectPath));
+            return; // Dừng hàm tại đây, không chạy xuống logic phân quyền bên dưới nữa
+        }
+
+        // 2. Nếu không có redirect (khách tự vào trang login), tiến hành phân quyền theo Role
         const userRoles = authStore.user?.roles || [];
-        if (userRoles.includes("SUPER_ADMIN")) router.push("/super-admin");
+        if (userRoles.includes("SUPER_ADMIN")) router.push("/super-admin/dashboard");
         else if (userRoles.includes("INSTRUCTOR")) router.push({ name: "InstructorDashboard" });
         else if (userRoles.includes("STUDENT")) router.push("/enrollment");
         else router.push("/portal/dashboard");

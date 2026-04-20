@@ -172,4 +172,38 @@ public class NotificationTemplateConfigServiceImpl implements NotificationTempla
             throw new RuntimeException("Không thể tạo phôi Template rỗng tự động.");
         }
     }
+
+    // Triển khai trong NotificationTemplateConfigServiceImpl.java
+    @Override
+    @Transactional
+    public NotificationTemplateConfig createCustomTemplate(String typeName, String moduleName) {
+        // Tự động sinh typeCode duy nhất cho chiến dịch tự do
+        String customTypeCode = "CUSTOM_" + System.currentTimeMillis();
+
+        NotificationTemplateConfig customConfig = NotificationTemplateConfig.builder()
+                .typeCode(customTypeCode)
+                .typeName(typeName)
+                .groupName("CHIẾN DỊCH TỰ DO") // Gán group cố định cho các template này
+                .moduleName(moduleName.toUpperCase())
+                .brevoTemplateId(0L) // Ban đầu chưa có ID Brevo
+                .isCustom(true)      // Đánh dấu là custom
+                .allowedShortcodes("[TEN_NGUOI_NHAN], [NOI_DUNG]") // Shortcode mặc định
+                .build();
+
+        return repository.save(customConfig);
+    }
+
+    @Override
+    @Transactional
+    public void deleteCustomTemplate(Long id) {
+        NotificationTemplateConfig config = repository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy Template"));
+
+        // Kiểm tra an toàn: Chỉ cho phép xóa nếu là is_custom = true
+        if (!Boolean.TRUE.equals(config.getIsCustom())) {
+            throw new RuntimeException("Không thể xóa Template lõi của hệ thống!");
+        }
+
+        repository.delete(config);
+    }
 }

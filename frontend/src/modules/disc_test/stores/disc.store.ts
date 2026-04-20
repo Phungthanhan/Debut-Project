@@ -23,11 +23,20 @@ export const useDiscClientStore = defineStore('disc-client', () => {
     loading.value = true;
     try {
       const res = await DiscClientService.getAvailableTemplates();
+      // Nếu có kết quả trả về
       if (res.code === 1000) {
         availableTemplates.value = res.result || [];
       }
-    } catch (error) {
-      console.error('Failed to fetch templates:', error);
+    } catch (error: any) {
+      // 🌟 FIX: Kiểm tra nếu là lỗi 401 (Chưa đăng nhập) thì IM LẶNG NUỐT LỖI
+      // Không văng lỗi ra console, không gọi Message Error
+      if (error?.response?.status === 401 || error?.response?.status === 403) {
+        console.warn('Truy cập trang khách: API yêu cầu đăng nhập. Vẫn hiển thị giao diện mẫu.');
+        availableTemplates.value = []; // Set mảng rỗng để không bị sập trang
+      } else {
+        // Nếu là lỗi khác (500 Server Error) thì mới log ra
+        console.error('Failed to fetch templates:', error);
+      }
     } finally {
       loading.value = false;
     }

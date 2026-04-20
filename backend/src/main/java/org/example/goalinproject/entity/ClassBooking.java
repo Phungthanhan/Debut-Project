@@ -41,6 +41,9 @@ public class ClassBooking {
     @Column(name = "deposit_amount")
     private BigDecimal depositAmount;
 
+    @Column(name = "discount_amount")
+    private BigDecimal discountAmount;
+
     @Column(name = "target_session_index")
     private Integer targetSessionIndex;
 

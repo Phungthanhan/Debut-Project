@@ -41,13 +41,18 @@
               <span class="font-medium text-gray-700">{{ formatCurrency(totalPrice) }}</span>
             </div>
 
-            <div class="flex justify-between items-center text-sm">
-              <span class="text-gray-500">Đã đặt cọc (30%):</span>
-              <span class="font-medium text-green-600">- {{ formatCurrency(depositAmount) }}</span>
+            <div v-if="journeyStatus.discountAmount && journeyStatus.discountAmount > 0" class="flex justify-between items-center text-sm mt-2 text-green-600">
+              <span>Đã trừ Khuyến mãi đợt 1:</span>
+              <span class="font-medium">- {{ formatCurrency(journeyStatus.discountAmount) }}</span>
             </div>
 
-            <div class="flex justify-between items-center pt-4 border-t border-gray-200">
-              <span class="font-bold text-gray-800 text-lg">Cần thanh toán nốt (70%):</span>
+            <div class="flex justify-between items-center text-sm mt-2">
+              <span class="text-gray-500">Đã đặt cọc (30%):</span>
+              <span class="font-medium text-indigo-600">- {{ formatCurrency(depositAmount) }}</span>
+            </div>
+
+            <div class="flex justify-between items-center pt-4 border-t border-gray-200 mt-4">
+              <span class="font-bold text-gray-800 text-lg">Cần thanh toán nốt:</span>
               <span class="font-black text-indigo-600 text-2xl">{{ formatCurrency(finalAmount) }}</span>
             </div>
           </div>

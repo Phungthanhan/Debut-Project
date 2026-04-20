@@ -35,7 +35,7 @@ public class User {
     private UserStatus status;
 
     @Column(name = "must_change_password")
-    private boolean mustChangePassword;
+    private Boolean mustChangePassword;
 
     @Column(name = "password_set_at")
     private LocalDateTime passwordSetAt;
