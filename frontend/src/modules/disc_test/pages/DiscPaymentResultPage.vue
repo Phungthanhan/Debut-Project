@@ -75,7 +75,7 @@ const handleContinue = async () => {
       const data = res.result;
       if (data.has_holland_test) {
         router.push({
-          name: "HollandExam",
+          name: "HollandIntro",
           query: { discAttemptId: resultId.value },
         });
       } else if (data.linked_survey_id) {
