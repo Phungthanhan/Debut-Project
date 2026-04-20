@@ -10,6 +10,7 @@ import org.example.goalinproject.coaching_group.dto.response.ScheduleHeatmapResp
 import org.example.goalinproject.coaching_group.dto.response.StudentInClassResponse;
 import org.example.goalinproject.coaching_group.enums.BookingStatus;
 import org.example.goalinproject.coaching_group.enums.DayOfWeekEnum;
+import org.example.goalinproject.coaching_group.enums.JourneyStatus;
 import org.example.goalinproject.coaching_group.service.AdminPoolManagementService;
 import org.example.goalinproject.enrollment.enums.EClassType;
 import org.example.goalinproject.entity.*;
@@ -42,6 +43,7 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
     private final BlueprintMatchingTagRepository blueprintMatchingTagRepository;
     private final TagRepository tagRepository;
     private final UserTagRepository userTagRepository;
+    private final StudentJourneyRepository studentJourneyRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -69,7 +71,6 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
             throw new RuntimeException("Dữ liệu không khớp: Bể chờ này không thuộc về User truyền vào.");
         }
 
-        // Cập nhật: Cho phép lôi học sinh từ cả WAITING và PROPOSED_MATCH (Lỡ AI xếp sai, Admin tự bốc ra xếp lại)
         if (booking.getStatus() != BookingStatus.WAITING && booking.getStatus() != BookingStatus.PROPOSED_MATCH) {
             throw new RuntimeException("Chỉ có thể xếp lớp cho học sinh đang ở trạng thái WAITING hoặc PROPOSED_MATCH.");
         }
@@ -77,6 +78,13 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
         // 2. Tìm lớp đích
         ClassEntity targetClass = classRepository.findById(request.getToClassId())
                 .orElseThrow(() -> new RuntimeException("Lớp học đích không tồn tại."));
+
+        // =========================================================
+        // 🔥 FIX TẠI ĐÂY: BẢO VỆ CHÉO (CROSS-VALIDATION) GIÁO TRÌNH
+        // =========================================================
+        if (!booking.getBlueprintId().equals(targetClass.getBlueprintId())) {
+            throw new RuntimeException("Lỗi: Không thể ghép! Học viên này đang chờ Buổi học/Khóa học khác với Giáo trình của Lớp nháp này.");
+        }
 
         // 3. THỰC THI GÁN LỚP VỚI LOGIC THÔNG MINH
         booking.setMatchedClassId(targetClass.getId());
@@ -95,7 +103,7 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
                 booking.setStatus(BookingStatus.MATCHED);
                 log.info("Đã ghép User {} vào Lớp {}. Chờ học viên thanh toán nốt 70%.", request.getUserId(), targetClass.getId());
             } else {
-                // Từ Buổi 2 trở đi (Đã thanh toán full nguyên gói từ trước) -> Vào thẳng lớp luôn!
+                // Từ Buổi 2 trở đi -> Vào thẳng lớp luôn!
                 booking.setStatus(BookingStatus.CONFIRMED);
 
                 // Sinh luôn thẻ học viên (ClassParticipation)
@@ -104,6 +112,7 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
                 Long profileId = studentProfileRepository.findByUserId(request.getUserId()).get().getId();
                 participation.setStudentId(profileId);
                 participation.setLeadStatus(org.example.goalinproject.class_preparation.enums.LeadStatus.CONVERTED);
+                participation.setStatus(org.example.goalinproject.enrollment.enums.ParticipationStatus.STUDYING);
                 classParticipationRepository.save(participation);
 
                 log.info("VIP: User {} được chuyển thẳng vào Lớp {} (Buổi {}). Không cần thanh toán thêm.",
@@ -297,8 +306,22 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
         if (tagDrivenBookings.isEmpty()) return new ArrayList<>();
 
         // 3. Chuẩn bị "Ba lô" chứa Thẻ (Tags) của học sinh
+        // 3. Chuẩn bị "Ba lô" chứa Thẻ (Tags) của học sinh (CÓ KÍNH LỌC THỜI GIAN)
         List<Long> studentIds = tagDrivenBookings.stream().map(ClassBooking::getStudentId).distinct().collect(Collectors.toList());
-        List<UserTag> dynamicUserTags = userTagRepository.findByUserIdIn(studentIds);
+
+        List<StudentJourney> activeJourneys = studentJourneyRepository.findByStudentIdInAndStatus(studentIds, JourneyStatus.IN_PROGRESS);
+        Map<Long, LocalDateTime> userJourneyStartMap = activeJourneys.stream()
+                .collect(Collectors.toMap(StudentJourney::getStudentId, StudentJourney::getCreatedAt, (existing, replacement) -> existing));
+
+        List<UserTag> allDynamicTags = userTagRepository.findByUserIdIn(studentIds);
+        List<UserTag> dynamicUserTags = allDynamicTags.stream()
+                .filter(tag -> {
+                    LocalDateTime journeyStart = userJourneyStartMap.get(tag.getUserId());
+                    if (journeyStart == null || tag.getAssignedAt() == null) return true;
+                    return !tag.getAssignedAt().isBefore(journeyStart);
+                })
+                .collect(Collectors.toList());
+
         Map<Long, String> tagIdToKeyMap = tagRepository.findAll().stream().collect(Collectors.toMap(Tag::getId, Tag::getTagKey));
 
         Map<Long, List<String>> userDynamicTagsMap = dynamicUserTags.stream()
@@ -581,13 +604,44 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
     // =======================================================================
     // 10. TẠO KHUNG LỚP NHÁP TRỐNG (ĐỂ ADMIN KÉO THẢ VÀO)
     // =======================================================================
+    // =======================================================================
+    // 10. TẠO KHUNG LỚP NHÁP TRỐNG (ĐỂ ADMIN KÉO THẢ VÀO)
+    // =======================================================================
     @Override
     @Transactional
     public Boolean createEmptyDraft(CreateEmptyDraftRequest request) {
-        log.info("Admin is creating an EMPTY Draft Class: {}", request.getTitle());
+        log.info("Admin is creating an EMPTY Draft Class...");
 
         SessionBlueprint blueprint = sessionBlueprintRepository.findById(request.getBlueprintId())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy Blueprint."));
+
+        // 🔥 LOGIC TẠO TIÊU ĐỀ LỚP BÀI BẢN VÀ CHUYÊN NGHIỆP
+        String shiftInfo = "Linh hoạt";
+
+        // 1. Ưu tiên xét theo Giờ cụ thể nếu Admin có chọn Ngày Giờ Khai Giảng
+        if (request.getStartTime() != null) {
+            int hour = request.getStartTime().getHour();
+            if (hour >= 5 && hour < 12) {
+                shiftInfo = "Ca Sáng";
+            } else if (hour >= 12 && hour < 18) {
+                shiftInfo = "Ca Chiều";
+            } else {
+                shiftInfo = "Ca Tối";
+            }
+        }
+        // 2. Nếu Admin không chọn giờ cụ thể, dịch từ chữ tiếng Anh của TimeSlot (VD: MORNING)
+        else if (request.getTimeSlot() != null) {
+            String slotStr = request.getTimeSlot().toUpperCase();
+            if (slotStr.contains("MORNING")) shiftInfo = "Ca Sáng";
+            else if (slotStr.contains("AFTERNOON")) shiftInfo = "Ca Chiều";
+            else if (slotStr.contains("EVENING") || slotStr.contains("NIGHT")) shiftInfo = "Ca Tối";
+        }
+
+        // Ghép Tên Blueprint + Ca học
+        String bpName = blueprint.getName() != null ? blueprint.getName() : "Giáo trình Coaching";
+        String professionalTitle = String.format("Đề xuất: %s - [%s]", bpName, shiftInfo);
+
+        // ===========================================
 
         // 1. Tạo Lớp
         ClassEntity draftClass = new ClassEntity();
@@ -596,14 +650,17 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
         draftClass.setInstructorId(request.getCoachId());
         draftClass.setTargetStudentCount(request.getCapacity() != null ? request.getCapacity() : 10);
         draftClass.setSchedulePattern(request.getTimeSlot());
-        draftClass.setTitle(request.getTitle() != null ? request.getTitle() : "Lớp Nháp: " + blueprint.getName());
+
+        // GẮN TIÊU ĐỀ MỚI VÀO ĐÂY
+        draftClass.setTitle(professionalTitle);
+
         draftClass.setRequiresPaymentBeforeConfirm(true);
 
         // Lấy ID loại lớp Coaching
         draftClass.setClassTypeId(classTypeRepository.findByCode(EClassType.GROUP_COACHING).get().getId());
         draftClass = classRepository.save(draftClass);
 
-        // 2. Tạo lịch học (nếu có chọn ngày)
+        // 2. Tạo lịch học dự kiến (nếu có chọn ngày)
         if (request.getStartTime() != null) {
             int duration = blueprint.getDurationMinutes() != null ? blueprint.getDurationMinutes() : 120;
             ClassSchedule schedule = ClassSchedule.builder()
@@ -611,7 +668,7 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
                     .instructorId(request.getCoachId())
                     .startTime(request.getStartTime())
                     .endTime(request.getStartTime().plusMinutes(duration))
-                    .title(blueprint.getName())
+                    .title(blueprint.getName() != null ? blueprint.getName() : "Buổi học")
                     .operatorStatus("PENDING")
                     .recapStatus("DRAFT")
                     .isCompleted(false)
@@ -619,6 +676,8 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
                     .build();
             classScheduleRepository.save(schedule);
         }
+
+        log.info("✅ Đã tạo Khung Lớp Nháp thành công: {}", professionalTitle);
         return true;
     }
 }

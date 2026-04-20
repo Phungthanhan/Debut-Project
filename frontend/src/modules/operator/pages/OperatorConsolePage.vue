@@ -16,11 +16,11 @@
         <div>
           <div class="flex items-center gap-3 mb-1">
             <el-tag
-              :type="scheduleType === 'CLASS' ? 'primary' : 'warning'"
+              :type="scheduleType === 'CLASS' ? 'primary' : (scheduleType === 'GROUP_COACHING' ? 'success' : 'warning')"
               effect="light"
               class="!border-none !rounded-md font-bold tracking-wide"
             >
-              {{ scheduleType === "CLASS" ? "LỚP HỌC" : "COACHING" }}
+              {{ scheduleType === "CLASS" ? "LỚP HỌC" : (scheduleType === 'GROUP_COACHING' ? "GROUP COACHING" : "COACHING") }}
             </el-tag>
             <h1
               class="text-2xl font-extrabold text-slate-800 tracking-tight line-clamp-1"

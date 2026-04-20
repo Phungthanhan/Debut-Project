@@ -25,4 +25,6 @@ public interface TagRepository extends JpaRepository<Tag, Long> {
     boolean existsByTagKey(String tagKey);
 
     List<Tag> findByTagKeyIn(List<String> tagKeys);
+
+
 }
