@@ -39,18 +39,26 @@
 
         <div class="grid grid-cols-2 gap-4">
           <el-form-item label="Phân công Mentor" prop="coachId">
-            <el-select v-model="localForm.coachId" placeholder="🔍 Tìm Mentor..." class="w-full" filterable size="large" :filter-method="onFilterCoach">
-              <el-option v-for="coach in filteredCoaches" :key="coach.id" :label="coach.fullName" :value="coach.id" class="!h-auto py-2">
-                <div class="flex items-center gap-3">
-                  <BaseAvatar :name="coach.fullName" size="sm" />
-                  <div class="flex flex-col leading-tight">
-                    <span class="font-bold text-gray-800 text-sm">{{ coach.fullName }}</span>
-                    <span class="text-xs text-gray-500">{{ coach.email || 'Không có email' }}</span>
+            <div class="flex w-full gap-2">
+              <el-select v-model="localForm.coachId" placeholder="🔍 Tìm Mentor..." class="flex-1" filterable size="large" :filter-method="onFilterCoach">
+                <el-option v-for="coach in filteredCoaches" :key="coach.id" :label="coach.fullName" :value="coach.id" class="!h-auto py-2">
+                  <div class="flex items-center gap-3">
+                    <BaseAvatar :name="coach.fullName" size="sm" />
+                    <div class="flex flex-col leading-tight">
+                      <span class="font-bold text-gray-800 text-sm">{{ coach.fullName }}</span>
+                      <span class="text-xs text-gray-500">{{ coach.email || 'Không có email' }}</span>
+                    </div>
+                    <BaseBadge v-if="coach.discType" variant="outline" size="sm" class="ml-auto">{{ coach.discType }}</BaseBadge>
                   </div>
-                  <BaseBadge v-if="coach.discType" variant="outline" size="sm" class="ml-auto">{{ coach.discType }}</BaseBadge>
-                </div>
-              </el-option>
-            </el-select>
+                </el-option>
+              </el-select>
+              
+              <el-tooltip content="AI tìm Giảng viên rảnh & rating cao nhất" placement="top">
+                <BaseButton variant="outline" size="lg" class="shrink-0 !px-3" @click="handleSmartBooking" :loading="isBookingCoach">
+                  <el-icon class="text-orange-500 text-lg"><MagicStick /></el-icon>
+                </BaseButton>
+              </el-tooltip>
+            </div>
           </el-form-item>
 
           <el-form-item label="Vận Hành (Operator)" prop="operatorId">
@@ -128,12 +136,16 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import type { FormInstance } from 'element-plus';
+import { MagicStick } from '@element-plus/icons-vue'; // Import thêm icon
+import { ElMessage } from 'element-plus'; // Thêm để báo lỗi
 import BaseButton from '@/shared/components/base/BaseButton.vue';
 import BaseBadge from '@/shared/components/base/BaseBadge.vue';
 import BaseAvatar from '@/shared/components/base/BaseAvatar.vue';
 
 const props = defineProps(['visible', 'formMode', 'initialData', 'pathways', 'filteredCoaches', 'operators', 'isSubmitting']);
-const emit = defineEmits(['update:visible', 'submit', 'blueprint-change', 'filter-coach', 'search-op']);
+const emit = defineEmits(['update:visible', 'submit', 'blueprint-change', 'filter-coach', 'search-op', 'smart-booking']);
+
+const isBookingCoach = ref(false);
 
 const formRef = ref<FormInstance>();
 const localForm = ref({ ...props.initialData });
@@ -185,6 +197,33 @@ const submit = async (actionType: string) => {
   if (!formRef.value) return;
   await formRef.value.validate((valid) => {
     if (valid) emit('submit', actionType, localForm.value);
+  });
+};
+
+const handleSmartBooking = () => {
+  if (!localForm.value.timeSlot) {
+    ElMessage.warning("Vui lòng chọn Ngày giờ khai giảng trước khi tìm Giảng viên!");
+    return;
+  }
+  
+  if (!localForm.value.blueprintId) {
+    ElMessage.warning("Chưa có thông tin Giáo trình để tính thời lượng học!");
+    return;
+  }
+
+  isBookingCoach.value = true;
+  
+  // Phát sự kiện lên component cha (AdminClassManagerPage) kèm dữ liệu
+  emit('smart-booking', {
+    startTime: localForm.value.timeSlot,
+    blueprintId: localForm.value.blueprintId,
+    // Callback để component cha báo lại khi tìm xong
+    onComplete: (coachId: number | null) => {
+      isBookingCoach.value = false;
+      if (coachId) {
+        localForm.value.coachId = coachId; // Tự động fill vào ô select
+      }
+    }
   });
 };
 </script>

@@ -28,8 +28,7 @@ const submittingTerm = ref(false);
 // 🌟 2. HÀM FETCH ĐIỀU KHOẢN WORKSHOP
 const fetchClassTerm = async (id: number) => {
   try {
-    // Chú ý: Ở đây ta truyền 'WORKSHOP' để khớp với Enum Backend
-    const res: any = await TermService.getActiveTerm('WORKSHOP', id);
+    const res: any = await TermService.getActiveTerm('WORKSHOP');
     if (res.result) {
       classTerm.value = res.result;
     }
@@ -43,7 +42,7 @@ const workshopInfo = computed(() => {
   if (!pkg || !pkg.availableClasses || pkg.availableClasses.length === 0) return null;
   
   const cls = pkg.availableClasses[0];
-  if (!cls) return null; // Vượt qua bài test của TypeScript
+  if (!cls) return null;
   
   return {
     id: pkg.id,

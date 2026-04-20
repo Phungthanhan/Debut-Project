@@ -8,6 +8,7 @@ import {
   Check,
   DocumentAdd,
   Download,
+  Warning,
 } from "@element-plus/icons-vue";
 import * as XLSX from "xlsx";
 import { useDiscStore } from "../../stores/disc.store";
@@ -15,24 +16,28 @@ import DiscService, {
   type Question,
   type QuestionOption,
 } from "../../services/disc.service";
-
-// 🛠️ THÊM IMPORT AUTH STORE
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 
 const discStore = useDiscStore();
-const authStore = useAuthStore(); // Khởi tạo authStore
+const authStore = useAuthStore();
 
 const questions = ref<Question[]>([]);
 const loading = ref(false);
 const importLoading = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
 
+// State cho Popup Import Excel
+const importDialogVisible = ref(false);
+const pendingImportFile = ref<File | null>(null);
+const importMode = ref<"OVERWRITE" | "APPEND">("APPEND");
+
 const templateId = computed(() => discStore.currentTemplate?.id);
 
-// 1. Fetch Danh sách câu hỏi
+// ==========================================
+// FETCH
+// ==========================================
 const fetchQuestions = async () => {
   if (!templateId.value) return;
-
   loading.value = true;
   try {
     const res = await DiscService.getQuestions(templateId.value);
@@ -54,9 +59,11 @@ watch(
   { immediate: true },
 );
 
-// 2. Thêm câu hỏi mới (Local State)
-const addNewQuestion = () => {
-  questions.value.push({
+// ==========================================
+// THÊM CÂU HỎI (HỖ TRỢ TOP / BOTTOM)
+// ==========================================
+const addNewQuestion = (position: "top" | "bottom" = "bottom") => {
+  const newQuestion = {
     id: null as any,
     code: `Q_${Date.now()}_${questions.value.length + 1}`,
     content: "",
@@ -68,38 +75,86 @@ const addNewQuestion = () => {
       { id: null as any, content: "", discFactor: "S", weight: 1 },
       { id: null as any, content: "", discFactor: "C", weight: 1 },
     ],
-  });
+  };
 
-  setTimeout(() => {
-    window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
-  }, 100);
+  if (position === "top") {
+    // Thêm lên đầu danh sách
+    questions.value.unshift(newQuestion);
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }, 100);
+  } else {
+    // Thêm xuống cuối danh sách
+    questions.value.push(newQuestion);
+    setTimeout(() => {
+      window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+    }, 100);
+  }
 };
 
-// 3. Xử lý Thêm/Xóa Option
-const addOption = (q: Question) => {
-  q.options.push({
-    id: null as any,
-    content: "",
-    discFactor: "D",
-    weight: 1,
-  });
+// ==========================================
+// VALIDATION & SAVE LOGIC
+// ==========================================
+const validateQuestion = (q: Question, index: number): boolean => {
+  const qNum = index + 1;
+  const content = q.content ? q.content.trim() : "";
+
+  if (!content) {
+    ElMessage.warning(`Lỗi Câu ${qNum}: Nội dung câu hỏi không được để trống!`);
+    return false;
+  }
+
+  if (!q.options || q.options.length !== 4) {
+    ElMessage.warning(
+      `Lỗi Câu ${qNum}: Bài test DISC bắt buộc phải có đúng 4 phương án!`,
+    );
+    return false;
+  }
+
+  const factors = new Set<string>();
+
+  for (let i = 0; i < q.options.length; i++) {
+    const opt = q.options[i];
+    const optContent = opt.content ? opt.content.trim() : "";
+
+    if (!optContent) {
+      ElMessage.warning(
+        `Lỗi Câu ${qNum}: Phương án thứ ${i + 1} đang bị trống!`,
+      );
+      return false;
+    }
+
+    if (!opt.discFactor) {
+      ElMessage.warning(
+        `Lỗi Câu ${qNum}: Vui lòng chọn Nhóm (D, I, S, C) cho tất cả phương án!`,
+      );
+      return false;
+    }
+
+    factors.add(opt.discFactor);
+  }
+
+  if (factors.size !== 4) {
+    ElMessage.warning(
+      `Lỗi Câu ${qNum}: 4 phương án phải thuộc 4 nhóm D, I, S, C khác nhau (Không được trùng lặp)!`,
+    );
+    return false;
+  }
+
+  // Dọn dẹp khoảng trắng trước khi gửi
+  q.content = content;
+  q.options.forEach((opt) => (opt.content = opt.content.trim()));
+
+  return true;
 };
 
-const removeOption = (q: Question, optIdx: number) => {
-  q.options.splice(optIdx, 1);
-};
-
-// 4. LƯU CÂU HỎI
 const handleSaveQuestion = async (q: Question, index: number) => {
   if (!templateId.value) return;
-  if (!q.content.trim()) {
-    ElMessage.warning(`Câu hỏi ${index + 1} chưa có nội dung!`);
-    return;
-  }
 
-  if (!q.code) {
-    q.code = `Q_${Date.now()}_${index + 1}`;
-  }
+  // Gọi hàm Validate trước khi lưu
+  if (!validateQuestion(q, index)) return;
+
+  if (!q.code) q.code = `Q_${Date.now()}_${index + 1}`;
 
   try {
     if (!q.id || q.id < 0) {
@@ -115,13 +170,22 @@ const handleSaveQuestion = async (q: Question, index: number) => {
       }
     }
   } catch (e: any) {
-    console.error(e);
-    const msg = e.response?.data?.message || "Lỗi khi lưu thông tin";
-    ElMessage.error(msg);
+    ElMessage.error(e.response?.data?.message || "Lỗi khi lưu thông tin");
   }
 };
 
-// 5. XÓA CÂU HỎI
+const addOption = (q: Question) => {
+  if (q.options.length >= 4) {
+    ElMessage.warning("Bài test DISC chỉ hỗ trợ tối đa 4 đáp án!");
+    return;
+  }
+  q.options.push({ id: null as any, content: "", discFactor: "D", weight: 1 });
+};
+
+const removeOption = (q: Question, optIdx: number) => {
+  q.options.splice(optIdx, 1);
+};
+
 const handleDeleteQuestion = (q: Question, index: number) => {
   ElMessageBox.confirm(
     "Bạn có chắc chắn muốn xóa câu hỏi này không?",
@@ -132,7 +196,6 @@ const handleDeleteQuestion = (q: Question, index: number) => {
       questions.value.splice(index, 1);
       return;
     }
-
     try {
       if (!templateId.value) return;
       await DiscService.deleteQuestion(templateId.value, q.id);
@@ -144,7 +207,9 @@ const handleDeleteQuestion = (q: Question, index: number) => {
   });
 };
 
-// 6. IMPORT EXCEL
+// ==========================================
+// IMPORT EXCEL (THÔNG MINH HƠN)
+// ==========================================
 const triggerImport = () => {
   fileInput.value?.click();
 };
@@ -153,24 +218,55 @@ const handleFileChange = async (event: Event) => {
   const target = event.target as HTMLInputElement;
   const file = target.files?.[0];
 
-  if (!file || !templateId.value) return;
+  if (!file) return;
 
+  pendingImportFile.value = file;
+
+  if (questions.value.length === 0) {
+    // NẾU CHƯA CÓ CÂU HỎI NÀO -> IMPORT LUÔN (Không cần hỏi)
+    importMode.value = "APPEND";
+    await confirmImport();
+  } else {
+    // NẾU ĐÃ CÓ CÂU HỎI -> HIỆN POPUP HỎI GHI ĐÈ HAY THÊM NỐI TIẾP
+    importMode.value = "APPEND";
+    importDialogVisible.value = true;
+  }
+
+  // Reset input để có thể chọn lại chính file đó nếu lần sau upload file cùng tên
+  if (fileInput.value) fileInput.value.value = "";
+};
+
+const confirmImport = async () => {
+  if (!pendingImportFile.value || !templateId.value) return;
+
+  importDialogVisible.value = false;
   importLoading.value = true;
+
   try {
-    const res = await DiscService.importQuestions(templateId.value, file);
+    const res = await DiscService.importQuestions(
+      templateId.value,
+      pendingImportFile.value,
+      importMode.value,
+    );
     if (res.code === 1000) {
-      ElMessage.success("Import dữ liệu thành công!");
-      fetchQuestions();
+      ElMessage.success(
+        `Import thành công ở chế độ ${importMode.value === "OVERWRITE" ? "Ghi đè" : "Thêm mới"}!`,
+      );
+      fetchQuestions(); // Reload lại danh sách
     }
   } catch (e) {
     ElMessage.error("Lỗi khi import file Excel");
   } finally {
     importLoading.value = false;
-    if (fileInput.value) fileInput.value.value = "";
+    pendingImportFile.value = null;
   }
 };
 
-// 7. TẢI FILE MẪU EXCEL
+const cancelImport = () => {
+  importDialogVisible.value = false;
+  pendingImportFile.value = null;
+};
+
 const downloadTemplate = () => {
   const headers = ["Code", "Content", "Opt D", "Opt I", "Opt S", "Opt C"];
   const sampleData = [
@@ -184,8 +280,7 @@ const downloadTemplate = () => {
     },
   ];
   const ws = XLSX.utils.json_to_sheet(sampleData, { header: headers });
-
-  const wscols = [
+  ws["!cols"] = [
     { wch: 15 },
     { wch: 50 },
     { wch: 30 },
@@ -193,17 +288,68 @@ const downloadTemplate = () => {
     { wch: 30 },
     { wch: 30 },
   ];
-  ws["!cols"] = wscols;
-
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Mau_Cau_Hoi");
-
   XLSX.writeFile(wb, "Mau_Import_Cau_Hoi_DISC.xlsx");
 };
 </script>
 
 <template>
   <div class="py-4" v-loading="loading">
+    <el-dialog
+      v-model="importDialogVisible"
+      title="Tùy chọn Nhập dữ liệu (Import)"
+      width="450px"
+      destroy-on-close
+      :show-close="false"
+    >
+      <div class="flex flex-col gap-4">
+        <div
+          class="flex items-center gap-3 text-orange-600 bg-orange-50 p-3 rounded-lg border border-orange-100"
+        >
+          <el-icon :size="24"><Warning /></el-icon>
+          <span class="text-sm font-medium"
+            >Bạn muốn xử lý dữ liệu hiện tại như thế nào?</span
+          >
+        </div>
+
+        <el-radio-group v-model="importMode" class="flex flex-col gap-3">
+          <el-radio label="APPEND" border class="!w-full !mr-0 !h-auto py-3">
+            <div class="flex flex-col items-start leading-tight">
+              <span class="font-bold text-gray-800"
+                >Thêm nối tiếp (Append)</span
+              >
+              <span
+                class="text-xs text-gray-500 font-normal mt-1 whitespace-normal"
+                >Giữ nguyên các câu hỏi hiện tại và thêm các câu hỏi từ file
+                Excel xuống cuối danh sách.</span
+              >
+            </div>
+          </el-radio>
+          <el-radio label="OVERWRITE" border class="!w-full !mr-0 !h-auto py-3">
+            <div class="flex flex-col items-start leading-tight">
+              <span class="font-bold text-red-600"
+                >Ghi đè toàn bộ (Overwrite)</span
+              >
+              <span
+                class="text-xs text-gray-500 font-normal mt-1 whitespace-normal"
+                >Xóa sạch {{ questions.length }} câu hỏi hiện tại trước khi nhập
+                dữ liệu mới từ Excel. Hành động này không thể hoàn tác.</span
+              >
+            </div>
+          </el-radio>
+        </el-radio-group>
+      </div>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="cancelImport">Hủy bỏ</el-button>
+          <el-button type="primary" @click="confirmImport"
+            >Xác nhận Import</el-button
+          >
+        </span>
+      </template>
+    </el-dialog>
+
     <div
       class="flex justify-between items-center mb-6 bg-white p-4 rounded-lg shadow-sm border border-gray-100"
     >
@@ -249,7 +395,7 @@ const downloadTemplate = () => {
           v-permission="'DISC_TEMPLATE_VIEW'"
           type="primary"
           :icon="DocumentAdd"
-          @click="addNewQuestion"
+          @click="addNewQuestion('top')"
         >
           Thêm câu hỏi mới
         </el-button>
@@ -279,10 +425,7 @@ const downloadTemplate = () => {
 
         <div class="flex gap-2">
           <el-button
-            v-if="
-              (q.id && authStore.hasPermission('DISC_TEMPLATE_VIEW')) ||
-              (!q.id && authStore.hasPermission('DISC_TEMPLATE_VIEW'))
-            "
+            v-if="authStore.hasPermission('DISC_TEMPLATE_VIEW')"
             type="primary"
             size="small"
             :icon="Check"
@@ -292,7 +435,7 @@ const downloadTemplate = () => {
           </el-button>
 
           <el-button
-            v-if="authStore.hasPermission('DISC_QUESTION_DELETE')"
+            v-if="authStore.hasPermission('DISC_TEMPLATE_VIEW')"
             type="danger"
             plain
             size="small"
@@ -306,7 +449,7 @@ const downloadTemplate = () => {
 
       <div class="mb-4">
         <label class="text-sm font-medium text-gray-700 mb-1 block"
-          >Nội dung câu hỏi</label
+          >Nội dung câu hỏi <span class="text-red-500">*</span></label
         >
         <el-input
           v-model="q.content"
@@ -318,7 +461,7 @@ const downloadTemplate = () => {
 
       <div class="pl-4 border-l-4 border-gray-100 bg-gray-50 p-3 rounded-r-md">
         <label class="text-xs font-bold text-gray-500 uppercase mb-2 block"
-          >Các phương án trả lời</label
+          >Các phương án trả lời <span class="text-red-500">*</span></label
         >
 
         <div
@@ -379,7 +522,7 @@ const downloadTemplate = () => {
         v-permission="'DISC_TEMPLATE_VIEW'"
         round
         size="large"
-        @click="addNewQuestion"
+        @click="addNewQuestion('bottom')"
       >
         <el-icon class="mr-1"><Plus /></el-icon> Thêm câu hỏi tiếp theo
       </el-button>
@@ -390,5 +533,14 @@ const downloadTemplate = () => {
 <style scoped>
 .text-primary {
   color: var(--color-primary);
+}
+/* Style cho radio group trong Popup Import */
+:deep(.el-radio.is-bordered) {
+  height: auto !important;
+  border-radius: 8px;
+}
+:deep(.el-radio__label) {
+  white-space: normal;
+  padding-left: 8px;
 }
 </style>

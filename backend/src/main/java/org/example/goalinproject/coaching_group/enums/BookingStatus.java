@@ -7,5 +7,6 @@ public enum BookingStatus {
     CONFIRMED,       // 4. Đã đóng nốt 70% (bằng Ví hoặc VNPAY), chính thức tham gia Lớp
     CANCELLED,        // 5. Bị hủy (Do không thanh toán cọc, hoặc user/admin chủ động rút khỏi bể chờ)
     PROPOSED_MATCH,
-    COMPLETED
+    COMPLETED,
+    PENDING_SURVEY
 }

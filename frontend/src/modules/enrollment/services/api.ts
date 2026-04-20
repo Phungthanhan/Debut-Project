@@ -46,12 +46,12 @@ export const EnrollmentAPI = {
     return request.post<ApiResponse<BookingResponse>>('/enrollment/bookings', payload);
   },
 
- validateVoucher: (code: string, classId?: number, serviceId?: number, amount?: number) => {
+  validateVoucher: (code: string, classId?: number, serviceId?: number, amount?: number) => {
     const params: any = { code };
     if (classId) params.classId = classId;
     if (serviceId) params.serviceId = serviceId;
     if (amount !== undefined) params.amount = amount;
-    
+
     return request.get('/promotion/validate-voucher', { params });
   },
 

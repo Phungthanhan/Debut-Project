@@ -5,7 +5,7 @@ const ServicePackages = () => import('./pages/ServicePackages.vue');
 const PackageDetail = () => import('./pages/PackageDetailPage.vue');
 const PaymentResult = () => import('./pages/PaymentResult.vue');
 const MyLearning = () => import('./pages/MyLearningPage.vue');
-const CourseDashboard = () => import('./pages/CourseDashboardPage.vue');
+const DetailPublicClass = () => import('./pages/DetailPublicClass.vue');
 const AllPackages = () => import('./pages/AllPackages.vue');
 
 export const enrollmentRoutes: RouteRecordRaw[] = [
@@ -35,9 +35,9 @@ export const enrollmentRoutes: RouteRecordRaw[] = [
   },
   {
     path: 'course/:id',
-    name: 'CourseDashboard',
-    component: CourseDashboard,
-    meta: { title: 'Lớp học trực tuyến' }
+    name: 'DetailPublicClass',
+    component: DetailPublicClass,
+    meta: { title: 'Chi tiết lớp học Public' }
   },
   {
     path: '',

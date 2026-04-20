@@ -79,4 +79,25 @@ public class BackgroundJobController {
                 .result(revokedCount)
                 .build();
     }
+
+    // =======================================================================
+    // API GỌI JOB 7.4: CLASS SPLITTING (RÃ LỚP SAU KHI HỌC XONG)
+    // =======================================================================
+    @PostMapping("/split-classes")
+    public ApiResponse<String> triggerClassSplitting(
+            @RequestHeader(value = "X-Cron-Secret", required = false) String secretHeader) {
+
+        // 1. Kiểm tra bảo mật (Chỉ Server cron mới được gọi)
+        validateCronSecret(secretHeader);
+
+        log.info("🚀 Nhận request kích hoạt tiến trình Class Splitting...");
+
+        // 2. Thực thi rã lớp
+        backgroundJobService.executeClassSplitting();
+
+        return ApiResponse.<String>builder()
+                .code(1000)
+                .message("Tiến trình rã lớp chuyên sâu (Class Splitting) đã chạy thành công!")
+                .build();
+    }
 }

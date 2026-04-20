@@ -7,7 +7,8 @@ import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 import { 
   User as UserIcon, SwitchButton, Monitor, Setting, CaretBottom, 
-  CopyDocument, Select, Medal, Present, Wallet // 🔥 Thêm icon Wallet
+  CopyDocument, Select, Medal, Present, Wallet, // 🔥 Thêm icon Wallet
+  Trophy
 } from "@element-plus/icons-vue";
 
 const authStore = useAuthStore();
@@ -120,6 +121,8 @@ const handleCommand = async (command: string) => {
           <el-dropdown-item :command="profileRoute" :icon="UserIcon">Hồ sơ cá nhân</el-dropdown-item>
           
           <el-dropdown-item v-if="showLearningBtn" :command="learningRoute" :icon="Monitor">Lớp học của tôi</el-dropdown-item>
+
+          <el-dropdown-item v-if="isStudent" command="/disc/my-results" :icon="Trophy">Kết quả của tôi</el-dropdown-item>
           
           <el-dropdown-item v-if="showWalletBtn" command="/wallet" :icon="Wallet">Ví tín dụng</el-dropdown-item>
           

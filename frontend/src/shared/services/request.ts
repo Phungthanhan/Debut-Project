@@ -42,23 +42,34 @@ request.interceptors.request.use(
     }
 );
 
-// 3. Response Interceptor: Xử lý kết quả & Tự động Refresh Token
 request.interceptors.response.use(
     (response) => {
-        // Trả về data trực tiếp (Bỏ qua wrapper của axios: status, headers...)
         return response.data; 
     },
     async (error: AxiosError) => {
         const originalRequest: any = error.config;
 
-        // Nếu lỗi không phải 401 hoặc request này đã từng retry rồi (tránh lặp vô tận) -> Bỏ qua
+        // --- GLOBAL ERROR HANDLING CHO CÁC LỖI NGHIỆP VỤ (400, 403, 404, 409) ---
+        // Bắt các lỗi có message từ Backend (như "Bạn đã đăng ký lớp học này rồi")
+        if (error.response && error.response.status !== 401) {
+            const data = error.response.data as any;
+            
+            // Backend của bạn trả về cấu trúc có trường "message"
+            const errorMessage = data?.message || 'Có lỗi xảy ra, vui lòng thử lại sau.';
+            
+            // 🔥 GỌI TOAST TẠI ĐÂY ĐỂ BÁO CHO NGƯỜI DÙNG
+            // toast.error(errorMessage); 
+            console.error('[API Error]:', errorMessage); // Tạm log ra nếu chưa gắn Toast
+            
+            // Vẫn reject để component nào cần xử lý loading state (như tắt spinner) thì vẫn bắt được
+            return Promise.reject(error);
+        }
+
+        // --- LOGIC REFRESH TOKEN (401) (GIỮ NGUYÊN HOÀN TOÀN CỦA BẠN) ---
         if (error.response?.status !== 401 || originalRequest._retry) {
             return Promise.reject(error);
         }
 
-        // --- BẮT ĐẦU LOGIC REFRESH TOKEN ---
-        
-        // TRƯỜNG HỢP 1: Đang có một tiến trình refresh khác đang chạy
         if (isRefreshing) {
             // Trả về một Promise "treo" để đưa request này vào hàng đợi
             return new Promise(function(resolve, reject) {

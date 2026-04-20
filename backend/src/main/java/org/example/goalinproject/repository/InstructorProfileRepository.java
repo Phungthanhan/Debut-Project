@@ -26,12 +26,12 @@ public interface InstructorProfileRepository extends JpaRepository<InstructorPro
         JOIN instructor_availabilities a ON i.id = a.instructor_id
         WHERE 
             (a.is_locked IS NULL OR a.is_locked = false) 
-            AND a.start_time <= :startTime 
-            AND a.end_time >= :endTime
             
-            -- 🔥 FIX 1: Lọc bỏ nếu đã có lịch dạy trùng giờ
-            -- 👉 Đã sửa: Check ID ở CẢ bảng class_schedules VÀ classes
-            -- 👉 Đã sửa: Chống bẫy NULL cho is_cancelled
+            -- Lấy TẤT CẢ các khoảng rảnh có giao với giờ book (Dù chỉ 1 phần)
+            AND a.start_time < :endTime 
+            AND a.end_time > :startTime
+            
+            -- FIX 1: Giữ nguyên logic check trùng lịch dạy
             AND NOT EXISTS (
                 SELECT 1 FROM class_schedules s 
                 LEFT JOIN classes c ON s.class_id = c.id
@@ -40,21 +40,28 @@ public interface InstructorProfileRepository extends JpaRepository<InstructorPro
                 AND (s.start_time < :endTime AND s.end_time > :startTime)
             )
             
-            -- 🔥 FIX 2: Lọc bỏ nếu giảng viên đã tự khóa lịch
+            -- FIX 2: Giữ nguyên logic check block bị khóa
             AND NOT EXISTS (
                 SELECT 1 FROM instructor_availabilities b 
                 WHERE b.instructor_id = i.id 
                 AND b.is_locked = true
                 AND (b.start_time < :endTime AND b.end_time > :startTime)
             )
+            
+        GROUP BY i.id
         
+        -- 🔥 ĐÂY LÀ CHÌA KHÓA: Tính tổng thời gian rảnh hợp lệ so với thời lượng book
+        HAVING 
+            SUM(EXTRACT(EPOCH FROM (LEAST(a.end_time, CAST(:endTime AS TIMESTAMP)) - GREATEST(a.start_time, CAST(:startTime AS TIMESTAMP)))))
+            = EXTRACT(EPOCH FROM (CAST(:endTime AS TIMESTAMP) - CAST(:startTime AS TIMESTAMP)))
+            
         ORDER BY 
             (
                 SELECT COALESCE(SUM(r.score_change), 0) 
                 FROM instructor_internal_ratings r 
                 WHERE r.instructor_id = i.id
-            ) DESC,      -- Ưu tiên 1: Điểm cao
-            a.created_at ASC  -- Ưu tiên 2: Đăng ký trước (Ai đến trước phục vụ trước)
+            ) DESC,
+            MIN(a.created_at) ASC 
             
         LIMIT 1
     """, nativeQuery = true)

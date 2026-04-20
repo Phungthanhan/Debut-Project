@@ -174,6 +174,7 @@
       @blueprint-change="handleBlueprintChange"
       @filter-coach="filterCoach"
       @search-op="searchOp"
+      @smart-booking="handleSmartBookingCoach" 
     />
 
     <ClassStudentsManager 
@@ -310,15 +311,16 @@ const openEditDrawer = async (row: any) => {
   formMode.value = 'EDIT';
   let formattedTimeSlot = '';
   if (row.startDate) {
-     const d = new Date(row.startDate);
-     formattedTimeSlot = new Date(d.getTime() - (d.getTimezoneOffset() * 60000)).toISOString().slice(0, 16);
+     // Dữ liệu API là "2026-04-26T19:30:00", nó đã chuẩn ISO rồi!
+     formattedTimeSlot = row.startDate; 
   }
   
   formData.value = { 
     id: row.id, title: row.title, blueprintId: row.blueprintId,
     coachId: row.instructorId, operatorId: row.operatorId,
     operatorStatus: row.operatorStatus, capacity: row.capacity || 10,
-    timeSlot: formattedTimeSlot, status: row.status,
+    timeSlot: formattedTimeSlot, // TRUYỀN NGÀY VÀO FORM MỞ LỚP
+    status: row.status,
     meetingUrl: row.meetingUrl || '', googleEventId: row.googleEventId || '',
     enrolledCount: row.enrolledCount || 0,
   };
@@ -443,10 +445,13 @@ const handleAddStudent = async (studentId: number) => {
 };
 
 // --- UTILITIES HIỂN THỊ ---
-const formatDate = (date: string) => {
-  if (!date) return 'Đang sắp xếp';
-  const d = new Date(date);
-  return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')} - ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;
+const formatDate = (dateString: string | null | undefined) => {
+  if (!dateString) return 'Chưa xếp lịch'; // Đổi lại text cho thân thiện hơn
+  
+  const d = new Date(dateString);
+  if (isNaN(d.getTime())) return 'Chưa xếp lịch'; // Handle invalid date strings
+  
+  return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')} - ${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}/${d.getFullYear()}`;
 };
 
 const getBlueprintName = (id: number) => {
@@ -462,6 +467,25 @@ const getStatusVariant = (s: string): 'default' | 'primary' | 'success' | 'warni
   COMPLETED: 'default',
   CANCELLED: 'destructive'
 }[s] as 'default' | 'primary' | 'success' | 'warning' | 'destructive' | 'secondary' | 'outline' | 'solid' || 'secondary');
+
+// Hàm xử lý khi Component con bắn tín hiệu yêu cầu Smart Booking
+const handleSmartBookingCoach = async (payload: { startTime: string, blueprintId: number, onComplete: Function }) => {
+  try {
+    // 1. Tìm thời lượng của Blueprint
+    const bp = blueprints.value.find(b => b.id === payload.blueprintId);
+    const duration = bp?.durationMinutes || 120; // Lấy duration hoặc mặc định 120p
+
+    // 2. Gọi AI Suggest từ Store
+    const bestCoachId = await adminStore.suggestCoach(payload.startTime, duration);
+    
+    // 3. Gọi callback truyền ID xuống Component con để tự fill
+    payload.onComplete(bestCoachId);
+
+  } catch (error) {
+    // Nếu có lỗi cũng phải tắt loading ở con
+    payload.onComplete(null); 
+  }
+};
 
 const formatStatus = (s: string) => ({ 
   DRAFT: 'Nháp', 

@@ -28,7 +28,9 @@ const getClassType = (pkg: any) =>
 // 🔥 BYPASS TYPESCRIPT ERROR & LẤY DỮ LIỆU UY TÍN TỪ API
 const difficulty = computed(() => (props.pkg as any).difficultyLevel);
 const enrolledCount = computed(() => (props.pkg as any).totalEnrolled);
-const coverImage = computed(() => (props.pkg as any).thumbnailUrl || props.pkg.image || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=800&auto=format&fit=crop');
+const coverImage = computed(() => {
+  return props.pkg.thumbnailUrl || props.pkg.image || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=800&auto=format&fit=crop';
+});
 </script>
 
 <template>

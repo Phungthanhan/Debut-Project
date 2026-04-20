@@ -20,7 +20,8 @@ public class OpenClassRequest {
     private Long coachId;
 
     @JsonProperty("timeSlot")
-    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm") // Đã đổi format để khớp với input type="datetime-local" của Vue
+    // 🔥 BẮT BUỘC PHẢI CÓ 'ss' VÌ VUE ĐANG GỬI XUỐNG CHUỖI CÓ CHỨA GIÂY (:00)
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")// Đã đổi format để khớp với input type="datetime-local" của Vue
     private LocalDateTime timeSlot;
 
     // 🔥 FIX: Mapping đúng với tên biến 'capacity' từ Frontend truyền xuống

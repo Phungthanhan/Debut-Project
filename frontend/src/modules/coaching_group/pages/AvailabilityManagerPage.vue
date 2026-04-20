@@ -101,15 +101,16 @@ const store = useCoachingGroupStore();
 // ==== CẤU HÌNH THỜI GIAN ====
 const timeSlots = [
   { id: 'MORNING', name: 'Sáng', startH: '08:00:00', endH: '12:00:00', icon: Sunrise },
-  { id: 'AFTERNOON', name: 'Chiều', startH: '13:00:00', endH: '17:00:00', icon: Sunny },
+  { id: 'AFTERNOON', name: 'Chiều', startH: '12:00:00', endH: '18:00:00', icon: Sunny }, // Sửa startH thành 12, endH thành 18
   { id: 'EVENING', name: 'Tối', startH: '18:00:00', endH: '22:00:00', icon: Moon }
 ];
 
 // Hàm phụ trợ dịch giờ sang ID buổi
 const mapTimeToId = (timeStr: string) => {
   const hour = parseInt(timeStr.split(':')[0]!);
-  if(hour >= 8 && hour < 13) return 'MORNING';
-  if(hour >= 13 && hour < 18) return 'AFTERNOON';
+  // Khớp chính xác với startH mới cấu hình ở trên
+  if(hour >= 8 && hour < 12) return 'MORNING'; 
+  if(hour >= 12 && hour < 18) return 'AFTERNOON'; 
   if(hour >= 18) return 'EVENING';
   return null;
 }

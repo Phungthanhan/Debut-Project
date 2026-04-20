@@ -106,7 +106,7 @@ const handleConfirmCancel = async () => {
   const success = await store.confirmCancelAndRefund(classId);
   if (success) {
     // Hủy thành công, bay về Ví Tín Dụng để user xem tiền vừa được hoàn
-    router.replace('/enrollment/coaching-group/wallet');
+    router.replace('/wallet');
   }
 };
 </script>

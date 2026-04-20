@@ -3,6 +3,8 @@ package org.example.goalinproject.enrollment.dto.response; // ðŸ‘ˆ Package chuáº
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
 import lombok.Data;
+import org.example.goalinproject.enrollment.enums.EClassType;
+
 import java.math.BigDecimal;
 
 @Data
@@ -27,4 +29,5 @@ public class PackageResponse {
 
     @JsonProperty("class_type_name")
     private String classTypeName;
+    private EClassType classTypeCode;
 }

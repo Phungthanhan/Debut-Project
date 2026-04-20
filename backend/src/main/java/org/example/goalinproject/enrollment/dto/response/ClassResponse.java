@@ -2,6 +2,8 @@ package org.example.goalinproject.enrollment.dto.response;
 
 import lombok.Builder;
 import lombok.Data;
+import org.example.goalinproject.enrollment.enums.EClassType;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -30,4 +32,6 @@ public class ClassResponse {
     private Integer capacity;
     private Integer enrolledCount;
     private Integer remainingSlots;
+
+    private EClassType classType;
 }

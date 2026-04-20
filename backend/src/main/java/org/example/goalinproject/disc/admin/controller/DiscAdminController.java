@@ -218,9 +218,11 @@ public class DiscAdminController {
     public ApiResponse<DiscImportResponse> importQuestions(
             @CurrentUser User user,
             @PathVariable Long templateId,
-            @RequestParam("file") MultipartFile file) {
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "mode", defaultValue = "APPEND") String mode) { // <-- Thêm tham số mode
 
-        DiscImportResponse result = discTestService.importQuestions(user, templateId, file);
+        // Truyền mode xuống service
+        DiscImportResponse result = discTestService.importQuestions(user, templateId, file, mode);
 
         return ApiResponse.<DiscImportResponse>builder()
                 .code(1000)
@@ -442,6 +444,16 @@ public class DiscAdminController {
 
         return ApiResponse.<String>builder()
                 .message("Đã mở khóa báo cáo.")
+                .build();
+    }
+
+    @DeleteMapping("/templates/{templateId}")
+    @PreAuthorize("hasAuthority('" + DiscPermissions.DISC_TEMPLATE_DELETE + "')")
+    public ApiResponse<Void> deleteTemplate(@PathVariable Long templateId) {
+        discTestService.deleteTemplate(templateId);
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã xóa vĩnh viễn đề thi nháp")
                 .build();
     }
 
