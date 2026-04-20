@@ -102,18 +102,16 @@
               >
                 <div
                   class="absolute top-0 left-0 w-full h-1.5 rounded-t-2xl"
-                  :class="
-                    item.type === 'CLASS' ? 'bg-blue-500' : 'bg-orange-400'
-                  "
+                  :class="item.type === 'CLASS' ? 'bg-blue-500' : (item.type === 'GROUP_COACHING' ? 'bg-emerald-500' : 'bg-orange-400')"
                 ></div>
 
                 <div class="flex justify-between items-start mb-3 mt-1">
                   <el-tag
-                    :type="item.type === 'CLASS' ? 'primary' : 'warning'"
+                    :type="getScheduleTypeColor(item.type)"
                     effect="light"
                     class="!border-none !rounded-lg font-bold tracking-wide"
                   >
-                    {{ item.type === "CLASS" ? "LỚP HỌC" : "COACHING" }}
+                    {{ getScheduleTypeName(item.type) }}
                   </el-tag>
 
                   <el-tag
@@ -289,6 +287,13 @@
                         class="!border-none font-bold !rounded-lg"
                         >CLASS</el-tag
                       >
+                      <el-tag
+                        :type="getScheduleTypeColor(item.type)"
+                        effect="light"
+                        class="!border-none font-bold !rounded-lg"
+                      >
+                        {{ getScheduleTypeName(item.type) }}
+                      </el-tag>
                       <span
                         class="font-extrabold text-lg text-slate-800 line-clamp-1"
                         >{{ item.class_name }}</span
@@ -515,6 +520,19 @@ const handleReject = (item: any) => {
       await store.confirmSchedule(item, "REJECTED", value);
     })
     .catch(() => {});
+};
+
+// --- FORMATTERS --- (Thêm vào phần này)
+const getScheduleTypeColor = (type: string) => {
+  if (type === 'CLASS') return 'primary';
+  if (type === 'GROUP_COACHING') return 'success'; // Màu xanh lá cho Group Coaching
+  return 'warning'; // Dành cho COACHING
+};
+
+const getScheduleTypeName = (type: string) => {
+  if (type === 'CLASS') return 'LỚP HỌC';
+  if (type === 'GROUP_COACHING') return 'GROUP COACHING';
+  return 'COACHING';
 };
 
 onMounted(() => {

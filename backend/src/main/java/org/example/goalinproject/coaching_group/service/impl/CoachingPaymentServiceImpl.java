@@ -170,6 +170,7 @@ public class CoachingPaymentServiceImpl implements CoachingPaymentService {
                     else if ("FIN".equals(prefix)) {
                         booking.setStatus(BookingStatus.CONFIRMED);
                         booking.setIsFullyPaid(true);
+                        booking.setWaitingSince(LocalDateTime.now());
                         classBookingRepository.save(booking);
 
                         ClassParticipation participation = new ClassParticipation();

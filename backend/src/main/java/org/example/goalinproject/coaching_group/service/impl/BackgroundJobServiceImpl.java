@@ -100,10 +100,26 @@ public class BackgroundJobServiceImpl implements BackgroundJobService {
                             .stream().map(Tag::getTagKey).collect(Collectors.toList());
 
             // --- 3.2. LẤY RỔ THẺ & LỊCH RẢNH CỦA HỌC SINH ---
+            // --- 3.2. LẤY RỔ THẺ & LỊCH RẢNH CỦA HỌC SINH ---
             List<Long> studentIdsInPool = sessionPool.stream().map(ClassBooking::getStudentId).collect(Collectors.toList());
             List<Long> bookingIdsInPool = sessionPool.stream().map(ClassBooking::getId).collect(Collectors.toList());
 
-            List<UserTag> dynamicUserTags = userTagRepository.findByUserIdIn(studentIdsInPool);
+            // 🔥 KÍNH LỌC THỜI GIAN: 1. Lấy danh sách Hành trình hiện tại của các học sinh
+            List<StudentJourney> activeJourneys = studentJourneyRepository.findByStudentIdInAndStatus(studentIdsInPool, JourneyStatus.IN_PROGRESS);
+            Map<Long, LocalDateTime> userJourneyStartMap = activeJourneys.stream()
+                    .collect(Collectors.toMap(StudentJourney::getStudentId, StudentJourney::getCreatedAt, (existing, replacement) -> existing));
+
+            // 🔥 KÍNH LỌC THỜI GIAN: 2. Lấy tất cả Thẻ và LỌC
+            List<UserTag> allDynamicTags = userTagRepository.findByUserIdIn(studentIdsInPool);
+            List<UserTag> dynamicUserTags = allDynamicTags.stream()
+                    .filter(tag -> {
+                        LocalDateTime journeyStart = userJourneyStartMap.get(tag.getUserId());
+                        // Nếu không có hành trình, hoặc thẻ không có assignedAt (data cũ), hoặc Thẻ được gắn SAU khi mua gói -> GIỮ LẠI
+                        if (journeyStart == null || tag.getAssignedAt() == null) return true;
+                        return !tag.getAssignedAt().isBefore(journeyStart);
+                    })
+                    .collect(Collectors.toList());
+
             List<Long> activeTagIds = dynamicUserTags.stream().map(UserTag::getTagId).collect(Collectors.toList());
             Map<Long, String> tagIdToKeyMap = activeTagIds.isEmpty() ? Map.of() :
                     tagRepository.findAllById(activeTagIds).stream()
@@ -122,8 +138,10 @@ public class BackgroundJobServiceImpl implements BackgroundJobService {
                             profile -> {
                                 Long uid = profile.getUser().getId();
                                 List<String> tags = new ArrayList<>();
+                                // Identity Tags (Luôn giữ)
                                 if (profile.getLatestDiscType() != null) tags.add("DISC_" + profile.getLatestDiscType());
                                 if (profile.getTargetType() != null) tags.add(profile.getTargetType());
+                                // Contextual Tags (Đã được lọc thời gian)
                                 tags.addAll(userDynamicTagsMap.getOrDefault(uid, new ArrayList<>()));
                                 return tags;
                             },
@@ -156,18 +174,65 @@ public class BackgroundJobServiceImpl implements BackgroundJobService {
             } else {
                 // LOGIC 2: Gom theo Độ tương đồng Tính cách/Thẻ (Dành cho Buổi 2 trở đi)
                 // Thuật toán: Nhóm các học viên có thẻ (Tag) giống nhau nhất vào chung 1 lớp
+//                List<ClassBooking> unassignedStudents = new ArrayList<>(sessionPool);
+//                int clusterIndex = 1;
+//
+//                while (!unassignedStudents.isEmpty()) {
+//                    // Lấy học sinh đầu tiên làm "Hạt nhân" (Centroid) cho cụm mới
+//                    ClassBooking centroid = unassignedStudents.remove(0);
+//                    List<String> centroidTags = studentTagsMap.getOrDefault(centroid.getStudentId(), new ArrayList<>());
+//
+//                    List<ClassBooking> currentCluster = new ArrayList<>();
+//                    currentCluster.add(centroid);
+//
+//                    // Tìm chủ đề (Dominant Tag) của hạt nhân này dựa trên yêu cầu của Blueprint
+//                    String dominantTag = "MIXED";
+//                    for (String bTag : blueprintTags) {
+//                        if (centroidTags.contains(bTag)) {
+//                            dominantTag = bTag;
+//                            break;
+//                        }
+//                    }
+//
+//                    // Quét các học sinh còn lại, nếu độ trùng khớp Tag > 50%, ném vào chung chậu
+//                    java.util.Iterator<ClassBooking> iterator = unassignedStudents.iterator();
+//                    while (iterator.hasNext()) {
+//                        ClassBooking candidate = iterator.next();
+//                        List<String> candidateTags = studentTagsMap.getOrDefault(candidate.getStudentId(), new ArrayList<>());
+//
+//                        // Tính điểm trùng khớp (Jaccard Index đơn giản)
+//                        long commonTags = centroidTags.stream().filter(candidateTags::contains).count();
+//                        int totalTags = Math.max(centroidTags.size(), candidateTags.size());
+//
+//                        // Nếu trùng Tag chủ đạo (dominantTag) HOẶC độ tương đồng chung > 50%
+//                        boolean hasDominant = !dominantTag.equals("MIXED") && candidateTags.contains(dominantTag);
+//                        boolean isSimilar = totalTags > 0 && ((double) commonTags / totalTags) >= 0.5;
+//
+//                        // Ở Deep-dive, ta cũng phải lỏng tay với Lịch (Ai cũng có thể học)
+//                        // Nên ta ưu tiên ghép nếu tính cách hợp.
+//                        if (hasDominant || isSimilar || unassignedStudents.size() < minStudents) {
+//                            currentCluster.add(candidate);
+//                            iterator.remove(); // Bốc ra khỏi hàng đợi
+//                        }
+//                    }
+//
+//                    clusters.put("Nhóm " + clusterIndex + ": " + dominantTag, currentCluster);
+//                    clusterIndex++;
+//                }
+                // LOGIC 2: NÂNG CẤP - GOM THEO TAG VÀ BẮT BUỘC KHỚP LỊCH (Deep-dive)
                 List<ClassBooking> unassignedStudents = new ArrayList<>(sessionPool);
                 int clusterIndex = 1;
 
                 while (!unassignedStudents.isEmpty()) {
-                    // Lấy học sinh đầu tiên làm "Hạt nhân" (Centroid) cho cụm mới
+                    // 1. Lấy học sinh đầu tiên làm "Hạt nhân" (Centroid)
                     ClassBooking centroid = unassignedStudents.remove(0);
                     List<String> centroidTags = studentTagsMap.getOrDefault(centroid.getStudentId(), new ArrayList<>());
+                    List<BookingTimeSlot> centroidSlots = timeSlotsMap.getOrDefault(centroid.getId(), new ArrayList<>());
 
                     List<ClassBooking> currentCluster = new ArrayList<>();
                     currentCluster.add(centroid);
 
-                    // Tìm chủ đề (Dominant Tag) của hạt nhân này dựa trên yêu cầu của Blueprint
+                    // 2. Tìm Tag chủ đạo (Dominant Tag) của hạt nhân
                     String dominantTag = "MIXED";
                     for (String bTag : blueprintTags) {
                         if (centroidTags.contains(bTag)) {
@@ -176,29 +241,59 @@ public class BackgroundJobServiceImpl implements BackgroundJobService {
                         }
                     }
 
-                    // Quét các học sinh còn lại, nếu độ trùng khớp Tag > 50%, ném vào chung chậu
+                    // 3. Quét các học sinh còn lại để ghép nhóm
                     java.util.Iterator<ClassBooking> iterator = unassignedStudents.iterator();
                     while (iterator.hasNext()) {
                         ClassBooking candidate = iterator.next();
                         List<String> candidateTags = studentTagsMap.getOrDefault(candidate.getStudentId(), new ArrayList<>());
+                        List<BookingTimeSlot> candidateSlots = timeSlotsMap.getOrDefault(candidate.getId(), new ArrayList<>());
 
-                        // Tính điểm trùng khớp (Jaccard Index đơn giản)
+                        // --- ĐIỀU KIỆN 1: KHỚP LỊCH (BẮT BUỘC) ---
+                        // Phải có ít nhất 1 slot (Thứ + Ca) giống với "Hạt nhân"
+                        boolean hasMatchingSchedule = false;
+
+                        // Nếu học sinh linh hoạt hoàn toàn (không đăng ký slot nào) -> Cho qua luôn
+                        if (candidateSlots.isEmpty() || centroidSlots.isEmpty()) {
+                            hasMatchingSchedule = true;
+                        } else {
+                            // Tìm xem có khung giờ nào rảnh chung không
+                            for (BookingTimeSlot cSlot : centroidSlots) {
+                                for (BookingTimeSlot candSlot : candidateSlots) {
+                                    if (cSlot.getDayOfWeek() == candSlot.getDayOfWeek() &&
+                                            cSlot.getTimeSlot().equals(candSlot.getTimeSlot())) {
+                                        hasMatchingSchedule = true;
+                                        break;
+                                    }
+                                }
+                                if (hasMatchingSchedule) break;
+                            }
+                        }
+
+                        // NẾU KHÔNG KHỚP LỊCH -> BỎ QUA NGAY LẬP TỨC, không cần xét Tag
+                        if (!hasMatchingSchedule) {
+                            continue;
+                        }
+
+                        // --- ĐIỀU KIỆN 2: KHỚP TAG (TỐI ƯU HÓA) ---
                         long commonTags = centroidTags.stream().filter(candidateTags::contains).count();
                         int totalTags = Math.max(centroidTags.size(), candidateTags.size());
 
-                        // Nếu trùng Tag chủ đạo (dominantTag) HOẶC độ tương đồng chung > 50%
                         boolean hasDominant = !dominantTag.equals("MIXED") && candidateTags.contains(dominantTag);
                         boolean isSimilar = totalTags > 0 && ((double) commonTags / totalTags) >= 0.5;
 
-                        // Ở Deep-dive, ta cũng phải lỏng tay với Lịch (Ai cũng có thể học)
-                        // Nên ta ưu tiên ghép nếu tính cách hợp.
-                        if (hasDominant || isSimilar || unassignedStudents.size() < minStudents) {
+                        // Nếu khớp Lịch VÀ (Khớp Tag chủ đạo HOẶC Giống nhau > 50% HOẶC Lớp đang thiếu người)
+                        if (hasDominant || isSimilar || currentCluster.size() < minStudents) {
                             currentCluster.add(candidate);
                             iterator.remove(); // Bốc ra khỏi hàng đợi
                         }
                     }
 
-                    clusters.put("Nhóm " + clusterIndex + ": " + dominantTag, currentCluster);
+                    // 4. Lưu lại chậu (Cluster) đã gom
+                    // Gắn thêm thông tin Lịch vào tên nhóm để dễ nhìn
+                    String scheduleHint = centroidSlots.isEmpty() ? "FLEXIBLE" :
+                            (centroidSlots.get(0).getDayOfWeek() + "_" + centroidSlots.get(0).getTimeSlot());
+
+                    clusters.put("Nhóm " + clusterIndex + ": " + dominantTag + " | Lịch: " + scheduleHint, currentCluster);
                     clusterIndex++;
                 }
             }
@@ -338,7 +433,7 @@ public class BackgroundJobServiceImpl implements BackgroundJobService {
     }
 
     // =======================================================================
-    // JOB 7.2: CƠ CHẾ NỚI LỎNG (FALLBACK LOGIC)
+    // JOB 7.2: CƠ CHẾ NỚI LỎNG (FALLBACK LOGIC - VỚT HỌC VIÊN CHỜ LÂU)
     // =======================================================================
     @Override
     @Transactional
@@ -360,7 +455,7 @@ public class BackgroundJobServiceImpl implements BackgroundJobService {
             return FallbackJobResponse.builder().classesUpscaled(0).notificationsSent(0).build();
         }
 
-        // 2. Nhóm lại theo Chặng học (Giống hệt bước 2 của matchClasses)
+        // 2. Nhóm lại theo [Chặng học + Buổi học] để không ghép nhầm khóa
         Map<String, List<ClassBooking>> groupedBySession = longWaitingPool.stream()
                 .filter(b -> b.getPathwayId() != null && b.getTargetSessionIndex() != null)
                 .collect(Collectors.groupingBy(b -> b.getPathwayId() + "_" + b.getTargetSessionIndex()));
@@ -374,30 +469,81 @@ public class BackgroundJobServiceImpl implements BackgroundJobService {
             CoachingPathway pathway = pathwayRepository.findById(pathwayId).orElse(null);
             if (pathway == null) continue;
 
-            // 🔥 BƯỚC ĐỘT PHÁ: NỚI LỎNG SĨ SỐ MINIMUM (VD: Từ 6 xuống 4)
+            // 🔥 NỚI LỎNG SĨ SỐ: Giảm đi 2 người so với cấu hình gốc (Tối thiểu là 1)
             int relaxedMinStudents = Math.max((pathway.getMinStudents() != null ? pathway.getMinStudents() : 6) - 2, 1);
             int maxStudents = pathway.getMaxStudents() != null ? pathway.getMaxStudents() : 12;
 
-            // Để đơn giản logic Fallback (vì tụi nó chờ lâu quá rồi), ta KHÔNG CẦN NHÌN TAG NỮA, chỉ gom theo Giờ Rảnh
+            // Lấy danh sách lịch rảnh của tất cả học sinh trong chặng này
             List<Long> bookingIdsInPool = sessionPool.stream().map(ClassBooking::getId).collect(Collectors.toList());
             Map<Long, List<BookingTimeSlot>> timeSlotsMap = bookingTimeSlotRepository.findByBookingIdIn(bookingIdsInPool)
                     .stream()
                     .collect(Collectors.groupingBy(BookingTimeSlot::getBookingId));
 
-            Map<String, List<ClassBooking>> clusters = sessionPool.stream().collect(Collectors.groupingBy(booking -> {
-                List<BookingTimeSlot> mySlots = timeSlotsMap.getOrDefault(booking.getId(), new ArrayList<>());
-                if (!mySlots.isEmpty()) {
-                    BookingTimeSlot firstSlot = mySlots.get(0);
-                    return firstSlot.getDayOfWeek().name() + "_" + firstSlot.getTimeSlot();
-                }
-                return "FLEXIBLE_TIME";
-            }));
+            // =================================================================
+            // 🔥 THUẬT TOÁN GOM NHÓM: TÌM GIAO ĐIỂM LỊCH RẢNH (OVERLAP)
+            // =================================================================
+            Map<String, List<ClassBooking>> clusters = new java.util.HashMap<>();
+            List<ClassBooking> unassignedStudents = new ArrayList<>(sessionPool);
 
+            while (!unassignedStudents.isEmpty()) {
+                // Lấy người đầu tiên làm "Hạt nhân"
+                ClassBooking centroid = unassignedStudents.remove(0);
+                List<BookingTimeSlot> centroidSlots = timeSlotsMap.getOrDefault(centroid.getId(), new ArrayList<>());
+
+                List<ClassBooking> currentCluster = new ArrayList<>();
+                currentCluster.add(centroid);
+
+                // Khởi tạo lịch học đại diện cho nhóm (Mặc định lấy ca đầu của hạt nhân)
+                String sharedTimeSlot = centroidSlots.isEmpty() ? "FLEXIBLE_TIME" :
+                        (centroidSlots.get(0).getDayOfWeek().name() + "_" + centroidSlots.get(0).getTimeSlot());
+
+                // Quét các người còn lại để xem ai có ca rảnh khớp không
+                java.util.Iterator<ClassBooking> iterator = unassignedStudents.iterator();
+                while (iterator.hasNext()) {
+                    ClassBooking candidate = iterator.next();
+                    List<BookingTimeSlot> candidateSlots = timeSlotsMap.getOrDefault(candidate.getId(), new ArrayList<>());
+
+                    boolean hasMatchingSchedule = false;
+
+                    // Nếu 1 trong 2 người linh hoạt giờ giấc (không đăng ký) -> Chấp nhận luôn
+                    if (centroidSlots.isEmpty() || candidateSlots.isEmpty()) {
+                        hasMatchingSchedule = true;
+                    } else {
+                        // So sánh chéo xem có bất kỳ ca nào trùng nhau không
+                        for (BookingTimeSlot cSlot : centroidSlots) {
+                            for (BookingTimeSlot candSlot : candidateSlots) {
+                                if (cSlot.getDayOfWeek() == candSlot.getDayOfWeek() &&
+                                        cSlot.getTimeSlot().equals(candSlot.getTimeSlot())) {
+
+                                    hasMatchingSchedule = true;
+                                    // Chốt ca trùng này làm lịch chính thức của nhóm
+                                    sharedTimeSlot = cSlot.getDayOfWeek().name() + "_" + cSlot.getTimeSlot();
+                                    break;
+                                }
+                            }
+                            if (hasMatchingSchedule) break;
+                        }
+                    }
+
+                    // Vớt vào nhóm nếu khớp lịch
+                    if (hasMatchingSchedule) {
+                        currentCluster.add(candidate);
+                        iterator.remove();
+                    }
+                }
+
+                // Tránh ghi đè nếu key trùng nhau, thêm random dể phân biệt các nhóm cùng giờ
+                clusters.put(sharedTimeSlot + " (" + System.nanoTime() % 1000 + ")", currentCluster);
+            }
+
+            // =================================================================
+            // TIẾN HÀNH RÃ LỚP DỰA TRÊN SĨ SỐ ĐÃ NỚI LỎNG
+            // =================================================================
             for (Map.Entry<String, List<ClassBooking>> clusterEntry : clusters.entrySet()) {
-                String timeSlotKey = clusterEntry.getKey();
+                String timeSlotKey = clusterEntry.getKey().split(" \\(")[0]; // Bỏ phần random đi khi hiển thị
                 List<ClassBooking> cluster = clusterEntry.getValue();
 
-                // Dùng sĩ số nới lỏng (relaxedMinStudents) để cắt lớp
+                // Dùng sĩ số đã nới lỏng (relaxedMinStudents) để ép tạo lớp
                 while (cluster.size() >= relaxedMinStudents) {
                     int takeCount = Math.min(cluster.size(), maxStudents);
                     List<ClassBooking> matchedChunk = new ArrayList<>(cluster.subList(0, takeCount));
@@ -406,19 +552,28 @@ public class BackgroundJobServiceImpl implements BackgroundJobService {
                     draftClass.setStatus(ClassStatus.DRAFT);
                     draftClass.setBlueprintId(blueprintId);
                     draftClass.setTargetStudentCount(maxStudents);
-                    // Đánh dấu chữ "FALLBACK" để Admin biết lớp này bị nới lỏng sĩ số/tag
+
+                    // Gắn nhãn FALLBACK + Giờ học để Admin biết
                     draftClass.setTitle(String.format("Đề xuất (FALLBACK): %s (Buổi %d) - [%s]", pathway.getName(), sessionIndex, timeSlotKey));
+
+                    // Ghi nhận mã AI để Frontend hiển thị dễ dàng
+                    draftClass.setAiMatchingGroupId(timeSlotKey);
+                    draftClass.setSchedulePattern(timeSlotKey);
+
                     draftClass.setClassTypeId(targetTypeId);
+                    draftClass.setPrice(pathway.getPrice());
                     draftClass.setRequiresPaymentBeforeConfirm(true);
                     draftClass = classRepository.save(draftClass);
                     classesUpscaled++;
 
+                    // Chuyển học sinh vào Lớp Nháp vừa tạo
                     for (ClassBooking booking : matchedChunk) {
                         booking.setMatchedClassId(draftClass.getId());
                         booking.setStatus(BookingStatus.PROPOSED_MATCH);
                         classBookingRepository.save(booking);
-                        notificationsSent++; // Tương lai có thể cắm logic gửi mail ở đây
+                        notificationsSent++; // Tương lai có thể cắm logic Push Noti / Email ở đây
                     }
+
                     cluster.subList(0, takeCount).clear();
                 }
             }
