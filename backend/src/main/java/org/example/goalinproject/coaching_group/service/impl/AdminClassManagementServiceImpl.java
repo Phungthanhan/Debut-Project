@@ -211,6 +211,7 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                 participation.setStudentId(profileId);
                 participation.setLeadStatus(org.example.goalinproject.class_preparation.enums.LeadStatus.CONVERTED);
                 participation.setStatus(org.example.goalinproject.enrollment.enums.ParticipationStatus.STUDYING);
+                System.out.println("chay day r");
                 classParticipationRepository.save(participation);
 
                 // Gửi mail báo học viên đã có suất vào thẳng lớp học

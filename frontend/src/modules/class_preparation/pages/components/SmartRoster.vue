@@ -51,15 +51,16 @@
           <el-avatar
             :size="40"
             :src="s.avatar"
-            class="bg-blue-100 text-blue-600 font-bold"
+            class="bg-blue-100 text-blue-600 font-bold shrink-0"
           >
             {{ s.full_name?.charAt(0) || "U" }}
           </el-avatar>
-          <div>
-            <div class="font-bold text-gray-800 truncate pr-10">
+          
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-gray-800 truncate pr-6" :title="s.full_name">
               {{ s.full_name }}
             </div>
-            <div class="text-xs text-gray-500 truncate">
+            <div class="text-xs text-gray-500 truncate" :title="s.school_name">
               {{ s.school_name }}
             </div>
           </div>

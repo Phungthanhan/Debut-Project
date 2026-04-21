@@ -178,6 +178,7 @@ public class CoachingPaymentServiceImpl implements CoachingPaymentService {
                         Long profileId = studentProfileRepository.findByUserId(booking.getStudentId()).get().getId();
                         participation.setStudentId(profileId);
                         participation.setLeadStatus(org.example.goalinproject.class_preparation.enums.LeadStatus.CONVERTED);
+                        participation.setStatus(org.example.goalinproject.enrollment.enums.ParticipationStatus.REGISTERED);
                         classParticipationRepository.save(participation);
 
                         log.info("Booking {} CONFIRMED. Student {} officially joined class {}.",
