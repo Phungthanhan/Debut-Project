@@ -118,7 +118,7 @@ public class OperatingServiceImpl implements OperatingService {
                 operatorId, status, startDateTime, endDateTime
         );
 
-        // 🔥 Tải trước Map các loại lớp để tránh N+1 Query
+        // Tải trước Map các loại lớp để tránh N+1 Query
         Map<Long, String> classTypeMap = classTypeRepository.findAll().stream()
                 .collect(Collectors.toMap(ClassType::getId, ct -> ct.getCode().name()));
 
@@ -132,9 +132,15 @@ public class OperatingServiceImpl implements OperatingService {
                     var clazzOpt = classRepository.findById(s.getClassId());
                     if (clazzOpt.isPresent()) {
                         var clazz = clazzOpt.get();
+
+                        // 🔥 KIỂM TRA HỦY: Bỏ qua hoàn toàn nếu Lớp Học đã bị hủy
+                        if (String.valueOf(clazz.getStatus()).contains("CANCEL")) {
+                            continue;
+                        }
+
                         className = clazz.getTitle();
 
-                        // 🔥 PHÂN LOẠI LỚP: Nếu là GROUP_COACHING thì đổi type
+                        // PHÂN LOẠI LỚP: Nếu là GROUP_COACHING thì đổi type
                         if (clazz.getClassTypeId() != null && classTypeMap.containsKey(clazz.getClassTypeId())) {
                             if ("GROUP_COACHING".equals(classTypeMap.get(clazz.getClassTypeId()))) {
                                 scheduleType = "GROUP_COACHING";
@@ -177,7 +183,7 @@ public class OperatingServiceImpl implements OperatingService {
 
                 result.add(MyScheduleResponse.builder()
                         .id(s.getId())
-                        .type(scheduleType) // 🔥 ĐÃ TRUYỀN BIẾN ĐỘNG VÀO ĐÂY
+                        .type(scheduleType)
                         .className(className)
                         .startTime(s.getStartTime())
                         .endTime(s.getEndTime())
@@ -199,11 +205,15 @@ public class OperatingServiceImpl implements OperatingService {
 
         if ("PENDING".equalsIgnoreCase(status)) {
             // === CASE A: PENDING -> Lấy COACHING SESSION (Gói to) ===
-            // Cần đảm bảo Repository có hàm: findByOperatorIdAndOperatorStatus
             List<CoachingSession> sessions = coachingSessionRepository.findByOperatorIdAndOperatorStatus(operatorId, EOperatorStatus.PENDING);
 
             for (CoachingSession session : sessions) {
                 try {
+                    // 🔥 KIỂM TRA HỦY: Bỏ qua hoàn toàn nếu Khóa Coaching đã bị hủy
+                    if (String.valueOf(session.getStatus()).contains("CANCEL")) {
+                        continue;
+                    }
+
                     String teacherName = "Unknown";
                     // Lấy thông tin GV từ Session
                     if (session.getInstructorId() != null) {
@@ -225,7 +235,6 @@ public class OperatingServiceImpl implements OperatingService {
                         if (!matchTopic && !matchTeacher) continue;
                     }
 
-                    // Tính toán thời gian Start/End của cả chuỗi Session (để hiển thị tổng quát)
                     List<CoachingSlot> slots = coachingSlotRepository.findBySessionId(session.getId());
                     LocalDateTime sessionStart = LocalDateTime.now();
                     LocalDateTime sessionEnd = LocalDateTime.now();
@@ -235,10 +244,9 @@ public class OperatingServiceImpl implements OperatingService {
                         sessionEnd = slots.stream().map(CoachingSlot::getEndTime).max(LocalDateTime::compareTo).orElse(LocalDateTime.now());
                     }
 
-                    // Map sang Response với Type đặc biệt
                     result.add(MyScheduleResponse.builder()
-                            .id(session.getId()) // ID này là SessionID
-                            .type("COACHING_SESSION") // FE sẽ dựa vào đây để hiển thị khác biệt
+                            .id(session.getId())
+                            .type("COACHING_SESSION")
                             .className(displayTitle + " (" + slots.size() + " buổi)")
                             .startTime(sessionStart)
                             .endTime(sessionEnd)
@@ -255,13 +263,17 @@ public class OperatingServiceImpl implements OperatingService {
 
         } else {
             // === CASE B: ACCEPTED/REJECTED -> Lấy COACHING SLOT (Buổi lẻ) ===
-            // Logic cũ: Hiển thị từng slot lên lịch làm việc
             List<CoachingSlot> coachingSlots = coachingSlotRepository.findByOperatorIdAndOperatorStatusAndStartTimeBetween(
                     operatorId, status, startDateTime, endDateTime
             );
 
             for (CoachingSlot s : coachingSlots) {
                 try {
+                    // 🔥 KIỂM TRA HỦY: Bỏ qua nếu chính buổi học lẻ (Slot) này bị hủy
+                    if (String.valueOf(s.getStatus()).contains("CANCEL")) {
+                        continue;
+                    }
+
                     String teacherName = "Unknown";
                     String topic = (s.getTopic() != null ? s.getTopic() : "N/A");
 
@@ -269,6 +281,12 @@ public class OperatingServiceImpl implements OperatingService {
                         var sessionOpt = coachingSessionRepository.findById(s.getSessionId());
                         if (sessionOpt.isPresent()) {
                             var session = sessionOpt.get();
+
+                            // 🔥 KIỂM TRA HỦY: Bỏ qua nếu cả Khóa (Session) chứa buổi học này đã bị hủy
+                            if (String.valueOf(session.getStatus()).contains("CANCEL")) {
+                                continue;
+                            }
+
                             if (s.getTopic() == null) topic = session.getTitle();
 
                             if (session.getInstructorId() != null) {
@@ -295,7 +313,7 @@ public class OperatingServiceImpl implements OperatingService {
                     }
 
                     result.add(MyScheduleResponse.builder()
-                            .id(s.getId()) // ID này là SlotID
+                            .id(s.getId())
                             .type("COACHING")
                             .className(displayTitle)
                             .startTime(s.getStartTime())
