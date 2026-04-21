@@ -1,3 +1,4 @@
+// frontend/src/modules/enrollment/pages/PackageDetailPage.vue
 <script setup lang="ts">
 import { ref, onMounted, computed, defineAsyncComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -22,21 +23,40 @@ const selectedClassId = ref<number | null>(null);
 const showBookingWizard = ref(false);
 
 onMounted(async () => {
-  await store.fetchPackageDetail(packageId);
-  if (store.packages.length === 0) {
-    await store.fetchPackages();
-  }
+  // Chạy song song cả lấy chi tiết lẫn lấy danh sách để có data "bù đắp"
+  await Promise.all([
+    store.fetchPackageDetail(packageId),
+    store.packages.length === 0 ? store.fetchPackages() : Promise.resolve()
+  ]);
   
   if (nearestClass.value) {
     selectedClassId.value = nearestClass.value.id;
   }
 });
 
-// 🔥 LẤY ĐÚNG DATA PHẲNG (An toàn)
+// 🔥 LẤY ĐÚNG DATA PHẲNG VÀ FIX LỖI THIẾU ẢNH TỪ BACKEND
 const packageInfo = computed(() => {
   const rawData = store.currentPackage as any;
   if (!rawData) return null;
-  return rawData.result ? rawData.result : rawData;
+  const detail = rawData.result ? rawData.result : rawData;
+
+  // Tìm gói trong danh sách tổng để "mượn" data bị null ở API chi tiết
+  const pkgInList = store.packages.find((p: any) => p.id === packageId) as any;
+  
+  // Tổng hợp ảnh từ các nguồn (API Detail -> API List -> Fallback)
+  const mergedImg = detail.thumbnailUrl || detail.thumbnail_url || detail.thumbnail || detail.image 
+                 || pkgInList?.thumbnailUrl || pkgInList?.thumbnail_url || pkgInList?.thumbnail || pkgInList?.image;
+
+  // Chuẩn hóa tên loại và số lượng
+  const typeName = detail.classTypeName || detail.class_type_name || pkgInList?.classTypeName || pkgInList?.class_type_name || 'Khóa Học Chuyên Sâu';
+  const maxStudents = detail.targetStudentCount || detail.target_student_count || pkgInList?.targetStudentCount || pkgInList?.target_student_count;
+
+  return {
+    ...detail,
+    thumbnailUrl: mergedImg,
+    classTypeName: typeName !== 'N/A' ? typeName : 'Khóa Học Chuyên Sâu',
+    targetStudentCount: maxStudents
+  };
 });
 
 const isValidPackage = computed(() => packageInfo.value && packageInfo.value.id);
@@ -102,9 +122,9 @@ const handleRelatedClick = (id: number) => {
       <div class="bg-white border-b border-gray-200">
         <div class="container mx-auto px-4 py-8 flex flex-col lg:flex-row gap-8 items-center">
           
-          <div class="w-full lg:w-1/3 aspect-video rounded-2xl overflow-hidden shadow-md shrink-0">
+          <div class="w-full lg:w-1/3 aspect-video rounded-2xl overflow-hidden shadow-md shrink-0 bg-gray-100">
             <img 
-              :src="packageInfo.thumbnailUrl || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=800'" 
+              :src="packageInfo.thumbnailUrl || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=800&auto=format&fit=crop'" 
               class="w-full h-full object-cover"
             />
           </div>
@@ -112,7 +132,7 @@ const handleRelatedClick = (id: number) => {
           <div class="flex-1 flex flex-col gap-4">
             <div class="flex flex-wrap items-center gap-2">
               <span class="px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-bold uppercase tracking-wider">
-                {{ packageInfo.classTypeName !== 'N/A' ? packageInfo.classTypeName : 'Khóa Học Chuyên Sâu' }}
+                {{ packageInfo.classTypeName }}
               </span>
               <span class="px-3 py-1 border border-gray-200 text-gray-600 rounded-full text-xs font-bold uppercase">
                 Mức độ: {{ difficultyText }}
@@ -129,7 +149,7 @@ const handleRelatedClick = (id: number) => {
             <div class="flex items-center gap-6 text-sm text-gray-500">
               <div class="flex items-center gap-1.5">
                 <Star class="w-4 h-4 text-orange-400 fill-current" />
-                <span class="font-bold text-gray-900">4.9</span> (120 đánh giá)
+                <span class="font-bold text-gray-900">{{ packageInfo.ratingAvg || '4.9' }}</span> ({{ packageInfo.totalReview || '120' }} đánh giá)
               </div>
               <div class="flex items-center gap-1.5">
                 <Users class="w-4 h-4" />
@@ -151,7 +171,7 @@ const handleRelatedClick = (id: number) => {
                 Tổng quan khóa học
               </h3>
               <div class="prose prose-blue max-w-none text-gray-600 leading-relaxed text-justify">
-                <p>{{ packageInfo.description || 'Chương trình được thiết kế bài bản, tập trung vào thực chiến giúp bạn nắm vững kiến thức ngay tại lớp.' }}</p>
+                <p>{{ packageInfo.description || 'Chương trình được thiết kế bài bản, tập trung vào thực chiến giúp bạn nắm vững kiến thức nền tảng và vận dụng ngay tại lớp.' }}</p>
               </div>
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
@@ -221,16 +241,16 @@ const handleRelatedClick = (id: number) => {
                   <div class="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-blue-500 text-white font-bold shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm relative z-10">1</div>
                   <div class="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-5 rounded-xl bg-gray-50 border border-gray-100 shadow-sm">
                     <div class="text-xs font-bold text-blue-600 uppercase mb-1">Giai đoạn 1</div>
-                    <h4 class="font-bold text-gray-900 text-lg mb-2">Đánh giá năng lực</h4>
-                    <p class="text-sm text-gray-600">Thực hiện bài test đầu vào để Mentor hiểu rõ điểm mạnh và điểm yếu cốt lõi của bạn.</p>
+                    <h4 class="font-bold text-gray-900 text-lg mb-2">Nền tảng & Đánh giá</h4>
+                    <p class="text-sm text-gray-600">Thực hiện bài test đầu vào và nắm bắt các tư duy căn bản nhất của bộ môn.</p>
                   </div>
                 </div>
                 <div class="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group">
                   <div class="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-orange-500 text-white font-bold shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm relative z-10">2</div>
                   <div class="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-5 rounded-xl bg-gray-50 border border-gray-100 shadow-sm">
                     <div class="text-xs font-bold text-orange-600 uppercase mb-1">Giai đoạn 2</div>
-                    <h4 class="font-bold text-gray-900 text-lg mb-2">Học tập & Tương tác</h4>
-                    <p class="text-sm text-gray-600">Tham gia các buổi học tương tác trực tiếp. Thực hành các case study và giải quyết vấn đề.</p>
+                    <h4 class="font-bold text-gray-900 text-lg mb-2">Thực hành & Case Study</h4>
+                    <p class="text-sm text-gray-600">Tham gia tương tác trực tiếp. Áp dụng công cụ và giải quyết các bài toán thực tế.</p>
                   </div>
                 </div>
               </div>

@@ -134,9 +134,6 @@ public class CoachingPaymentServiceImpl implements CoachingPaymentService {
     // =================================================================
     // HÀM PRIVATE: XỬ LÝ KHI GIAO DỊCH VNPAY THÀNH CÔNG (MÃ 00)
     // =================================================================
-    // =================================================================
-    // HÀM PRIVATE: XỬ LÝ KHI GIAO DỊCH VNPAY THÀNH CÔNG (MÃ 00)
-    // =================================================================
     private void processSuccessfulPayment(PaymentTransaction txn, String vnp_TransactionNo) {
         // 1. Cập nhật giao dịch thành công
         txn.setStatus(TransactionStatus.PAID);
