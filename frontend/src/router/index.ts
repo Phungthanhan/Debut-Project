@@ -13,7 +13,7 @@ import NotFoundView from "@/modules/NotFoundView.vue";
 import { affiliateRoutes } from "@/modules/affiliate/router";
 import { lmsAffiliateRoutes } from '@/modules/lms_affiliate/router';
 import authRoutes from "@/modules/auth/router";
-import { adminProfileRoute, instructorProfileRoute, studentProfileRoute } from "@/modules/profiles_roles/router";
+import { adminProfileRoute, instructorProfileRoute, studentProfileRoute } from "@/modules/Profiles_roles/router";
 import adminRoutes from "@/modules/user_management/router";
 import superAdminRoutes from "@/modules/system_governance/router";
 import publicRoutes from "@/modules/public_pages/router";

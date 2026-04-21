@@ -7,7 +7,7 @@
     size="500px"
     :with-header="false"
     destroy-on-close
-    class="profile-drawer"
+    append-to-body   class="profile-drawer"
   >
     <div class="h-full flex flex-col bg-white" v-loading="loading">
       <div
@@ -203,9 +203,18 @@ const handleSave = () => {
 </script>
 
 <style>
+.profile-drawer {
+  height: 100vh !important;
+  margin-top: 0 !important;
+}
+
 .profile-drawer .el-drawer__body {
   padding: 0 !important;
+  /* Đảm bảo nội dung bên trong cũng dàn đều */
+  display: flex;
+  flex-direction: column;
 }
+
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
 }

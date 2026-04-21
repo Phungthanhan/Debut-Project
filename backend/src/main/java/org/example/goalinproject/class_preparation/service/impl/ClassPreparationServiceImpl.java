@@ -568,6 +568,10 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
         log.info("Found {} coaching slots for Instructor ID {}", coachingSlots.size(), instructorId);
 
         for (CoachingSlot slot : coachingSlots) {
+
+            if ("CANCELLED".equalsIgnoreCase(slot.getStatus())) {
+                continue;
+            }
             var sessionOpt = coachingSessionRepository.findById(slot.getSessionId());
 
             String title = "Coaching 1-1";

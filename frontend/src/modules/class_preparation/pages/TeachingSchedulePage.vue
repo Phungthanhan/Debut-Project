@@ -75,69 +75,66 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-2">
-        <div
-          class="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl p-4 text-white shadow-lg shadow-indigo-200"
-        >
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-2">
+        <div class="col-span-2 lg:col-span-1 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl p-4 text-white shadow-lg shadow-indigo-200">
           <div class="text-indigo-100 text-sm font-medium mb-1">
             Tổng slot dạy
           </div>
           <div class="text-3xl font-bold">{{ stats.total }}</div>
         </div>
-        <div
-          class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm flex items-center justify-between"
-        >
+        
+        <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm flex items-center justify-between">
           <div>
-            <div
-              class="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1"
-            >
-              Lớp học / Workshop
+            <div class="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">
+              Lớp / Workshop
             </div>
             <div class="text-2xl font-bold text-gray-800">
               {{ stats.classCount }}
             </div>
           </div>
-          <div
-            class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center"
-          >
+          <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
             <el-icon size="20"><Reading /></el-icon>
           </div>
         </div>
-        <div
-          class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm flex items-center justify-between"
-        >
+
+        <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm flex items-center justify-between">
           <div>
-            <div
-              class="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1"
-            >
+            <div class="text-gray-500 text-[10px] font-bold uppercase tracking-wider mb-1">
+              Coaching Group
+            </div>
+            <div class="text-2xl font-bold text-gray-800">
+              {{ stats.groupCoachingCount }}
+            </div>
+          </div>
+          <div class="w-10 h-10 rounded-full bg-teal-50 text-teal-600 flex items-center justify-center">
+            <el-icon size="20"><Connection /></el-icon>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm flex items-center justify-between">
+          <div>
+            <div class="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">
               Coaching 1-1
             </div>
             <div class="text-2xl font-bold text-gray-800">
               {{ stats.coachingCount }}
             </div>
           </div>
-          <div
-            class="w-10 h-10 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center"
-          >
+          <div class="w-10 h-10 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center">
             <el-icon size="20"><ChatDotRound /></el-icon>
           </div>
         </div>
-        <div
-          class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm flex items-center justify-between"
-        >
+        
+        <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm flex items-center justify-between">
           <div>
-            <div
-              class="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1"
-            >
+            <div class="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">
               Giờ giảng dạy
             </div>
             <div class="text-2xl font-bold text-gray-800">
               ~{{ stats.hours }}h
             </div>
           </div>
-          <div
-            class="w-10 h-10 rounded-full bg-green-50 text-green-600 flex items-center justify-center"
-          >
+          <div class="w-10 h-10 rounded-full bg-green-50 text-green-600 flex items-center justify-center">
             <el-icon size="20"><Timer /></el-icon>
           </div>
         </div>
@@ -379,6 +376,7 @@ import {
   Timer,
   BellFilled,
   Trophy,
+  Connection,
 } from "@element-plus/icons-vue";
 import ClassPrepService, {
   type TeachingSlot,
@@ -407,10 +405,15 @@ const selectedDate = ref(new Date());
 const dateRange = ref<[Date, Date]>([new Date(), new Date()]);
 
 // --- STATS COMPUTED ---
+// --- STATS COMPUTED ---
 const stats = computed(() => {
   const list = schedule.value;
+  
   const classCount = list.filter((s) => s.type === "CLASS" || s.type === "WORKSHOP").length;
-  const coachingCount = list.filter((s) => s.type === "COACHING" || s.type === "GROUP_COACHING").length;
+  
+  // 🔥 TÁCH RIÊNG 1-1 VÀ GROUP RA
+  const coachingCount = list.filter((s) => s.type === "COACHING").length;
+  const groupCoachingCount = list.filter((s) => s.type === "GROUP_COACHING").length;
 
   const totalMinutes = list.reduce((acc, curr) => {
     const start = new Date(curr.start_time).getTime();
@@ -421,7 +424,8 @@ const stats = computed(() => {
   return {
     total: list.length,
     classCount,
-    coachingCount, // Đã gộp cả Coaching 1-1 và Group
+    coachingCount,
+    groupCoachingCount, // 🔥 Trả về thêm biến này
     hours: (totalMinutes / (1000 * 60 * 60)).toFixed(1),
   };
 });

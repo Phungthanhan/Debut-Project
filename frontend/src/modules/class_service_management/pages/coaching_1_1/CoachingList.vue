@@ -11,7 +11,7 @@ import { useCoachingColumns } from "../../services/coaching.config";
 import {
   UserService,
   type UserShortInfo,
-} from "@/modules/profiles_roles/services/user.service";
+} from "@/modules/Profiles_roles/services/user.service";
 import { useCoachingStore } from "@/modules/class_service_management/stores/coaching.store";
 import { storeToRefs } from "pinia";
 import { type CoachingSession } from "../../services/coaching.service";
