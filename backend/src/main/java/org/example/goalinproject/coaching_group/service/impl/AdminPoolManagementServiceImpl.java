@@ -481,10 +481,12 @@ public class AdminPoolManagementServiceImpl implements AdminPoolManagementServic
             List<String> myTags = studentTagsMap.getOrDefault(booking.getStudentId(), new ArrayList<>());
             String assignedBucket = noTagBucket;
 
-            for (String bTag : blueprintTags) {
-                if (myTags.contains(bTag)) {
-                    assignedBucket = bTag;
-                    break;
+            // 🔥 LOGIC MỚI: AI quét các Thẻ của học sinh (đã được sắp xếp Mới Nhất -> Cũ Nhất)
+            for (String myTag : myTags) {
+                // Nếu thẻ mới nhất này nằm trong danh sách Blueprint đang tìm kiếm
+                if (blueprintTags.contains(myTag)) {
+                    assignedBucket = myTag;
+                    break; // Thoát luôn! Phớt lờ các thẻ cũ nằm dưới đáy ba lô
                 }
             }
 

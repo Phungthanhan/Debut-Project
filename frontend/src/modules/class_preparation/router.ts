@@ -1,4 +1,3 @@
-//frontend/src/modules/class_preparation/router.ts
 import type { RouteRecordRaw } from 'vue-router';
 
 const classPrepRoutes: RouteRecordRaw[] = [

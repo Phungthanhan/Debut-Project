@@ -118,6 +118,7 @@ public class BackgroundJobServiceImpl implements BackgroundJobService {
                         if (journeyStart == null || tag.getAssignedAt() == null) return true;
                         return !tag.getAssignedAt().isBefore(journeyStart);
                     })
+                    .sorted(java.util.Comparator.comparing(UserTag::getAssignedAt, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())).reversed())
                     .collect(Collectors.toList());
 
             List<Long> activeTagIds = dynamicUserTags.stream().map(UserTag::getTagId).collect(Collectors.toList());
