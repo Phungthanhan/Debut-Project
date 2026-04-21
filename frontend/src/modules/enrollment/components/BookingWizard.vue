@@ -1,7 +1,8 @@
+// frontend/src/modules/enrollment/components/BookingWizard.vue
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from "vue";
 import { useEnrollmentStore } from "../store";
-import { TermService } from "@/modules/terms/service/term.service"; // Thêm dòng này
+import { TermService } from "@/modules/terms/service/term.service";
 import { Check } from "@element-plus/icons-vue";
 import {
   X,
@@ -14,9 +15,10 @@ import {
   Clock,
   Zap,
   ChevronRight,
-  ShieldCheck, // 🔥 THÊM ICON
-  Star,        // 🔥 THÊM ICON
-  Users        // 🔥 THÊM ICON
+  ShieldCheck,
+  Star,
+  Users,
+  CreditCard
 } from "lucide-vue-next";
 import type { Package, PackageDetail } from "../models";
 import { EnrollmentAPI } from "../services/api";
@@ -24,10 +26,7 @@ import { EnrollmentAPI } from "../services/api";
 import { useAuthStore } from "@/modules/auth/stores/auth.store"; 
 import request from "@/shared/services/request";
 import { ElMessage, ElMessageBox } from "element-plus";
-const isCheckingReferral = ref(false);
 
-const showTermDialog = ref(false);
-const classTerm = ref<any>(null);
 const props = defineProps<{
   isOpen: boolean;
   pkg: Package | null;
@@ -38,6 +37,10 @@ const store = useEnrollmentStore();
 const authStore = useAuthStore(); 
 
 // State
+const isCheckingReferral = ref(false);
+const showTermDialog = ref(false);
+const classTerm = ref<any>(null);
+
 const voucherInput = ref("");
 const referralInput = ref("");
 const step = ref(1);
@@ -49,7 +52,10 @@ const selectedVoucherCode = ref("");
 const myVouchers = ref<any[]>([]);
 
 const isWaitlisting = ref(false); 
-const agreePolicy = ref(false); // 🔥 STATE MỚI: Checkbox đồng ý điều khoản
+const agreePolicy = ref(false);
+const paymentMethod = ref<"VNPAY" | "WALLET">("VNPAY");
+const userWalletBalance = ref(0);
+const isLoadingWallet = ref(false);
 
 // Formatters
 const formatPrice = (val: number) =>
@@ -92,8 +98,10 @@ const groupedClasses = computed(() => {
   return groups;
 });
 
+// 🔥 ĐÃ SỬA: Tính toán giá trực tiếp từ store thay vì dùng biến discountAmount bị miss ở store
 const finalAmount = computed(() => {
-  const total = selectedClassPrice.value - store.discountAmount;
+  const totalDiscount = (store.voucherDiscount || 0) + (store.referralDiscount || 0);
+  const total = selectedClassPrice.value - totalDiscount;
   return total > 0 ? total : 0;
 });
 
@@ -103,12 +111,11 @@ const isSelectedClassFull = computed(() => {
   return slots <= 0;
 });
 
-// 🔥 LOGIC MỚI: XỬ LÝ EXPERT CARD (TỰ ĐỘNG LÔI CHUYÊN GIA)
+// ================= LOGIC XỬ LÝ EXPERT CARD =================
 const expertDisplay = computed(() => {
   if (!packageDetail.value) return null;
   const selectedCls = packageDetail.value.availableClasses?.find(c => c.id === selectedClassId.value);
   
-  // TRƯỜNG HỢP 1: Lớp ĐÃ CÓ giảng viên cố định (VD: Workshop)
   if (selectedCls && selectedCls.instructorName && selectedCls.instructorName !== 'Đang cập nhật' && selectedCls.instructorName !== 'N/A') {
     return {
       type: 'FIXED',
@@ -119,8 +126,7 @@ const expertDisplay = computed(() => {
     };
   }
   
-  // TRƯỜNG HỢP 2: Lớp Coaching Group dùng AI ghép -> Hiện Đội ngũ Mentor Top 1%
- if (packageDetail.value.topMentors && packageDetail.value.topMentors.length > 0) {
+  if (packageDetail.value.topMentors && packageDetail.value.topMentors.length > 0) {
     const top1 = packageDetail.value.topMentors[0];
     return {
       type: 'POOL',
@@ -131,6 +137,7 @@ const expertDisplay = computed(() => {
       description: "Hệ thống sẽ phân tích DISC để ghép bạn với Mentor phù hợp nhất."
     };
   }
+  return null;
 });
 
 // Init
@@ -194,7 +201,7 @@ const handleVoucherSelect = async () => {
   } catch (e: any) {
     const errorMsg = e.response?.data?.message || store.promoError || "Mã giảm giá không hợp lệ.";
     ElMessage.error(errorMsg);
-    selectedVoucherCode.value = ""; // Reset select nếu lỗi
+    selectedVoucherCode.value = "";
   } finally {
     store.isCheckingPromo = false;
   }
@@ -208,13 +215,11 @@ const applyReferral = async () => {
   try {
     const resultType = await store.checkReferral(referralInput.value, selectedClassId.value);
     
-    // Nếu BE trả về đây là Voucher bị ẩn
     if (resultType === "IS_VOUCHER") {
       selectedVoucherCode.value = store.voucherCode;
       referralInput.value = "";
       ElMessage.success("Mã này là Voucher ưu đãi, đã tự động chuyển sang ô Mã giảm giá!");
     } else {
-      // Thành công mã Referral
       ElMessage.success("Kiểm tra mã giới thiệu thành công!");
     }
   } catch (e: any) {
@@ -224,31 +229,34 @@ const applyReferral = async () => {
     isCheckingReferral.value = false;
   }
 };
+
 const clearPromo = () => {
   store.resetPromo();
   referralInput.value = "";
   selectedVoucherCode.value = "";
 };
+
 const handlePayment = async () => {
   if (!selectedClassId.value) return;
   
   try {
     store.isLoading = true;
+    
     if (classTerm.value) {
       await TermService.acceptTerm(classTerm.value.id);
     }
 
-    const paymentUrl = await store.registerClass(selectedClassId.value);
-    if (paymentUrl) {
-       window.location.href = paymentUrl;
-    } 
-    // Nếu lớp Free, paymentUrl = null, store sẽ tự update UI hoặc ta redirect sang MyClass
-    else {
-       ElMessage.success("Đăng ký thành công!");
-       emit("close");
+    const paymentUrl = await store.registerClass(selectedClassId.value, paymentMethod.value);
+    
+    if (paymentMethod.value === "WALLET" || finalAmount.value === 0) {
+      ElMessage.success("Đăng ký thành công! Chào mừng bạn đến với lớp học.");
+      emit("close");
+      setTimeout(() => window.location.href = "/enrollment/my-learning", 1000);
+    } else if (paymentUrl) {
+      window.location.href = paymentUrl;
     }
   } catch (e: any) {
-    const errorMsg = e.response?.data?.message || "Có lỗi xảy ra khi xử lý đặt chỗ. Vui lòng thử lại!";
+    const errorMsg = e.response?.data?.message || store.error || "Có lỗi xảy ra. Vui lòng kiểm tra lại!";
     ElMessage.error(errorMsg);
   } finally {
     store.isLoading = false;
@@ -285,6 +293,25 @@ const handleWaitlist = async () => {
     isWaitlisting.value = false;
   }
 };
+
+const fetchWalletBalance = async () => {
+  if (!authStore.isAuthenticated) return;
+  try {
+    isLoadingWallet.value = true;
+    const res = await EnrollmentAPI.getWalletBalance();
+    userWalletBalance.value = res.data?.result?.availableCredit || (res as any).result?.availableCredit || 0;
+  } catch (e) {
+    console.error("Không thể lấy số dư ví", e);
+  } finally {
+    isLoadingWallet.value = false;
+  }
+};
+
+watch([step, selectedClassId], () => {
+  if (step.value === 2 && selectedClassId.value) {
+    fetchWalletBalance();
+  }
+});
 </script>
 
 <template>
@@ -471,6 +498,50 @@ const handleWaitlist = async () => {
                 </div>
               </div>
 
+              <div v-if="!isSelectedClassFull && finalAmount > 0" class="mb-8 p-6 bg-slate-50 rounded-[2rem] border border-slate-100">
+                <label class="block text-sm font-black text-slate-800 uppercase tracking-widest mb-4 flex items-center gap-2">
+                  <ShieldCheck class="w-4 h-4 text-blue-600" /> Chọn phương thức thanh toán
+                </label>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div 
+                    @click="paymentMethod = 'WALLET'"
+                    class="p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center gap-3 relative overflow-hidden"
+                    :class="paymentMethod === 'WALLET' ? 'border-blue-600 bg-white shadow-md' : 'border-transparent bg-white/50 hover:border-slate-200'"
+                  >
+                    <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
+                      <Zap class="w-5 h-5 fill-current" />
+                    </div>
+                    <div class="flex-1">
+                      <div class="text-sm font-bold text-slate-900">Ví GoalIn Elite</div>
+                      <div class="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+                        Số dư: <span class="text-blue-600 font-bold">{{ formatPrice(userWalletBalance) }}</span>
+                      </div>
+                    </div>
+                    <div v-if="paymentMethod === 'WALLET'" class="text-blue-600"><CheckCircle2 class="w-5 h-5" /></div>
+                    
+                    <div v-if="userWalletBalance < finalAmount" class="absolute inset-0 bg-white/60 backdrop-blur-[1px] flex items-center justify-center cursor-not-allowed group">
+                      <span class="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded-full border border-slate-200">Không đủ số dư</span>
+                    </div>
+                  </div>
+
+                  <div 
+                    @click="paymentMethod = 'VNPAY'"
+                    class="p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center gap-3"
+                    :class="paymentMethod === 'VNPAY' ? 'border-blue-600 bg-white shadow-md' : 'border-transparent bg-white/50 hover:border-slate-200'"
+                  >
+                    <div class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center text-red-500">
+                      <CreditCard class="w-5 h-5" />
+                    </div>
+                    <div class="flex-1">
+                      <div class="text-sm font-bold text-slate-900">VNPay Online</div>
+                      <div class="text-[11px] font-medium text-slate-500">Thẻ ATM / QR Code</div>
+                    </div>
+                    <div v-if="paymentMethod === 'VNPAY'" class="text-blue-600"><CheckCircle2 class="w-5 h-5" /></div>
+                  </div>
+                </div>
+              </div>
+
               <label class="flex items-start gap-3 mb-6 cursor-pointer group hover:bg-gray-50 p-2 rounded-lg transition-colors -ml-2">
                 <input type="checkbox" v-model="agreePolicy" class="mt-0.5 w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 transition-all">
                 <span class="text-xs text-gray-600 leading-relaxed font-medium">
@@ -481,7 +552,12 @@ const handleWaitlist = async () => {
               </label>
 
               <div class="flex justify-between items-center mb-6">
-                <span class="text-xl font-bold text-gray-900">{{ isSelectedClassFull ? "Phí giữ chỗ" : "Thanh toán" }}</span>
+                <div class="flex flex-col">
+                  <span class="text-xl font-bold text-gray-900">{{ isSelectedClassFull ? "Phí giữ chỗ" : "Thanh toán" }}</span>
+                  <span v-if="(store.voucherDiscount || 0) + (store.referralDiscount || 0) > 0" class="text-xs text-green-600 font-bold mt-1">
+                    (Đã giảm: {{ formatPrice((store.voucherDiscount || 0) + (store.referralDiscount || 0)) }})
+                  </span>
+                </div>
                 <span class="text-3xl font-extrabold" :class="isSelectedClassFull ? 'text-orange-500' : 'text-primary'">
                   {{ isSelectedClassFull ? "Thanh toán sau" : formatPrice(finalAmount) }}
                 </span>
@@ -494,7 +570,7 @@ const handleWaitlist = async () => {
 
               <button v-else @click="handlePayment" :disabled="store.isLoading || !agreePolicy" class="w-full bg-primary hover:bg-primary-600 text-white font-bold py-4 rounded-xl shadow-lg shadow-primary/30 flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed">
                 <Loader2 v-if="store.isLoading" class="w-5 h-5 animate-spin" />
-                <span v-else>Thanh toán qua VNPAY</span>
+                <span v-else>Thanh toán</span>
               </button>
 
               <p v-if="isSelectedClassFull" class="text-xs text-center text-gray-400 mt-4">
@@ -506,6 +582,7 @@ const handleWaitlist = async () => {
       </div>
     </div>
   </div>
+  
   <el-dialog
       v-model="showTermDialog"
       title="📜 Điều khoản tham gia Lớp học Public"
