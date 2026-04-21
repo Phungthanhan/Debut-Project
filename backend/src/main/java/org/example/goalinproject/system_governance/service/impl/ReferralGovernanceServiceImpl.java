@@ -60,34 +60,113 @@ public class ReferralGovernanceServiceImpl implements ReferralGovernanceService 
     @Override
     public ResponseObject<?> getCampaigns(Boolean isActive, int page, int limit) {
         Pageable pageable = Helper.createPageable(page, limit, "id", "desc");
-        return new ResponseObject<>(campaignRepository.findAllByFilters(isActive, pageable), HttpStatus.OK, "Success");
+        Page<ReferralCampaign> pageData = campaignRepository.findAllByFilters(isActive, pageable);
+
+        List<ReferralCampaign> allCampaigns = campaignRepository.findAll();
+
+        for (ReferralCampaign c : pageData.getContent()) {
+            // Chỉ quét lỗi nếu chiến dịch này đang được BẬT
+            if (Boolean.TRUE.equals(c.getIsActive())) {
+                String error = getOverlapError(c.getStartAt(), c.getEndAt(), c.getId(), true, allCampaigns);
+
+                if (error != null) {
+                    c.setConflictError(error);
+                    c.setIsActive(false); // Ép tắt ngay trên bộ nhớ để UI hiển thị tắt
+                    // Lưu ý: Không tự động lưu xuống DB (campaignRepository.save) để bảo toàn data gốc,
+                    // bắt buộc Admin phải thao tác sửa & lưu trên UI.
+                }
+            }
+        }
+
+        return new ResponseObject<>(pageData, HttpStatus.OK, "Success");
+    }
+    private String getOverlapError(LocalDateTime newStart, LocalDateTime newEnd, Long excludeId, Boolean isActive, List<ReferralCampaign> allCampaigns) {
+        // Nếu chiến dịch đang thao tác là TẮT -> Cho qua luôn, không thèm check!
+        if (!Boolean.TRUE.equals(isActive)) {
+            return null;
+        }
+
+        LocalDateTime effectiveNewStart = newStart != null ? newStart : LocalDateTime.MIN;
+        LocalDateTime effectiveNewEnd = newEnd != null ? newEnd : LocalDateTime.MAX;
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+        for (ReferralCampaign existing : allCampaigns) {
+            // Bỏ qua chính nó
+            if (excludeId != null && existing.getId().equals(excludeId)) continue;
+
+            // Bỏ qua các chiến dịch đối thủ nếu chúng ĐANG TẮT
+            if (!Boolean.TRUE.equals(existing.getIsActive())) continue;
+
+            LocalDateTime extStart = existing.getStartAt() != null ? existing.getStartAt() : LocalDateTime.MIN;
+            LocalDateTime extEnd = existing.getEndAt() != null ? existing.getEndAt() : LocalDateTime.MAX;
+
+            boolean isOverlapping = !effectiveNewStart.isAfter(extEnd) && !effectiveNewEnd.isBefore(extStart);
+
+            if (isOverlapping) {
+                String startStr = existing.getStartAt() != null ? existing.getStartAt().format(formatter) : "Vô hạn";
+                String endStr = existing.getEndAt() != null ? existing.getEndAt().format(formatter) : "Vô hạn";
+                return String.format("LỖI: Trùng thời gian với chiến dịch ĐANG HOẠT ĐỘNG '%s' (%s - %s). Vui lòng đổi ngày hoặc tắt chiến dịch kia!",
+                        existing.getName(), startStr, endStr);
+            }
+        }
+        return null;
     }
 
+    //HÀM VALIDATE GỐC
+    private void validateTimeOverlap(LocalDateTime newStart, LocalDateTime newEnd, Long excludeId, Boolean isActive) {
+        String error = getOverlapError(newStart, newEnd, excludeId, isActive, campaignRepository.findAll());
+        if (error != null) {
+            throw new RuntimeException(error);
+        }
+    }
     @Override
     @Transactional
     public ResponseObject<?> createCampaign(CampaignRequest request) {
+        if (campaignRepository.existsByName(request.getName())) {
+            throw new RuntimeException("Tên chiến dịch đã tồn tại. Vui lòng chọn tên khác!");
+        }
+
+        LocalDateTime start = request.getStartAt() != null ? LocalDateTime.parse(request.getStartAt()) : null;
+        LocalDateTime end = request.getEndAt() != null ? LocalDateTime.parse(request.getEndAt()) : null;
+
+        // Truyền trạng thái bật/tắt vào để check
+        validateTimeOverlap(start, end, null, request.getIsActive());
+
         ReferralCampaign c = new ReferralCampaign();
         c.setName(request.getName());
         c.setDescription(request.getDescription());
         c.setIsActive(request.getIsActive());
-        // Parse String to LocalDateTime (Giả sử frontend gửi ISO string)
-        if(request.getStartAt() != null) c.setStartAt(LocalDateTime.parse(request.getStartAt()));
-        if(request.getEndAt() != null) c.setEndAt(LocalDateTime.parse(request.getEndAt()));
+        c.setStartAt(start);
+        c.setEndAt(end);
 
         campaignRepository.save(c);
         auditLogService.logAction("CREATE_CAMPAIGN", "ReferralCampaign", c.getId(), null, c.getName());
         return new ResponseObject<>(c, HttpStatus.CREATED, "Created");
     }
 
+    // 🔥 5. SỬA HÀM UPDATE (Truyền thêm trạng thái isActive vào validate)
     @Override
     @Transactional
     public ResponseObject<?> updateCampaign(Long id, CampaignRequest request) {
+        // 1. Vẫn findById để lấy Data gốc ra sửa
         ReferralCampaign c = campaignRepository.findById(id).orElseThrow(() -> new RuntimeException("Not found"));
+
+        // 2. 🔥 LOGIC KIỂM TRA TRÙNG TÊN RẤT GỌN GÀNG
+        if (campaignRepository.existsByNameAndIdNot(request.getName(), id)) {
+            throw new RuntimeException("Tên chiến dịch đã tồn tại ở một chiến dịch khác. Vui lòng chọn tên khác!");
+        }
+
+        LocalDateTime start = request.getStartAt() != null ? LocalDateTime.parse(request.getStartAt()) : null;
+        LocalDateTime end = request.getEndAt() != null ? LocalDateTime.parse(request.getEndAt()) : null;
+
+        // Truyền trạng thái bật/tắt vào để check trùng giờ
+        validateTimeOverlap(start, end, id, request.getIsActive());
+
         c.setName(request.getName());
         c.setDescription(request.getDescription());
         c.setIsActive(request.getIsActive());
-        if(request.getStartAt() != null) c.setStartAt(LocalDateTime.parse(request.getStartAt()));
-        if(request.getEndAt() != null) c.setEndAt(LocalDateTime.parse(request.getEndAt()));
+        c.setStartAt(start);
+        c.setEndAt(end);
 
         campaignRepository.save(c);
         return new ResponseObject<>(c, HttpStatus.OK, "Updated");
