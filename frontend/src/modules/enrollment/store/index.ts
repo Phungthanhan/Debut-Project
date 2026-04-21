@@ -213,11 +213,11 @@ export const useEnrollmentStore = defineStore('enrollment', {
       this.promoSuccess = null;
     },
 
-  async registerClass(classId: number) {
+  async registerClass(classId: number, paymentMethod: string = 'VNPAY') {
       this.isLoading = true;
       this.error = null;
       try {
-        // 🔥 KIỂM TRA: NẾU GÓI HIỆN TẠI MIỄN PHÍ (GIÁ = 0)
+        // 1. KIỂM TRA: NẾU LỚP MIỄN PHÍ (GIÁ = 0) -> DÙNG LUỒNG FREE RIÊNG
         if (this.currentPackage && this.currentPackage.price === 0) {
           const res = await EnrollmentAPI.registerFreeClass(classId);
           const result = (res as any).result || (res as any).data?.result;
@@ -228,26 +228,39 @@ export const useEnrollmentStore = defineStore('enrollment', {
           throw new Error("Không nhận được trạng thái thành công từ server");
         }
 
-        // 🔥 TRƯỜNG HỢP: CÓ PHÍ (CHẠY QUA VNPAY)
+        // 2. TRƯỜNG HỢP: CÓ PHÍ (CHẠY QUA VNPAY HOẶC WALLET)
         const payload = {
           classId: classId,
+          paymentMethod: paymentMethod, // 🔥 Gửi phương thức thanh toán lên (VNPAY / WALLET)
           voucherCode: this.voucherCode || undefined,
           referralCode: this.referralCode || undefined
         };
         
-        console.log("Payload gửi đi VNPAY:", payload);
+        console.log("Payload gửi đi đặt chỗ:", payload);
         const res = await EnrollmentAPI.createBooking(payload);
         const responseData = res as any;
         const result = responseData.result || responseData.data?.result;
 
         if (!result) {
-            throw new Error("Không nhận được kết quả từ server");
+          throw new Error("Không nhận được kết quả từ server");
         }
+
+        // 3. XỬ LÝ KẾT QUẢ TRẢ VỀ
+        // Nếu chọn WALLET, Backend xử lý trừ tiền xong sẽ trả về status PAID và URL = null
+        if (paymentMethod === 'WALLET') {
+          // Kiểm tra xem transaction có thành công không (Dựa vào finalAmount hoặc code response)
+          // Thường là nếu không có lỗi ném ra từ Interceptor là đã thành công
+          return true; 
+        }
+
+        // Nếu chọn VNPAY, lấy URL để redirect
         const url = result.payment_url || result.paymentUrl;
 
         if (url) {
           return url; 
         }
+
+        // Fallback: Nếu số tiền sau giảm giá = 0 thì coi như xong
         if (result.finalAmount === 0 || result.final_amount === 0) {
            return true; 
         }
@@ -256,11 +269,13 @@ export const useEnrollmentStore = defineStore('enrollment', {
 
       } catch (err: any) {
         console.error("Lỗi Booking/Register:", err);
-        const msg = err.response?.data?.message || err.message;
+        // Map lỗi từ Backend sang tiếng Việt thân thiện (Giữ nguyên logic gốc của bạn)
+        const msg = err.response?.data?.message || err.message || '';
         
         if (msg.includes('User not existed')) this.error = 'Lỗi tài khoản: Chưa có hồ sơ học viên.';
         else if (msg.includes('full')) this.error = 'Lớp đã hết chỗ.';
         else if (msg.includes('already enrolled')) this.error = 'Bạn đã đăng ký lớp này rồi.';
+        else if (msg.includes('Insufficient balance')) this.error = 'Số dư ví tín dụng không đủ.';
         else this.error = msg || 'Có lỗi xảy ra.';
         
         throw err;

@@ -13,17 +13,12 @@ onMounted(() => {
   store.fetchPackages();
 });
 
-// 🔥 HÀM CHUẨN HÓA DATA: Map chuỗi tiếng Việt về 4 ENUM chuẩn
+// 🔥 HÀM CHUẨN HÓA DATA (Đã sửa): Lấy trực tiếp từ classTypeCode
 const getNormalizedType = (pkg: any) => {
   if (pkg.classTypeCode) {
     return pkg.classTypeCode.toUpperCase();
   }
-  const typeName = (pkg.classTypeName || pkg.class_type_name || '').toUpperCase();
-  if (typeName.includes('WORKSHOP')) return 'WORKSHOP';
-  if (typeName.includes('1-1') || typeName.includes('1:1') || typeName.includes('1_1')) return 'COACHING_1_1';
-  if (typeName.includes('COACHING NHÓM') || typeName.includes('GROUP COACHING')) return 'GROUP_COACHING';
-  if (typeName === 'N/A' || typeName === '') return 'UNKNOWN';
-  return 'CLASS';
+  return 'UNKNOWN'; // An toàn nếu DB lỗi trả về rỗng
 };
 
 // 1. VALIDATE: Lọc bỏ các data rác, data null
@@ -34,8 +29,8 @@ const validPackages = computed(() => {
     pkg.name.trim() !== '' && 
     pkg.name.toLowerCase() !== 'test' &&
     getNormalizedType(pkg) !== 'UNKNOWN' &&
-    getNormalizedType(pkg) !== 'COACHING_1_1' &&   // 🔥 BỔ SUNG: Chặn Coaching 1-1 hiển thị ở trang này
-    getNormalizedType(pkg) !== 'GROUP_COACHING'    // 🔥 BỔ SUNG: Chặn Group Coaching hiển thị ở trang này
+    getNormalizedType(pkg) !== 'COACHING_1_1' &&   // Chặn hiển thị Coaching 1-1
+    getNormalizedType(pkg) !== 'GROUP_COACHING'    // Chặn hiển thị Group Coaching
   );
 });
 
@@ -54,19 +49,12 @@ const featuredStandard = computed(() => standardPackages.value.slice(0, 4));
 
 // --- ACTIONS ---
 const goToDetail = (id: number) => {
-  // 1. Tìm gói học trong danh sách
   const pkg = store.packages.find(p => p.id === id);
   if (!pkg) return;
 
-  // 2. Lấy tên loại (Xử lý an toàn: cover cả camelCase, snake_case, xóa khoảng trắng, in hoa)
-  const typeName = (pkg.classTypeName || (pkg as any).class_type_name || '').toString().trim().toUpperCase();
-  const pkgName = (pkg.name || '').toString().trim().toUpperCase();
+  // 🔥 Đã sửa logic check dựa hoàn toàn vào classTypeCode
+  const isWorkshop = getNormalizedType(pkg) === 'WORKSHOP';
 
-  // 3. Logic check Workshop "bất tử": 
-  // Nếu type là WORKSHOP, HOẶC trong tên gói có chứa chữ WORKSHOP -> Chắc chắn là Workshop
-  const isWorkshop = typeName.includes('WORKSHOP') || pkgName.includes('WORKSHOP');
-
-  // 4. Điều hướng
   if (isWorkshop) {
     router.push({ name: 'WorkshopDetail', params: { id } });
   } else {

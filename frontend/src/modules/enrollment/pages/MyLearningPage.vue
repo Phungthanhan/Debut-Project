@@ -899,12 +899,12 @@ const openCoachingDetail = (session: any) => {
         <div v-if="visibleCoachingSessions.length === 0"
           class="text-center py-24 bg-white rounded-3xl border border-dashed border-gray-300">
           <Mic class="w-16 h-16 text-purple-200 mx-auto mb-4" />
-          <h3 class="text-lg font-bold text-gray-700">
+          <h3 class="text-lg font-bold text-purple-600">
             Chưa có lịch Coaching nào
           </h3>
-          <router-link to="/enrollment/packages" class="text-purple-600 font-bold hover:underline">Tìm Mentor ngay
+          <router-link to="/coaching-guide" class="text-purple-600 font-bold hover:underline">Tìm Mentor ngay
             →</router-link>
-        </div>
+        </div> 
 
         <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <div v-for="session in visibleCoachingSessions" :key="session.id"
