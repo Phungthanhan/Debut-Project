@@ -27,7 +27,7 @@ export const instructorProfileRoute: RouteRecordRaw[] = [
   {
     path: 'change-password',
     name: 'instructor-change-password', // 🌟 Thêm route cho Giảng viên
-    component: () => import('./pages/ChangePasswordView.vue'),
+    component: () => import('@/modules/profiles_roles/pages/ChangePasswordView.vue'),
     meta: { title: 'Đổi mật khẩu', requiresAuth: true, role: 'INSTRUCTOR' }
   }
 ];
@@ -43,7 +43,7 @@ export const studentProfileRoute: RouteRecordRaw[] = [
   {
     path: 'change-password',
     name: 'student-change-password', 
-    component: () => import('./pages/ChangePasswordView.vue'),
+    component: () => import('@/modules/profiles_roles/pages/ChangePasswordView.vue'),
     meta: { title: 'Đổi mật khẩu', requiresAuth: true, role: 'STUDENT' }
   }
 ];
