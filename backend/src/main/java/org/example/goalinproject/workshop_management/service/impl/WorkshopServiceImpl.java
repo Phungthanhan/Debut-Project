@@ -19,6 +19,7 @@ import org.example.goalinproject.workshop_management.dto.request.WorkshopClassUp
 import org.example.goalinproject.workshop_management.dto.request.WorkshopContentRequest;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopProposalRequest;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopRuleRequest;
+import org.example.goalinproject.workshop_management.dto.response.UserSearchResponse;
 import org.example.goalinproject.workshop_management.dto.response.WorkshopProposalResponse;
 import org.example.goalinproject.workshop_management.dto.response.WorkshopResponse;
 import org.example.goalinproject.workshop_management.enums.WorkshopProposalStatus;
@@ -1031,7 +1032,7 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                 .orElseThrow(() -> new RuntimeException("Workshop không tồn tại"));
 
         Long instructorId = null;
-        Boolean isAdminCreated = false; // 🌟 Thêm biến này
+        Boolean isAdminCreated = false;
 
         if (clazz.getWorkshopProposalId() != null) {
             instructorId = proposalRepo.findById(clazz.getWorkshopProposalId())
@@ -1039,7 +1040,6 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                     .orElse(null);
         }
 
-        // 🌟 Logic phân biệt: Nếu ServiceCode bắt đầu bằng "WS-ADMIN" thì là do Admin tạo
         if (clazz.getServiceId() != null) {
             isAdminCreated = serviceRepo.findById(clazz.getServiceId())
                     .map(s -> s.getCode() != null && s.getCode().startsWith("WS-ADMIN"))
@@ -1063,6 +1063,37 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
             }
         }
 
+        // ==========================================
+        // 🌟 1. LẤY THÔNG TIN GIẢNG VIÊN (Tên + Email)
+        // ==========================================
+        String instructorName = null;
+        String instructorEmail = null;
+        if (instructorId != null) {
+            User instUser = userRepo.findById(instructorId).orElse(null);
+            if (instUser != null) {
+                instructorEmail = instUser.getEmail();
+                // Tìm trong bảng Profile để lấy Tên, nếu không có thì lấy Email làm Tên hiển thị tạm
+                instructorName = instructorProfileRepo.findByUserId(instructorId)
+                        .map(org.example.goalinproject.entity.InstructorProfile::getFullName)
+                        .orElse(instructorEmail);
+            }
+        }
+
+        // ==========================================
+        // 🌟 2. LẤY THÔNG TIN TRỢ GIẢNG (Tên + Email)
+        // ==========================================
+        String operatorName = null;
+        String operatorEmail = null;
+        if (clazz.getOperatorId() != null) {
+            User opUser = userRepo.findById(clazz.getOperatorId()).orElse(null);
+            if (opUser != null) {
+                operatorEmail = opUser.getEmail();
+                // Chú ý: Nếu bạn có StaffProfileRepository thì Inject vào đầu file và dùng giống Instructor.
+                // Ở đây tôi đang fallback lấy Tên bằng Email để chống lỗi null.
+                operatorName = opUser.getEmail();
+            }
+        }
+
         return WorkshopResponse.builder()
                 .id(clazz.getId())
                 .title(clazz.getTitle())
@@ -1078,6 +1109,11 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                 .feedbackFormId(clazz.getFeedbackFormId())
                 .instructorId(instructorId)
                 .isAdminCreated(isAdminCreated)
+                // 🌟 3. TRẢ VỀ DỮ LIỆU ĐÃ TÌM ĐƯỢC
+                .instructorName(instructorName)
+                .instructorEmail(instructorEmail)
+                .operatorName(operatorName)
+                .operatorEmail(operatorEmail)
                 .build();
     }
 
@@ -1258,5 +1294,19 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                 .recentFeedbacks(recentFeedbacks)
                 .workshopProposals(recentProposals)
                 .build();
+    }
+
+    // Trong WorkshopServiceImpl.java
+    // Trong WorkshopServiceImpl.java
+    @Override
+    public List<UserSearchResponse> searchInstructors(String keyword) {
+        if (keyword == null || keyword.trim().isEmpty()) return List.of();
+        return userRepo.searchInstructors(keyword);
+    }
+
+    @Override
+    public List<UserSearchResponse> searchOperators(String keyword) {
+        if (keyword == null || keyword.trim().isEmpty()) return List.of();
+        return userRepo.searchOperators(keyword);
     }
 }

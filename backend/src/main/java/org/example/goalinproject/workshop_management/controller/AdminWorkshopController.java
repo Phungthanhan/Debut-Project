@@ -9,6 +9,7 @@ import org.example.goalinproject.entity.User;
 import org.example.goalinproject.entity.WorkshopProposal;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopClassUpdateRequest;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopRuleRequest;
+import org.example.goalinproject.workshop_management.dto.response.UserSearchResponse;
 import org.example.goalinproject.workshop_management.dto.response.WorkshopProposalResponse;
 import org.example.goalinproject.workshop_management.dto.response.WorkshopResponse;
 import org.example.goalinproject.workshop_management.service.WorkshopService;
@@ -142,5 +143,20 @@ public class AdminWorkshopController {
     @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_VIEW + "')")
     public void exportRegistrations(@PathVariable Long id, HttpServletResponse response) throws IOException {
         service.exportRegistrations(id, response);
+    }
+    @GetMapping("/instructors/search")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_VIEW + "')")
+    public ApiResponse<List<UserSearchResponse>> searchInstructors(@RequestParam String keyword) {
+        return ApiResponse.<List<UserSearchResponse>>builder()
+                .result(service.searchInstructors(keyword))
+                .build();
+    }
+
+    @GetMapping("/operators/search")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_VIEW + "')")
+    public ApiResponse<List<UserSearchResponse>> searchOperators(@RequestParam String keyword) {
+        return ApiResponse.<List<UserSearchResponse>>builder()
+                .result(service.searchOperators(keyword))
+                .build();
     }
 }

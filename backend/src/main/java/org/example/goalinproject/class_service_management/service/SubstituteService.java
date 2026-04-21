@@ -9,4 +9,5 @@ public interface SubstituteService {
     // 2. Giảng viên bấm "Chấp nhận" (Ai nhanh thì được)
     void acceptRequest(Long requestId, Long instructorId);
     // Kco ng thay hủy lớp
+    void stopSubstituteSearch(Long classId);
 }

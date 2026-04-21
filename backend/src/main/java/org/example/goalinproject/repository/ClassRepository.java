@@ -27,6 +27,11 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
             @Param("now") LocalDateTime now
     );
     long countByInstructorId(Long instructorId);
+
+    // Đếm số lượng giảng viên khác nhau đã từng dạy Service này
+    @Query("SELECT COUNT(DISTINCT c.instructorId) FROM ClassEntity c WHERE c.serviceId = :serviceId AND c.instructorId IS NOT NULL")
+    long countInstructorsByService(@Param("serviceId") Long serviceId);
+
     @Query("SELECT c FROM ClassEntity c WHERE " +
             "(:classTypeId IS NULL OR c.classTypeId = :classTypeId) AND " +
             "(:#{#status == null ? 1 : 0} = 1 OR c.status = :status) AND " +

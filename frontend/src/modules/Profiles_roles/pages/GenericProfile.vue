@@ -299,8 +299,8 @@ Lock, User, CircleCheck ,Warning, Clock, Trophy, Monitor, Key, Camera, Check, Cl
 } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import request from "@/shared/services/request"; // Thêm request để gọi API logout thiết bị khác
-import { uploadService } from "@/modules/Profiles_roles/services/upload.service";
-import { UserService } from "@/modules/Profiles_roles/services/user.service";
+import { uploadService } from "@/modules/profiles_roles/services/upload.service";
+import { UserService } from "@/modules/profiles_roles/services/user.service";
 
 const router = useRouter();
 const authStore = useAuthStore();

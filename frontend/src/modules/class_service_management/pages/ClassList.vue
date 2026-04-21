@@ -286,7 +286,23 @@
 
                 <template v-else>
                   <el-button 
-                    v-if="['OPEN', 'CONFIRMED'].includes(row.status)" 
+                    v-if="row.hasPendingSOS" 
+                    size="small" 
+                    class="!border-none !bg-amber-50 hover:!bg-amber-100 group transition-all duration-300 shadow-sm hover:shadow shadow-amber-200/50"
+                    @click="handleStopSOS(row.id, row.title)"
+                  >
+                    <div class="flex items-center gap-1.5 px-1">
+                      <el-icon class="text-amber-600 group-hover:rotate-90 transition-transform duration-500">
+                        <CircleCloseFilled />
+                      </el-icon>
+                      <span class="font-extrabold text-[10px] tracking-tight text-amber-700 uppercase">
+                        Dừng Tìm
+                      </span>
+                    </div>
+                  </el-button>
+
+                  <el-button 
+                    v-else-if="['OPEN', 'CONFIRMED'].includes(row.status)" 
                     type="danger" 
                     plain 
                     size="small" 
@@ -632,13 +648,9 @@ const handleScanClass = async (id: number) => {
         type: "info",
       }
     );
-    
-    // Yêu cầu Backend viết 1 API riêng: POST /admin/classes/{id}/scan
-    // API này sẽ chạy lại đúng logic của Cronjob nhưng chỉ áp dụng cho 1 class này.
-    await request.post(`/admin/classes/${id}/scan`); 
-    
+    await ClassService.scanClass(id); 
     ElMessage.success("Đã quét xong! Dữ liệu đang được làm mới.");
-    fetchData(); // Tải lại bảng để cập nhật trạng thái mới
+    fetchData();
   } catch (e: any) {
     if (e !== "cancel") {
       ElMessage.error(e.response?.data?.message || "Lỗi khi quét lớp");
@@ -796,6 +808,28 @@ const handleConfirm = async (id: number) => {
   }
 };
 
+const handleStopSOS = async (id: number, title: string) => {
+  try {
+    await ElMessageBox.confirm(
+      `Bạn có chắc chắn muốn dừng tìm kiếm giảng viên dạy thay cho lớp "${title}"? Tất cả lời mời đã gửi sẽ bị hủy.`,
+      "Dừng tìm kiếm SOS",
+      {
+        confirmButtonText: "Xác nhận dừng",
+        cancelButtonText: "Bỏ qua",
+        type: "warning",
+      }
+    );
+    await ClassService.stopSOS(id);
+    
+    ElMessage.success("Đã dừng tìm kiếm và gỡ bỏ các lời mời.");
+    fetchData();
+  } catch (e: any) {
+    if (e !== "cancel") {
+      ElMessage.error(e.response?.data?.message || "Lỗi khi dừng tìm kiếm");
+    }
+  }
+};
+
 const handleEdit = (id: number) => {
   router.push(`/admin/classes/${id}/edit`);
 };
@@ -909,6 +943,15 @@ onMounted(() => {
 /* 1. KẾ THỪA FONT CHỮ TOÀN BỘ TỪ SYSTEM/PORTAL CỦA BẠN */
 .custom-inherit-font {
   font-family: inherit !important;
+}
+.shadow-amber-glow {
+  animation: amber-pulse 2s infinite;
+}
+
+@keyframes amber-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+  70% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
 }
 
 /* 2. CHỈNH SỬA LẠI CSS TABLE ĐỂ KHÔNG PHÁ VỠ CẤU TRÚC MẶC ĐỊNH */

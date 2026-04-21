@@ -18,4 +18,6 @@ public interface SubstituteRequestRepository extends JpaRepository<SubstituteReq
     List<SubstituteInvitation> findAllInvitationsByRequestId(@Param("requestId") Long requestId);
     // Thêm hàm này để tìm tất cả các Request SOS đang chờ của một lớp học
     List<SubstituteRequest> findByClassIdAndStatus(Long classId, ESubstituteStatus status);
+
+    List<SubstituteRequest> findByClassIdInAndStatus(List<Long> classIds, ESubstituteStatus status);
 }

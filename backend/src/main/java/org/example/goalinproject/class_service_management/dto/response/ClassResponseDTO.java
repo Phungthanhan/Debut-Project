@@ -22,7 +22,7 @@ public class ClassResponseDTO {
     private Integer currentStudents;
     private Integer targetStudentCount;
     private LocalDateTime registrationDeadline;
-
+    private boolean hasPendingSOS;
     // Thông tin Giảng viên (Đã có)
     private InstructorInfo instructor;
     private String operatorStatus;

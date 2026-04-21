@@ -83,7 +83,16 @@ public class SubstituteServiceImpl implements SubstituteService {
                     clazz.getServiceId()
             );
             if (candidates.isEmpty()) {
-                throw new RuntimeException("Không tìm thấy giảng viên nào rảnh và phù hợp điểm uy tín!");
+                // Kiểm tra xem hệ thống đã từng có ai dạy Service này chưa
+                long countWhoTaught = classRepository.countInstructorsByService(clazz.getServiceId());
+
+                if (countWhoTaught == 0) {
+                    // Trường hợp 1: Chưa có ai từng dạy môn này
+                    throw new RuntimeException("Hệ thống chưa ghi nhận giảng viên nào từng dạy qua lớp thuộc chuyên môn (Service) này để thay thế!");
+                } else {
+                    // Trường hợp 2: Có người dạy nhưng hiện tại họ đang bận hoặc điểm uy tín không đủ
+                    throw new RuntimeException("Không tìm thấy giảng viên nào rảnh và phù hợp điểm uy tín trong khung giờ này!");
+                }
             }
         }
 
@@ -180,6 +189,29 @@ public class SubstituteServiceImpl implements SubstituteService {
                 badGuy.setInternalRatingScore(badScore.subtract(new BigDecimal("20")));
                 instructorRepository.save(badGuy);
             });
+        }
+    }
+    @Override
+    @Transactional
+    public void stopSubstituteSearch(Long classId) {
+        // 1. Tìm tất cả các yêu cầu SOS đang chờ (PENDING) của lớp này
+        List<SubstituteRequest> pendingRequests = requestRepository.findByClassIdAndStatus(
+                classId, org.example.goalinproject.class_service_management.enums.ESubstituteStatus.PENDING);
+
+        for (SubstituteRequest req : pendingRequests) {
+            // 2. Chuyển trạng thái Request thành EXPIRED (hoặc CANCELLED nếu bạn có enum đó)
+            req.setStatus(org.example.goalinproject.class_service_management.enums.ESubstituteStatus.EXPIRED);
+            requestRepository.save(req);
+
+            // 3. Cập nhật tất cả lời mời đang ở trạng thái WAITING thành MISSED
+            // Việc này giúp thông báo biến mất khỏi màn hình "Lời mời" của các GV khác
+            List<SubstituteInvitation> invitations = invitationRepository.findByRequestId(req.getId());
+            for (SubstituteInvitation inv : invitations) {
+                if (inv.getStatus() == org.example.goalinproject.class_service_management.enums.EInvitationStatus.WAITING) {
+                    inv.setStatus(org.example.goalinproject.class_service_management.enums.EInvitationStatus.MISSED);
+                    invitationRepository.save(inv);
+                }
+            }
         }
     }
 }
