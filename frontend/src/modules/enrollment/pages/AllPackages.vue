@@ -24,7 +24,6 @@ const route = useRoute();
 const AVAILABLE_TYPES = [
   { code: "CLASS", label: "Lớp học Chuyên sâu" },
   { code: "WORKSHOP", label: "Workshop / Talkshow" },
-  { code: "GROUP_COACHING", label: "Coaching Nhóm" },
 ];
 
 // --- STATE ---
