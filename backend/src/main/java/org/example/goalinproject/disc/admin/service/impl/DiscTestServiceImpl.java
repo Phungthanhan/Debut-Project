@@ -121,34 +121,37 @@ public class DiscTestServiceImpl implements DiscTestService {
 
     @Override
     @Transactional
-    public DiscTest updateTemplate(Long currentUserId,Long templateId, UpdateDiscTestRequest request) {
+    public DiscTest updateTemplate(Long currentUserId, Long templateId, UpdateDiscTestRequest request) {
         DiscTest discTest = discTestRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
         User currentUser = userService.findById(currentUserId);
         if (discTest.getCreatedBy() != null && !discTest.getCreatedBy().equals(currentUserId) && currentUser.getRoles().stream().noneMatch(r -> r.getName().equals("ADMIN") || r.getName().equals("OFFICE_ADMIN"))) {
-
             throw new AppException(ErrorCode.DISC_ACTION_NOT_ALLOWED);
         }
 
         String oldTitle = discTest.getTitle();
+        DiscTargetType oldTargetType = discTest.getTargetType(); // [THÊM] Lấy TargetType cũ để so sánh
+
         discTest.setTitle(request.getTitle());
         discTest.setDescription(request.getDescription());
         discTest.setTargetType(request.getTargetType());
-        // --- BỔ SUNG CẬP NHẬT 2 TRƯỜNG MỚI ---
         if (request.getHasHollandTest() != null) {
             discTest.setHasHollandTest(request.getHasHollandTest());
         }
-        // Có thể update SurveyId thành null nếu admin muốn gỡ bài khảo sát
         discTest.setLinkedSurveyId(request.getLinkedSurveyId());
-        // ------------------------------------
         discTest.setUpdatedBy(currentUserId);
         discTest.setUpdatedAt(LocalDateTime.now());
 
+        // [FIX LỖI 1]: Nếu bài đang CHẠY mà bị đổi Đối tượng (TargetType), chạy lại logic gỡ bài cũ
+        if (discTest.getStatus() == DiscTestStatus.PUBLISHED && oldTargetType != request.getTargetType()) {
+            if (discTest.getAccessLevel() == AccessLevel.OPEN || discTest.getAccessLevel() == AccessLevel.INTERNAL) {
+                deprecateOldVersions(discTest);
+            }
+        }
+
         DiscTest updatedTest = discTestRepository.save(discTest);
 
-        // 🔥 GHI LOG
-        // Lưu ý: oldVal mình để string đơn giản, hoặc bạn có thể tạo map
         Map<String, Object> oldVal = Map.of("title", oldTitle);
         auditlogService.logAction(null, "UPDATE_DISC_TEMPLATE", "DiscTest", updatedTest.getId(), oldVal, updatedTest);
 
@@ -322,7 +325,7 @@ public class DiscTestServiceImpl implements DiscTestService {
 
                 query.orderBy(
                         cb.asc(statusOrder),                   // Ưu tiên 1: Xếp theo trọng số trạng thái
-                        cb.desc(root.get("createdAt"))         // Ưu tiên 2: Cùng trạng thái thì bài mới nhất (vừa tạo) lên trước
+                        cb.desc(root.get("updatedAt"))         // Ưu tiên 2: Cùng trạng thái thì bài mới nhất (vừa tạo) lên trước
                 );
             }
 
@@ -536,35 +539,30 @@ public class DiscTestServiceImpl implements DiscTestService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void approveTemplate(Long templateId, ApprovalRequest request) {
-        // 1. Tìm bài test
         DiscTest discTest = discTestRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.DISC_TEST_NOT_FOUND));
 
-        // 2. Validate: ĐÃ SỬA - Cho phép duyệt bài đang CHỜ DUYỆT (PENDING_REVIEW) hoặc BẢN NHÁP (DRAFT)
         if (discTest.getStatus() != DiscTestStatus.PENDING_REVIEW && discTest.getStatus() != DiscTestStatus.DRAFT) {
-            throw new AppException(ErrorCode.DISC_TEST_NOT_PENDING); // Lưu ý: Lỗi này báo "Không tìm thấy bài test pending"
+            throw new AppException(ErrorCode.DISC_TEST_NOT_PENDING);
         }
 
-        // --- TRƯỜNG HỢP TỪ CHỐI ---
         if (!request.isApproved()) {
             DiscTestStatus oldStatus = discTest.getStatus();
             discTest.setStatus(DiscTestStatus.DRAFT);
-            // Có thể lưu rejectReason vào log hoặc gửi email thông báo cho người tạo
+            discTest.setUpdatedAt(LocalDateTime.now()); // [FIX LỖI 2.2]: Cập nhật giờ để đẩy lên Top Draft
             auditlogService.logAction(null, "REJECT_TEMPLATE", "DiscTest", templateId, oldStatus.name(), "draft");
             discTestRepository.save(discTest);
             return;
         }
 
-        // --- TRƯỜNG HỢP ĐỒNG Ý (PUBLISH) ---
-
-        // Logic "Độc tôn": Nếu là bài OPEN hoặc INTERNAL, phải gỡ bài cũ
         if (discTest.getAccessLevel() == AccessLevel.OPEN || discTest.getAccessLevel() == AccessLevel.INTERNAL) {
             deprecateOldVersions(discTest);
         }
 
         DiscTestStatus oldStatus = discTest.getStatus();
         discTest.setStatus(DiscTestStatus.PUBLISHED);
-        discTest.setIsActive(true); // Đảm bảo bài mới được active
+        discTest.setIsActive(true);
+        discTest.setUpdatedAt(LocalDateTime.now()); // [FIX LỖI 2.2]: Cập nhật giờ để đẩy lên Top Published
 
         discTestRepository.save(discTest);
 

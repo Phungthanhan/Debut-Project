@@ -427,16 +427,45 @@ public class ReferralServiceImpl implements ReferralService {
                 displayStatus = "ĐÃ HOÀN TIỀN (HỦY THƯỞNG)";
             } else if (txn.getStatus() == TransactionStatus.PAID) {
                 if (hasPendingReward) {
-                    displayStatus = "CHỜ HỌC XONG (PENDING)";
+                    boolean isDisc = (txn.getTransactionType() != null && "DISC".equals(txn.getTransactionType().toString()))
+                            || txn.getDiscTestAttemptId() != null;
+
+                    if (isDisc) {
+                        displayStatus = "CHỜ ĐỐI SOÁT (PENDING)";
+                    } else {
+                        displayStatus = "CHỜ HỌC XONG (PENDING)";
+                    }
                 } else {
                     displayStatus = "ĐÃ NHẬN THƯỞNG (CREDITED)";
+                }
+            }
+
+            // 🔥 XÁC ĐỊNH CHÍNH XÁC LOẠI SẢN PHẨM ĐÃ MUA
+            String productName = "Sản phẩm";
+            if (txn.getDiscTestAttemptId() != null) {
+                productName = "Bài test DISC";
+            } else if (txn.getPackageId() != null) {
+                productName = "Lộ trình Coaching";
+            } else if (txn.getClassId() != null) {
+                productName = "Khóa học Public";
+            } else if (txn.getCoachingSessionId() != null) {
+                productName = "Phiên Coaching 1-1";
+            } else if (txn.getTransactionType() != null) {
+                // Fallback an toàn phòng hờ
+                String type = txn.getTransactionType().toString();
+                if ("DISC".equals(type)) {
+                    productName = "Bài test DISC";
+                } else if ("COACHING_PACKAGE".equals(type) || "JOURNEY".equals(type)) {
+                    productName = "Lộ trình Coaching";
+                } else if ("CLASS".equals(type)) {
+                    productName = "Khóa học Public";
                 }
             }
 
             return ReferralLeadResponse.builder()
                     .studentId(event.getRefereeId())
                     .studentName(referee.getFullName())
-                    .classTitle("Đơn hàng #" + txn.getId())
+                    .classTitle(productName + " (Đơn hàng #" + txn.getId() + ")")
                     .leadStatus(displayStatus)
                     .amount(actualRewardAmount) // 🔥 ĐÃ SỬA: Gắn đúng số tiền hoa hồng thực nhận!
                     .createdAt(event.getCreatedAt())

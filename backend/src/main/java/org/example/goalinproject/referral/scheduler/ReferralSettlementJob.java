@@ -93,6 +93,13 @@ public class ReferralSettlementJob {
                     }
                 }
 
+                else if (txn.getDiscTestAttemptId() != null) {
+                    // Vì DISC test là sản phẩm số, thanh toán xong là học viên nhận được kết quả (ResultLevel.FULL)
+                    // Nên không cần điều kiện chờ COMPLETED như lớp học, có thể Settle trả thưởng luôn!
+                    log.info("Thực hiện đối soát hoa hồng cho bài test DISC, Transaction ID: {}", txn.getId());
+                    referralService.settleReferralReward(txn.getId());
+                }
+
             } catch (Exception e) {
                 log.error("Lỗi đối soát Transaction ID {}: {}", txn.getId(), e.getMessage());
             }

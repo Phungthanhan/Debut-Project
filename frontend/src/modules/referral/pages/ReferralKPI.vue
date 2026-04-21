@@ -157,7 +157,7 @@ onMounted(() => {
                 <p class="text-xs font-bold text-gray-400 mb-1">{{ new Date(lead.createdAt).toLocaleString('vi-VN') }}</p>
                 <p class="text-base font-bold text-gray-800">
                   <span class="text-indigo-600">{{ lead.studentName || 'Học viên bí ẩn' }}</span> 
-                  đã kích hoạt mã qua khóa học 
+                  đã kích hoạt mã qua 
                   <span class="font-semibold text-gray-600">"{{ lead.classTitle }}"</span>
                 </p>
               </div>
