@@ -258,7 +258,8 @@ onMounted(() => {
         </el-sub-menu>
         <el-sub-menu>
           <template #title>
-            <span>Quản lý ctv</span>
+            <el-icon><Award /></el-icon>
+            <span>Quản lý cộng tác viên</span>
           </template>
           <el-menu-item index="/admin/gamification-badges">
             <el-icon>
@@ -292,6 +293,12 @@ onMounted(() => {
             <Message />
           </el-icon>
           <span>Quản lý Template Email</span>
+        </el-menu-item>
+        <el-menu-item index="/operator/dashboard">
+          <el-icon>
+            <Message />
+          </el-icon>
+          <span>Quản lý Lịch Trực</span>
         </el-menu-item>
       </el-menu>
     </el-aside>
