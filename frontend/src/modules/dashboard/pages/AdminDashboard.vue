@@ -1,83 +1,117 @@
+// frontend/src/modules/dashboard/pages/AdminDashboard.vue
 <template>
-  <div class="p-6 bg-gray-50 min-h-screen">
-    <div class="mb-6 flex justify-between items-end">
-      <div>
-        <h1 class="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <el-icon class="text-indigo-600"><HomeFilled /></el-icon> Dashboard Tổng Quan
-        </h1>
-        <p class="text-gray-500 text-sm mt-1">Chào mừng bạn quay trở lại hệ thống quản trị Goalin.</p>
+  <div class="p-6 md:p-8 bg-[#f8fafc] min-h-screen font-sans">
+    
+    <div class="mb-8 relative overflow-hidden bg-indigo-700 rounded-3xl p-8 shadow-lg shadow-indigo-100 group">
+      <div class="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl transition-transform group-hover:scale-110"></div>
+      <div class="relative z-10 flex flex-col md:flex-row justify-between items-center gap-6">
+        <div>
+          <h1 class="text-3xl font-black text-white tracking-tight">Chào mừng quay trở lại, Ly!</h1>
+          <p class="text-indigo-100 mt-2 font-medium">Hôm nay hệ thống đang có {{ dashboardData.stats.studentsInPool }} học viên chờ bạn kết nối vào các lộ trình phù hợp.</p>
+        </div>
+        <BaseButton variant="outline" @click="refreshData" :loading="isLoading" class="!bg-white/10 !border-white/20 !text-white !rounded-2xl hover:!bg-white/20 backdrop-blur-md">
+          <el-icon class="mr-2"><Refresh /></el-icon> Làm mới hệ thống
+        </BaseButton>
       </div>
-      <BaseButton variant="outline" @click="refreshData">
-        <el-icon class="mr-2"><Refresh /></el-icon> Làm mới
-      </BaseButton>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-      <BaseCard class="p-5 border-l-4 border-l-indigo-500 shadow-sm border-gray-200">
-        <div class="flex justify-between items-start">
-          <div>
-            <div class="text-gray-500 text-xs font-bold uppercase mb-1">Tổng Học Viên</div>
-            <div class="text-3xl font-black text-gray-900">1,284</div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+      
+      <BaseCard class="p-6 rounded-[2rem] border-none shadow-sm hover:shadow-md transition-all relative overflow-hidden group bg-white">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl shadow-inner">
+            <el-icon><User /></el-icon>
           </div>
-          <div class="w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center">
-            <el-icon class="text-xl"><User /></el-icon>
+          <div>
+            <div class="text-slate-400 text-[10px] font-black uppercase tracking-widest mb-1">HV Chờ Ghép Lớp</div>
+            <el-skeleton v-if="isLoading" animated><template #template><el-skeleton-item variant="text" style="width: 40px; height: 32px;" /></template></el-skeleton>
+            <div v-else class="text-2xl font-black text-slate-800">{{ dashboardData.stats.studentsInPool }} <span class="text-xs font-bold text-slate-400">Target</span></div>
           </div>
         </div>
       </BaseCard>
 
-      <BaseCard class="p-5 border-l-4 border-l-emerald-500 shadow-sm border-gray-200">
-        <div class="flex justify-between items-start">
-          <div>
-            <div class="text-gray-500 text-xs font-bold uppercase mb-1">Doanh thu tháng</div>
-            <div class="text-3xl font-black text-gray-900">450M</div>
+      <BaseCard class="p-6 rounded-[2rem] border-none shadow-sm hover:shadow-md transition-all relative overflow-hidden group bg-white">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center text-2xl shadow-inner">
+            <el-icon><VideoCamera /></el-icon>
           </div>
-          <div class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <el-icon class="text-xl"><Money /></el-icon>
+          <div>
+            <div class="text-slate-400 text-[10px] font-black uppercase tracking-widest mb-1">Lớp Chờ Duyệt</div>
+            <el-skeleton v-if="isLoading" animated><template #template><el-skeleton-item variant="text" style="width: 40px; height: 32px;" /></template></el-skeleton>
+            <div v-else class="text-2xl font-black text-slate-800">{{ dashboardData.stats.pendingClasses }} <span class="text-xs font-bold text-slate-400">Class</span></div>
           </div>
         </div>
       </BaseCard>
 
-      <BaseCard class="p-5 border-l-4 border-l-orange-500 shadow-sm border-gray-200">
-        <div class="flex justify-between items-start">
+      <BaseCard class="p-6 rounded-[2rem] border-none shadow-sm hover:shadow-md transition-all relative overflow-hidden group bg-white">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-2xl shadow-inner">
+            <el-icon><Document /></el-icon>
+          </div>
           <div>
-            <div class="text-gray-500 text-xs font-bold uppercase mb-1">Lớp đang chạy</div>
-            <div class="text-3xl font-black text-gray-900">42</div>
-          </div>
-          <div class="w-10 h-10 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center">
-            <el-icon class="text-xl"><VideoCamera /></el-icon>
-          </div>
-        </div>
-      </BaseCard>
-
-      <BaseCard class="p-5 border-l-4 border-l-rose-500 shadow-sm border-gray-200">
-        <div class="flex justify-between items-start">
-          <div>
-            <div class="text-gray-500 text-xs font-bold uppercase mb-1">Yêu cầu hỗ trợ</div>
-            <div class="text-3xl font-black text-gray-900">18</div>
-          </div>
-          <div class="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
-            <el-icon class="text-xl"><Bell /></el-icon>
+            <div class="text-slate-400 text-[10px] font-black uppercase tracking-widest mb-1">Báo Cáo Đợi Duyệt</div>
+            <el-skeleton v-if="isLoading" animated><template #template><el-skeleton-item variant="text" style="width: 40px; height: 32px;" /></template></el-skeleton>
+            <div v-else class="text-2xl font-black text-slate-800">{{ dashboardData.stats.pendingReports }} <span class="text-xs font-bold text-slate-400">Report</span></div>
           </div>
         </div>
       </BaseCard>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <BaseCard class="p-6 shadow-sm border-gray-200 min-h-[400px]">
-        <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
-          <el-icon class="text-blue-500"><TrendCharts /></el-icon> Biểu đồ tăng trưởng
-        </h3>
-        <div class="text-center text-gray-400 py-20 italic">
-          (Khu vực hiển thị Echarts)
+    <div class="grid grid-cols-1 gap-8">
+      <BaseCard class="p-8 rounded-[2.5rem] border-none shadow-sm flex flex-col min-h-[500px] bg-white">
+        <div class="flex justify-between items-center mb-8 px-2">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <el-icon class="text-xl"><Guide /></el-icon>
+            </div>
+            <div>
+              <h3 class="font-black text-slate-800 text-lg tracking-tight">Hàng đợi ghép lớp (Pool Heatmap)</h3>
+              <p class="text-slate-400 text-xs font-medium">Danh sách các nhóm học viên đã đóng cọc và sẵn sàng mở lớp.</p>
+            </div>
+          </div>
+          <button @click="$router.push('/admin/coaching-group/pool-heatmap')" class="px-5 py-2.5 text-xs font-bold rounded-xl bg-slate-100 text-slate-600 hover:bg-indigo-600 hover:text-white transition-all shadow-sm">
+            Quản lý chi tiết bể chờ
+          </button>
         </div>
-      </BaseCard>
+        
+        <div class="flex-1 overflow-hidden rounded-2xl border border-slate-100">
+          <el-skeleton v-if="isLoading" class="p-6" :rows="8" animated />
+          
+          <div v-else-if="dashboardData.poolHeatmap.length > 0" class="overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50/50 text-[11px] uppercase tracking-widest text-slate-400 font-black border-b border-slate-100">
+                  <th class="p-5">Lộ trình đào tạo</th>
+                  <th class="p-5">Khung giờ rảnh</th>
+                  <th class="p-5">Nhóm đối tượng</th>
+                  <th class="p-5 text-center">Sĩ số hiện tại</th>
+                </tr>
+              </thead>
+              <tbody class="text-sm">
+                <tr v-for="(item, idx) in dashboardData.poolHeatmap" :key="idx" class="border-b border-slate-50 hover:bg-slate-50/30 transition-colors">
+                  <td class="p-5">
+                    <div class="font-extrabold text-slate-700">{{ item.pathway_name || 'Lộ trình chung' }}</div>
+                    <div class="text-[11px] text-indigo-500 font-black mt-1 uppercase tracking-tighter bg-indigo-50 w-fit px-1.5 py-0.5 rounded">Buổi số {{ item.session_index || 1 }}</div>
+                  </td>
+                  <td class="p-5 font-bold text-slate-600">
+                    <span class="flex items-center gap-2"><el-icon class="text-slate-300"><Clock /></el-icon> {{ item.time_slot }}</span>
+                  </td>
+                  <td class="p-5">
+                    <span class="bg-slate-100 px-3 py-1 rounded-lg text-[10px] font-black text-slate-500 uppercase">{{ item.target_type || item.tag_key }}</span>
+                  </td>
+                  <td class="p-5 text-center">
+                    <div class="inline-flex items-center justify-center px-4 py-1.5 rounded-full bg-orange-100 text-orange-700 font-black text-xs">
+                      {{ item.waiting_count }} / 6
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
-      <BaseCard class="p-6 shadow-sm border-gray-200 min-h-[400px]">
-        <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
-          <el-icon class="text-orange-500"><Document /></el-icon> Hoạt động gần đây
-        </h3>
-        <div class="text-center text-gray-400 py-20 italic">
-          (Khu vực hiển thị Log/Task)
+          <div v-else class="text-center flex flex-col items-center justify-center h-[350px] text-slate-400 bg-slate-50/30">
+            <el-empty description="Tuyệt vời! Bể chờ đang trống" :image-size="120"></el-empty>
+          </div>
         </div>
       </BaseCard>
     </div>
@@ -85,11 +119,66 @@
 </template>
 
 <script setup lang="ts">
-import { HomeFilled, Refresh, User, Money, VideoCamera, Bell, TrendCharts, Document } from '@element-plus/icons-vue';
+import { ref, reactive, onMounted } from 'vue';
+import { HomeFilled, Refresh, User, VideoCamera, Document, Guide, Clock } from '@element-plus/icons-vue';
 import BaseCard from '@/shared/components/base/BaseCard.vue';
 import BaseButton from '@/shared/components/base/BaseButton.vue';
 
-const refreshData = () => {
-  // Logic gọi API làm mới data sẽ để ở đây
+import AdminService from '@/modules/coaching_group/services/admin.service';
+import DiscService from '@/modules/disc_manager/services/disc.service';
+import type { PoolHeatmapResponse } from '@/modules/coaching_group/services/admin.service';
+
+const isLoading = ref(true);
+
+const dashboardData = reactive({
+  stats: {
+    studentsInPool: 0,
+    pendingClasses: 0,
+    pendingReports: 0
+  },
+  poolHeatmap: [] as PoolHeatmapResponse[]
+});
+
+const fetchDashboardData = async () => {
+  isLoading.value = true;
+  try {
+    const [poolRes, classesRes, reportsRes] = await Promise.all([
+      AdminService.getPoolHeatmap().catch(() => null),
+      AdminService.getCoachingClasses({ status: 'SCHEDULED' }).catch(() => null),
+      DiscService.getPendingReports({ limit: 1 }).catch(() => null)
+    ]);
+    
+    // 1. Cập nhật Heatmap & Tổng số người chờ
+    if (poolRes && poolRes.result) {
+      dashboardData.poolHeatmap = poolRes.result;
+      dashboardData.stats.studentsInPool = poolRes.result.reduce((sum, item) => sum + (item.waiting_count || 0), 0);
+    }
+
+    // 2. Lớp chờ duyệt
+    if (classesRes && classesRes.result) {
+      dashboardData.stats.pendingClasses = classesRes.result.length || 0;
+    }
+
+    // 3. Reports DISC chờ duyệt
+    if (reportsRes && reportsRes.result) {
+      dashboardData.stats.pendingReports = reportsRes.result.totalElements || reportsRes.result.length || 0;
+    }
+
+  } catch (error) {
+    console.error("Lỗi Dashboard:", error);
+  } finally {
+    isLoading.value = false;
+  }
 };
+
+const refreshData = () => fetchDashboardData();
+
+onMounted(() => fetchDashboardData());
 </script>
+
+<style scoped>
+.custom-scrollbar::-webkit-scrollbar { width: 6px; }
+.custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #cbd5e1; }
+</style>
