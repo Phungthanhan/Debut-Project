@@ -32,25 +32,41 @@ public class CloudinaryServiceImpl implements FileStorageService {
     @Override
     public String uploadFile(MultipartFile file, String folderName) {
         try {
-            // Cấu hình các tham số khi đẩy lên Cloudinary
+            // 1. Lấy tên gốc của file (VD: "Mau_Import_Cau_Hoi.xlsx")
+            String originalFilename = file.getOriginalFilename();
+
+            // 2. Tách phần tên và phần đuôi file
+            String nameWithoutExt = "file_goalin";
+            String extension = "";
+
+            if (originalFilename != null && originalFilename.contains(".")) {
+                nameWithoutExt = originalFilename.substring(0, originalFilename.lastIndexOf('.'));
+                extension = originalFilename.substring(originalFilename.lastIndexOf('.')); // Lấy phần ".xlsx"
+            }
+
+            // 3. Tạo tên mới độc nhất: Tên_Gốc + Timestamp + Đuôi_File
+            String uniqueFilename = nameWithoutExt + "_" + System.currentTimeMillis() + extension;
+
+            // 4. Cấu hình các tham số khi đẩy lên Cloudinary
             Map<String, Object> uploadParams = ObjectUtils.asMap(
                     "folder", folderName,
-                    "resource_type", "auto" // Tự động nhận diện đây là ảnh, video hay file PDF
+                    "resource_type", "auto",
+                    "public_id", uniqueFilename // TRUYỀN TÊN CÓ ĐẦY ĐỦ ĐUÔI FILE VÀO ĐÂY
             );
 
-            // Thực hiện upload (chuyển MultipartFile thành mảng byte để đẩy đi)
+            // 5. Thực hiện upload
             Map uploadResult = cloudinary.uploader().upload(file.getBytes(), uploadParams);
 
-            // Lấy đường dẫn URL an toàn (HTTPS) trả về cho Frontend
+            // 6. Lấy đường dẫn URL an toàn trả về cho Frontend
             return uploadResult.get("secure_url").toString();
 
         } catch (IOException e) {
-            // Bắn lỗi ra để Controller bắt được và trả về HTTP 500 cho Frontend
             throw new RuntimeException("Lỗi I/O khi đọc file: " + e.getMessage(), e);
         } catch (Exception e) {
             throw new RuntimeException("Lỗi không xác định khi tải file lên Cloudinary: " + e.getMessage(), e);
         }
     }
+
     @Override
     public String uploadFile(byte[] fileBytes, String folderName, String fileName) {
         try {

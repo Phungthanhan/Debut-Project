@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref, onMounted, h, watch, onActivated, computed, reactive } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { Search, RefreshCcw, FileText, CheckCircle, XCircle, Eye, Settings, User, Calendar, Link as LinkIcon, Image as ImageIcon, BookOpen, Info, Clock, Video, CheckSquare } from 'lucide-vue-next';
+import { Search, UploadCloud,  Image as  AlertTriangle,  Loader2, X, Trash2, RefreshCcw, FileText, CheckCircle, XCircle, Eye, Settings, User, Calendar, Link as LinkIcon, Image as ImageIcon, BookOpen, Info, Clock, Video, CheckSquare } from 'lucide-vue-next';
 import { ElMessage, ElTag, ElButton, ElMessageBox, ElDatePicker, ElSelect, ElOption, ElInput, ElPagination } from 'element-plus';
 import DataTable from '@/shared/components/base/BaseTable.vue';
 import { useWorkshopStore, type WorkshopProposal } from '@/modules/workshop_management/stores/workshop.store';
 import { storeToRefs } from 'pinia';
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
+import WorkshopService from '@/modules/workshop_management/services/workshop.service';
+import { uploadService } from "@/modules/profiles_roles/services/upload.service";
 
 const authStore = useAuthStore();
 const route = useRoute();
@@ -18,6 +20,112 @@ const pageSize = ref(5);
 const showDetailModal = ref(false);
 const selectedProposal = ref<WorkshopProposal | null>(null);
 const processing = ref(false);
+const showCreateModal = ref(false);
+const creating = ref(false);
+const createFormRef = ref();
+const isUploadingImage = ref(false);
+const isUploadingDoc = ref(false);
+
+const createForm = reactive({
+    title: '',
+    description: '',
+    meetingUrl: '',
+    thumbnailUrl: '',
+    materialsUrl: '',
+    contentDetail: ''
+});
+
+const createRules = reactive({
+    title: [{ required: true, message: "Vui lòng nhập tên Workshop", trigger: "blur" }],
+    description: [{ required: true, message: "Vui lòng nhập mô tả", trigger: "blur" }],
+});
+
+const openCreateModal = () => {
+    Object.assign(createForm, {
+        title: '', description: '', instructorId: null,
+        thumbnailUrl: '', materialsUrl: '', contentDetail: ''
+    });
+    showCreateModal.value = true;
+};
+
+const handleImageUpload = async (event: any) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    if (!validTypes.includes(file.type)) {
+        ElMessage.error('Chỉ hỗ trợ định dạng ảnh!');
+        event.target.value = ''; return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+        ElMessage.error('Kích thước ảnh tối đa 5MB!');
+        event.target.value = ''; return;
+    }
+
+    isUploadingImage.value = true;
+    try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('folder', 'workshop_thumbnails');
+        const res = await uploadService.uploadFile(formData);
+        const anyRes = res as any;
+        const uploadedUrl = anyRes?.message || anyRes?.data?.message || anyRes?.result || anyRes?.data?.result || anyRes?.url;
+        if (uploadedUrl) {
+            createForm.thumbnailUrl = uploadedUrl;
+            ElMessage.success('Tải ảnh bìa thành công!');
+        }
+    } catch (error) { ElMessage.error('Lỗi tải ảnh!'); } 
+    finally { isUploadingImage.value = false; event.target.value = ''; }
+};
+
+// Hàm Upload Tài liệu
+const handleDocUpload = async (event: any) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const validExtensions = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.zip', '.rar'];
+    const fileExt = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+    if (!validExtensions.includes(fileExt)) {
+        ElMessage.error('Định dạng tài liệu không hợp lệ!');
+        event.target.value = ''; return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+        ElMessage.error('Kích thước tối đa 15MB!');
+        event.target.value = ''; return;
+    }
+
+    isUploadingDoc.value = true;
+    try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('folder', 'workshop_materials');
+        const res = await uploadService.uploadFile(formData);
+        const anyRes = res as any;
+        const uploadedUrl = anyRes?.message || anyRes?.data?.message || anyRes?.result || anyRes?.data?.result || anyRes?.url;
+        if (uploadedUrl) {
+            createForm.materialsUrl = uploadedUrl;
+            ElMessage.success('Tải tài liệu thành công!');
+        }
+    } catch (error) { ElMessage.error('Lỗi tải tài liệu!'); } 
+    finally { isUploadingDoc.value = false; event.target.value = ''; }
+};
+
+const submitCreateWorkshop = async () => {
+    if (!createFormRef.value) return;
+    await createFormRef.value.validate(async (valid: boolean) => {
+        if (valid) {
+            creating.value = true;
+            try {
+                const res = await WorkshopService.createWorkshopByAdmin(createForm);
+                if(res) {
+                    ElMessage.success("Đã tạo Workshop thành công ở trạng thái Nháp!");
+                    showCreateModal.value = false;
+                    await fetchData(); 
+                }
+            } catch (error: any) {
+                ElMessage.error(error?.response?.data?.message || "Lỗi khi tạo Workshop");
+            } finally { creating.value = false; }
+        }
+    });
+};
 
 const filter = reactive({
     keyword: '',
@@ -69,6 +177,38 @@ const filteredProposals = computed(() => {
     return result;
 });
 
+const handleDeleteWorkshop = async (classId: number, workshopName: string) => {
+    // 🌟 THÊM ĐOẠN CHECK NÀY
+    if (!classId) {
+        ElMessage.warning("Đề xuất này chưa được tạo thành Workshop chính thức, không thể xóa!");
+        return;
+    }
+
+    try {
+        await ElMessageBox.confirm(
+            `Bạn có chắc chắn muốn XÓA VĨNH VIỄN workshop "${workshopName}" không? Dữ liệu này không thể khôi phục!`,
+            'Cảnh báo nguy hiểm',
+            {
+                confirmButtonText: 'Xóa vĩnh viễn',
+                cancelButtonText: 'Hủy',
+                type: 'error',
+                confirmButtonClass: 'el-button--danger'
+            }
+        );
+
+        // Gọi API Xóa với Class ID
+        await WorkshopService.deleteWorkshopByAdmin(classId);
+        ElMessage.success("Đã xóa Workshop thành công!");
+        
+        await fetchData(); // Load lại danh sách
+
+    } catch (error: any) {
+        if (error !== 'cancel') {
+            // Hiển thị lỗi từ Backend (ví dụ: đã có học viên đăng ký)
+            ElMessage.error(error.response?.data?.message || "Không thể xóa Workshop!");
+        }
+    }
+};
 const goToSetup = (classId: number) => {
     router.push({ name: 'admin-workshop-detail', params: { id: classId } });
 };
@@ -206,11 +346,21 @@ const columns = [
         render: (_: any, row: any) => {
             const buttons = [];
 
+            // 1. Nút Xem (Luôn hiện)
             buttons.push(h('button', {
                 class: 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-100 transition',
                 onClick: () => openDetail(row)
             }, [h(Eye, { size: 13, class: 'shrink-0' }), 'Xem']));
 
+            // 🌟 2. SỬA Ở ĐÂY: Nút Xóa (Chỉ hiện khi trạng thái KHÁC 'cancelled')
+            if (row.status?.toLowerCase() !== 'cancelled') {
+                buttons.push(h('button', {
+                    class: 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100 border border-red-100 transition',
+                    onClick: () => handleDeleteWorkshop(row.approvedClassId, row.topic)
+                }, [h(Trash2, { size: 13, class: 'shrink-0' }), 'Xóa']));
+            }
+
+            // 3. Nút Cấu hình (Chỉ hiện cho các trạng thái hợp lệ)
             if (['approved', 'open', 'in_progress', 'completed', 'rated'].includes(row.status?.toLowerCase()) && row.approvedClassId) {
                 if (authStore.hasPermission('WORKSHOP_MANAGE')) {
                     buttons.push(h('button', {
@@ -225,7 +375,9 @@ const columns = [
     }
 ];
 
-onMounted(fetchData);
+onMounted(() => {
+    fetchData(); 
+});
 watch(() => route.path, () => { fetchData(); });
 watch(filter, () => {
     currentPage.value = 1;
@@ -254,6 +406,10 @@ const handleCurrentChange = (val: number) => {
                     Quản Lý Đề Xuất Workshop
                 </h1>
                 <div class="flex items-center gap-2">
+                    <el-button type="primary" @click="openCreateModal" class="!rounded-lg font-bold shadow-md">
+                        <template #icon><Plus class="w-4 h-4" /></template>
+                        Tạo Workshop Trực Tiếp
+                    </el-button>
                     <el-select v-model="filter.sortDir" class="w-44" size="default">
                         <el-option label="Mới nhất trước" value="desc" />
                         <el-option label="Cũ nhất trước" value="asc" />
@@ -456,6 +612,82 @@ const handleCurrentChange = (val: number) => {
                         class="px-4 py-2 rounded-lg text-sm font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
                         Đóng
                     </button>
+                </div>
+            </template>
+        </el-dialog>
+        <el-dialog v-model="showCreateModal" title="Tạo Workshop Trực Tiếp" width="870px" top="5vh" class="!rounded-2xl">
+            <el-form ref="createFormRef" :model="createForm" :rules="createRules" label-position="top" class="space-y-5" v-loading="creating">
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="space-y-4">
+                        <el-form-item label="Tên Workshop" prop="title" class="!mb-0">
+                            <el-input v-model="createForm.title" placeholder="VD: Nhập môn AI với Python..." maxlength="150" show-word-limit />
+                        </el-form-item>
+
+                        <el-form-item label="Mô tả ngắn" prop="description" class="!mb-0">
+                            <el-input v-model="createForm.description" type="textarea" :rows="3" placeholder="Mô tả mục tiêu, đối tượng học viên..." maxlength="1000" show-word-limit />
+                        </el-form-item>
+
+                        <el-form-item class="!mb-0">
+                            <template #label>
+                                <div class="flex items-center gap-1.5 mb-0.5">
+                                    <FileText class="w-4 h-4 text-blue-500 shrink-0" />
+                                    <span class="text-sm font-semibold text-gray-700">Tài liệu đính kèm</span><span class="text-xs text-gray-400 font-normal">(tuỳ chọn)</span>
+                                </div>
+                            </template>
+                            
+                            <div v-if="createForm.materialsUrl" class="w-full mt-1 flex items-center justify-between p-3 rounded-xl border border-blue-100 bg-blue-50/60">
+                                <a :href="createForm.materialsUrl" target="_blank" class="flex items-center gap-3 hover:underline overflow-hidden">
+                                    <div class="p-2 bg-blue-100 rounded-lg text-blue-600 shrink-0"><FileText class="w-4 h-4" /></div>
+                                    <div><p class="text-sm font-bold text-blue-800">Tài liệu Workshop</p></div>
+                                </a>
+                                <button @click.prevent="createForm.materialsUrl = ''" class="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-100 rounded-md"><X class="w-4 h-4" /></button>
+                            </div>
+
+                            <label v-else class="w-full mt-1 flex flex-col items-center justify-center h-24 border-2 border-dashed border-gray-300 hover:border-blue-400 rounded-xl cursor-pointer bg-gray-50 transition group" :class="{'opacity-60 pointer-events-none': isUploadingDoc}">
+                                <Loader2 v-if="isUploadingDoc" class="w-6 h-6 text-blue-500 animate-spin mb-1" />
+                                <UploadCloud v-else class="w-6 h-6 text-gray-400 group-hover:text-blue-500 mb-1" />
+                                <p class="text-xs text-gray-500 font-semibold">Nhấn để chọn file</p>
+                                <input type="file" class="hidden" @change="handleDocUpload" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar" :disabled="isUploadingDoc" />
+                            </label>
+                        </el-form-item>
+                    </div>
+
+                    <div class="space-y-4">
+
+                        <div>
+                            <div class="flex items-center gap-1.5 mb-2">
+                                <ImageIcon class="w-4 h-4 text-orange-500 shrink-0" />
+                                <span class="text-sm font-semibold text-gray-700">Ảnh bìa Workshop</span><span class="text-xs text-gray-400 font-normal">(tuỳ chọn)</span>
+                            </div>
+                            <div v-if="createForm.thumbnailUrl" class="relative w-full h-32 rounded-xl overflow-hidden shadow-sm border border-gray-200 group">
+                                <img :src="createForm.thumbnailUrl" class="w-full h-full object-cover" />
+                                <div class="absolute inset-0 bg-slate-900/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all">
+                                    <button @click.prevent="createForm.thumbnailUrl = ''" class="px-4 py-2 rounded-xl bg-red-500 text-white text-xs font-bold hover:bg-red-600 flex items-center gap-1.5"><X class="w-4 h-4" /> Bỏ ảnh</button>
+                                </div>
+                            </div>
+                            <label v-else class="w-full flex flex-col items-center justify-center h-32 border-2 border-dashed border-gray-300 hover:border-orange-400 rounded-xl cursor-pointer bg-gray-50 transition group" :class="{'opacity-60 pointer-events-none': isUploadingImage}">
+                                <Loader2 v-if="isUploadingImage" class="w-6 h-6 text-orange-500 animate-spin mb-1" />
+                                <ImageIcon v-else class="w-6 h-6 text-gray-400 group-hover:text-orange-500 mb-1" />
+                                <p class="text-xs text-gray-500 font-semibold">Tải ảnh bìa lên</p>
+                                <input type="file" class="hidden" @change="handleImageUpload" accept="image/*" :disabled="isUploadingImage" />
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center gap-1.5 mb-1.5"><BookOpen class="w-4 h-4 text-emerald-500 shrink-0" /><span class="text-sm font-semibold text-gray-700">Giáo trình chi tiết</span><span class="text-xs text-gray-400 font-normal">(tuỳ chọn)</span></div>
+                    <el-form-item prop="contentDetail" class="!mb-0">
+                        <el-input v-model="createForm.contentDetail" type="textarea" :rows="4" placeholder="Mô tả các phần mục, timeline dự kiến..." maxlength="2000" show-word-limit />
+                    </el-form-item>
+                </div>
+            </el-form>
+
+            <template #footer>
+                <div class="flex justify-end gap-2 pt-4 border-t border-gray-100">
+                    <el-button @click="showCreateModal = false" class="!rounded-lg">Hủy</el-button>
+                    <el-button type="primary" @click="submitCreateWorkshop" :loading="creating" class="!bg-blue-600 !rounded-lg font-bold shadow-md">Lưu Workshop Mới</el-button>
                 </div>
             </template>
         </el-dialog>

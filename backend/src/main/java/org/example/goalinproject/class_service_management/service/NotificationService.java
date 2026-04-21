@@ -315,4 +315,26 @@ public class NotificationService {
                 NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
         );
     }
+    // ==========================================
+    // 9. GỬI CẢNH CÁO VÀ PHẠT ĐIỂM GIẢNG VIÊN (SOS FAILED)
+    // ==========================================
+    @Transactional
+    public void notifyInstructorPenalty(User instructorUser, String classTitle, int penaltyPoints) {
+        String title = "🚨 CẢNH CÁO VÀ TRỪ ĐIỂM UY TÍN";
+        String content = String.format("Bạn đã vắng mặt tại lớp '%s' mà không có người dạy thay. Điểm uy tín của bạn bị TRỪ %d ĐIỂM.",
+                classTitle, penaltyPoints);
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("recipientName", instructorUser.getFullName());
+        params.put("classTitle", classTitle);
+        params.put("status", "CANCEL");
+        params.put("message", content);
+
+        String targetUrl = frontendUrl + "/instructor/dashboard";
+
+        notificationFacadeService.sendNotification(
+                instructorUser.getId(), title, content, targetUrl,
+                NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
+        );
+    }
 }

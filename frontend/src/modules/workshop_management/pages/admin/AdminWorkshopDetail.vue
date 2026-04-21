@@ -2,6 +2,7 @@
 import { ref, reactive, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
+import WorkshopService from '@/modules/workshop_management/services/workshop.service';
 import {
   Save,
   UploadCloud,
@@ -71,6 +72,7 @@ const infoForm = reactive({
   meetingUrl: "",
   googleEventId: "",
   operatorId: null as number | null,
+  instructorId: null as number | null,
   feedbackFormId: null as number | null,
 });
 
@@ -190,6 +192,7 @@ const infoRules = reactive({
     { required: true, message: "Vui lòng chọn trợ giảng", trigger: "change" },
   ],
   meetingUrl: [{ validator: urlValidator, trigger: "blur" }],
+  instructorId: [ { required: true, message: "Vui lòng chọn giảng viên", trigger: "change" } ],
 });
 
 const rulesRules = reactive({
@@ -297,6 +300,7 @@ const fetchDetail = async () => {
     infoForm.operatorId = workshop.value.operatorId || null;
     infoForm.googleEventId = workshop.value.googleEventId || "";
     infoForm.feedbackFormId = workshop.value.feedbackFormId || null;
+    infoForm.instructorId = workshop.value.instructorId || null;
 
     if (workshop.value.startDate && workshop.value.endDate) {
       const s = new Date(workshop.value.startDate.replace("T", " ")).getTime();
@@ -322,6 +326,12 @@ const fetchDetail = async () => {
 
 const handleBack = () => router.back();
 
+const getInstructorName = (id: number | null) => {
+  if (!id) return 'Chưa cập nhật';
+  const inst = instructors.value.find(i => i.id === id);
+  return inst ? (inst.fullName || inst.email) : 'Đang tải...';
+};
+
 const saveInfo = async () => {
   if (!infoFormRef.value) return;
   await infoFormRef.value.validate(async (valid: boolean) => {
@@ -335,6 +345,7 @@ const saveInfo = async () => {
         operatorId: infoForm.operatorId,
         googleEventId: infoForm.googleEventId,
         feedbackFormId: infoForm.feedbackFormId,
+        instructorId: infoForm.instructorId,
       });
       if (success) {
         ElMessage.success("Lưu cấu hình thành công!");
@@ -396,6 +407,7 @@ const handlePublish = async () => {
       if (infoForm.meetingUrl) {
           const endStr = calculateEndString(infoForm.startDate, infoForm.duration);
           await store.updateWorkshopInfo(workshopId, {
+            instructorId: infoForm.instructorId,
             startDate: infoForm.startDate,
             endDate: endStr,
             price: infoForm.price,
@@ -450,9 +462,18 @@ const handleExport = () => {
   store.exportRegistrations(workshopId);
 };
 
+const instructors = ref<any[]>([]);
+const loadInstructors = async () => {
+  try {
+    const res = await WorkshopService.getAllInstructors();
+    instructors.value = res.result || res.data || res || [];
+  } catch (e) { console.error("Không tải được danh sách Giảng viên"); }
+};
+
 onMounted(() => {
   fetchDetail();
   loadOperators();
+  loadInstructors();
   store.fetchActiveFeedbackForms();
 });
 </script>
@@ -619,6 +640,34 @@ onMounted(() => {
                   controls-position="right"
                 />
               </el-form-item>
+            </div>
+
+            <el-form-item prop="instructorId" class="!mb-4" v-if="workshop.isAdminCreated">
+              <template #label>
+                <div class="flex items-center justify-between w-full">
+                  <span class="text-sm font-semibold text-gray-700">Giảng viên phụ trách</span>
+                  <el-tag v-if="isInstructorConfirmed" type="success" size="small" effect="light" class="!ml-2">Đã xác nhận</el-tag>
+                  <el-tag v-else type="warning" size="small" effect="light" class="!ml-2">Chờ xác nhận</el-tag>
+                </div>
+              </template>
+              <el-select v-model="infoForm.instructorId" placeholder="Chọn giảng viên phụ trách" class="!w-full" size="large" clearable filterable :disabled="!isEditable">
+                <template #prefix><Users class="w-4 h-4 text-gray-400" /></template>
+                <el-option v-for="inst in instructors" :key="inst.id" :label="inst.fullName || inst.email" :value="inst.id">
+                  <span style="float: left">{{ inst.fullName || inst.email }}</span>
+                </el-option>
+              </el-select>
+            </el-form-item>
+
+            <div v-else class="mb-5">
+              <div class="flex items-center justify-between w-full mb-2">
+                <span class="text-sm font-semibold text-gray-700">Giảng viên đề xuất</span>
+                <el-tag v-if="isInstructorConfirmed" type="success" size="small" effect="light" class="!ml-2">Đã xác nhận</el-tag>
+                <el-tag v-else type="warning" size="small" effect="light" class="!ml-2">Chờ xác nhận</el-tag>
+              </div>
+              <div class="flex items-center gap-2 px-3 py-2.5 bg-blue-50/50 border border-blue-100 rounded-lg text-sm text-blue-800 font-semibold shadow-sm">
+                <Users class="w-4 h-4 text-blue-500" />
+                {{ getInstructorName(infoForm.instructorId) }}
+              </div>
             </div>
 
             <!-- Trợ giảng: label + badge cùng hàng -->

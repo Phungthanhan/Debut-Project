@@ -214,10 +214,22 @@ public class AdminClassController {
 
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasAuthority('" + ClassPermissions.CLASS_CANCEL + "')")
-    public ResponseEntity<ApiResponse> cancelClass(@PathVariable Long id, @RequestBody(required = false) String reason) {
+    public ResponseEntity<ApiResponse> cancelClass(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> payload) {
+
+        String reason = payload.containsKey("reason") && payload.get("reason") != null
+                ? payload.get("reason").toString()
+                : null;
+
+        Boolean isInstructorFault = payload.containsKey("isInstructorFault") && payload.get("isInstructorFault") != null
+                ? Boolean.parseBoolean(payload.get("isInstructorFault").toString())
+                : false;
+
+        // Truyền cả 3 tham số vào classService
         return ResponseEntity.ok(ApiResponse.builder()
                 .message("Đã hủy lớp học")
-                .result(classService.cancelClass(id, reason))
+                .result(classService.cancelClass(id, reason, isInstructorFault))
                 .build());
     }
 
