@@ -54,6 +54,7 @@ public class WorkshopServiceImpl implements WorkshopService {
     private final GoogleMeetService googleMeetService;
     private final NotificationFacadeService notificationFacadeService;
     private final FeedbackResponseRepository feedbackResponseRepository;
+    private final CoachingSessionRepository coachingSessionRepository;
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
@@ -890,16 +891,38 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
     @Override
     public InstructorDashboardResponse getInstructorDashboardStats() {
         User user = getCurrentUser();
-        Long instructorId = user.getId();
+        Long userId = user.getId(); // Dùng cho Coaching & Đề xuất Workshop
 
-        // 1. Thống kê cơ bản
-        long totalClasses = classRepo.countByInstructorId(instructorId);
-        long activeStudents = registrationRepo.countDistinctStudentsByInstructorId(instructorId);
-        Double avgRating = feedbackResponseRepository.getAverageRatingByInstructorId(instructorId); // Chú ý gọi đúng hàm trong Repo của bạn
+        // 1. TÌM INSTRUCTOR PROFILE ID (Dùng cho Class, Schedule, Participation, Feedback)
+        InstructorProfile profile = instructorProfileRepo.findByUserId(userId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy hồ sơ giảng viên"));
+        Long actualInstructorId = profile.getId();
 
-        // 2. Lịch dạy sắp tới
+        // ==========================================
+        // 2. THỐNG KÊ CƠ BẢN (Gộp cả Lớp học + Coaching)
+        // ==========================================
+
+        // Tổng số lớp = Lớp thường (dùng profile ID) + Coaching (dùng user ID)
+        long totalRegularClasses = classRepo.countByInstructorId(actualInstructorId);
+        // (Lưu ý: Đảm bảo bạn đã viết hàm countByInstructorId trong coachingSessionRepository)
+        long totalCoachingSessions = coachingSessionRepository.countByInstructorId(userId);
+        long totalClasses = totalRegularClasses + totalCoachingSessions;
+
+        // Học viên đang kèm = Lớp thường (dùng profile ID) + Coaching (dùng user ID)
+        long activeClassStudents = registrationRepo.countDistinctStudentsByInstructorId(actualInstructorId);
+        // (Lưu ý: Đảm bảo bạn đã viết hàm countDistinctStudentsByInstructorId trong coachingSessionRepository)
+        long activeCoachingStudents = coachingSessionRepository.countDistinctStudentsByInstructorId(userId);
+        long activeStudents = activeClassStudents + activeCoachingStudents;
+
+        // Điểm đánh giá TB (Lấy theo Lớp)
+        Double avgRating = feedbackResponseRepository.getAverageRatingByInstructorId(actualInstructorId);
+
+        // ==========================================
+        // 3. LỊCH DẠY SẮP TỚI (Tạm thời chỉ lấy lịch Class/Workshop)
+        // ==========================================
+        // Chú ý: Dùng actualInstructorId ở đây mới ra dữ liệu
         List<InstructorDashboardResponse.UpcomingClassDTO> upcoming = classScheduleRepo
-                .findUpcomingByInstructor(instructorId, LocalDateTime.now())
+                .findUpcomingByInstructor(actualInstructorId, LocalDateTime.now())
                 .stream().map(s -> {
                     ClassEntity clazz = classRepo.findById(s.getClassId()).orElse(new ClassEntity());
                     String timeStr = s.getStartTime() != null ? s.getStartTime().toLocalTime().toString() : "Chưa xếp giờ";
@@ -915,9 +938,11 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                             .build();
                 }).collect(Collectors.toList());
 
-        // 🌟 3. LẤY FEEDBACK MỚI NHẤT
+        // ==========================================
+        // 4. LẤY FEEDBACK MỚI NHẤT
+        // ==========================================
         List<InstructorDashboardResponse.RecentFeedbackDTO> recentFeedbacks = feedbackResponseRepository
-                .getRecentFeedbacksByInstructorId(instructorId)
+                .getRecentFeedbacksByInstructorId(actualInstructorId)
                 .stream().map(f -> InstructorDashboardResponse.RecentFeedbackDTO.builder()
                         .studentName(f.getStudentName())
                         .courseTitle(f.getCourseTitle())
@@ -926,9 +951,12 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                         .build()
                 ).collect(Collectors.toList());
 
-        // 🌟 4. LẤY ĐỀ XUẤT WORKSHOP MỚI NHẤT
+        // ==========================================
+        // 5. LẤY ĐỀ XUẤT WORKSHOP MỚI NHẤT
+        // ==========================================
+        // Chú ý: Bảng Workshop Proposal đang lưu theo User ID, nên gọi bằng userId
         List<InstructorDashboardResponse.WorkshopProposalDTO> recentProposals = proposalRepo
-                .findTop5ByInstructorIdOrderByCreatedAtDesc(instructorId)
+                .findTop5ByInstructorIdOrderByCreatedAtDesc(userId)
                 .stream().map(p -> {
                     String labelStr = "Chờ duyệt";
                     if ("APPROVED".equals(p.getStatus().name())) labelStr = "Đã duyệt";
@@ -942,12 +970,14 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                             .build();
                 }).collect(Collectors.toList());
 
-        // 5. Build cục tổng trả về cho UI
+        // ==========================================
+        // 6. BUILD KẾT QUẢ TRẢ VỀ CHO FE
+        // ==========================================
         return InstructorDashboardResponse.builder()
                 .totalClasses(totalClasses)
                 .activeStudents(activeStudents)
                 .avgRating(avgRating != null ? Math.round(avgRating * 10.0) / 10.0 : 0.0)
-                .kpiPoints(1200)
+                .kpiPoints(1200) // Tương lai có thể map logic thật
                 .upcomingClasses(upcoming)
                 .recentFeedbacks(recentFeedbacks)
                 .workshopProposals(recentProposals)

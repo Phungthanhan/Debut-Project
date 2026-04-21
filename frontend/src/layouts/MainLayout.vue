@@ -305,13 +305,13 @@ onMounted(() => {
         </div>
 
         <div class="flex items-center gap-5">
-          <el-tooltip content="Giao diện tối/sáng" placement="bottom">
+          <!-- <el-tooltip content="Giao diện tối/sáng" placement="bottom">
             <el-button circle text @click="appStore.toggleTheme">
               <el-icon :size="20">
                 <component :is="appStore.isDark ? Moon : Sunny" />
               </el-icon>
             </el-button>
-          </el-tooltip>
+          </el-tooltip> -->
 
           <el-popover placement="bottom-end" :width="350" trigger="click" popper-style="padding: 0;">
             <template #reference>
