@@ -20,5 +20,8 @@ export const UserService = {
   },
     updateMyInfo(payload: any) {
         return request.put('/users/me', payload); 
-    }
+    },
+  searchStudents: async (keyword: string) => {
+    return request.get('/admin/users/search', { params: { q: keyword } });
+  },
 };

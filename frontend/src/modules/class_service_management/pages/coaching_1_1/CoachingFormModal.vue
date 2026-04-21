@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, watch, onMounted, computed } from "vue";
 import { ElDialog, ElMessage, ElSelect, ElOption } from "element-plus";
+import WorkshopService from '@/modules/workshop_management/services/workshop.service';
 import {
   Edit,
   Plus,
@@ -39,7 +40,7 @@ const operators = ref<UserShortInfo[]>([]);
 const feedbackForms = ref<any[]>([]);
 const isEdit = ref(false);
 const loading = ref(false);
-
+const loadingStudents = ref(false);
 const form = reactive<
   CoachingSession & { operatorId?: number; feedbackFormId?: number | null }
 >({
@@ -94,31 +95,70 @@ const rules = reactive({
   ],
 });
 
+const loadingInstructors = ref(false);
+const loadingOperators = ref(false);
+
+// Hàm format nhãn hiển thị thông minh
+const formatUserLabel = (user: any) => {
+  if (!user) return '';
+  if (!user.fullName || user.fullName === user.email || user.fullName === 'Chưa có tên') {
+    return user.email;
+  }
+  return `${user.fullName} (${user.email})`;
+};
+
+// Hàm tìm Giảng viên từ xa
+const remoteSearchInstructors = async (query: string) => {
+  if (query && query.trim().length >= 2) {
+    loadingInstructors.value = true;
+    try {
+      const res = await WorkshopService.searchInstructors(query.trim());
+      instructors.value = res.result || [];
+    } catch (e) {
+      console.error("Lỗi tìm giảng viên:", e);
+    } finally {
+      loadingInstructors.value = false;
+    }
+  } else {
+    instructors.value = [];
+  }
+};
+
+// Hàm tìm Trợ giảng từ xa
+const remoteSearchOperators = async (query: string) => {
+  if (query && query.trim().length >= 2) {
+    loadingOperators.value = true;
+    try {
+      const res = await WorkshopService.searchOperators(query.trim());
+      operators.value = res.result || [];
+    } catch (e) {
+      console.error("Lỗi tìm trợ giảng:", e);
+    } finally {
+      loadingOperators.value = false;
+    }
+  } else {
+    operators.value = [];
+  }
+};
+
+const remoteSearchStudents = async (query: string) => {
+  if (query && query.trim().length >= 2) {
+    loadingStudents.value = true;
+    try {
+      const res: any = await UserService.searchStudents(query.trim());
+      students.value = res?.data?.result || res?.result || [];
+    } catch (e) {
+      console.error("Lỗi tìm học viên:", e);
+    } finally {
+      loadingStudents.value = false;
+    }
+  } else {
+    students.value = [];
+  }
+};
+
 onMounted(async () => {
   try {
-    try {
-      const resS: any = await UserService.getByRole("STUDENT");
-      students.value =
-        resS.data && resS.data.result && resS.data.result.content
-          ? resS.data.result.content
-          : resS.result && resS.result.content
-            ? resS.result.content
-            : resS.result || [];
-    } catch (e) {}
-    try {
-      const resI: any = await UserService.getByRole("INSTRUCTOR");
-      instructors.value =
-        resI.data && resI.data.result && resI.data.result.content
-          ? resI.data.result.content
-          : resI.result && resI.result.content
-            ? resI.result.content
-            : resI.result || [];
-    } catch (e) {}
-    try {
-      const resO: any = await UserService.getAvailableOperators();
-      operators.value =
-        resO.data && resO.data.result ? resO.data.result : resO.result || [];
-    } catch (e) {}
     try {
       const token =
         localStorage.getItem("accessToken") || localStorage.getItem("token");
@@ -136,14 +176,34 @@ onMounted(async () => {
   } catch (error) {}
 });
 
-watch(
-  () => props.modelValue,
+watch(() => props.modelValue,
   (val) => {
     if (val) {
       if (props.sessionData) {
         isEdit.value = true;
         Object.assign(form, props.sessionData);
-      } else {
+        if (form.instructorId) {
+          instructors.value = [{
+            id: form.instructorId,
+            fullName: (props.sessionData as any).instructorName || 'Giảng viên đã chọn',
+            email: (props.sessionData as any).instructorEmail || ''
+          }];
+        }
+        if (form.operatorId) {
+          operators.value = [{
+            id: form.operatorId,
+            fullName: (props.sessionData as any).operatorName || 'Trợ giảng đã chọn',
+            email: (props.sessionData as any).operatorEmail || ''
+          }];
+        }
+        if (form.studentId) {
+          students.value = [{
+            id: form.studentId,
+            fullName: (props.sessionData as any).studentName || 'Học viên đã chọn',
+            email: (props.sessionData as any).studentEmail || ''
+          }];
+        }
+      }else {
         isEdit.value = false;
         Object.assign(form, {
           id: undefined,
@@ -220,10 +280,11 @@ const isFullyLocked = computed(() => {
   return hasSchedule && isPaid;
 });
 
+// Sửa lại biến này để chỉ khóa khi trạng thái không còn là DRAFT (Nháp)
 const isOperatorLocked = computed(() => {
   if (!isEdit.value || !props.sessionData) return false;
-  const isOperatorAccepted = props.sessionData.operatorStatus === 'ACCEPTED';
-  return isOperatorAccepted || isFullyLocked.value;
+  // Khóa nếu trạng thái là Đã chốt, Đang mở, Đang học, hoặc Đã hoàn thành
+  return ['CONFIRMED', 'IN_PROGRESS', 'COMPLETED'].includes(props.sessionData.status as string);
 });
 </script>
 
@@ -295,8 +356,11 @@ const isOperatorLocked = computed(() => {
             </template>
             <ElSelect
               v-model="form.studentId"
-              placeholder="Chọn học viên..."
+              placeholder="Gõ email hoặc tên để tìm..."
               filterable
+              remote
+              :remote-method="remoteSearchStudents"
+              :loading="loadingStudents"
               clearable
               class="w-full"
               size="large"
@@ -305,7 +369,7 @@ const isOperatorLocked = computed(() => {
               <ElOption
                 v-for="item in students"
                 :key="item.id"
-                :label="`${item.fullName || item.email}`"
+                :label="formatUserLabel(item)"
                 :value="item.id"
               />
             </ElSelect>
@@ -325,8 +389,11 @@ const isOperatorLocked = computed(() => {
             </template>
             <ElSelect
               v-model="form.instructorId"
-              placeholder="Chọn giảng viên..."
+              placeholder="Gõ email hoặc tên để tìm..."
               filterable
+              remote
+              :remote-method="remoteSearchInstructors"
+              :loading="loadingInstructors"
               clearable
               class="w-full"
               size="large"
@@ -335,7 +402,7 @@ const isOperatorLocked = computed(() => {
               <ElOption
                 v-for="item in instructors"
                 :key="item.id"
-                :label="`${item.fullName || item.email}`"
+                :label="formatUserLabel(item)"
                 :value="item.id"
               />
             </ElSelect>
@@ -355,8 +422,11 @@ const isOperatorLocked = computed(() => {
             </template>
             <ElSelect
               v-model="form.operatorId"
-              placeholder="Chọn người hỗ trợ..."
+              placeholder="Gõ email hoặc tên để tìm..."
               filterable
+              remote
+              :remote-method="remoteSearchOperators"
+              :loading="loadingOperators"
               clearable
               class="w-full"
               size="large"
@@ -365,12 +435,12 @@ const isOperatorLocked = computed(() => {
               <ElOption
                 v-for="item in operators"
                 :key="item.id"
-                :label="`${item.fullName || item.email}`"
+                :label="formatUserLabel(item)"
                 :value="item.id"
               />
             </ElSelect>
-            <p v-if="props.sessionData?.operatorStatus === 'ACCEPTED'" class="text-[11px] text-orange-500 mt-1 italic leading-tight">
-              TG đã xác nhận hỗ trợ, không thể đổi.
+            <p v-if="isOperatorLocked" class="text-[11px] text-red-500 mt-1 italic leading-tight">
+              Lớp đã duyệt/đang học, không thể đổi TG.
             </p>
             <p v-else-if="isFullyLocked" class="text-[11px] text-red-500 mt-1 italic leading-tight">
               Lớp đã khóa, không thể đổi TG.

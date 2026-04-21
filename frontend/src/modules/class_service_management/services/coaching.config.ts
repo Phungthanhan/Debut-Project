@@ -13,7 +13,7 @@ import {
   Banknote,
   Headset,
 } from "lucide-vue-next";
-import type { UserShortInfo } from "@/modules/Profiles_roles/services/user.service";
+import type { UserShortInfo } from "@/modules/profiles_roles/services/user.service";
 
 // Import Type & Enum từ Store
 import {
@@ -182,7 +182,7 @@ export const useCoachingColumns = (
           if (row.operatorStatus === "ACCEPTED") {
             statusColor = "text-emerald-600 bg-emerald-50 border-emerald-200";
             statusText = "Đã nhận";
-          } else if (row.operatorStatus === "DECLINED") {
+          } else if (row.operatorStatus === "REJECTED") {
             statusColor = "text-red-600 bg-red-50 border-red-200";
             statusText = "Từ chối";
           }

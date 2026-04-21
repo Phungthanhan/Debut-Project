@@ -5,13 +5,13 @@ export const adminProfileRoute: RouteRecordRaw[] = [
   {
     path: "profile", 
     name: "AdminProfile",
-    component: () => import("@/modules/Profiles_roles/pages/GenericProfile.vue"), 
+    component: () => import("@/modules/profiles_roles/pages/GenericProfile.vue"), 
     meta: { title: "Hồ sơ Quản trị" },
   },
   {
     path: 'change-password',
     name: 'admin-change-password',
-    component: () => import("@/modules/Profiles_roles/pages/ChangePasswordView.vue"),
+    component: () => import("@/modules/profiles_roles/pages/ChangePasswordView.vue"),
     meta: { title: 'Đổi mật khẩu', requiresAuth: true }
   }
 ];

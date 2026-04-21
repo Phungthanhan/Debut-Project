@@ -21,6 +21,7 @@ public class CoachingScheduleRequest {
     private Double cost;
     private Boolean isPaid;
     private String googleEventId;
+    private Long OperatorId;
 
     @Data
     public static class SlotRequest {

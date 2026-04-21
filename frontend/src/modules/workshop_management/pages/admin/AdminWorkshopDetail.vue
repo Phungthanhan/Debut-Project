@@ -358,7 +358,7 @@ const fetchDetail = async () => {
     if (workshop.value.instructorId) {
         instructors.value = [{
             id: workshop.value.instructorId,
-            fullName: workshop.value.instructorName || 'Giảng viên đã chọn',
+            fullName: workshop.value.instructorName || workshop.value.instructorEmail || 'Giảng viên đã chọn',
             email: workshop.value.instructorEmail || ''
         }];
     }
@@ -366,7 +366,7 @@ const fetchDetail = async () => {
     if (workshop.value.operatorId) {
         operators.value = [{
             id: workshop.value.operatorId,
-            fullName: workshop.value.operatorName || 'Trợ giảng đã chọn',
+            fullName: workshop.value.operatorName || workshop.value.operatorEmail || 'Trợ giảng đã chọn',
             email: workshop.value.operatorEmail || '' 
         }];
     }
@@ -379,6 +379,16 @@ const getInstructorName = (id: number | null) => {
   if (!id) return 'Chưa cập nhật';
   const inst = instructors.value.find(i => i.id === id);
   return inst ? (inst.fullName || inst.email) : 'Đang tải...';
+};
+
+const formatUserLabel = (user: any) => {
+  if (!user) return '';
+  
+  if (!user.fullName || user.fullName === user.email || user.fullName === 'Chưa có tên') {
+    return user.email; 
+  }
+  
+  return `${user.fullName} (${user.email})`;
 };
 
 const saveInfo = async () => {
@@ -708,10 +718,10 @@ onMounted(() => {
                 :disabled="!isEditable"
               >
                 <template #prefix><Users class="w-4 h-4 text-gray-400" /></template>
-                <el-option 
+               <el-option 
                 v-for="inst in instructors" 
                 :key="inst.id" 
-                :label="inst.email ? `${inst.fullName} (${inst.email})` : inst.fullName" 
+                :label="formatUserLabel(inst)" 
                 :value="inst.id"
               />
               </el-select>
@@ -781,7 +791,7 @@ onMounted(() => {
                 <el-option
                 v-for="op in operators"
                 :key="op.id"
-                :label="op.email ? `${op.fullName} (${op.email})` : op.fullName"
+                :label="formatUserLabel(op)"
                 :value="op.id"
               />
               </el-select>

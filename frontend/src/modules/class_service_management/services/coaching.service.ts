@@ -29,6 +29,12 @@ export interface CoachingSession {
   operatorStatus?: String;
   isCohostGranted?: boolean;
   feedbackFormId?: number | null;
+  instructorName?: string;
+  instructorEmail?: string;
+  operatorName?: string;
+  operatorEmail?: string;
+  studentName?: string;
+  studentEmail?: string;
 }
 
 export const CoachingService = {
