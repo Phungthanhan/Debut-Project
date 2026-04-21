@@ -157,4 +157,8 @@ registerFreeClass(classId: number) {
       params: { newClassId }
     });
   },
+  // Thêm hàm này vào trong EnrollmentAPI
+getWalletBalance() {
+  return request.get<ApiResponse<{ availableCredit: number }>>('/wallet/balance');
+},
 };

@@ -68,5 +68,11 @@ export const enrollmentRoutes: RouteRecordRaw[] = [
   name: 'EnrollmentSurveySubmit',
   component: () => import('./pages/SurveySubmitPage.vue'), // Trỏ đến file bác đã tạo ở bước trước
   meta: { title: 'Làm bài Khảo sát' }
-}
+},
+{
+    path: 'coaching-guide',
+    name: 'CoachingGuide',
+    component: () => import('./pages/CoachingGuidePage.vue'),
+    meta: { title: 'Hướng dẫn lộ trình Coaching' }
+  }
 ];
