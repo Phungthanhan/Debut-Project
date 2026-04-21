@@ -21,7 +21,17 @@ public class FileController {
             "image/jpeg",
             "image/png",
             "image/webp",
-            "application/pdf" // Cho phép PDF nếu sau này CRM/LMS cần
+            "application/pdf",
+            "application/msword", // .doc
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", // .docx
+            "application/vnd.ms-excel", // .xls
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
+            "application/vnd.ms-powerpoint", // .ppt
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation", // .pptx
+            "application/zip", // .zip
+            "application/x-zip-compressed", // .zip (Windows)
+            "application/vnd.rar", // .rar
+            "application/x-rar-compressed" // .rar
     );
 
     @PostMapping("/upload")
@@ -38,7 +48,7 @@ public class FileController {
             // 2. Kiểm tra định dạng file (MIME type)
             String contentType = file.getContentType();
             if (contentType == null || !ALLOWED_CONTENT_TYPES.contains(contentType)) {
-                throw new IllegalArgumentException("Định dạng file không được hỗ trợ! Chỉ cho phép JPG, PNG, WEBP, PDF.");
+                throw new IllegalArgumentException("Định dạng file không được hỗ trợ! Vui lòng tải lên ảnh, PDF, Word, Excel, PowerPoint hoặc file nén (ZIP/RAR).");
             }
 
             // 3. Đẩy file lên Cloudinary và lấy về URL

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref, reactive, watch, computed } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { AlertTriangle, Clock, Video, Link as LinkIcon, BookOpen, Image as ImageIcon, Info, Plus, Save, Send, Eye, Check } from 'lucide-vue-next';
-import { useWorkshopStore } from '@/modules/workshop_management/stores/workshop.store';
+import { AlertTriangle, Clock, Video, Link as LinkIcon, BookOpen, Image as ImageIcon, Info, Plus, Save, Send, Eye, Check, UploadCloud, FileText, X, Loader2 } from 'lucide-vue-next';import { useWorkshopStore } from '@/modules/workshop_management/stores/workshop.store';
+import { uploadService } from "@/modules/profiles_roles/services/upload.service";
 
 const store = useWorkshopStore();
 const props = defineProps(['modelValue', 'proposal']);
 const emit = defineEmits(['update:modelValue', 'success']);
+const isUploadingImage = ref(false);
+const isUploadingDoc = ref(false);
 
 const form = reactive({
     topic: '',
@@ -27,15 +29,6 @@ const loading = ref(false);
 const isEditMode = ref(false);
 const formRef = ref();
 
-const urlValidator = (rule: any, value: any, callback: any) => {
-    if (!value || value.trim() === '') return callback();
-    const strVal = value.trim();
-    if (strVal.length > 1000) return callback(new Error("Link không được vượt quá 1000 ký tự!"));
-    const urlPattern = /^https?:\/\/[^\s]+$/i;
-    if (!urlPattern.test(strVal)) return callback(new Error("Link không hợp lệ (Phải bắt đầu bằng http:// hoặc https://)"));
-    callback();
-};
-
 const rules = reactive({
     topic: [
         { required: true, message: "Vui lòng nhập tên Workshop!", trigger: "blur" },
@@ -51,9 +44,7 @@ const rules = reactive({
     contentDetail: [
         { max: 2000, message: "Nội dung chi tiết không được vượt quá 2000 ký tự!", trigger: "blur" },
         { pattern: /^[^<>]*$/, message: "Nội dung không được chứa ký tự < hoặc >", trigger: "blur" }
-    ],
-    materialsUrl: [{ validator: urlValidator, trigger: "blur" }],
-    thumbnailUrl: [{ validator: urlValidator, trigger: "blur" }]
+    ]
 });
 
 const calculatedEndTimeDisplay = computed(() => {
@@ -63,6 +54,89 @@ const calculatedEndTimeDisplay = computed(() => {
     const end = new Date(date.getTime() + adminSchedule.duration * 3600000);
     return end.toLocaleString('vi-VN');
 });
+
+const handleImageUpload = async (event: any) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    // 1. Validate định dạng
+    const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    if (!validTypes.includes(file.type)) {
+        ElMessage.error('Chỉ hỗ trợ định dạng ảnh (JPG, PNG, GIF, WEBP)!');
+        event.target.value = ''; return;
+    }
+
+    // 2. Validate dung lượng (5MB)
+    if (file.size > 5 * 1024 * 1024) {
+        ElMessage.error('Kích thước ảnh tối đa là 5MB!');
+        event.target.value = ''; return;
+    }
+
+    isUploadingImage.value = true;
+    try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('folder', 'workshop_thumbnails'); // Tên thư mục trên Cloud
+
+        const res = await uploadService.uploadFile(formData);
+        const anyRes = res as any;
+        const uploadedUrl = anyRes?.message || anyRes?.data?.message || anyRes?.result || anyRes?.data?.result || anyRes?.url;
+
+        if (uploadedUrl && typeof uploadedUrl === 'string') {
+            form.thumbnailUrl = uploadedUrl;
+            ElMessage.success('Tải ảnh bìa lên thành công!');
+        } else {
+            ElMessage.error('Không nhận được link ảnh từ server!');
+        }
+    } catch (error) {
+        ElMessage.error('Lỗi khi tải ảnh lên hệ thống!');
+    } finally {
+        isUploadingImage.value = false;
+        event.target.value = '';
+    }
+};
+
+const handleDocUpload = async (event: any) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    // 1. Validate định dạng tài liệu
+    const validExtensions = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.zip', '.rar'];
+    const fileExt = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+    if (!validExtensions.includes(fileExt)) {
+        ElMessage.error('Chỉ hỗ trợ file: PDF, Word, Excel, PowerPoint, ZIP, RAR!');
+        event.target.value = ''; return;
+    }
+
+    // 2. Validate dung lượng (15MB)
+    if (file.size > 15 * 1024 * 1024) {
+        ElMessage.error('Kích thước tài liệu tối đa là 15MB!');
+        event.target.value = ''; return;
+    }
+
+    isUploadingDoc.value = true;
+    try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('folder', 'workshop_materials');
+
+        const res = await uploadService.uploadFile(formData);
+        const anyRes = res as any;
+        const uploadedUrl = anyRes?.message || anyRes?.data?.message || anyRes?.result || anyRes?.data?.result || anyRes?.url;
+
+        if (uploadedUrl && typeof uploadedUrl === 'string') {
+            form.materialsUrl = uploadedUrl;
+            ElMessage.success('Tải tài liệu đính kèm thành công!');
+        } else {
+            ElMessage.error('Không nhận được link tài liệu từ server!');
+        }
+    } catch (error) {
+        ElMessage.error('Lỗi khi tải tài liệu lên hệ thống!');
+    } finally {
+        isUploadingDoc.value = false;
+        event.target.value = '';
+    }
+};
 
 const isReadOnly = computed(() => {
     if (!props.proposal) return false;
@@ -270,28 +344,43 @@ const checkDuplicateWorkshop = () => {
                             :disabled="isReadOnly" maxlength="1000" show-word-limit />
                     </el-form-item>
 
-                    <!-- Link tài liệu -->
-                    <el-form-item prop="materialsUrl" class="!mb-0">
+                    <el-form-item class="!mb-0">
                         <template #label>
                             <div class="flex items-center gap-1.5 mb-0.5">
-                                <LinkIcon class="w-4 h-4 text-blue-500 shrink-0" />
-                                <span class="text-sm font-semibold text-gray-700">Link Tài Liệu</span>
+                                <FileText class="w-4 h-4 text-blue-500 shrink-0" />
+                                <span class="text-sm font-semibold text-gray-700">Tài liệu đính kèm</span>
                                 <span class="text-xs text-gray-400 font-normal">(tuỳ chọn)</span>
                             </div>
                         </template>
-                        <el-input v-model="form.materialsUrl" :disabled="isReadOnly"
-                            placeholder="https://drive.google.com/..." size="default" maxlength="1000" />
-                        <p class="text-[11px] text-gray-400 mt-1.5 flex items-start gap-1 italic">
-                            <Info class="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                            Dán link Google Drive, Notion, OneDrive... Nhớ mở quyền "Bất kỳ ai có liên kết".
-                        </p>
-                        <a v-if="form.materialsUrl" :href="form.materialsUrl" target="_blank"
-                            class="mt-2 flex items-center gap-2 px-3 py-2 rounded-lg border border-blue-100 bg-blue-50/60 hover:bg-blue-100/60 transition">
-                            <div class="p-1 bg-blue-100 rounded-md text-blue-500 shrink-0">
-                                <LinkIcon class="w-3.5 h-3.5" />
+
+                        <div v-if="form.materialsUrl" class="w-full mt-1 flex items-center justify-between p-3 rounded-xl border border-blue-100 bg-blue-50/60 transition-all">
+                            <a :href="form.materialsUrl" target="_blank" class="flex items-center gap-3 hover:underline overflow-hidden">
+                                <div class="p-2 bg-blue-100 rounded-lg text-blue-600 shrink-0 shadow-sm">
+                                    <FileText class="w-4 h-4" />
+                                </div>
+                                <div>
+                                    <p class="text-sm font-bold text-blue-800">Tài liệu Workshop</p>
+                                    <p class="text-[10px] text-blue-500 font-medium">Nhấn để xem / tải xuống</p>
+                                </div>
+                            </a>
+                            <button v-if="!isReadOnly" @click.prevent="form.materialsUrl = ''" class="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-100 rounded-md transition shrink-0">
+                                <X class="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <label v-else-if="!isReadOnly" class="w-full mt-1 flex flex-col items-center justify-center h-28 border-2 border-dashed border-gray-300 hover:border-blue-400 rounded-xl cursor-pointer bg-gray-50 hover:bg-blue-50/30 transition-all group" :class="{'opacity-60 pointer-events-none': isUploadingDoc}">
+                            <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                                <Loader2 v-if="isUploadingDoc" class="w-7 h-7 text-blue-500 animate-spin mb-2" />
+                                <UploadCloud v-else class="w-7 h-7 text-gray-400 group-hover:text-blue-500 transition-colors mb-2" />
+                                <p class="text-xs text-gray-500 font-semibold"><span class="text-blue-600">Nhấn để chọn file</span> hoặc kéo thả</p>
+                                <p class="text-[10px] text-gray-400 mt-1">PDF, DOCX, PPTX, ZIP... (Tối đa 15MB)</p>
                             </div>
-                            <p class="text-xs font-semibold text-blue-700 truncate">{{ form.materialsUrl }}</p>
-                        </a>
+                            <input type="file" class="hidden" @change="handleDocUpload" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar" :disabled="isUploadingDoc" />
+                        </label>
+
+                        <div v-else class="w-full mt-1 p-3 border border-dashed border-gray-200 rounded-xl bg-gray-50 text-center text-xs text-gray-400 font-medium">
+                            Chưa có tài liệu đính kèm
+                        </div>
                     </el-form-item>
                 </div>
 
@@ -373,55 +462,43 @@ const checkDuplicateWorkshop = () => {
 
                     <!-- Ảnh bìa -->
                     <div>
-                        <div class="flex items-center gap-1.5 mb-1.5">
+                        <div class="flex items-center gap-1.5 mb-2">
                             <ImageIcon class="w-4 h-4 text-orange-500 shrink-0" />
                             <span class="text-sm font-semibold text-gray-700">Ảnh bìa Workshop</span>
                             <span class="text-xs text-gray-400 font-normal">(tuỳ chọn)</span>
                         </div>
 
-                        <el-form-item prop="thumbnailUrl" class="!mb-0">
-                            <el-input v-model="form.thumbnailUrl"
-                                placeholder="https://imgur.com/..."
-                                :disabled="isReadOnly" size="default" clearable maxlength="1000" />
-                        </el-form-item>
+                        <div v-if="form.thumbnailUrl" class="relative w-full h-36 rounded-xl overflow-hidden shadow-sm border border-gray-200 group">
+                            <el-image :src="form.thumbnailUrl" class="w-full h-full hover:scale-105 transition-transform duration-500" fit="cover">
+                                <template #error>
+                                    <div class="flex flex-col items-center justify-center h-full bg-red-50 text-red-500">
+                                        <AlertTriangle class="w-5 h-5 mb-1" />
+                                        <span class="text-[11px] font-bold">Lỗi hiển thị ảnh</span>
+                                    </div>
+                                </template>
+                            </el-image>
 
-                        <div v-if="form.thumbnailUrl"
-                            class="mt-3 p-4 bg-slate-50/80 rounded-2xl flex flex-col items-center justify-center border border-dashed border-slate-200 group">
-                            
-                            <span class="text-[10px] font-bold text-slate-400 mb-2 uppercase tracking-wider">
-                                Xem trước ảnh bìa
-                            </span>
-                            
-                            <div class="relative w-full h-32 rounded-xl overflow-hidden shadow-sm">
-                                <el-image :src="form.thumbnailUrl" class="w-full h-full hover:scale-105 transition-transform duration-500" fit="cover">
-                                    <template #error>
-                                        <div class="flex flex-col items-center justify-center h-full bg-red-50 border border-red-100 text-red-500 p-2">
-                                            <AlertTriangle class="w-5 h-5 mb-1 opacity-80" />
-                                            <span class="text-[11px] text-center font-bold">Link không phải ảnh trực tiếp</span>
-                                        </div>
-                                    </template>
-                                </el-image>
-
-                                <div v-if="!isReadOnly"
-                                    class="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300">
-                                    <button @click.prevent="form.thumbnailUrl = ''"
-                                        class="px-3 py-1.5 rounded-lg bg-red-500 text-white text-xs font-bold shadow-lg hover:bg-red-600 hover:scale-105 transition-all flex items-center gap-1.5">
-                                        ✕ Xóa ảnh
-                                    </button>
-                                </div>
+                            <div v-if="!isReadOnly" class="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300">
+                                <button @click.prevent="form.thumbnailUrl = ''" class="px-4 py-2 rounded-xl bg-red-500 text-white text-xs font-bold shadow-lg hover:bg-red-600 hover:scale-105 transition-all flex items-center gap-1.5">
+                                    <X class="w-4 h-4" /> Đổi ảnh khác
+                                </button>
                             </div>
                         </div>
 
-                        <div v-else
-                            class="mt-3 w-full h-24 border border-dashed border-slate-300 rounded-2xl flex flex-col items-center justify-center text-slate-400 bg-slate-50/50 hover:bg-slate-50 transition-colors">
-                            <ImageIcon class="w-6 h-6 mb-1.5 opacity-50" />
-                            <span class="text-xs font-medium">Chưa có ảnh bìa</span>
+                        <label v-else-if="!isReadOnly" class="w-full flex flex-col items-center justify-center h-36 border-2 border-dashed border-gray-300 hover:border-orange-400 rounded-xl cursor-pointer bg-gray-50 hover:bg-orange-50/30 transition-all group" :class="{'opacity-60 pointer-events-none': isUploadingImage}">
+                            <div class="flex flex-col items-center justify-center">
+                                <Loader2 v-if="isUploadingImage" class="w-7 h-7 text-orange-500 animate-spin mb-2" />
+                                <ImageIcon v-else class="w-7 h-7 text-gray-400 group-hover:text-orange-500 transition-colors mb-2" />
+                                <p class="text-xs text-gray-500 font-semibold"><span class="text-orange-600">Nhấn để tải ảnh lên</span></p>
+                                <p class="text-[10px] text-gray-400 mt-1">JPG, PNG, WEBP (Tối đa 5MB)</p>
+                            </div>
+                            <input type="file" class="hidden" @change="handleImageUpload" accept="image/jpeg, image/png, image/gif, image/webp" :disabled="isUploadingImage" />
+                        </label>
+                        
+                        <div v-else class="w-full h-24 border border-dashed border-gray-200 rounded-xl flex flex-col items-center justify-center text-gray-400 bg-gray-50">
+                            <ImageIcon class="w-6 h-6 mb-1 opacity-50" />
+                            <span class="text-[11px] font-medium">Chưa có ảnh bìa</span>
                         </div>
-
-                        <p class="text-[11px] text-gray-400 mt-1.5 flex items-start gap-1 italic">
-                            <Info class="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                            Link hợp lệ kết thúc bằng .jpg, .png hoặc là direct link từ Imgur/Drive.
-                        </p>
                     </div>
                 </div>
             </div>

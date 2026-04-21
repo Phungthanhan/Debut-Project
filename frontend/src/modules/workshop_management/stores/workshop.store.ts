@@ -170,14 +170,14 @@ export const useWorkshopStore = defineStore("workshop", {
       try {
         await WorkshopService.updateWorkshopInfo(id, data);
         ElMessage.success("Đã cập nhật thông tin triển khai!");
-        // Update local state
         if (this.currentWorkshop) {
           this.currentWorkshop.startDate = data.startDate;
           this.currentWorkshop.price = data.price;
         }
         return true;
-      } catch (e) {
-        ElMessage.error("Lỗi lưu thông tin");
+      } catch (e: any) {
+        const errorMessage = e.response?.data?.message || e.message || "Lỗi lưu thông tin cấu hình";
+        ElMessage.error(errorMessage);
         return false;
       }
     },

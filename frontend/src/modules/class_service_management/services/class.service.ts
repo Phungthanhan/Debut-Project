@@ -80,11 +80,11 @@ export const ClassService = {
   },
 
   // Hủy lớp (Open/Confirmed) - Có lý do
-  cancelClass(id: number, reason: string) {
-    // Gửi reason dưới dạng object JSON hoặc text tùy backend
-    // Ở đây mình gửi object { reason: ... } cho chuẩn JSON
-    return request.post(`/admin/classes/${id}/cancel`, { reason }); 
+  // Truyền nguyên cục payload vào luôn
+  cancelClass(id: number, payload: any) {
+    return request.post(`/admin/classes/${id}/cancel`, payload);
   },
+  
     closeClass(id: number): Promise<ApiResponse> {
         return request.post(`/admin/classes/${id}/close`);
     },

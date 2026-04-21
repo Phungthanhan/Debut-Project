@@ -24,13 +24,12 @@ const profile = ref({
     avatar: '',
     dateOfBirth: '',
     schoolName: '',
-    targetType: '',
     latestDiscType: 'Chưa có dữ liệu',
     status: 'ACTIVE'
 });
 
-const editForm = reactive({ fullName: '', phone: '', avatar: '', dateOfBirth: '', schoolName: '', targetType: '' });
-const errors = reactive({ fullName: '', phone: '', dateOfBirth: '', schoolName: '', targetType: '' });
+const editForm = reactive({ fullName: '', phone: '', avatar: '', dateOfBirth: '', schoolName: '' });
+const errors = reactive({ fullName: '', phone: '', dateOfBirth: '', schoolName: '' });
 
 const fetchProfileData = async () => {
     loading.value = true;
@@ -46,7 +45,6 @@ const fetchProfileData = async () => {
             avatar: data.avatar || authStore.user?.avatar,
             dateOfBirth: data.dateOfBirth || '',
             schoolName: data.schoolName || '',
-            targetType: data.targetType || '',
             status: data.status || 'ACTIVE'
         };
     } catch (error) {
@@ -115,15 +113,7 @@ const validateField = (field) => {
                 }
             }
             break;
-            
-        case 'targetType':
-            if (editForm.targetType && editForm.targetType.length > 200) {
-                errors.targetType = "Mục tiêu không quá 200 ký tự";
-            } else {
-                errors.targetType = "";
-            }
-            break;
-    }
+        }
 };
 const removeAvatar = () => {
     editForm.avatar = ''; 
@@ -135,8 +125,6 @@ const openEditModal = () => {
     editForm.avatar = profile.value.avatar;
     editForm.dateOfBirth = profile.value.dateOfBirth;
     editForm.schoolName = profile.value.schoolName;
-    editForm.targetType = profile.value.targetType;
-    // Reset toàn bộ lỗi khi mở Modal
     Object.keys(errors).forEach(key => errors[key] = '');
     showEditModal.value = true;
 };
@@ -247,7 +235,7 @@ const previewAvatarUrl = computed(() => {
                                 Hồ sơ của bạn
                             </h1>
                             <p class="mt-5 max-w-2xl text-base font-medium leading-8 text-slate-600 sm:text-lg">
-                                Theo dõi thông tin cá nhân, mục tiêu học tập và dữ liệu định hướng để mỗi buổi tư vấn phù hợp hơn với hành trình phát triển của bạn.
+                                Theo dõi thông tin cá nhân và dữ liệu định hướng  để mỗi buổi tư vấn phù hợp hơn với hành trình phát triển của bạn.
                             </p>
                         </div>
 
@@ -328,10 +316,6 @@ const previewAvatarUrl = computed(() => {
                                     <div class="rounded-2xl bg-gradient-to-br from-cyan-50 to-blue-50 p-4">
                                         <p class="text-xs font-bold uppercase tracking-wider text-cyan-600">Trường học / Công tác</p>
                                         <p class="mt-1 font-bold text-slate-800">{{ profile.schoolName || 'Chưa cập nhật' }}</p>
-                                    </div>
-                                    <div class="rounded-2xl bg-gradient-to-br from-cyan-50 to-blue-50 p-4">
-                                        <p class="text-xs font-bold uppercase tracking-wider text-cyan-600">Mục tiêu học tập</p>
-                                        <p class="mt-1 font-bold leading-6 text-slate-800">{{ profile.targetType || 'Chưa thiết lập mục tiêu' }}</p>
                                     </div>
                                     <div class="rounded-2xl bg-gradient-to-br from-indigo-50 to-purple-50 p-4">
                                         <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">Kết quả DISC gần nhất</p>
@@ -433,16 +417,10 @@ const previewAvatarUrl = computed(() => {
                             <p v-if="errors.dateOfBirth" class="mt-1 text-xs font-semibold text-red-500">{{ errors.dateOfBirth }}</p>
                         </div>
                        
-                        <div>
+                        <div class="sm:col-span-2">
                             <label class="mb-2 block text-sm font-black text-slate-700">Trường học / Nơi công tác</label>
                             <input v-model="editForm.schoolName" @input="validateField('schoolName')" :class="{'border-red-500 focus:border-red-500 ring-red-100': errors.schoolName}" class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 font-semibold text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-50" placeholder="VD: Đại học Quốc Gia...">
                             <p v-if="errors.schoolName" class="mt-1 text-xs font-semibold text-red-500">{{ errors.schoolName }}</p>
-                        </div>
-                        
-                        <div>
-                            <label class="mb-2 block text-sm font-black text-slate-700">Mục tiêu cá nhân</label>
-                            <input v-model="editForm.targetType" @input="validateField('targetType')" :class="{'border-red-500 focus:border-red-500 ring-red-100': errors.targetType}" class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 font-semibold text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-50" placeholder="VD: Định hướng nghề nghiệp, chọn ngành...">
-                            <p v-if="errors.targetType" class="mt-1 text-xs font-semibold text-red-500">{{ errors.targetType }}</p>
                         </div>
                     </div>
                 </div>

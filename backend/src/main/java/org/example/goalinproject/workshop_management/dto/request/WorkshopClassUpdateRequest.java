@@ -9,6 +9,18 @@ import java.time.LocalDateTime;
 public class WorkshopClassUpdateRequest {
     private LocalDateTime startDate;
 
+    private String title;
+
+    private String description;
+
+    private Long instructorId;
+
+    private String thumbnailUrl;
+
+    private String materialsUrl;
+
+    private String contentDetail;
+
     private LocalDateTime endDate;
 
     private BigDecimal price;

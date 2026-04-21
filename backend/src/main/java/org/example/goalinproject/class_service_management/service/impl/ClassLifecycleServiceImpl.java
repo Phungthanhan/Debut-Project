@@ -51,6 +51,7 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     private final ServiceRepository serviceRepository;
     private final GoogleMeetService googleMeetService;
     private final PaymentTransactionRepository paymentTransactionRepository;
+    private final SubstituteRequestRepository substituteRequestRepository;
 
     private void validateNoXSS(String input, String fieldName) {
         if (input != null && (input.contains("<") || input.contains(">"))) {
@@ -381,21 +382,17 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
 
     @Override
     @Transactional
-    public ClassEntity cancelClass(Long id, String reason) {
+    public ClassEntity cancelClass(Long id, String reason, Boolean isInstructorFault) {
         ClassEntity clazz = classRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Lớp học không tồn tại"));
-
         clazz.setStatus(ClassStatus.CANCELLED);
         clazz.setCancelReason(reason);
 
-        // Lấy danh sách học viên trong lớp
+        // 1. Logic cũ: Hoàn tiền / Đổi lớp cho học viên
         List<ClassParticipation> participations = participationRepository.findByClassEntityId(id);
         for (ClassParticipation p : participations) {
             if (p.getStatus() == ParticipationStatus.REGISTERED || p.getStatus() == ParticipationStatus.STUDYING) {
-
-                // 🌟 THAY ĐỔI: Chuyển sang chờ xử lý và lưu lại số tiền
                 p.setStatus(ParticipationStatus.PENDING_RESOLUTION);
-                // 🔥 BỔ SUNG: Cộng bồi thường 1 lượt đổi lịch cho học viên do lỗi từ phía Admin/Hệ thống
                 int currentReschedules = p.getRescheduleCount() != null ? p.getRescheduleCount() : 0;
                 p.setRescheduleCount(currentReschedules + 1);
                 participationRepository.save(p);
@@ -412,7 +409,32 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
 
         // Xóa lịch học
         scheduleRepository.deleteByClassId(id);
-        return classRepository.save(clazz);
+        ClassEntity savedClass = classRepository.save(clazz);
+        if (Boolean.TRUE.equals(isInstructorFault) && clazz.getInstructorId() != null) {
+            instructorProfileRepository.findById(clazz.getInstructorId()).ifPresent(badGuy -> {
+                BigDecimal currentScore = badGuy.getInternalRatingScore() != null ?
+                        badGuy.getInternalRatingScore() : BigDecimal.ZERO;
+
+                // Trừ 50 điểm
+                BigDecimal newScore = currentScore.subtract(new BigDecimal("50"));
+                badGuy.setInternalRatingScore(newScore);
+                instructorProfileRepository.save(badGuy);
+
+                // Gửi thông báo phạt bằng hàm bạn vừa tạo ở bước trước
+                if (badGuy.getUser() != null) {
+                    notificationService.notifyInstructorPenalty(badGuy.getUser(), clazz.getTitle(), 50);
+                }
+            });
+
+            // 🌟 3. ĐÓNG YÊU CẦU SOS ĐANG TREO CỦA LỚP NÀY (NẾU CÓ)
+            List<SubstituteRequest> pendingRequests = substituteRequestRepository.findByClassIdAndStatus(id, org.example.goalinproject.class_service_management.enums.ESubstituteStatus.PENDING);
+            for (SubstituteRequest req : pendingRequests) {
+                req.setStatus(org.example.goalinproject.class_service_management.enums.ESubstituteStatus.EXPIRED);
+                substituteRequestRepository.save(req);
+            }
+        }
+
+        return savedClass;
     }
 
     @Override
