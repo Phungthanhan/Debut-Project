@@ -10,7 +10,6 @@ import CoachingGroupService, {
   type InstructorAvailabilityDto,
   type SuggestedPathwayDto 
 } from '../services/coaching_group.service';
-import { fa } from 'element-plus/es/locale/index.mjs';
 
 export const useCoachingGroupStore = defineStore('coachingGroupStore', {
   

@@ -30,4 +30,10 @@ public class CoachingResponse {
     private List<CoachingSlot> slots;
     private Long createdBy;
     private Long feedbackFormId;
+    private String instructorName;
+    private String instructorEmail;
+    private String operatorName;
+    private String operatorEmail;
+    private String studentName;
+    private String studentEmail;
 }

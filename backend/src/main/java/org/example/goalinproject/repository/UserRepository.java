@@ -131,18 +131,20 @@ public interface UserRepository extends JpaRepository<User, Long> {
 """)
     List<UserSearchResponse> searchInstructors(@Param("keyword") String keyword);
 
-    // Tìm Trợ giảng (Join với StaffProfile và check isSystemRole)
-    // Trong UserRepository.java
-
     @Query("""
-    SELECT DISTINCT new org.example.goalinproject.workshop_management.dto.response.UserSearchResponse(u.id, u.email, COALESCE(sp.fullName, 'Chưa có tên'))
-    FROM User u 
-    LEFT JOIN StaffProfile sp ON sp.user.id = u.id
-    JOIN u.roles r
-    WHERE r.isSystemRole = true
-    AND u.status = 'ACTIVE'
-    AND (LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')) 
-         OR (sp.fullName IS NOT NULL AND LOWER(sp.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))))
-""")
+        SELECT DISTINCT new org.example.goalinproject.workshop_management.dto.response.UserSearchResponse(u.id, u.email, COALESCE(sp.fullName, 'Chưa có tên'))
+        FROM User u 
+        LEFT JOIN StaffProfile sp ON sp.user.id = u.id
+        JOIN u.roles r
+        WHERE r.isSystemRole = true
+        AND u.status = 'ACTIVE'
+        AND r.name NOT IN ('SUPER_ADMIN', 'OFFICE_ADMIN')
+                AND NOT EXISTS (
+            SELECT 1 FROM u.roles r_admin 
+            WHERE r_admin.name IN ('SUPER_ADMIN', 'OFFICE_ADMIN')
+        )
+             AND (LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')) 
+             OR (sp.fullName IS NOT NULL AND LOWER(sp.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))))
+    """)
     List<UserSearchResponse> searchOperators(@Param("keyword") String keyword);
 }

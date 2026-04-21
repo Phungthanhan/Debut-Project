@@ -453,7 +453,46 @@ public class CoachingServiceImpl implements CoachingService {
         session.setStartTime(request.getStartTime());
         session.setEndTime(request.getEndTime());
         session.setMeetingLink(request.getMeetingLink());
+        Long newOperatorId = request.getOperatorId();
+        Long oldOperatorId = session.getOperatorId();
 
+        if (newOperatorId != null) {
+            // Nếu đổi người MỚI, HOẶC người cũ nhưng họ đã từng TỪ CHỐI -> Gửi lại thông báo
+            if (!newOperatorId.equals(oldOperatorId) || EOperatorStatus.REJECTED.equals(session.getOperatorStatus())) {
+
+                // 1. Kiểm tra quyền của Trợ giảng mới
+                User op = userRepo.findById(newOperatorId)
+                        .orElseThrow(() -> new RuntimeException("Không tìm thấy Trợ giảng"));
+                if (op.getRoles().stream().noneMatch(Role::getIsSystemRole)) {
+                    throw new RuntimeException("Người được chọn không có quyền làm Trợ giảng!");
+                }
+
+                // 2. Cập nhật lại Trạng thái PENDING
+                session.setOperatorId(newOperatorId);
+                session.setOperatorStatus(EOperatorStatus.PENDING);
+
+                // 3. Gửi thông báo
+                Map<String, Object> params = new HashMap<>();
+                params.put("operatorName", op.getFullName());
+                params.put("classTitle", session.getTitle());
+                params.put("sessionId", session.getId());
+                String targetUrl = frontendUrl + "/operator/coaching-confirm?sessionId=" + session.getId();
+
+                notificationFacadeService.sendNotification(
+                        op.getId(),
+                        "🎧 Yêu cầu hỗ trợ lớp Coaching: " + session.getTitle(),
+                        "Bạn vừa được xếp lịch làm Trợ giảng cho một lớp Coaching. Vui lòng xác nhận lịch trực.",
+                        targetUrl,
+                        NotificationType.COACHING_OPERATOR_INVITE,
+                        NotificationChannel.WEB_AND_EMAIL,
+                        params
+                );
+            }
+        } else if (oldOperatorId != null) {
+            // Nếu gửi lên OperatorId là null -> Xóa người phụ trách hiện tại
+            session.setOperatorId(null);
+            session.setOperatorStatus(null);
+        }
         if (request.getGoogleEventId() != null) {
             session.setGoogleEventId(request.getGoogleEventId());
             if (EOperatorStatus.ACCEPTED.equals(session.getOperatorStatus()) && session.getOperatorId() != null) {
@@ -605,6 +644,46 @@ public class CoachingServiceImpl implements CoachingService {
 
     private CoachingResponse convertToResponse(CoachingSession session) {
         List<CoachingSlot> sessionSlots = coachingSlotRepo.findBySessionId(session.getId());
+
+        // 🌟 1. LẤY THÔNG TIN GIẢNG VIÊN
+        String instructorName = null;
+        String instructorEmail = null;
+        if (session.getInstructorId() != null) {
+            User instUser = userRepo.findById(session.getInstructorId()).orElse(null);
+            if (instUser != null) {
+                instructorEmail = instUser.getEmail();
+                instructorName = instructorProfileRepo.findByUserId(session.getInstructorId())
+                        .map(org.example.goalinproject.entity.InstructorProfile::getFullName)
+                        .orElse(instructorEmail);
+            }
+        }
+
+        // 🌟 2. LẤY THÔNG TIN TRỢ GIẢNG
+        String operatorName = null;
+        String operatorEmail = null;
+        if (session.getOperatorId() != null) {
+            User opUser = userRepo.findById(session.getOperatorId()).orElse(null);
+            if (opUser != null) {
+                operatorEmail = opUser.getEmail();
+                // Vì CoachingServiceImpl hiện tại chưa inject StaffProfileRepository,
+                // ta tạm dùng Email làm tên hiển thị, hoặc bạn có thể inject thêm vào constructor.
+                operatorName = opUser.getEmail();
+            }
+        }
+
+        // 🌟 3. LẤY THÔNG TIN HỌC VIÊN
+        String studentName = null;
+        String studentEmail = null;
+        if (session.getStudentId() != null) {
+            User stUser = userRepo.findById(session.getStudentId()).orElse(null);
+            if (stUser != null) {
+                studentEmail = stUser.getEmail();
+                studentName = studentProfileRepo.findByUserId(session.getStudentId())
+                        .map(StudentProfiles::getFullName)
+                        .orElse(studentEmail);
+            }
+        }
+
         return CoachingResponse.builder()
                 .id(session.getId())
                 .title(session.getTitle())
@@ -624,6 +703,12 @@ public class CoachingServiceImpl implements CoachingService {
                 .createdAt(session.getCreatedAt())
                 .slots(sessionSlots)
                 .createdBy(session.getCreatedBy())
+                .instructorName(instructorName)
+                .instructorEmail(instructorEmail)
+                .operatorName(operatorName)
+                .operatorEmail(operatorEmail)
+                .studentName(studentName)
+                .studentEmail(studentEmail)
                 .build();
     }
 

@@ -30,6 +30,7 @@ public class InteractionServiceImpl implements InteractionService {
     private final FeedbackQuestionRepository questionRepository;
     private final WorkshopProposalRepository workshopRepository;
     private final ClassParticipationRepository participationRepository;
+    private final CoachingPathwayRepository coachingPathwayRepository;
 
     @Override
     public FeedbackDataResponse getFeedbackDataForStudent(Long classId, String targetType) {
@@ -50,6 +51,19 @@ public class InteractionServiceImpl implements InteractionService {
                                 .id(inst.getId()).fullName(inst.getFullName()).build())
                 );
             }
+            // 🌟 THÊM NHÁNH NÀY CHO ĐÁNH GIÁ LỘ TRÌNH
+        } else if ("GROUP_COACHING".equalsIgnoreCase(targetType)) {
+            // ⚠️ CẦN INJECT coachingPathwayRepository VÀO InteractionServiceImpl
+            CoachingPathway pathway = coachingPathwayRepository.findById(classId)
+                    .orElseThrow(() -> new RuntimeException("Lộ trình không tồn tại"));
+            tempFormId[0] = pathway.getFeedbackFormId();
+
+            // Nếu muốn học viên đánh giá tất cả Mentor trong lộ trình:
+            List<User> pathwayInstructors = userRepository.findInstructorsByStudentPathway(currentUser.getId(), pathway.getId());
+            mentors.addAll(pathwayInstructors.stream().map(inst ->
+                    FeedbackDataResponse.MentorInfo.builder().id(inst.getId()).fullName(inst.getFullName()).build()
+            ).collect(Collectors.toList()));
+
         } else {
             ClassEntity classEntity = classRepository.findById(classId)
                     .orElseThrow(() -> new RuntimeException("Lớp học không tồn tại"));
@@ -92,13 +106,18 @@ public class InteractionServiceImpl implements InteractionService {
         }
 
         Long finalFormId;
-        Long instructorId;
+        Long instructorId = null;
 
         if ("COACHING_1_1".equalsIgnoreCase(request.getTargetType())) {
             CoachingSession session = coachingRepo.findById(request.getClassId())
                     .orElseThrow(() -> new RuntimeException("Buổi Coaching không tồn tại"));
             finalFormId = session.getFeedbackFormId();
             instructorId = session.getInstructorId();
+        }  else if ("GROUP_COACHING".equalsIgnoreCase(request.getTargetType())) {
+        // 🌟 THÊM NHÁNH NÀY
+        CoachingPathway pathway = coachingPathwayRepository.findById(request.getClassId())
+                .orElseThrow(() -> new RuntimeException("Lộ trình không tồn tại"));
+        finalFormId = pathway.getFeedbackFormId();
         } else {
             ClassEntity classEntity = classRepository.findById(request.getClassId())
                     .orElseThrow(() -> new RuntimeException("Lớp học không tồn tại"));
@@ -172,10 +191,16 @@ public class InteractionServiceImpl implements InteractionService {
         }
 
         String displayName = "N/A";
+
         if ("COACHING_1_1".equalsIgnoreCase(targetType)) {
             displayName = coachingRepo.findById(classId)
                     .map(CoachingSession::getTitle)
                     .orElse("Phiên Coaching 1-1");
+            // 🌟 THÊM NHÁNH NÀY
+        } else if ("GROUP_COACHING".equalsIgnoreCase(targetType)) {
+            displayName = coachingPathwayRepository.findById(classId)
+                    .map(CoachingPathway::getName)
+                    .orElse("Lộ trình Coaching Nhóm");
         } else {
             displayName = classRepository.findById(classId)
                     .map(ClassEntity::getTitle)

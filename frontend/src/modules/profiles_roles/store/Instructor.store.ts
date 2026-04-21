@@ -1,6 +1,6 @@
 // @/modules/lecturer/stores/lecturer.store.ts
 import { defineStore } from "pinia";
-import { uploadService } from "@/modules/Profiles_roles/services/upload.service";
+import { uploadService } from "@/modules/profiles_roles/services/upload.service";
 
 export const useLecturerStore = defineStore("lecturer", {
   state: () => ({

@@ -26,5 +26,5 @@ public class JourneyStatusResponse {
     private BigDecimal totalPrice;
     private BigDecimal depositAmount;    // Frontend cần để tính toán
     private BigDecimal finalAmount;      // 70% còn lại
-    private boolean isRated;
+    private boolean Rated;
 }

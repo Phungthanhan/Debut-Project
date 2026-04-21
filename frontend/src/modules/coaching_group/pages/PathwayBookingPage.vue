@@ -238,9 +238,7 @@
       @primary="isErrorMode = false"
       @secondary="$router.back()"
     />
-  </div>
-
-  <el-dialog
+    <el-dialog
     v-model="showTermDialog"
     title="📜 Điều khoản Coaching Nhóm"
     width="700px"
@@ -260,6 +258,7 @@
       </div>
     </template>
   </el-dialog>
+  </div>
 </template>
 
 <script setup lang="ts">

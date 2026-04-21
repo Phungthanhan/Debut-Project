@@ -4,7 +4,7 @@ import { ElSelect, ElOption, ElDatePicker } from "element-plus";
 import { Search, X, ListFilter } from "lucide-vue-next";
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 import { CoachingStatus } from "@/modules/class_service_management/stores/coaching.store";
-import type { UserShortInfo } from "@/modules/Profiles_roles/services/user.service";
+import type { UserShortInfo } from "@/modules/profiles_roles/services/user.service";
 
 const props = defineProps<{
   search: string;
