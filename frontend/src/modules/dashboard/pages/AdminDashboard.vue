@@ -6,7 +6,7 @@
       <div class="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl transition-transform group-hover:scale-110"></div>
       <div class="relative z-10 flex flex-col md:flex-row justify-between items-center gap-6">
         <div>
-          <h1 class="text-3xl font-black text-white tracking-tight">Chào mừng quay trở lại, Ly!</h1>
+          <h1 class="text-3xl font-black text-white tracking-tight">Chào mừng quay trở lại, {{ adminName }}</h1>
           <p class="text-indigo-100 mt-2 font-medium">Hôm nay hệ thống đang có {{ dashboardData.stats.studentsInPool }} học viên chờ bạn kết nối vào các lộ trình phù hợp.</p>
         </div>
         <BaseButton variant="outline" @click="refreshData" :loading="isLoading" class="!bg-white/10 !border-white/20 !text-white !rounded-2xl hover:!bg-white/20 backdrop-blur-md">
@@ -119,17 +119,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, computed } from 'vue';
 import { HomeFilled, Refresh, User, VideoCamera, Document, Guide, Clock } from '@element-plus/icons-vue';
 import BaseCard from '@/shared/components/base/BaseCard.vue';
 import BaseButton from '@/shared/components/base/BaseButton.vue';
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 
 import AdminService from '@/modules/coaching_group/services/admin.service';
 import DiscService from '@/modules/disc_manager/services/disc.service';
 import type { PoolHeatmapResponse } from '@/modules/coaching_group/services/admin.service';
 
 const isLoading = ref(true);
-
+const authStore = useAuthStore();
+const adminName = computed(() => authStore.user?.fullName || 'ADMIN');
 const dashboardData = reactive({
   stats: {
     studentsInPool: 0,
