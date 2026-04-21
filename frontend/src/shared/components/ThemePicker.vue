@@ -1,9 +1,9 @@
 <template>
-  <div class="icon-btn" @click="appStore.toggleTheme" :title="appStore.isDark ? 'Chế độ Sáng' : 'Chế độ Tối'">
+  <!-- <div class="icon-btn" @click="appStore.toggleTheme" :title="appStore.isDark ? 'Chế độ Sáng' : 'Chế độ Tối'">
     <el-icon :size="20">
       <component :is="appStore.isDark ? Sunny : Moon" />
     </el-icon>
-  </div>
+  </div> -->
 </template>
 
 <script setup lang="ts">
