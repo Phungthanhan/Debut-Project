@@ -472,20 +472,27 @@ public class CoachingServiceImpl implements CoachingService {
                 session.setOperatorStatus(EOperatorStatus.PENDING);
 
                 // 3. Gửi thông báo
-                Map<String, Object> params = new HashMap<>();
-                params.put("operatorName", op.getFullName());
-                params.put("classTitle", session.getTitle());
-                params.put("sessionId", session.getId());
                 String targetUrl = frontendUrl + "/operator/coaching-confirm?sessionId=" + session.getId();
+                String emailTitle = "🎧 Yêu cầu hỗ trợ lớp Coaching: " + session.getTitle();
+                String emailDescription = "Bạn vừa được xếp lịch làm Trợ giảng cho một lớp Coaching. Vui lòng xác nhận lịch trực.";
+
+                // 🔥 ĐÃ REFACFOR: Sử dụng ClassAssignmentPayload thay vì Map
+                NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
+                        op.getFullName(),             // recipientName
+                        "Trợ giảng",                  // roleName
+                        session.getTitle(),           // classTitle
+                        emailDescription,             // description
+                        targetUrl                     // targetUrl
+                );
 
                 notificationFacadeService.sendNotification(
                         op.getId(),
-                        "🎧 Yêu cầu hỗ trợ lớp Coaching: " + session.getTitle(),
-                        "Bạn vừa được xếp lịch làm Trợ giảng cho một lớp Coaching. Vui lòng xác nhận lịch trực.",
+                        emailTitle,
+                        emailDescription, // Vẫn truyền vào content để lưu DB Notification Web
                         targetUrl,
                         NotificationType.COACHING_OPERATOR_INVITE,
                         NotificationChannel.WEB_AND_EMAIL,
-                        params
+                        payload // Truyền Object Payload vào đây
                 );
             }
         } else if (oldOperatorId != null) {
