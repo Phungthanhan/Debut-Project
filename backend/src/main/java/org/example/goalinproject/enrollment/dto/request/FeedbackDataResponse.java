@@ -10,7 +10,7 @@ import java.util.List;
 public class FeedbackDataResponse {
     private List<FeedbackFormQuestion> questions;
     private List<MentorInfo> mentorsToRate;
-
+    private String targetType;
     @Data
     @Builder
     public static class MentorInfo {

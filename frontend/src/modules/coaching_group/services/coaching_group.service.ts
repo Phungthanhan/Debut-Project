@@ -34,6 +34,7 @@ export interface JourneyStatusResponse {
   hasPackage: boolean;
   currentStage: string;
   currentTags?: string[];
+  rated: boolean;
   pathwayName?: string;     
   pathwayId?: number;     
   targetSessionIndex?: number;  
@@ -49,6 +50,7 @@ export interface JourneyStatusResponse {
   blueprintName?: string;
   currentSessionIndex?: number;
   isRated: boolean;
+  status?: string; 
 }
 
 export interface PayFinalRequest { useCredit: boolean; }

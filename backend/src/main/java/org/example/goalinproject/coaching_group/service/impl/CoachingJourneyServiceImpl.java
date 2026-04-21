@@ -179,7 +179,8 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
                 BookingStatus.PROPOSED_MATCH,
                 BookingStatus.MATCHED,
                 BookingStatus.CONFIRMED,
-                BookingStatus.PENDING_SURVEY
+                BookingStatus.PENDING_SURVEY,
+                BookingStatus.COMPLETED
         );
 
         Optional<ClassBooking> activeBooking = classBookingRepository
@@ -256,6 +257,9 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
                 case PENDING_SURVEY:
                     currentStage = "PENDING_SURVEY"; // UI sẽ hiển thị Nút làm bài Survey
                     break;
+                case COMPLETED:
+                    currentStage = "COMPLETED";
+                    break;
                 case WAITING:
                 case PROPOSED_MATCH:
                     currentStage = "WAITING_POOL"; // UI sẽ hiển thị Màn hình "Đang chờ xếp lớp"
@@ -294,7 +298,7 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
                 .totalPrice(totalPrice)
                 .depositAmount(depositAmount)
                 .finalAmount(finalAmount)
-                .isRated(isRated)
+                .Rated(isRated)
                 .build();
     }
 }
