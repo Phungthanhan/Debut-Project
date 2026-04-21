@@ -385,17 +385,21 @@ public class NotificationService {
         String content = String.format("Bạn đã vắng mặt tại lớp '%s' mà không có người dạy thay. Điểm uy tín của bạn bị TRỪ %d ĐIỂM.",
                 classTitle, penaltyPoints);
 
-        Map<String, Object> params = new HashMap<>();
-        params.put("recipientName", instructorUser.getFullName());
-        params.put("classTitle", classTitle);
-        params.put("status", "CANCEL");
-        params.put("message", content);
-
         String targetUrl = frontendUrl + "/instructor/dashboard";
+
+        // 🔥 CHUẨN PAYLOAD: Dùng ClassStatusPayload thay cho Map
+        NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
+                instructorUser.getFullName(),
+                classTitle,
+                content, // Truyền trực tiếp nội dung phạt vào đây
+                targetUrl
+        );
 
         notificationFacadeService.sendNotification(
                 instructorUser.getId(), title, content, targetUrl,
-                NotificationType.CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL, params
+                NotificationType.LMS_CLASS_STATUS_UPDATE, // 🔥 ĐÃ SỬA: Thêm tiền tố LMS_
+                NotificationChannel.WEB_AND_EMAIL,
+                payload // 🔥 ĐÃ SỬA: Dùng payload thay vì params
         );
     }
 }
