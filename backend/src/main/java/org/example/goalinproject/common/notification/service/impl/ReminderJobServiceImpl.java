@@ -27,7 +27,7 @@ public class ReminderJobServiceImpl implements ReminderJobService {
     private final NotificationConfigRepository notificationConfigRepository;
     private final ObjectMapper objectMapper;
 
-    // ... (Giữ nguyên hàm generateReminders như cũ) ...
+
     @Override
     @Transactional
     public Map<String, Object> generateReminders(List<String> scanTypes, int lookaheadMinutes) {

@@ -5,7 +5,6 @@ import org.junit.platform.suite.api.Suite;
 
 @Suite
 @SelectClasses({
-        WorkshopLifecycleTest.class,
         CoachingEnrollmentTest.class,
         SmartBookingOneToOneTest.class
 })

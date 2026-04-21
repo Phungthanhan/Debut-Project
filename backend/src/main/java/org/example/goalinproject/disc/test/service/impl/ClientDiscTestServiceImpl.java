@@ -9,6 +9,7 @@ import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.common.media.service.FileStorageService;
 import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.disc.admin.dto.response.SubmitTestResponse;
 import org.example.goalinproject.disc.enums.*;
@@ -792,44 +793,38 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
         }
 
         try {
-            // 2. Lấy chi tiết kết quả (Đã bao gồm chartData và dominantType)
+            // 2. Lấy chi tiết kết quả
             DiscResultDetailResponse detail = this.getResultDetail(userId, resultId);
 
-            // 3. Đóng gói tham số gửi lên Brevo
-            Map<String, Object> params = new HashMap<>();
-            params.put("userId", userId);
-            params.put("resultId", resultId);
-            params.put("recipientName", user.getFullName());
-
-            // 4. Xử lý tên nhóm tính cách sang Tiếng Việt cho đẹp
+            // 3. Xử lý tên nhóm tính cách
             String dominantName = detail.getDominantType();
-            if (dominantName != null) {
-                dominantName = switch (dominantName) {
-                    case "D" -> "D - Người thủ lĩnh (Dominance)";
-                    case "I" -> "I - Người tạo ảnh hưởng (Influence)";
-                    case "S" -> "S - Người kiên định (Steadiness)";
-                    case "C" -> "C - Người tuân thủ (Compliance)";
-                    default -> dominantName; // Xử lý các case như DI, IS...
-                };
-            } else {
-                dominantName = "Đang cập nhật";
-            }
-            params.put("dominantType", dominantName);
+            dominantName = switch (dominantName != null ? dominantName : "") {
+                case "D" -> "D - Người thủ lĩnh (Dominance)";
+                case "I" -> "I - Người tạo ảnh hưởng (Influence)";
+                case "S" -> "S - Người kiên định (Steadiness)";
+                case "C" -> "C - Người tuân thủ (Compliance)";
+                default -> (dominantName != null && !dominantName.isEmpty()) ? dominantName : "Đang cập nhật";
+            };
 
-            // 5. Lấy điểm số từ biểu đồ số 3 (Chart Data)
+            // 4. Lấy điểm số an toàn (Ép kiểu về Number để lấy intValue)
+            int d = 0, i = 0, s = 0, c = 0;
             if (detail.getChartData() != null) {
-                // Ép kiểu an toàn hoặc dùng getOrDefault
-                params.put("dScore", detail.getChartData().getOrDefault("graph3_D", 0));
-                params.put("iScore", detail.getChartData().getOrDefault("graph3_I", 0));
-                params.put("sScore", detail.getChartData().getOrDefault("graph3_S", 0));
-                params.put("cScore", detail.getChartData().getOrDefault("graph3_C", 0));
-            } else {
-                params.put("dScore", 0);
-                params.put("iScore", 0);
-                params.put("sScore", 0);
-                params.put("cScore", 0);
+                d = ((Number) detail.getChartData().getOrDefault("graph3_D", 0)).intValue();
+                i = ((Number) detail.getChartData().getOrDefault("graph3_I", 0)).intValue();
+                s = ((Number) detail.getChartData().getOrDefault("graph3_S", 0)).intValue();
+                c = ((Number) detail.getChartData().getOrDefault("graph3_C", 0)).intValue();
             }
+
             String targetUrl = frontendUrl + "/disc/history";
+
+            // 🌟 5. ĐÓNG GÓI VÀO PAYLOAD CHUYÊN DỤNG
+            // DiscResultPayload nhận Integer nên Java sẽ tự động autoboxing từ int sang Integer
+            NotificationPayloads.DiscResultPayload payload = new NotificationPayloads.DiscResultPayload(
+                    user.getFullName(),
+                    dominantName,
+                    d, i, s, c,
+                    targetUrl
+            );
 
             // 6. Đẩy vào Facade (Queue)
             notificationFacadeService.sendNotification(
@@ -837,10 +832,11 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
                     "📄 Kết quả bài Test DISC của bạn",
                     "Báo cáo phân tích tính cách DISC của bạn đã sẵn sàng. Vui lòng kiểm tra email để tải file PDF.",
                     targetUrl,
-                    NotificationType.DISC_REPORT,
+                    NotificationType.DISC_RESULT_REPORT,
                     NotificationChannel.WEB_AND_EMAIL,
-                    params
+                    payload // 🔥 ĐÃ SỬA: Truyền object payload
             );
+
             log.info("Đã đưa yêu cầu gửi báo cáo DISC (Result ID: {}) vào hàng đợi", resultId);
         } catch (Exception e) {
             log.error("Lỗi khi đưa báo cáo DISC vào Facade: {}", e.getMessage());

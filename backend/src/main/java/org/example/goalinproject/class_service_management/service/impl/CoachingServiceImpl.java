@@ -14,6 +14,7 @@ import org.example.goalinproject.coaching_group.service.WalletService;
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.enrollment.dto.response.MyCoachingResponse;
 import org.example.goalinproject.enrollment.dto.response.MyCoachingSlotResponse;
@@ -227,23 +228,24 @@ public class CoachingServiceImpl implements CoachingService {
             User student = userRepo.findById(req.getStudentId()).orElse(null);
             if (student != null) {
                 log.info("✅ Đã tìm thấy Học viên: {}, tiến hành gửi email...", student.getEmail());
-                Map<String, Object> params = new HashMap<>();
-                params.put("name", student.getFullName());
-                params.put("role", "STUDENT");
-                params.put("classTitle", req.getTitle());
-                params.put("buttonText", "Thanh toán học phí");
-                params.put("targetUrl", frontendUrl + "/enrollment/orders");
-                params.put("isStudent", true);
-                params.put("description", descriptionText); // 🌟 THÊM DÒNG NÀY
-String targetUrl = frontendUrl +"/enrollment/my-learning";
+                String targetUrl = frontendUrl + "/enrollment/my-learning";
+
+                // 🌟 CHUẨN PAYLOAD: Dùng ClassStatusPayload
+                NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
+                        student.getFullName(),
+                        req.getTitle(),
+                        descriptionText, // Đưa phần ghi chú vào statusMessage
+                        targetUrl
+                );
+
                 notificationFacadeService.sendNotification(
                         student.getId(),
                         "🎉 Thông báo lớp Coaching mới: " + req.getTitle(),
                         "Bạn vừa được xếp vào lớp Coaching 1:1 với vai trò Học viên.",
                         targetUrl,
-                        NotificationType.COACHING_ROLE_NOTI,
+                        NotificationType.COACHING_STUDENT_NOTI,
                         NotificationChannel.WEB_AND_EMAIL,
-                        params
+                        payload // 🔥 ĐÃ SỬA
                 );
             } else {
                 log.warn("❌ CẢNH BÁO: Không tìm thấy Học viên với ID = {}", req.getStudentId());
@@ -253,23 +255,25 @@ String targetUrl = frontendUrl +"/enrollment/my-learning";
             User instructor = userRepo.findById(instructorIdToSave).orElse(null);
             if (instructor != null) {
                 log.info("✅ Đã tìm thấy Giảng viên: {}, tiến hành gửi email...", instructor.getEmail());
-                Map<String, Object> params = new HashMap<>();
-                params.put("name", instructor.getFullName());
-                params.put("role", "INSTRUCTOR");
-                params.put("classTitle", req.getTitle());
-                params.put("buttonText", "Xem lớp giảng dạy");
-                params.put("targetUrl", frontendUrl + "/instructor/coaching");
-                params.put("isStudent", false);
-                params.put("description", descriptionText); // 🌟 THÊM DÒNG NÀY
                 String targetUrl = frontendUrl + "/instructor/coaching";
+
+                // 🌟 CHUẨN PAYLOAD: Dùng ClassAssignmentPayload
+                NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
+                        instructor.getFullName(),
+                        "Giảng viên",
+                        req.getTitle(),
+                        descriptionText,
+                        targetUrl
+                );
+
                 notificationFacadeService.sendNotification(
                         instructor.getId(),
-                        "🎉 Thông báo lớp Coaching mới: " + req.getTitle(),
-                        "Bạn vừa được xếp vào lớp Coaching 1:1 với vai trò Giảng viên.",
+                        "🎉 Thông báo phân công Coaching: " + req.getTitle(),
+                        "Bạn vừa được phân công phụ trách lớp Coaching 1:1 với vai trò Giảng viên.",
                         targetUrl,
-                        NotificationType.COACHING_ROLE_NOTI,
+                        NotificationType.COACHING_INSTRUCTOR_NOTI,
                         NotificationChannel.WEB_AND_EMAIL,
-                        params
+                        payload // 🔥 ĐÃ SỬA
                 );
             } else {
                 log.warn("❌ CẢNH BÁO: Không tìm thấy Giảng viên với ID = {}", instructorIdToSave);
@@ -280,14 +284,17 @@ String targetUrl = frontendUrl +"/enrollment/my-learning";
                 User operator = userRepo.findById(req.getOperatorId()).orElse(null);
                 if (operator != null) {
                     log.info("✅ Đã tìm thấy Trợ giảng: {}, tiến hành gửi email...", operator.getEmail());
-                    Map<String, Object> params = new HashMap<>();
-                    params.put("name", operator.getFullName());
-                    params.put("role", "Trợ giảng");
-                    params.put("classTitle", req.getTitle());
-                    params.put("buttonText", "Xác nhận nhận lớp");
-                    params.put("targetUrl", frontendUrl + "/operator/coaching-confirm?sessionId=" + savedSession.getId());
-                    params.put("description", descriptionText); // 🌟 THÊM DÒNG NÀY
                     String targetUrl = frontendUrl + "/operator/coaching-confirm?sessionId=" + savedSession.getId();
+
+                    // 🌟 CHUẨN PAYLOAD: Dùng ClassAssignmentPayload
+                    NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
+                            operator.getFullName(),
+                            "Trợ giảng",
+                            req.getTitle(),
+                            "Vui lòng xác nhận hỗ trợ lớp Coaching. Ghi chú: " + descriptionText,
+                            targetUrl
+                    );
+
                     notificationFacadeService.sendNotification(
                             operator.getId(),
                             "🎧 Yêu cầu hỗ trợ lớp Coaching: " + req.getTitle(),
@@ -295,7 +302,7 @@ String targetUrl = frontendUrl +"/enrollment/my-learning";
                             targetUrl,
                             NotificationType.COACHING_OPERATOR_INVITE,
                             NotificationChannel.WEB_AND_EMAIL,
-                            params
+                            payload // 🔥 ĐÃ SỬA
                     );
                 } else {
                     log.warn("❌ CẢNH BÁO: Không tìm thấy Trợ giảng với ID = {}", req.getOperatorId());
@@ -308,7 +315,7 @@ String targetUrl = frontendUrl +"/enrollment/my-learning";
             log.error("❌ Lỗi nghiêm trọng khi gửi thông báo lớp Coaching: {}", req.getTitle(), e);
         }
 
-        // 4. TRẢ VỀ KẾT QUẢ (Lệnh return luôn phải nằm cuối cùng)
+        // 4. TRẢ VỀ KẾT QUẢ
         return convertToResponse(savedSession);
     }
 

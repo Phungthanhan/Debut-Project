@@ -3,6 +3,7 @@ package org.example.goalinproject.customer_relationship_management.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.customer_relationship_management.service.CrmAuditLogService;
 import org.example.goalinproject.disc.enums.VerificationChannel;
@@ -15,10 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -480,7 +478,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .build());
     }
 
-    // 🌟 THAY ĐỔI 1: GỬI OTP XUẤT EXCEL BẰNG FACADE
+    // 🌟 THAY ĐỔI 1: GỬI OTP XUẤT EXCEL BẰNG FACADE (ĐÃ CHUẨN HÓA PAYLOAD)
     @Override
     @Transactional
     public void requestExportOtp(User user) {
@@ -497,20 +495,20 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .build();
         verificationCodeRepository.save(vCode);
 
-        // Bắn qua NotificationFacadeService (Nó sẽ tự thêm chữ "Xin chào {name}" vào đầu)
-        String content = String.format(
-                "Mã xác nhận của bạn để xuất dữ liệu CRM là: <b style='color: #d9534f; font-size: 18px;'>%s</b><br/><br/>" +
-                        "<i>Lưu ý: Mã này chỉ có hiệu lực trong vòng 5 phút và chỉ được nhập sai tối đa 5 lần.</i>",
+        // 🔥 DÙNG PAYLOAD CHUẨN THAY CHO MAP
+        NotificationPayloads.OtpPayload payload = new NotificationPayloads.OtpPayload(
+                user.getFullName(),
                 otp
         );
 
         notificationFacadeService.sendNotification(
                 user.getId(),
-                "Mã xác nhận xuất dữ liệu CRM",
-                content,
+                "🔒 Mã xác nhận xuất dữ liệu CRM",
+                "Mã xác nhận của bạn để xuất dữ liệu CRM là: " + otp + ". Lưu ý: Mã này chỉ có hiệu lực trong vòng 5 phút.",
                 null,
-                NotificationType.SYSTEM,
-                NotificationChannel.EMAIL_ONLY
+                NotificationType.ADMIN_EXPORT_DATA_OTP, // 🔥 ĐÃ SỬA: Dùng đúng Enum Xuất dữ liệu
+                NotificationChannel.EMAIL_ONLY,
+                payload // 🔥 ĐÃ SỬA: Truyền object
         );
 
         System.out.println("🚨 [DEV-MODE] MÃ OTP XUẤT EXCEL CHO " + user.getEmail() + " LÀ: " + otp);
@@ -729,7 +727,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .build());
     }
 
-    // 🌟 THAY ĐỔI 2: GỬI LỜI MỜI SALE BẰNG FACADE
+    // 🌟 THAY ĐỔI 2: GỬI LỜI MỜI SALE BẰNG FACADE (ĐÃ CHUẨN HÓA PAYLOAD)
     @Override
     @Transactional
     public void requestAddSaleOtp(SaleInviteRequest request, Long adminId) {
@@ -753,22 +751,20 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .build();
         verificationCodeRepository.save(vCode);
 
-        // Bắn qua NotificationFacadeService (Nó tự chèn tên vào thông qua Enum SYSTEM)
-        String emailContent = String.format(
-                "Bạn vừa được Quản lý mời tham gia vào bộ phận Sale trên hệ thống CRM.<br><br>" +
-                        "Để xác nhận việc cấp quyền, vui lòng cung cấp mã OTP sau:<br>" +
-                        "<h2 style='color: #0047AB; letter-spacing: 5px; text-align: center; margin: 20px 0;'>%s</h2>" +
-                        "<i>Mã có hiệu lực trong vòng 15 phút.</i>",
+        // 🔥 DÙNG PAYLOAD CHUẨN THAY CHO MAP
+        NotificationPayloads.OtpPayload payload = new NotificationPayloads.OtpPayload(
+                targetUser.getFullName(),
                 otp
         );
 
         notificationFacadeService.sendNotification(
                 targetUser.getId(),
                 "[Goalin CRM] Lời mời tham gia Đội Sale",
-                emailContent,
+                "Bạn vừa được Quản lý mời tham gia vào bộ phận Sale. Mã OTP xác nhận của bạn là: " + otp,
                 null,
-                NotificationType.SYSTEM,
-                NotificationChannel.EMAIL_ONLY
+                NotificationType.CRM_SALE_INVITATION_OTP, // 🔥 ĐÃ SỬA: Dùng đúng Enum CRM
+                NotificationChannel.EMAIL_ONLY,
+                payload // 🔥 ĐÃ SỬA: Truyền object
         );
 
         auditLogRepository.save(CrmAuditLog.builder()
@@ -824,15 +820,23 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .build();
         saleProfileRepository.save(newProfile);
 
-        // Bắn thêm một cái Web Notification (Chuông) báo cho nhân viên là đã được thêm vào đội Sale thành công!
+        NotificationPayloads.SystemAlertPayload payload = new NotificationPayloads.SystemAlertPayload(
+                targetUser.getFullName(),
+                "Tài khoản của bạn đã được cấu hình cấp quyền Sale thành công. Hãy bắt đầu nhận số thôi nào!",
+                "/crm/workspace"
+        );
+
+        // Bắn chuông Web bằng Enum SYSTEM
         notificationFacadeService.sendNotification(
                 targetUser.getId(),
                 "🎉 Chào mừng đến với đội Sale!",
                 "Tài khoản của bạn đã được cấu hình cấp quyền Sale thành công. Hãy bắt đầu nhận số thôi nào!",
                 "/crm/workspace",
                 NotificationType.SYSTEM,
-                NotificationChannel.WEB_ONLY // Chỉ bắn chuông trên web, không cần gửi email nữa
+                NotificationChannel.WEB_ONLY,
+                payload // 🔥 ĐÃ SỬA: Truyền object payload vào đây
         );
+
 
         auditLogRepository.save(CrmAuditLog.builder()
                 .actionType("ADD_SALE_MEMBER")

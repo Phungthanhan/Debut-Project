@@ -6,7 +6,10 @@ import org.example.goalinproject.coaching_group.dto.response.WalletBalanceRespon
 import org.example.goalinproject.coaching_group.enums.WalletTransactionType;
 import org.example.goalinproject.coaching_group.enums.WithdrawalStatus;
 import org.example.goalinproject.coaching_group.service.WalletService;
-import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.common.notification.enums.NotificationChannel;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
@@ -17,6 +20,7 @@ import org.example.goalinproject.coaching_group.dto.response.WithdrawResponse;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -25,7 +29,7 @@ import java.math.BigDecimal;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
+@Slf4j // Khuyến nghị thêm để ghi log
 public class WalletServiceImpl implements WalletService {
 
     private final UserWalletRepository userWalletRepository;
@@ -33,8 +37,10 @@ public class WalletServiceImpl implements WalletService {
     private final WithdrawalRequestRepository withdrawalRequestRepository;
     private final WalletOtpRepository walletOtpRepository;
     private final UserRepository userRepository;
-    private final EmailService emailService;
     private final StudentProfileRepository studentProfileRepository;
+
+    // 🌟 1. THAY THẾ EmailService BẰNG NotificationFacadeService
+    private final NotificationFacadeService notificationFacadeService;
 
     @Override
     @Transactional
@@ -145,7 +151,8 @@ public class WalletServiceImpl implements WalletService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng."));
 
-        StudentProfiles studentProfiles = studentProfileRepository.findByUserId(userId).get();
+        StudentProfiles studentProfiles = studentProfileRepository.findByUserId(userId)
+                .orElseThrow(() -> new RuntimeException("Học viên không tồn tại."));
 
         // 1. Sinh random 6 số (VD: 048291)
         String otp = String.format("%06d", new java.util.Random().nextInt(999999));
@@ -157,18 +164,31 @@ public class WalletServiceImpl implements WalletService {
         walletOtp.setExpiryTime(LocalDateTime.now().plusMinutes(5)); // Mã sống được 5 phút
         walletOtpRepository.save(walletOtp);
 
-        // 3. Gửi Email (Bác có thể tự viết thêm hàm sendSimpleEmail trong EmailService nếu chưa có)
-        String subject = "[Goalin] Mã xác thực rút tiền";
-        String content = "Xin chào " + studentProfiles.getFullName() + ",<br/><br/>"
-                + "Bạn vừa có yêu cầu rút tiền từ Ví tín dụng Goalin.<br/>"
-                + "Mã xác thực (OTP) của bạn là: <b style='font-size:24px; color:red;'>" + otp + "</b><br/>"
-                + "Mã này có hiệu lực trong vòng 5 phút. Tuyệt đối không chia sẻ mã này cho bất kỳ ai.<br/><br/>"
-                + "Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email này hoặc liên hệ hỗ trợ.";
+        // 🌟 3. ĐÓNG GÓI BẰNG PAYLOAD CHUẨN VÀ GỬI VÀO QUEUE BẰNG FACADE
+        try {
+            // 🔥 ĐÃ SỬA: Thay Map bằng OtpPayload
+            NotificationPayloads.OtpPayload payload = new NotificationPayloads.OtpPayload(
+                    studentProfiles.getFullName(),
+                    otp
+            );
 
-        // Gọi hàm gửi mail (Giả sử bác có hàm gửi mail HTML cơ bản)
-        emailService.sendEmail(user.getEmail(), subject, content);
-        // LƯU Ý: Chỗ này bác gọi cái hàm send mail có sẵn trong dự án của nhóm bác nhé!
+            // Dùng EMAIL_ONLY vì OTP bảo mật không nên hiện ở chuông Web (đề phòng nhìn trộm)
+            notificationFacadeService.sendNotification(
+                    user.getId(),
+                    "🔒 [Goalin] Mã xác thực rút tiền",
+                    "Bạn vừa có yêu cầu rút tiền. Mã OTP của bạn là: " + otp + ". Mã này có hiệu lực 5 phút.",
+                    null,
+                    NotificationType.WALLET_WITHDRAWAL_OTP, // 🔥 ĐÃ SỬA: Dùng đúng Enum Tài chính
+                    NotificationChannel.EMAIL_ONLY,
+                    payload // 🔥 ĐÃ SỬA: Truyền object vào đây
+            );
+            log.info("Đã đẩy email chứa mã OTP rút tiền vào Queue cho User ID: {}", userId);
+        } catch (Exception e) {
+            log.error("Lỗi khi đẩy email OTP vào Queue cho User ID {}: {}", userId, e.getMessage());
+        }
     }
+
+
     // ==========================================
     // THÊM MỚI: HÀM HOÀN TIỀN VÀO VÍ (REFUND)
     // ==========================================

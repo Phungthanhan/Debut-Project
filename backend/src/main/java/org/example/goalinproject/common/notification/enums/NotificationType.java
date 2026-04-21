@@ -1,58 +1,79 @@
 package org.example.goalinproject.common.notification.enums;
 
 import lombok.Getter;
+import org.example.goalinproject.common.notification.payload.NotificationPayload;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads.*;
 
 @Getter
 public enum NotificationType {
 
     // =========================================================================
-    // NHÓM 1: THÔNG BÁO CHUNG & CẢNH BÁO (Template ID: 6)
-    // Đặc điểm: Thông báo tin tức 1 chiều, có thể có hoặc không có nút bấm.
+    // 1. MODULE: HỆ THỐNG (SYSTEM)
     // =========================================================================
-    SYSTEM(6L, "Thông báo hệ thống"),
-    LEARNING(6L, "Nhắc lịch học"),                                 // LUỒNG CŨ
-    PAYMENT(6L, "Thông báo yêu cầu thanh toán"),                   // LUỒNG CŨ
-    PAYMENT_SUCCESS(6L, "Xác nhận thanh toán thành công"),         // Bổ sung thêm
-    DISC(6L, "Thảo luận mới trên diễn đàn/lớp học"),               // LUỒNG CŨ
-    CLASS_PENDING_ALERT(6L, "Cảnh báo lớp học chờ duyệt gấp"),
-    CLASS_STATUS_UPDATE(6L, "Cập nhật trạng thái lớp học (Mở/Hủy)"),
-    COACHING_ROLE_NOTI(6L, "Thông báo phân công vai trò lớp Coaching"),
-    CRITICAL_ALERT(6L, "Cảnh báo sự cố hệ thống / Bảo mật"),       // Bổ sung thêm
+    SYSTEM(6L, "Thông báo hệ thống chung", "HỆ THỐNG", SystemAlertPayload.class),
+    SYSTEM_SECURITY_ALERT(6L, "Cảnh báo Bảo mật (Cố tình truy cập trái phép)", "HỆ THỐNG", SystemAlertPayload.class),
+    SYSTEM_ERROR_ALERT(6L, "Cảnh báo Sự cố kỹ thuật (Lỗi, Crash)", "HỆ THỐNG", SystemAlertPayload.class),
+    SYSTEM_USER_INVITATION(7L, "Lời mời tham gia hệ thống", "HỆ THỐNG", ClassAssignmentPayload.class),
 
     // =========================================================================
-    // NHÓM 2: THƯ MỜI & YÊU CẦU HÀNH ĐỘNG (Template ID: 7)
-    // Đặc điểm: Yêu cầu user bấm vào nút (Action Url) trước 1 thời hạn (Deadline).
+    // 2. MODULE: TÀI KHOẢN (ACCOUNT)
     // =========================================================================
-    INVITATION(7L, "Lời mời tham gia hệ thống"),
-    SUBSTITUTE_INVITE(7L, "Mời giảng viên dạy thay (SOS)"),
-    WAITLIST_INVITE(7L, "Mời đăng ký từ danh sách chờ (Waitlist)"),
-    COACHING_OPERATOR_INVITE(7L, "Lời mời Trợ giảng lớp Coaching"),
-    WORKSHOP_OPERATOR_INVITE(7L, "Lời mời Trợ giảng Workshop"),
-    FEEDBACK_REQUEST(7L, "Mời đánh giá chất lượng khóa học"),      // Bổ sung thêm
+    NEW_ADMIN_PASSWORD(8L, "Cấp tài khoản và mật khẩu Admin mới", "TÀI KHOẢN", CredentialPayload.class),
+    AUTH_RESET_PASSWORD(8L, "Yêu cầu khôi phục mật khẩu", "TÀI KHOẢN", SystemAlertPayload.class),
+    ADMIN_LOGIN_OTP(8L, "Mã OTP Xác thực Đăng nhập Admin", "TÀI KHOẢN", OtpPayload.class), // 🔥 ĐÃ THÊM
+    ADMIN_EXPORT_DATA_OTP(8L, "Mã OTP Xác thực Xuất dữ liệu CRM", "TÀI KHOẢN", OtpPayload.class), // 🔥 ĐÃ THÊM
 
     // =========================================================================
-    // NHÓM 3: TÀI KHOẢN & BẢO MẬT (Template ID: 8)
-    // Đặc điểm: Chứa thông tin đăng nhập, thiết kế tối giản, chuyên nghiệp.
+    // 3. MODULE: LMS (ĐÀO TẠO & LỚP HỌC)
     // =========================================================================
-    NEW_ADMIN_PASSWORD(8L, "Cấp tài khoản và mật khẩu Admin mới"),
+    CLASS_PENDING_ALERT(6L, "Admin: Cảnh báo lớp học chờ duyệt gấp", "LMS", ClassStatusPayload.class),
+    LMS_INSTRUCTOR_ASSIGNED(6L, "Giảng viên được phân công lớp", "LMS", ClassAssignmentPayload.class),
+    LMS_OPERATOR_ASSIGNED(6L, "Trợ giảng được phân công lớp", "LMS", ClassAssignmentPayload.class),
+    LMS_OPERATOR_REMOVED(6L, "Trợ giảng bị gỡ khỏi lớp", "LMS", ClassStatusPayload.class),
+    LMS_CLASS_STATUS_UPDATE(6L, "Học viên: Cập nhật trạng thái lớp (Mở/Hủy/Đổi)", "LMS", ClassStatusPayload.class),
+    LMS_WAITLIST_INVITATION(7L, "Học viên: Mời vào lớp từ danh sách chờ", "LMS", ClassTimeSensitivePayload.class),
+    LMS_SUBSTITUTE_INVITE(7L, "Mời giảng viên dạy thay (SOS)", "LMS", ClassTimeSensitivePayload.class),
+    CLASS_RECAP_MESSAGE(6L, "Gửi Recap (Tổng kết buổi học)", "LMS", ClassRecapPayload.class),
+    LMS_CERTIFICATE_ISSUED(6L, "Cấp chứng chỉ hoàn thành khóa học", "LMS", CertificatePayload.class),
+    DISC_RESULT_REPORT(4L, "Trả kết quả bài Test DISC (Kèm PDF)", "LMS", DiscResultPayload.class),
 
     // =========================================================================
-    // NHÓM 4: MARKETING & QUÀ TẶNG (Template ID: 9)
-    // Đặc điểm: Dùng nhiều hình ảnh, mã ưu đãi, banner quảng cáo.
+    // 4. MODULE: COACHING (1-1)
     // =========================================================================
-    REFERRAL_CODE(9L, "Tặng mã giới thiệu cho học viên"),
-    CRM_AUTOMATION(9L, "Gửi email chiến dịch CRM tự động"),        // Cho khách vãng lai (Guest)
+    COACHING_STUDENT_NOTI(6L, "Học viên: Thông báo mở lớp Coaching", "COACHING", ClassStatusPayload.class),
+    COACHING_INSTRUCTOR_NOTI(6L, "Giảng viên: Nhận lớp Coaching", "COACHING", ClassAssignmentPayload.class),
+    COACHING_OPERATOR_INVITE(7L, "Trợ giảng: Yêu cầu xác nhận hỗ trợ Coaching", "COACHING", ClassAssignmentPayload.class),
+
 
     // =========================================================================
-    // NHÓM 5: BÁO CÁO ĐẶC THÙ CÓ FILE ĐÍNH KÈM (Template ID: 4)
+    // 5. MODULE: WORKSHOP
     // =========================================================================
-    DISC_REPORT(4L, "Báo cáo kết quả DISC (Kèm file PDF)");
+    WORKSHOP_OPERATOR_INVITE(7L, "Trợ giảng: Nhận yêu cầu hỗ trợ Workshop", "WORKSHOP", ClassAssignmentPayload.class),
+    WORKSHOP_INSTRUCTOR_RESULT(6L, "Giảng viên: Nhận kết quả duyệt Workshop (Pass/Fail)", "WORKSHOP", ClassStatusPayload.class),
+    WORKSHOP_ADMIN_ALERT(6L, "Admin: Có đề xuất Workshop mới chờ duyệt", "WORKSHOP", ClassStatusPayload.class),
 
-    private final Long templateId;
+    // =========================================================================
+    // 6. MODULE: TÀI CHÍNH (FINANCE)
+    // =========================================================================
+    WALLET_WITHDRAWAL_OTP(8L, "Mã OTP Xác nhận Rút tiền", "TÀI CHÍNH", OtpPayload.class),
+//    PAYMENT_SUCCESS(6L, "Xác nhận thanh toán thành công", "TÀI CHÍNH", PaymentPayload.class),
+
+    // =========================================================================
+    // 7. MODULE: CRM (MARKETING / ĐỐI TÁC)
+    // =========================================================================
+    REFERRAL_CODE_ISSUED(9L, "Tặng mã giới thiệu (Referral) cho User", "CRM", ReferralPayload.class),
+    CRM_SALE_INVITATION_OTP(8L, "Mã OTP Xác nhận tham gia Đội Sale", "CRM", OtpPayload.class), // 🔥 ĐÃ THÊM
+    CRM_AUTOMATION(9L, "Gửi email chiến dịch tự do (Custom)", "CRM", CustomCampaignPayload.class);
+
+    private final Long fallbackTemplateId;
     private final String description;
+    private final String moduleName;
+    private final Class<? extends NotificationPayload> payloadClass;
 
-    NotificationType(Long templateId, String description) {
-        this.templateId = templateId;
+    NotificationType(Long fallbackTemplateId, String description, String moduleName, Class<? extends NotificationPayload> payloadClass) {
+        this.fallbackTemplateId = fallbackTemplateId;
         this.description = description;
+        this.moduleName = moduleName;
+        this.payloadClass = payloadClass;
     }
 }

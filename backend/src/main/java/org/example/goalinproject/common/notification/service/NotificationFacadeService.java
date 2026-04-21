@@ -2,6 +2,7 @@ package org.example.goalinproject.common.notification.service;
 
 import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayload; // 🔥 Import chuẩn
 
 import java.util.Map;
 
@@ -21,14 +22,14 @@ public interface NotificationFacadeService {
     // --- Hàm 1: Đầy đủ tham số (Có params để fill vào Template Email) ---
     void sendNotification(Long userId, String title, String content, String targetUrl,
                           NotificationType type, NotificationChannel channel,
-                          Map<String, Object> params);
+                          NotificationPayload payload);
 
     // --- Hàm 2: Rút gọn (Tương thích ngược với code cũ - không cần params) ---
     void sendNotification(Long userId, String title, String content, String targetUrl,
                           NotificationType type, NotificationChannel channel);
 
     // Hàm mới DÀNH RIÊNG cho module CRM gửi mail tự động
-    void sendCrmEmailNotification(Long userId, Long brevoTemplateId, Map<String, Object> dynamicVariables);
+    void sendCrmEmailNotification(Long userId, Long brevoTemplateId, NotificationPayload payload);
 
-    void sendCrmEmailToGuest(String email, Long brevoTemplateId, Map<String, Object> dynamicVariables);
+    void sendCrmEmailToGuest(String email, Long brevoTemplateId, NotificationPayload payload);
 }

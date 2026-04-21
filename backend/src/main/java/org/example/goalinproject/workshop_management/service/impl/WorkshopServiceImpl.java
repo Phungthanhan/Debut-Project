@@ -10,6 +10,7 @@ import org.example.goalinproject.class_service_management.service.ScheduleValida
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.entity.*;
@@ -292,31 +293,33 @@ public class WorkshopServiceImpl implements WorkshopService {
 
         // --- GỬI THÔNG BÁO CHO GIẢNG VIÊN (ĐÃ DUYỆT) ---
         try {
-            // 🌟 SỬA Ở ĐÂY
             if (proposal.getInstructorId() != null) {
                 User instructor = userRepo.findById(proposal.getInstructorId()).orElse(null);
                 if (instructor != null) {
-                    Map<String, Object> params = new HashMap<>();
-                    params.put("recipientName", instructor.getFullName());
-                    params.put("classTitle", proposal.getTopic());
-                    params.put("status", "FORCE_OPEN");
-                    params.put("message", "Đề xuất Workshop của bạn đã được Admin phê duyệt thành công! Vui lòng chờ Admin cấu hình thời gian và xác nhận lịch dạy.");
-String targetUrl = frontendUrl + "/instructor/dashboard";
+                    String targetUrl = frontendUrl + "/instructor/dashboard";
+
+                    // 🌟 CHUẨN PAYLOAD
+                    NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
+                            instructor.getFullName(),
+                            proposal.getTopic(),
+                            "Đề xuất Workshop của bạn đã được Admin phê duyệt thành công! Vui lòng chờ Admin cấu hình thời gian và xác nhận lịch dạy.",
+                            targetUrl
+                    );
+
                     notificationFacadeService.sendNotification(
                             instructor.getId(),
                             "✅ Đề xuất Workshop đã được duyệt",
                             "Workshop '" + proposal.getTopic() + "' đã được Admin phê duyệt.",
                             targetUrl,
-                            NotificationType.CLASS_STATUS_UPDATE,
+                            NotificationType.WORKSHOP_INSTRUCTOR_RESULT, // 🔥 ĐÃ ĐỔI ENUM
                             NotificationChannel.WEB_AND_EMAIL,
-                            params
+                            payload // 🔥 ĐÃ SỬA
                     );
                 }
             }
         } catch (Exception e) {
             log.error("Lỗi khi gửi thông báo duyệt Workshop cho Giảng viên", e);
         }
-
         return savedProposal;
     }
 
@@ -329,31 +332,33 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
 
         // --- GỬI THÔNG BÁO CHO GIẢNG VIÊN (TỪ CHỐI) ---
         try {
-            // 🌟 SỬA Ở ĐÂY
             if (proposal.getInstructorId() != null) {
                 User instructor = userRepo.findById(proposal.getInstructorId()).orElse(null);
                 if (instructor != null) {
-                    Map<String, Object> params = new HashMap<>();
-                    params.put("recipientName", instructor.getFullName());
-                    params.put("classTitle", proposal.getTopic());
-                    params.put("status", "CANCEL");
-                    params.put("message", "Đề xuất Workshop của bạn chưa đạt yêu cầu. <br><b>Lý do từ Admin:</b> " + reason + "<br>Vui lòng vào hệ thống chỉnh sửa và gửi lại.");
                     String targetUrl = frontendUrl + "/instructor/dashboard";
+
+                    // 🌟 CHUẨN PAYLOAD
+                    NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
+                            instructor.getFullName(),
+                            proposal.getTopic(),
+                            "Đề xuất Workshop của bạn chưa đạt yêu cầu. Lý do từ Admin: " + reason + ". Vui lòng vào hệ thống chỉnh sửa và gửi lại.",
+                            targetUrl
+                    );
+
                     notificationFacadeService.sendNotification(
                             instructor.getId(),
                             "❌ Đề xuất Workshop cần chỉnh sửa",
                             "Workshop '" + proposal.getTopic() + "' bị từ chối. Lý do: " + reason,
                             targetUrl,
-                            NotificationType.CLASS_STATUS_UPDATE,
+                            NotificationType.WORKSHOP_INSTRUCTOR_RESULT, // 🔥 ĐÃ ĐỔI ENUM
                             NotificationChannel.WEB_AND_EMAIL,
-                            params
+                            payload // 🔥 ĐÃ SỬA
                     );
                 }
             }
         } catch (Exception e) {
             log.error("Lỗi khi gửi thông báo từ chối Workshop cho Giảng viên", e);
         }
-
         return savedProposal;
     }
 
@@ -488,11 +493,17 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                 schedule.setOperatorStatus("PENDING");
 
                 userRepo.findById(newOperatorId).ifPresent(operator -> {
-                    Map<String, Object> params = new HashMap<>();
-                    params.put("operatorName", operator.getFullName());
-                    params.put("classTitle", clazz.getTitle());
-                    params.put("classId", clazz.getId());
                     String targetUrl = frontendUrl + "/workshop-operator-confirm?classId=" + clazz.getId();
+
+                    // 🌟 CHUẨN PAYLOAD: Dùng ClassAssignmentPayload
+                    NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
+                            operator.getFullName(),
+                            "Trợ giảng",
+                            clazz.getTitle(),
+                            "Bạn vừa được chỉ định làm Trợ giảng Workshop. Vui lòng xác nhận.",
+                            targetUrl
+                    );
+
                     notificationFacadeService.sendNotification(
                             operator.getId(),
                             "🎧 Yêu cầu hỗ trợ Workshop: " + clazz.getTitle(),
@@ -500,7 +511,7 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                             targetUrl,
                             NotificationType.WORKSHOP_OPERATOR_INVITE,
                             NotificationChannel.WEB_AND_EMAIL,
-                            params
+                            payload // 🔥 ĐÃ SỬA
                     );
                 });
             }
@@ -755,26 +766,29 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                     .collect(Collectors.toList());
 
             for (User admin : admins) {
-                Map<String, Object> params = new HashMap<>();
-                params.put("recipientName", admin.getFullName());
-                params.put("classTitle", proposal.getTopic());
-                params.put("status", "WARNING");
-                params.put("message", "Giảng viên <b>" + instructorName + "</b> vừa gửi một đề xuất Workshop mới. Vui lòng vào hệ thống kiểm tra và phê duyệt.");
                 String targetUrl = frontendUrl + "/admin/workshop-proposals";
+
+                // 🌟 CHUẨN PAYLOAD
+                NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
+                        admin.getFullName(),
+                        proposal.getTopic(),
+                        "Giảng viên " + instructorName + " vừa gửi một đề xuất Workshop mới. Vui lòng vào hệ thống kiểm tra và phê duyệt.",
+                        targetUrl
+                );
+
                 notificationFacadeService.sendNotification(
                         admin.getId(),
                         "🔔 Đề xuất Workshop mới: " + proposal.getTopic(),
                         "Có đề xuất Workshop mới từ giảng viên " + instructorName + " đang chờ duyệt.",
                         targetUrl,
-                        NotificationType.CLASS_STATUS_UPDATE,
+                        NotificationType.WORKSHOP_ADMIN_ALERT, // 🔥 ĐÃ ĐỔI ENUM TÁCH BIỆT CHO ADMIN
                         NotificationChannel.WEB_AND_EMAIL,
-                        params
+                        payload // 🔥 ĐÃ SỬA
                 );
             }
         } catch (Exception e) {
             log.error("Lỗi khi gửi thông báo đề xuất Workshop cho Admin", e);
         }
-
         return savedProposal;
     }
 

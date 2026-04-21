@@ -3,6 +3,9 @@ package org.example.goalinproject.lms.service.impl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.entity.AffiliateCourse;
 import org.example.goalinproject.entity.LmsCertificate;
 import org.example.goalinproject.lms.dto.response.CertificateVerifyResponse;
@@ -39,8 +42,10 @@ public class CertificateServiceImpl implements CertificateService {
     @org.springframework.context.annotation.Lazy
     @org.springframework.beans.factory.annotation.Autowired
     private CertificateService self;
+
+    // 🌟 1. THAY THẾ EmailService BẰNG NotificationFacadeService
     @Autowired
-    private EmailService emailService;
+    private NotificationFacadeService notificationFacadeService;
 
     @Override
     public LmsCertificate issueCertificate(Long userId, Long courseId) {
@@ -142,7 +147,6 @@ public class CertificateServiceImpl implements CertificateService {
             log.info("✅ [ASYNC] HOÀN TẤT VẼ PDF! Link: {}", cloudinaryUrl);
 
             // 3. ✉️ BẮN EMAIL CHO HỌC VIÊN
-            // Tận dụng hàm query có sẵn để lấy Tên, Khóa học và Email
             Map<String, Object> details = certificateRepository.getCertificateDetailsForVerification(cert.getCertificateCode());
 
             if (details != null) {
@@ -151,9 +155,22 @@ public class CertificateServiceImpl implements CertificateService {
                 String studentName = details.get("studentname") != null ? (String) details.get("studentname") : "Học viên";
 
                 if (studentEmail != null && !studentEmail.isEmpty()) {
-                    // Gọi sang EmailService (Hàm này sẽ gửi kèm nút bấm chứa link Cloudinary)
-                    emailService.sendCertificateEmail(studentEmail, studentName, courseName, cloudinaryUrl);
-                    log.info("📧 [ASYNC] Đã bắn Email chứa chứng chỉ cho: {}", studentEmail);
+
+                    // 🌟 3. ĐÓNG GÓI DỮ LIỆU BẰNG PAYLOAD CHUẨN (Thay cho Map)
+                    NotificationPayloads.CertificatePayload payload = new NotificationPayloads.CertificatePayload(
+                            studentName,  // recipientName
+                            courseName,   // courseName
+                            cloudinaryUrl // actionUrl (Link tải PDF)
+                    );
+
+                    // Gọi sang Facade để đưa vào hàng đợi
+                    notificationFacadeService.sendCrmEmailToGuest(
+                            studentEmail,
+                            NotificationType.LMS_CERTIFICATE_ISSUED.getFallbackTemplateId(),
+                            payload // 🔥 ĐÃ SỬA: Truyền object payload thay vì params
+                    );
+
+                    log.info("📧 [ASYNC] Đã đẩy email chứa chứng chỉ vào Queue cho: {}", studentEmail);
                 } else {
                     log.warn("⚠️ [ASYNC] Học viên không có Email, bỏ qua bước gửi mail cho chứng chỉ {}", cert.getCertificateCode());
                 }

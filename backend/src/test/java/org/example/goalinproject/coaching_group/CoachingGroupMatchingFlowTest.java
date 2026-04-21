@@ -14,6 +14,8 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -29,6 +31,8 @@ public class CoachingGroupMatchingFlowTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
+    @MockitoBean
+    private NotificationFacadeService notificationFacadeService;
 
     private static final String CRON_SECRET = "MY_SUPER_SECRET_CRON_KEY_2026";
     private static Long draftClassId;

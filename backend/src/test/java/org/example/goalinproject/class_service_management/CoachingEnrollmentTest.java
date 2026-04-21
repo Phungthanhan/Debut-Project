@@ -14,6 +14,8 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -30,6 +32,8 @@ public class CoachingEnrollmentTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
+    @MockitoBean
+    private NotificationFacadeService notificationFacadeService;
 
     // Giả định có sẵn các ID hợp lệ trong DB (Cần Seed data trước khi chạy)
     private static final Long VALID_CLASS_ID = 100L; // Lớp đang OPEN

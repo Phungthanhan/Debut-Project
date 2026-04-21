@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.customer_relationship_management.dto.request.CrmTemplateRequest;
 import org.example.goalinproject.customer_relationship_management.dto.request.TestSendRequest;
@@ -134,18 +135,22 @@ public class CrmTemplateServiceImpl implements CrmTemplateService {
                 log.info("Gửi test Email Template ID [{}] tới {}", template.getProviderTemplateId(), recipient);
 
                 try {
-                    // Chuyển providerTemplateId từ String sang Long (vì Brevo ID là số)
                     Long brevoTemplateId = Long.parseLong(template.getProviderTemplateId());
 
-                    // Lấy biến test (nếu Frontend có gửi)
                     Map<String, Object> testVariables = request.getTestVariables() != null
                             ? request.getTestVariables()
                             : new java.util.HashMap<>();
 
-                    // 🌟 DÙNG HÀM THẬT: Đẩy vào hàng đợi Queue để Async Worker tự gửi!
-                    notificationFacadeService.sendCrmEmailToGuest(recipient, brevoTemplateId, testVariables);
+                    // 🌟 CHUẨN PAYLOAD: Dùng CustomCampaignPayload cho biến động CRM
+                    NotificationPayloads.CustomCampaignPayload payload = new NotificationPayloads.CustomCampaignPayload(
+                            recipient,
+                            testVariables
+                    );
 
-                } catch (NumberFormatException e) {
+                    // 🔥 GỌI QUA FACADE
+                    notificationFacadeService.sendCrmEmailToGuest(recipient, brevoTemplateId, payload);
+
+                } catch (NumberFormatException e){
                     throw new RuntimeException("Provider Template ID không hợp lệ (Phải là số).");
                 }
                 break;

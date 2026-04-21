@@ -2,6 +2,7 @@ package org.example.goalinproject.customer_relationship_management.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.customer_relationship_management.dto.response.LeadPreviewDto;
 import org.example.goalinproject.customer_relationship_management.service.CrmSegmentService;
@@ -151,12 +152,28 @@ public class CrmWorkflowExecutionService {
 
                 log.info("📧 Đẩy lệnh gửi Email (Mẫu Brevo: {}) cho Lead ID {}", brevoTemplateId, lead.getId());
 
+                // 🌟 1. Đóng gói biến động vào Payload chuẩn
+                NotificationPayloads.CustomCampaignPayload payload = new NotificationPayloads.CustomCampaignPayload(
+                        lead.getFullName() != null ? lead.getFullName() : "Khách hàng",
+                        dynamicVariables
+                );
+                // 🌟 2. Gọi Facade bằng Payload thay vì Map
                 if (lead.getStudentId() != null) {
-                    notificationFacadeService.sendCrmEmailNotification(lead.getStudentId(), brevoTemplateId, dynamicVariables);
+                    // Gửi cho User đã có tài khoản
+                    notificationFacadeService.sendCrmEmailNotification(
+                            lead.getStudentId(),
+                            brevoTemplateId,
+                            payload // 🔥 Đã đổi từ dynamicVariables sang payload
+                    );
                 } else {
+                    // Gửi cho Khách vãng lai (Guest)
                     String email = extractEmailFromLead(lead);
                     if (email != null && !email.isEmpty()) {
-                        notificationFacadeService.sendCrmEmailToGuest(email, brevoTemplateId, dynamicVariables);
+                        notificationFacadeService.sendCrmEmailToGuest(
+                                email,
+                                brevoTemplateId,
+                                payload // 🔥 Đã đổi từ dynamicVariables sang payload
+                        );
                     } else {
                         log.warn("⚠️ Lead ID {} không có Email, bỏ qua bước gửi Mail.", lead.getId());
                     }

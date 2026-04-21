@@ -3,12 +3,17 @@ package org.example.goalinproject.referral.service.impl;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.api.client.util.Value;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.commission.service.CommissionEngineService;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.common.notification.enums.NotificationChannel;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.promotion.enums.TransactionStatus;
 import org.example.goalinproject.referral.dto.request.ReferralConfigDto;
@@ -25,9 +30,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.Normalizer;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-import java.util.Random;
+import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -47,7 +50,12 @@ public class ReferralServiceImpl implements ReferralService {
     private final InstructorProfileRepository instructorProfileRepo;
     private final SystemRuleRepository systemRuleRepo;
     private final CommissionEngineService commissionEngineService;
-    private final EmailService emailService;
+    // 🌟 1. XÓA EmailService VÀ THÊM NotificationFacadeService
+    private final NotificationFacadeService notificationFacadeService;
+
+    // 🌟 Lấy url để gắn vào nút bấm
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
 
     // Config Keys
     private static final String KEY_ENABLE_STUDENT = "REFERRAL_ENABLE_STUDENT";
@@ -424,11 +432,35 @@ public class ReferralServiceImpl implements ReferralService {
             log.info("🎉 Đã tự động tạo mã Referral [{}] cho Student ID: {}", newCode.getCode(), studentId);
 
             try {
-                String studentName = student.getEmail().split("@")[0];
-                emailService.sendReferralCodeEmail(student.getEmail(), studentName, newCode.getCode());
-                log.info("📧 Đã gửi email chứa mã giới thiệu thành công tới: {}", student.getEmail());
+                // Lấy tên từ email nếu không có fullName (Fail-safe)
+                String studentName = (student.getFullName() != null && !student.getFullName().isEmpty())
+                        ? student.getFullName()
+                        : student.getEmail().split("@")[0];
+
+                String targetUrl = frontendUrl + "/referral";
+                String promoDesc = "Nhận phần thưởng lên tới 1.000.000 VNĐ khi bạn bè nhập mã giới thiệu độc quyền này của bạn!";
+
+                // 🌟 CHUẨN PAYLOAD: Sử dụng ReferralPayload thay cho Map
+                NotificationPayloads.ReferralPayload payload = new NotificationPayloads.ReferralPayload(
+                        studentName,
+                        newCode.getCode(),
+                        promoDesc,
+                        targetUrl
+                );
+
+                notificationFacadeService.sendNotification(
+                        student.getId(),
+                        "🎉 Tuyệt vời! Đây là mã Giới thiệu của riêng bạn",
+                        "Mã giới thiệu của bạn là " + newCode.getCode() + ". Hãy chia sẻ để nhận hoa hồng nhé!",
+                        targetUrl,
+                        NotificationType.REFERRAL_CODE_ISSUED,
+                        NotificationChannel.WEB_AND_EMAIL,
+                        payload // 🔥 ĐÃ SỬA: Truyền object payload vào đây
+                );
+
+                log.info("📧 Đã đẩy thông báo mã Referral vào Queue cho: {}", student.getEmail());
             } catch (Exception e) {
-                log.error("❌ Lỗi mạng khi gửi email mã Referral cho user {}: {}", student.getEmail(), e.getMessage());
+                log.error("❌ Lỗi khi đẩy thông báo mã Referral vào Queue cho user {}: {}", student.getEmail(), e.getMessage());
             }
         }
     }

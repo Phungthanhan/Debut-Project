@@ -1,9 +1,12 @@
 package org.example.goalinproject.system_governance.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
-import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.disc.enums.VerificationChannel;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.common.response.ResponseObject;
@@ -17,17 +20,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j // Thêm @Slf4j để ghi log
 public class SystemSettingServiceImpl implements SystemSettingService {
 
     private final SAFeatureFlagRepository featureFlagRepository;
     private final SASystemConfigRepository systemConfigRepository;
     private final VerificationCodeRepository verificationCodeRepository;
-    private final EmailService emailService;
     private final AuditLogService auditLogService;
+
+    // 🌟 1. THAY THẾ EmailService BẰNG NotificationFacadeService
+    private final NotificationFacadeService notificationFacadeService;
 
     @Override
     public ResponseObject<?> getFeatureFlags(String environment) {
@@ -48,7 +56,25 @@ public class SystemSettingServiceImpl implements SystemSettingService {
                 .expiryTime(LocalDateTime.now().plusMinutes(5))
                 .build();
         verificationCodeRepository.save(vc);
-        emailService.sendEmail(email, "[System Admin] OTP Verification", "Your OTP: " + otp);
+
+        // 🌟 2. ĐÓNG GÓI VÀ ĐẨY VÀO QUEUE BẰNG FACADE (ĐÃ CHUẨN HÓA PAYLOAD)
+        try {
+            // 🔥 DÙNG PAYLOAD CHUẨN THAY CHO MAP
+            NotificationPayloads.OtpPayload payload = new NotificationPayloads.OtpPayload(
+                    "Quản trị viên",
+                    otp
+            );
+
+            // Dùng luồng Guest vì chỉ có email, không cần tra cứu User trong Database
+            notificationFacadeService.sendCrmEmailToGuest(
+                    email,
+                    NotificationType.ADMIN_LOGIN_OTP.getFallbackTemplateId(), // 🔥 ĐÃ SỬA: Dùng Enum Đăng nhập Admin
+                    payload // 🔥 ĐÃ SỬA: Truyền object
+            );
+            log.info("Đã đẩy email chứa mã OTP System Admin vào Queue cho: {}", email);
+        } catch (Exception e) {
+            log.error("Lỗi khi đẩy email OTP System Admin vào Queue cho {}: {}", email, e.getMessage());
+        }
     }
 
     @Override

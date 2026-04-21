@@ -1,5 +1,6 @@
 package org.example.goalinproject.coaching_group.service.impl;
 
+import com.google.api.client.util.Value;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
@@ -9,7 +10,10 @@ import org.example.goalinproject.coaching_group.enums.BookingStatus;
 import org.example.goalinproject.coaching_group.enums.CoachingGroupActivityAction;
 import org.example.goalinproject.coaching_group.service.AdminClassManagementService;
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
-import org.example.goalinproject.common.notification.email.EmailService;
+import org.example.goalinproject.common.notification.enums.NotificationChannel;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.enrollment.enums.EClassType;
 import org.example.goalinproject.entity.*;
@@ -23,10 +27,7 @@ import org.springframework.data.domain.Pageable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -45,8 +46,13 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
     private final InstructorProfileRepository instructorProfileRepository;
     private final CoachingGroupActivityLogRepository coachingGroupActivityLogRepository;
     private final UserRepository userRepository; // Nhớ tiêm cái này vào nhé bác
-    private final EmailService emailService;
     private final CoachingPathwayRepository coachingPathwayRepository;
+    // 🌟 1. THAY THẾ EmailService BẰNG NotificationFacadeService
+    private final NotificationFacadeService notificationFacadeService;
+
+    // 🌟 2. Lấy URL để cấu hình link nút bấm trong Email
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
 
     @Override
     @Transactional
@@ -114,8 +120,8 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
     }
 
     // =======================================================================
-    // 2. DUYỆT LỚP ĐỀ XUẤT (ADMIN CHỐT GIẢNG VIÊN & MỞ LỚP)
-    // =======================================================================
+// 2. DUYỆT LỚP ĐỀ XUẤT (ADMIN CHỐT GIẢNG VIÊN & MỞ LỚP)
+// =======================================================================
     @Override
     @Transactional
     public OpenClassResponse approveDraftClass(Long classId, Long coachId, LocalDateTime timeSlot) {
@@ -135,7 +141,7 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
         draftClass.setSchedulePattern("Khai giảng lúc: " + timeSlot.format(DateTimeFormatter.ofPattern("HH:mm")));
         classRepository.save(draftClass);
 
-        // 3. Lấy thời lượng từ Blueprint (Tránh hardcode 2 tiếng)
+        // 3. Lấy thời lượng từ Blueprint
         org.example.goalinproject.entity.SessionBlueprint blueprint = blueprintRepository.findById(draftClass.getBlueprintId())
                 .orElseThrow(() -> new RuntimeException("Blueprint không tồn tại"));
         int durationMinutes = blueprint.getDurationMinutes() != null ? blueprint.getDurationMinutes() : 120;
@@ -144,44 +150,101 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
         ClassSchedule firstSchedule = new ClassSchedule();
         firstSchedule.setClassId(draftClass.getId());
         firstSchedule.setInstructorId(coachId);
-        firstSchedule.setOperatorId(draftClass.getOperatorId()); // Gắn Operator vào lịch
+        firstSchedule.setOperatorId(draftClass.getOperatorId());
         firstSchedule.setStartTime(timeSlot);
         firstSchedule.setEndTime(timeSlot.plusMinutes(durationMinutes));
         firstSchedule.setTitle(blueprint.getName() != null ? blueprint.getName() : "Buổi 1");
         firstSchedule.setIsCancelled(false);
         firstSchedule = classScheduleRepository.save(firstSchedule);
 
-        // 🔥 GỬI MAIL CHO GIẢNG VIÊN VÀ OPERATOR
+        // 🔥 5. GỬI MAIL CHO GIẢNG VIÊN VÀ OPERATOR BẰNG FACADE 🔥
+
+        // Gửi cho Giảng viên
         userRepository.findById(coachId).ifPresent(coach -> {
-            emailService.sendCoachingRoleNotification(coach.getEmail(), coach.getFullName(), "INSTRUCTOR", draftClass.getTitle());
+            String targetUrl = frontendUrl + "/instructor/dashboard";
+
+            // 🌟 CHUẨN PAYLOAD: Dùng ClassAssignmentPayload
+            NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
+                    coach.getFullName(),
+                    "Giảng viên",
+                    draftClass.getTitle(),
+                    "Bạn đã được phân công làm Giảng viên cho lớp học này.",
+                    targetUrl
+            );
+
+            notificationFacadeService.sendNotification(
+                    coach.getId(),
+                    "Phân công Giảng dạy",
+                    "Bạn đã được phân công làm Giảng viên cho lớp: " + draftClass.getTitle(),
+                    targetUrl,
+                    NotificationType.COACHING_INSTRUCTOR_NOTI,
+                    NotificationChannel.WEB_AND_EMAIL,
+                    payload // 🔥 ĐÃ SỬA
+            );
         });
 
+        // Gửi cho Trợ giảng (Operator)
         if (draftClass.getOperatorId() != null) {
             ClassSchedule finalFirstSchedule = firstSchedule;
             userRepository.findById(draftClass.getOperatorId()).ifPresent(op -> {
-                // sessionId ở đây chính là scheduleId
-                emailService.sendCoachingOperatorInvite(op.getEmail(), op.getFullName(), draftClass.getTitle(), finalFirstSchedule.getId());
+                String targetUrl = frontendUrl + "/operator/coaching-confirm?sessionId=" + finalFirstSchedule.getId();
+
+                // 🌟 CHUẨN PAYLOAD: Dùng ClassAssignmentPayload
+                NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
+                        op.getFullName(),
+                        "Trợ giảng",
+                        draftClass.getTitle(),
+                        "Bạn được phân công làm Trợ giảng cho lớp. Vui lòng xác nhận.",
+                        targetUrl
+                );
+
+                notificationFacadeService.sendNotification(
+                        op.getId(),
+                        "Yêu cầu hỗ trợ lớp học",
+                        "Bạn được phân công làm Trợ giảng cho lớp: " + draftClass.getTitle() + ". Vui lòng xác nhận.",
+                        targetUrl,
+                        NotificationType.COACHING_OPERATOR_INVITE,
+                        NotificationChannel.WEB_AND_EMAIL,
+                        payload // 🔥 ĐÃ SỬA
+                );
             });
         }
 
-        // 5. MỞ KHÓA CHO HỌC SINH & GỬI MAIL
+        // 6. MỞ KHÓA CHO HỌC SINH & GỬI MAIL
         List<ClassBooking> proposedBookings = classBookingRepository.findByMatchedClassIdAndStatus(classId, BookingStatus.PROPOSED_MATCH);
 
         for (ClassBooking booking : proposedBookings) {
             int currentSession = booking.getTargetSessionIndex() != null ? booking.getTargetSessionIndex() : 1;
 
-            // Lấy thông tin user để gửi mail
             User studentUser = userRepository.findById(booking.getStudentId()).orElse(null);
             String studentName = studentUser != null ? studentUser.getFullName() : "Học viên";
-            String studentEmail = studentUser != null ? studentUser.getEmail() : null;
 
             if (currentSession == 1 && !Boolean.TRUE.equals(booking.getIsFullyPaid())) {
                 // Đợi buổi 1 -> Cọc 30% -> Chuyển thành MATCHED
                 booking.setStatus(BookingStatus.MATCHED);
 
                 // Gửi mail báo học viên đóng tiền nốt trong 24h
-                if (studentEmail != null) {
-                    emailService.sendWaitlistInvitation(studentEmail, studentName, draftClass.getTitle(), LocalDateTime.now().plusHours(24), draftClass.getId());
+                if (studentUser != null) {
+                    String deadlineStr = LocalDateTime.now().plusHours(24).format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
+                    String targetUrl = frontendUrl + "/classes/" + draftClass.getId();
+
+                    // 🌟 CHUẨN PAYLOAD: Dùng ClassTimeSensitivePayload (Cần truyền Deadline)
+                    NotificationPayloads.ClassTimeSensitivePayload payload = new NotificationPayloads.ClassTimeSensitivePayload(
+                            studentName,
+                            draftClass.getTitle(),
+                            deadlineStr,
+                            targetUrl
+                    );
+
+                    notificationFacadeService.sendNotification(
+                            studentUser.getId(),
+                            "Thanh toán giữ chỗ lớp học",
+                            "Lớp học '" + draftClass.getTitle() + "' đã có chỗ. Vui lòng thanh toán phần còn lại trong 24h tới.",
+                            targetUrl,
+                            NotificationType.LMS_WAITLIST_INVITATION,
+                            NotificationChannel.WEB_AND_EMAIL,
+                            payload // 🔥 ĐÃ SỬA
+                    );
                 }
             } else {
                 // Từ buổi 2 trở đi -> Chuyển thành CONFIRMED và cho vào lớp luôn
@@ -194,15 +257,33 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                 participation.setLeadStatus(org.example.goalinproject.class_preparation.enums.LeadStatus.CONVERTED);
                 classParticipationRepository.save(participation);
 
-                // Gửi mail báo học viên đã có suất vào thẳng lớp học
-                if (studentEmail != null) {
-                    emailService.sendClassStatusUpdate(studentEmail, studentName, draftClass.getTitle(), "CONFIRMED", "Bạn đã được đặc cách xếp thẳng vào lớp, hãy chuẩn bị cho chặng học sắp tới nhé!");
+                // Gửi mail báo học viên VIP đã có suất vào thẳng lớp học
+                if (studentUser != null) {
+                    String targetUrl = frontendUrl + "/enrollment/my-learning";
+
+                    // 🌟 CHUẨN PAYLOAD: Dùng ClassStatusPayload
+                    NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
+                            studentName,
+                            draftClass.getTitle(),
+                            "Bạn đã được đặc cách xếp thẳng vào lớp, hãy chuẩn bị cho chặng học sắp tới nhé!",
+                            targetUrl
+                    );
+
+                    notificationFacadeService.sendNotification(
+                            studentUser.getId(),
+                            "Xác nhận xếp lớp thành công",
+                            "Bạn đã được xếp thẳng vào lớp " + draftClass.getTitle() + "!",
+                            targetUrl,
+                            NotificationType.COACHING_STUDENT_NOTI, // 🔥 ĐÃ ĐỔI ENUM THÀNH COACHING_STUDENT_NOTI
+                            NotificationChannel.WEB_AND_EMAIL,
+                            payload // 🔥 ĐÃ SỬA
+                    );
                 }
             }
             classBookingRepository.save(booking);
         }
 
-        log.info("Successfully approved DRAFT class ID {}. Unlocked {} students & Emails Sent.", classId, proposedBookings.size());
+        log.info("Successfully approved DRAFT class ID {}. Unlocked {} students & Emails Sent to Queue.", classId, proposedBookings.size());
 
         return OpenClassResponse.builder()
                 .classId(draftClass.getId())

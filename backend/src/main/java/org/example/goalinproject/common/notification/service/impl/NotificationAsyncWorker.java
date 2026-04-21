@@ -18,6 +18,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -85,36 +86,47 @@ public class NotificationAsyncWorker {
 
         String typeStr = root.has("type") ? root.get("type").asText() : "TEXT";
 
+
         // =====================================================================
-        // TRƯỜNG HỢP 1: GỬI QUA TEMPLATE BREVO THUẦN
-        // (Điều kiện: Phải có templateId VÀ KHÔNG PHẢI LÀ DISC_REPORT vì DISC cần đính kèm PDF)
+        // TRƯỜNG HỢP 1: CHỈ ĐI TẮT NẾU LÀ CHIẾN DỊCH CRM (Không có Type cố định trong DB)
         // =====================================================================
-        if (root.has("templateId") && root.get("templateId").asLong() > 0 && !"DISC_REPORT".equals(typeStr)) {
+        if ("CRM_AUTOMATION".equals(typeStr) && root.has("templateId")) {
             Long tid = root.get("templateId").asLong();
             Map<String, Object> params = objectMapper.convertValue(root.get("params"), Map.class);
 
             boolean isSent = brevoApiClient.sendTransactionalEmail(brevoApiKey, targetEmail, tid, params);
-            if (!isSent) throw new RuntimeException("Brevo API Error (Template Only)");
+            if (!isSent) throw new RuntimeException("Brevo API Error (CRM Automation)");
             return;
         }
 
         // =====================================================================
-        // TRƯỜNG HỢP 2: GỬI QUA ROUTER (TỰ BUILD HTML HOẶC XỬ LÝ LOGIC ĐẶC BIỆT NHƯ DISC PDF)
+        // TRƯỜNG HỢP 2: TẤT CẢ CÁC TYPE KHÁC PHẢI ĐI QUA ROUTER ĐỂ CHECK DATABASE
+        // (Bao gồm Coaching, LMS, System, DISC...)
         // =====================================================================
         if (!"TEXT".equals(typeStr)) {
             Map<String, Object> params = objectMapper.convertValue(root.get("params"), Map.class);
+
+            // Truyền thẳng templateId "cũ" xuống params để Router làm Fallback nếu DB trống
+            if (root.has("templateId")) {
+                params.put("fallbackTemplateId", root.get("templateId").asLong());
+            }
+
             emailService.routeAndSendEmail(targetEmail, typeStr, params);
             return;
         }
 
         // =====================================================================
-        // TRƯỜNG HỢP 3: GỬI DẠNG TEXT CƠ BẢN
+        // TRƯỜNG HỢP 3: FALLBACK BẢO VỆ CHO EMAIL TEXT CŨ (Ép dùng Template 6)
         // =====================================================================
         String subject = root.path("subject").asText("Thông báo từ GoalIn");
         String content = root.path("content").asText("");
 
-        boolean isSent = emailService.sendEmailSync(targetEmail, subject, content);
-        if (!isSent) throw new RuntimeException("Brevo API Error: Failed to send Basic Email");
+        // Tự động bọc TEXT thành biến để ném vào Template thay vì gửi raw HTML
+        Map<String, Object> fallbackParams = new HashMap<>();
+        fallbackParams.put("subjectTitle", subject);
+        fallbackParams.put("mainMessage", content);
+
+        emailService.routeAndSendEmail(targetEmail, "SYSTEM", fallbackParams);
     }
 
     private int getConfigIntValue(String key, int defaultValue) {

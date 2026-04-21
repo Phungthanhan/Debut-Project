@@ -14,6 +14,8 @@ import org.example.goalinproject.repository.NotificationRepository;
 import org.example.goalinproject.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.fasterxml.jackson.core.type.TypeReference;
+import org.example.goalinproject.common.notification.payload.NotificationPayload;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -33,12 +35,18 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
     @Transactional
     public void sendNotification(Long userId, String title, String content, String targetUrl,
                                  NotificationType type, NotificationChannel channel,
-                                 Map<String, Object> params) {
+                                 NotificationPayload payload) {
 
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
             log.warn("User ID {} not found, skip notification.", userId);
             return;
+        }
+
+        // 🔥 CHUYỂN ĐỔI PAYLOAD THÀNH MAP ĐỂ XỬ LÝ
+        Map<String, Object> params = new HashMap<>();
+        if (payload != null) {
+            params = objectMapper.convertValue(payload, new TypeReference<Map<String, Object>>() {});
         }
 
         // 1. Kênh WEB (Lưu vào DB để hiện quả chuông)
@@ -48,7 +56,6 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
 
         // 2. Kênh EMAIL (Đẩy vào Queue chờ Worker gửi)
         if (channel == NotificationChannel.EMAIL_ONLY || channel == NotificationChannel.WEB_AND_EMAIL) {
-            // [ĐÃ SỬA]: Truyền thêm targetUrl xuống hàm này
             pushToEmailQueue(user, title, content, targetUrl, type, params);
         }
     }
@@ -56,10 +63,10 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
     @Override
     public void sendNotification(Long userId, String title, String content, String targetUrl,
                                  NotificationType type, NotificationChannel channel) {
-        sendNotification(userId, title, content, targetUrl, type, channel, new HashMap<>());
+        sendNotification(userId, title, content, targetUrl, type, channel, (NotificationPayload) null);
     }
 
-    // [ĐÃ SỬA]: Thêm String targetUrl vào tham số của hàm
+    // [ĐÃ SỬA]: Thêm String targetUrl vào tham số của hàm và fix getFallbackTemplateId
     private void pushToEmailQueue(User user, String title, String content, String targetUrl, NotificationType type, Map<String, Object> params) {
         try {
             Map<String, Object> payload = new HashMap<>();
@@ -100,8 +107,8 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
             if (type != null) {
                 payload.put("type", type.name());
 
-                // Truyền thêm ID để EmailServiceImpl khỏi phải dò lại
-                Long templateId = type.getTemplateId();
+                // 🔥 ĐÃ SỬA: Dùng getFallbackTemplateId() thay vì getTemplateId()
+                Long templateId = type.getFallbackTemplateId();
                 if (templateId != null && templateId > 0) {
                     payload.put("templateId", templateId);
                 }
@@ -145,18 +152,22 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
     }
 
     @Override
-    public void sendCrmEmailNotification(Long userId, Long brevoTemplateId, Map<String, Object> dynamicVariables) {
+    public void sendCrmEmailNotification(Long userId, Long brevoTemplateId, NotificationPayload payloadObj) {
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) return;
 
         try {
             Map<String, Object> payload = new HashMap<>();
-            Map<String, Object> params = dynamicVariables != null ? dynamicVariables : new HashMap<>();
 
+            // 🔥 CHUYỂN ĐỔI PAYLOAD
+            Map<String, Object> params = new HashMap<>();
+            if (payloadObj != null) {
+                params = objectMapper.convertValue(payloadObj, new TypeReference<Map<String, Object>>() {});
+            }
             params.putIfAbsent("email", user.getEmail());
 
             payload.put("params", params);
-            payload.put("type", "CRM_AUTOMATION");
+            payload.put("type", NotificationType.CRM_AUTOMATION.name()); // ✅ Chuẩn liên kết Enum
             payload.put("templateId", brevoTemplateId);
 
             NotificationQueue queueItem = NotificationQueue.builder()
@@ -178,17 +189,21 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
     }
 
     @Override
-    public void sendCrmEmailToGuest(String email, Long brevoTemplateId, Map<String, Object> dynamicVariables) {
+    public void sendCrmEmailToGuest(String email, Long brevoTemplateId, NotificationPayload payloadObj) {
         if (email == null || email.trim().isEmpty()) return;
 
         try {
             Map<String, Object> payload = new HashMap<>();
 
-            Map<String, Object> params = dynamicVariables != null ? dynamicVariables : new HashMap<>();
+            // 🔥 CHUYỂN ĐỔI PAYLOAD
+            Map<String, Object> params = new HashMap<>();
+            if (payloadObj != null) {
+                params = objectMapper.convertValue(payloadObj, new TypeReference<Map<String, Object>>() {});
+            }
             params.put("email", email);
 
             payload.put("params", params);
-            payload.put("type", "CRM_AUTOMATION");
+            payload.put("type", NotificationType.CRM_AUTOMATION.name()); // ✅ Chuẩn liên kết Enum
             payload.put("templateId", brevoTemplateId);
 
             NotificationQueue queueItem = NotificationQueue.builder()

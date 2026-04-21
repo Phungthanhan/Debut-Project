@@ -14,6 +14,8 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -29,6 +31,8 @@ public class CoachingGroupFinanceFlowTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
+    @MockitoBean
+    private NotificationFacadeService notificationFacadeService;
 
     private static Long targetWithdrawId;
     private static final Long TEST_USER_ID = 1000L;

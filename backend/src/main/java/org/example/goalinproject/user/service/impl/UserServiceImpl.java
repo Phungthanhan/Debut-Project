@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 // --- ĐÃ BỎ EMAIL SERVICE VÀ THÊM FACADE ---
 import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 // ------------------------------------------
 import org.example.goalinproject.user_management.dto.request.AssignRoleRequest;
@@ -203,9 +204,16 @@ public class UserServiceImpl implements UserService {
 
         // --- ĐÃ SỬA: GỌI QUA FACADE THAY VÌ EMAIL TRỰC TIẾP ---
         try {
-            Map<String, Object> params = new HashMap<>();
-            params.put("rawPassword", randomPassword); // Pass tham số cho Template Router
-            String targetUrl = frontendUrl +"/auth/login";
+            String targetUrl = frontendUrl + "/auth/login";
+
+            // 🔥 ĐÃ SỬA: Xóa Map, thay bằng CredentialPayload
+            NotificationPayloads.CredentialPayload payload = new NotificationPayloads.CredentialPayload(
+                    "Quản trị viên", // recipientName
+                    user.getEmail(), // email
+                    randomPassword,  // password
+                    targetUrl        // loginUrl
+            );
+
             notificationFacadeService.sendNotification(
                     user.getId(),
                     "🛡️ Chào mừng Admin mới!",
@@ -213,7 +221,7 @@ public class UserServiceImpl implements UserService {
                     targetUrl, // Link đưa họ về trang đăng nhập
                     NotificationType.NEW_ADMIN_PASSWORD,
                     NotificationChannel.WEB_AND_EMAIL,
-                    params
+                    payload // 🔥 ĐÃ SỬA: Truyền object payload vào đây
             );
         } catch (Exception e) {
             log.error("Lỗi khi gửi thông báo cấp mật khẩu Admin", e);

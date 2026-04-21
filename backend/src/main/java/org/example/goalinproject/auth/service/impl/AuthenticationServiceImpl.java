@@ -7,9 +7,14 @@ import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.NonFinal;
+import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.auth.dto.request.*;
 import org.example.goalinproject.auth.dto.response.LoginResponse;
 import org.example.goalinproject.common.AuditlogService;
+import org.example.goalinproject.common.notification.enums.NotificationChannel;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.entity.InstructorProfile;
 import org.example.goalinproject.referral.service.ReferralService;
 import org.example.goalinproject.repository.InvalidatedTokenRepository;
@@ -19,7 +24,6 @@ import org.example.goalinproject.repository.StudentProfileRepository;
 import org.example.goalinproject.auth.service.AuthenticationService;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
-import org.example.goalinproject.common.notification.email.EmailService;
 import org.example.goalinproject.user.dto.request.RegisterInstructorRequest;
 import org.example.goalinproject.user.dto.request.RegisterStudentRequest;
 import org.example.goalinproject.user.dto.response.UserResponse;
@@ -44,6 +48,7 @@ import java.util.*;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j // Khuyến nghị thêm @Slf4j để ghi log hệ thống
 public class AuthenticationServiceImpl implements AuthenticationService {
 
     private final UserRepository userRepository;
@@ -54,7 +59,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     private final InstructorProfileRepository instructorProfileRepository;
     private final InvalidatedTokenRepository invalidatedTokenRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
-    private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
 
     // 1. Inject Service ghi log
@@ -63,6 +67,12 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     private final AffiliateProfileRepository affiliateProfileRepository;
     private final ReferralCodeRepository referralCodeRepository;
     private final ReferralService referralService;
+    // 🌟 1. THAY THẾ EmailService BẰNG NotificationFacadeService
+    private final NotificationFacadeService notificationFacadeService;
+
+    // 🌟 2. Lấy domain từ cấu hình
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
 
     // --- Hàm phụ trợ: Tạo bản sao User an toàn (Không chứa password) ---
     private Map<String, Object> sanitizeUserForLog(User user) {
@@ -398,11 +408,40 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 .build();
         passwordResetTokenRepository.save(resetToken);
 
-        String link = "http://localhost:5173/auth/reset-password?token=" + token;
-        System.out.println(">>> CLICK VÀO ĐÂY ĐỂ RESET PASSWORD: " + link);
+        // 🌟 3. Tạo đường link Reset chuẩn
+        String link = frontendUrl + "/auth/reset-password?token=" + token;
+        log.info(">>> CLICK VÀO ĐÂY ĐỂ RESET PASSWORD: {}", link); // Giữ lại cho anh em dev test
 
-        String emailContent = "<p>Xin chào,</p><p>Bạn đã yêu cầu đặt lại mật khẩu. <a href=\"" + link + "\">Đặt lại mật khẩu</a></p>";
-        emailService.sendEmail(user.getEmail(), "Yêu cầu đặt lại mật khẩu", emailContent);
+        // 🌟 4. Đóng gói dữ liệu gửi Facade (Đã chuẩn hóa Payload)
+        try {
+            String userName = (user.getFullName() != null && !user.getFullName().trim().isEmpty())
+                    ? user.getFullName()
+                    : user.getEmail().split("@")[0];
+
+            // Nội dung thông báo
+            String messageContent = "Hệ thống nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Vui lòng bấm vào nút bên dưới để thiết lập mật khẩu mới. Link này có hiệu lực trong 15 phút.";
+
+            // 🌟 CHUẨN PAYLOAD: Sử dụng SystemAlertPayload
+            NotificationPayloads.SystemAlertPayload payload = new NotificationPayloads.SystemAlertPayload(
+                    userName,       // recipientName
+                    messageContent, // mainMessage
+                    link            // targetUrl (Link reset)
+            );
+
+            // Dùng EMAIL_ONLY vì user đang ở ngoài trang đăng nhập, không đọc được chuông web
+            notificationFacadeService.sendNotification(
+                    user.getId(),
+                    "🔒 Yêu cầu khôi phục mật khẩu",
+                    messageContent,
+                    link, // Link điều hướng cho tầng Facade
+                    NotificationType.AUTH_RESET_PASSWORD,
+                    NotificationChannel.EMAIL_ONLY,
+                    payload // 🔥 ĐÃ SỬA: Truyền object payload vào đây
+            );
+            log.info("Đã đẩy email Reset Password vào Queue cho: {}", email);
+        } catch (Exception e) {
+            log.error("Lỗi khi đẩy email Reset Password vào Queue cho {}: {}", email, e.getMessage());
+        }
     }
 
     @Override

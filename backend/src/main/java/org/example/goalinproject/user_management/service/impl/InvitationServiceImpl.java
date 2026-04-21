@@ -1,7 +1,11 @@
 package org.example.goalinproject.user_management.service.impl;
 
+import com.google.api.client.util.Value;
 import lombok.RequiredArgsConstructor;
-import org.example.goalinproject.common.notification.email.EmailService;
+import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.user_management.dto.request.AcceptInvitationRequest;
 import org.example.goalinproject.user_management.dto.request.InvitationCreateRequest;
 import org.example.goalinproject.user_management.dto.request.AcceptInvitationGoogleRequest;
@@ -16,18 +20,26 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class InvitationServiceImpl implements InvitationService {
     private final UserInvitationRepository invitationRepository;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
-    private final EmailService emailService;
     private final SocialAccountRepository socialAccountRepository;
     private final InstructorProfileRepository instructorProfileRepository;
+    // 🌟 1. THAY THẾ EmailService BẰNG NotificationFacadeService
+    private final NotificationFacadeService notificationFacadeService;
+
+    // 🌟 Lấy đường dẫn Frontend từ cấu hình để nhúng vào nút bấm
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
 
     @Override
     public UserInvitation createInvitation(InvitationCreateRequest request, Long adminId) {
@@ -53,16 +65,12 @@ public class InvitationServiceImpl implements InvitationService {
 
         UserInvitation savedInvite = invitationRepository.save(invitation);
 
-        emailService.sendInvitationEmail(
-                savedInvite.getEmail(),
-                savedInvite.getInviteToken(),
-                savedInvite.getInvitedRole().getName()
-        );
+        // 🌟 2. Gọi hàm gửi email qua Facade
+        sendInviteNotification(savedInvite);
 
         return savedInvite;
     }
 
-    // --- 2. GỬI LẠI LỜI MỜI ---
     @Override
     public void resendInvitation(Long id) {
         UserInvitation invitation = invitationRepository.findById(id)
@@ -76,11 +84,38 @@ public class InvitationServiceImpl implements InvitationService {
         invitation.setStatus("pending");
         UserInvitation savedInvite = invitationRepository.save(invitation);
 
-        emailService.sendInvitationEmail(
-                savedInvite.getEmail(),
-                savedInvite.getInviteToken(),
-                savedInvite.getInvitedRole().getName()
-        );
+        // 🌟 2. Gọi hàm gửi email qua Facade
+        sendInviteNotification(savedInvite);
+    }
+
+    /**
+     * 🌟 HÀM HELPER: Xử lý logic gửi email cho Khách (Guest) qua Facade Queue
+     */
+    private void sendInviteNotification(UserInvitation invite) {
+        try {
+            // Xây dựng Link chấp nhận lời mời để gửi sang Brevo
+            String actionUrl = frontendUrl + "/invite/accept?token=" + invite.getInviteToken();
+
+            // 🌟 CHUẨN ENTERPRISE: Thay Map bằng Payload
+            NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
+                    "bạn",                                    // recipientName
+                    invite.getInvitedRole().getName(),        // roleName
+                    "Hệ thống Goalin",                        // classTitle (Dùng tên hệ thống)
+                    "Bạn đã được mời tham gia vào hệ thống.", // description
+                    actionUrl                                 // targetUrl
+            );
+
+            // Dùng sendCrmEmailToGuest vì người này chưa có tài khoản trong bảng User
+            notificationFacadeService.sendCrmEmailToGuest(
+                    invite.getEmail(),
+                    NotificationType.SYSTEM_USER_INVITATION.getFallbackTemplateId(),
+                    payload // 🔥 ĐÃ SỬA: Truyền Object payload vào đây
+            );
+            log.info("Đã đẩy email mời tham gia hệ thống vào Queue cho: {}", invite.getEmail());
+
+        } catch (Exception e) {
+            log.error("Lỗi khi đưa email mời tham gia vào hàng đợi Queue cho: {}", invite.getEmail(), e);
+        }
     }
 
     // --- 3. XÓA LỜI MỜI ---

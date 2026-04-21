@@ -1,21 +1,34 @@
 package org.example.goalinproject.system_governance.controller;
 
-import jakarta.servlet.http.HttpServletRequest; // Thêm import này
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.example.goalinproject.common.notification.email.EmailService;
+import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.common.notification.enums.NotificationType;
+import org.example.goalinproject.common.notification.payload.NotificationPayloads;
+import org.example.goalinproject.common.notification.service.NotificationFacadeService;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.system_governance.dto.request.RecoveryRequest;
 import org.example.goalinproject.system_governance.service.MasterRecoveryService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/system-governance/recovery")
 @RequiredArgsConstructor
+@Slf4j // Thêm annotation này để in log lỗi nếu có
 public class MasterRecoveryController {
 
     private final MasterRecoveryService recoveryService;
-    private final EmailService emailService;
+    // 🌟 1. THAY THẾ EmailService BẰNG NotificationFacadeService
+    private final NotificationFacadeService notificationFacadeService;
+
+    // 🌟 2. Gọi danh sách email nhận cảnh báo từ application.yml
+    @Value("${app.security.alert-emails:}")
+    private String alertEmails;
 
     @PostMapping("/execute")
     public ResponseEntity<ApiResponse<String>> recover(
@@ -27,8 +40,8 @@ public class MasterRecoveryController {
         // Thực thi cưỡng chế
         String nextKey = recoveryService.executeForceRecovery(request);
 
-        // Log hành động thành công kèm IP
-        emailService.sendCriticalAlert("✅ THÀNH CÔNG: Quyền Super Admin đã được phục hồi từ IP: " + clientIp);
+        // 🌟 3. Gọi qua hàm Helper để đẩy vào Queue
+        sendCriticalAlertToQueue("✅ THÀNH CÔNG: Quyền Super Admin đã được phục hồi từ IP: " + clientIp);
 
         return ResponseEntity.ok(ApiResponse.success(
                 nextKey,
@@ -36,14 +49,33 @@ public class MasterRecoveryController {
         ));
     }
 
-    @GetMapping("/access-alert")
-    public ResponseEntity<ApiResponse<String>> accessAlert(HttpServletRequest request) {
-        // Gọi hàm helper để lấy IP
-        String clientIp = getClientIp(request);
+    // 🔥 HÀM HELPER: Xử lý đóng gói và đưa email cảnh báo BẢO MẬT vào Queue
+    private void sendCriticalAlertToQueue(String message) {
+        if (alertEmails == null || alertEmails.trim().isEmpty()) {
+            log.warn("Chưa cấu hình app.security.alert-emails, bỏ qua gửi cảnh báo.");
+            return;
+        }
 
-        emailService.sendCriticalAlert("🚨 CẢNH BÁO: Trang Phục hồi Hệ thống bí mật vừa được truy cập từ IP: " + clientIp);
+        String[] recipients = alertEmails.split(",");
+        for (String to : recipients) {
+            try {
+                // 🌟 CHUẨN ENTERPRISE: Dùng Object Payload thay vì Map
+                NotificationPayloads.SystemAlertPayload payload = new NotificationPayloads.SystemAlertPayload(
+                        "Quản trị viên",
+                        "Phát hiện sự kiện bảo mật: " + message,
+                        null // Không có actionUrl
+                );
 
-        return ResponseEntity.ok(ApiResponse.success("Access logged"));
+                // Dùng hàm sendCrmEmailToGuest vì email nhận cảnh báo (Ops/Dev) có thể không nằm trong Database
+                notificationFacadeService.sendCrmEmailToGuest(
+                        to.trim(),
+                        NotificationType.SYSTEM_SECURITY_ALERT.getFallbackTemplateId(), // 🔥 ĐÃ SỬA THÀNH ENUM MỚI
+                        payload // 🔥 ĐÃ SỬA: Truyền payload vào thay vì params
+                );
+            } catch (Exception e) {
+                log.error("Lỗi khi đẩy cảnh báo bảo mật vào Queue cho {}", to, e);
+            }
+        }
     }
 
     // 🔥 HÀM HELPER LẤY IP CHUẨN (Hỗ trợ qua Proxy/Cloudflare)
@@ -57,5 +89,4 @@ public class MasterRecoveryController {
         }
         return remoteAddr;
     }
-
 }

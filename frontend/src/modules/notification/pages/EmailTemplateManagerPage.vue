@@ -16,7 +16,7 @@
     <div class="mb-8 flex justify-center">
       <div class="bg-slate-200/60 p-1.5 rounded-2xl flex gap-1 backdrop-blur-md shadow-inner">
         <button 
-          @click="currentMasterTab = 'SYSTEM'"
+          @click="currentMasterTab = 'SYSTEM'; activeSubTab = 'TẤT CẢ'"
           :class="[
             'px-8 py-3 rounded-xl text-sm font-black transition-all duration-300 flex items-center gap-2',
             currentMasterTab === 'SYSTEM' 
@@ -27,7 +27,7 @@
           <el-icon><Setting /></el-icon> THÔNG BÁO HỆ THỐNG
         </button>
         <button 
-          @click="currentMasterTab = 'CUSTOM'"
+          @click="currentMasterTab = 'CUSTOM'; activeSubTab = 'TẤT CẢ'"
           :class="[
             'px-8 py-3 rounded-xl text-sm font-black transition-all duration-300 flex items-center gap-2',
             currentMasterTab === 'CUSTOM' 
@@ -123,20 +123,21 @@
 
             <div v-else class="space-y-4">
               <div class="flex flex-col sm:flex-row gap-3">
-                <el-select 
-                  v-model="config.brevoTemplateId" 
-                  placeholder="Chọn mẫu thiết kế..." 
-                  class="flex-1 modern-select" filterable
-                >
-                  <el-option
-                    v-for="bt in brevoTemplates" :key="bt.id" :label="bt.name" :value="bt.id"
-                  >
-                    <span>{{ bt.name }}</span>
-                    <span class="float-right text-slate-400 text-[10px]">ID: {{ bt.id }}</span>
-                  </el-option>
-                </el-select>
-                <el-button type="primary" class="save-btn" @click="handleSave(config)" :loading="processingId === config.id">Lưu</el-button>
-              </div>
+  <el-select 
+    v-model="config.brevoTemplateId" 
+    placeholder="Chọn mẫu thiết kế..." 
+    class="flex-1 modern-select" filterable
+  >
+    <el-option
+      v-for="bt in brevoTemplates" :key="bt.id" :label="bt.name" :value="bt.id"
+    >
+      <span>{{ bt.name }}</span>
+      <span class="float-right text-slate-400 text-[10px]">ID: {{ bt.id }}</span>
+    </el-option>
+  </el-select>
+    
+  <el-button type="primary" class="save-btn" @click="handleSave(config)" :loading="processingId === config.id">Lưu</el-button>
+</div>
 
               <div class="flex gap-3">
                 <el-button class="action-btn-ghost flex-1" @click="handleCreateGuided(config)">
@@ -265,13 +266,15 @@ const currentActiveList = computed(() =>
 );
 
 const currentSubTabs = computed(() => {
-  const tabs = new Set(['TẤT CẢ']);
-  if (currentMasterTab.value === 'SYSTEM') {
-    ['HỆ THỐNG', 'LMS', 'COACHING', 'CRM', 'TÀI KHOẢN', 'TÀI CHÍNH'].forEach(t => tabs.add(t));
-  }
+  const tabs = new Set(['TẤT CẢ']); // Luôn có Tab Tất cả ở đầu tiên
+  
+  // Quét toàn bộ danh sách đang hiển thị (Hệ thống hoặc Custom)
   currentActiveList.value.forEach(t => {
-    if (t.moduleName) tabs.add(t.moduleName);
+    if (t.moduleName && t.moduleName.trim() !== '') {
+      tabs.add(t.moduleName.toUpperCase()); // Tự động gom các Module Name lấy từ Database
+    }
   });
+  
   return Array.from(tabs);
 });
 
@@ -305,8 +308,10 @@ const getTemplateName = (id: number) => brevoTemplates.value.find(b => b.id === 
 const getShortcodesArray = (s: string) => s ? s.split(',').map(v => v.trim()) : [];
 
 const copyToClipboard = (t: string) => {
-  navigator.clipboard.writeText(t);
-  ElMessage.success(`Đã copy biến: ${t}`);
+  // Dùng Regex để đổi [ten_bien] thành {{ params.ten_bien }}
+  const brevoFormat = t.replace(/\[(.*?)\]/g, '{{ params.$1 }}');
+  navigator.clipboard.writeText(brevoFormat);
+  ElMessage.success(`Đã copy chuẩn Brevo: ${brevoFormat}`);
 };
 
 const handleSave = async (config: any) => {
@@ -328,7 +333,13 @@ const handleCreateGuided = async (config: any) => {
   try { await navigator.clipboard.writeText(suggestedName); } catch (err) {}
 
   ElMessageBox.confirm(
-    `<div class="space-y-4 text-left"><p>Hệ thống đã tự động copy tên quy chuẩn. Khi trang Brevo mở ra, hãy Dán (Ctrl+V) tên này vào.</p></div>`,
+    `<div class="space-y-3 text-left">
+       <p>Hệ thống đã copy sẵn tên quy chuẩn dưới đây:</p>
+       <div class="p-2 bg-slate-100 rounded text-blue-600 font-mono font-bold text-sm border border-slate-200">
+         ${suggestedName}
+       </div>
+       <p class="text-sm text-slate-500">1. Khi trang Brevo mở ra, hãy <b>Dán (Ctrl+V)</b> tên này vào.<br/>2. Sau khi tạo xong trên Brevo, hãy quay lại đây và bấm nút <b>Đồng bộ mini (🔄)</b> để mẫu xuất hiện trong danh sách xổ xuống.</p>
+     </div>`,
     'Tạo mẫu trên Brevo',
     { dangerouslyUseHTMLString: true, confirmButtonText: 'Mở Brevo ngay', cancelButtonText: 'Hủy bỏ' }
   ).then(() => {
