@@ -90,4 +90,10 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
             "JOIN ClassType ct ON c.classTypeId = ct.id " +
             "WHERE ct.code = :typeEnum AND LOWER(c.title) LIKE LOWER(:keyword)")
     List<Map<String, Object>> searchSimpleByTypeCode(@Param("typeEnum") EClassType typeEnum, @Param("keyword") String keyword);
+
+    // 🔥 BỔ SUNG HÀM MỚI: Đếm số lớp của giảng viên nhưng LOẠI TRỪ các trạng thái không mong muốn (VD: CANCELLED)
+    long countByInstructorIdAndStatusNot(Long instructorId, ClassStatus status);
+
+    // (Tuỳ chọn) Nếu bạn muốn loại trừ cả lớp DRAFT và CANCELLED thì dùng hàm này:
+    long countByInstructorIdAndStatusNotIn(Long instructorId, List<ClassStatus> statuses);
 }

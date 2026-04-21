@@ -1167,14 +1167,13 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
         // ==========================================
 
         // Tổng số lớp = Lớp thường (dùng profile ID) + Coaching (dùng user ID)
-        long totalRegularClasses = classRepo.countByInstructorId(actualInstructorId);
-        // (Lưu ý: Đảm bảo bạn đã viết hàm countByInstructorId trong coachingSessionRepository)
+        // 💡 LƯU Ý: Nếu muốn bỏ lớp huỷ khỏi biến đếm, bạn nên đổi hàm Repo thành countByInstructorIdAndStatusNot(..., ClassStatus.CANCELLED)
+        long totalRegularClasses = classRepo.countByInstructorIdAndStatusNotIn(actualInstructorId, List.of(ClassStatus.DRAFT, ClassStatus.CANCELLED));
         long totalCoachingSessions = coachingSessionRepository.countByInstructorId(userId);
         long totalClasses = totalRegularClasses + totalCoachingSessions;
 
         // Học viên đang kèm = Lớp thường (dùng profile ID) + Coaching (dùng user ID)
         long activeClassStudents = registrationRepo.countDistinctStudentsByInstructorId(actualInstructorId);
-        // (Lưu ý: Đảm bảo bạn đã viết hàm countDistinctStudentsByInstructorId trong coachingSessionRepository)
         long activeCoachingStudents = coachingSessionRepository.countDistinctStudentsByInstructorId(userId);
         long activeStudents = activeClassStudents + activeCoachingStudents;
 
@@ -1184,11 +1183,19 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
         // ==========================================
         // 3. LỊCH DẠY SẮP TỚI (Tạm thời chỉ lấy lịch Class/Workshop)
         // ==========================================
-        // Chú ý: Dùng actualInstructorId ở đây mới ra dữ liệu
         List<InstructorDashboardResponse.UpcomingClassDTO> upcoming = classScheduleRepo
                 .findUpcomingByInstructor(actualInstructorId, LocalDateTime.now())
-                .stream().map(s -> {
-                    ClassEntity clazz = classRepo.findById(s.getClassId()).orElse(new ClassEntity());
+                .stream()
+                // 🔥 BƯỚC 1: Bỏ qua các buổi học đã bị huỷ trong bảng class_schedules
+                .filter(s -> s.getIsCancelled() == null || !s.getIsCancelled())
+                .map(s -> {
+                    ClassEntity clazz = classRepo.findById(s.getClassId()).orElse(null);
+
+                    // 🔥 BƯỚC 2: Bỏ qua nếu Lớp học (Class) không tồn tại, bị huỷ, hoặc đang là nháp
+                    if (clazz == null || "CANCELLED".equals(clazz.getStatus().name()) || "DRAFT".equals(clazz.getStatus().name())) {
+                        return null;
+                    }
+
                     String timeStr = s.getStartTime() != null ? s.getStartTime().toLocalTime().toString() : "Chưa xếp giờ";
                     String typeStr = (clazz.getClassTypeId() != null && clazz.getClassTypeId() == 3L) ? "Workshop" : "Lớp học";
 
@@ -1200,7 +1207,10 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                             .type(typeStr)
                             .status("Sắp diễn ra")
                             .build();
-                }).collect(Collectors.toList());
+                })
+                // 🔥 BƯỚC 3: Lọc các phần tử null sinh ra từ Bước 2
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toList());
 
         // ==========================================
         // 4. LẤY FEEDBACK MỚI NHẤT
@@ -1218,7 +1228,6 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
         // ==========================================
         // 5. LẤY ĐỀ XUẤT WORKSHOP MỚI NHẤT
         // ==========================================
-        // Chú ý: Bảng Workshop Proposal đang lưu theo User ID, nên gọi bằng userId
         List<InstructorDashboardResponse.WorkshopProposalDTO> recentProposals = proposalRepo
                 .findTop5ByInstructorIdOrderByCreatedAtDesc(userId)
                 .stream().map(p -> {
@@ -1241,7 +1250,10 @@ String targetUrl = frontendUrl + "/instructor/dashboard";
                 .totalClasses(totalClasses)
                 .activeStudents(activeStudents)
                 .avgRating(avgRating != null ? Math.round(avgRating * 10.0) / 10.0 : 0.0)
-                .kpiPoints(1200) // Tương lai có thể map logic thật
+
+                // 🔥 FIX: Lấy điểm rating nội bộ từ Entity InstructorProfile (chuyển BigDecimal -> int)
+                .kpiPoints(profile.getInternalRatingScore() != null ? profile.getInternalRatingScore().intValue() : 0)
+
                 .upcomingClasses(upcoming)
                 .recentFeedbacks(recentFeedbacks)
                 .workshopProposals(recentProposals)
