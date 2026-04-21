@@ -45,7 +45,14 @@ export interface WorkshopClass {
   operatorId?: number;
   operatorStatus?: string;
   googleEventId?: string;
+  instructorId?: number | null; 
+  instructorName?: string;
+  instructorEmail?: string;
+  operatorName?: string;
+  operatorEmail?: string;
+
   feedbackFormId?: number;
+  isAdminCreated?: boolean;
 }
 
 // 3. Rules (Quy tắc vận hành)
@@ -97,6 +104,10 @@ class WorkshopService {
     return request.post("/workshops/request", data);
   }
 
+  async getAllInstructors(): Promise<any> {
+    return request.get("/admin/instructors"); // Đường dẫn API Backend
+  }
+
   // 2. Sửa bản nháp Đề xuất
   async updateProposal(id: number, data: ProposalRequest): Promise<any> {
     return request.put(`/workshops/request/${id}`, data);
@@ -136,17 +147,27 @@ class WorkshopService {
     return request.get("/admin/workshop-proposals");
   }
 
-  // 9. Chi tiết đề xuất
+  // 9. Admin tạo thẳng Workshop mới
+  async createWorkshopByAdmin(data: any): Promise<any> {
+    return request.post("/admin/workshops", data);
+  }
+
+  // 10. Admin xóa Workshop
+  async deleteWorkshopByAdmin(id: number): Promise<any> {
+    return request.delete(`/admin/workshops/${id}`);
+  }
+
+  // 11. Chi tiết đề xuất
   async getProposalDetail(id: number): Promise<any> {
     return request.get(`/admin/workshop-proposals/${id}`);
   }
 
-  // 10. Phê duyệt đề xuất
+  // 12. Phê duyệt đề xuất
   async approveProposal(id: number): Promise<any> {
     return request.post(`/admin/workshop-proposals/${id}/approve`);
   }
 
-  // 11. Từ chối đề xuất
+  // 13. Từ chối đề xuất
   async rejectProposal(id: number, reason?: string): Promise<any> {
     return request.post(`/admin/workshop-proposals/${id}/reject`, { reason });
   }
@@ -155,17 +176,17 @@ class WorkshopService {
   // KHU VỰC 3: ADMIN - SETUP & VẬN HÀNH WORKSHOP
   // ------------------------------------------
 
-  // 12. Danh sách Workshop (Classes thực tế)
+  // 14. Danh sách Workshop (Classes thực tế)
   async getAllWorkshops(): Promise<any> {
     return request.get("/admin/workshops");
   }
 
-  // 13. Chi tiết Workshop
+  // 15. Chi tiết Workshop
   async getWorkshopDetail(id: number): Promise<any> {
     return request.get(`/admin/workshops/${id}`);
   }
 
-  // 14. Cập nhật thông tin triển khai (Giá, Ngày giờ do Admin set)
+  // 16. Cập nhật thông tin triển khai (Giá, Ngày giờ do Admin set)
   async updateWorkshopInfo(
     id: number,
     data: ClassInfoUpdateRequest,
@@ -173,21 +194,28 @@ class WorkshopService {
     return request.put(`/admin/workshops/${id}`, data);
   }
 
-  // 15. Cấu hình Rules (Zalo, Max students...)
+  // 17. Cấu hình Rules (Zalo, Max students...)
   async updateRules(id: number, data: WorkshopRules): Promise<any> {
     return request.patch(`/admin/workshops/${id}/rules`, data);
   }
 
-  // 16. Mở đăng ký (Publish)
+  // 18. Mở đăng ký (Publish)
   async publishWorkshop(id: number): Promise<any> {
     return request.post(`/admin/workshops/${id}/publish`);
   }
 
-  // 17. Hủy Workshop
+  // 19. Hủy Workshop
   async cancelWorkshop(id: number, reason: string): Promise<any> {
     return request.post(`/admin/workshops/${id}/cancel`, { reason });
   }
-  
+  async searchInstructors(keyword: string): Promise<any> {
+  return request.get("/admin/instructors/search", { params: { keyword } });
+}
+
+// 21. Tìm kiếm trợ giảng theo từ khóa (Dựa trên isSystemRole)
+async searchOperators(keyword: string): Promise<any> {
+  return request.get("/admin/operators/search", { params: { keyword } });
+}
 
   // ------------------------------------------
   // KHU VỰC 4: TIỆN ÍCH CHUNG

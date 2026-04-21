@@ -40,6 +40,7 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
     private final UserService userService;
     private final ServiceRepository serviceRepository;
     private final ClassScheduleRepository classScheduleRepository;
+    private final HollandResultRepository hollandResultRepository;
 
     // =========================================================================
     // HELPER: VALIDATE OWNERSHIP (BẢO MẬT)
@@ -152,7 +153,8 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
 
         String discType = (student.getLatestDiscType() != null) ? student.getLatestDiscType() : "Chưa có dữ liệu";
 
-        String hollandCode = "Chưa có dữ liệu";
+        String hollandCode = hollandResultRepository.findLatestHollandCodeByStudentId(student.getId());
+        System.out.println("hollandCode : " + hollandCode);
 
         // 3. Lấy danh sách các Slot
         List<CoachingSlot> slots = coachingSlotRepository.findBySessionId(sessionId);
@@ -369,6 +371,10 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
                     .build();
         }).collect(Collectors.toList());
 
+        String hollandCode = hollandResultRepository.findLatestHollandCodeByStudentId(student.getUser().getId());
+        System.out.println("Student id = " + student.getId());
+        System.out.println("hollandCode : " + hollandCode);
+
         return OrientationProfileResponse.builder()
                 .studentInfo(OrientationProfileResponse.StudentInfo.builder()
                         .name(student.getFullName())
@@ -378,7 +384,7 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
                         .build())
                 .psychResults(OrientationProfileResponse.PsychResults.builder()
                         .disc(student.getLatestDiscType())
-                        .hollandCode(null)
+                        .hollandCode(hollandCode)
                         .build())
                 .journeyLogs(logsDto)
                 .build();
@@ -562,6 +568,10 @@ public class ClassPreparationServiceImpl implements ClassPreparationService {
         log.info("Found {} coaching slots for Instructor ID {}", coachingSlots.size(), instructorId);
 
         for (CoachingSlot slot : coachingSlots) {
+
+            if ("CANCELLED".equalsIgnoreCase(slot.getStatus())) {
+                continue;
+            }
             var sessionOpt = coachingSessionRepository.findById(slot.getSessionId());
 
             String title = "Coaching 1-1";

@@ -10,8 +10,8 @@ export const adminProfileRoute: RouteRecordRaw[] = [
   },
   {
     path: 'change-password',
-    name: 'admin-change-password', // 🌟 Đổi tên thành admin-change-password
-    component: () => import('./pages/ChangePasswordView.vue'),
+    name: 'admin-change-password',
+    component: () => import("@/modules/Profiles_roles/pages/ChangePasswordView.vue"),
     meta: { title: 'Đổi mật khẩu', requiresAuth: true }
   }
 ];
@@ -21,7 +21,7 @@ export const instructorProfileRoute: RouteRecordRaw[] = [
   {
     path: "profile", 
     name: "InstructorProfile",
-    component: () => import("@/modules/Profiles_roles/pages/InstructorProfiles.vue"),
+    component: () => import("@/modules/profiles_roles/pages/InstructorProfiles.vue"),
     meta: { title: "Hồ sơ Giảng viên", role: 'INSTRUCTOR' },
   },
   {
@@ -37,12 +37,12 @@ export const studentProfileRoute: RouteRecordRaw[] = [
   {
     path: "profile", 
     name: "StudentProfile",
-    component: () => import("@/modules/Profiles_roles/pages/StudentProfile.vue"), 
+    component: () => import("@/modules/profiles_roles/pages/StudentProfile.vue"), 
     meta: { title: "Hồ sơ Học viên", role: 'STUDENT' },
   },
   {
     path: 'change-password',
-    name: 'student-change-password', // 🌟 Thêm route cho Học viên
+    name: 'student-change-password', 
     component: () => import('./pages/ChangePasswordView.vue'),
     meta: { title: 'Đổi mật khẩu', requiresAuth: true, role: 'STUDENT' }
   }

@@ -19,7 +19,7 @@ public interface ClassLifecycleService {
                                  int page, int limit, String sortStr );
     ClassEntity getClassDetail(Long id);
     ClassEntity updateClass(Long id, CreateClassRequest request);
-    ClassEntity cancelClass(Long id, String reason);
+    ClassEntity cancelClass(Long id, String reason, Boolean isInstructorFault);
     ClassEntity closeClass(Long classId);
     void deleteDraftClass(Long id);
     ClassEntity confirmClass(Long classId);

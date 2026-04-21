@@ -1,6 +1,7 @@
 package org.example.goalinproject.promotion.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.entity.*;
@@ -15,12 +16,14 @@ import org.example.goalinproject.promotion.service.PromotionService;
 import org.example.goalinproject.repository.*;
 import org.example.goalinproject.system_governance.service.SystemConfigService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PromotionServiceImpl implements PromotionService {
@@ -32,6 +35,9 @@ public class PromotionServiceImpl implements PromotionService {
 
     private final VoucherIssuanceRepository issuanceRepo;
     private final StudentProfileRepository studentRepo;
+    private final VoucherHistoryLogRepository voucherHistoryLogRepository;
+    private final StudentProfileRepository studentProfileRepository;
+
 
     // ========================================================================
     // 1. VALIDATE VOUCHER
@@ -45,6 +51,7 @@ public class PromotionServiceImpl implements PromotionService {
         if (!systemConfigService.isFeatureEnabled("FEATURE_VOUCHER")) {
             return new VoucherValidateResult(false, BigDecimal.ZERO, "Tính năng voucher đang bảo trì.", null);
         }
+
         Voucher voucher = voucherRepo.findByCode(code)
                 .orElseThrow(() -> new AppException(ErrorCode.VOUCHER_NOT_FOUND));
 
@@ -58,6 +65,28 @@ public class PromotionServiceImpl implements PromotionService {
         if (voucher.getMinOrderAmount() != null && orderAmount.compareTo(voucher.getMinOrderAmount()) < 0) {
             throw new AppException(ErrorCode.ORDER_VALUE_NOT_MET);
         }
+
+        // ==========================================================
+        // 🔥 BỔ SUNG LỚP BẢO VỆ 1: CHỐNG XÀI CHÙA MÃ ẨN (PRIVATE VOUCHER)
+        // ==========================================================
+        // Lấy thông tin Student để check (Bắt buộc phải có để đối chiếu)
+        Long studentId = null;
+        if (currentUser != null) {
+            studentId = studentProfileRepository.findByUserId(currentUser.getId())
+                    .map(StudentProfiles::getId).orElse(null);
+        }
+
+        if (Boolean.FALSE.equals(voucher.getIsVisible())) {
+            if (studentId == null) throw new AppException(ErrorCode.UNAUTHENTICATED);
+
+            // Nếu là voucher ẩn, chỉ những người có tên trong bảng Issuance (Được CSKH cấp) mới được xài
+            boolean isIssuedToMe = issuanceRepo.existsByVoucherIdAndStudentId(voucher.getId(), studentId);
+            if (!isIssuedToMe) {
+                throw new AppException(ErrorCode.VOUCHER_NOT_APPLICABLE);
+            }
+        }
+
+        // Kiểm tra các Conditions nâng cao
         VoucherCondition conditions = voucher.getConditions();
         if (conditions != null) {
             if (conditions.getAllowedPackageIds() != null && !conditions.getAllowedPackageIds().isEmpty()) {
@@ -76,8 +105,22 @@ public class PromotionServiceImpl implements PromotionService {
                 boolean hasPaidOrders = paymentRepo.existsByUserIdAndStatus(currentUser.getId(), TransactionStatus.PAID);
                 if (hasPaidOrders) throw new AppException(ErrorCode.VOUCHER_NOT_APPLICABLE);
             }
+
+            // ==========================================================
+            // 🔥 BỔ SUNG LỚP BẢO VỆ 2: CHỐNG SPAM MÃ (MAX USAGE PER USER)
+            // ==========================================================
+            // Cần thêm trường Integer maxUsagePerUser vào class VoucherCondition của bạn
+            /* if (conditions.getMaxUsagePerUser() != null && conditions.getMaxUsagePerUser() > 0) {
+                if (studentId == null) throw new AppException(ErrorCode.UNAUTHENTICATED);
+                long timesUsed = issuanceRepo.countByVoucherIdAndStudentIdAndUsedAtIsNotNull(voucher.getId(), studentId);
+                if (timesUsed >= conditions.getMaxUsagePerUser()) {
+                    throw new AppException(ErrorCode.VOUCHER_OUT_OF_STOCK, "Bạn đã hết lượt sử dụng mã này");
+                }
+            }
+            */
         }
 
+        // Tính toán số tiền được giảm
         BigDecimal discountAmount = BigDecimal.ZERO;
         if (voucher.getDiscountType() == DiscountType.FIXED) {
             discountAmount = voucher.getDiscountValue();
@@ -87,6 +130,8 @@ public class PromotionServiceImpl implements PromotionService {
                 discountAmount = voucher.getMaxDiscountAmount();
             }
         }
+
+        // Đảm bảo không giảm lố giá trị đơn hàng
         if (discountAmount.compareTo(orderAmount) > 0) discountAmount = orderAmount;
 
         return new VoucherValidateResult(true, discountAmount, "Áp dụng thành công", voucher.getId());
@@ -200,5 +245,41 @@ public class PromotionServiceImpl implements PromotionService {
                 .isEligible(isEligible)
                 .reason(reason)
                 .build();
+    }
+    @Transactional
+    public void restoreVoucher(Long issuanceId, Long transactionId) {
+        if (issuanceId == null) return;
+
+        issuanceRepo.findById(issuanceId).ifPresent(issuance -> {
+            issuance.setUsedAt(null); // Mở khóa Issuance
+            issuanceRepo.save(issuance);
+
+            voucherRepo.findById(issuance.getVoucherId()).ifPresent(voucher -> {
+                // Trừ đi 1 lượt đã dùng
+                int newCount = (voucher.getUsedCount() == null || voucher.getUsedCount() <= 0) ? 0 : voucher.getUsedCount() - 1;
+                voucher.setUsedCount(newCount);
+
+                // Mở lại ACTIVE nếu voucher từng bị khóa vì hết lượt
+                if (voucher.getStatus() == org.example.goalinproject.promotion.enums.VoucherStatus.DISABLED
+                        && voucher.getUsageLimit() != null
+                        && newCount < voucher.getUsageLimit()) {
+                    voucher.setStatus(org.example.goalinproject.promotion.enums.VoucherStatus.ACTIVE);
+                }
+                voucherRepo.save(voucher);
+
+                // 🔥 ĐÃ FIX: Đổi tên biến thành 'historyLog' để không đụng hàng với Slf4j
+                VoucherHistoryLog historyLog = new VoucherHistoryLog();
+                historyLog.setVoucherId(voucher.getId());
+                historyLog.setVoucherIssuanceId(issuance.getId());
+                historyLog.setStudentId(issuance.getStudentId());
+                historyLog.setAction("RESTORED");
+                historyLog.setReferenceTxnId(transactionId);
+                historyLog.setNote("Phục hồi lượt dùng do Giao dịch #" + transactionId + " bị hủy/hoàn tiền.");
+                voucherHistoryLogRepository.save(historyLog); // Sửa gọi lưu đúng tên biến
+
+                // Lúc này Java sẽ hiểu 'log' dưới đây là của hệ thống
+                log.info("Đã phục hồi và ghi log cho Voucher ID: {}", voucher.getId());
+            });
+        });
     }
 }

@@ -40,6 +40,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import java.util.concurrent.TimeUnit;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -74,13 +76,16 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
 
+    private final StringRedisTemplate redisTemplate;
+    private final String REDIS_ACTIVE_TOKEN_PREFIX = "user:active_token:";
+
     // --- Hàm phụ trợ: Tạo bản sao User an toàn (Không chứa password) ---
     private Map<String, Object> sanitizeUserForLog(User user) {
         Map<String, Object> safeData = new HashMap<>();
         safeData.put("id", user.getId());
         safeData.put("email", user.getEmail());
         safeData.put("status", user.getStatus());
-        safeData.put("mustChangePassword", user.isMustChangePassword());
+        safeData.put("mustChangePassword", user.getMustChangePassword());
         safeData.put("passwordSetAt", user.getPasswordSetAt());
         // KHÔNG put "password" vào đây
         return safeData;
@@ -126,6 +131,9 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
         var accessToken = generateToken(user, ACCESS_TOKEN_VALIDITY);
         var refreshToken = generateToken(user, REFRESH_TOKEN_VALIDITY);
+
+        String redisKey = REDIS_ACTIVE_TOKEN_PREFIX + user.getId();
+        redisTemplate.opsForValue().set(redisKey, accessToken, ACCESS_TOKEN_VALIDITY, TimeUnit.SECONDS);
 
         return LoginResponse.builder()
                 .accessToken(accessToken)
@@ -260,9 +268,15 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             throw new RuntimeException("Tài khoản đã bị khóa");
         }
 
+        var accessToken = generateToken(user, ACCESS_TOKEN_VALIDITY);
+        var refreshToken = generateToken(user, REFRESH_TOKEN_VALIDITY);
+
+        String redisKey = REDIS_ACTIVE_TOKEN_PREFIX + user.getId();
+        redisTemplate.opsForValue().set(redisKey, accessToken, ACCESS_TOKEN_VALIDITY, TimeUnit.SECONDS);
+
         return LoginResponse.builder()
-                .accessToken(generateToken(user, ACCESS_TOKEN_VALIDITY))
-                .refreshToken(generateToken(user, REFRESH_TOKEN_VALIDITY))
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
                 .authenticated(true)
                 .build();
     }
@@ -282,6 +296,10 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
             var accessToken = generateToken(user, ACCESS_TOKEN_VALIDITY);
             var refreshToken = generateToken(user, REFRESH_TOKEN_VALIDITY);
+
+            // 🔥 THÊM ĐOẠN NÀY:
+            String redisKey = REDIS_ACTIVE_TOKEN_PREFIX + user.getId();
+            redisTemplate.opsForValue().set(redisKey, accessToken, ACCESS_TOKEN_VALIDITY, TimeUnit.SECONDS);
 
             return LoginResponse.builder()
                     .accessToken(accessToken)
@@ -308,6 +326,10 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                     .expiryTime(expiryTime)
                     .build();
             invalidatedTokenRepository.save(invalidatedToken);
+            Long userId = signToken.get("userId", Long.class);
+            if (userId != null) {
+                redisTemplate.delete(REDIS_ACTIVE_TOKEN_PREFIX + userId);
+            }
         } catch (JwtException | IllegalArgumentException e) {
         }
     }

@@ -1,3 +1,4 @@
+// frontend/src/modules/referral/components/CampaignList.vue
 <template>
   <BaseCard class="h-[800px] flex flex-col p-0 border-none shadow-sm">
     <div
@@ -24,11 +25,12 @@
         :key="camp.id"
         @click="selectCamp(camp)"
         class="p-4 rounded-xl border cursor-pointer transition-all duration-200 relative group"
-        :class="
+        :class="[
           activeId === camp.id
             ? 'bg-blue-50 border-blue-400 shadow-md'
-            : 'bg-white border-slate-100 hover:border-blue-200 hover:bg-slate-50'
-        "
+            : 'bg-white border-slate-100 hover:border-blue-200 hover:bg-slate-50',
+          camp.conflictError ? 'border-red-300 bg-red-50/30' : '' // Đổi màu nền nếu có lỗi từ DB
+        ]"
       >
         <div
           class="absolute top-4 right-4 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
@@ -61,13 +63,18 @@
           {{ formatDate(camp.startAt) }} - {{ formatDate(camp.endAt) }}
         </p>
 
-        <div class="mt-3">
+        <div class="mt-3 flex items-center justify-between">
           <BaseBadge
             :variant="camp.isActive ? 'success' : 'secondary'"
             class="text-[10px]"
           >
             {{ camp.isActive ? "ĐANG CHẠY" : "ĐÃ TẮT" }}
           </BaseBadge>
+        </div>
+        
+        <div v-if="camp.conflictError" class="mt-3 bg-red-100/50 border border-red-200 p-2 rounded-lg text-xs text-red-600 flex items-start gap-1.5 leading-relaxed">
+          <span class="text-[10px]">⚠️</span>
+          <span v-html="camp.conflictError"></span>
         </div>
       </div>
     </div>
@@ -78,6 +85,14 @@
       width="500px"
       :close-on-click-modal="false"
     >
+      <div v-if="form.id && form.conflictError" class="mb-4 bg-red-50 border border-red-200 p-3 rounded-xl text-sm text-red-600 flex items-start gap-2">
+         <span>⚠️</span>
+         <div>
+            <p class="font-bold mb-1">Chiến dịch đang bị vô hiệu hóa!</p>
+            <p class="text-xs">{{ form.conflictError }}</p>
+         </div>
+      </div>
+
       <div class="space-y-4 pt-2">
         <div>
           <label class="block text-[13px] font-semibold text-slate-600 mb-1.5">
@@ -123,7 +138,7 @@
             active-text="Bật"
             inactive-text="Tắt"
           />
-        </div>
+          </div>
       </div>
 
       <template #footer>
@@ -166,6 +181,7 @@ const form = reactive({
   name: "",
   isActive: true,
   dateRange: [] as any[],
+  conflictError: null as string | null // Thêm trường chứa lỗi vào form
 });
 const formErrors = reactive({ name: "", dateRange: "" });
 
@@ -178,8 +194,7 @@ const fetchCamps = async () => {
   try {
     const res = await request.get("/super-admin/referral-campaigns?limit=100");
     const payload = res.data?.data || res.data?.result || res.data;
-    campaigns.value =
-      payload.content || (Array.isArray(payload) ? payload : []);
+    campaigns.value = payload.content || (Array.isArray(payload) ? payload : []);
   } catch (e) {
     ElMessage.error("Lỗi lấy danh sách chiến dịch");
   } finally {
@@ -196,10 +211,7 @@ const clearError = (field: "name" | "dateRange") => {
   formErrors[field] = "";
 };
 
-// FIX: Logic chặn ngày trong quá khứ
 const disabledPastDates = (time: Date) => {
-  // Chặn chọn các ngày trước ngày hôm nay (00:00:00 của ngày hiện tại)
-  // Chỉ áp dụng chặn khi tạo mới. Nếu đang edit, cho phép giữ ngày cũ
   if (form.id === 0) {
     return time.getTime() < new Date().setHours(0, 0, 0, 0);
   }
@@ -246,44 +258,28 @@ const openModal = (camp: any) => {
     form.name = camp.name;
     form.isActive = camp.isActive;
     form.dateRange = [camp.startAt?.split("T")[0], camp.endAt?.split("T")[0]];
+    form.conflictError = camp.conflictError || null; // Hứng lỗi từ record
   } else {
     form.id = 0;
     form.name = "";
     form.isActive = true;
     form.dateRange = [];
+    form.conflictError = null;
   }
   showModal.value = true;
 };
 
-// ... các code khác giữ nguyên ...
-
 const save = async () => {
   if (!validateForm()) return;
 
-  // FIX 1: LOGIC KIỂM TRA ĐỘC QUYỀN CHIẾN DỊCH (SINGLE ACTIVE)
-  if (form.isActive) {
-    // Tìm xem có chiến dịch nào KHÁC đang bật không
-    const hasOtherActive = campaigns.value.some(c => c.isActive && c.id !== form.id);
-    
-    if (hasOtherActive) {
-      try {
-        await ElMessageBox.confirm(
-          "Hệ thống chỉ cho phép 1 chiến dịch chạy tại một thời điểm. Việc BẬT chiến dịch này sẽ đồng thời TẮT chiến dịch đang chạy hiện tại. Bạn có muốn tiếp tục?",
-          "Xác nhận thay đổi Chiến dịch",
-          { type: 'warning', confirmButtonText: 'Đồng ý & Bật', cancelButtonText: 'Hủy' }
-        );
-      } catch (e) {
-        return; // User bấm Hủy thì dừng lại không save nữa
-      }
-    }
-  }
-
+  // XÓA BỎ LOGIC "SINGLE ACTIVE" CŨ (Vì giờ ta cho chạy nhiều Camp song song nhưng khác thời gian)
+  
   isSubmitting.value = true;
   const payload = {
     name: form.name.trim(),
     startAt: `${form.dateRange[0]}T00:00:00`,
     endAt: `${form.dateRange[1]}T23:59:59`,
-    isActive: form.isActive,
+    isActive: form.isActive, // Nút đã bị disable nếu lỗi, nên sẽ luôn gửi false xuống
   };
 
   try {
@@ -294,15 +290,16 @@ const save = async () => {
 
     showModal.value = false;
     ElMessage.success("Lưu thành công");
-    await fetchCamps(); // Load lại list để cập nhật trạng thái các camp bị tắt
-  } catch (e) {
-    ElMessage.error("Lỗi khi lưu chiến dịch");
+    await fetchCamps(); 
+  } catch (e: any) {
+    // 🔥 HIỂN THỊ ĐÚNG LỖI OVERLAP TỪ BACKEND
+    const msg = e.response?.data?.message || "Lỗi khi lưu chiến dịch";
+    ElMessage.error(msg);
   } finally {
     isSubmitting.value = false;
   }
 };
 
-// FIX 2: XỬ LÝ NGHỊCH LÝ XÓA MỀM (SOFT DELETE CONSTRAINT)
 const handleDelete = async (id: number) => {
   try {
     await ElMessageBox.confirm(
@@ -322,7 +319,6 @@ const handleDelete = async (id: number) => {
     if (e !== "cancel") {
       const errMsg = e.response?.data?.message || "";
       
-      // Nếu dính khóa ngoại (kể cả do rule đã xóa mềm ẩn đi)
       if (errMsg.includes("constraint") || errMsg.includes("referral_reward_rules")) {
         ElMessageBox.alert(
           `Chiến dịch này đã có dữ liệu Quy tắc thưởng hoặc Lịch sử giới thiệu. 
@@ -331,7 +327,7 @@ const handleDelete = async (id: number) => {
           "Không thể xóa Chiến dịch",
           { 
             type: 'error', 
-            dangerouslyUseHTMLString: true, // Cho phép render HTML để in đậm
+            dangerouslyUseHTMLString: true,
             confirmButtonText: 'Đã hiểu'
           }
         );

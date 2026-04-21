@@ -144,20 +144,11 @@ const handleAuthSuccess = async () => {
 
         // 2. Nếu không có redirect (khách tự vào trang login), tiến hành phân quyền theo Role
         const userRoles = authStore.user?.roles || [];
-        
-        if (userRoles.includes("SUPER_ADMIN")) {
-            router.push("/super-admin");
-        } else if (userRoles.includes("INSTRUCTOR")) {
-            router.push({ name: "InstructorDashboard" });
-        } else if (userRoles.includes("STUDENT")) {
-            router.push("/enrollment");
-        } else {
-            router.push("/portal/dashboard");
-        }
-    } catch { 
-        // Đề phòng lỗi mạng khi fetchProfile, đưa về nơi an toàn nhất
-        router.push("/portal/dashboard"); 
-    }
+        if (userRoles.includes("SUPER_ADMIN")) router.push("/super-admin/dashboard");
+        else if (userRoles.includes("INSTRUCTOR")) router.push({ name: "InstructorDashboard" });
+        else if (userRoles.includes("STUDENT")) router.push("/enrollment");
+        else router.push("/portal/dashboard");
+    } catch { router.push("/portal/dashboard"); }
 };
 
 const handleLogin = async (formEl: FormInstance | undefined) => {

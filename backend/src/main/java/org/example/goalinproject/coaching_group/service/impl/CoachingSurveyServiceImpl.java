@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -113,57 +114,53 @@ public class CoachingSurveyServiceImpl implements CoachingSurveyService {
         surveyResponseRepository.save(surveyResponse);
 
         // ==========================================
-        // PHẦN 2: CHẤM ĐIỂM & GẮN THẺ (PARSE TỪ JSON OPTIONS)
+        // PHẦN 2: CHẤM ĐIỂM & GẮN THẺ (DÙNG BẢNG MAPPING)
         // ==========================================
+
+        // 🔥 BƯỚC 2.1: TÌM TẤT CẢ CÁC TAG_KEY MÀ BÀI SURVEY NÀY CÓ THỂ SINH RA
+        List<CoachingSurveyTagMapping> mappings = mappingRepository.findBySurveyId(surveyId);
+        List<String> possibleTagKeys = mappings.stream()
+                .map(CoachingSurveyTagMapping::getTagKey)
+                .distinct()
+                .collect(Collectors.toList());
+
+        // 🔥 BƯỚC 2.2: DỊCH TỪ KEY SANG ID VÀ XÓA SẠCH THẺ CŨ (CHỐNG LÀM LẠI BỊ TRÙNG)
+        if (!possibleTagKeys.isEmpty()) {
+            List<Long> possibleTagIds = tagRepository.findByTagKeyIn(possibleTagKeys)
+                    .stream()
+                    .map(Tag::getId)
+                    .collect(Collectors.toList());
+
+            if (!possibleTagIds.isEmpty()) {
+                userTagRepository.deleteByUserIdAndTagIdIn(userId, possibleTagIds);
+                log.info("Đã dọn dẹp các thẻ cũ của Survey {} cho User {}", surveyId, userId);
+            }
+        }
+
+        // 🔥 BƯỚC 2.3: BẮT ĐẦU CHẤM ĐIỂM VÀ GẮN THẺ MỚI DỰA VÀO ĐÁP ÁN GỬI LÊN
         List<String> newTags = new ArrayList<>();
         if (request.getAnswers() != null) {
             for (SurveyAnswerDto answer : request.getAnswers()) {
 
-                if (answer.getQuestionId() == null) {
-                    log.warn("⚠️ Cảnh báo: Frontend gửi lên questionId bị NULL. Dữ liệu answer: {}", answer);
-                    continue; // Bỏ qua câu hỏi này, chạy tiếp câu khác
-                }
+                if (answer.getQuestionId() == null) continue;
 
-                // 1. Tìm câu hỏi gốc trong DB
-                CoachingSurveyQuestion question = coachingSurveyQuestionRepository.findById(answer.getQuestionId()).orElse(null);
+                // Lấy ra luật Mapping tương ứng với Câu hỏi & Đáp án mà User đã chọn
+                List<CoachingSurveyTagMapping> selectedMappings = mappingRepository
+                        .findBySurveyIdAndQuestionIdAndOptionId(surveyId, answer.getQuestionId(), answer.getSelectedOptionId());
 
-                if (question != null && question.getOptionsJson() != null && !question.getOptionsJson().isBlank()) {
-                    try {
-                        // 2. Parse cái optionsJson ra thành List Map
-                        List<Map<String, String>> options = objectMapper.readValue(
-                                question.getOptionsJson(),
-                                new TypeReference<List<Map<String, String>>>() {}
-                        );
+                for (CoachingSurveyTagMapping mapping : selectedMappings) {
+                    String tagKey = mapping.getTagKey();
+                    Tag tag = tagRepository.findByTagKey(tagKey).orElse(null);
 
-                        // 3. Tìm đúng Option mà User đã chọn (VD: user chọn "A")
-                        for (Map<String, String> opt : options) {
-                            if (answer.getSelectedOptionId() != null && answer.getSelectedOptionId().equals(opt.get("id"))) {
+                    if (tag != null) {
+                        // Gắn thẻ mới vào hồ sơ học viên
+                        UserTag newUserTag = new UserTag();
+                        newUserTag.setUserId(userId);
+                        newUserTag.setTagId(tag.getId());
+                        newUserTag.setAssignedAt(java.time.LocalDateTime.now());
+                        userTagRepository.save(newUserTag);
 
-                                // 4. Lấy ra assignTagId (VD: "8")
-                                String assignTagIdStr = opt.get("assignTagId");
-
-                                if (assignTagIdStr != null && !assignTagIdStr.isBlank()) {
-                                    Long tagId = Long.parseLong(assignTagIdStr);
-
-                                    // 5. Query lấy Tag ra và gắn cho User
-                                    Tag tag = tagRepository.findById(tagId).orElse(null);
-                                    if (tag != null) {
-                                        boolean alreadyHasTag = userTagRepository.existsByUserIdAndTagId(userId, tag.getId());
-                                        if (!alreadyHasTag) {
-                                            UserTag newUserTag = new UserTag();
-                                            newUserTag.setUserId(userId);
-                                            newUserTag.setTagId(tag.getId());
-                                            newUserTag.setAssignedAt(java.time.LocalDateTime.now()); // Thêm tgian gán
-                                            userTagRepository.save(newUserTag);
-                                            newTags.add(tag.getTagKey());
-                                        }
-                                    }
-                                }
-                                break; // Tìm thấy đáp án rồi thì thoát vòng lặp options
-                            }
-                        }
-                    } catch (Exception e) {
-                        log.error("Lỗi khi parse optionsJson để lấy Tag cho câu hỏi {}: {}", question.getId(), e.getMessage());
+                        newTags.add(tagKey);
                     }
                 }
             }

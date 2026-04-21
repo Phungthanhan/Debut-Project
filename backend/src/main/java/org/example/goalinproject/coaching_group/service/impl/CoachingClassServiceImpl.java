@@ -25,6 +25,7 @@ import org.example.goalinproject.promotion.dto.response.VoucherValidateResult;
 import org.example.goalinproject.promotion.enums.TransactionStatus;
 import org.example.goalinproject.promotion.enums.VoucherStatus;
 import org.example.goalinproject.promotion.service.PromotionService;
+import org.example.goalinproject.referral.service.ReferralService;
 import org.example.goalinproject.repository.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -68,7 +69,8 @@ public class CoachingClassServiceImpl implements CoachingClassService {
     private final PromotionService promotionService;
     private final VoucherRepository voucherRepository;
     private final ReferralCodeRepository referralCodeRepository;
-
+    private final ReferralService referralService;
+    private final VoucherHistoryLogRepository voucherHistoryLogRepository;
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
 
@@ -137,44 +139,61 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
         // 1. TÍNH TOÁN TIỀN CỌC GỐC & KHỞI TẠO BIẾN
-        BigDecimal originalDeposit = pathway.getPrice().multiply(new BigDecimal("0.30"));
-        BigDecimal finalDepositAmount = originalDeposit;
+        BigDecimal originalPrice = pathway.getPrice();
+        BigDecimal originalDeposit = originalPrice.multiply(new BigDecimal("0.30"));
+        BigDecimal totalDiscount = BigDecimal.ZERO;
         Long voucherIssuanceId = null;
         Long referralCodeId = null;
 
         // 2. LOGIC VOUCHER (Tính giảm giá trên số tiền cọc)
         if (request.getVoucherCode() != null && !request.getVoucherCode().isEmpty()) {
             VoucherValidateResult vRes = promotionService.validateVoucher(
-                    request.getVoucherCode(), originalDeposit, pathwayId, currentUser
+                    request.getVoucherCode(), originalPrice, pathwayId, currentUser
             );
-
-            finalDepositAmount = finalDepositAmount.subtract(vRes.getDiscountAmount());
+            totalDiscount = totalDiscount.add(vRes.getDiscountAmount());
             Voucher voucherEntity = voucherRepository.findByCode(request.getVoucherCode())
                     .orElseThrow(() -> new AppException(ErrorCode.VOUCHER_NOT_FOUND));
+
+            // Khóa Voucher tạm thời
+            voucherEntity.setUsedCount((voucherEntity.getUsedCount() == null ? 0 : voucherEntity.getUsedCount()) + 1);
+            if (voucherEntity.getUsageLimit() != null && voucherEntity.getUsedCount() >= voucherEntity.getUsageLimit()) {
+                voucherEntity.setStatus(VoucherStatus.DISABLED);
+            }
+            voucherRepository.save(voucherEntity);
 
             VoucherIssuance issuance = new VoucherIssuance();
             issuance.setVoucherId(voucherEntity.getId());
             issuance.setStudentId(student.getId());
             issuance.setIssuedReason("Đặt cọc 30% Gói: " + pathway.getName());
-            issuance.setUsedAt(null); // Sẽ update khi thanh toán xong
+            issuance.setUsedAt(null); // Tạm khóa
             issuance = voucherIssuanceRepository.save(issuance);
             voucherIssuanceId = issuance.getId();
+
+            // 🔥 GHI LOG LỊCH SỬ: ĐÃ KHÓA
+            VoucherHistoryLog logEntry = new VoucherHistoryLog();
+            logEntry.setVoucherId(voucherEntity.getId());
+            logEntry.setVoucherIssuanceId(issuance.getId());
+            logEntry.setStudentId(student.getId());
+            logEntry.setAction("LOCKED");
+            logEntry.setNote("Tạm khóa Voucher cho giao dịch chờ cọc VNPay.");
+            voucherHistoryLogRepository.save(logEntry);
         }
 
         // 3. LOGIC REFERRAL
         if (request.getReferralCode() != null && !request.getReferralCode().isEmpty()) {
             ReferralValidateResult rRes = promotionService.validateReferral(request.getReferralCode(), userId);
-            finalDepositAmount = finalDepositAmount.subtract(rRes.getDiscountAmount());
+            totalDiscount = totalDiscount.add(rRes.getDiscountAmount());
             if ("REFERRAL".equals(rRes.getType())) {
                 ReferralCode ref = referralCodeRepository.findByCode(request.getReferralCode()).orElse(null);
                 if (ref != null) referralCodeId = ref.getId();
             }
         }
-
-        if (finalDepositAmount.compareTo(BigDecimal.ZERO) < 0) {
-            finalDepositAmount = BigDecimal.ZERO;
+        BigDecimal finalTotalPrice = originalPrice.subtract(totalDiscount);
+        if (finalTotalPrice.compareTo(BigDecimal.ZERO) < 0) finalTotalPrice = BigDecimal.ZERO;
+        BigDecimal finalDepositAmount = originalDeposit;
+        if (finalTotalPrice.compareTo(originalDeposit) < 0) {
+            finalDepositAmount = finalTotalPrice;
         }
-
         // 4. LƯU BOOKING
         ClassBooking booking = new ClassBooking();
         booking.setStudentId(userId);
@@ -182,7 +201,8 @@ public class CoachingClassServiceImpl implements CoachingClassService {
         booking.setPathwayId(pathway.getId());
         booking.setTargetSessionIndex(1);
         booking.setStatus(BookingStatus.PENDING_DEPOSIT);
-        booking.setDepositAmount(finalDepositAmount); // Ghi nhận tiền cọc cuối cùng phải trả
+        booking.setDepositAmount(finalDepositAmount);
+        booking.setDiscountAmount(totalDiscount);
         booking = classBookingRepository.save(booking);
 
         if (request.getAvailableSlots() != null && !request.getAvailableSlots().isEmpty()) {
@@ -202,7 +222,7 @@ public class CoachingClassServiceImpl implements CoachingClassService {
             booking.setStatus(BookingStatus.WAITING);
             classBookingRepository.save(booking);
 
-            markVoucherAsUsed(voucherIssuanceId); // Cập nhật voucher đã dùng
+            markVoucherAsUsed(voucherIssuanceId, null); // 🔥 Gọi hàm cập nhật log
 
             PaymentTransaction txn = PaymentTransaction.builder()
                     .userId(userId).studentId(student.getId())
@@ -211,7 +231,12 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                     .provider("SYSTEM_FREE").currency("VND").txnRef(txnRef)
                     .voucherIssuanceId(voucherIssuanceId).referralCodeId(referralCodeId)
                     .paymentTime(LocalDateTime.now()).build();
-            paymentTransactionRepository.save(txn);
+            txn = paymentTransactionRepository.save(txn);
+
+            // 🔥 TẠO REFERRAL PENDING NGAY SAU KHI CỌC THÀNH CÔNG
+            if (referralCodeId != null) {
+                referralService.processReferralSuccess(txn.getId());
+            }
 
             return PaymentRedirectResponse.builder()
                     .status(BookingStatus.WAITING.name())
@@ -237,8 +262,6 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                 booking.setStatus(BookingStatus.WAITING);
                 classBookingRepository.save(booking);
 
-                markVoucherAsUsed(voucherIssuanceId); // Cập nhật voucher đã dùng
-
                 PaymentTransaction txn = PaymentTransaction.builder()
                         .userId(userId).studentId(student.getId())
                         .amount(finalDepositAmount).originalAmount(originalDeposit)
@@ -246,13 +269,20 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                         .provider("WALLET").currency("VND").txnRef(txnRef)
                         .voucherIssuanceId(voucherIssuanceId).referralCodeId(referralCodeId)
                         .paymentTime(LocalDateTime.now()).build();
-                paymentTransactionRepository.save(txn);
+                txn = paymentTransactionRepository.save(txn);
+
+                markVoucherAsUsed(voucherIssuanceId, txn.getId());
+
+                // 🔥 TẠO REFERRAL PENDING
+                if (referralCodeId != null) {
+                    referralService.processReferralSuccess(txn.getId());
+                }
 
                 return PaymentRedirectResponse.builder()
                         .status(BookingStatus.WAITING.name())
                         .bookingId(booking.getId()).paymentUrl(null).build();
             } else {
-                throw new AppException(ErrorCode.INVALID_REQUEST); // Không đủ số dư ví
+                throw new AppException(ErrorCode.INVALID_REQUEST);
             }
         }
 
@@ -272,21 +302,23 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                 .bookingId(booking.getId()).paymentUrl(paymentUrl).build();
     }
 
-    private void markVoucherAsUsed(Long issuanceId) {
+    private void markVoucherAsUsed(Long issuanceId, Long transactionId) {
         if (issuanceId != null) {
-            // 1. Tìm bản ghi phát hành (Issuance)
             voucherIssuanceRepository.findById(issuanceId).ifPresent(issuance -> {
                 issuance.setUsedAt(LocalDateTime.now());
                 voucherIssuanceRepository.save(issuance);
 
-                // 2. 🔥 FIX LỖI Ở ĐÂY: Dùng voucherRepository để tìm Voucher gốc
                 voucherRepository.findById(issuance.getVoucherId()).ifPresent(voucher -> {
-                    voucher.setUsedCount((voucher.getUsedCount() == null ? 0 : voucher.getUsedCount()) + 1);
-                    if (voucher.getUsageLimit() != null && voucher.getUsedCount() >= voucher.getUsageLimit()) {
-                        voucher.setStatus(org.example.goalinproject.promotion.enums.VoucherStatus.DISABLED);
-                    }
                     voucherRepository.save(voucher);
                 });
+                VoucherHistoryLog logEntry = new VoucherHistoryLog();
+                logEntry.setVoucherId(issuance.getVoucherId());
+                logEntry.setVoucherIssuanceId(issuance.getId());
+                logEntry.setStudentId(issuance.getStudentId());
+                logEntry.setAction("APPLIED");
+                logEntry.setReferenceTxnId(transactionId);
+                logEntry.setNote("Sử dụng Voucher để đặt cọc Lộ trình.");
+                voucherHistoryLogRepository.save(logEntry);
             });
         }
     }
@@ -306,7 +338,24 @@ public class CoachingClassServiceImpl implements CoachingClassService {
         CoachingPathway pathway = coachingPathwayRepository.findById(booking.getPathwayId())
                 .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy Gói Lộ Trình gốc."));
 
-        BigDecimal finalAmount = pathway.getPrice().multiply(new BigDecimal("0.70"));
+        // 🔥 LOGIC MỚI: TÍNH CHUẨN XÁC SỐ TIỀN ĐỢT 2
+        BigDecimal originalPrice = pathway.getPrice();
+        BigDecimal totalDiscount = booking.getDiscountAmount() != null ? booking.getDiscountAmount() : BigDecimal.ZERO;
+        BigDecimal depositPaid = booking.getDepositAmount() != null ? booking.getDepositAmount() : BigDecimal.ZERO;
+
+        // Số tiền còn lại = Giá gốc - Giảm giá - Đã cọc
+        BigDecimal finalAmount = originalPrice.subtract(totalDiscount).subtract(depositPaid);
+
+        // Nếu Voucher quá khủng (VD giảm 100%), khách đã đóng đủ từ đợt cọc -> Tự động confirm
+        if (finalAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            confirmClassAndAddStudent(booking, userId, matchedClassId);
+            return PaymentRedirectResponse.builder()
+                    .status("CONFIRMED")
+                    .bookingId(booking.getId())
+                    .paymentUrl(null)
+                    .build();
+        }
+
         BigDecimal amountToPayCash = finalAmount;
 
         if (Boolean.TRUE.equals(request.getUseCredit())) {
@@ -539,7 +588,26 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                         classParticipationRepository.save(participation);
                     });
         }
+        //TÌM GIAO DỊCH THANH TOÁN CỦA BOOKING NÀY ĐỂ THU HỒI REFERRAL & VOUCHER
+        // Giả sử ta tìm các PaymentTransaction thành công của user này cho pathway này
+        List<PaymentTransaction> txns = paymentTransactionRepository.findByUserIdAndStatus(userId, TransactionStatus.PAID);
+        for (PaymentTransaction txn : txns) {
+            // Cần check txn này có thuộc về Booking hiện tại không (Dựa vào txnRef chứa booking.getId())
+            if (txn.getTxnRef() != null && txn.getTxnRef().contains("_" + booking.getId() + "_")) {
 
+                // 1. Thu hồi hoa hồng giới thiệu
+                referralService.cancelReferralReward(txn.getId());
+
+                // 2. Nhả lại Voucher
+                if (txn.getVoucherIssuanceId() != null) {
+                    promotionService.restoreVoucher(txn.getVoucherIssuanceId(), txn.getId());
+                }
+
+                // 3. Đổi status giao dịch thành REFUNDED
+                txn.setStatus(TransactionStatus.REFUNDED);
+                paymentTransactionRepository.save(txn);
+            }
+        }
         BigDecimal refundAmount = preview.getRefundAmount();
 
         // 🔥 CẬP NHẬT 3: NẾU LÀ CA ĐANG HỌC DỞ (isLearning) -> KHÔNG CỘNG TIỀN TỰ ĐỘNG
@@ -583,4 +651,5 @@ public class CoachingClassServiceImpl implements CoachingClassService {
                 .refundTo("INTERNAL_CREDIT")
                 .build();
     }
+
 }

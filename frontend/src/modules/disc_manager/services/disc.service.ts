@@ -463,6 +463,24 @@ class DiscService {
   deleteTemplate(id: number) {
     return request.delete<any, ApiResponse<any>>(`/admin/disc/templates/${id}`);
   }
+
+  // --- THÊM MỚI TỪ ĐÂY ---
+  // Tải file Excel mẫu
+  downloadHollandTemplate() {
+    return request.get<any, Blob>('/admin/holland/questions/excel-template', {
+      responseType: 'blob' // Bắt buộc để tải file
+    });
+  }
+
+  // Import file Excel
+  importHollandQuestions(file: File, isOverwrite: boolean) {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('isOverwrite', String(isOverwrite));
+    return request.post<any, ApiResponse<any>>('/admin/holland/questions/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+  }
 }
 
 export default new DiscService();

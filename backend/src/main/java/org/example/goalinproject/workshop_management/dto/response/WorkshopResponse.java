@@ -21,4 +21,10 @@ public class WorkshopResponse {
     private String operatorStatus;
     private String googleEventId;
     private Long feedbackFormId;
+    private Long instructorId;
+    private Boolean isAdminCreated;
+    private String instructorName;
+    private String instructorEmail;
+    private String operatorName;
+    private String operatorEmail;
 }

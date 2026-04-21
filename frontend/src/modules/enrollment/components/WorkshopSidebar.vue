@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Video, ArrowRight, ShieldCheck, Share2 } from 'lucide-vue-next';
+import { computed } from 'vue';
 
 const props = defineProps<{
   workshopInfo: any;
@@ -7,7 +8,14 @@ const props = defineProps<{
   isAlreadyRegistered: boolean;
 }>();
 
-const emit = defineEmits(['register', 'share']);
+// 2. Khai báo emits TRƯỚC
+const emit = defineEmits(['register', 'share', 'join']);
+
+// 3. Khai báo computed SAU KHI ĐÃ CÓ PROPS
+const isTimeToLearn = computed(() => {
+  if (!props.workshopInfo?.startDate) return false;
+  return new Date(props.workshopInfo.startDate).getTime() <= Date.now();
+});
 
 // Formatters cục bộ an toàn (chống null)
 const formatPrice = (val: number) => {
@@ -67,7 +75,7 @@ const formatTime = (dateStr: string) => {
         :disabled="classStatus !== 'open' || isAlreadyRegistered || !workshopInfo?.classId"
         class="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold py-4 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 group mb-3 disabled:opacity-70 disabled:cursor-not-allowed"
       >
-        {{ isAlreadyRegistered ? 'Đã đăng ký tham gia' : (!workshopInfo?.classId ? 'Sắp mở cổng đăng ký' : (classStatus === 'open' ? 'Đăng ký tham gia ngay' : 'Đã hết chỗ')) }}
+        {{ isAlreadyRegistered ? 'Đã đăng ký tham gia' : (!workshopInfo?.classId ? 'Sắp mở cổng đăng ký' : (classStatus === 'expired' ? 'Sự kiện đã kết thúc' : (classStatus === 'full' ? 'Đã hết chỗ' : 'Đăng ký tham gia ngay'))) }}
         <ArrowRight v-if="classStatus === 'open' && !isAlreadyRegistered && workshopInfo?.classId" class="w-5 h-5 group-hover:translate-x-1 transition-transform" />
       </button>
 

@@ -1,3 +1,4 @@
+// frontend/src/modules/coaching_group/pages/MatchedCheckoutPage.vue
 <template>
   <div class="min-h-screen bg-gray-50 py-10 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
     <div class="max-w-2xl w-full">
@@ -41,13 +42,18 @@
               <span class="font-medium text-gray-700">{{ formatCurrency(totalPrice) }}</span>
             </div>
 
-            <div class="flex justify-between items-center text-sm">
-              <span class="text-gray-500">Đã đặt cọc (30%):</span>
-              <span class="font-medium text-green-600">- {{ formatCurrency(depositAmount) }}</span>
+            <div v-if="discountAmount > 0" class="flex justify-between items-center text-sm mt-2 text-green-600">
+              <span>Đã trừ Khuyến mãi đợt 1:</span>
+              <span class="font-medium">- {{ formatCurrency(discountAmount) }}</span>
             </div>
 
-            <div class="flex justify-between items-center pt-4 border-t border-gray-200">
-              <span class="font-bold text-gray-800 text-lg">Cần thanh toán nốt (70%):</span>
+            <div class="flex justify-between items-center text-sm mt-2">
+              <span class="text-gray-500">Đã đặt cọc (30%):</span>
+              <span class="font-medium text-indigo-600">- {{ formatCurrency(depositAmount) }}</span>
+            </div>
+
+            <div class="flex justify-between items-center pt-4 border-t border-gray-200 mt-4">
+              <span class="font-bold text-gray-800 text-lg">Cần thanh toán nốt:</span>
               <span class="font-black text-indigo-600 text-2xl">{{ formatCurrency(finalAmount) }}</span>
             </div>
           </div>
@@ -123,10 +129,16 @@ const useCredit = ref(false);
 
 const journeyStatus = computed(() => store.journeyStatus);
 
-// ==== TÍNH TOÁN TIỀN BẠC ====
+// ==== 🔥 FIX LOGIC TÍNH TOÁN TIỀN BẠC CHUẨN XÁC ====
 const depositAmount = computed(() => journeyStatus.value?.depositAmount || 0);
 const totalPrice = computed(() => journeyStatus.value?.totalPrice || 0);
-const finalAmount = computed(() => journeyStatus.value?.finalAmount || 0);
+const discountAmount = computed(() => journeyStatus.value?.discountAmount || 0);
+
+// Tự động tính toán số tiền còn lại (Giá gốc - Khuyến mãi - Cọc) thay vì tin tưởng mù quáng vào API
+const finalAmount = computed(() => {
+  const calculated = totalPrice.value - discountAmount.value - depositAmount.value;
+  return Math.max(0, calculated);
+});
 
 const walletDeduction = computed(() => {
   if (!useCredit.value) return 0;

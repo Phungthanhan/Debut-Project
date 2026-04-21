@@ -270,7 +270,7 @@ const handleSelectTest = (id: number) => {
             class="w-full md:w-7/12 flex flex-col justify-center text-left py-4"
           >
             <h2
-              class="text-3xl md:text-4xl lg:text-5xl font-black text-slate-950 mb-4 leading-tight group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-slate-950 group-hover:to-slate-700 transition-all duration-300"
+              class="text-3xl md:text-4xl lg:text-5xl font-black text-slate-950 mb-4 leading-normal pb-2 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-slate-950 group-hover:to-slate-700 transition-all duration-300"
             >
               {{ item.displayName }}
             </h2>

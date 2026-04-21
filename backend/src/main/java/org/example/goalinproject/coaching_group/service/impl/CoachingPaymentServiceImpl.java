@@ -134,9 +134,6 @@ public class CoachingPaymentServiceImpl implements CoachingPaymentService {
     // =================================================================
     // HÀM PRIVATE: XỬ LÝ KHI GIAO DỊCH VNPAY THÀNH CÔNG (MÃ 00)
     // =================================================================
-    // =================================================================
-    // HÀM PRIVATE: XỬ LÝ KHI GIAO DỊCH VNPAY THÀNH CÔNG (MÃ 00)
-    // =================================================================
     private void processSuccessfulPayment(PaymentTransaction txn, String vnp_TransactionNo) {
         // 1. Cập nhật giao dịch thành công
         txn.setStatus(TransactionStatus.PAID);
@@ -170,6 +167,7 @@ public class CoachingPaymentServiceImpl implements CoachingPaymentService {
                     else if ("FIN".equals(prefix)) {
                         booking.setStatus(BookingStatus.CONFIRMED);
                         booking.setIsFullyPaid(true);
+                        booking.setWaitingSince(LocalDateTime.now());
                         classBookingRepository.save(booking);
 
                         ClassParticipation participation = new ClassParticipation();
@@ -177,6 +175,7 @@ public class CoachingPaymentServiceImpl implements CoachingPaymentService {
                         Long profileId = studentProfileRepository.findByUserId(booking.getStudentId()).get().getId();
                         participation.setStudentId(profileId);
                         participation.setLeadStatus(org.example.goalinproject.class_preparation.enums.LeadStatus.CONVERTED);
+                        participation.setStatus(org.example.goalinproject.enrollment.enums.ParticipationStatus.REGISTERED);
                         classParticipationRepository.save(participation);
 
                         log.info("Booking {} CONFIRMED. Student {} officially joined class {}.",

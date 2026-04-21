@@ -1,7 +1,8 @@
+// frontend/src/modules/coaching_group/pages/PathwayBookingPage.vue
 <template>
   <div class="min-h-screen bg-gray-50 py-10 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-5xl mx-auto">
-      
+    
+    <div v-if="!isSuccessMode && !isErrorMode" class="max-w-5xl mx-auto">
       <BaseButton variant="ghost" class="mb-6 text-gray-500 hover:text-indigo-600 font-medium px-0" @click="$router.back()">
         <el-icon class="mr-1"><Back /></el-icon> Quay lại Lộ trình đề xuất
       </BaseButton>
@@ -20,17 +21,46 @@
               Gói lộ trình gồm <strong>{{ pathway.totalSessions || 'nhiều' }} buổi học</strong> chuyên sâu. Bạn chỉ cần đặt cọc 1 lần, AI của chúng tôi sẽ tự động phân tích tính cách và ghép bạn vào các lớp học phù hợp nhất.
             </p>
 
-            <div class="space-y-4 mb-6">
-              <div class="flex justify-between items-center py-3 border-b border-gray-200 border-dashed">
-                <span class="text-gray-600">Học phí trọn gói</span>
-                <span class="font-bold text-gray-800">{{ formatCurrency(pathway.price || pathway.defaultPrice) }}</span>
-              </div>
-              <div class="flex justify-between items-center py-3">
-                <div>
-                  <span class="font-bold text-indigo-700 text-lg">Tiền cọc gốc (30%)</span>
+            <div class="mb-8 relative bg-white p-6 md:p-8 rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+              <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-indigo-500 via-purple-500 to-orange-500"></div>
+              
+              <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-6 flex items-center gap-2">
+                <el-icon class="text-sm"><Document /></el-icon> Chi tiết thanh toán
+              </h3>
+
+              <div class="space-y-4">
+                <div class="flex justify-between items-center">
+                  <span class="text-gray-600 font-medium">Học phí Lộ trình (Trọn gói)</span>
+                  <span class="font-bold text-gray-800 text-lg">{{ formatCurrency(originalPrice) }}</span>
                 </div>
-                <span class="text-lg font-bold text-gray-500 line-through" v-if="promoStore.voucherDiscount > 0">{{ formatCurrency(depositAmount) }}</span>
-                <span v-else class="text-xl font-bold text-indigo-600">{{ formatCurrency(depositAmount) }}</span>
+                
+                <div v-if="totalDiscountAmount > 0" class="flex justify-between items-center text-emerald-700 bg-emerald-50/80 p-3 rounded-xl border border-emerald-100">
+                  <span class="font-bold flex items-center gap-2">
+                    <Ticket class="w-4 h-4 text-emerald-500"/> Khuyến mãi áp dụng
+                  </span>
+                  <span class="font-black text-lg">- {{ formatCurrency(totalDiscountAmount) }}</span>
+                </div>
+
+                <div v-if="totalDiscountAmount > 0" class="flex justify-between items-center pb-5 border-b border-gray-200 border-dashed">
+                  <span class="text-gray-800 font-bold">Thành tiền (Sau KM)</span>
+                  <span class="font-bold text-gray-900 text-lg">{{ formatCurrency(finalTotalPrice) }}</span>
+                </div>
+
+                <div class="flex justify-between items-center pt-2">
+                  <div class="flex flex-col">
+                    <span class="text-gray-800 font-bold text-base">Cọc giữ chỗ đợt 1</span>
+                    <span class="text-xs text-gray-400 mt-0.5 font-medium">(Mặc định 30% học phí gốc)</span>
+                  </div>
+                  <span class="text-2xl font-black text-indigo-600">{{ formatCurrency(depositAmount) }}</span>
+                </div>
+
+                <div class="flex justify-between items-center mt-4 border-t border-gray-100 bg-gray-50 p-4 rounded-xl">
+                  <div class="flex flex-col">
+                    <span class="text-gray-600 font-semibold">Thanh toán đợt 2</span>
+                    <span class="text-[11px] text-orange-500 font-medium mt-0.5">*Chỉ đóng phần này sau khi đã ghép lớp thành công</span>
+                  </div>
+                  <span class="font-black text-gray-600 text-lg">{{ formatCurrency(finalTotalPrice - finalDepositAmount) }}</span>
+                </div>
               </div>
             </div>
 
@@ -68,8 +98,8 @@
             </div>
 
             <div class="flex justify-between items-center py-4 border-t border-gray-200 mb-6">
-              <span class="font-bold text-gray-800 text-lg">Cần thanh toán</span>
-              <span class="text-2xl font-black text-indigo-600">{{ formatCurrency(finalDepositAmount) }}</span>
+              <span class="font-bold text-gray-800 text-lg">Cần thanh toán hôm nay</span>
+              <span class="text-3xl font-black text-indigo-600">{{ formatCurrency(finalDepositAmount) }}</span>
             </div>
 
             <h3 class="font-bold text-gray-800 mb-3">Phương thức thanh toán</h3>
@@ -92,7 +122,10 @@
                      :class="paymentMethod === 'WALLET' ? 'border-indigo-600' : 'border-gray-300'">
                   <div class="w-2.5 h-2.5 rounded-full bg-indigo-600" v-if="paymentMethod === 'WALLET'"></div>
                 </div>
-                <div class="flex-1 font-bold text-gray-800">Ví Tín Dụng</div>
+                <div class="flex-1">
+                  <div class="font-bold text-gray-800">Ví Tín Dụng</div>
+                  <div class="text-xs text-orange-600 mt-0.5 font-medium">Số dư hiện tại: {{ formatCurrency(store.walletBalance || 0) }}</div>
+                </div>
                 <el-icon class="text-xl text-orange-500"><Wallet /></el-icon>
               </label>
             </div>
@@ -181,6 +214,30 @@
         <p class="text-gray-500">Đang tải thông tin Lộ trình...</p>
       </div>
     </div>
+
+    <SystemResult 
+      v-else-if="isSuccessMode"
+      type="success"
+      title="Thanh toán Cọc thành công!"
+      message="Tuyệt vời! Bạn đã được thêm vào Bể chờ. Hệ thống AI đang quét và ghép lớp cho bạn."
+      :details="resultDetails"
+      primaryText="Đến Bể chờ ngay"
+      secondaryText="Về Không gian học tập"
+      @primary="$router.push('/enrollment/coaching-group/waiting-pool')"
+      @secondary="$router.push('/enrollment/my-learning')"
+    />
+
+    <SystemResult 
+      v-else-if="isErrorMode"
+      type="error"
+      title="Giao dịch thất bại"
+      :message="resultMessage"
+      :details="resultDetails"
+      primaryText="Thử lại"
+      secondaryText="Quay lại Lộ trình đề xuất"
+      @primary="isErrorMode = false"
+      @secondary="$router.back()"
+    />
   </div>
 
   <el-dialog
@@ -213,12 +270,13 @@ import { useEnrollmentStore } from '@/modules/enrollment/store';
 import { EnrollmentAPI } from '@/modules/enrollment/services/api';
 import { TermService } from '@/modules/terms/service/term.service';
 
-import { Back, CreditCard, Wallet, Plus, Select, InfoFilled, Loading } from '@element-plus/icons-vue';
+import { Back, CreditCard, Wallet, Plus, Select, InfoFilled, Loading, Document } from '@element-plus/icons-vue';
 import { Ticket, ChevronRight, CheckCircle2, Loader2 } from 'lucide-vue-next';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { BookingSlotDto } from '../services/coaching_group.service';
 import BaseButton from '@/shared/components/base/BaseButton.vue';
 import BaseBadge from '@/shared/components/base/BaseBadge.vue';
+import SystemResult from '@/shared/components/base/SystemResult.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -236,6 +294,12 @@ const selectedVoucherCode = ref("");
 const referralInput = ref("");
 const myVouchers = ref<any[]>([]);
 const isCheckingReferral = ref(false);
+
+// State Component SystemResult
+const isSuccessMode = ref(false);
+const isErrorMode = ref(false);
+const resultMessage = ref("");
+const resultDetails = ref<any[]>([]);
 
 const daysOfWeek = [
   { label: 'T2', value: 'MON' }, { label: 'T3', value: 'TUE' },
@@ -268,16 +332,32 @@ const getLabel = (dayVal: string, timeVal: string) => {
 
 const pathway = computed(() => store.getPathwayById(pathwayId));
 
-const depositAmount = computed(() => {
+// Tính giá gốc của Lộ trình
+const originalPrice = computed(() => {
   if (!pathway.value) return 0;
-  const price = pathway.value.price || pathway.value.defaultPrice || 0;
-  return Math.round(price * 0.3);
+  return pathway.value.price || pathway.value.defaultPrice || 0;
 });
 
-// Tiền cuối cùng = Tiền cọc - Voucher
-const finalDepositAmount = computed(() => {
-  const total = depositAmount.value - promoStore.voucherDiscount;
+// Tiền cọc gốc luôn là 30% của giá trị khóa học
+const depositAmount = computed(() => {
+  return Math.round(originalPrice.value * 0.3);
+});
+
+// Tổng tiền khuyến mãi (Gồm Voucher và Referral)
+const totalDiscountAmount = computed(() => {
+  return promoStore.voucherDiscount || 0;
+});
+
+// Tổng tiền cần thanh toán cho CẢ KHÓA HỌC sau khi trừ KM
+const finalTotalPrice = computed(() => {
+  const total = originalPrice.value - totalDiscountAmount.value;
   return total > 0 ? total : 0;
+});
+
+// 🎯 ĐÂY LÀ TRÁI TIM LOGIC: Tiền cọc đợt 1
+// Bằng 30% gốc. Trừ phi khách được giảm khủng đến mức Tổng tiền còn thấp hơn cả tiền cọc 30%
+const finalDepositAmount = computed(() => {
+  return Math.min(depositAmount.value, finalTotalPrice.value);
 });
 
 const formatCurrency = (val: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
@@ -287,8 +367,12 @@ onMounted(async () => {
   if (!pathway.value) {
     await store.fetchSuggestedPathways();
   }
-  if (depositAmount.value > 0) {
-    loadVouchers(depositAmount.value);
+  
+  // 🔥 FETCH SỐ DƯ VÍ
+  await store.fetchWalletBalance();
+
+  if (originalPrice.value > 0) {
+    loadVouchers(originalPrice.value);
   }
   
   try {
@@ -318,7 +402,7 @@ const handleVoucherSelect = async () => {
   }
   try {
     promoStore.isCheckingPromo = true;
-    await promoStore.checkVoucher(selectedVoucherCode.value, undefined, pathwayId, depositAmount.value);
+    await promoStore.checkVoucher(selectedVoucherCode.value, undefined, pathwayId, originalPrice.value);
     ElMessage.success("Áp dụng mã giảm giá thành công!");
   } catch (e: any) {
     const errorMsg = e.response?.data?.message || promoStore.promoError || "Mã giảm giá không hợp lệ.";
@@ -355,7 +439,7 @@ const clearPromo = () => {
   selectedVoucherCode.value = "";
 };
 
-// ================= LOGIC THANH TOÁN ĐÃ MERGE =================
+// ================= LOGIC THANH TOÁN =================
 const handleCheckout = async () => {
   if (selectedSlots.value.length === 0) {
     ElMessage.warning('Vui lòng chọn ít nhất 1 khoảng thời gian bạn có thể học!');
@@ -380,7 +464,7 @@ const handleCheckout = async () => {
         }
       );
     } catch (e) {
-      return; // Hủy nếu người dùng không đồng ý
+      return; 
     }
   }
 
@@ -406,15 +490,25 @@ const handleCheckout = async () => {
       if (paymentMethod.value === 'VNPAY' && result.paymentUrl) {
         window.location.href = result.paymentUrl;
       } else {
-        ElMessageBox.alert('Thanh toán cọc thành công! Bạn đã được thêm vào Bể chờ để AI quét lớp.', 'Hoàn tất', {
-          confirmButtonText: 'Đến Bể chờ', type: 'success',
-          callback: () => router.push('/enrollment/coaching-group/waiting-pool') 
-        });
+        // 🔥 HIỂN THỊ MÀN HÌNH THÀNH CÔNG THAY VÌ CHUYỂN TRANG NGAY
+        resultDetails.value = [
+          { label: 'Sản phẩm', value: pathway.value?.name || 'Lộ trình Coaching' },
+          { label: 'Số tiền đặt cọc', value: formatCurrency(finalDepositAmount.value), highlight: true },
+          { label: 'Phương thức', value: paymentMethod.value === 'WALLET' ? 'Ví tín dụng' : 'Khuyến mãi 100%' },
+        ];
+        isSuccessMode.value = true;
       }
     }
   } catch (e: any) {
+    // 🔥 HIỂN THỊ MÀN HÌNH THẤT BẠI
     const errorMsg = e.response?.data?.message || "Thanh toán thất bại, vui lòng thử lại!";
-    ElMessage.error(errorMsg);
+    resultMessage.value = errorMsg;
+    resultDetails.value = [
+      { label: 'Sản phẩm', value: pathway.value?.name || 'Lộ trình Coaching' },
+      { label: 'Số tiền', value: formatCurrency(finalDepositAmount.value), highlight: true },
+      { label: 'Phương thức', value: paymentMethod.value === 'WALLET' ? 'Ví tín dụng' : 'VNPay' }
+    ];
+    isErrorMode.value = true;
   }
 };
 </script>

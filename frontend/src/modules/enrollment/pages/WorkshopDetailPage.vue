@@ -25,7 +25,6 @@ const isAgreed = ref(false);
 const showTermDialog = ref(false);
 const submittingTerm = ref(false);
 
-// 🌟 2. HÀM FETCH ĐIỀU KHOẢN WORKSHOP
 const fetchClassTerm = async (id: number) => {
   try {
     const res: any = await TermService.getActiveTerm('WORKSHOP');
@@ -67,18 +66,24 @@ const workshopInfo = computed(() => {
   };
 });
 
+// 🔥 KHAI BÁO CÁC COMPUTED CHO PAGE
 const isValidWorkshop = computed(() => workshopInfo.value !== null);
 
 const isAlreadyRegistered = computed(() => {
   if (!workshopInfo.value) return false;
-  const pStatus = (store.currentPackage?.availableClasses?.[0] as any)?.participationStatus;
-  return !!pStatus && pStatus.toUpperCase() !== 'CANCELLED';
+  const myClass = store.myClasses.find(c => c.classId === workshopInfo.value?.classId);
+  return myClass && !['CANCELLED', 'CANCELED'].includes(myClass.participationStatus?.toUpperCase());
 });
 
 const classStatus = computed(() => {
   if (!workshopInfo.value) return 'closed';
   if ((workshopInfo.value?.remainingSlots ?? 0) <= 0) return 'full';
   return workshopInfo.value?.status?.toLowerCase() || 'open';
+});
+
+const isTimeToLearn = computed(() => {
+  if (!workshopInfo.value?.startDate) return false;
+  return new Date(workshopInfo.value.startDate).getTime() <= Date.now();
 });
 
 const calculatedAgenda = computed(() => {
@@ -136,10 +141,15 @@ const calculatedAgenda = computed(() => {
 
 onMounted(async () => {
   await store.fetchWorkshopDetail(packageId);
+  if (store.myClasses.length === 0) {
+    await store.fetchMyClasses();
+  }
+  
   if (workshopInfo.value && workshopInfo.value.classId) {
     await fetchClassTerm(workshopInfo.value.classId);
   }
 });
+
 const handleRegister = async () => {
   if (!workshopInfo.value || !workshopInfo.value?.classId) {
     ElMessage.warning("Sự kiện này hiện chưa có lớp chính thức để đăng ký.");
@@ -159,7 +169,10 @@ const handleRegister = async () => {
          router.push('/enrollment/my-learning');
       }
     } catch (e: any) {
-       if (e !== 'cancel') ElMessage.error('Đăng ký thất bại!');
+       if (e !== 'cancel') {
+         const errorMessage = e.response?.data?.message || e.message || 'Đăng ký thất bại!';
+         ElMessage.error(errorMessage);
+       }
     }
     return;
   }
@@ -167,17 +180,32 @@ const handleRegister = async () => {
   showBookingWizard.value = true;
 };
 
+const joiningClassId = ref<number | null>(null);
+const handleJoinClass = async () => {
+  if (!workshopInfo.value?.classId) return;
+  joiningClassId.value = workshopInfo.value.classId;
+  try {
+    await store.joinClass(workshopInfo.value.classId);
+    ElMessage.success("Đang chuyển hướng đến phòng Meet...");
+  } catch (error) {
+    ElMessage.error("Chưa tới giờ hoặc không thể lấy link Meet lúc này.");
+  } finally {
+    joiningClassId.value = null;
+  }
+};
+
 const handleAcceptTerm = async () => {
   try {
     submittingTerm.value = true;
-    await TermService.acceptTerm(classTerm.value.id); // Lưu bằng chứng xuống Backend
+    await TermService.acceptTerm(classTerm.value.id); 
     
     isAgreed.value = true;
     showTermDialog.value = false;
     
     handleRegister(); 
-  } catch (error) {
-     ElMessage.error("Có lỗi xảy ra khi xác nhận điều khoản.");
+  } catch (error: any) {
+     const errorMessage = error.response?.data?.message || error.message || "Có lỗi xảy ra khi xác nhận điều khoản.";
+     ElMessage.error(errorMessage);
   } finally {
      submittingTerm.value = false;
   }
@@ -249,11 +277,15 @@ const wizardPkg = computed(() => {
             <div class="flex-1 space-y-6">
               <div class="flex items-center gap-3">
                 <span class="bg-orange-500 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider animate-pulse">Live Workshop</span>
+                
                 <span v-if="classStatus === 'open'" class="bg-green-500/20 text-green-400 border border-green-500/30 text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
                   <span class="w-2 h-2 rounded-full bg-green-500"></span> Đang mở đăng ký
                 </span>
+                <span v-else-if="classStatus === 'expired'" class="bg-gray-500/20 text-gray-400 border border-gray-500/30 text-xs font-bold px-3 py-1 rounded-full">
+                  Sự kiện đã kết thúc
+                </span>
                 <span v-else class="bg-red-500/20 text-red-400 border border-red-500/30 text-xs font-bold px-3 py-1 rounded-full">
-                  Đã đóng đăng ký
+                  Đã hết chỗ / Đóng đăng ký
                 </span>
               </div>
 
@@ -273,11 +305,19 @@ const wizardPkg = computed(() => {
               </div>
 
               <div class="flex items-center gap-4 pt-4">
-                <button @click="handleRegister" :disabled="classStatus !== 'open' || isAlreadyRegistered || !workshopInfo?.classId" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 px-8 rounded-xl shadow-lg shadow-orange-500/30 transition-all transform hover:-translate-y-1 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-                  {{ isAlreadyRegistered ? 'Bạn đã đăng ký' : (!workshopInfo?.classId ? 'Sắp mở cổng đăng ký' : (classStatus === 'open' ? 'Đăng ký giữ chỗ ngay' : 'Đã hết chỗ')) }}
-                  <ArrowRight v-if="classStatus === 'open' && !isAlreadyRegistered && workshopInfo?.classId" class="w-5 h-5" />
+                <button 
+                  @click="isAlreadyRegistered ? handleJoinClass() : handleRegister()"
+                  :disabled="(!isAlreadyRegistered && classStatus !== 'open') || !workshopInfo?.classId || (isAlreadyRegistered && !isTimeToLearn)"
+                  class="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold py-4 px-8 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 group mb-3 disabled:opacity-70 disabled:cursor-not-allowed"
+                >
+                  {{ 
+                    isAlreadyRegistered 
+                      ? (isTimeToLearn ? 'Vào phòng Meet ngay' : 'Chưa đến giờ (Chưa có link)') 
+                      : (!workshopInfo?.classId ? 'Sắp mở cổng đăng ký' : (classStatus === 'expired' ? 'Sự kiện đã kết thúc' : (classStatus === 'full' ? 'Đã hết chỗ' : 'Đăng ký tham gia ngay'))) 
+                  }}
+                  <ArrowRight v-if="classStatus === 'open' && !isAlreadyRegistered && workshopInfo?.classId" class="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </button>
-                <button @click="handleShare" class="bg-white/10 hover:bg-white/20 text-white font-bold py-4 px-6 rounded-xl backdrop-blur-md transition flex items-center gap-2">
+                <button @click="handleShare" class="bg-white/10 hover:bg-white/20 text-white font-bold py-4 px-6 rounded-xl backdrop-blur-md transition flex items-center gap-2 mb-3">
                   <Share2 class="w-5 h-5" /> Chia sẻ
                 </button>
               </div>
@@ -359,7 +399,13 @@ const wizardPkg = computed(() => {
           </div>
 
           <div class="lg:col-span-4">
-             <WorkshopSidebar :workshopInfo="workshopInfo" :classStatus="classStatus" :isAlreadyRegistered="isAlreadyRegistered" @register="handleRegister" @share="handleShare" />
+             <WorkshopSidebar 
+                :workshopInfo="workshopInfo" 
+                :classStatus="classStatus" 
+                :isAlreadyRegistered="isAlreadyRegistered ?? false" 
+                @register="handleRegister" 
+                @share="handleShare" 
+                @join="handleJoinClass"  />
           </div>
 
         </div>

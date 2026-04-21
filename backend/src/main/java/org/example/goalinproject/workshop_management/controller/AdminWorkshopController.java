@@ -5,9 +5,11 @@ import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.constant.WorkshopPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.ClassEntity;
+import org.example.goalinproject.entity.User;
 import org.example.goalinproject.entity.WorkshopProposal;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopClassUpdateRequest;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopRuleRequest;
+import org.example.goalinproject.workshop_management.dto.response.UserSearchResponse;
 import org.example.goalinproject.workshop_management.dto.response.WorkshopProposalResponse;
 import org.example.goalinproject.workshop_management.dto.response.WorkshopResponse;
 import org.example.goalinproject.workshop_management.service.WorkshopService;
@@ -33,11 +35,39 @@ public class AdminWorkshopController {
                 .build();
     }
 
+    // 🌟 API 1: Admin tạo trực tiếp Workshop (Không qua đề xuất)
+    @PostMapping("/workshops")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_MANAGE + "')")
+    public ApiResponse<ClassEntity> createWorkshopDirectly(@RequestBody WorkshopClassUpdateRequest req) {
+        // Lưu ý: Bạn cần phải vào file WorkshopService.java để viết logic cho hàm createWorkshopDirectly này nhé
+        return ApiResponse.<ClassEntity>builder()
+                .result(service.createWorkshopDirectly(req))
+                .build();
+    }
+
     @GetMapping("/workshop-proposals/{id}")
     @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_VIEW + "')")
     public ApiResponse<WorkshopProposal> getProposalDetail(@PathVariable Long id) {
         return ApiResponse.<WorkshopProposal>builder()
                 .result(service.getProposalDetail(id))
+                .build();
+    }
+
+    @DeleteMapping("/workshops/{id}")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_MANAGE + "')")
+    public ApiResponse<String> deleteWorkshop(@PathVariable Long id) {
+        // Lưu ý: Bạn cần phải vào file WorkshopService.java để viết logic cho hàm deleteWorkshop này nhé
+        service.deleteWorkshop(id);
+        return ApiResponse.<String>builder()
+                .result("Đã xóa Workshop thành công")
+                .build();
+    }
+
+    @GetMapping("/instructors")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_VIEW + "')")
+    public ApiResponse<List<User>> getAllInstructors() {
+        return ApiResponse.<List<User>>builder()
+                .result(service.getAllInstructors())
                 .build();
     }
 
@@ -113,5 +143,20 @@ public class AdminWorkshopController {
     @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_VIEW + "')")
     public void exportRegistrations(@PathVariable Long id, HttpServletResponse response) throws IOException {
         service.exportRegistrations(id, response);
+    }
+    @GetMapping("/instructors/search")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_VIEW + "')")
+    public ApiResponse<List<UserSearchResponse>> searchInstructors(@RequestParam String keyword) {
+        return ApiResponse.<List<UserSearchResponse>>builder()
+                .result(service.searchInstructors(keyword))
+                .build();
+    }
+
+    @GetMapping("/operators/search")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_VIEW + "')")
+    public ApiResponse<List<UserSearchResponse>> searchOperators(@RequestParam String keyword) {
+        return ApiResponse.<List<UserSearchResponse>>builder()
+                .result(service.searchOperators(keyword))
+                .build();
     }
 }

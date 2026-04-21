@@ -80,15 +80,23 @@ export const ClassService = {
   },
 
   // Hủy lớp (Open/Confirmed) - Có lý do
-  cancelClass(id: number, reason: string) {
-    // Gửi reason dưới dạng object JSON hoặc text tùy backend
-    // Ở đây mình gửi object { reason: ... } cho chuẩn JSON
-    return request.post(`/admin/classes/${id}/cancel`, { reason }); 
+  // Truyền nguyên cục payload vào luôn
+  cancelClass(id: number, payload: any) {
+    return request.post(`/admin/classes/${id}/cancel`, payload);
   },
+
     closeClass(id: number): Promise<ApiResponse> {
         return request.post(`/admin/classes/${id}/close`);
     },
-    // SỬA LẠI NHƯ SAU:
+
+    scanClass(id: number): Promise<ApiResponse> {
+        return request.post(`/admin/classes/${id}/scan`);
+    },
+
+    // 🌟 THÊM MỚI: API Dừng tìm kiếm SOS
+    stopSOS(id: number): Promise<ApiResponse> {
+        return request.post(`/admin/classes/${id}/stop-sos`);
+    },
 
     // 10. Lấy danh sách học viên
     getClassRegistrations(classId: number) {

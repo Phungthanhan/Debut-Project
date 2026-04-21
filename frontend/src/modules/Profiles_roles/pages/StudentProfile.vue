@@ -1,37 +1,123 @@
 <script setup>
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/modules/auth/stores/auth.store';
 import { useRouter } from 'vue-router';
 import { optimizeCloudinaryAvatar } from '@/shared/utils/cloudinaryHelper';
 import Avatar from '@/shared/components/base/BaseAvatar.vue';
 import Button from '@/shared/components/base/BaseButton.vue';
 import Skeleton from '@/shared/components/base/BaseSkeleton.vue';
-import { ElMessage } from 'element-plus'; // 🌟 Import ElMessage để thông báo
-import axios from 'axios';
+import { ElMessage } from 'element-plus'; 
+import { studentService } from "@/modules/profiles_roles/services/student.service";
+import { uploadService } from "@/modules/profiles_roles/services/upload.service";
 
 const authStore = useAuthStore();
 const loading = ref(false);
 const submitting = ref(false);
-const uploading = ref(false); // Trạng thái khi đang tải ảnh
+const uploading = ref(false);
 const showEditModal = ref(false);
 const router = useRouter();
 
-// Dữ liệu mock/store (Bạn thay bằng việc gọi API thực tế)
 const profile = ref({
-    fullName: authStore.user?.fullName || '',
-    email: authStore.user?.email || '',
+    fullName: '',
+    email: '',
     phone: '',
-    address: '',
-    avatar: authStore.user?.profile?.avatar || '',
+    avatar: '',
     dateOfBirth: '',
     schoolName: '',
-    latestDiscType: 'D - Dominance', 
+    latestDiscType: 'Chưa có dữ liệu',
     status: 'ACTIVE'
 });
 
 const editForm = reactive({ fullName: '', phone: '', avatar: '', dateOfBirth: '', schoolName: '' });
-
 const errors = reactive({ fullName: '', phone: '', dateOfBirth: '', schoolName: '' });
+
+const fetchProfileData = async () => {
+    loading.value = true;
+    try {
+        const res = await studentService.getStudentProfile();
+        const data = res.result || res.data || res;
+        
+        profile.value = {
+            ...profile.value,
+            fullName: data.fullName || authStore.user?.fullName,
+            email: authStore.user?.email,
+            phone: data.phone || '',
+            avatar: data.avatar || authStore.user?.avatar,
+            dateOfBirth: data.dateOfBirth || '',
+            schoolName: data.schoolName || '',
+            status: data.status || 'ACTIVE'
+        };
+    } catch (error) {
+        console.error("Lỗi khi lấy thông tin hồ sơ:", error);
+        ElMessage.error("Không thể tải thông tin hồ sơ");
+    } finally {
+        loading.value = false;
+    }
+};
+
+onMounted(() => {
+    fetchProfileData(); 
+    console.log("Dữ liệu User hiện tại:", authStore.user); // Thêm dòng này để kiểm tra
+});
+
+// 🌟 FIX 2: Gộp toàn bộ Validate vào đây cho chuẩn mực
+const validateField = (field) => {
+    switch (field) {
+        case 'fullName':
+            const nameRegex = /^[a-zA-ZÀ-ỹ\s]+$/;
+            if (!editForm.fullName) errors.fullName = "Họ và tên không được để trống";
+            else if (editForm.fullName.trim().length < 6) errors.fullName = "Họ tên phải từ 6 ký tự trở lên";
+            else if (editForm.fullName.trim().length > 50) errors.fullName = "Họ tên không được quá 50 ký tự";
+            else if (!nameRegex.test(editForm.fullName)) errors.fullName = "Họ tên không được chứa số/ký tự đặc biệt";
+            else errors.fullName = "";
+            break;
+            
+        case 'phone':
+            const phoneRegex = /^(0|84)(3|5|7|8|9)([0-9]{8})$/;
+            // Đã cập nhật: Bắt buộc không được để trống
+            if (!editForm.phone) {
+                errors.phone = "Số điện thoại không được để trống";
+            } else if (!phoneRegex.test(editForm.phone)) {
+                errors.phone = "SĐT không hợp lệ (Ví dụ: 0912345678)";
+            } else {
+                errors.phone = "";
+            }
+            break;
+            
+        case 'schoolName':
+            const specialCharRegex = /[!@#$%^&*()_+={}\[\]:;"'<>?|\\]/;
+            if (editForm.schoolName && editForm.schoolName.length > 100) errors.schoolName = "Tối đa 100 ký tự";
+            else if (specialCharRegex.test(editForm.schoolName)) errors.schoolName = "Trường học chứa ký tự không hợp lệ";
+            else errors.schoolName = "";
+            break;
+            
+        case 'dateOfBirth':
+            if (!editForm.dateOfBirth) {
+                errors.dateOfBirth = "Ngày sinh không được để trống";
+            } else {
+                const selectedDate = new Date(editForm.dateOfBirth);
+                const today = new Date();
+                
+                let age = today.getFullYear() - selectedDate.getFullYear();
+                const m = today.getMonth() - selectedDate.getMonth();
+                if (m < 0 || (m === 0 && today.getDate() < selectedDate.getDate())) {
+                    age--;
+                }
+
+                if (selectedDate > today) {
+                    errors.dateOfBirth = "Ngày sinh không được lớn hơn hiện tại";
+                } else if (age < 14) {
+                    errors.dateOfBirth = "Bạn phải từ đủ 14 tuổi trở lên";
+                } else {
+                    errors.dateOfBirth = "";
+                }
+            }
+            break;
+        }
+};
+const removeAvatar = () => {
+    editForm.avatar = ''; 
+};
 
 const openEditModal = () => {
     editForm.fullName = profile.value.fullName;
@@ -39,115 +125,69 @@ const openEditModal = () => {
     editForm.avatar = profile.value.avatar;
     editForm.dateOfBirth = profile.value.dateOfBirth;
     editForm.schoolName = profile.value.schoolName;
-    
-    // Reset lỗi
     Object.keys(errors).forEach(key => errors[key] = '');
     showEditModal.value = true;
 };
 
-// 🌟 HÀM VALIDATE DỮ LIỆU BỌC THÉP
+
 const validateForm = () => {
-    let isValid = true;
-    Object.keys(errors).forEach(key => errors[key] = ''); // Xóa lỗi cũ
-
-    const nameTrimmed = editForm.fullName.trim();
-    if (!nameTrimmed) {
-        errors.fullName = 'Họ và tên không được để trống';
-        isValid = false;
-    } else if (nameTrimmed.length < 2 || nameTrimmed.length > 50) {
-        errors.fullName = 'Họ và tên phải từ 2 đến 50 ký tự';
-        isValid = false;
-    } else if (/[<>]/.test(nameTrimmed)) {
-        errors.fullName = 'Họ và tên không được chứa ký tự đặc biệt (<, >)';
-        isValid = false;
-    }
-
-    const phoneTrimmed = editForm.phone.trim();
-    if (phoneTrimmed && !/^(0[3|5|7|8|9])+([0-9]{8})\b/.test(phoneTrimmed) || phoneTrimmed.trim().length >10) {
-        errors.phone = 'Số điện thoại chỉ được 10 số (VD: 0912345678)';
-        isValid = false;
-    }
-
-    if (editForm.schoolName && editForm.schoolName.trim().length > 100) {
-        errors.schoolName = 'Tên trường không được vượt quá 100 ký tự';
-        isValid = false;
-    }
-
-    if (editForm.dateOfBirth) {
-        const selectedDate = new Date(editForm.dateOfBirth);
-        const today = new Date();
-        if (selectedDate > today) {
-            errors.dateOfBirth = 'Ngày sinh không được ở tương lai';
-            isValid = false;
-        }
-    }
-
-    return isValid;
+    Object.keys(errors).forEach(field => validateField(field));
+    return !Object.values(errors).some(error => error !== '');
 };
 
-// 🌟 HÀM UPLOAD ẢNH
 const handleUpload = async (event) => {
     const file = event.target.files[0];
-    if (!file) return;
+    if (!file) return; 
 
     if (!file.type.startsWith('image/')) {
         ElMessage.warning('Vui lòng chọn file hình ảnh hợp lệ!');
-        return;
+        return; 
     }
     if (file.size > 5 * 1024 * 1024) {
         ElMessage.warning('Kích thước ảnh tối đa là 5MB!');
-        return;
+        return; 
     }
 
     uploading.value = true;
     try {
         const formData = new FormData();
-        formData.append('file', file);
+        formData.append('file', file); 
         formData.append('folder', 'avatars');
-
-        const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
-        const res = await axios.post('http://localhost:8080/api/v1/files/upload', formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-                Authorization: `Bearer ${token}`
-            }
-        });
-
-        const uploadedUrl = res.data?.result || res.data?.message || res.data;
+        
+        const res = await uploadService.uploadFile(formData);
+        
+        // SỬA TẠI ĐÂY: Ưu tiên lấy link từ trường message
+        const uploadedUrl = res?.message || res?.data?.message || res?.result || res?.data?.result || res?.url;
+        
         if (uploadedUrl && typeof uploadedUrl === 'string' && uploadedUrl.startsWith('http')) {
             editForm.avatar = uploadedUrl;
-            ElMessage.success('Tải ảnh lên thành công!');
+            ElMessage.success('Tải ảnh lên thành công!'); 
         } else {
             ElMessage.error('Không nhận được link ảnh từ server!');
         }
     } catch (error) {
-        ElMessage.error('Lỗi khi tải ảnh lên!');
+        console.error("Lỗi Upload chi tiết:", error);
+        ElMessage.error('Lỗi khi tải ảnh lên! Hãy kiểm tra console.');
     } finally {
         uploading.value = false;
-        event.target.value = ''; // Reset input file để chọn lại ảnh nếu cần
+        event.target.value = ''; 
     }
 };
 
-// 🌟 HÀM CẬP NHẬT VÀ ĐÓNG MODAL
 const handleUpdate = async () => {
-    if (!validateForm()) return; // Dừng lại nếu Validate xịt
+    if (!validateForm()) {
+        ElMessage.warning("Vui lòng kiểm tra lại thông tin!");
+        return;
+    }
 
     submitting.value = true;
     try {
-        // TODO: GỌI API UPDATE Ở ĐÂY (Vd: await StudentService.updateProfile(editForm);)
-
-        // Cập nhật lại giao diện ngay lập tức
-        profile.value.fullName = editForm.fullName;
-        profile.value.phone = editForm.phone;
-        profile.value.schoolName = editForm.schoolName;
-        profile.value.dateOfBirth = editForm.dateOfBirth;
-        if (editForm.avatar) profile.value.avatar = editForm.avatar;
-        
-        // Tắt modal và báo thành công
+        await studentService.updateProfile(editForm);
+        ElMessage.success("Cập nhật thành công!");
+        await fetchProfileData(); 
         showEditModal.value = false;
-        ElMessage.success("Lưu thay đổi thành công!");
     } catch (error) {
-        ElMessage.error("Đã xảy ra lỗi khi lưu thay đổi!");
+        ElMessage.error("Lỗi cập nhật: " + (error.response?.data?.message || "Server Error"));
     } finally {
         submitting.value = false;
     }
@@ -160,118 +200,234 @@ const displayAvatarUrl = computed(() => {
 
 const previewAvatarUrl = computed(() => {
     if (editForm.avatar) return optimizeCloudinaryAvatar(editForm.avatar, 150);
-    return displayAvatarUrl.value;
+    return `https://ui-avatars.com/api/?name=${encodeURIComponent(editForm.fullName || profile.value.fullName || 'S')}&background=random&color=fff`;
 });
 </script>
 
 <template>
-    <div class="max-w-4xl mx-auto p-6 min-h-screen bg-[var(--bg-body)]">
-        <div v-if="loading" class="bg-white rounded-lg p-8 flex flex-col items-center shadow-sm">
-            <Skeleton class="w-24 h-24 rounded-full mb-4" />
-        </div>
+    <div class="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#eefbff] via-white to-[#fff7ed] px-4 py-8 sm:px-6 lg:px-8">
 
-        <div v-else class="bg-[var(--bg-surface)] rounded-[var(--radius-lg)] border border-[var(--border-color)] shadow-[var(--shadow-md)] overflow-hidden">
-            <div class="bg-gradient-to-r from-blue-50 to-indigo-50 px-8 pt-10 pb-16 flex flex-col items-center relative text-center border-b border-blue-100">
-                <div class="absolute top-4 right-4 flex gap-2">
-                    <Button v-if="authStore.user?.authProvider !== 'GOOGLE'" variant="outline" size="sm" class="text-orange-600 border-orange-200 hover:bg-orange-50" @click="router.push({ name: 'student-change-password' })">
-                        <span class="mr-2">🔒</span> Đổi mật khẩu
-                    </Button>
-                    <Button v-else variant="outline" size="sm" class="text-gray-400 border-gray-200 bg-gray-50 cursor-not-allowed" title="Tài khoản liên kết Google không sử dụng tính năng này">
-                        <span class="mr-2">🔒</span> Đổi mật khẩu (Google)
-                    </Button>
-                    <Button variant="outline" size="sm" class="text-blue-600 border-blue-200 hover:bg-blue-100" @click="openEditModal">
-                        <span class="mr-2">✎</span> Chỉnh sửa
-                    </Button>
-                </div>
+        <div class="pointer-events-none absolute right-0 top-0 h-96 w-96 rounded-full bg-gradient-to-br from-orange-100/80 to-transparent blur-3xl"></div>
+        <div class="pointer-events-none absolute bottom-10 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-blue-100/60 blur-3xl"></div>
 
-                <Avatar :src="displayAvatarUrl" :alt="profile.fullName" size="xl" class="border-4 border-white shadow-md mb-4 bg-white object-cover" />
-                <h1 class="text-2xl font-bold text-gray-800 mb-2">{{ profile.fullName }}</h1>
-                
-                <div class="flex items-center gap-2">
-                    <span class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-full border border-emerald-200 uppercase">Học viên</span>
-                    <span v-if="profile.latestDiscType" class="px-3 py-1 bg-purple-100 text-purple-700 text-xs font-bold rounded-full border border-purple-200">
-                        DISC: {{ profile.latestDiscType }}
-                    </span>
-                </div>
-            </div>
-
-            <div class="px-8 py-8 grid grid-cols-1 md:grid-cols-2 gap-8 bg-white">
-                <div class="space-y-6">
-                    <h3 class="text-lg font-semibold text-gray-800 border-b pb-2">Thông tin liên hệ</h3>
-                    <div class="flex items-start gap-3">
-                        <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 shrink-0">✉️</div>
-                        <div><p class="text-xs text-gray-500 font-bold uppercase">Email</p><p class="font-medium text-gray-800">{{ profile.email }}</p></div>
-                    </div>
-                    <div class="flex items-start gap-3">
-                        <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 shrink-0">📱</div>
-                        <div><p class="text-xs text-gray-500 font-bold uppercase">Số điện thoại</p><p class="font-medium text-gray-800">{{ profile.phone || 'Chưa cập nhật' }}</p></div>
-                    </div>
-                </div>
-
-                <div class="space-y-6">
-                    <h3 class="text-lg font-semibold text-gray-800 border-b pb-2">Thông tin học vấn</h3>
-                    <div class="flex items-start gap-3">
-                        <div class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">🏫</div>
-                        <div><p class="text-xs text-gray-500 font-bold uppercase">Trường học</p><p class="font-medium text-gray-800">{{ profile.schoolName || 'Chưa cập nhật' }}</p></div>
-                    </div>
-                    <div class="flex items-start gap-3">
-                        <div class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">🎂</div>
-                        <div><p class="text-xs text-gray-500 font-bold uppercase">Ngày sinh</p><p class="font-medium text-gray-800">{{ profile.dateOfBirth ? new Date(profile.dateOfBirth).toLocaleDateString('vi-VN') : 'Chưa cập nhật' }}</p></div>
+        <div class="relative mx-auto max-w-6xl">
+            <div v-if="loading" class="rounded-[32px] border border-white/70 bg-white/80 p-8 shadow-xl shadow-blue-100/50 backdrop-blur">
+                <div class="flex flex-col items-center gap-4 md:flex-row md:items-start">
+                    <Skeleton class="h-28 w-28 rounded-full" />
+                    <div class="w-full flex-1 space-y-3">
+                        <Skeleton class="h-8 w-2/3 rounded-full" />
+                        <Skeleton class="h-4 w-1/2 rounded-full" />
+                        <Skeleton class="h-24 w-full rounded-3xl" />
                     </div>
                 </div>
             </div>
+
+            <div v-else class="overflow-hidden rounded-[36px] border border-white/80 bg-white/85 shadow-2xl shadow-blue-100/70 backdrop-blur-xl">
+                <div class="relative isolate px-6 pb-10 pt-8 sm:px-10 lg:px-12 lg:pb-12">
+                    <div class="absolute inset-0 -z-10 bg-gradient-to-br from-cyan-50 via-white to-blue-50"></div>
+                    <div class="absolute -left-20 top-4 -z-10 hidden h-72 w-72 rounded-full border-[38px] border-cyan-200/50 md:block"></div>
+                    <div class="absolute right-8 top-8 -z-10 h-32 w-32 rounded-full bg-orange-100/80 blur-2xl"></div>
+
+                    <div class="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+                        <div class="max-w-3xl">
+                            <p class="mb-3 text-xs font-black uppercase tracking-[0.45em] text-cyan-700">Student Profile</p>
+                            <h1 class="text-4xl font-black leading-tight tracking-tight text-slate-900 sm:text-5xl lg:text-6xl">
+                                Hồ sơ của bạn
+                            </h1>
+                            <p class="mt-5 max-w-2xl text-base font-medium leading-8 text-slate-600 sm:text-lg">
+                                Theo dõi thông tin cá nhân và dữ liệu định hướng  để mỗi buổi tư vấn phù hợp hơn với hành trình phát triển của bạn.
+                            </p>
+                        </div>
+
+                        <div class="flex flex-col gap-3 sm:flex-row lg:flex-col xl:flex-row">
+                            <Button v-if="authStore.user?.authProvider !== 'GOOGLE'" variant="outline" size="sm" class="!rounded-2xl border-orange-200 bg-white/80 px-5 py-3 font-bold text-orange-600 shadow-sm hover:bg-orange-50" @click="router.push({ name: 'student-change-password' })">
+                                Đổi mật khẩu
+                            </Button>
+                            <Button v-else variant="outline" size="sm" class="!rounded-2xl border-slate-200 bg-white/70 px-5 py-3 font-bold text-slate-400" title="Tài khoản liên kết Google không sử dụng tính năng này">
+                                Đổi mật khẩu Google
+                            </Button>
+                            <Button variant="outline" size="sm" class="!rounded-2xl border-blue-200 bg-blue-600 px-5 py-3 font-bold text-white shadow-lg shadow-blue-200 hover:bg-blue-700" @click="openEditModal">
+                                Chỉnh sửa hồ sơ
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div class="mt-10 grid gap-6 lg:grid-cols-[360px_1fr]">
+                        <div class="rounded-[32px] border border-white bg-white/90 p-6 shadow-xl shadow-blue-100/60">
+                            <div class="flex flex-col items-center text-center">
+                                <div class="relative">
+                                    <div class="absolute -inset-3 rounded-full bg-gradient-to-br from-cyan-200 to-blue-300 opacity-70 blur"></div>
+                                    <Avatar :src="displayAvatarUrl" :alt="profile.fullName" size="xl" class="relative h-32 w-32 border-4 border-white bg-white object-cover shadow-xl" />
+                                </div>
+                                <h2 class="mt-6 text-2xl font-black text-slate-900">{{ profile.fullName || 'Học viên GoalIn' }}</h2>
+                                <p class="mt-2 text-sm font-semibold text-slate-500">{{ profile.email }}</p>
+
+                                <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
+                                    <span class="rounded-full border border-emerald-200 bg-emerald-50 px-4 py-1.5 text-xs font-black uppercase tracking-wide text-emerald-700">Học viên</span>
+                                    <span v-if="profile.latestDiscType" class="rounded-full border border-indigo-200 bg-indigo-50 px-4 py-1.5 text-xs font-black uppercase tracking-wide text-indigo-700">DISC: {{ profile.latestDiscType }}</span>
+                                </div>
+                            </div>
+
+                            <div class="mt-7 rounded-[26px] bg-gradient-to-br from-slate-900 to-blue-900 p-5 text-white shadow-lg shadow-blue-100">
+                                <p class="text-xs font-black uppercase tracking-[0.28em] text-cyan-200">Growth Journey</p>
+                                <h3 class="mt-3 text-xl font-black">Sẵn sàng cho buổi định hướng tiếp theo</h3>
+                                <p class="mt-3 text-sm leading-6 text-blue-100">Cập nhật hồ sơ giúp mentor hiểu bạn nhanh hơn và đưa ra lộ trình phù hợp hơn.</p>
+                            </div>
+                        </div>
+
+                        <div class="grid gap-5 md:grid-cols-2">
+                            <div class="rounded-[30px] border border-blue-100 bg-white/90 p-6 shadow-lg shadow-blue-100/40 transition hover:-translate-y-1 hover:shadow-xl">
+                                <div class="mb-5 flex items-center justify-between gap-4">
+                                    <div>
+                                        <p class="text-xs font-black uppercase tracking-[0.24em] text-blue-500">Liên hệ</p>
+                                        <h3 class="mt-2 text-xl font-black text-slate-900">Thông tin cá nhân</h3>
+                                    </div>
+                                    <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206A8.959 8.959 0 0112 21" /></svg>
+                                    </div>
+                                </div>
+                                <div class="space-y-4">
+                                    <div class="rounded-2xl bg-slate-50 p-4">
+                                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Email</p>
+                                        <p class="mt-1 break-all font-bold text-slate-800">{{ profile.email || 'Chưa cập nhật' }}</p>
+                                    </div>
+                                    <div class="rounded-2xl bg-slate-50 p-4">
+                                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Số điện thoại</p>
+                                        <p class="mt-1 font-bold text-slate-800">{{ profile.phone || 'Chưa cập nhật' }}</p>
+                                    </div>
+                                    <div class="rounded-2xl bg-slate-50 p-4">
+                                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Ngày sinh</p>
+                                        <p class="mt-1 font-bold text-slate-800">{{ profile.dateOfBirth ? new Date(profile.dateOfBirth).toLocaleDateString('vi-VN') : 'Chưa cập nhật' }}</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="rounded-[30px] border border-cyan-100 bg-white/90 p-6 shadow-lg shadow-cyan-100/40 transition hover:-translate-y-1 hover:shadow-xl">
+                                <div class="mb-5 flex items-center justify-between gap-4">
+                                    <div>
+                                        <p class="text-xs font-black uppercase tracking-[0.24em] text-cyan-600">Định hướng</p>
+                                        <h3 class="mt-2 text-xl font-black text-slate-900">Học tập & mục tiêu</h3>
+                                    </div>
+                                    <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-600">
+                                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                                    </div>
+                                </div>
+                                <div class="space-y-4">
+                                    <div class="rounded-2xl bg-gradient-to-br from-cyan-50 to-blue-50 p-4">
+                                        <p class="text-xs font-bold uppercase tracking-wider text-cyan-600">Trường học / Công tác</p>
+                                        <p class="mt-1 font-bold text-slate-800">{{ profile.schoolName || 'Chưa cập nhật' }}</p>
+                                    </div>
+                                    <div class="rounded-2xl bg-gradient-to-br from-indigo-50 to-purple-50 p-4">
+                                        <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">Kết quả DISC gần nhất</p>
+                                        <p class="mt-1 font-bold text-slate-800">{{ profile.latestDiscType || 'Chưa có dữ liệu' }}</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="md:col-span-2 rounded-[30px] border border-orange-100 bg-gradient-to-br from-white via-orange-50/70 to-cyan-50 p-6 shadow-lg shadow-orange-100/40">
+                                <div class="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+                                    <div class="max-w-2xl">
+                                        <p class="text-xs font-black uppercase tracking-[0.28em] text-orange-500">Booking Orientation</p>
+                                        <h3 class="mt-2 text-2xl font-black text-slate-900">Hoàn thiện hồ sơ để buổi tư vấn chính xác hơn</h3>
+                                        <p class="mt-3 text-sm font-medium leading-7 text-slate-600">Thông tin trường học, mục tiêu và DISC giúp hệ thống gợi ý nội dung định hướng phù hợp với năng lực, tính cách và kế hoạch phát triển của bạn.</p>
+                                    </div>
+                                    <Button variant="outline" class="!rounded-2xl border-blue-200 bg-white px-6 py-3 font-black text-blue-700 shadow-sm hover:bg-blue-50" @click="openEditModal">
+                                        Cập nhật ngay
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <div v-if="showEditModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-                <div class="px-6 py-4 border-b flex justify-between items-center bg-gray-50">
-                    <h3 class="font-bold text-lg text-gray-800">Cập nhật hồ sơ</h3>
-                    <button @click="showEditModal = false" class="text-gray-400 hover:text-red-500 text-xl font-bold transition">✕</button>
+        <div v-if="showEditModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-md">
+            <div class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[32px] border border-white/70 bg-white shadow-2xl shadow-slate-900/20">
+                <div class="relative overflow-hidden border-b border-blue-100 px-6 py-5 sm:px-8">
+                    <div class="absolute inset-0 bg-gradient-to-r from-cyan-50 via-white to-orange-50"></div>
+                    <div class="relative flex items-start justify-between gap-4">
+                        <div>
+                            <p class="text-xs font-black uppercase tracking-[0.28em] text-blue-500">Profile Update</p>
+                            <h3 class="mt-2 text-2xl font-black text-slate-900">Cập nhật hồ sơ học viên</h3>
+                            <p class="mt-1 text-sm font-medium text-slate-500">Giữ thông tin chính xác để nhận định hướng phù hợp hơn.</p>
+                        </div>
+                        <button @click="showEditModal = false" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm transition hover:bg-red-50 hover:text-red-500">×</button>
+                    </div>
                 </div>
                 
-                <div class="p-6 space-y-4 overflow-y-auto">
-                    <div class="flex flex-col items-center mb-6">
-                        <div class="relative group cursor-pointer w-24 h-24 rounded-full overflow-hidden border-4 border-blue-50 shadow-md">
-                            <img :src="previewAvatarUrl" class="w-full h-full object-cover" />
-                            <label class="absolute inset-0 bg-black/50 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer text-white">
-                                <span class="text-xl mb-1">📷</span>
-                                <span class="text-[10px] font-bold uppercase tracking-wider">Tải ảnh</span>
-                                <input type="file" accept="image/*" class="hidden" @change="handleUpload" :disabled="uploading">
-                            </label>
+                <div class="space-y-5 overflow-y-auto p-6 sm:p-8">
+                    <div class="flex flex-col items-center rounded-[28px] border border-blue-100 bg-gradient-to-br from-blue-50 to-cyan-50 p-6">
+                        <div class="relative w-fit">
+                            <div class="relative h-28 w-28 cursor-pointer overflow-hidden rounded-full border-4 border-white bg-white shadow-xl group">
+                                <img :src="previewAvatarUrl" class="h-full w-full object-cover" />
+                                <label class="absolute inset-0 flex cursor-pointer flex-col items-center justify-center bg-slate-950/55 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                                    <span class="text-xs font-black uppercase tracking-wider">Tải ảnh</span>
+                                    <input type="file" accept="image/*" class="hidden" @change="handleUpload" :disabled="uploading">
+                                </label>
+                            </div>
+                            
+                            <button 
+                                v-if="editForm.avatar" 
+                                @click="removeAvatar" 
+                                type="button"
+                                title="Xóa ảnh" 
+                                class="absolute right-0 top-0 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-red-100 bg-white text-red-500 shadow-md transition hover:scale-110 hover:bg-red-50"
+                            >
+                                ×
+                            </button>
                         </div>
-                        <p v-if="uploading" class="text-xs text-blue-500 font-semibold mt-2 animate-pulse">Đang tải ảnh lên...</p>
-                        <p v-else class="text-[10px] text-gray-400 font-medium mt-2 uppercase tracking-wider">Click vào ảnh để thay đổi</p>
+
+                        <p v-if="uploading" class="mt-3 animate-pulse text-xs font-bold text-blue-600">Đang tải ảnh lên...</p>
+                        <p v-else class="mt-3 text-xs font-bold uppercase tracking-wider text-slate-400">Click vào ảnh để thay đổi</p>
                     </div>
 
                     <div>
-                        <label class="block text-sm font-bold text-gray-700 mb-1">Họ và tên <span class="text-red-500">*</span></label>
-                        <input v-model="editForm.fullName" :class="{'border-red-500 focus:border-red-500 ring-red-100': errors.fullName}" class="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition outline-none" placeholder="Nhập họ và tên của bạn...">
-                        <p v-if="errors.fullName" class="text-xs text-red-500 mt-1 font-medium">{{ errors.fullName }}</p>
+                        <label class="mb-2 block text-sm font-black text-slate-700">Họ và tên <span class="text-red-500">*</span></label>
+                        <input v-model="editForm.fullName" @input="validateField('fullName')" :class="{'border-red-500 focus:border-red-500 ring-red-100': errors.fullName}" class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 font-semibold text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-50" placeholder="Nhập họ và tên của bạn...">
+                        <p v-if="errors.fullName" class="mt-1 text-xs font-semibold text-red-500">{{ errors.fullName }}</p>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <label class="block text-sm font-bold text-gray-700 mb-1">Số điện thoại</label>
-                            <input v-model="editForm.phone" :class="{'border-red-500 focus:border-red-500 ring-red-100': errors.phone}" class="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition outline-none" placeholder="VD: 0912345678">
-                            <p v-if="errors.phone" class="text-xs text-red-500 mt-1 font-medium">{{ errors.phone }}</p>
+                            <label class="mb-2 block text-sm font-black text-slate-700">Số điện thoại <span class="text-red-500">*</span></label>
+                            <input 
+                                v-model="editForm.phone" 
+                                @input="validateField('phone')"
+                                :class="{'border-red-500 focus:border-red-500 ring-red-100 focus:ring-red-50': errors.phone}" 
+                                class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 font-semibold text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-50" 
+                                placeholder="09xxx..."
+                            >
+                            <p v-if="errors.phone" class="mt-1 text-xs font-semibold text-red-500">{{ errors.phone }}</p>
                         </div>
+                        
                         <div>
-                            <label class="block text-sm font-bold text-gray-700 mb-1">Ngày sinh</label>
-                            <input type="date" v-model="editForm.dateOfBirth" :class="{'border-red-500 focus:border-red-500 ring-red-100': errors.dateOfBirth}" class="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition outline-none text-gray-700">
-                            <p v-if="errors.dateOfBirth" class="text-xs text-red-500 mt-1 font-medium">{{ errors.dateOfBirth }}</p>
+                            <label class="mb-2 block text-sm font-black text-slate-700">Ngày sinh <span class="text-red-500">*</span></label>
+                            <el-date-picker
+                                v-model="editForm.dateOfBirth"
+                                type="date"
+                                placeholder="Chọn ngày sinh..."
+                                format="DD/MM/YYYY"
+                                value-format="YYYY-MM-DD"
+                                @change="validateField('dateOfBirth')"
+                                style="width: 100%;"
+                                class="!h-[50px] !rounded-2xl custom-datepicker"
+                                :class="{'!border-red-500': errors.dateOfBirth}"
+                            />
+                            <p v-if="errors.dateOfBirth" class="mt-1 text-xs font-semibold text-red-500">{{ errors.dateOfBirth }}</p>
                         </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-bold text-gray-700 mb-1">Trường học / Nơi công tác</label>
-                        <input v-model="editForm.schoolName" :class="{'border-red-500 focus:border-red-500 ring-red-100': errors.schoolName}" class="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition outline-none" placeholder="Nhập tên trường học...">
-                        <p v-if="errors.schoolName" class="text-xs text-red-500 mt-1 font-medium">{{ errors.schoolName }}</p>
+                       
+                        <div class="sm:col-span-2">
+                            <label class="mb-2 block text-sm font-black text-slate-700">Trường học / Nơi công tác</label>
+                            <input v-model="editForm.schoolName" @input="validateField('schoolName')" :class="{'border-red-500 focus:border-red-500 ring-red-100': errors.schoolName}" class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 font-semibold text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-50" placeholder="VD: Đại học Quốc Gia...">
+                            <p v-if="errors.schoolName" class="mt-1 text-xs font-semibold text-red-500">{{ errors.schoolName }}</p>
+                        </div>
                     </div>
                 </div>
 
-                <div class="px-6 py-4 bg-gray-50 flex justify-end gap-3 border-t border-gray-200">
-                    <Button variant="outline" @click="showEditModal = false" class="!rounded-xl px-5">Hủy</Button>
-                    <Button @click="handleUpdate" :loading="submitting" class="!rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md px-6">Lưu thay đổi</Button>
+                <div class="flex justify-end gap-3 border-t border-slate-100 bg-slate-50 px-6 py-5 sm:px-8">
+                    <Button variant="outline" @click="showEditModal = false" class="!rounded-2xl px-5 font-bold">Hủy</Button>
+                    <Button @click="handleUpdate" :loading="submitting" class="!rounded-2xl bg-blue-600 px-6 font-black text-white shadow-lg shadow-blue-200 hover:bg-blue-700">Lưu thay đổi</Button>
                 </div>
             </div>
         </div>

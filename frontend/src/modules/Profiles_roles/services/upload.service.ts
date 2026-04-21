@@ -1,7 +1,7 @@
 // @/modules/lecturer/services/lecturer.service.ts
 import request from "@/shared/services/request";
 
-export const lecturerService = {
+export const uploadService = {
   // Lấy thông tin hồ sơ
   getProfile() {
     return request.get("/lecturer/profile");

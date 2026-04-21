@@ -1,5 +1,5 @@
 <template>
-  <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
     <BaseCard type="default" variant="outline" class="border-indigo-100 hover:border-indigo-300 transition-all">
       <div class="p-4 flex flex-col h-full">
         <div class="flex items-center gap-3 mb-2">
@@ -39,7 +39,7 @@
       </div>
     </BaseCard>
 
-    <BaseCard type="default" variant="outline" class="border-rose-100 hover:border-rose-300 transition-all">
+    <!-- <BaseCard type="default" variant="outline" class="border-rose-100 hover:border-rose-300 transition-all">
       <div class="p-4 flex flex-col h-full">
         <div class="flex items-center gap-3 mb-2">
           <div class="w-10 h-10 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center shrink-0">
@@ -50,7 +50,7 @@
         <p class="text-[11px] text-gray-500 mb-3 flex-1">Rà soát phạt chậm thanh toán & làm khảo sát.</p>
         <BaseButton variant="destructive" size="sm" class="w-full" :loading="loadingDeadline" @click="runJob('deadline')">Quét Hạn Chót</BaseButton>
       </div>
-    </BaseCard>
+    </BaseCard> -->
   </div>
 </template>
 

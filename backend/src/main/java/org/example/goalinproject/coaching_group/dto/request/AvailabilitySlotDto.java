@@ -16,5 +16,8 @@ public class AvailabilitySlotDto {
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private LocalDateTime endTime;
 
+    @JsonProperty("is_locked")
+    private Boolean isLocked;
+
     private String reason;
 }

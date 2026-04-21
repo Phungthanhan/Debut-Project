@@ -13,8 +13,5 @@ public interface PromotionService {
     ReferralValidateResult validateReferral(String code, Long currentUserId);
     List<VoucherResponse> getAvailableVouchers(BigDecimal orderAmount);
     List<VoucherResponse> getMyVouchers(Long userId);
-
-
-
-
+    void restoreVoucher(Long issuanceId, Long transactionId);
 }

@@ -1,3 +1,4 @@
+// backend/src/main/java/org/example/goalinproject/enrollment/dto/request/BookingRequest.java
 package org.example.goalinproject.enrollment.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -24,4 +25,8 @@ public class BookingRequest {
 
     @JsonProperty("referralCode")
     private String referralCode;
+
+    // 🔥 THÊM TRƯỜNG NÀY ĐỂ HỨNG YÊU CẦU THANH TOÁN TỪ FRONTEND (VNPAY / WALLET)
+    @JsonProperty("paymentMethod")
+    private String paymentMethod;
 }

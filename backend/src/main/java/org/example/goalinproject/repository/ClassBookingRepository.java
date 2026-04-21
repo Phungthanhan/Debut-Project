@@ -215,5 +215,7 @@ public interface ClassBookingRepository extends JpaRepository<ClassBooking, Long
 
     Optional<ClassBooking> findFirstByStudentIdAndPathwayIdAndStatusInOrderByUpdatedAtDesc(
             Long studentId, Long pathwayId, List<BookingStatus> statuses);
+    Optional<ClassBooking> findFirstByStudentIdAndPathwayIdOrderByCreatedAtDesc(Long studentId, Long pathwayId);
+
 
 }

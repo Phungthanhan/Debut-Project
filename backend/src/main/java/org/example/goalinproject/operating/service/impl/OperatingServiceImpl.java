@@ -55,6 +55,7 @@ public class OperatingServiceImpl implements OperatingService {
     private final ClassScheduleIncidentRepository classScheduleIncidentRepository;
     private final CoachingScheduleIncidentRepository coachingIncidentRepository;
     private final GoogleMeetService googleMeetService;
+    private final ClassTypeRepository classTypeRepository;
 
     // 🌟 1. THAY THẾ EmailService BẰNG NotificationFacadeService
     private final NotificationFacadeService notificationFacadeService;
@@ -116,22 +117,40 @@ public class OperatingServiceImpl implements OperatingService {
         List<MyScheduleResponse> result = new ArrayList<>();
 
         // =========================================================
-        // PHẦN 1: CLASS SCHEDULE (LUÔN LẤY THEO LỚP LẺ)
+        // PHẦN 1: CLASS SCHEDULE & GROUP COACHING
         // =========================================================
         List<ClassSchedule> classSchedules = classScheduleRepository.findByOperatorIdAndOperatorStatusAndStartTimeBetween(
                 operatorId, status, startDateTime, endDateTime
         );
 
+        // Tải trước Map các loại lớp để tránh N+1 Query
+        Map<Long, String> classTypeMap = classTypeRepository.findAll().stream()
+                .collect(Collectors.toMap(ClassType::getId, ct -> ct.getCode().name()));
+
         for (ClassSchedule s : classSchedules) {
             try {
                 String className = "Unknown Class";
                 String teacherName = "Unknown Teacher";
+                String scheduleType = "CLASS"; // Mặc định
 
                 if (s.getClassId() != null) {
                     var clazzOpt = classRepository.findById(s.getClassId());
                     if (clazzOpt.isPresent()) {
                         var clazz = clazzOpt.get();
+
+                        // 🔥 KIỂM TRA HỦY: Bỏ qua hoàn toàn nếu Lớp Học đã bị hủy
+                        if (String.valueOf(clazz.getStatus()).contains("CANCEL")) {
+                            continue;
+                        }
+
                         className = clazz.getTitle();
+
+                        // PHÂN LOẠI LỚP: Nếu là GROUP_COACHING thì đổi type
+                        if (clazz.getClassTypeId() != null && classTypeMap.containsKey(clazz.getClassTypeId())) {
+                            if ("GROUP_COACHING".equals(classTypeMap.get(clazz.getClassTypeId()))) {
+                                scheduleType = "GROUP_COACHING";
+                            }
+                        }
 
                         if (clazz.getInstructorId() != null) {
                             var profileOpt = instructorProfileRepository.findById(clazz.getInstructorId());
@@ -162,15 +181,14 @@ public class OperatingServiceImpl implements OperatingService {
                 } else if (now.isBefore(s.getStartTime())) {
                     calculatedStatus = "UPCOMING";
                 } else if (now.isAfter(s.getStartTime()) && now.isBefore(s.getEndTime())) {
-                    calculatedStatus = "LIVE"; // Đang diễn ra
+                    calculatedStatus = "LIVE";
                 } else {
-                    // Đã qua giờ kết thúc nhưng chưa tick completed
-                    calculatedStatus = "COMPLETED"; // Hoặc "OVERDUE" tùy bạn
+                    calculatedStatus = "COMPLETED";
                 }
 
                 result.add(MyScheduleResponse.builder()
                         .id(s.getId())
-                        .type("CLASS")
+                        .type(scheduleType)
                         .className(className)
                         .startTime(s.getStartTime())
                         .endTime(s.getEndTime())
@@ -192,11 +210,15 @@ public class OperatingServiceImpl implements OperatingService {
 
         if ("PENDING".equalsIgnoreCase(status)) {
             // === CASE A: PENDING -> Lấy COACHING SESSION (Gói to) ===
-            // Cần đảm bảo Repository có hàm: findByOperatorIdAndOperatorStatus
             List<CoachingSession> sessions = coachingSessionRepository.findByOperatorIdAndOperatorStatus(operatorId, EOperatorStatus.PENDING);
 
             for (CoachingSession session : sessions) {
                 try {
+                    // 🔥 KIỂM TRA HỦY: Bỏ qua hoàn toàn nếu Khóa Coaching đã bị hủy
+                    if (String.valueOf(session.getStatus()).contains("CANCEL")) {
+                        continue;
+                    }
+
                     String teacherName = "Unknown";
                     // Lấy thông tin GV từ Session
                     if (session.getInstructorId() != null) {
@@ -218,7 +240,6 @@ public class OperatingServiceImpl implements OperatingService {
                         if (!matchTopic && !matchTeacher) continue;
                     }
 
-                    // Tính toán thời gian Start/End của cả chuỗi Session (để hiển thị tổng quát)
                     List<CoachingSlot> slots = coachingSlotRepository.findBySessionId(session.getId());
                     LocalDateTime sessionStart = LocalDateTime.now();
                     LocalDateTime sessionEnd = LocalDateTime.now();
@@ -228,10 +249,9 @@ public class OperatingServiceImpl implements OperatingService {
                         sessionEnd = slots.stream().map(CoachingSlot::getEndTime).max(LocalDateTime::compareTo).orElse(LocalDateTime.now());
                     }
 
-                    // Map sang Response với Type đặc biệt
                     result.add(MyScheduleResponse.builder()
-                            .id(session.getId()) // ID này là SessionID
-                            .type("COACHING_SESSION") // FE sẽ dựa vào đây để hiển thị khác biệt
+                            .id(session.getId())
+                            .type("COACHING_SESSION")
                             .className(displayTitle + " (" + slots.size() + " buổi)")
                             .startTime(sessionStart)
                             .endTime(sessionEnd)
@@ -248,13 +268,17 @@ public class OperatingServiceImpl implements OperatingService {
 
         } else {
             // === CASE B: ACCEPTED/REJECTED -> Lấy COACHING SLOT (Buổi lẻ) ===
-            // Logic cũ: Hiển thị từng slot lên lịch làm việc
             List<CoachingSlot> coachingSlots = coachingSlotRepository.findByOperatorIdAndOperatorStatusAndStartTimeBetween(
                     operatorId, status, startDateTime, endDateTime
             );
 
             for (CoachingSlot s : coachingSlots) {
                 try {
+                    // 🔥 KIỂM TRA HỦY: Bỏ qua nếu chính buổi học lẻ (Slot) này bị hủy
+                    if (String.valueOf(s.getStatus()).contains("CANCEL")) {
+                        continue;
+                    }
+
                     String teacherName = "Unknown";
                     String topic = (s.getTopic() != null ? s.getTopic() : "N/A");
 
@@ -262,6 +286,12 @@ public class OperatingServiceImpl implements OperatingService {
                         var sessionOpt = coachingSessionRepository.findById(s.getSessionId());
                         if (sessionOpt.isPresent()) {
                             var session = sessionOpt.get();
+
+                            // 🔥 KIỂM TRA HỦY: Bỏ qua nếu cả Khóa (Session) chứa buổi học này đã bị hủy
+                            if (String.valueOf(session.getStatus()).contains("CANCEL")) {
+                                continue;
+                            }
+
                             if (s.getTopic() == null) topic = session.getTitle();
 
                             if (session.getInstructorId() != null) {
@@ -288,7 +318,7 @@ public class OperatingServiceImpl implements OperatingService {
                     }
 
                     result.add(MyScheduleResponse.builder()
-                            .id(s.getId()) // ID này là SlotID
+                            .id(s.getId())
                             .type("COACHING")
                             .className(displayTitle)
                             .startTime(s.getStartTime())
@@ -319,7 +349,7 @@ public class OperatingServiceImpl implements OperatingService {
             throw new IllegalArgumentException("Status phải là ACCEPTED hoặc REJECTED");
         }
 
-        if ("CLASS".equalsIgnoreCase(type)) {
+        if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
             ClassSchedule schedule = classScheduleRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy lịch học với ID: " + id));
 
@@ -373,7 +403,7 @@ public class OperatingServiceImpl implements OperatingService {
 
     @Override
     public ScheduleDetailResponse getScheduleDetail(Long id, String type) {
-        if ("CLASS".equalsIgnoreCase(type)) {
+        if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
             return getClassScheduleDetail(id);
         } else if ("COACHING".equalsIgnoreCase(type)) {
             return getCoachingSlotDetail(id);
@@ -488,7 +518,7 @@ public class OperatingServiceImpl implements OperatingService {
     public List<AttendanceParticipantResponse> getAttendanceParticipants(Long scheduleId, String type) {
         List<AttendanceParticipantResponse> result = new ArrayList<>();
 
-        if ("CLASS".equalsIgnoreCase(type)) {
+        if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
             // --- A. LỚP HỌC ---
             ClassSchedule schedule = classScheduleRepository.findById(scheduleId)
                     .orElseThrow(() -> new RuntimeException("Lịch học không tồn tại"));
@@ -611,7 +641,7 @@ public class OperatingServiceImpl implements OperatingService {
         LocalDateTime endTime;
 
         // --- BƯỚC 1: LẤY THÔNG TIN & CHECK QUYỀN ---
-        if ("CLASS".equalsIgnoreCase(type)) {
+        if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
             ClassSchedule schedule = classScheduleRepository.findById(scheduleId)
                     .orElseThrow(() -> new RuntimeException("Lịch học không tồn tại ID: " + scheduleId));
 
@@ -650,7 +680,7 @@ public class OperatingServiceImpl implements OperatingService {
 
         // --- BƯỚC 3: XỬ LÝ LƯU DỮ LIỆU ---
 
-        if ("CLASS".equalsIgnoreCase(type)) {
+        if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
             // Lấy danh sách record cũ để update
             List<StudentScheduleAttendance> existingRecords = studentScheduleAttendanceRepository.findByScheduleId(scheduleId);
             Map<Long, StudentScheduleAttendance> existingMap = existingRecords.stream()
@@ -718,7 +748,7 @@ public class OperatingServiceImpl implements OperatingService {
             throw new RuntimeException("Link không được để trống!");
         }
 
-        if ("CLASS".equalsIgnoreCase(type)) {
+        if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
             ClassSchedule schedule = classScheduleRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Lịch học không tồn tại ID: " + id));
 
@@ -751,7 +781,7 @@ public class OperatingServiceImpl implements OperatingService {
     @Override
     @Transactional
     public void reportIncident(Long scheduleId, String type, CreateIncidentRequest request, Long reporterId) {
-        if ("CLASS".equalsIgnoreCase(type)) {
+        if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
             ClassSchedule schedule = classScheduleRepository.findById(scheduleId)
                     .orElseThrow(() -> new RuntimeException("Lịch học không tồn tại ID: " + scheduleId));
 
@@ -786,7 +816,7 @@ public class OperatingServiceImpl implements OperatingService {
             throw new RuntimeException("Link record không được để trống!");
         }
 
-        if ("CLASS".equalsIgnoreCase(type)) {
+        if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
             ClassSchedule schedule = classScheduleRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Lịch học không tồn tại ID: " + id));
 
@@ -811,7 +841,7 @@ public class OperatingServiceImpl implements OperatingService {
     // ... (Giữ nguyên getRecapContent) ...
     @Override
     public RecapResponse getRecapContent(Long id, String type) {
-        if ("CLASS".equalsIgnoreCase(type)) {
+        if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
             // --- XỬ LÝ CHO CLASS SCHEDULE ---
             ClassSchedule schedule = classScheduleRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Lịch học không tồn tại ID: " + id));
@@ -883,7 +913,7 @@ public class OperatingServiceImpl implements OperatingService {
     @Override
     @Transactional
     public void saveRecapDraft(Long id, String type, SaveRecapRequest request, Long currentUserId) {
-        if ("CLASS".equalsIgnoreCase(type)) {
+        if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
             ClassSchedule schedule = classScheduleRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Lịch học không tồn tại ID: " + id));
 
@@ -931,7 +961,7 @@ public class OperatingServiceImpl implements OperatingService {
         // ==========================================
         // 1. XỬ LÝ CHO LỚP HỌC (CLASS)
         // ==========================================
-        if ("CLASS".equalsIgnoreCase(type)) {
+        if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
             ClassSchedule schedule = classScheduleRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Lịch học không tồn tại ID: " + id));
 
@@ -1143,7 +1173,7 @@ public class OperatingServiceImpl implements OperatingService {
     public List<IncidentResponse> getIncidents(Long scheduleId, String type) {
         List<IncidentResponse> responses = new ArrayList<>();
 
-        if ("CLASS".equalsIgnoreCase(type)) {
+        if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
             // Gọi Repo của Class
             // LƯU Ý: Hàm này không cần truyền tham số 'type' nữa
             List<ClassScheduleIncident> incidents = classScheduleIncidentRepository.findByScheduleIdOrderByCreatedAtDesc(scheduleId);
@@ -1229,7 +1259,7 @@ public class OperatingServiceImpl implements OperatingService {
             String newLink = null;
             String title = "Lớp học Goalin";
 
-            if ("CLASS".equalsIgnoreCase(type)) {
+            if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
                 ClassSchedule schedule = classScheduleRepository.findById(id)
                         .orElseThrow(() -> new RuntimeException("Lịch học không tồn tại"));
 

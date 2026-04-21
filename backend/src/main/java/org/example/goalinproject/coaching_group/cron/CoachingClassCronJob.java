@@ -2,6 +2,7 @@ package org.example.goalinproject.coaching_group.cron;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.coaching_group.service.BackgroundJobService;
 import org.example.goalinproject.enrollment.enums.ClassStatus;
 import org.example.goalinproject.enrollment.enums.ParticipationStatus;
 import org.example.goalinproject.entity.ClassEntity;
@@ -25,6 +26,7 @@ public class CoachingClassCronJob {
     private final ClassParticipationRepository participationRepository;
     private final InstructorAvailabilityRepository instructorAvailabilityRepository;
     private final WalletOtpRepository otpRepository;
+    private final BackgroundJobService backgroundJobService;
     // Chạy mỗi 15 phút một lần
     @Scheduled(cron = "0 0/1 * * * *")
     @Transactional
@@ -33,6 +35,7 @@ public class CoachingClassCronJob {
 
         // 1. Tìm các lịch học đã qua EndTime nhưng lớp vẫn đang IN_PROGRESS hoặc OPEN
         List<ClassSchedule> pastSchedules = classScheduleRepository.findSchedulesPastEndTime(LocalDateTime.now());
+        boolean hasCompletedClasses = false;
 
         for (ClassSchedule schedule : pastSchedules) {
             ClassEntity clazz = classRepository.findById(schedule.getClassId()).orElse(null);
@@ -52,7 +55,20 @@ public class CoachingClassCronJob {
                 }
 
                 log.info("[CRONJOB] Lớp ID {} đã tự động chuyển sang COMPLETED.", clazz.getId());
+                hasCompletedClasses = true;
             }
+        }
+
+        // 🔥 KÍCH HOẠT DÂY CHUYỀN RÃ LỚP NGAY SAU KHI CÓ LỚP KẾT THÚC
+        if (hasCompletedClasses) {
+            log.info("[CRONJOB LIFECYCLE] 2. Bắt đầu kích hoạt Động cơ Rã lớp (Splitting Engine)...");
+            try {
+                backgroundJobService.executeClassSplitting();
+            } catch (Exception e) {
+                log.error("❌ [CRONJOB] Lỗi khi chạy Động cơ Rã lớp: ", e);
+            }
+        } else {
+            log.info("[CRONJOB LIFECYCLE] Không có lớp nào mới kết thúc. Bỏ qua bước rã lớp.");
         }
     }
 

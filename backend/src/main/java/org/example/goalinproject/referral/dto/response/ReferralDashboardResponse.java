@@ -14,4 +14,7 @@ public class ReferralDashboardResponse {
     private Long totalInvited;
     private Long monthlyUsage;
     private List<ReferralLeadResponse> recentLeads;
+    private Long pendingCount;
+    private Long successCount;
+    private Long cancelledCount;
 }

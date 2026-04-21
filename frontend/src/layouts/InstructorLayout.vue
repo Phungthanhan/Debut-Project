@@ -131,13 +131,13 @@ onMounted(() => {
         <div class="header-right">
           <div class="action-icons">
 
-            <el-tooltip content="Giao diện tối/sáng" placement="bottom">
+            <!-- <el-tooltip content="Giao diện tối/sáng" placement="bottom">
               <div class="icon-circle" @click="handleToggleTheme">
                 <el-icon>
                   <component :is="appStore.isDark ? Moon : Sunny" />
                 </el-icon>
               </div>
-            </el-tooltip>
+            </el-tooltip> -->
 
             <el-popover v-model:visible="isNotificationVisible" placement="bottom-end" :width="350" trigger="click"
               popper-style="padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); border: 1px solid #f1f5f9;">

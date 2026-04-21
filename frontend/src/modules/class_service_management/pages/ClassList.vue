@@ -286,7 +286,23 @@
 
                 <template v-else>
                   <el-button 
-                    v-if="['OPEN', 'CONFIRMED'].includes(row.status)" 
+                    v-if="row.hasPendingSOS" 
+                    size="small" 
+                    class="!border-none !bg-amber-50 hover:!bg-amber-100 group transition-all duration-300 shadow-sm hover:shadow shadow-amber-200/50"
+                    @click="handleStopSOS(row.id, row.title)"
+                  >
+                    <div class="flex items-center gap-1.5 px-1">
+                      <el-icon class="text-amber-600 group-hover:rotate-90 transition-transform duration-500">
+                        <CircleCloseFilled />
+                      </el-icon>
+                      <span class="font-extrabold text-[10px] tracking-tight text-amber-700 uppercase">
+                        Dừng Tìm
+                      </span>
+                    </div>
+                  </el-button>
+
+                  <el-button 
+                    v-else-if="['OPEN', 'CONFIRMED'].includes(row.status)" 
                     type="danger" 
                     plain 
                     size="small" 
@@ -450,6 +466,51 @@
         </div>
       </template>
     </el-dialog>
+    <el-dialog
+      v-model="cancelModal.visible"
+      title="Xác nhận Hủy Lớp"
+      width="450px"
+      class="premium-dialog custom-inherit-font"
+      destroy-on-close
+    >
+      <div class="px-2 pb-4">
+        <el-form label-position="top">
+          <el-form-item label="Nhập lý do hủy lớp (*)" class="font-bold text-slate-700">
+            <el-input
+              v-model="cancelModal.reason"
+              type="textarea"
+              :rows="3"
+              placeholder="VD: Lớp không đủ học viên, GV báo ốm..."
+              class="premium-input"
+            />
+          </el-form-item>
+
+          <div class="mt-2 p-3 bg-rose-50 border border-rose-100 rounded-xl">
+            <el-checkbox v-model="cancelModal.isInstructorFault">
+              <span class="text-rose-600 font-bold">
+                Lỗi do Giảng viên bỏ lớp
+              </span>
+            </el-checkbox>
+            <p class="text-xs text-rose-500 mt-1 ml-6 leading-relaxed">
+              Đánh dấu mục này hệ thống sẽ tự động trừ <b>50 điểm KPI</b> của Giảng viên hiện tại và tự động đóng các yêu cầu SOS (nếu có).
+            </p>
+          </div>
+        </el-form>
+      </div>
+      <template #footer>
+        <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
+          <el-button @click="cancelModal.visible = false" class="!px-6 !rounded-xl">Đóng</el-button>
+          <el-button 
+            type="danger" 
+            @click="submitCancelClass" 
+            :loading="cancelModal.loading" 
+            class="!px-6 !rounded-xl font-bold"
+          >
+            Hủy Lớp Ngay
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -587,13 +648,9 @@ const handleScanClass = async (id: number) => {
         type: "info",
       }
     );
-    
-    // Yêu cầu Backend viết 1 API riêng: POST /admin/classes/{id}/scan
-    // API này sẽ chạy lại đúng logic của Cronjob nhưng chỉ áp dụng cho 1 class này.
-    await request.post(`/admin/classes/${id}/scan`); 
-    
+    await ClassService.scanClass(id); 
     ElMessage.success("Đã quét xong! Dữ liệu đang được làm mới.");
-    fetchData(); // Tải lại bảng để cập nhật trạng thái mới
+    fetchData();
   } catch (e: any) {
     if (e !== "cancel") {
       ElMessage.error(e.response?.data?.message || "Lỗi khi quét lớp");
@@ -652,32 +709,47 @@ const handleDelete = async (id: number) => {
   }
 };
 
-const handleCancel = async (id: number) => {
+// 🌟 STATE QUẢN LÝ MODAL HỦY LỚP
+const cancelModal = reactive({
+  visible: false,
+  loading: false,
+  classId: null as number | null,
+  reason: "",
+  isInstructorFault: false
+});
+
+// Hàm mở Modal khi ấn nút X (Hủy) trên bảng
+const handleCancel = (id: number) => {
+  cancelModal.classId = id;
+  cancelModal.reason = "";
+  cancelModal.isInstructorFault = false;
+  cancelModal.visible = true;
+};
+
+// Hàm gửi API
+const submitCancelClass = async () => {
+  // Validate bằng tay (y hệt code cũ của bạn)
+  const val = cancelModal.reason;
+  if (!val || val.trim() === '') return ElMessage.warning('Lý do hủy không được để trống!');
+  if (val.length < 5) return ElMessage.warning('Lý do phải có ít nhất 5 ký tự!');
+  if (val.length > 255) return ElMessage.warning('Lý do không được vượt quá 255 ký tự!');
+  if (/[<>]/.test(val)) return ElMessage.warning('Lý do không được chứa ký tự đặc biệt (<, >)!');
+
+  cancelModal.loading = true;
   try {
-    const { value: reason } = await ElMessageBox.prompt(
-      "Nhập lý do hủy lớp",
-      "Xác nhận hủy",
-      { 
-        confirmButtonText: "Hủy Lớp", 
-        cancelButtonText: "Đóng",
-        confirmButtonClass: "el-button--danger",
-        // 🌟 BỘ VALIDATE HOÀN CHỈNH CHO POPUP (Chống trống + Chống dài)
-        inputValidator: (value) => {
-          if (!value || value.trim() === '') return 'Lý do hủy không được để trống!';
-          if (value.length < 5) return 'Lý do phải có ít nhất 5 ký tự!';
-          if (value.length > 255) return 'Lý do không được vượt quá 255 ký tự!';
-          if (/[<>]/.test(value)) return 'Lý do không được chứa ký tự đặc biệt (<, >)!';
-          return true; 
-        }
-      }
-    );
-    await ClassService.cancelClass(id, reason);
-    ElMessage.success("Đã hủy lớp");
-    fetchData();
+    // Gọi API truyền Object thay vì chỉ truyền String
+    await ClassService.cancelClass(Number(cancelModal.classId), {
+      reason: cancelModal.reason,
+      isInstructorFault: cancelModal.isInstructorFault
+    });
+    
+    ElMessage.success("Đã hủy lớp thành công!");
+    cancelModal.visible = false;
+    fetchData(); // Tải lại bảng
   } catch (e: any) {
-    if (e !== "cancel") {
-      ElMessage.error(e.response?.data?.message || "Lỗi hủy lớp");
-    }
+    ElMessage.error(e.response?.data?.message || "Lỗi khi hủy lớp");
+  } finally {
+    cancelModal.loading = false;
   }
 };
 
@@ -733,6 +805,28 @@ const handleConfirm = async (id: number) => {
     fetchData();
   } catch (e: any) {
     if (e !== "cancel") ElMessage.error(e.response?.data?.message || "Lỗi chốt lớp");
+  }
+};
+
+const handleStopSOS = async (id: number, title: string) => {
+  try {
+    await ElMessageBox.confirm(
+      `Bạn có chắc chắn muốn dừng tìm kiếm giảng viên dạy thay cho lớp "${title}"? Tất cả lời mời đã gửi sẽ bị hủy.`,
+      "Dừng tìm kiếm SOS",
+      {
+        confirmButtonText: "Xác nhận dừng",
+        cancelButtonText: "Bỏ qua",
+        type: "warning",
+      }
+    );
+    await ClassService.stopSOS(id);
+    
+    ElMessage.success("Đã dừng tìm kiếm và gỡ bỏ các lời mời.");
+    fetchData();
+  } catch (e: any) {
+    if (e !== "cancel") {
+      ElMessage.error(e.response?.data?.message || "Lỗi khi dừng tìm kiếm");
+    }
   }
 };
 
@@ -849,6 +943,15 @@ onMounted(() => {
 /* 1. KẾ THỪA FONT CHỮ TOÀN BỘ TỪ SYSTEM/PORTAL CỦA BẠN */
 .custom-inherit-font {
   font-family: inherit !important;
+}
+.shadow-amber-glow {
+  animation: amber-pulse 2s infinite;
+}
+
+@keyframes amber-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+  70% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
 }
 
 /* 2. CHỈNH SỬA LẠI CSS TABLE ĐỂ KHÔNG PHÁ VỠ CẤU TRÚC MẶC ĐỊNH */

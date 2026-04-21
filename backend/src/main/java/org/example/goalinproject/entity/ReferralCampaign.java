@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+@Data
 @Builder
 public class ReferralCampaign {
     @Id
@@ -33,4 +34,6 @@ public class ReferralCampaign {
 
     @CreationTimestamp
     private LocalDateTime createdAt;
+    @Transient
+    private String conflictError;
 }

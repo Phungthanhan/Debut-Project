@@ -71,10 +71,12 @@ public interface ClassScheduleRepository extends JpaRepository<ClassSchedule, Lo
             "ORDER BY s.startTime ASC LIMIT 1")
     Optional<ClassSchedule> findRelevantSession(@Param("classId") Long classId, @Param("now") LocalDateTime now);
 
-    @Query("SELECT s FROM ClassSchedule s " +
-            "WHERE s.classId IN (" +
-            "SELECT c.id FROM ClassEntity c WHERE c.instructorId = :instructorId" +
-            ") " +
+    // 🔥 FIX: Lọc bỏ các lớp đã HỦY (CANCELLED), lớp NHÁP (DRAFT) và các lịch bị hủy
+    @Query("SELECT s FROM ClassSchedule s, ClassEntity c " +
+            "WHERE s.classId = c.id " +
+            "AND c.instructorId = :instructorId " +
+            "AND c.status NOT IN ('CANCELLED', 'DRAFT') " +
+            "AND (s.isCancelled = false OR s.isCancelled IS NULL) " +
             "AND s.startTime BETWEEN :fromTime AND :toTime")
     List<ClassSchedule> findByInstructorAndDateRange(
             @Param("instructorId") Long instructorId,

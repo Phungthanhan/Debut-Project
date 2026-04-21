@@ -146,15 +146,28 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                 .orElseThrow(() -> new RuntimeException("Blueprint không tồn tại"));
         int durationMinutes = blueprint.getDurationMinutes() != null ? blueprint.getDurationMinutes() : 120;
 
-        // 4. Tạo Lịch học (Kèm Operator)
-        ClassSchedule firstSchedule = new ClassSchedule();
+        // 4. 🔥 FIX TẠI ĐÂY: TÌM LỊCH HỌC CŨ RA ĐỂ CẬP NHẬT (Tránh đẻ thêm dòng mới)
+        ClassSchedule firstSchedule = classScheduleRepository.findFirstByClassIdOrderByStartTimeAsc(draftClass.getId())
+                .orElseGet(ClassSchedule::new); // Nếu vì lý do siêu nhiên nào đó mà chưa có thì mới tạo mới
+
         firstSchedule.setClassId(draftClass.getId());
         firstSchedule.setInstructorId(coachId);
-        firstSchedule.setOperatorId(draftClass.getOperatorId());
+
+        // Nếu Operator thay đổi so với lúc nháp, ta mới set lại PENDING.
+        // Còn nếu giữ nguyên người cũ, thì kệ status hiện tại của họ (để bảo toàn chữ ACCEPTED)
+        if (firstSchedule.getOperatorId() == null || !firstSchedule.getOperatorId().equals(draftClass.getOperatorId())) {
+            firstSchedule.setOperatorId(draftClass.getOperatorId());
+            firstSchedule.setOperatorStatus("PENDING");
+        }
+
         firstSchedule.setStartTime(timeSlot);
         firstSchedule.setEndTime(timeSlot.plusMinutes(durationMinutes));
-        firstSchedule.setTitle(blueprint.getName() != null ? blueprint.getName() : "Buổi 1");
+        if (firstSchedule.getTitle() == null) {
+            firstSchedule.setTitle(blueprint.getName() != null ? blueprint.getName() : "Buổi 1");
+        }
         firstSchedule.setIsCancelled(false);
+
+        // Lưu đè lên dòng cũ
         firstSchedule = classScheduleRepository.save(firstSchedule);
 
         // 🔥 5. GỬI MAIL CHO GIẢNG VIÊN VÀ OPERATOR BẰNG FACADE 🔥
@@ -255,6 +268,8 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                 Long profileId = studentProfileRepository.findByUserId(booking.getStudentId()).get().getId();
                 participation.setStudentId(profileId);
                 participation.setLeadStatus(org.example.goalinproject.class_preparation.enums.LeadStatus.CONVERTED);
+                participation.setStatus(org.example.goalinproject.enrollment.enums.ParticipationStatus.STUDYING);
+                System.out.println("chay day r");
                 classParticipationRepository.save(participation);
 
                 // Gửi mail báo học viên VIP đã có suất vào thẳng lớp học
@@ -628,6 +643,7 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                 Long profileId = studentProfileRepository.findByUserId(userId).get().getId();
                 participation.setStudentId(profileId);
                 participation.setLeadStatus(org.example.goalinproject.class_preparation.enums.LeadStatus.CONVERTED);
+                participation.setStatus(org.example.goalinproject.enrollment.enums.ParticipationStatus.STUDYING);
                 classParticipationRepository.save(participation);
 
                 log.info("Admin đã thêm thủ công User {} (VIP Buổi {}) vào LỚP MỞ {}. Đã duyệt thẳng (CONFIRMED).", userId, currentSession, classId);

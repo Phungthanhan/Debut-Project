@@ -74,7 +74,8 @@ public class CoachDashboardServiceImpl implements CoachDashboardService {
                     .max(LocalDateTime::compareTo)
                     .orElse(LocalDateTime.now());
 
-            availabilityRepository.deleteByInstructorIdAndIsLockedFalseAndStartTimeBetween(instructorId, minTime, maxTime);
+            // Gọi hàm xóa mới
+            availabilityRepository.deleteByInstructorIdAndStartTimeBetween(instructorId, minTime, maxTime);
         }
         // -----------------------------------------------------------------
 
@@ -95,6 +96,7 @@ public class CoachDashboardServiceImpl implements CoachDashboardService {
             availability.setStartTime(slot.getStartTime());
             availability.setEndTime(slot.getEndTime());
             availability.setIsLocked(false);
+            availability.setIsLocked(slot.getIsLocked() != null ? slot.getIsLocked() : false);
             availability.setReason(slot.getReason());
 
             newAvailabilities.add(availability);

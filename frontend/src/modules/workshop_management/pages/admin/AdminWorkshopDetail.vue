@@ -2,6 +2,7 @@
 import { ref, reactive, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
+import WorkshopService from '@/modules/workshop_management/services/workshop.service';
 import {
   Save,
   UploadCloud,
@@ -26,20 +27,54 @@ import { storeToRefs } from "pinia";
 import {
   UserService,
   type UserShortInfo,
-} from "@/modules/Profiles_roles/services/user.service";
+} from "@/modules/profiles_roles/services/user.service";
 
 const route = useRoute();
 const router = useRouter();
 const workshopId = Number(route.params.id);
-
+const instructors = ref<any[]>([]); 
+const operators = ref<any[]>([]);
 const store = useWorkshopStore();
+
+const loadingInstructors = ref(false);
+const loadingOperators = ref(false);
 const {
   currentWorkshop: workshop,
   loading,
   feedbackForms,
 } = storeToRefs(store);
 
-const operators = ref<UserShortInfo[]>([]);
+const remoteSearchInstructors = async (query: string) => {
+  if (query && query.trim().length >= 2) {
+    loadingInstructors.value = true;
+    try {
+      const res = await WorkshopService.searchInstructors(query.trim());
+      instructors.value = res.result || [];
+    } catch (e) {
+      console.error("Lỗi tìm giảng viên:", e);
+    } finally {
+      loadingInstructors.value = false;
+    }
+  } else {
+    instructors.value = [];
+  }
+};
+
+const remoteSearchOperators = async (query: string) => {
+  if (query && query.trim().length >= 2) {
+    loadingOperators.value = true;
+    try {
+      const res = await WorkshopService.searchOperators(query.trim());
+      operators.value = res.result || [];
+    } catch (e) {
+      console.error("Lỗi tìm trợ giảng:", e);
+    } finally {
+      loadingOperators.value = false;
+    }
+  } else {
+    operators.value = [];
+  }
+};
 
 const statusDisplay = computed(() => {
   if (!workshop.value?.status) return { type: "info", label: "UNKNOWN" };
@@ -71,6 +106,7 @@ const infoForm = reactive({
   meetingUrl: "",
   googleEventId: "",
   operatorId: null as number | null,
+  instructorId: null as number | null,
   feedbackFormId: null as number | null,
 });
 
@@ -190,6 +226,7 @@ const infoRules = reactive({
     { required: true, message: "Vui lòng chọn trợ giảng", trigger: "change" },
   ],
   meetingUrl: [{ validator: urlValidator, trigger: "blur" }],
+  instructorId: [ { required: true, message: "Vui lòng chọn giảng viên", trigger: "change" } ],
 });
 
 const rulesRules = reactive({
@@ -297,6 +334,7 @@ const fetchDetail = async () => {
     infoForm.operatorId = workshop.value.operatorId || null;
     infoForm.googleEventId = workshop.value.googleEventId || "";
     infoForm.feedbackFormId = workshop.value.feedbackFormId || null;
+    infoForm.instructorId = workshop.value.instructorId || null;
 
     if (workshop.value.startDate && workshop.value.endDate) {
       const s = new Date(workshop.value.startDate.replace("T", " ")).getTime();
@@ -317,10 +355,31 @@ const fetchDetail = async () => {
       rulesForm.conversionCtaLink =
         workshop.value.workshopRules.conversionCtaLink || "";
     }
+    if (workshop.value.instructorId) {
+        instructors.value = [{
+            id: workshop.value.instructorId,
+            fullName: workshop.value.instructorName || 'Giảng viên đã chọn',
+            email: workshop.value.instructorEmail || ''
+        }];
+    }
+
+    if (workshop.value.operatorId) {
+        operators.value = [{
+            id: workshop.value.operatorId,
+            fullName: workshop.value.operatorName || 'Trợ giảng đã chọn',
+            email: workshop.value.operatorEmail || '' 
+        }];
+    }
   }
 };
 
 const handleBack = () => router.back();
+
+const getInstructorName = (id: number | null) => {
+  if (!id) return 'Chưa cập nhật';
+  const inst = instructors.value.find(i => i.id === id);
+  return inst ? (inst.fullName || inst.email) : 'Đang tải...';
+};
 
 const saveInfo = async () => {
   if (!infoFormRef.value) return;
@@ -335,6 +394,7 @@ const saveInfo = async () => {
         operatorId: infoForm.operatorId,
         googleEventId: infoForm.googleEventId,
         feedbackFormId: infoForm.feedbackFormId,
+        instructorId: infoForm.instructorId,
       });
       if (success) {
         ElMessage.success("Lưu cấu hình thành công!");
@@ -396,6 +456,7 @@ const handlePublish = async () => {
       if (infoForm.meetingUrl) {
           const endStr = calculateEndString(infoForm.startDate, infoForm.duration);
           await store.updateWorkshopInfo(workshopId, {
+            instructorId: infoForm.instructorId,
             startDate: infoForm.startDate,
             endDate: endStr,
             price: infoForm.price,
@@ -449,10 +510,15 @@ const handleExport = () => {
   }
   store.exportRegistrations(workshopId);
 };
+const loadInstructors = async () => {
+  try {
+    const res = await WorkshopService.getAllInstructors();
+    instructors.value = res.result || res.data || res || [];
+  } catch (e) { console.error("Không tải được danh sách Giảng viên"); }
+};
 
 onMounted(() => {
   fetchDetail();
-  loadOperators();
   store.fetchActiveFeedbackForms();
 });
 </script>
@@ -621,6 +687,48 @@ onMounted(() => {
               </el-form-item>
             </div>
 
+            <el-form-item prop="instructorId" class="!mb-4" v-if="workshop.isAdminCreated">
+              <template #label>
+                <div class="flex items-center justify-between w-full">
+                  <span class="text-sm font-semibold text-gray-700">Giảng viên phụ trách</span>
+                  <el-tag v-if="isInstructorConfirmed" type="success" size="small" effect="light" class="!ml-2">Đã xác nhận</el-tag>
+                  <el-tag v-else type="warning" size="small" effect="light" class="!ml-2">Chờ xác nhận</el-tag>
+                </div>
+              </template>
+              <el-select 
+                v-model="infoForm.instructorId" 
+                placeholder="Gõ email hoặc tên để tìm giảng viên..." 
+                class="!w-full" 
+                size="large" 
+                clearable 
+                filterable
+                remote
+                :remote-method="remoteSearchInstructors"
+                :loading="loadingInstructors"
+                :disabled="!isEditable"
+              >
+                <template #prefix><Users class="w-4 h-4 text-gray-400" /></template>
+                <el-option 
+                v-for="inst in instructors" 
+                :key="inst.id" 
+                :label="inst.email ? `${inst.fullName} (${inst.email})` : inst.fullName" 
+                :value="inst.id"
+              />
+              </el-select>
+            </el-form-item>
+
+            <div v-else class="mb-5">
+              <div class="flex items-center justify-between w-full mb-2">
+                <span class="text-sm font-semibold text-gray-700">Giảng viên đề xuất</span>
+                <el-tag v-if="isInstructorConfirmed" type="success" size="small" effect="light" class="!ml-2">Đã xác nhận</el-tag>
+                <el-tag v-else type="warning" size="small" effect="light" class="!ml-2">Chờ xác nhận</el-tag>
+              </div>
+              <div class="flex items-center gap-2 px-3 py-2.5 bg-blue-50/50 border border-blue-100 rounded-lg text-sm text-blue-800 font-semibold shadow-sm">
+                <Users class="w-4 h-4 text-blue-500" />
+                {{ getInstructorName(infoForm.instructorId) }}
+              </div>
+            </div>
+
             <!-- Trợ giảng: label + badge cùng hàng -->
             <el-form-item prop="operatorId" class="!mb-0">
               <template #label>
@@ -659,27 +767,23 @@ onMounted(() => {
               </template>
               <el-select
                 v-model="infoForm.operatorId"
-                placeholder="Chọn nhân viên hỗ trợ"
+                placeholder="Gõ email hoặc tên để tìm trợ giảng..."
                 class="!w-full"
                 size="large"
                 clearable
                 filterable
+                remote
+                :remote-method="remoteSearchOperators"
+                :loading="loadingOperators"
                 :disabled="!isEditable"
               >
-                <template #prefix>
-                  <Headset class="w-4 h-4 text-gray-400" />
-                </template>
+                <template #prefix><Headset class="w-4 h-4 text-gray-400" /></template>
                 <el-option
-                  v-for="op in operators"
-                  :key="op.id"
-                  :label="op.fullName || op.email"
-                  :value="op.id"
-                >
-                  <span style="float: left">{{ op.fullName || op.email }}</span>
-                  <span style="float: right; color: #8492a6; font-size: 13px">{{
-                    op.email
-                  }}</span>
-                </el-option>
+                v-for="op in operators"
+                :key="op.id"
+                :label="op.email ? `${op.fullName} (${op.email})` : op.fullName"
+                :value="op.id"
+              />
               </el-select>
               <div
                 v-if="

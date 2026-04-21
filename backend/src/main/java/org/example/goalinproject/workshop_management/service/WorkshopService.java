@@ -2,12 +2,14 @@ package org.example.goalinproject.workshop_management.service;
 
 import jakarta.servlet.http.HttpServletResponse;
 import org.example.goalinproject.entity.ClassEntity;
+import org.example.goalinproject.entity.User;
 import org.example.goalinproject.entity.WorkshopProposal;
 import org.example.goalinproject.profiles_roles.dto.response.InstructorDashboardResponse;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopClassUpdateRequest;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopContentRequest;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopProposalRequest;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopRuleRequest;
+import org.example.goalinproject.workshop_management.dto.response.UserSearchResponse;
 import org.example.goalinproject.workshop_management.dto.response.WorkshopProposalResponse;
 import org.example.goalinproject.workshop_management.dto.response.WorkshopResponse;
 
@@ -35,4 +37,9 @@ public interface WorkshopService {
     void instructorConfirmSchedule(Long proposalId);
     void handleOperatorDecision(Long classId, boolean isAccepted);
     InstructorDashboardResponse getInstructorDashboardStats();
+    void deleteWorkshop(Long id);
+    ClassEntity createWorkshopDirectly(WorkshopClassUpdateRequest req);
+    List<User> getAllInstructors();
+    List<UserSearchResponse> searchInstructors(String keyword);
+    List<UserSearchResponse> searchOperators(String keyword);
 }

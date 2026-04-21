@@ -55,4 +55,15 @@ public interface CoachingSessionRepository extends JpaRepository<CoachingSession
     // (Tuỳ chọn) Chỉ lấy các session ĐÃ THANH TOÁN (isPaid = true) để hiển thị ở Lịch học
     List<CoachingSession> findByStudentIdAndIsPaidTrueOrderByStartTimeDesc(Long studentId);
 
+    // ==========================================
+    // 🌟 THÊM 2 HÀM NÀY ĐỂ FIX LỖI DASHBOARD 🌟
+    // ==========================================
+
+    // 1. Đếm tổng số phiên Coaching của một giảng viên
+    long countByInstructorId(Long instructorId);
+
+    // 2. Đếm số lượng học viên duy nhất (Distinct) trong các phiên Coaching
+    @Query("SELECT COUNT(DISTINCT c.studentId) FROM CoachingSession c WHERE c.instructorId = :instructorId")
+    long countDistinctStudentsByInstructorId(@Param("instructorId") Long instructorId);
+
 }

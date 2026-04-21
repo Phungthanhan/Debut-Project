@@ -28,4 +28,7 @@ public interface ReferralCampaignRepository extends JpaRepository<ReferralCampai
     @Query("SELECT c FROM ReferralCampaign c WHERE " +
             "(:isActive IS NULL OR c.isActive = :isActive)")
     Page<ReferralCampaign> findAllByFilters(Boolean isActive, Pageable pageable);
+
+    // 🔥 THÊM DÒNG NÀY: Dùng cho hàm Update (Sửa) - Kiểm tra xem tên đã tồn tại nhưng bỏ qua chính ID của nó
+    boolean existsByNameAndIdNot(String name, Long id);
 }
