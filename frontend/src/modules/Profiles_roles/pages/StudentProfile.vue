@@ -7,8 +7,8 @@ import Avatar from '@/shared/components/base/BaseAvatar.vue';
 import Button from '@/shared/components/base/BaseButton.vue';
 import Skeleton from '@/shared/components/base/BaseSkeleton.vue';
 import { ElMessage } from 'element-plus'; 
-import { studentService } from "@/modules/Profiles_roles/services/student.service";
-import { uploadService } from "@/modules/Profiles_roles/services/upload.service";
+import { studentService } from "@/modules/profiles_roles/services/student.service";
+import { uploadService } from "@/modules/profiles_roles/services/upload.service";
 
 const authStore = useAuthStore();
 const loading = ref(false);

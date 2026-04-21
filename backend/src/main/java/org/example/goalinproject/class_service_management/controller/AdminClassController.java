@@ -38,6 +38,8 @@ import java.util.stream.Collectors;
 public class AdminClassController {
 
     // Services
+    private final SubstituteService substituteService;
+    private final SubstituteRequestRepository substituteRequestRepository;
     private final ClassLifecycleService classService;
     private final ScheduleService scheduleService;
     private final ClassRegistrationService registrationService;
@@ -105,6 +107,13 @@ public class AdminClassController {
         allUserIds.addAll(ownerIds);
         allUserIds.addAll(operatorIds);
         List<Long> classIds = entities.stream().map(ClassEntity::getId).collect(Collectors.toList());
+        List<SubstituteRequest> pendingSOSRequests = substituteRequestRepository.findByClassIdInAndStatus(
+                classIds,
+                org.example.goalinproject.class_service_management.enums.ESubstituteStatus.PENDING
+        );
+        Set<Long> sosClassIdSet = pendingSOSRequests.stream()
+                .map(SubstituteRequest::getClassId)
+                .collect(Collectors.toSet());
         List<ClassSchedule> allSchedules = classScheduleRepository.findByClassIdIn(classIds);
         Map<Long, List<ClassSchedule>> scheduleMap = allSchedules.stream()
                 .collect(Collectors.groupingBy(ClassSchedule::getClassId));
@@ -157,6 +166,7 @@ public class AdminClassController {
                     .owner(ownerInfo)
                     .operator(operatorInfo)
                     .schedules(scheduleDTOs)
+                    .hasPendingSOS(sosClassIdSet.contains(entity.getId()))
                     .operatorStatus(entity.getOperatorStatus() != null ? entity.getOperatorStatus().name() : null)
                     .build();
         }).collect(Collectors.toList());
@@ -757,5 +767,14 @@ public class AdminClassController {
             case WORKSHOP -> EClassType.WORKSHOP;
             default -> null;
         };
+    }
+
+    @PostMapping("/{id}/stop-sos")
+    @PreAuthorize("hasAuthority('" + ClassPermissions.CLASS_UPDATE + "')")
+    public ResponseEntity<ApiResponse> stopSOS(@PathVariable Long id) {
+        substituteService.stopSubstituteSearch(id);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .message("Đã dừng tìm kiếm giảng viên thay thế")
+                .build());
     }
 }

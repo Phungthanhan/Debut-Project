@@ -9,6 +9,7 @@ import org.example.goalinproject.workshop_management.dto.request.WorkshopClassUp
 import org.example.goalinproject.workshop_management.dto.request.WorkshopContentRequest;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopProposalRequest;
 import org.example.goalinproject.workshop_management.dto.request.WorkshopRuleRequest;
+import org.example.goalinproject.workshop_management.dto.response.UserSearchResponse;
 import org.example.goalinproject.workshop_management.dto.response.WorkshopProposalResponse;
 import org.example.goalinproject.workshop_management.dto.response.WorkshopResponse;
 
@@ -39,4 +40,6 @@ public interface WorkshopService {
     void deleteWorkshop(Long id);
     ClassEntity createWorkshopDirectly(WorkshopClassUpdateRequest req);
     List<User> getAllInstructors();
+    List<UserSearchResponse> searchInstructors(String keyword);
+    List<UserSearchResponse> searchOperators(String keyword);
 }

@@ -11,13 +11,11 @@ import {
   Headset,
   ClipboardList,
 } from "lucide-vue-next";
-import BaseButton from "@/shared/components/base/BaseButton.vue";
-import BaseInput from "@/shared/components/base/BaseInput.vue";
-import BaseTextarea from "@/shared/components/base/BaseTextarea.vue";
+
 import {
   UserService,
   type UserShortInfo,
-} from "@/modules/Profiles_roles/services/user.service";
+} from "@/modules/profiles_roles/services/user.service";
 import {
   useCoachingStore,
   type CoachingSession,

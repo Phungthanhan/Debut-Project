@@ -27,20 +27,54 @@ import { storeToRefs } from "pinia";
 import {
   UserService,
   type UserShortInfo,
-} from "@/modules/Profiles_roles/services/user.service";
+} from "@/modules/profiles_roles/services/user.service";
 
 const route = useRoute();
 const router = useRouter();
 const workshopId = Number(route.params.id);
-
+const instructors = ref<any[]>([]); 
+const operators = ref<any[]>([]);
 const store = useWorkshopStore();
+
+const loadingInstructors = ref(false);
+const loadingOperators = ref(false);
 const {
   currentWorkshop: workshop,
   loading,
   feedbackForms,
 } = storeToRefs(store);
 
-const operators = ref<UserShortInfo[]>([]);
+const remoteSearchInstructors = async (query: string) => {
+  if (query && query.trim().length >= 2) {
+    loadingInstructors.value = true;
+    try {
+      const res = await WorkshopService.searchInstructors(query.trim());
+      instructors.value = res.result || [];
+    } catch (e) {
+      console.error("Lỗi tìm giảng viên:", e);
+    } finally {
+      loadingInstructors.value = false;
+    }
+  } else {
+    instructors.value = [];
+  }
+};
+
+const remoteSearchOperators = async (query: string) => {
+  if (query && query.trim().length >= 2) {
+    loadingOperators.value = true;
+    try {
+      const res = await WorkshopService.searchOperators(query.trim());
+      operators.value = res.result || [];
+    } catch (e) {
+      console.error("Lỗi tìm trợ giảng:", e);
+    } finally {
+      loadingOperators.value = false;
+    }
+  } else {
+    operators.value = [];
+  }
+};
 
 const statusDisplay = computed(() => {
   if (!workshop.value?.status) return { type: "info", label: "UNKNOWN" };
@@ -321,6 +355,21 @@ const fetchDetail = async () => {
       rulesForm.conversionCtaLink =
         workshop.value.workshopRules.conversionCtaLink || "";
     }
+    if (workshop.value.instructorId) {
+        instructors.value = [{
+            id: workshop.value.instructorId,
+            fullName: workshop.value.instructorName || 'Giảng viên đã chọn',
+            email: workshop.value.instructorEmail || ''
+        }];
+    }
+
+    if (workshop.value.operatorId) {
+        operators.value = [{
+            id: workshop.value.operatorId,
+            fullName: workshop.value.operatorName || 'Trợ giảng đã chọn',
+            email: workshop.value.operatorEmail || '' 
+        }];
+    }
   }
 };
 
@@ -461,8 +510,6 @@ const handleExport = () => {
   }
   store.exportRegistrations(workshopId);
 };
-
-const instructors = ref<any[]>([]);
 const loadInstructors = async () => {
   try {
     const res = await WorkshopService.getAllInstructors();
@@ -472,8 +519,6 @@ const loadInstructors = async () => {
 
 onMounted(() => {
   fetchDetail();
-  loadOperators();
-  loadInstructors();
   store.fetchActiveFeedbackForms();
 });
 </script>
@@ -650,11 +695,25 @@ onMounted(() => {
                   <el-tag v-else type="warning" size="small" effect="light" class="!ml-2">Chờ xác nhận</el-tag>
                 </div>
               </template>
-              <el-select v-model="infoForm.instructorId" placeholder="Chọn giảng viên phụ trách" class="!w-full" size="large" clearable filterable :disabled="!isEditable">
+              <el-select 
+                v-model="infoForm.instructorId" 
+                placeholder="Gõ email hoặc tên để tìm giảng viên..." 
+                class="!w-full" 
+                size="large" 
+                clearable 
+                filterable
+                remote
+                :remote-method="remoteSearchInstructors"
+                :loading="loadingInstructors"
+                :disabled="!isEditable"
+              >
                 <template #prefix><Users class="w-4 h-4 text-gray-400" /></template>
-                <el-option v-for="inst in instructors" :key="inst.id" :label="inst.fullName || inst.email" :value="inst.id">
-                  <span style="float: left">{{ inst.fullName || inst.email }}</span>
-                </el-option>
+                <el-option 
+                v-for="inst in instructors" 
+                :key="inst.id" 
+                :label="inst.email ? `${inst.fullName} (${inst.email})` : inst.fullName" 
+                :value="inst.id"
+              />
               </el-select>
             </el-form-item>
 
@@ -708,27 +767,23 @@ onMounted(() => {
               </template>
               <el-select
                 v-model="infoForm.operatorId"
-                placeholder="Chọn nhân viên hỗ trợ"
+                placeholder="Gõ email hoặc tên để tìm trợ giảng..."
                 class="!w-full"
                 size="large"
                 clearable
                 filterable
+                remote
+                :remote-method="remoteSearchOperators"
+                :loading="loadingOperators"
                 :disabled="!isEditable"
               >
-                <template #prefix>
-                  <Headset class="w-4 h-4 text-gray-400" />
-                </template>
+                <template #prefix><Headset class="w-4 h-4 text-gray-400" /></template>
                 <el-option
-                  v-for="op in operators"
-                  :key="op.id"
-                  :label="op.fullName || op.email"
-                  :value="op.id"
-                >
-                  <span style="float: left">{{ op.fullName || op.email }}</span>
-                  <span style="float: right; color: #8492a6; font-size: 13px">{{
-                    op.email
-                  }}</span>
-                </el-option>
+                v-for="op in operators"
+                :key="op.id"
+                :label="op.email ? `${op.fullName} (${op.email})` : op.fullName"
+                :value="op.id"
+              />
               </el-select>
               <div
                 v-if="

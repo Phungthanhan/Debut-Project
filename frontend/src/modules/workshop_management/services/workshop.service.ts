@@ -46,8 +46,13 @@ export interface WorkshopClass {
   operatorStatus?: string;
   googleEventId?: string;
   instructorId?: number | null; 
+  instructorName?: string;
+  instructorEmail?: string;
+  operatorName?: string;
+  operatorEmail?: string;
+
   feedbackFormId?: number;
-  isAdminCreated?: boolean; 
+  isAdminCreated?: boolean;
 }
 
 // 3. Rules (Quy tắc vận hành)
@@ -203,7 +208,14 @@ class WorkshopService {
   async cancelWorkshop(id: number, reason: string): Promise<any> {
     return request.post(`/admin/workshops/${id}/cancel`, { reason });
   }
-  
+  async searchInstructors(keyword: string): Promise<any> {
+  return request.get("/admin/instructors/search", { params: { keyword } });
+}
+
+// 21. Tìm kiếm trợ giảng theo từ khóa (Dựa trên isSystemRole)
+async searchOperators(keyword: string): Promise<any> {
+  return request.get("/admin/operators/search", { params: { keyword } });
+}
 
   // ------------------------------------------
   // KHU VỰC 4: TIỆN ÍCH CHUNG

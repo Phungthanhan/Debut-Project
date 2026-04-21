@@ -84,11 +84,19 @@ export const ClassService = {
   cancelClass(id: number, payload: any) {
     return request.post(`/admin/classes/${id}/cancel`, payload);
   },
-  
+
     closeClass(id: number): Promise<ApiResponse> {
         return request.post(`/admin/classes/${id}/close`);
     },
-    // SỬA LẠI NHƯ SAU:
+
+    scanClass(id: number): Promise<ApiResponse> {
+        return request.post(`/admin/classes/${id}/scan`);
+    },
+
+    // 🌟 THÊM MỚI: API Dừng tìm kiếm SOS
+    stopSOS(id: number): Promise<ApiResponse> {
+        return request.post(`/admin/classes/${id}/stop-sos`);
+    },
 
     // 10. Lấy danh sách học viên
     getClassRegistrations(classId: number) {
