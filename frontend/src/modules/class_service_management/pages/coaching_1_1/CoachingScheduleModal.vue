@@ -119,6 +119,10 @@ watch(() => props.modelValue, (val) => {
     }
 });
 
+const isAlreadyScheduled = computed(() => {
+    return props.sessionData && (props.sessionData as any).slots?.length > 0;
+});
+
 const MAX_SLOTS = 30;
 const addSlot = () => {
     if (scheduleForm.slots.length >= MAX_SLOTS) { return ElMessage.warning(`Chỉ được phép tối đa ${MAX_SLOTS} buổi học!`); }
@@ -321,7 +325,7 @@ const handleScheduleSubmit = async () => {
                         <div class="space-y-3">
                             <el-form-item prop="cost" class="!mb-0">
                                 <template #label><span class="field-label">Tổng học phí (VNĐ)</span></template>
-                                <ElInputNumber v-model="scheduleForm.cost" :min="0" :step="50000" controls-position="right" class="!w-full" size="large" />
+                            <ElInputNumber v-model="scheduleForm.cost" :min="0" :step="50000" controls-position="right" class="!w-full" size="large" :disabled="isAlreadyScheduled" />
                             </el-form-item>
 
                             <el-form-item prop="meetingLink" class="!mb-0">

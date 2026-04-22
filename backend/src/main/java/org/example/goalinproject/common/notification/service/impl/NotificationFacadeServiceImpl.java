@@ -43,18 +43,15 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
             return;
         }
 
-        // 🔥 CHUYỂN ĐỔI PAYLOAD THÀNH MAP ĐỂ XỬ LÝ
         Map<String, Object> params = new HashMap<>();
         if (payload != null) {
             params = objectMapper.convertValue(payload, new TypeReference<Map<String, Object>>() {});
         }
 
-        // 1. Kênh WEB (Lưu vào DB để hiện quả chuông)
         if (channel == NotificationChannel.WEB_ONLY || channel == NotificationChannel.WEB_AND_EMAIL) {
             saveWebNotification(user, title, content, targetUrl, type);
         }
 
-        // 2. Kênh EMAIL (Đẩy vào Queue chờ Worker gửi)
         if (channel == NotificationChannel.EMAIL_ONLY || channel == NotificationChannel.WEB_AND_EMAIL) {
             pushToEmailQueue(user, title, content, targetUrl, type, params);
         }
@@ -66,7 +63,6 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
         sendNotification(userId, title, content, targetUrl, type, channel, (NotificationPayload) null);
     }
 
-    // [ĐÃ SỬA]: Thêm String targetUrl vào tham số của hàm và fix getFallbackTemplateId
     private void pushToEmailQueue(User user, String title, String content, String targetUrl, NotificationType type, Map<String, Object> params) {
         try {
             Map<String, Object> payload = new HashMap<>();

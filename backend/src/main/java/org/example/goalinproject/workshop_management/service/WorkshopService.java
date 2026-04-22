@@ -42,4 +42,5 @@ public interface WorkshopService {
     List<User> getAllInstructors();
     List<UserSearchResponse> searchInstructors(String keyword);
     List<UserSearchResponse> searchOperators(String keyword);
+    void instructorRejectSchedule(Long proposalId, String reason);
 }

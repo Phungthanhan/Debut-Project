@@ -302,15 +302,20 @@ const columns = [
         }
     },
     {
-        key: 'status', label: 'Trạng thái', width: '140px', align: 'center',
-        render: (val: string, row: any) => {
+        key: 'status', label: 'Trạng thái', width: '150px', align: 'center',
+        render: (_: any, row: any) => {
+            const val = row.status;
             if (!val) return h('span', { class: 'text-gray-300' }, '—');
 
-            const s = statusStyleMap[val.toLowerCase()] ?? { pill: 'bg-gray-100 text-gray-500 border border-gray-200', dot: 'bg-gray-400', label: val };
-            const isConfirmed = row.isInstructorConfirmed || row.instructorConfirmed;
-            const showApprovedBadge = val.toLowerCase() === 'approved';
+            let statusKey = val.toLowerCase();
 
-            // Badge pill
+            // 1. Ép trạng thái về Từ chối nếu có lý do từ chối lịch
+            if (statusKey === 'approved' && row.rejectionReason && row.rejectionReason.includes('Từ chối lịch')) {
+                statusKey = 'rejected';
+            }
+
+            const s = statusStyleMap[statusKey] ?? { pill: 'bg-gray-100 text-gray-500 border border-gray-200', dot: 'bg-gray-400', label: val };
+
             const statusPill = h('span', {
                 class: `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${s.pill}`
             }, [
@@ -318,23 +323,21 @@ const columns = [
                 s.label
             ]);
 
-            if (!showApprovedBadge) return h('div', { class: 'flex justify-center' }, [statusPill]);
+            if (statusKey !== 'rejected' && statusKey === 'approved' && row.startDate && !row.isInstructorConfirmed) {
+                const confirmBadge = h('span', {
+                    class: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-600 whitespace-nowrap mt-1'
+                }, [h(Clock, { size: 11 }), 'Chờ GV xác nhận']);
+                return h('div', { class: 'flex flex-col items-center gap-1' }, [statusPill, confirmBadge]);
+            }
+            if (statusKey === 'rejected' && row.rejectionReason) {
+                const rejectReasonText = h('span', {
+                    class: 'text-[10px] text-red-500 max-w-[130px] text-center leading-tight mt-1 line-clamp-2',
+                    title: row.rejectionReason
+                }, 'GV Đã từ chối');
+                return h('div', { class: 'flex flex-col items-center gap-0' }, [statusPill, rejectReasonText]);
+            }
 
-            // Confirm badge — canh giữa, cùng chiều rộng, không làm lệch hàng
-            const confirmBadge = isConfirmed
-                ? h('span', { class: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-700 whitespace-nowrap' }, [
-                    h(CheckSquare, { size: 11 }), 'GV Đã xác nhận'
-                ])
-                : (row.startDate
-                    ? h('span', { class: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-600 whitespace-nowrap' }, [
-                        h(Clock, { size: 11 }), 'Chờ xác nhận'
-                    ])
-                    : null);
-
-            return h('div', { class: 'flex flex-col items-center gap-1.5' }, [
-                statusPill,
-                ...(confirmBadge ? [confirmBadge] : [])
-            ]);
+            return h('div', { class: 'flex justify-center' }, [statusPill]);
         }
     },
     {
@@ -479,18 +482,35 @@ const handleCurrentChange = (val: number) => {
                 <div class="border-b pb-4">
                     <div class="flex justify-between items-start gap-4 mb-3">
                         <h2 class="text-xl font-bold text-gray-800 flex-1">{{ selectedProposal.topic }}</h2>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <span v-if="selectedProposal.isInstructorConfirmed || selectedProposal.instructorConfirmed"
-                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700">
-                                <CheckSquare class="w-3.5 h-3.5" /> GV Đã Xác Nhận
-                            </span>
-                            <el-tag effect="dark" size="large"
-                                :type="['approved', 'open', 'in_progress', 'completed'].includes(selectedProposal.status?.toLowerCase()) ? 'success' :
-                                    ['pending'].includes(selectedProposal.status?.toLowerCase()) ? 'warning' :
-                                    ['rated', 'cancelled'].includes(selectedProposal.status?.toLowerCase()) ? 'info' : 'danger'">
-                                {{ selectedProposal.status?.toUpperCase() }}
-                            </el-tag>
-                        </div>
+                        <div class="flex items-center justify-between px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl flex-wrap gap-2">
+                <div class="flex items-center gap-2">
+                  <User class="w-4 h-4 text-slate-400" />
+                  <span class="text-sm font-semibold text-slate-800">{{
+                    selectedProposal.instructorName || "Chưa phân công"
+                  }}</span>
+                </div>
+                
+                <span
+                  class="text-sm font-semibold text-slate-700"
+                  :class="{
+                    'text-emerald-600': selectedProposal.confirmedBy,
+                    'text-red-500': selectedProposal.rejectionReason && selectedProposal.rejectionReason.includes('Từ chối lịch'),
+                    'text-orange-500': !selectedProposal.confirmedBy && selectedProposal.startDate && (!selectedProposal.rejectionReason || !selectedProposal.rejectionReason.includes('Từ chối lịch')),
+                  }"
+                >
+                  {{
+                    selectedProposal.confirmedBy
+                      ? "Đã xác nhận"
+                      : (selectedProposal.rejectionReason && selectedProposal.rejectionReason.includes('Từ chối lịch')
+                          ? "Đã từ chối"
+                          : (selectedProposal.startDate ? "Chờ xác nhận" : "Đang chờ"))
+                  }}
+                </span>
+              </div>
+              
+              <div v-if="selectedProposal.rejectionReason && selectedProposal.rejectionReason.includes('Từ chối lịch')" class="mt-2 text-xs text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-lg">
+                <span class="font-bold">Lý do GV từ chối:</span> {{ selectedProposal.rejectionReason.replace('Từ chối lịch: ', '') }}
+              </div>
                     </div>
                     <div class="flex gap-5 text-sm text-gray-500">
                         <div class="flex items-center gap-1.5">

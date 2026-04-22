@@ -20,7 +20,7 @@ public enum NotificationType {
     // =========================================================================
     NEW_ADMIN_PASSWORD(8L, "Cấp tài khoản và mật khẩu Admin mới", "TÀI KHOẢN", CredentialPayload.class),
     AUTH_RESET_PASSWORD(8L, "Yêu cầu khôi phục mật khẩu", "TÀI KHOẢN", SystemAlertPayload.class),
-    ADMIN_LOGIN_OTP(8L, "Mã OTP Xác thực Đăng nhập Admin", "TÀI KHOẢN", OtpPayload.class), // 🔥 ĐÃ THÊM
+    ADMIN_LOGIN_OTP(8L, "Mã OTP Xác thực Đăng nhập Admin", "TÀI KHOẢN", OtpPayload.class),
     ADMIN_EXPORT_DATA_OTP(8L, "Mã OTP Xác thực Xuất dữ liệu CRM", "TÀI KHOẢN", OtpPayload.class), // 🔥 ĐÃ THÊM
 
     // =========================================================================

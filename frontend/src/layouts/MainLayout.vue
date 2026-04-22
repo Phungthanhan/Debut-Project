@@ -95,7 +95,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#F8FAFC] flex font-sans text-gray-800">
+  <div class="min-h-screen bg-[#F8FAFC] font-sans text-gray-800">
     
     <aside class="bg-white transition-all duration-300 flex flex-col fixed h-full z-20 border-r border-gray-100"
       :class="appStore.isCollapse ? 'w-20' : 'w-64'">
@@ -115,7 +115,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="flex-1 overflow-y-auto custom-scrollbar py-4">
+      <div class="overflow-y-auto custom-scrollbar py-4">
         <el-menu :default-active="activeMenu" class="custom-el-menu pb-20" :collapse="appStore.isCollapse"
           :collapse-transition="false" router unique-opened>
           
