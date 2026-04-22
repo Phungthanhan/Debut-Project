@@ -136,7 +136,6 @@ const openEditDialog = (row: any) => {
   setTimeout(() => formRef.value?.clearValidate(), 50);
 };
 
-// ĐÃ THAY ĐỔI: Dùng formRef.validate thay vì If thủ công
 const handleSubmit = async () => {
   if (!formRef.value) return;
 
@@ -197,7 +196,9 @@ const formatCareers = (careersData: any) => {
 </script>
 
 <template>
-  <div class="page p-6 bg-slate-50 min-h-screen">
+  <div
+    class="page p-6 bg-slate-50 min-h-screen w-full min-w-0 max-w-full overflow-x-hidden"
+  >
     <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
       <div class="flex justify-between items-center mb-6">
         <div class="flex items-center gap-3">
@@ -221,69 +222,80 @@ const formatCareers = (careersData: any) => {
           type="primary"
           :icon="Plus"
           @click="openCreateDialog"
-          >Thêm quy tắc mới</el-button
         >
+          Thêm quy tắc mới
+        </el-button>
       </div>
 
-      <el-table
-        :data="matrices"
-        v-loading="loading"
-        style="width: 100%"
-        class="border rounded-lg"
-      >
-        <el-table-column prop="id" label="ID" width="80" align="center" />
+      <div class="grid grid-cols-1 w-full max-w-full">
+        <el-table
+          :data="matrices"
+          v-loading="loading"
+          style="width: 100%"
+          class="border rounded-lg"
+        >
+          <el-table-column prop="id" label="ID" width="80" align="center" />
 
-        <el-table-column label="Điều kiện Khớp (Matching Rule)" min-width="200">
-          <template #default="{ row }">
-            <div class="flex items-center gap-2">
-              <el-tag effect="dark" type="danger" class="font-bold"
-                >DISC: {{ row.discType }}</el-tag
-              >
-              <span class="text-slate-400 font-bold">+</span>
-              <el-tag effect="dark" type="warning" class="font-bold"
-                >Holland: {{ row.hollandCodePattern }}</el-tag
-              >
-            </div>
-          </template>
-        </el-table-column>
+          <el-table-column
+            label="Điều kiện Khớp (Matching Rule)"
+            min-width="200"
+          >
+            <template #default="{ row }">
+              <div class="flex items-center gap-2">
+                <el-tag effect="dark" type="danger" class="font-bold"
+                  >DISC: {{ row.discType }}</el-tag
+                >
+                <span class="text-slate-400 font-bold">+</span>
+                <el-tag effect="dark" type="warning" class="font-bold"
+                  >Holland: {{ row.hollandCodePattern }}</el-tag
+                >
+              </div>
+            </template>
+          </el-table-column>
 
-        <el-table-column label="Gợi ý Nghề nghiệp" min-width="250">
-          <template #default="{ row }">
-            <div class="flex flex-wrap gap-1">
-              <el-tag
-                v-for="(career, idx) in formatCareers(row.recommendedCareers)"
-                :key="idx"
-                size="small"
-                type="info"
-                effect="plain"
-              >
-                {{ career }}
-              </el-tag>
-            </div>
-          </template>
-        </el-table-column>
+          <el-table-column label="Gợi ý Nghề nghiệp" min-width="250">
+            <template #default="{ row }">
+              <div class="flex flex-wrap gap-1">
+                <el-tag
+                  v-for="(career, idx) in formatCareers(row.recommendedCareers)"
+                  :key="idx"
+                  size="small"
+                  type="info"
+                  effect="plain"
+                >
+                  {{ career }}
+                </el-tag>
+              </div>
+            </template>
+          </el-table-column>
 
-        <el-table-column label="Thao tác" width="150" align="right">
-          <template #default="{ row }">
-            <el-button
-              v-permission="'HOLLAND_MATRIX_MANAGE'"
-              type="primary"
-              link
-              :icon="Edit"
-              @click="openEditDialog(row)"
-              >Sửa</el-button
-            >
-            <el-button
-              v-permission="'HOLLAND_MATRIX_MANAGE'"
-              type="danger"
-              link
-              :icon="Delete"
-              @click="handleDelete(row.id)"
-              >Xóa</el-button
-            >
-          </template>
-        </el-table-column>
-      </el-table>
+          <el-table-column
+            label="Thao tác"
+            width="150"
+            align="right"
+            fixed="right"
+          >
+            <template #default="{ row }">
+              <el-button
+                v-permission="'HOLLAND_MATRIX_MANAGE'"
+                type="primary"
+                link
+                :icon="Edit"
+                @click="openEditDialog(row)"
+                >Sửa</el-button
+              >
+              <el-button
+                v-permission="'HOLLAND_MATRIX_MANAGE'"
+                type="danger"
+                link
+                :icon="Delete"
+                @click="handleDelete(row.id)"
+                >Xóa</el-button
+              >
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
 
       <el-dialog
         v-model="dialogVisible"
@@ -341,8 +353,7 @@ const formatCareers = (careersData: any) => {
               default-first-option
               placeholder="Gõ tên nghề nghiệp và nhấn Enter"
               class="w-full"
-            >
-            </el-select>
+            ></el-select>
           </el-form-item>
 
           <el-form-item
@@ -369,9 +380,8 @@ const formatCareers = (careersData: any) => {
               type="primary"
               :loading="loading"
               @click="handleSubmit"
+              >Lưu cấu hình</el-button
             >
-              Lưu cấu hình
-            </el-button>
           </div>
         </template>
       </el-dialog>
@@ -383,10 +393,15 @@ const formatCareers = (careersData: any) => {
 .uppercase :deep(.el-input__inner) {
   text-transform: uppercase;
 }
-/* Thuốc chữa Form bị dẹt */
+
 :deep(.el-form-item__error) {
   font-size: 12px;
   font-weight: 500;
   padding-top: 2px;
+}
+
+/* Fix cứng bổ sung cho bảng Element Plus */
+:deep(.el-table) {
+  max-width: 100% !important;
 }
 </style>
