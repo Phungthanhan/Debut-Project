@@ -37,6 +37,9 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
                                  NotificationType type, NotificationChannel channel,
                                  NotificationPayload payload) {
 
+        // 🔥 THÊM DÒNG LOG NÀY VÀO ĐẦU HÀM
+        log.warn("🚨 [DEBUG GỬI THÔNG BÁO] - Đang xử lý Type: {}, Channel yêu cầu: {}", type, channel);
+
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
             log.warn("User ID {} not found, skip notification.", userId);
