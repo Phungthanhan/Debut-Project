@@ -15,6 +15,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/workshops")
@@ -93,6 +94,19 @@ public class WorkshopController {
     public ApiResponse<InstructorDashboardResponse> getDashboardStats() {
         return ApiResponse.<InstructorDashboardResponse>builder()
                 .result(service.getInstructorDashboardStats())
+                .build();
+    }
+
+    @PostMapping("/proposals/{id}/reject-schedule")
+    @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_CREATE + "')")
+    public ApiResponse<String> rejectSchedule(@PathVariable Long id, @RequestBody Map<String, String> payload) {
+        String reason = payload.get("reason");
+        if (reason == null || reason.trim().isEmpty()) {
+            throw new RuntimeException("Vui lòng cung cấp lý do từ chối!");
+        }
+        service.instructorRejectSchedule(id, reason);
+        return ApiResponse.<String>builder()
+                .result("Đã gửi lý do từ chối lịch cho Admin thành công!")
                 .build();
     }
 }

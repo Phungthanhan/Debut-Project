@@ -37,7 +37,6 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import java.util.HashMap;
 
 @Service
 @Slf4j
@@ -87,7 +86,6 @@ public class WorkshopServiceImpl implements WorkshopService {
         validateNoXSS(req.getTopic(), "Chủ đề Workshop");
         validateNoXSS(req.getDescription(), "Mô tả Workshop");
         User user = getCurrentUser();
-        // Check xem user có phải giảng viên không
         instructorProfileRepo.findByUserId(user.getId())
                 .orElseThrow(() -> new RuntimeException("Bạn chưa đăng ký hồ sơ giảng viên!"));
 
@@ -102,8 +100,6 @@ public class WorkshopServiceImpl implements WorkshopService {
         proposal.setOutline(req.getContentDetail());
         proposal.setStatus(WorkshopProposalStatus.DRAFT);
         proposal.setCreatedAt(LocalDateTime.now());
-
-        // 🌟 SỬA LỖI 1: BẮT BUỘC GÁN CLASS_TYPE_ID = 3 (WORKSHOP) NGAY LÚC TẠO
         proposal.setClassTypeId(3L);
         if (req.getFeedbackFormId() != null) {
             boolean exists = feedbackFormRepository.existsById(req.getFeedbackFormId());
@@ -165,7 +161,6 @@ public class WorkshopServiceImpl implements WorkshopService {
     @Override
     public List<WorkshopProposalResponse> getMyProposals() {
         User user = getCurrentUser();
-        // Cần đảm bảo Repo của bạn có hàm findByInstructorId(Long instructorId)
         List<WorkshopProposal> entities = proposalRepo.findByInstructorId(user.getId());
 
         if (entities == null || entities.isEmpty()) {
@@ -200,15 +195,31 @@ public class WorkshopServiceImpl implements WorkshopService {
         String meetingUrlStr = null;
         Double duration = 0.0;
         Boolean isConfirmed = false;
-
-        // 🌟 1. Khởi tạo trạng thái mặc định từ Proposal
+        Boolean isAdminCreated = false;
         String displayStatus = e.getStatus() != null ? e.getStatus().name() : null;
+        String zaloLink = null;
+        Integer maxPart = null;
+        List<Integer> grades = null;
+        String ctaLink = null;
 
         if (e.getApprovedClassId() != null) {
             ClassEntity clazz = classRepo.findById(e.getApprovedClassId()).orElse(null);
             if (clazz != null) {
+                WorkshopRules rules = clazz.getWorkshopRules();
+                if (rules != null) {
+                    zaloLink = rules.getZaloGroupLink();
+                    maxPart = rules.getMaxParticipants();
+                    grades = rules.getTargetStudentGrades();
+                    ctaLink = rules.getConversionCtaLink();
+                }
                 if (clazz.getConfirmedBy() != null) {
                     isConfirmed = true;
+                }
+
+                if (clazz.getServiceId() != null) {
+                    isAdminCreated = serviceRepo.findById(clazz.getServiceId())
+                            .map(s -> s.getCode() != null && s.getCode().startsWith("WS-ADMIN"))
+                            .orElse(false);
                 }
 
                 ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(clazz.getId()).orElse(null);
@@ -220,12 +231,8 @@ public class WorkshopServiceImpl implements WorkshopService {
                     long minutes = java.time.Duration.between(schedule.getStartTime(), schedule.getEndTime()).toMinutes();
                     duration = Math.round((minutes / 60.0) * 10.0) / 10.0;
                 }
-
-                // 🌟 2. LOGIC GHI ĐÈ TRẠNG THÁI (Lấy trạng thái Lớp học đè lên Proposal)
                 if (e.getStatus() == WorkshopProposalStatus.APPROVED && clazz.getStatus() != null) {
                     String clsStatus = clazz.getStatus().name();
-
-                    // Tính toán trạng thái Đang diễn ra / Hoàn thành dựa vào thời gian thực
                     if ("OPEN".equals(clsStatus) && schedule != null && schedule.getStartTime() != null) {
                         LocalDateTime now = LocalDateTime.now();
                         LocalDateTime start = schedule.getStartTime();
@@ -237,9 +244,6 @@ public class WorkshopServiceImpl implements WorkshopService {
                             clsStatus = "COMPLETED";
                         }
                     }
-
-                    // Nếu Lớp học vẫn là DRAFT (Nháp) -> Giữ nguyên "Đã duyệt"
-                    // Nếu Lớp học đã chuyển sang OPEN, IN_PROGRESS, COMPLETED, CANCELLED -> Ghi đè trạng thái
                     if (!"DRAFT".equals(clsStatus)) {
                         displayStatus = clsStatus;
                     }
@@ -258,10 +262,14 @@ public class WorkshopServiceImpl implements WorkshopService {
                 .id(e.getId())
                 .topic(e.getTopic())
                 .description(e.getDescription())
-                .status(displayStatus) // 🌟 3. Truyền trạng thái đã xử lý vào DTO
+                .status(displayStatus)
                 .createdAt(e.getCreatedAt())
                 .thumbnailUrl(e.getThumbnailUrl())
                 .materialsUrl(e.getMaterialsUrl())
+                .zaloGroupLink(zaloLink)
+                .maxParticipants(maxPart)
+                .targetStudentGrades(grades)
+                .conversionCtaLink(ctaLink)
                 .outline(e.getOutline())
                 .approvedClassId(e.getApprovedClassId())
                 .instructorId(e.getInstructorId())
@@ -274,6 +282,7 @@ public class WorkshopServiceImpl implements WorkshopService {
                 .meetingUrl(meetingUrlStr)
                 .duration(duration)
                 .isInstructorConfirmed(isConfirmed)
+                .isAdminCreated(isAdminCreated)
                 .build();
     }
 
@@ -289,16 +298,15 @@ public class WorkshopServiceImpl implements WorkshopService {
                 .orElseThrow(() -> new RuntimeException("Not found"));
         proposal.setStatus(WorkshopProposalStatus.APPROVED);
 
-        // 🌟 1. TẠO SERVICE TRƯỚC (Để hiện ra trang chủ)
         ServiceEntity service = new ServiceEntity();
         service.setName(proposal.getTopic());
         service.setDescription(proposal.getDescription());
-        service.setCode("WS-" + System.currentTimeMillis()); // Sinh mã code duy nhất
+        service.setCode("WS-" + System.currentTimeMillis());
         service.setClassTypeId(proposal.getClassTypeId());
-        service.setDefaultPrice(BigDecimal.ZERO); // Giá mặc định 0, cấu hình sau
-        service.setTargetStudentCount(50); // Sĩ số mặc định
+        service.setDefaultPrice(BigDecimal.ZERO);
+        service.setTargetStudentCount(50);
         service.setMinStudentCount(1);
-        service.setIsPublic(false); // Cờ hiện ở trang chủ -> Khi nào mở đăng ký mới bật
+        service.setIsPublic(false);
         service.setIsActive(true);
         service.setCreatedAt(LocalDateTime.now());
         service.setImages(proposal.getThumbnailUrl() != null ? Collections.singletonList(proposal.getThumbnailUrl()) : Collections.emptyList());
@@ -323,18 +331,15 @@ public class WorkshopServiceImpl implements WorkshopService {
         schedule.setClassId(savedClass.getId());
         schedule.setIsCustomMeetingLink(false);
         classScheduleRepo.save(schedule);
-
         proposal.setApprovedClassId(savedClass.getId());
         WorkshopProposal savedProposal = proposalRepo.save(proposal);
 
-        // --- GỬI THÔNG BÁO CHO GIẢNG VIÊN (ĐÃ DUYỆT) ---
         try {
             if (proposal.getInstructorId() != null) {
                 User instructor = userRepo.findById(proposal.getInstructorId()).orElse(null);
                 if (instructor != null) {
                     String targetUrl = frontendUrl + "/instructor/dashboard";
 
-                    // 🌟 CHUẨN PAYLOAD
                     NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
                             instructor.getFullName(),
                             proposal.getTopic(),
@@ -347,9 +352,9 @@ public class WorkshopServiceImpl implements WorkshopService {
                             "✅ Đề xuất Workshop đã được duyệt",
                             "Workshop '" + proposal.getTopic() + "' đã được Admin phê duyệt.",
                             targetUrl,
-                            NotificationType.WORKSHOP_INSTRUCTOR_RESULT, // 🔥 ĐÃ ĐỔI ENUM
+                            NotificationType.WORKSHOP_INSTRUCTOR_RESULT,
                             NotificationChannel.WEB_AND_EMAIL,
-                            payload // 🔥 ĐÃ SỬA
+                            payload
                     );
                 }
             }
@@ -640,9 +645,9 @@ public class WorkshopServiceImpl implements WorkshopService {
                                 "🕒 Thay đổi lịch Workshop: " + clazz.getTitle(),
                                 "Thời gian Workshop đã thay đổi. Vui lòng xác nhận lại.",
                                 frontendUrl + "/instructor/dashboard",
-                                NotificationType.LMS_CLASS_STATUS_UPDATE, // 🔥 ĐÃ SỬA ENUM
+                                NotificationType.LMS_CLASS_STATUS_UPDATE,
                                 NotificationChannel.WEB_AND_EMAIL,
-                                payload // 🔥 ĐÃ SỬA TỪ MAP SANG PAYLOAD
+                                payload
                         );
                     });
                 }
@@ -671,7 +676,7 @@ public class WorkshopServiceImpl implements WorkshopService {
                             targetUrl,
                             NotificationType.WORKSHOP_OPERATOR_INVITE,
                             NotificationChannel.WEB_AND_EMAIL,
-                            payload // 🔥 ĐÃ SỬA TỪ MAP SANG PAYLOAD
+                            payload
                     );
                 });
             }
@@ -746,17 +751,24 @@ public class WorkshopServiceImpl implements WorkshopService {
         if (clazz.getWorkshopProposalId() != null && newInstructorId != null) {
             WorkshopProposal proposal = proposalRepo.findById(clazz.getWorkshopProposalId()).orElse(null);
 
-            if (proposal != null && !newInstructorId.equals(proposal.getInstructorId())) {
-                proposal.setInstructorId(newInstructorId);
-                proposalRepo.save(proposal);
+            if (proposal != null) {
+                // 🌟 1. THÊM LOGIC CHECK Ở ĐÂY: Chặn mời lại GV đã từ chối
+                if (proposal.getRejectionReason() != null
+                        && proposal.getRejectionReason().contains("Từ chối lịch")
+                        && newInstructorId.equals(proposal.getInstructorId())) {
 
-                clazz.setConfirmedBy(null);
+                    throw new RuntimeException("Giảng viên này đã từ chối lịch dạy trước đó! Vui lòng chọn giảng viên khác.");
+                }
 
+                if (!newInstructorId.equals(proposal.getInstructorId())) {
+                    proposal.setInstructorId(newInstructorId);
+                    proposal.setRejectionReason(null); // Xóa lý do từ chối của GV cũ
+                    proposalRepo.save(proposal);
+
+                    clazz.setConfirmedBy(null);
                 userRepo.findById(newInstructorId).ifPresent(instructor -> {
                     String timeStr = req.getStartDate() != null ? req.getStartDate().toString() : "Đang chờ Admin xếp lịch";
                     String targetUrl = frontendUrl + "/instructor/dashboard";
-
-                    // 🔥 SỬA THÀNH PAYLOAD CHO GIẢNG VIÊN MỚI
                     NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
                             instructor.getFullName(),
                             clazz.getTitle(),
@@ -769,14 +781,14 @@ public class WorkshopServiceImpl implements WorkshopService {
                             "📅 Phân công Workshop mới: " + clazz.getTitle(),
                             "Bạn vừa được phân công dạy Workshop. Vui lòng vào hệ thống xác nhận lịch.",
                             targetUrl,
-                            NotificationType.LMS_CLASS_STATUS_UPDATE, // 🔥 ĐÃ SỬA ENUM
+                            NotificationType.LMS_CLASS_STATUS_UPDATE,
                             NotificationChannel.WEB_AND_EMAIL,
-                            payload // 🔥 ĐÃ SỬA TỪ MAP SANG PAYLOAD
+                            payload
                     );
                 });
             }
         }
-
+    }
         if (req.getStartDate() != null) {
             schedule.setStartTime(req.getStartDate());
             if (req.getEndDate() != null) {
@@ -867,7 +879,6 @@ public class WorkshopServiceImpl implements WorkshopService {
                 serviceRepo.save(s);
             });
         }
-
         Long proposalId = clazz.getWorkshopProposalId();
         if (proposalId != null) {
             WorkshopProposal proposal = proposalRepo.findById(proposalId)
@@ -884,16 +895,12 @@ public class WorkshopServiceImpl implements WorkshopService {
     @Override
     public void exportRegistrations(Long id, HttpServletResponse response) throws IOException {
         List<ClassParticipation> list = registrationRepo.findByClassId(id);
-
-        // 1. Chặn luôn ở Backend nếu không có dữ liệu (Phòng hờ Frontend quên check)
         if (list == null || list.isEmpty()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             response.setContentType("application/json; charset=UTF-8");
             response.getWriter().write("{\"message\": \"Workshop này hiện chưa có ai đăng ký!\"}");
             return;
         }
-
-        // Lấy thông tin User và Profile
         List<Long> studentIds = list.stream().map(ClassParticipation::getStudentId).collect(Collectors.toList());
         List<StudentProfiles> students = studentProfileRepo.findAllById(studentIds);
         Map<Long, StudentProfiles> studentMap = students.stream().collect(Collectors.toMap(StudentProfiles::getId, s -> s));
@@ -906,7 +913,6 @@ public class WorkshopServiceImpl implements WorkshopService {
 
         try (Workbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet("Danh sách Đăng ký");
-
             CellStyle borderedStyle = workbook.createCellStyle();
             borderedStyle.setBorderTop(BorderStyle.THIN);
             borderedStyle.setBorderBottom(BorderStyle.THIN);
@@ -1025,9 +1031,9 @@ public class WorkshopServiceImpl implements WorkshopService {
                         "🔔 Đề xuất Workshop mới: " + proposal.getTopic(),
                         "Có đề xuất Workshop mới từ giảng viên " + instructorName + " đang chờ duyệt.",
                         targetUrl,
-                        NotificationType.WORKSHOP_ADMIN_ALERT, // 🔥 ĐÃ ĐỔI ENUM TÁCH BIỆT CHO ADMIN
+                        NotificationType.WORKSHOP_ADMIN_ALERT,
                         NotificationChannel.WEB_AND_EMAIL,
-                        payload // 🔥 ĐÃ SỬA
+                        payload
                 );
             }
         } catch (Exception e) {
@@ -1042,12 +1048,15 @@ public class WorkshopServiceImpl implements WorkshopService {
                 .orElseThrow(() -> new RuntimeException("Workshop không tồn tại"));
 
         Long instructorId = null;
+        String rejectionReason = null;
         Boolean isAdminCreated = false;
 
         if (clazz.getWorkshopProposalId() != null) {
-            instructorId = proposalRepo.findById(clazz.getWorkshopProposalId())
-                    .map(WorkshopProposal::getInstructorId)
-                    .orElse(null);
+            WorkshopProposal proposal = proposalRepo.findById(clazz.getWorkshopProposalId()).orElse(null);
+            if (proposal != null) {
+                instructorId = proposal.getInstructorId();
+                rejectionReason = proposal.getRejectionReason(); // <--- GÁN GIÁ TRỊ VÀO BIẾN
+            }
         }
 
         if (clazz.getServiceId() != null) {
@@ -1055,7 +1064,7 @@ public class WorkshopServiceImpl implements WorkshopService {
                     .map(s -> s.getCode() != null && s.getCode().startsWith("WS-ADMIN"))
                     .orElse(false);
         }
-
+        WorkshopRules rules = clazz.getWorkshopRules();
         ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(clazz.getId())
                 .orElse(null);
 
@@ -1082,7 +1091,6 @@ public class WorkshopServiceImpl implements WorkshopService {
             User instUser = userRepo.findById(instructorId).orElse(null);
             if (instUser != null) {
                 instructorEmail = instUser.getEmail();
-                // Tìm trong bảng Profile để lấy Tên, nếu không có thì lấy Email làm Tên hiển thị tạm
                 instructorName = instructorProfileRepo.findByUserId(instructorId)
                         .map(org.example.goalinproject.entity.InstructorProfile::getFullName)
                         .orElse(instructorEmail);
@@ -1098,8 +1106,6 @@ public class WorkshopServiceImpl implements WorkshopService {
             User opUser = userRepo.findById(clazz.getOperatorId()).orElse(null);
             if (opUser != null) {
                 operatorEmail = opUser.getEmail();
-                // Chú ý: Nếu bạn có StaffProfileRepository thì Inject vào đầu file và dùng giống Instructor.
-                // Ở đây tôi đang fallback lấy Tên bằng Email để chống lỗi null.
                 operatorName = opUser.getEmail();
             }
         }
@@ -1119,10 +1125,14 @@ public class WorkshopServiceImpl implements WorkshopService {
                 .feedbackFormId(clazz.getFeedbackFormId())
                 .instructorId(instructorId)
                 .isAdminCreated(isAdminCreated)
-                // 🌟 3. TRẢ VỀ DỮ LIỆU ĐÃ TÌM ĐƯỢC
                 .instructorName(instructorName)
                 .instructorEmail(instructorEmail)
                 .operatorName(operatorName)
+                .rejectionReason(rejectionReason)
+                .zaloGroupLink(rules != null ? rules.getZaloGroupLink() : null)
+                .maxParticipants(rules != null ? rules.getMaxParticipants() : null)
+                .targetStudentGrades(rules != null ? rules.getTargetStudentGrades() : null)
+                .conversionCtaLink(rules != null ? rules.getConversionCtaLink() : null)
                 .operatorEmail(operatorEmail)
                 .build();
     }
@@ -1138,10 +1148,8 @@ public class WorkshopServiceImpl implements WorkshopService {
         if (proposal.getApprovedClassId() == null) {
             throw new RuntimeException("Admin chưa duyệt và tạo lớp, bạn không thể xác nhận.");
         }
-
         ClassEntity clazz = classRepo.findById(proposal.getApprovedClassId())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học"));
-
         ClassSchedule schedule = classScheduleRepo.findFirstByClassIdOrderByStartTimeAsc(clazz.getId()).orElse(null);
         if (schedule == null || schedule.getStartTime() == null) {
             throw new RuntimeException("Admin chưa cấu hình thời gian lịch học, chưa thể xác nhận.");
@@ -1189,7 +1197,7 @@ public class WorkshopServiceImpl implements WorkshopService {
                         "Trợ giảng đã từ chối nhận lớp Workshop này. Vui lòng vào hệ thống để phân công người khác.",
                         targetUrl,
                         null,
-                        NotificationChannel.WEB_AND_EMAIL
+                        NotificationChannel.WEB_ONLY
                 );
             }
         }
@@ -1202,8 +1210,6 @@ public class WorkshopServiceImpl implements WorkshopService {
     public InstructorDashboardResponse getInstructorDashboardStats() {
         User user = getCurrentUser();
         Long userId = user.getId(); // Dùng cho Coaching & Đề xuất Workshop
-
-        // 1. TÌM INSTRUCTOR PROFILE ID (Dùng cho Class, Schedule, Participation, Feedback)
         InstructorProfile profile = instructorProfileRepo.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy hồ sơ giảng viên"));
         Long actualInstructorId = profile.getId();
@@ -1211,19 +1217,12 @@ public class WorkshopServiceImpl implements WorkshopService {
         // ==========================================
         // 2. THỐNG KÊ CƠ BẢN (Gộp cả Lớp học + Coaching)
         // ==========================================
-
-        // Tổng số lớp = Lớp thường (dùng profile ID) + Coaching (dùng user ID)
-        // 💡 LƯU Ý: Nếu muốn bỏ lớp huỷ khỏi biến đếm, bạn nên đổi hàm Repo thành countByInstructorIdAndStatusNot(..., ClassStatus.CANCELLED)
         long totalRegularClasses = classRepo.countByInstructorIdAndStatusNotIn(actualInstructorId, List.of(ClassStatus.DRAFT, ClassStatus.CANCELLED));
         long totalCoachingSessions = coachingSessionRepository.countByInstructorId(userId);
         long totalClasses = totalRegularClasses + totalCoachingSessions;
-
-        // Học viên đang kèm = Lớp thường (dùng profile ID) + Coaching (dùng user ID)
         long activeClassStudents = registrationRepo.countDistinctStudentsByInstructorId(actualInstructorId);
         long activeCoachingStudents = coachingSessionRepository.countDistinctStudentsByInstructorId(userId);
         long activeStudents = activeClassStudents + activeCoachingStudents;
-
-        // Điểm đánh giá TB (Lấy theo Lớp)
         Double avgRating = feedbackResponseRepository.getAverageRatingByInstructorId(actualInstructorId);
 
         // ==========================================
@@ -1232,16 +1231,12 @@ public class WorkshopServiceImpl implements WorkshopService {
         List<InstructorDashboardResponse.UpcomingClassDTO> upcoming = classScheduleRepo
                 .findUpcomingByInstructor(actualInstructorId, LocalDateTime.now())
                 .stream()
-                // 🔥 BƯỚC 1: Bỏ qua các buổi học đã bị huỷ trong bảng class_schedules
                 .filter(s -> s.getIsCancelled() == null || !s.getIsCancelled())
                 .map(s -> {
                     ClassEntity clazz = classRepo.findById(s.getClassId()).orElse(null);
-
-                    // 🔥 BƯỚC 2: Bỏ qua nếu Lớp học (Class) không tồn tại, bị huỷ, hoặc đang là nháp
                     if (clazz == null || "CANCELLED".equals(clazz.getStatus().name()) || "DRAFT".equals(clazz.getStatus().name())) {
                         return null;
                     }
-
                     String timeStr = s.getStartTime() != null ? s.getStartTime().toLocalTime().toString() : "Chưa xếp giờ";
                     String typeStr = (clazz.getClassTypeId() != null && clazz.getClassTypeId() == 3L) ? "Workshop" : "Lớp học";
 
@@ -1254,7 +1249,6 @@ public class WorkshopServiceImpl implements WorkshopService {
                             .status("Sắp diễn ra")
                             .build();
                 })
-                // 🔥 BƯỚC 3: Lọc các phần tử null sinh ra từ Bước 2
                 .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toList());
 
@@ -1296,8 +1290,6 @@ public class WorkshopServiceImpl implements WorkshopService {
                 .totalClasses(totalClasses)
                 .activeStudents(activeStudents)
                 .avgRating(avgRating != null ? Math.round(avgRating * 10.0) / 10.0 : 0.0)
-
-                // 🔥 FIX: Lấy điểm rating nội bộ từ Entity InstructorProfile (chuyển BigDecimal -> int)
                 .kpiPoints(profile.getInternalRatingScore() != null ? profile.getInternalRatingScore().intValue() : 0)
 
                 .upcomingClasses(upcoming)
@@ -1306,8 +1298,55 @@ public class WorkshopServiceImpl implements WorkshopService {
                 .build();
     }
 
-    // Trong WorkshopServiceImpl.java
-    // Trong WorkshopServiceImpl.java
+    @Override
+    @Transactional
+    public void instructorRejectSchedule(Long proposalId, String reason) {
+        User currentUser = getCurrentUser();
+        WorkshopProposal proposal = proposalRepo.findById(proposalId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đề xuất"));
+
+        if (proposal.getApprovedClassId() == null) {
+            throw new RuntimeException("Admin chưa duyệt và tạo lớp, bạn không thể từ chối.");
+        }
+
+        ClassEntity clazz = classRepo.findById(proposal.getApprovedClassId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy lớp học"));
+        clazz.setConfirmedBy(null);
+        classRepo.save(clazz);
+
+        proposal.setRejectionReason("Từ chối lịch: " + reason);
+        proposalRepo.save(proposal);
+
+        try {
+            List<User> admins = userRepo.findAll().stream()
+                    .filter(u -> u.getRoles().stream().anyMatch(r -> r.getName().equals("SUPER_ADMIN") || r.getName().equals("OFFICE_ADMIN")))
+                    .collect(Collectors.toList());
+
+            for (User admin : admins) {
+                String targetUrl = frontendUrl + "/admin/classes";
+
+                NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
+                        admin.getFullName(),
+                        clazz.getTitle(),
+                        "Giảng viên " + currentUser.getFullName() + " đã TỪ CHỐI lịch dạy Workshop. Lý do: " + reason + ". Vui lòng vào hệ thống để xếp lại thời gian hoặc phân công người khác.",
+                        targetUrl
+                );
+
+                notificationFacadeService.sendNotification(
+                        admin.getId(),
+                        "⚠️ Giảng viên từ chối lịch: " + clazz.getTitle(),
+                        "Giảng viên " + currentUser.getFullName() + " đã từ chối lịch Workshop. Lý do: " + reason,
+                        targetUrl,
+                        NotificationType.WORKSHOP_ADMIN_ALERT,
+                        NotificationChannel.WEB_ONLY,
+                        payload
+                );
+            }
+        } catch (Exception e) {
+            log.error("Lỗi khi gửi thông báo từ chối lịch cho Admin", e);
+        }
+    }
+
     @Override
     public List<UserSearchResponse> searchInstructors(String keyword) {
         if (keyword == null || keyword.trim().isEmpty()) return List.of();

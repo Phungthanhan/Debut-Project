@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from "vue";
+import { ref, reactive, onMounted, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import WorkshopService from '@/modules/workshop_management/services/workshop.service';
@@ -35,7 +35,6 @@ const workshopId = Number(route.params.id);
 const instructors = ref<any[]>([]); 
 const operators = ref<any[]>([]);
 const store = useWorkshopStore();
-
 const loadingInstructors = ref(false);
 const loadingOperators = ref(false);
 const {
@@ -119,7 +118,7 @@ const workshopFeedbackForms = computed(() => {
 const rulesForm = reactive<WorkshopRules>({
   zaloGroupLink: "",
   maxParticipants: 50,
-  targetStudentGrades: [],
+  targetStudentGrades: [] as number[],
   conversionCtaLink: "",
 });
 
@@ -177,7 +176,6 @@ const disabledPastDates = (time: Date) => {
 };
 
 const infoFormRef = ref();
-const rulesFormRef = ref();
 
 const urlValidator = (rule: any, value: any, callback: any) => {
   if (value && value.trim() !== "") {
@@ -240,7 +238,13 @@ const rulesRules = reactive({
       trigger: "blur",
     },
   ],
-  zaloGroupLink: [{ validator: urlValidator, trigger: "blur" }],
+  zaloGroupLink: [
+    { 
+      pattern: /^(https?:\/\/)?([\w\-]+(\.[\w\-]+)+)([\/\w\-\.\?\,\=\&]*)*\/?$/, 
+      message: 'Đường dẫn Zalo không hợp lệ', 
+      trigger: 'blur'
+    }
+  ],
   conversionCtaLink: [{ validator: urlValidator, trigger: "blur" }],
 });
 
@@ -415,18 +419,14 @@ const saveInfo = async () => {
 };
 
 const saveRules = async () => {
-  if (!rulesFormRef.value) return;
-  await rulesFormRef.value.validate(async (valid: boolean) => {
-    if (valid) {
-      const success = await store.updateRules(workshopId, rulesForm);
-      if (success) {
-        ElMessage.success("Lưu cấu hình quy tắc thành công!");
-        fetchDetail();
-      }
-    }
-  });
+  try {
+    await WorkshopService.updateRules(workshopId, rulesForm);
+    ElMessage.success("Cập nhật quy tắc thành công!");
+    await store.fetchWorkshopDetail(workshopId); 
+  } catch (error: any) {
+    ElMessage.error(error.response?.data?.message || "Lỗi khi lưu quy tắc");
+  }
 };
-
 const handlePublish = async () => {
   const startDate = new Date(infoForm.startDate);
   const now = new Date();
@@ -520,17 +520,21 @@ const handleExport = () => {
   }
   store.exportRegistrations(workshopId);
 };
-const loadInstructors = async () => {
-  try {
-    const res = await WorkshopService.getAllInstructors();
-    instructors.value = res.result || res.data || res || [];
-  } catch (e) { console.error("Không tải được danh sách Giảng viên"); }
-};
 
 onMounted(() => {
   fetchDetail();
   store.fetchActiveFeedbackForms();
 });
+
+watch(() => workshop.value, (newVal) => {
+  if (newVal) {
+    // Lấy trực tiếp từ newVal, KHÔNG qua .workshopRules nữa
+    rulesForm.maxParticipants = newVal.maxParticipants || 0;
+    rulesForm.zaloGroupLink = newVal.zaloGroupLink || "";
+    rulesForm.conversionCtaLink = newVal.conversionCtaLink || "";
+    rulesForm.targetStudentGrades = newVal.targetStudentGrades || []; 
+  }
+}, { immediate: true, deep: true });
 </script>
 
 <template>
@@ -553,22 +557,35 @@ onMounted(() => {
             >
               {{ statusDisplay.label }}
             </el-tag>
-            <span class="text-gray-400 text-sm">ID: #{{ workshop.id }}</span>
+            <span class="text-gray-400 text-sm">ID giảng viên: {{ workshop.instructorName }}</span>
           </div>
-          <div class="flex items-center gap-2 mt-1.5">
-            <template v-if="isEditable">
-              <el-tag
-                v-if="isInstructorConfirmed"
-                type="success"
-                size="small"
-                plain
-              >
-                ✅ GV Đã Xác Nhận
-              </el-tag>
-              <el-tag v-else type="warning" size="small" plain
-                >⏳ Chờ GV Xác Nhận</el-tag
-              >
-            </template>
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center">
+                  <Users class="w-4 h-4 text-emerald-600" />
+                </div>
+                <span class="font-bold text-gray-900">Giảng viên phụ trách</span>
+              </div>
+              
+              <span
+                    class="text-sm font-semibold"
+                    :class="{
+                      'text-emerald-600': workshop.confirmedBy,
+                      'text-red-500': workshop.rejectionReason && workshop.rejectionReason?.includes('Từ chối lịch'),
+                      'text-orange-500': !workshop.confirmedBy && workshop.startDate && (!workshop.rejectionReason || !workshop.rejectionReason.includes('Từ chối lịch')),
+                      'text-slate-500': !workshop.confirmedBy && !workshop.startDate && (!workshop.rejectionReason || !workshop.rejectionReason.includes('Từ chối lịch'))
+                    }"
+                  >
+                    {{
+                      workshop.confirmedBy
+                        ? "Đã xác nhận"
+                        : (workshop.rejectionReason && workshop.rejectionReason.includes('Từ chối lịch')
+                            ? "Đã từ chối"
+                            : (workshop.startDate ? "Chờ xác nhận" : "Đang chờ"))
+                    }}
+                  </span>
+            </div>
           </div>
         </div>
       </div>
@@ -586,8 +603,7 @@ onMounted(() => {
         >
           <Lock class="w-4 h-4" />
           <span
-            >Trạng thái <b>{{ statusDisplay.label }}</b> — đã khóa chỉnh
-            sửa</span
+            >Trạng thái <b>{{ statusDisplay.label }}</b> — đã khóa chỉnh sửa</span
           >
         </div>
 
@@ -699,10 +715,31 @@ onMounted(() => {
 
             <el-form-item prop="instructorId" class="!mb-4" v-if="workshop.isAdminCreated">
               <template #label>
-                <div class="flex items-center justify-between w-full">
-                  <span class="text-sm font-semibold text-gray-700">Giảng viên phụ trách</span>
-                  <el-tag v-if="isInstructorConfirmed" type="success" size="small" effect="light" class="!ml-2">Đã xác nhận</el-tag>
-                  <el-tag v-else type="warning" size="small" effect="light" class="!ml-2">Chờ xác nhận</el-tag>
+                <div class="flex items-center justify-between px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl flex-wrap gap-2">
+                  <div class="flex items-center gap-2">
+                    <User class="w-4 h-4 text-slate-400" />
+                    <span class="text-sm font-semibold text-slate-800">{{
+                      workshop.instructorName || "Chưa phân công"
+                    }}</span>
+                  </div>
+
+                  <span
+                    class="text-sm font-semibold"
+                    :class="{
+                      'text-emerald-600': workshop.confirmedBy,
+                      'text-red-500': workshop.rejectionReason && workshop.rejectionReason?.includes('Từ chối lịch'),
+                      'text-orange-500': !workshop.confirmedBy && workshop.startDate && (!workshop.rejectionReason || !workshop.rejectionReason.includes('Từ chối lịch')),
+                      'text-slate-500': !workshop.confirmedBy && !workshop.startDate && (!workshop.rejectionReason || !workshop.rejectionReason.includes('Từ chối lịch'))
+                    }"
+                  >
+                    {{
+                      workshop.confirmedBy
+                        ? "Đã xác nhận"
+                        : (workshop.rejectionReason && workshop.rejectionReason.includes('Từ chối lịch')
+                            ? "Đã từ chối"
+                            : (workshop.startDate ? "Chờ xác nhận" : "Đang chờ"))
+                    }}
+                  </span>
                 </div>
               </template>
               <el-select 

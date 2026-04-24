@@ -5,7 +5,6 @@ import WorkshopService, {
   type WorkshopRules,
 } from "../services/workshop.service";
 import { ElMessage } from "element-plus";
-import request from "@/shared/services/request";
 
 // Re-export Types để component dùng
 export type { WorkshopProposal, WorkshopClass, WorkshopRules };
@@ -17,7 +16,7 @@ export const useWorkshopStore = defineStore("workshop", {
     feedbackForms: [] as any[], 
     adminProposals: [] as WorkshopProposal[],
     currentWorkshop: null as WorkshopClass | null,
-
+    workshopRules: [] as WorkshopRules [],
     loading: false,
   }),
 

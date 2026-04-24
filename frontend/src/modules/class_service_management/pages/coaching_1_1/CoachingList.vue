@@ -284,7 +284,7 @@ onMounted(() => {
             </el-button>
           </div>
         </div>
-      </div>
+      
 
         <div class="border-b border-slate-100 bg-slate-50/50 p-5">
           <CoachingFilter
@@ -371,6 +371,7 @@ onMounted(() => {
         v-model="showDetailModal"
         :session-data="selectedSession"
       />
+  </div>
 </template>
 
 <style scoped>

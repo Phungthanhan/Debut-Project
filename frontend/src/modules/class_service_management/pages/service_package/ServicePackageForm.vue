@@ -267,7 +267,7 @@ const submitForm = async () => {
 
               <div class="space-y-1.5">
                 <label class="text-sm font-semibold text-gray-700">Giá niêm yết (VNĐ) <span class="text-red-500">*</span></label>
-                <BaseInput v-model="form.defaultPrice" @blur="validateField('defaultPrice')" type="number" min="0" step="10000" :error="errors.defaultPrice" class="!text-emerald-600 !font-bold" />
+                <BaseInput v-model="form.defaultPrice" @blur="validateField('defaultPrice')" type="number" min="0" step="10000" :error="errors.defaultPrice" :disabled="isEdit" class="!text-emerald-600 !font-bold" />
               </div>
             </div>
 

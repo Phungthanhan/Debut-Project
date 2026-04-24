@@ -59,7 +59,6 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         }
     }
 
-    // --- HELPER LOGGING ---
     private void logChange(Long classId, Long editorId, String editorName, String field, Object oldValObj, Object newValObj) {
         String oldVal = oldValObj == null ? "" : String.valueOf(oldValObj);
         String newVal = newValObj == null ? "" : String.valueOf(newValObj);
@@ -101,15 +100,12 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         validateNoXSS(request.getTitle(), "Tên lớp học");
         validateNoXSS(request.getDescription(), "Mô tả lớp học");
 
-        // 🌟 2. VALIDATE DỮ LIỆU SỐ
         if (request.getPrice() != null && request.getPrice().compareTo(BigDecimal.ZERO) < 0) {
             throw new RuntimeException("Học phí không được là số âm!");
         }
         if (request.getTargetStudentCount() != null && request.getTargetStudentCount() <= 0) {
             throw new RuntimeException("Sĩ số tối đa phải lớn hơn 0!");
         }
-
-        // 🌟 3. VALIDATE HẠN ĐĂNG KÝ BẮT BUỘC PHẢI Ở TƯƠNG LAI
         if (request.getRegistrationDeadline() != null) {
             if (request.getRegistrationDeadline().isBefore(LocalDateTime.now())) {
                 throw new RuntimeException("Hạn đăng ký phải là thời gian ở Tương lai!");
@@ -122,7 +118,6 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
             }
         }
 
-        // Lấy User hiện tại (Owner)
         String currentEmail = SecurityUtils.getCurrentUserEmail();
         User currentUser = userRepository.findByEmail(currentEmail)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng hiện tại"));
@@ -135,14 +130,11 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
         }
 
         Long classTypeId = classTypeRepository.findByCode(EClassType.CLASS).get().getId();
-
-        // Validate Operator
         EOperatorStatus operatorStatus = null;
         if (request.getOperatorId() != null) {
             if (!userRepository.existsById(request.getOperatorId())) {
                 throw new RuntimeException("Operator không tồn tại ID: " + request.getOperatorId());
             }
-            // 🔥 NẾU TỪ FRONTEND TRUYỀN LÊN LÀ ACCEPTED THÌ LẤY LUÔN, NGƯỢC LẠI THÌ PENDING
             if (request.getOperatorStatus() != null && request.getOperatorStatus().equals(EOperatorStatus.ACCEPTED.name())) {
                 operatorStatus = EOperatorStatus.ACCEPTED;
             } else {
@@ -164,25 +156,19 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
                 .registrationDeadline(request.getRegistrationDeadline())
                 .requiresPaymentBeforeConfirm(request.getRequiresPaymentBeforeConfirm())
                 .status(ClassStatus.DRAFT)
-                .feedbackFormId(inheritedFeedbackFormId) // 🔥 DÙNG BIẾN VỪA LẤY ĐƯỢC
+                .feedbackFormId(inheritedFeedbackFormId)
                 .build();
 
         ClassEntity savedClass = classRepository.save(newClass);
-
-        // Ghi Log
         logChange(savedClass.getId(), currentUser.getId(), currentUser.getEmail(), "Trạng thái", "NULL", "DRAFT (Tạo mới)");
 
         if (request.getOperatorId() != null) {
             String opEmail = userRepository.findById(request.getOperatorId()).map(User::getEmail).orElse("Unknown");
             logChange(savedClass.getId(), currentUser.getId(), currentUser.getEmail(), "Người phụ trách", "Chưa có", opEmail + " (" + operatorStatus.name() + ")");
-
-            // 🔥 BỔ SUNG GỬI EMAIL: Gửi cho Trợ giảng khi tạo mới
             userRepository.findById(request.getOperatorId()).ifPresent(operator -> {
                 notificationService.notifyOperatorAssigned(operator, savedClass);
             });
         }
-
-        // 🔥 BỔ SUNG GỬI EMAIL: Gửi cho Giảng viên khi tạo mới
         if (request.getInstructorId() != null) {
             instructorProfileRepository.findById(request.getInstructorId()).ifPresent(instructorProfile -> {
                 User instructorUser = instructorProfile.getUser();
@@ -191,7 +177,6 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
                 }
             });
         }
-
         return savedClass;
     }
 
@@ -223,8 +208,6 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
             direction = Sort.Direction.ASC;
         }
         PageRequest pageable = PageRequest.of(page - 1, limit, Sort.by(direction, "createdAt"));
-
-        // Xử lý keyword an toàn (Mẹo "%%" tránh lỗi Postgres)
         keyword = (keyword != null && !keyword.trim().isEmpty()) ? "%" + keyword.trim().toLowerCase() + "%" : "%%";
 
         return classRepository.searchClasses(keyword, status, classTypeId, instructorId, ownerId, startDate, endDate, minStudent, maxStudent, pageable);
@@ -236,8 +219,6 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
     public ClassEntity updateClass(Long id, CreateClassRequest request) {
         validateNoXSS(request.getTitle(), "Tên lớp học");
         validateNoXSS(request.getDescription(), "Mô tả lớp học");
-
-        // 🌟 2. VALIDATE DỮ LIỆU SỐ
         if (request.getPrice() != null && request.getPrice().compareTo(BigDecimal.ZERO) < 0) {
             throw new RuntimeException("Học phí không được là số âm!");
         }
