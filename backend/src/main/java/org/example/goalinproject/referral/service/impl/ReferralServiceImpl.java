@@ -514,22 +514,24 @@ public class ReferralServiceImpl implements ReferralService {
     @Override
     public List<ReferralManagementResponse> getAllReferralCodes() {
         List<ReferralCode> codes = referralCodeRepo.findAll();
-
         return codes.stream().map(code -> {
             User owner = userRepo.findById(code.getOwnerId()).orElse(null);
             String ownerName = "Unknown";
             String ownerStatus = "DELETED";
+            System.out.println("helo1");
 
             if (owner != null) {
                 ownerName = owner.getFullName() != null ? owner.getFullName() : owner.getEmail();
                 ownerStatus = owner.getStatus() != null ? owner.getStatus().toString() : "UNKNOWN";
             }
+            System.out.println("helo2");
 
             // 🔥 ĐẾM THỐNG KÊ CHO ADMIN (Tìm tất cả sự kiện của chủ mã này)
             List<ReferralEvent> events = eventRepo.findByReferrerIdOrderByCreatedAtDesc(code.getOwnerId());
             long successCount = 0;
             long pendingCount = 0;
             long cancelledCount = 0;
+            System.out.println("helo3");
 
             for (ReferralEvent event : events) {
                 PaymentTransaction txn = transactionRepo.findById(event.getPaymentTransactionId()).orElse(null);
@@ -546,6 +548,8 @@ public class ReferralServiceImpl implements ReferralService {
                     }
                 }
             }
+
+            System.out.println("helo4");
 
             return ReferralManagementResponse.builder()
                     .id(code.getId())
