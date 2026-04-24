@@ -206,4 +206,14 @@ public class AffiliateLearningPathAdminController {
                 .message("Cập nhật thứ tự khóa học thành công")
                 .build();
     }
+    // API: Gỡ 1 lộ trình cụ thể của 1 nhân sự
+    @DeleteMapping("/employees/{userId}/paths/{pathId}")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> unassignPath(@PathVariable Long userId, @PathVariable Long pathId) {
+        lmsService.unassignPath(userId, pathId);
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã gỡ lộ trình thành công")
+                .build();
+    }
 }

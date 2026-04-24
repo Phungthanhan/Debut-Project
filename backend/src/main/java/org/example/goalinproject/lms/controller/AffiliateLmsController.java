@@ -139,16 +139,17 @@ public class AffiliateLmsController {
                 .build();
     }
 
-    @GetMapping("/my-path")
-    @PreAuthorize("isAuthenticated()") // Nhớ thêm dòng này để bảo mật nhé
-    public ApiResponse<MyLearningPathResponse> getMyLearningPath(@CurrentUser User user) {
+    @GetMapping("/my-paths") // Đổi URL thành số nhiều cho chuẩn RESTful (tùy chọn)
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<List<MyLearningPathResponse>> getMyLearningPaths(@CurrentUser User user) {
 
-        MyLearningPathResponse response = lmsService.getMyLearningPath(user.getId());
+        // Gọi đúng hàm trả về List từ Service
+        List<MyLearningPathResponse> response = lmsService.getMyLearningPaths(user.getId());
 
-        return ApiResponse.<MyLearningPathResponse>builder()
+        return ApiResponse.<List<MyLearningPathResponse>>builder()
                 .code(1000)
-                .message("Lấy lộ trình thành công")
-                .result(response)
+                .message("Lấy danh sách lộ trình thành công")
+                .result(response) // Truyền List vào result
                 .build();
     }
 }

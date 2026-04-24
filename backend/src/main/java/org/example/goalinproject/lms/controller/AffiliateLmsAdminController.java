@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.constant.LmsPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.entity.AffiliateQuizCategory;
+import org.example.goalinproject.lms.dto.request.CourseStatusRequest;
 import org.example.goalinproject.lms.dto.request.CreateCourseRequest;
 import org.example.goalinproject.lms.dto.request.CreateLessonRequest;
 import org.example.goalinproject.lms.dto.request.SaveQuizRequest;
@@ -62,6 +63,20 @@ public class AffiliateLmsAdminController {
         return ApiResponse.<Void>builder()
                 .code(1000)
                 .message("Cập nhật khóa học thành công")
+                .build();
+    }
+
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> updateCourseStatus(
+            @PathVariable("id") Long courseId,
+            @RequestBody CourseStatusRequest request) {
+
+        lmsService.updateCourseStatus(courseId, request.getStatus());
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Cập nhật trạng thái khóa học thành công")
                 .build();
     }
 
@@ -215,19 +230,14 @@ public class AffiliateLmsAdminController {
                 .build();
     }
 
-
-
-    // =========================================================
-    // API 3.X: Ẩn khóa học (Chuyển bất kỳ trạng thái nào -> HIDDEN)
-    // =========================================================
-    @PutMapping("/{id}/hide")
+    @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
-    public ApiResponse<Void> hideCourse(@PathVariable("id") Long courseId) {
-        lmsService.hideCourse(courseId);
+    public ApiResponse<Void> deleteCourse(@PathVariable("id") Long courseId) {
+        lmsService.deleteCourse(courseId);
 
         return ApiResponse.<Void>builder()
                 .code(1000)
-                .message("Đã ẩn khóa học thành công")
+                .message("Đã xóa khóa học thành công")
                 .build();
     }
 }

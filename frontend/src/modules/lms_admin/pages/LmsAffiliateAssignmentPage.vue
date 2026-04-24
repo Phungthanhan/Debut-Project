@@ -50,7 +50,7 @@
         />
       </div>
 
-      <div v-if="selectedUsers.length > 0" class="flex items-center gap-4 animate-fade-in bg-indigo-50/80 px-5 py-2.5 rounded-xl border border-indigo-100 mt-2 xl:mt-0 shadow-sm">
+      <div v-if="selectedUsers.length > 1" class="flex items-center gap-4 animate-fade-in bg-indigo-50/80 px-5 py-2.5 rounded-xl border border-indigo-100 mt-2 xl:mt-0 shadow-sm">
         <span class="text-sm font-semibold text-gray-600 flex items-center gap-2">
           <CheckSquare class="w-4 h-4 text-indigo-500" />
           Đã chọn: <span class="text-indigo-600 font-black text-lg">{{ selectedUsers.length }}</span> nhân sự
@@ -89,13 +89,28 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="Lộ trình hiện tại" min-width="200">
+        <el-table-column label="Lộ trình đang tham gia" min-width="260">
           <template #default="{ row }">
-            <div class="flex items-center gap-2">
-              <span v-if="row.currentPathId" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 text-indigo-700 text-xs font-bold rounded-lg border border-indigo-100 line-clamp-2">
-                <Map class="w-3.5 h-3.5 shrink-0" /> {{ row.currentPathName }}
-              </span>
-              <span v-else class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 text-gray-500 text-xs font-semibold rounded-lg border border-gray-200">
+            <div v-if="row.activePaths && row.activePaths.length > 0" class="flex flex-col gap-2.5 py-2">
+              
+              <div v-for="(path, index) in row.activePaths" :key="index" 
+                    class="flex items-center justify-between px-3 py-2 bg-white rounded-xl border border-gray-200 shadow-sm transition-all hover:border-red-200 hover:bg-red-50/30 group">
+                
+                <div class="flex items-center gap-2 text-gray-700 text-xs font-bold pr-2">
+                  <Map class="w-4 h-4 shrink-0 text-indigo-500" /> 
+                  <span class="line-clamp-2 leading-tight uppercase tracking-tighter">{{ path.pathName }}</span>
+                </div>
+                
+                <el-tooltip content="Gỡ lộ trình này" placement="top">
+                  <button @click.stop="handleUnassignPath(row, path)" 
+                          class="flex items-center justify-center w-7 h-7 rounded-lg bg-red-50 text-red-500 border border-red-100 hover:bg-red-500 hover:text-white transition-all shrink-0 shadow-sm">
+                    <Trash2 class="w-4 h-4" /> </button>
+                </el-tooltip>
+              </div>
+
+            </div>
+            <div v-else>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 text-gray-400 text-xs font-semibold rounded-lg border border-gray-100 italic">
                 <LayoutTemplate class="w-3.5 h-3.5" /> Chưa phân bổ
               </span>
             </div>
@@ -162,28 +177,16 @@
         <el-table-column label="Điều phối" width="240" align="right">
           <template #default="{ row }">
             <div class="flex flex-col gap-2.5">
-              <el-select
-                v-model="row.selectedPathId"
-                placeholder="Chọn lộ trình..."
-                size="default"
-                class="w-full font-bold custom-select-icon"
-                @change="(val: number | null) => handleSingleAssign(row, val)"
-                :disabled="store.isSubmitting || row.isCompletedIntro"
+              <el-button 
+                type="primary" 
+                class="!font-bold !rounded-lg w-full !ml-0 shadow-sm"
+                @click="openAssignModal(row)"
               >
-                <el-option :value="null" label="Gỡ lộ trình hiện tại" class="!border-b !border-gray-100">
-                  <div class="flex items-center gap-2 text-red-500 font-bold">
-                    <XCircle class="w-4 h-4" /> Gỡ phân bổ
-                  </div>
-                </el-option>
-                <el-option v-for="p in store.paths" :key="p.id" :label="p.title" :value="p.id">
-                  <div class="flex items-center gap-2 font-medium text-gray-700">
-                    <Map class="w-4 h-4 text-indigo-400" /> {{ p.title }}
-                  </div>
-                </el-option>
-              </el-select>
+                <Plus class="w-4 h-4 mr-1" /> Gán thêm lộ trình
+              </el-button>
               
               <el-button 
-                v-if="row.currentPathId && !row.isCompletedIntro"
+                v-if="row.currentPathId"
                 class="!font-semibold !rounded-lg w-full !ml-0 border-gray-200 text-gray-600 hover:text-indigo-600 hover:border-indigo-300 hover:bg-indigo-50 transition-colors flex items-center justify-center gap-2" 
                 @click="openExtendModal(row)"
               >
@@ -211,6 +214,17 @@
             <p class="text-base font-black text-gray-900">{{ selectedUserToExtend?.fullName }}</p>
           </div>
         </div>
+
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-2">Chọn Lộ trình cần gia hạn</label>
+          <el-select v-model="selectedPathToExtendId" placeholder="Chọn lộ trình..." size="large" class="w-full !rounded-xl" @change="onPathExtendChange">
+            <el-option v-for="path in selectedUserToExtend?.activePaths" 
+                        :key="path.pathId" 
+                        :label="path.pathName" 
+                        :value="path.pathId" />
+          </el-select>
+        </div>
+
         <div>
           <label class="block text-sm font-bold text-gray-700 mb-2">Cập nhật Hạn chót mới (Deadline)</label>
           <el-date-picker
@@ -233,6 +247,54 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="showAssignModal" width="450px" class="!rounded-3xl custom-dialog" :show-close="false">
+      <template #header>
+        <div class="flex items-center gap-3 text-gray-900 font-black text-xl">
+          <Map class="w-6 h-6 text-indigo-600" /> Gán lộ trình mới
+        </div>
+      </template>
+      <div class="space-y-5">
+        <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full bg-white flex items-center justify-center border border-gray-200 shadow-sm">
+            <User class="w-5 h-5 text-gray-500" />
+          </div>
+          <div>
+            <p class="text-xs text-gray-500 font-semibold uppercase tracking-wider">Nhân sự</p>
+            <p class="text-base font-black text-gray-900">{{ selectedUserToAssign?.fullName }}</p>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-2">Chọn Lộ trình đào tạo</label>
+          <el-select v-model="newPathToAssignId" placeholder="-- Chọn lộ trình --" size="large" class="w-full !rounded-xl" filterable>
+            <el-option 
+              v-for="p in store.paths" 
+              :key="p.id" 
+              :label="p.title" 
+              :value="p.id"
+              :disabled="isPathAlreadyAssigned(p.id)"
+            >
+              <div class="flex items-center justify-between w-full">
+                <div class="flex items-center gap-2 font-medium" :class="isPathAlreadyAssigned(p.id) ? 'text-gray-400' : 'text-gray-700'">
+                  <Map class="w-4 h-4" :class="isPathAlreadyAssigned(p.id) ? 'text-gray-400' : 'text-indigo-400'" /> 
+                  {{ p.title }}
+                </div>
+                <span v-if="isPathAlreadyAssigned(p.id)" class="text-xs text-red-400 font-bold italic">Đã tham gia</span>
+              </div>
+            </el-option>
+          </el-select>
+        </div>
+      </div>
+      <template #footer>
+        <div class="flex justify-end gap-3 pt-2">
+          <el-button @click="showAssignModal = false" class="!rounded-xl !h-11 px-6 font-semibold text-gray-600 border-gray-200">Hủy bỏ</el-button>
+          <el-button type="primary" @click="executeSingleAssign" :loading="store.isSubmitting" class="!rounded-xl !h-11 px-8 !bg-indigo-600 !border-none font-bold hover-lift shadow-md shadow-indigo-200">
+            Lưu phân bổ
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="showBulkModal" width="450px" class="!rounded-3xl custom-dialog" :show-close="false">
       <template #header>
         <div class="flex items-center gap-3 text-gray-900 font-black text-xl">
@@ -248,10 +310,7 @@
         </div>
         <div>
           <label class="block text-sm font-bold text-gray-700 mb-2">Chọn Lộ trình chuẩn</label>
-          <el-select v-model="bulkPathId" placeholder="-- Click để chọn lộ trình --" size="large" class="w-full !rounded-xl">
-            <el-option :value="null" label="Gỡ lộ trình (Đưa về trạng thái rỗng)" class="!border-b !border-gray-100">
-               <div class="flex items-center gap-2 text-red-500 font-bold"><XCircle class="w-4 h-4" /> Gỡ phân bổ chung</div>
-            </el-option>
+          <el-select v-model="bulkPathId" placeholder="-- Click để chọn lộ trình --" size="large" class="w-full !rounded-xl" filterable>
             <el-option v-for="p in store.paths" :key="p.id" :label="p.title" :value="p.id">
                 <div class="flex items-center gap-2 font-medium text-gray-700"><Map class="w-4 h-4 text-indigo-400" /> {{ p.title }}</div>
             </el-option>
@@ -260,8 +319,15 @@
       </div>
       <template #footer>
         <div class="flex justify-end gap-3 pt-2">
-          <el-button @click="showBulkModal = false" class="!rounded-xl !h-11 px-6 font-semibold text-gray-600 border-gray-200">Hủy</el-button>
-          <el-button type="primary" @click="executeBulkAssign" :loading="store.isSubmitting" class="!rounded-xl !h-11 px-8 !bg-indigo-600 !border-none font-bold hover-lift shadow-md shadow-indigo-200">Thực thi ngay</el-button>
+          <el-button @click="showBulkModal = false" 
+                    class="!rounded-xl !h-11 px-6 font-bold text-gray-500 bg-gray-100 border-none hover:!bg-gray-200 transition-all">
+            Hủy
+          </el-button>
+          
+          <el-button type="primary" @click="executeBulkAssign" :loading="store.isSubmitting" 
+                    class="!rounded-xl !h-11 px-8 !bg-indigo-600 !border-none font-bold hover-lift shadow-md shadow-indigo-200">
+            Thực thi ngay
+          </el-button>
         </div>
       </template>
     </el-dialog>
@@ -276,9 +342,9 @@ import dayjs from "dayjs";
 
 // IMPORT 100% SVG ICONS TỪ LUCIDE
 import {
-  Users, RefreshCcw, Search, Filter, Map, CheckSquare, Zap, Phone, LayoutTemplate,
+  Users, Plus, RefreshCcw, Search, Filter, Map, CheckSquare, Zap, Phone, LayoutTemplate,
   GraduationCap, AlertCircle, AlertTriangle, Clock, Infinity, FileText, CheckCircle2,
-  XCircle, Hourglass, MinusCircle, FolderMinus, CalendarClock, User, Info
+  XCircle, Hourglass, MinusCircle, FolderMinus, CalendarClock, User, Info, Trash2
 } from "lucide-vue-next";
 
 const store = useLmsAdminStore();
@@ -288,16 +354,72 @@ const searchQuery = ref("");
 const filterStatus = ref("");
 const filterPathId = ref<number | null>(null);
 const filterDateRange = ref<any>(null);
-
+const selectedPathToExtendId = ref<number | null>(null);
 const selectedUsers = ref<number[]>([]);
 const showBulkModal = ref(false);
 const bulkPathId = ref<number | null>(null);
-
+const showAssignModal = ref(false);
+const selectedUserToAssign = ref<any>(null);
+const newPathToAssignId = ref<number | null>(null);
 const showExtendModal = ref(false);
 const selectedUserToExtend = ref<any>(null);
 const newDeadline = ref<string>("");
-
 const localEmployees = ref<any[]>([]);
+
+const openAssignModal = (row: any) => {
+  selectedUserToAssign.value = row;
+  newPathToAssignId.value = null; // Mặc định là trống
+  showAssignModal.value = true;
+};
+
+const executeSingleAssign = async () => {
+  if (!newPathToAssignId.value) {
+    ElMessage.warning("Vui lòng chọn một lộ trình để gán!");
+    return;
+  }
+
+  const success = await store.assignPathToEmployee(selectedUserToAssign.value.userId, newPathToAssignId.value);
+  if (success) {
+    showAssignModal.value = false;
+    ElMessage({
+      message: 'Đã gán thêm lộ trình. Lưu ý: Bảng này đang hiển thị Lộ trình gần nhất của nhân sự.',
+      type: 'success',
+      duration: 5000
+    });
+    fetchData(); 
+  }
+};
+
+const onPathExtendChange = (val: number) => {
+  const selectedPath = selectedUserToExtend.value?.activePaths?.find((p: any) => p.pathId === val);
+  if (selectedPath && selectedPath.deadlineAt) {
+    newDeadline.value = selectedPath.deadlineAt;
+  } else {
+    newDeadline.value = dayjs().add(7, "day").format("YYYY-MM-DDTHH:mm:ss");
+  }
+};
+
+const isPathAlreadyAssigned = (pathId: number) => {
+  if (!selectedUserToAssign.value || !selectedUserToAssign.value.activePaths) return false;
+  return selectedUserToAssign.value.activePaths.some((ap: any) => ap.pathId === pathId);
+};
+
+const handleUnassignPath = async (row: any, path: any) => {
+  try {
+    await ElMessageBox.confirm(
+      `Bạn có chắc chắn muốn gỡ "${path.pathName}" khỏi nhân sự ${row.fullName}? Mọi tiến độ dở dang của nhân sự với lộ trình này sẽ bị xóa.`,
+      'Cảnh báo Gỡ Lộ trình',
+      { confirmButtonText: 'Đồng ý gỡ', cancelButtonText: 'Hủy bỏ', type: 'error', customClass: 'custom-confirm-box' }
+    );
+  } catch (e) {
+    return; 
+  }
+
+  const success = await store.unassignPath(row.userId, path.pathId);
+  if (success) {
+    fetchData(); 
+  }
+};
 
 // --- METHODS ---
 const fetchData = async () => {
@@ -343,49 +465,20 @@ const handleSelectionChange = (rows: any[]) => {
   selectedUsers.value = rows.map((r) => r.userId);
 };
 
-// VALIDATE LOGIC
-const handleSingleAssign = async (row: any, newPathId: number | null) => {
-  if (row.isCompletedIntro) {
-    ElMessage.error("Nhân sự này đã hoàn thành lộ trình, không thể thay đổi!");
-    row.selectedPathId = row.currentPathId;
+const executeBulkAssign = async () => {
+  if (selectedUsers.value.length === 0) return;
+
+  if (!bulkPathId.value) {
+    ElMessage.warning("Vui lòng chọn một lộ trình để phân bổ hàng loạt!");
     return;
   }
 
-  if (row.currentPathId && (row.progress || 0) > 0 && newPathId !== row.currentPathId) {
-    try {
-      await ElMessageBox.confirm(
-        `Nhân sự đang học dở lộ trình hiện tại (${row.progress}%). Việc thay đổi sẽ làm gián đoạn quá trình học tập. Bạn có chắc chắn?`,
-        'Xác nhận điều chỉnh',
-        {
-          confirmButtonText: 'Đồng ý ghi đè',
-          cancelButtonText: 'Hủy bỏ',
-          type: 'warning',
-          center: true,
-          customClass: 'custom-confirm-box'
-        }
-      );
-    } catch (e) {
-      row.selectedPathId = row.currentPathId;
-      return; 
-    }
-  }
-
-  const success = await store.assignPathToEmployee(row.userId, newPathId);
-  if (!success) {
-    row.selectedPathId = row.currentPathId; 
-  } else {
-    fetchData(); 
-  }
-};
-
-const executeBulkAssign = async () => {
-  if (selectedUsers.value.length === 0) return;
   try {
-      await ElMessageBox.confirm(
-        `Thao tác này sẽ áp dụng Lộ trình mới cho ${selectedUsers.value.length} nhân sự. Lịch sử học tập dở dang của họ (nếu có) có thể bị ảnh hưởng. Bạn có chắc chắn?`,
-        'Xác nhận Phân bổ hàng loạt',
-        { confirmButtonText: 'Tiến hành gán', cancelButtonText: 'Hủy thao tác', type: 'info', customClass: 'custom-confirm-box' }
-      );
+    await ElMessageBox.confirm(
+      `Thao tác này sẽ áp dụng Lộ trình mới cho ${selectedUsers.value.length} nhân sự. Lịch sử học tập dở dang của họ (nếu có) có thể bị ảnh hưởng. Bạn có chắc chắn?`,
+      'Xác nhận Phân bổ hàng loạt',
+      { confirmButtonText: 'Tiến hành gán', cancelButtonText: 'Hủy thao tác', type: 'info', customClass: 'custom-confirm-box' }
+    );
   } catch (e) {
       return;
   }
@@ -420,16 +513,26 @@ const disabledPastDates = (time: Date) => {
 
 const openExtendModal = (row: any) => {
   selectedUserToExtend.value = row;
+  selectedPathToExtendId.value = row.currentPathId; 
   newDeadline.value = row.pathDeadlineAt || dayjs().add(7, "day").format("YYYY-MM-DDTHH:mm:ss");
   showExtendModal.value = true;
 };
 
 const executeExtendDeadline = async () => {
+  if (!selectedPathToExtendId.value) {
+    ElMessage.warning("Vui lòng chọn lộ trình cần gia hạn!");
+    return;
+  }
   if (!newDeadline.value) {
     ElMessage.warning("Vui lòng chọn ngày hạn chót mới!");
     return;
   }
-  const success = await store.extendDeadline(selectedUserToExtend.value.userId, newDeadline.value);
+  
+  const success = await store.extendDeadline(
+    selectedUserToExtend.value.userId, 
+    { pathId: selectedPathToExtendId.value, newDeadline: newDeadline.value }
+  );
+  
   if (success) {
     showExtendModal.value = false;
     fetchData();

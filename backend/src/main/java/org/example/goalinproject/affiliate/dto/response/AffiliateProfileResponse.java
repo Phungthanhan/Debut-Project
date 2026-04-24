@@ -2,9 +2,11 @@ package org.example.goalinproject.affiliate.dto.response;
 
 import lombok.Builder;
 import lombok.Data;
+import org.example.goalinproject.lms.dto.response.ActivePathDto;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -26,4 +28,5 @@ public class AffiliateProfileResponse {
     private String quizStatus;
     private Boolean isPassed;
     private BigDecimal quizScore;
+    private List<ActivePathDto> activePaths;
 }

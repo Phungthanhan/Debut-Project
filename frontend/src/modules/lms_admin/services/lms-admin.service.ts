@@ -9,6 +9,9 @@ export interface CourseResponse {
   is_mandatory: boolean;
   description?: string; 
   thumbnailUrl?: string; 
+  status?: string;        
+  totalLessons?: number;
+  total_lessons?: number;
 }
 
 export interface CreateCourseRequest {
@@ -83,9 +86,8 @@ export const lmsAdminService = {
   saveQuiz(courseId: number, payload: any) {
     return request.post<any, any>(`${BASE_URL}/${courseId}/quiz`, payload);
   },
-  //  API ẩn khóa học vừa viết ở Backend
-  hideCourse: async (courseId: number) => {
-    return request.put(`/admin/lms/courses/${courseId}/hide`);
+  updateCourseStatus(courseId: number, payload: { status: string }) {
+    return request.put<any, any>(`${BASE_URL}/${courseId}/status`, payload);
   },
   // ==========================================
   // API QUẢN LÝ LỘ TRÌNH (LEARNING PATH)
@@ -131,8 +133,10 @@ export const lmsAdminService = {
   bulkAssignPathToEmployees(payload: { userIds: number[]; pathId: number | null }) {
     return request.put<any, any>(`/admin/lms/paths/assign/bulk`, payload);
   },
-  // 🔥 THÊM MỚI: Gọi API Gia hạn DL
-  extendDeadline(userId: number, payload: { newDeadline: string }) {
+  unassignPath(userId: number, pathId: number) {
+    return request.delete<any, any>(`/admin/lms/paths/employees/${userId}/paths/${pathId}`);
+  },
+  extendDeadline(userId: number, payload: { pathId: number, newDeadline: string }) {
     return request.put<any, any>(`/admin/lms/paths/employees/${userId}/extend-deadline`, payload);
   },
   getDashboardStats() {

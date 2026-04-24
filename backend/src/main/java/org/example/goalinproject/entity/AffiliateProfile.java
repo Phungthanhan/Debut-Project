@@ -73,22 +73,10 @@ public class AffiliateProfile {
     @Column(name = "updated_at", insertable = false)
     private LocalDateTime updatedAt;
 
-    // Nối với bảng lộ trình học tập
-    @Column(name = "learning_path_id")
-    private Long learningPathId;
-
     // 🔥 THÊM MỚI: Cờ kiểm tra đã hoàn thành lộ trình mở đầu chưa
     @Column(name = "is_completed_intro")
     @Builder.Default
     private Boolean isCompletedIntro = false;
-
-
-    // 🔥 THÊM MỚI: Theo dõi Deadline học tập
-    @Column(name = "path_assigned_at")
-    private LocalDateTime pathAssignedAt;
-
-    @Column(name = "path_deadline_at")
-    private LocalDateTime pathDeadlineAt;
 
     // 🔥 THÊM MỚI: GAMIFICATION
     @Column(name = "total_exp")

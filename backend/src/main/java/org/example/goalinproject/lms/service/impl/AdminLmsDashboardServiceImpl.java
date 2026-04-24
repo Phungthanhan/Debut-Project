@@ -5,10 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.lms.dto.response.AdminLmsDashboardResponse;
 import org.example.goalinproject.lms.service.AdminLmsDashboardService;
-import org.example.goalinproject.repository.AffiliateCourseRepository;
-import org.example.goalinproject.repository.AffiliateProfileRepository;
-import org.example.goalinproject.repository.AffiliateUserBadgeRepository;
-import org.example.goalinproject.repository.AffiliateQuizAttemptRepository;
+import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -22,6 +19,7 @@ public class AdminLmsDashboardServiceImpl implements AdminLmsDashboardService {
     private final AffiliateCourseRepository courseRepository;
     private final AffiliateUserBadgeRepository userBadgeRepository;
     private final AffiliateQuizAttemptRepository attemptRepository;
+    private final UserLearningPathRepository userPathRepository;
 
     @Override
     public AdminLmsDashboardResponse getAdminOverviewStats() {
@@ -37,7 +35,7 @@ public class AdminLmsDashboardServiceImpl implements AdminLmsDashboardService {
         long totalBadges = userBadgeRepository.count();
 
         // 4. Tính Tỷ lệ hoàn thành lộ trình toàn công ty
-        long totalAssigned = profileRepository.countByLearningPathIdIsNotNull();
+        long totalAssigned = userPathRepository.countDistinctUsersWithPaths();
         long completed = profileRepository.countByIsCompletedIntroTrue();
 
         double completionRate = 0.0;
@@ -56,8 +54,7 @@ public class AdminLmsDashboardServiceImpl implements AdminLmsDashboardService {
 
         // 6. Số người trễ hẹn (Overdue)
         // Những người có path_deadline_at < NOW() và is_completed_intro = false
-        long overdueLearnersCount = profileRepository.countByPathDeadlineAtBeforeAndIsCompletedIntroFalse(LocalDateTime.now());
-
+        long overdueLearnersCount = userPathRepository.countOverdueLearners(LocalDateTime.now());
         return AdminLmsDashboardResponse.builder()
                 .totalLearners(totalLearners)
                 .activeCourses(activeCourses)
