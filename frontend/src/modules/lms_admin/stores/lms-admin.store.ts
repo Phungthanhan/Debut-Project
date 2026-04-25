@@ -3,28 +3,23 @@ import { ref } from 'vue';
 import { lmsAdminService, type CourseResponse, type LessonResponse, type CreateCourseRequest, type CreateLessonRequest } from '../services/lms-admin.service';
 import { useAppStore } from '@/stores/app.store';
 import { QuestionBankService, type QuestionBank } from '../services/question-bank.service';
-
+import { ElMessage } from "element-plus";
 
 export const useLmsAdminStore = defineStore('lmsAdmin', () => {
   const appStore = useAppStore();
-  
   const courses = ref<CourseResponse[]>([]);
   const currentLessons = ref<LessonResponse[]>([]);
   const currentQuiz = ref<any>(null);
-
   const totalBankQuestionsCount = ref(0);
   const bankQuestions = ref<QuestionBank[]>([]);
   const isBankLoading = ref(false);
-
   const isLoading = ref(false);
   const isSubmitting = ref(false);
-
-  // Thêm State quản lý lộ trình
   const paths = ref<any[]>([]);
   const currentPathCourses = ref<any[]>([]);
-
-  // State quản lý danh sách Nhân sự
   const employees = ref<any[]>([]);
+  const currentEmployeeProfile = ref<any>(null);
+  const isProfileLoading = ref(false);
 
   // ==========================================
   // 1. Quản lý Khóa Học
@@ -53,21 +48,6 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
       return false;
     } finally {
       isSubmitting.value = false;
-    }
-  };
-
-  const publishCourse = async (courseId: number) => {
-    isLoading.value = true;
-    try {
-      await lmsAdminService.publishCourse(courseId);
-      appStore.notifySuccess('Đã chuyển khóa học sang trạng thái Đang chạy!');
-      await fetchCourses();
-      return true;
-    } catch (error: any) {
-      appStore.notifyError('Lỗi xác nhận khóa học');
-      return false;
-    } finally {
-      isLoading.value = false;
     }
   };
 
@@ -161,21 +141,27 @@ export const useLmsAdminStore = defineStore('lmsAdmin', () => {
   };
 
 
-const hideCourse = async (courseId: number) => {
-    isLoading.value = true;
-    try {
-      // 🛠️ Bây giờ lmsAdminService.hideCourse() đã tồn tại và hết lỗi đỏ
-      await lmsAdminService.hideCourse(courseId);
-      appStore.notifySuccess('Đã ẩn khóa học khỏi danh sách hiển thị!');
-      await fetchCourses();
+const updateCourseStatus = async (courseId: number, status: string) => {
+  isSubmitting.value = true;
+  try {
+    const res: any = await lmsAdminService.updateCourseStatus(courseId, { status });
+    if (res.code === 1000) {
+      appStore.notifySuccess(res.message || "Cập nhật thành công");
+      
+      const index = courses.value.findIndex(c => c.id === courseId);
+      if (index !== -1 && courses.value[index]) {
+        courses.value[index].status = status; 
+      }
       return true;
-    } catch (error: any) {
-      appStore.notifyError('Lỗi khi ẩn khóa học');
-      return false;
-    } finally {
-      isLoading.value = false;
     }
-  };
+  } catch (error: any) {
+    console.error("Lỗi:", error);
+    throw error;
+  } finally {
+    isSubmitting.value = false;
+  }
+  return false;
+};
   
   const deleteLesson = async (lessonId: number, courseId: number) => {
     try {
@@ -295,6 +281,19 @@ const fetchDashboardStats = async () => {
     }
   };
 
+const fetchEmployeeTrainingProfile = async (userId: number) => {
+    isProfileLoading.value = true;
+    currentEmployeeProfile.value = null; // Reset data cũ
+    try {
+      const res: any = await lmsAdminService.getEmployeeTrainingProfile(userId);
+      currentEmployeeProfile.value = res.result || res.data || null;
+    } catch (error) {
+      console.error('Lỗi lấy hồ sơ 360:', error);
+    } finally {
+      isProfileLoading.value = false;
+    }
+  };
+
 const deleteCourse = async (courseId: number) => {
     try {
       isLoading.value = true;
@@ -307,17 +306,33 @@ const deleteCourse = async (courseId: number) => {
       return false;
     } catch (error: any) {
       console.error(error);
+      throw error;
       return false;
     } finally {
       isLoading.value = false;
     }
   };
 
-  const assignPathToEmployee = async (userId: number, pathId: number | null) => {
+  const unassignPath = async (userId: number, pathId: number) => {
+    isSubmitting.value = true;
+    try {
+      await lmsAdminService.unassignPath(userId, pathId);
+      appStore.notifySuccess('Đã gỡ lộ trình thành công!');
+      await fetchEmployeesWithPaths();
+      return true;
+    } catch (error: any) {
+      appStore.notifyError(error.response?.data?.message || 'Lỗi khi gỡ lộ trình');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+
+  const assignPathToEmployee = async (userId: number, pathId: number) => { 
     isSubmitting.value = true;
     try {
       await lmsAdminService.assignPathToEmployee({ userId, pathId });
-      appStore.notifySuccess(pathId ? 'Đã gán lộ trình mới thành công!' : 'Đã gỡ lộ trình!');
+      appStore.notifySuccess('Đã gán thêm lộ trình mới thành công!'); // Sửa text
       await fetchEmployeesWithPaths();
       return true;
     } catch (error: any) {
@@ -342,11 +357,13 @@ const deleteCourse = async (courseId: number) => {
     }
   };
 
-  // 🔥 THÊM MỚI: Hàm Gia hạn Deadline
-  const extendDeadline = async (userId: number, newDeadline: string) => {
+// 🔥 THÊM MỚI: Hàm Gia hạn Deadline
+  const extendDeadline = async (userId: number, payload: { pathId: number, newDeadline: string }) => {
     isSubmitting.value = true;
     try {
-      await lmsAdminService.extendDeadline(userId, { newDeadline });
+      // Truyền thẳng payload xuống service
+      await lmsAdminService.extendDeadline(userId, payload);
+      
       appStore.notifySuccess('Đã gia hạn thành công!');
       await fetchEmployeesWithPaths(); // Refresh lại danh sách
       return true;
@@ -450,6 +467,20 @@ const fetchBankQuestions = async (keyword: string = '', level: string = '', cate
       isLoading.value = false;
     }
   };
+
+  const restorePath = async (pathId: number) => {
+    isSubmitting.value = true;
+    try {
+      await lmsAdminService.restorePath(pathId);
+      ElMessage.success("Khôi phục lộ trình thành công!");
+      return true;
+    } catch (error) {
+      ElMessage.error("Lỗi khi khôi phục lộ trình");
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
   // 🔥 ACTION MỚI: Kéo thả đổi vị trí
   const reorderLessons = async (courseId: number, lessonIds: number[]) => {
     try {
@@ -481,9 +512,9 @@ const fetchBankQuestions = async (keyword: string = '', level: string = '', cate
     paths,
     totalBankQuestionsCount,
     currentPathCourses,
-
-    // Xuất biến danh sách Nhân sự ra để Vue Components có thể gọi tới
     employees,
+    currentEmployeeProfile,
+    isProfileLoading,
 
     fetchBankQuestionCount,
     fetchCourses,
@@ -494,8 +525,7 @@ const fetchBankQuestions = async (keyword: string = '', level: string = '', cate
     deletePath,
     updatePath,
     saveQuizConfig,
-    publishCourse,
-    hideCourse,
+    updateCourseStatus,
     updateCourse,
     updateLesson,
     deleteLesson,
@@ -509,11 +539,14 @@ const fetchBankQuestions = async (keyword: string = '', level: string = '', cate
     assignPathToEmployee,
     bulkAssignPathToEmployees,
     extendDeadline,
+    unassignPath,
     fetchBankQuestions,
     saveCertificateConfig,
     reorderLessons,
     deleteCourse,
     fetchDashboardStats,
-    reorderCoursesInPath
+    reorderCoursesInPath,
+    restorePath,
+    fetchEmployeeTrainingProfile
   };
 });

@@ -2,6 +2,8 @@ package org.example.goalinproject.lms.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.affiliate.dto.response.AffiliateProfileResponse;
+import org.example.goalinproject.common.exception.AppException;
+import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.lms.dto.request.*;
 import org.example.goalinproject.lms.dto.response.*;
@@ -40,7 +42,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     private final UserRepository userRepository;
     private final AffiliateGamificationService gamificationService;
     private final LmsCertificateRepository certificateRepository;
-    // 🔥 THÊM DÒNG NÀY ĐỂ GỌI API CHỨNG CHỈ
+    private final UserLearningPathRepository userPathRepository;
     private final CertificateService certificateService;
     private final AffiliateBadgeRepository affiliateBadgeRepository;
 
@@ -120,29 +122,6 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         AffiliateCourse course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
         course.setStatus("PUBLISHED");
-        courseRepository.save(course);
-    }
-
-    // =========================================================
-    // API: Ẩn Khóa học (Logic của đồng đội)
-    // =========================================================
-    @Override
-    @Transactional
-    public void hideCourse(Long courseId) {
-        AffiliateCourse course = courseRepository.findById(courseId)
-                .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
-
-        List<AffiliateLesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
-
-        if (!lessons.isEmpty()) {
-            List<Long> lessonIds = lessons.stream().map(AffiliateLesson::getId).toList();
-            long learnersCount = progressRepository.countByLessonIdIn(lessonIds);
-
-            if (learnersCount > 0) {
-                throw new RuntimeException("Không thể ẩn! Đang có nhân viên nội bộ tham gia học khóa này.");
-            }
-        }
-        course.setStatus("HIDDEN");
         courseRepository.save(course);
     }
 
@@ -813,12 +792,29 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
     @Override
     public List<AffiliateCourseListResponse> getCoursesForAffiliate(Long currentUserId) {
+        // 🔥 1. Lấy thông tin Profile và kiểm tra xem có bị bắt buộc học Intro không
         AffiliateProfile profile = profileRepository.findByUserId(currentUserId);
+        boolean mustCompleteIntro = false;
+        Long defaultPathId = null;
 
-        List<AffiliatePathCourse> pathCourses = (profile != null && profile.getLearningPathId() != null)
-                ? pathCourseRepository.findByPathIdOrderByOrderIndexAsc(profile.getLearningPathId())
-                : Collections.emptyList();
+        if (profile != null && Boolean.FALSE.equals(profile.getIsCompletedIntro())) {
+            mustCompleteIntro = true;
+            // Lấy ID của lộ trình mặc định (Lộ trình Tân thủ)
+            defaultPathId = pathRepository.findByIsDefaultForAffiliateTrue()
+                    .map(AffiliateLearningPath::getId).orElse(null);
+        }
 
+        // 2. Lấy tất cả khóa học thuộc các lộ trình của User
+        List<Long> pathIds = userPathRepository.findPathIdsByUserId(currentUserId);
+
+        List<AffiliatePathCourse> pathCourses = new ArrayList<>();
+        if (!pathIds.isEmpty()) {
+            for (Long pathId : pathIds) {
+                pathCourses.addAll(pathCourseRepository.findByPathIdOrderByOrderIndexAsc(pathId));
+            }
+        }
+
+        // 3. Logic tìm khóa học bị dừng (Khóa tuần tự)
         Long currentLockedFromCourseId = null;
         boolean hasFoundLock = false;
 
@@ -832,18 +828,31 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
         List<AffiliateCourse> allPublished = courseRepository.findAll().stream()
                 .filter(c -> "PUBLISHED".equals(c.getStatus())).toList();
-
         List<AffiliateCourseListResponse> response = new ArrayList<>();
 
+        // 4. Lặp qua các khóa học để quyết định Khóa/Mở
         for (AffiliateCourse course : allPublished) {
             boolean isUnlocked = true;
 
-            Optional<AffiliatePathCourse> inPath = pathCourses.stream()
-                    .filter(pc -> pc.getCourseId().equals(course.getId())).findFirst();
+            // 🔥 TÍNH NĂNG MỚI: Nếu chưa xong Intro, khóa TẤT CẢ khóa học KHÔNG thuộc lộ trình Intro
+            if (mustCompleteIntro && defaultPathId != null) {
+                final Long finalDefaultPathId = defaultPathId;
+                boolean isCourseInIntroPath = pathCourses.stream()
+                        .anyMatch(pc -> pc.getPathId().equals(finalDefaultPathId) && pc.getCourseId().equals(course.getId()));
 
-            if (inPath.isPresent()) {
-                if (hasFoundLock && inPath.get().getOrderIndex() > getOrderIndexOfCourse(pathCourses, currentLockedFromCourseId)) {
-                    isUnlocked = false;
+                if (!isCourseInIntroPath) {
+                    isUnlocked = false; // Bị khóa vì không nằm trong lộ trình tân thủ
+                }
+            }
+
+            // Logic cũ: Nếu vẫn đang được mở, thì xét tiếp xem có bị khóa tuần tự không
+            if (isUnlocked) {
+                Optional<AffiliatePathCourse> inPath = pathCourses.stream()
+                        .filter(pc -> pc.getCourseId().equals(course.getId())).findFirst();
+                if (inPath.isPresent()) {
+                    if (hasFoundLock && inPath.get().getOrderIndex() > getOrderIndexOfCourse(pathCourses, currentLockedFromCourseId)) {
+                        isUnlocked = false;
+                    }
                 }
             }
 
@@ -931,17 +940,19 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         }
 
         int passedQuizzes = (int) attemptRepository.countByUserIdAndIsPassedTrue(userId);
-
         int totalMandatory = 0;
         int completedMandatory = 0;
 
-        if (profileOpt.isPresent() && profileOpt.get().getLearningPathId() != null) {
-            List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(profileOpt.get().getLearningPathId());
-            for (AffiliatePathCourse pc : pathCourses) {
-                if (Boolean.TRUE.equals(pc.getIsMandatory())) {
-                    totalMandatory++;
-                    if (isCourseFullyCompleted(pc.getCourseId(), userId)) {
-                        completedMandatory++;
+        List<UserLearningPath> userPaths = userPathRepository.findByUserId(userId);
+        if (!userPaths.isEmpty()) {
+            for (UserLearningPath userPath : userPaths) {
+                List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(userPath.getPathId());
+                for (AffiliatePathCourse pc : pathCourses) {
+                    if (Boolean.TRUE.equals(pc.getIsMandatory())) {
+                        totalMandatory++;
+                        if (isCourseFullyCompleted(pc.getCourseId(), userId)) {
+                            completedMandatory++;
+                        }
                     }
                 }
             }
@@ -994,6 +1005,9 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         if (!pathRepository.existsById(pathId)) {
             throw new RuntimeException("Lộ trình học tập không tồn tại!");
         }
+        if (userPathRepository.existsByPathId(pathId)) {
+            throw new RuntimeException("Lộ trình này đã được phân bổ. Không thể thêm khóa học để bảo vệ tiến độ của nhân sự!");
+        }
         if (!courseRepository.existsById(request.getCourseId())) {
             throw new RuntimeException("Khóa học không tồn tại!");
         }
@@ -1012,58 +1026,101 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     }
 
     @Override
-    public MyLearningPathResponse getMyLearningPath(Long currentUserId) {
+    public List<MyLearningPathResponse> getMyLearningPaths(Long currentUserId) {
+        List<UserLearningPath> userPaths = userPathRepository.findByUserId(currentUserId);
+        userPaths = userPaths.stream()
+                .filter(p -> !"CANCELLED".equals(p.getStatus()))
+                .collect(Collectors.toList());
+        if (userPaths.isEmpty()) return Collections.emptyList();
+
+        List<MyLearningPathResponse> responses = new ArrayList<>();
         AffiliateProfile profile = profileRepository.findByUserId(currentUserId);
-        if (profile == null || profile.getLearningPathId() == null) return null;
 
-        AffiliateLearningPath path = pathRepository.findById(profile.getLearningPathId()).orElseThrow(() -> new RuntimeException("Lộ trình học tập không tồn tại"));
-
-        List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(path.getId());
-        List<PathCourseDto> courseDtos = new ArrayList<>();
-
-        int completedMandatoryCount = 0;
-        int totalMandatory = 0;
-
-        Long currentLockedFromCourseId = null;
-        boolean hasFoundLock = false;
-
-        for (AffiliatePathCourse pc : pathCourses) {
-            if (pc.getIsMandatory()) totalMandatory++;
-            String status = checkCourseStatus(currentUserId, pc.getCourseId());
-            if ("COMPLETED".equals(status) && pc.getIsMandatory()) {
-                completedMandatoryCount++;
-            } else if (pc.getIsMandatory() && !hasFoundLock) {
-                currentLockedFromCourseId = pc.getCourseId();
-                hasFoundLock = true;
-            }
+        // 🔥 THÊM LOGIC: Kiểm tra user có bị bắt buộc học Intro không
+        boolean mustCompleteIntro = false;
+        Long defaultPathId = null;
+        if (profile != null && Boolean.FALSE.equals(profile.getIsCompletedIntro())) {
+            mustCompleteIntro = true;
+            // Tìm ID của lộ trình mặc định (Intro Path)
+            defaultPathId = pathRepository.findByIsDefaultForAffiliateTrue()
+                    .map(AffiliateLearningPath::getId).orElse(null);
         }
 
-        for (AffiliatePathCourse pc : pathCourses) {
-            AffiliateCourse course = courseRepository.findById(pc.getCourseId()).orElse(null);
-            if (course == null) continue;
+        for (UserLearningPath up : userPaths) {
+            AffiliateLearningPath path = pathRepository.findById(up.getPathId()).orElse(null);
+            if (path == null) continue;
 
-            String courseStatus = checkCourseStatus(currentUserId, course.getId());
+            // 🔥 KIỂM TRA: Lộ trình này có đang bị khóa bởi Intro không?
+            // (Bị khóa nếu: Cần học Intro + Có lộ trình Intro tồn tại + Lộ trình đang xét KHÔNG PHẢI là Intro)
+            boolean isPathLockedByIntro = mustCompleteIntro && defaultPathId != null && !path.getId().equals(defaultPathId);
 
-            boolean isUnlocked = true;
-            if (hasFoundLock && pc.getOrderIndex() > getOrderIndexOfCourse(pathCourses, currentLockedFromCourseId)) {
-                isUnlocked = false;
+            List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(path.getId());
+            List<PathCourseDto> courseDtos = new ArrayList<>();
+
+            int completedMandatoryCount = 0;
+            int totalMandatory = 0;
+            Long currentLockedFromCourseId = null;
+            boolean hasFoundLock = false;
+
+            // Quét tìm khóa học bị dừng tuần tự
+            for (AffiliatePathCourse pc : pathCourses) {
+                if (pc.getIsMandatory()) totalMandatory++;
+                String status = checkCourseStatus(currentUserId, pc.getCourseId());
+                if ("COMPLETED".equals(status) && pc.getIsMandatory()) {
+                    completedMandatoryCount++;
+                } else if (pc.getIsMandatory() && !hasFoundLock) {
+                    currentLockedFromCourseId = pc.getCourseId();
+                    hasFoundLock = true;
+                }
             }
 
-            courseDtos.add(PathCourseDto.builder().courseId(course.getId()).title(course.getTitle()).thumbnailUrl(course.getThumbnailUrl()).orderIndex(pc.getOrderIndex()).isMandatory(pc.getIsMandatory()).isUnlocked(isUnlocked).status(courseStatus).build());
+            for (AffiliatePathCourse pc : pathCourses) {
+                AffiliateCourse course = courseRepository.findById(pc.getCourseId()).orElse(null);
+                if (course == null) continue;
+
+                String courseStatus = checkCourseStatus(currentUserId, course.getId());
+                boolean isUnlocked = true;
+
+                // 🔥 LOGIC KHÓA MỚI:
+                if (isPathLockedByIntro) {
+                    // Nếu cả lộ trình bị khóa bởi Intro -> Khóa toàn bộ khóa học bên trong
+                    isUnlocked = false;
+                } else {
+                    // Logic cũ: Khóa tuần tự từng bài nếu Lộ trình đã được mở
+                    if (hasFoundLock && pc.getOrderIndex() > getOrderIndexOfCourse(pathCourses, currentLockedFromCourseId)) {
+                        isUnlocked = false;
+                    }
+                }
+
+                courseDtos.add(PathCourseDto.builder()
+                        .courseId(course.getId()).title(course.getTitle()).thumbnailUrl(course.getThumbnailUrl())
+                        .orderIndex(pc.getOrderIndex()).isMandatory(pc.getIsMandatory())
+                        .isUnlocked(isUnlocked).status(courseStatus).build());
+            }
+
+            int progressPercent = (totalMandatory == 0) ? 0 : (completedMandatoryCount * 100) / totalMandatory;
+            progressPercent = Math.max(0, Math.min(100, progressPercent));
+
+            responses.add(MyLearningPathResponse.builder()
+                    .pathId(path.getId())
+                    .title(path.getTitle())
+                    .description(path.getDescription())
+                    .progressPercent(progressPercent)
+                    .courses(courseDtos)
+                    .isCompletedIntro(profile != null ? profile.getIsCompletedIntro() : false)
+                    .pathDeadlineAt(up.getDeadlineAt())
+                    .build());
+        }
+        if (defaultPathId != null) {
+            Long finalDefaultPathId = defaultPathId;
+            responses.sort((r1, r2) -> {
+                if (r1.getPathId().equals(finalDefaultPathId)) return -1;
+                if (r2.getPathId().equals(finalDefaultPathId)) return 1;
+                return 0; // Giữ nguyên thứ tự các lộ trình khác
+            });
         }
 
-        int progressPercent = (totalMandatory == 0) ? 0 : (completedMandatoryCount * 100) / totalMandatory;
-        progressPercent = Math.max(0, Math.min(100, progressPercent));
-
-        return MyLearningPathResponse.builder()
-                .pathId(path.getId())
-                .title(path.getTitle())
-                .description(path.getDescription())
-                .progressPercent(progressPercent)
-                .courses(courseDtos)
-                .isCompletedIntro(profile.getIsCompletedIntro())
-                .pathDeadlineAt(profile.getPathDeadlineAt())
-                .build();
+        return responses;
     }
 
     private int getOrderIndexOfCourse(List<AffiliatePathCourse> pathCourses, Long courseId) {
@@ -1085,13 +1142,27 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
     @Override
     public List<LearningPathResponse> getAllPaths() {
-        return pathRepository.findAll().stream().map(path -> LearningPathResponse.builder()
-                .id(path.getId())
-                .title(path.getTitle())
-                .description(path.getDescription())
-                .status(path.getStatus())
-                .isDefaultForAffiliate(path.getIsDefaultForAffiliate())
-                .build()).toList();
+        return pathRepository.findAll().stream()
+                .map(path -> LearningPathResponse.builder()
+                        .id(path.getId())
+                        .title(path.getTitle())
+                        .description(path.getDescription())
+                        .status(path.getStatus())
+                        .isDefaultForAffiliate(path.getIsDefaultForAffiliate())
+                        .build())
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void restoreLearningPath(Long id) {
+        AffiliateLearningPath path = pathRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Lộ trình không tồn tại!"));
+
+        if ("ARCHIVED".equals(path.getStatus())) {
+            path.setStatus("ACTIVE");
+            pathRepository.save(path);
+        }
     }
 
     @Override
@@ -1123,17 +1194,37 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     @Override
     public List<AffiliateProfileResponse> getAllAffiliatesWithPaths1() {
         List<User> employees = userRepository.findLmsEligibleUsers();
+        if (employees.isEmpty()) return Collections.emptyList();
+
+        // 🔥 TỐI ƯU: Lấy danh sách ID để gom Profile 1 mẻ
+        List<Long> userIds = employees.stream().map(User::getId).toList();
+
+        // Gom toàn bộ Profile của danh sách nhân sự này
+        List<AffiliateProfile> profiles = profileRepository.findByUserIdIn(userIds);
+        Map<Long, AffiliateProfile> profileMap = profiles.stream()
+                .collect(Collectors.toMap(AffiliateProfile::getUserId, p -> p));
+
+        // Lấy toàn bộ lộ trình đang tham gia của các nhân sự này
+        List<UserLearningPath> allUserPaths = userPathRepository.findByUserIdIn(userIds);
+
+        allUserPaths = allUserPaths.stream()
+                .filter(p -> !"CANCELLED".equals(p.getStatus()))
+                .collect(Collectors.toList());
+
+        Map<Long, List<UserLearningPath>> userPathsMap = allUserPaths.stream()
+                .collect(Collectors.groupingBy(UserLearningPath::getUserId));
 
         return employees.stream()
                 .map(user -> {
-                    AffiliateProfile profile = profileRepository.findByUserId(user.getId());
+                    // Lấy profile từ Map đã gom (Siêu tốc độ)
+                    AffiliateProfile profile = profileMap.get(user.getId());
+
+                    String phone = "N/A";
                     String pathName = "Chưa gán";
                     Long pathId = null;
-                    String phone = "N/A";
                     Boolean isCompletedIntro = false;
                     LocalDateTime pathDeadlineAt = null;
 
-                    // 🌟 KHAI BÁO CÁC BIẾN MỚI CHO BÁO CÁO TIẾN ĐỘ
                     int totalCourses = 0;
                     int completedCourses = 0;
                     int progress = 0;
@@ -1141,68 +1232,85 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                     Boolean isPassed = false;
                     BigDecimal quizScore = null;
                     BigDecimal avgScore = null;
+                    List<ActivePathDto> activePathsList = new ArrayList<>();
 
                     if (profile != null) {
-                        phone = profile.getPhone() != null ? profile.getPhone() : "N/A";
-                        isCompletedIntro = profile.getIsCompletedIntro() != null ? profile.getIsCompletedIntro() : false;
-                        pathDeadlineAt = profile.getPathDeadlineAt();
+                        // 🔥 LẤY SỐ ĐIỆN THOẠI TỪ PROFILE
+                        phone = (profile.getPhone() != null && !profile.getPhone().isEmpty())
+                                ? profile.getPhone() : "N/A";
+                        isCompletedIntro = profile.getIsCompletedIntro() != null ?
+                                profile.getIsCompletedIntro() : false;
 
-                        if (profile.getLearningPathId() != null) {
-                            pathId = profile.getLearningPathId();
-                            pathName = pathRepository.findById(profile.getLearningPathId())
-                                    .map(AffiliateLearningPath::getTitle)
-                                    .orElse("Chưa gán");
+                        // Xử lý danh sách lộ trình (Logic đa lộ trình của bạn)
+                        List<UserLearningPath> userPaths = userPathsMap.getOrDefault(user.getId(), Collections.emptyList());
+                        if (!userPaths.isEmpty()) {
+                            List<UserLearningPath> modifiablePaths = new ArrayList<>(userPaths);
+                            modifiablePaths.sort((p1, p2) -> p2.getAssignedAt().compareTo(p1.getAssignedAt()));
 
-                            // 🔥 LOGIC TÍNH TIẾN ĐỘ & LẤY ĐIỂM QUIZ
+                            UserLearningPath currentPath = modifiablePaths.get(0);
+                            pathId = currentPath.getPathId();
+                            pathDeadlineAt = currentPath.getDeadlineAt();
+                            pathName = pathRepository.findById(pathId).map(AffiliateLearningPath::getTitle).orElse("Chưa gán");
+
+                            // Tính toán tiến độ lộ trình hiện tại
                             List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(pathId);
                             totalCourses = pathCourses.size();
-
                             for (AffiliatePathCourse pc : pathCourses) {
-                                // 1. Đếm số khóa đã hoàn thành
                                 if (isCourseFullyCompleted(pc.getCourseId(), user.getId())) {
                                     completedCourses++;
                                 }
-
-                                // 2. Check xem khóa học có Quiz không để lấy điểm nộp bài
-                                Optional<AffiliateQuiz> quizOpt = quizRepository.findByCourseId(pc.getCourseId());
-                                if (quizOpt.isPresent()) {
-                                    // Lấy bài nộp điểm cao nhất của User này (Dùng hàm có sẵn của bạn)
-                                    Optional<AffiliateQuizAttempt> bestAttempt = attemptRepository.findTopByUserIdOrderByScoreDesc(user.getId());
-                                    if (bestAttempt.isPresent()) {
-                                        quizStatus = bestAttempt.get().getStatus();
-                                        isPassed = bestAttempt.get().getIsPassed();
-                                        quizScore = bestAttempt.get().getScore();
-                                        avgScore = bestAttempt.get().getScore(); // Tạm lấy điểm cao nhất làm điểm TB
-                                    }
-                                }
                             }
 
-                            // 3. Tính % tiến độ
                             if (totalCourses > 0) {
                                 progress = (completedCourses * 100) / totalCourses;
-                                progress = Math.min(100, Math.max(0, progress)); // Đảm bảo luôn nằm trong khoảng 0-100
+                                progress = Math.min(100, Math.max(0, progress));
+                            }
+
+                            // Map vào danh sách Active Paths cho FE
+                            // Map vào danh sách Active Paths cho FE
+                            for (UserLearningPath up : modifiablePaths) {
+                                String name = pathRepository.findById(up.getPathId()).map(AffiliateLearningPath::getTitle).orElse("Chưa gán");
+
+                                // 🔥 BẮT ĐẦU SỬA TỪ ĐÂY: Tính toán Tiến độ Real-time cho từng lộ trình
+                                int pathProgress = 0;
+                                List<AffiliatePathCourse> pCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(up.getPathId());
+                                if (!pCourses.isEmpty()) {
+                                    int pTotal = pCourses.size();
+                                    int pCompleted = 0;
+                                    for (AffiliatePathCourse pc : pCourses) {
+                                        if (isCourseFullyCompleted(pc.getCourseId(), user.getId())) {
+                                            pCompleted++;
+                                        }
+                                    }
+                                    pathProgress = (pCompleted * 100) / pTotal;
+                                    pathProgress = Math.min(100, Math.max(0, pathProgress));
+                                }
+                                // 🔥 KẾT THÚC ĐOẠN TÍNH TOÁN
+
+                                activePathsList.add(ActivePathDto.builder()
+                                        .pathId(up.getPathId())
+                                        .pathName(name)
+                                        .deadlineAt(up.getDeadlineAt())
+                                        // Thay up.getProgress() bằng biến pathProgress vừa tính
+                                        .progress(pathProgress)
+                                        .build());
                             }
                         }
                     }
 
                     String displayName = user.getFullName() != null ? user.getFullName() : user.getEmail();
-
                     return AffiliateProfileResponse.builder()
                             .userId(user.getId())
                             .fullName(displayName)
-                            .phone(phone)
+                            .phone(phone) // 🔥 Gán số điện thoại vào Response
                             .currentPathId(pathId)
                             .currentPathName(pathName)
                             .isCompletedIntro(isCompletedIntro)
                             .pathDeadlineAt(pathDeadlineAt)
-                            // 🌟 NHỒI CÁC BIẾN VÀO RESPONSE
                             .progress(progress)
                             .completedCourses(completedCourses)
                             .totalCourses(totalCourses)
-                            .avgScore(avgScore)
-                            .quizStatus(quizStatus)
-                            .isPassed(isPassed)
-                            .quizScore(quizScore)
+                            .activePaths(activePathsList)
                             .build();
                 })
                 .toList();
@@ -1218,29 +1326,48 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         }
 
         AffiliateProfile profile = profileRepository.findByUserId(request.getUserId());
-
         if (profile == null) {
             User user = userRepository.findById(request.getUserId())
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy Nhân sự này trong hệ thống!"));
-
             profile = AffiliateProfile.builder()
                     .userId(user.getId())
                     .fullName(user.getFullName() != null ? user.getFullName() : user.getEmail())
                     .isCompletedIntro(false)
                     .build();
+            profileRepository.save(profile);
         }
 
-        profile.setLearningPathId(request.getPathId());
+        LocalDateTime deadline = (path.getDurationDays() != null && path.getDurationDays() > 0)
+                ? LocalDateTime.now().plusDays(path.getDurationDays()) : null;
 
-        if (path != null && path.getDurationDays() != null && path.getDurationDays() > 0) {
-            profile.setPathAssignedAt(LocalDateTime.now());
-            profile.setPathDeadlineAt(LocalDateTime.now().plusDays(path.getDurationDays()));
-        } else {
-            profile.setPathAssignedAt(null);
-            profile.setPathDeadlineAt(null);
+        // 🔥 LOGIC MỚI: Kiểm tra xem đã từng gán chưa
+        Optional<UserLearningPath> existingPathOpt = userPathRepository.findByUserIdAndPathId(request.getUserId(), request.getPathId());
+
+        if (existingPathOpt.isPresent()) {
+            UserLearningPath existingPath = existingPathOpt.get();
+            // Nếu lộ trình đang ACTIVE hoặc COMPLETED -> Báo lỗi
+            if (!"CANCELLED".equals(existingPath.getStatus())) {
+                throw new RuntimeException("Nhân sự này đã và đang tham gia lộ trình này rồi!");
+            } else {
+                // Nếu là lộ trình đã bị gỡ (CANCELLED) -> KHÔI PHỤC LẠI
+                existingPath.setStatus("NOT_STARTED");
+                existingPath.setAssignedAt(LocalDateTime.now());
+                existingPath.setDeadlineAt(deadline);
+                userPathRepository.save(existingPath);
+                return; // Xong, thoát hàm
+            }
         }
 
-        profileRepository.save(profile);
+        // Nếu chưa từng gán bao giờ -> TẠO MỚI
+        UserLearningPath userPath = UserLearningPath.builder()
+                .userId(request.getUserId())
+                .pathId(request.getPathId())
+                .assignedAt(LocalDateTime.now())
+                .deadlineAt(deadline)
+                .status("NOT_STARTED")
+                .progress(0)
+                .build();
+        userPathRepository.save(userPath);
     }
 
     @Override
@@ -1262,7 +1389,6 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
         for (Long userId : request.getUserIds()) {
             AffiliateProfile profile = profileRepository.findByUserId(userId);
-
             if (profile == null) {
                 User user = userRepository.findById(userId).orElse(null);
                 if (user != null) {
@@ -1271,21 +1397,38 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                             .fullName(user.getFullName() != null ? user.getFullName() : user.getEmail())
                             .isCompletedIntro(false)
                             .build();
+                    profileRepository.save(profile);
                 }
             }
 
-            if (profile != null) {
-                profile.setLearningPathId(request.getPathId());
+            // 🔥 TÍNH NĂNG MỚI: Báo lỗi đích danh nhân sự nếu đã có lộ trình
+            Optional<UserLearningPath> existingPathOpt = userPathRepository.findByUserIdAndPathId(userId, request.getPathId());
 
-                if (deadline != null) {
-                    profile.setPathAssignedAt(now);
-                    profile.setPathDeadlineAt(deadline);
+            if (existingPathOpt.isPresent()) {
+                UserLearningPath existingPath = existingPathOpt.get();
+
+                // Nếu đang học dở hoặc đã hoàn thành -> BÁO LỖI VÀ CHẶN TOÀN BỘ
+                if (!"CANCELLED".equals(existingPath.getStatus())) {
+                    String empName = profile != null ? profile.getFullName() : "ID " + userId;
+                    throw new RuntimeException("Gán thất bại! Nhân sự [" + empName + "] đã và đang tham gia lộ trình này rồi.");
                 } else {
-                    profile.setPathAssignedAt(null);
-                    profile.setPathDeadlineAt(null);
+                    // Nếu nhân sự này từng bị Gỡ (CANCELLED) -> Khôi phục lại
+                    existingPath.setStatus("NOT_STARTED");
+                    existingPath.setAssignedAt(now);
+                    existingPath.setDeadlineAt(deadline);
+                    userPathRepository.save(existingPath);
                 }
-
-                profileRepository.save(profile);
+            } else {
+                // Tạo mới nếu chưa từng tồn tại
+                UserLearningPath userPath = UserLearningPath.builder()
+                        .userId(userId)
+                        .pathId(request.getPathId())
+                        .assignedAt(now)
+                        .deadlineAt(deadline)
+                        .status("NOT_STARTED")
+                        .progress(0)
+                        .build();
+                userPathRepository.save(userPath);
             }
         }
     }
@@ -1293,37 +1436,14 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     @Override
     @Transactional
     public void removeCourseFromPath(Long pathId, Long courseId) {
+        if (userPathRepository.existsByPathId(pathId)) {
+            throw new RuntimeException("Lộ trình này đã được phân bổ. Không thể gỡ khóa học để bảo vệ dữ liệu!");
+        }
         pathCourseRepository.deleteByPathIdAndCourseId(pathId, courseId);
 
         List<AffiliatePathCourse> remainingCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(pathId);
         for (int i = 0; i < remainingCourses.size(); i++) remainingCourses.get(i).setOrderIndex(i + 1);
         pathCourseRepository.saveAll(remainingCourses);
-    }
-
-    @Override
-    @Transactional
-    public void swapCourseOrderInPath(Long pathId, Long courseId, String direction) {
-        List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(pathId);
-
-        int currentIndex = -1;
-        for (int i = 0; i < pathCourses.size(); i++) {
-            if (pathCourses.get(i).getCourseId().equals(courseId)) { currentIndex = i; break; }
-        }
-
-        if (currentIndex == -1) return;
-
-        int targetIndex = "UP".equalsIgnoreCase(direction) ? currentIndex - 1 : currentIndex + 1;
-
-        if (targetIndex >= 0 && targetIndex < pathCourses.size()) {
-            AffiliatePathCourse currentItem = pathCourses.get(currentIndex);
-            AffiliatePathCourse targetItem = pathCourses.get(targetIndex);
-
-            Integer tempOrder = currentItem.getOrderIndex();
-            currentItem.setOrderIndex(targetItem.getOrderIndex());
-            targetItem.setOrderIndex(tempOrder);
-
-            pathCourseRepository.saveAll(Arrays.asList(currentItem, targetItem));
-        }
     }
 
     @Override
@@ -1339,104 +1459,106 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                     .build();
         }
 
-        if (Boolean.FALSE.equals(profile.getIsCompletedIntro()) && profile.getLearningPathId() == null) {
+        if (Boolean.FALSE.equals(profile.getIsCompletedIntro())) {
             Optional<AffiliateLearningPath> defaultPathOpt = pathRepository.findByIsDefaultForAffiliateTrue();
-
             if (defaultPathOpt.isPresent()) {
                 AffiliateLearningPath defaultPath = defaultPathOpt.get();
-                profile.setLearningPathId(defaultPath.getId());
-
-                if (defaultPath.getDurationDays() != null && defaultPath.getDurationDays() > 0) {
-                    profile.setPathAssignedAt(LocalDateTime.now());
-                    profile.setPathDeadlineAt(LocalDateTime.now().plusDays(defaultPath.getDurationDays()));
+                boolean exists = userPathRepository.existsByUserIdAndPathId(userId, defaultPath.getId());
+                if (!exists) {
+                    UserLearningPath defaultUserPath = UserLearningPath.builder()
+                            .userId(userId)
+                            .pathId(defaultPath.getId())
+                            .assignedAt(LocalDateTime.now())
+                            .deadlineAt(defaultPath.getDurationDays() > 0 ? LocalDateTime.now().plusDays(defaultPath.getDurationDays()) : null)
+                            .status("NOT_STARTED")
+                            .progress(0)
+                            .build();
+                    userPathRepository.save(defaultUserPath);
                 }
             }
         }
-
         profileRepository.save(profile);
     }
 
     @Override
     @Transactional
     public void evaluatePathCompletion(Long userId) {
-        AffiliateProfile profile = profileRepository.findByUserId(userId);
-        if (profile == null || profile.getLearningPathId() == null) {
-            return;
-        }
+        List<UserLearningPath> userPaths = userPathRepository.findByUserIdAndStatusNot(userId, "COMPLETED");
+        if (userPaths.isEmpty()) return;
 
-        List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(profile.getLearningPathId());
-        if (pathCourses.isEmpty()) return;
+        for (UserLearningPath userPath : userPaths) {
+            List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(userPath.getPathId());
+            if (pathCourses.isEmpty()) continue;
 
-        boolean isAllCompleted = true;
+            int totalMandatory = 0;
+            int completedMandatory = 0;
 
-        for (AffiliatePathCourse pc : pathCourses) {
-            if (Boolean.FALSE.equals(pc.getIsMandatory())) {
-                continue;
-            }
-
-            if (!isCourseFullyCompleted(pc.getCourseId(), userId)) {
-                isAllCompleted = false;
-                break;
-            }
-        }
-
-        if (isAllCompleted) {
-            profile.setIsCompletedIntro(true);
-            profileRepository.save(profile);
-            System.out.println("🎉 CHÚC MỪNG! User ID: " + userId + " đã hoàn thành Lộ trình! Cờ đã nảy thành TRUE!");
-
-            // 🔥 BỘ QUÉT LUẬT HOÀN THÀNH LỘ TRÌNH
-            List<AffiliateBadge> pathBadges = affiliateBadgeRepository.findByTriggerType(BadgeTrigger.PATH_COMPLETED);
-            for (AffiliateBadge badge : pathBadges) {
-                String targetPath = badge.getTriggerValue();
-                boolean isEligible = (targetPath == null || targetPath.trim().isEmpty() || targetPath.equals(String.valueOf(profile.getLearningPathId())));
-
-                if (isEligible) {
-                    // 🌟 KIỂM TRA TRƯỚC KHI GỌI HÀM ĐỂ KHÔNG BỊ ROLLBACK DATABASE
-                    boolean alreadyHas = userBadgeRepository.existsByUserIdAndBadgeId(userId, badge.getId());
-                    if (!alreadyHas) {
-                        gamificationService.manuallyAwardBadge(userId, badge.getId());
-                    }
+            for (AffiliatePathCourse pc : pathCourses) {
+                if (Boolean.FALSE.equals(pc.getIsMandatory())) continue;
+                totalMandatory++;
+                if (isCourseFullyCompleted(pc.getCourseId(), userId)) {
+                    completedMandatory++;
                 }
             }
+
+            int currentProgress = (totalMandatory == 0) ? 0 : (completedMandatory * 100) / totalMandatory;
+            userPath.setProgress(Math.max(0, Math.min(100, currentProgress)));
+
+            // Cập nhật trạng thái
+            if (totalMandatory > 0 && completedMandatory == totalMandatory) {
+                userPath.setStatus("COMPLETED");
+
+                // Giữ lại logic cờ chung (nếu cần)
+                AffiliateProfile profile = profileRepository.findByUserId(userId);
+                if (profile != null && Boolean.FALSE.equals(profile.getIsCompletedIntro())) {
+                    profile.setIsCompletedIntro(true);
+                    profileRepository.save(profile);
+                }
+
+                // 🔥 BỘ QUÉT LUẬT HOÀN THÀNH LỘ TRÌNH
+                List<AffiliateBadge> pathBadges = affiliateBadgeRepository.findByTriggerType(BadgeTrigger.PATH_COMPLETED);
+                for (AffiliateBadge badge : pathBadges) {
+                    String targetPath = badge.getTriggerValue();
+                    boolean isEligible = (targetPath == null || targetPath.trim().isEmpty() || targetPath.equals(String.valueOf(userPath.getPathId())));
+                    if (isEligible) {
+                        boolean alreadyHas = userBadgeRepository.existsByUserIdAndBadgeId(userId, badge.getId());
+                        if (!alreadyHas) {
+                            gamificationService.manuallyAwardBadge(userId, badge.getId());
+                        }
+                    }
+                }
+            } else if (currentProgress > 0) {
+                userPath.setStatus("IN_PROGRESS");
+            }
+
+            userPathRepository.save(userPath);
         }
     }
 
     @Override
     @Transactional
     public void extendAffiliateDeadline1(Long userId, ExtendDeadlineRequest request) {
-        AffiliateProfile profile = profileRepository.findByUserId(userId);
+        UserLearningPath userPath = userPathRepository.findByUserIdAndPathId(userId, request.getPathId())
+                .orElseThrow(() -> new RuntimeException("Nhân sự này chưa được gán Lộ trình này!"));
 
-        if (profile == null || profile.getLearningPathId() == null) {
-            throw new RuntimeException("Nhân sự này chưa được gán Lộ trình nào!");
-        }
-
-        if (Boolean.TRUE.equals(profile.getIsCompletedIntro())) {
+        if ("COMPLETED".equals(userPath.getStatus())) {
             throw new RuntimeException("Nhân sự này đã hoàn thành lộ trình, không cần gia hạn!");
         }
 
-        profile.setPathDeadlineAt(request.getNewDeadline());
-        profileRepository.save(profile);
+        userPath.setDeadlineAt(request.getNewDeadline());
+        userPathRepository.save(userPath);
     }
 
     public AdminLmsDashboardResponse getAdminDashboardStats() {
-        // 1. Tổng học viên
         long totalLearners = profileRepository.count();
-
-        // 2. Tổng khóa học đang Active (PUBLISHED)
         long activeCourses = courseRepository.countByStatus("PUBLISHED");
-
-        // 3. Tổng huy hiệu đã cấp phát
         long totalBadges = userBadgeRepository.count();
-
-        // 4. Tỷ lệ hoàn thành lộ trình toàn công ty
-        long totalAssigned = profileRepository.countByLearningPathIdIsNotNull();
+        long totalAssigned = userPathRepository.countDistinctUsersWithPaths();
         long completed = profileRepository.countByIsCompletedIntroTrue();
 
         double completionRate = 0.0;
         if (totalAssigned > 0) {
             completionRate = ((double) completed / totalAssigned) * 100.0;
-            // Làm tròn 1 chữ số thập phân (VD: 78.5)
             completionRate = Math.round(completionRate * 10.0) / 10.0;
         }
 
@@ -1452,8 +1574,12 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     @Transactional
     public void deleteCourse(Long courseId) {
         // 1. Kiểm tra khóa học có tồn tại không
-        org.example.goalinproject.entity.AffiliateCourse course = courseRepository.findById(courseId)
+        AffiliateCourse course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy khóa học"));
+        if (!"DRAFT".equals(course.getStatus())) {
+            throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
+        }
+
         lessonRepository.deleteByCourseId(courseId);
 
         quizRepository.findByCourseId(courseId).ifPresent(quiz -> {
@@ -1470,6 +1596,10 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     public LearningPathResponse updateLearningPath(Long id, CreatePathRequest request) {
         AffiliateLearningPath path = pathRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Lộ trình không tồn tại!"));
+
+        if (userPathRepository.existsByPathId(id)) {
+            throw new RuntimeException("Lộ trình này đã được phân bổ cho nhân sự. Bạn KHÔNG THỂ SỬA để đảm bảo tính toàn vẹn dữ liệu học tập!");
+        }
 
         Boolean isDefault = request.getIsDefaultForAffiliate() != null ? request.getIsDefaultForAffiliate() : false;
 
@@ -1495,6 +1625,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                 .isDefaultForAffiliate(path.getIsDefaultForAffiliate())
                 .build();
     }
+
     // ==========================================
     // API XÓA LỘ TRÌNH (XÓA RẤT CẨN THẬN)
     // ==========================================
@@ -1504,30 +1635,35 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         AffiliateLearningPath path = pathRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Lộ trình không tồn tại!"));
 
-        // 1. Xóa các khóa học đã được gán vào lộ trình này
+        // 🔥 CHẶN XÓA/ẨN LỘ TRÌNH MẶC ĐỊNH
+        // Nếu lộ trình này đang là Onboarding mặc định, tuyệt đối không cho phép ẩn/xóa.
+        if (Boolean.TRUE.equals(path.getIsDefaultForAffiliate())) {
+            throw new RuntimeException("Đây là lộ trình MẶC ĐỊNH cho nhân viên mới. Để đảm bảo quy trình Onboarding không bị gián đoạn, bạn phải thiết lập một lộ trình khác làm mặc định trước khi thực hiện thao tác này!");
+        }
+
+        // 🔥 LOGIC XÓA THÔNG MINH (Chỉ chạy khi đã vượt qua chốt chặn trên)
+        // Kiểm tra xem đã có ai được gán lộ trình này chưa
+        if (userPathRepository.existsByPathId(id)) {
+            // CÓ NGƯỜI HỌC -> XÓA MỀM (ARCHIVED)
+            path.setStatus("ARCHIVED");
+            pathRepository.save(path);
+            return;
+        }
+
+        // CHƯA CÓ AI HỌC -> XÓA CỨNG (HARD DELETE)
         List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(id);
         if (!pathCourses.isEmpty()) {
             pathCourseRepository.deleteAll(pathCourses);
         }
-
-        // 2. Gỡ liên kết lộ trình khỏi hồ sơ nhân sự (Ai đang học lộ trình này sẽ bị gán về null)
-        List<AffiliateProfile> profiles = profileRepository.findByLearningPathId(id); // 💡 XEM LƯU Ý BÊN DƯỚI
-        if (!profiles.isEmpty()) {
-            for (AffiliateProfile profile : profiles) {
-                profile.setLearningPathId(null);
-                profile.setPathAssignedAt(null);
-                profile.setPathDeadlineAt(null);
-            }
-            profileRepository.saveAll(profiles);
-        }
-
-        // 3. Cuối cùng mới xóa Lộ trình
         pathRepository.delete(path);
     }
+
     @Override
     @Transactional
     public void reorderCoursesInPath(Long pathId, List<Long> courseIds) {
-        // 1. Lấy toàn bộ bản ghi khóa học của lộ trình này
+        if (userPathRepository.existsByPathId(pathId)) {
+            throw new RuntimeException("Lộ trình này đang có người học. Không thể thay đổi thứ tự khóa học!");
+        }
         List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(pathId);
 
         if (pathCourses.isEmpty() || courseIds == null || courseIds.isEmpty()) {
@@ -1549,6 +1685,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         // 4. Lưu toàn bộ sự thay đổi xuống DB
         pathCourseRepository.saveAll(pathCourses);
     }
+
     // =========================================================
     // API: Hủy bài thi (Khi người dùng bấm nút Thoát)
     // =========================================================
@@ -1570,4 +1707,128 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
             attemptRepository.save(attempt);
         }
     }
-}
+
+        @Override
+        @Transactional
+        public void updateCourseStatus (Long courseId, String status){
+            // 1. Tìm khóa học (Dùng RESOURCE_NOT_FOUND đã có trong ErrorCode của bạn)
+            AffiliateCourse course = courseRepository.findById(courseId)
+                    .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+
+            // 2. Nếu chuyển sang trạng thái HIDDEN, thực hiện kiểm tra ràng buộc
+            if ("HIDDEN".equals(status)) {
+
+                // A. Kiểm tra khóa học có đang nằm trong lộ trình nào không
+                // (Giả sử pathCourseRepository có hàm findByCourseId, nếu dùng tên khác bạn tự đổi nhé)
+                List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByCourseId(courseId);
+                if (pathCourses != null && !pathCourses.isEmpty()) {
+                    throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
+                    // Ghi chú: FE sẽ nhận được lỗi 409 "Forbidden Action"
+                }
+
+                // B. Kiểm tra xem đã có ai tương tác/học khóa này chưa
+                List<AffiliateLesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
+                if (!lessons.isEmpty()) {
+                    List<Long> lessonIds = lessons.stream()
+                            .map(AffiliateLesson::getId)
+                            .collect(Collectors.toList());
+
+                    // Dùng hàm có sẵn trong progressRepository của bạn
+                    long progressCount = progressRepository.countByLessonIdIn(lessonIds);
+                    if (progressCount > 0) {
+                        throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
+                    }
+                }
+            }
+
+            // 3. Cập nhật và lưu
+            course.setStatus(status);
+            courseRepository.save(course);
+        }
+
+        @Override
+        @Transactional
+        public void unassignPath (Long userId, Long pathId){
+            userPathRepository.findByUserIdAndPathId(userId, pathId).ifPresent(userPath -> {
+                userPath.setStatus("CANCELLED");
+                userPathRepository.save(userPath);
+            });
+        }
+
+        // =========================================================
+        // 🔥 API MỚI: LẤY HỒ SƠ ĐÀO TẠO 360 ĐỘ CỦA NHÂN SỰ
+        // =========================================================
+        @Override
+        public EmployeeTrainingProfileResponse getEmployeeTrainingProfile (Long userId){
+            // 1. Lấy thông tin Gamification (Điểm, Hạng, Quiz) - Tái sử dụng logic cũ
+            BigDecimal highestScore = BigDecimal.ZERO;
+            Optional<AffiliateQuizAttempt> bestAttempt = attemptRepository.findTopByUserIdOrderByScoreDesc(userId);
+            if (bestAttempt.isPresent()) {
+                highestScore = bestAttempt.get().getScore();
+            }
+
+            BigDecimal currentKpi = BigDecimal.ZERO;
+            String currentRank = "Chưa có hạng";
+            Optional<AffiliateKpiRecord> kpiOpt = kpiRecordRepository.findTopByUserIdOrderByIdDesc(userId);
+            if (kpiOpt.isPresent() && kpiOpt.get().getCurrentValue() != null) {
+                currentKpi = kpiOpt.get().getCurrentValue();
+            }
+
+            Optional<AffiliateProfile> profileOpt = profileRepository.findById(userId);
+            if (profileOpt.isPresent() && profileOpt.get().getRankId() != null) {
+                Optional<AffiliateRank> rankOpt = rankRepository.findById(profileOpt.get().getRankId());
+                if (rankOpt.isPresent()) {
+                    currentRank = rankOpt.get().getName();
+                }
+            }
+            int passedQuizzes = (int) attemptRepository.countByUserIdAndIsPassedTrue(userId);
+
+            // 2. Lấy danh sách Huy Hiệu (Badges)
+            List<EmployeeTrainingProfileResponse.BadgeDto> badgeDtos = new ArrayList<>();
+            List<AffiliateUserBadge> userBadges = userBadgeRepository.findByUserIdOrderByEarnedAtDesc(userId);
+            if (userBadges != null && !userBadges.isEmpty()) {
+                for (AffiliateUserBadge ub : userBadges) {
+                    affiliateBadgeRepository.findById(ub.getBadgeId()).ifPresent(badge -> {
+                        badgeDtos.add(EmployeeTrainingProfileResponse.BadgeDto.builder()
+                                .badgeId(Long.valueOf(badge.getId()))
+                                .name(badge.getName())
+                                .description(badge.getDescription())
+                                .iconUrl(badge.getIconUrl())
+                                .earnedAt(ub.getEarnedAt())
+                                .build());
+                    });
+                }
+            }
+
+            // 3. Lấy danh sách Chứng chỉ (Certificates)
+            List<EmployeeTrainingProfileResponse.CertificateDto> certDtos = new ArrayList<>();
+            // 🔥 SỬ DỤNG HÀM TỪ REPO CỦA BẠN: Sắp xếp ngày cấp mới nhất lên đầu
+            List<LmsCertificate> certificates = certificateRepository.findByUserIdOrderByIssuedAtDesc(userId);
+            if (certificates != null && !certificates.isEmpty()) {
+                for (LmsCertificate cert : certificates) {
+                    String cName = courseRepository.findById(cert.getCourseId())
+                            .map(AffiliateCourse::getTitle).orElse("Khóa học không xác định");
+
+                    certDtos.add(EmployeeTrainingProfileResponse.CertificateDto.builder()
+                            .certificateId(cert.getId())
+                            .courseId(cert.getCourseId())
+                            .courseName(cName)
+                            .certificateUrl(cert.getPdfUrl()) // 🔥 Dùng getPdfUrl() theo chuẩn DB của bạn
+                            .certificateCode(cert.getCertificateCode())
+                            .issuedAt(cert.getIssuedAt())
+                            .build());
+                }
+            }
+
+            // 4. Đóng gói và trả về
+            return EmployeeTrainingProfileResponse.builder()
+                    .currentRank(currentRank)
+                    .currentKpi(currentKpi)
+                    .highestQuizScore(highestScore)
+                    .passedQuizzesCount(passedQuizzes)
+                    .badges(badgeDtos)
+                    .certificates(certDtos)
+                    .build();
+        }
+
+    }

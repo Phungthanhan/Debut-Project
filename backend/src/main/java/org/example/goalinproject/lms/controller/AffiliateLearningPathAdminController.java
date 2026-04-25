@@ -8,6 +8,7 @@ import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.lms.dto.request.AddCourseToPathRequest;
 import org.example.goalinproject.lms.dto.request.CreatePathRequest;
 import org.example.goalinproject.lms.dto.response.AdminLmsDashboardResponse;
+import org.example.goalinproject.lms.dto.response.EmployeeTrainingProfileResponse;
 import org.example.goalinproject.lms.dto.response.LearningPathResponse;
 import org.example.goalinproject.lms.service.AffiliateAssignmentService;
 import org.example.goalinproject.lms.service.AffiliateLmsService;
@@ -115,17 +116,8 @@ public class AffiliateLearningPathAdminController {
         return ApiResponse.<Void>builder().code(1000).message("Đã xóa khóa học khỏi lộ trình").build();
     }
 
-    // API: Đổi vị trí khóa học (direction = "UP" hoặc "DOWN")
-    @PutMapping("/{pathId}/courses/{courseId}/swap")
-    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
-    public ApiResponse<Void> swapCourseOrder(@PathVariable Long pathId, @PathVariable Long courseId, @RequestParam String direction) {
-        lmsService.swapCourseOrderInPath(pathId, courseId, direction);
-        return ApiResponse.<Void>builder().code(1000).message("Đổi vị trí thành công").build();
-    }
-
     // =======================================================
     // 🛠️ API TEST: GIẢ LẬP LUỒNG ĐĂNG KÝ AFFILIATE MỚI
-    // (Có thể gọi qua trình duyệt hoặc Postman để test Automation)
     // =======================================================
     @GetMapping("/test-register-affiliate/{userId}")
     public ApiResponse<String> simulateAffiliateRegistration(@PathVariable Long userId) {
@@ -204,6 +196,37 @@ public class AffiliateLearningPathAdminController {
         return ApiResponse.<Void>builder()
                 .code(1000)
                 .message("Cập nhật thứ tự khóa học thành công")
+                .build();
+    }
+    // API: Gỡ 1 lộ trình cụ thể của 1 nhân sự
+    @DeleteMapping("/employees/{userId}/paths/{pathId}")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')")
+    public ApiResponse<Void> unassignPath(@PathVariable Long userId, @PathVariable Long pathId) {
+        lmsService.unassignPath(userId, pathId);
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã gỡ lộ trình thành công")
+                .build();
+    }
+
+    @PutMapping("/{id}/restore")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')") // Giữ nguyên quyền như lúc xóa
+    public ApiResponse<Void> restoreLearningPath(@PathVariable("id") Long pathId) {
+        lmsService.restoreLearningPath(pathId);
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã khôi phục lộ trình thành công")
+                .build();
+    }
+
+    // API: Lấy Hồ sơ Đào tạo 360 độ của Nhân sự (Lazy Loading cho Drawer FE)
+    @GetMapping("/employees/{userId}/training-profile")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_VIEW + "')")
+    public ApiResponse<EmployeeTrainingProfileResponse> getEmployeeTrainingProfile(@PathVariable Long userId) {
+        return ApiResponse.<EmployeeTrainingProfileResponse>builder()
+                .code(1000)
+                .message("Lấy hồ sơ đào tạo thành công")
+                .result(lmsService.getEmployeeTrainingProfile(userId))
                 .build();
     }
 }

@@ -15,7 +15,7 @@ export const lmsAffiliateService = {
 
   // Lấy lộ trình học tập cá nhân
   getMyLearningPath() {
-    return request.get<any, any>(`${BASE_URL}/my-path`);
+    return request.get<any, any>(`${BASE_URL}/my-paths`);
   },
 
   // Lấy Dashboard thống kê riêng của LMS

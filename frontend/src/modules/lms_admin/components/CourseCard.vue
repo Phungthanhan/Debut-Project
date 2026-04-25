@@ -21,7 +21,24 @@
     </div>
 
     <div class="absolute top-4 left-4 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
-      <el-button circle size="small" class="!bg-white/80 !backdrop-blur-sm" @click="$emit('edit', course)">⚙️</el-button>
+      <el-tooltip 
+        v-if="course.status === 'PUBLISHED'" 
+        content="Khóa học đang chạy. Vui lòng Ẩn khóa học để chỉnh sửa!" 
+        placement="top"
+      >
+        <el-button circle size="small" class="!bg-slate-200 !text-slate-400 !backdrop-blur-sm cursor-not-allowed">
+          ⚙️
+        </el-button>
+      </el-tooltip>
+      <el-button 
+        v-else 
+        circle 
+        size="small" 
+        class="!bg-white/80 !backdrop-blur-sm hover:!bg-white hover:shadow-md" 
+        @click="$emit('edit', course)"
+      >
+        ⚙️
+      </el-button>
     </div>
 
     <div class="h-44 bg-gradient-to-br from-indigo-50 to-indigo-100 relative flex items-center justify-center border-b border-slate-50 overflow-hidden">
@@ -59,17 +76,79 @@
 
       <div class="flex flex-col gap-2 mt-auto pt-5 border-t border-slate-100">
         
-        <div class="flex gap-2 w-full">
-          <el-button class="flex-1 !rounded-xl !h-10 !font-bold !px-0" @click="$emit('manage-lessons', course)">
-            📝 Bài
+       <div class="mt-4 flex gap-2 shrink-0">
+        <el-tooltip 
+          v-if="course.status === 'PUBLISHED'" 
+          content="Vui lòng Ẩn khóa học để sửa Bài giảng" 
+          placement="top"
+        >
+          <el-button 
+            disabled 
+            type="primary" 
+            plain 
+            class="flex-1 !rounded-xl !h-10 !font-bold !px-0 opacity-60 cursor-not-allowed"
+          >
+            📚 Bài
           </el-button>
-          <el-button type="primary" plain class="flex-1 !rounded-xl !h-10 !font-bold !px-0" @click="$emit('manage-quiz', course)">
-            🎯 Quiz
+        </el-tooltip>
+        <el-button 
+          v-else 
+          type="primary" 
+          plain 
+          class="flex-1 !rounded-xl !h-10 !font-bold !px-0" 
+          @click="$emit('manage-lessons', course)"
+        >
+          📚 Bài
+        </el-button>
+
+        <el-tooltip 
+          v-if="course.status === 'PUBLISHED'" 
+          content="Vui lòng Ẩn khóa học để sửa Bài thi" 
+          placement="top"
+        >
+          <el-button 
+            disabled 
+            type="info" 
+            plain 
+            class="flex-1 !rounded-xl !h-10 !font-bold !px-0 opacity-60 cursor-not-allowed"
+          >
+            📝 Quiz
           </el-button>
-          <el-button type="warning" plain class="flex-1 !rounded-xl !h-10 !font-bold !px-0" @click="$emit('manage-certificate', course)">
+        </el-tooltip>
+        <el-button 
+          v-else 
+          type="info" 
+          plain 
+          class="flex-1 !rounded-xl !h-10 !font-bold !px-0" 
+          @click="$emit('manage-quiz', course)"
+        >
+          📝 Quiz
+        </el-button>
+
+        <el-tooltip 
+          v-if="course.status === 'PUBLISHED'" 
+          content="Vui lòng Ẩn khóa học để sửa Bằng" 
+          placement="top"
+        >
+          <el-button 
+            disabled 
+            type="warning" 
+            plain 
+            class="flex-1 !rounded-xl !h-10 !font-bold !px-0 opacity-60 cursor-not-allowed"
+          >
             🎓 Bằng
           </el-button>
-        </div>
+        </el-tooltip>
+        <el-button 
+          v-else 
+          type="warning" 
+          plain 
+          class="flex-1 !rounded-xl !h-10 !font-bold !px-0" 
+          @click="$emit('manage-certificate', course)"
+        >
+          🎓 Bằng
+        </el-button>
+      </div>
         
         <el-button v-if="course.status === 'DRAFT'" type="success" class="w-full !rounded-xl !h-10 !font-bold !bg-emerald-500 hover:!bg-emerald-600 !border-none mt-2" @click="$emit('publish', course.id)">
           🚀 Xác nhận chạy khóa học
@@ -82,7 +161,7 @@
         <el-button v-else type="info" class="w-full !rounded-xl !h-10 !font-bold !bg-slate-100 !text-slate-600 hover:!bg-slate-200 !border-none mt-2 shadow-none" @click="$emit('hide', course.id)">
           👁️‍🗨️ Ẩn khóa học này
         </el-button>
-        <el-button v-if="course.status === 'DRAFT' || course.status === 'HIDDEN'" type="danger" plain class="flex-1 !rounded-xl !h-10 !font-bold" @click="$emit('delete', course.id)">
+        <el-button v-if="course.status === 'DRAFT'" type="danger" plain class="flex-1 !rounded-xl !h-10 !font-bold" @click="$emit('delete', course.id)">
             🗑️ Xóa
         </el-button>
       </div>

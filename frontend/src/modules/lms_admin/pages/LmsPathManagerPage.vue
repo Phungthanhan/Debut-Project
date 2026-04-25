@@ -23,7 +23,7 @@
     </div>
 
     <div class="mb-7 flex flex-col gap-4 rounded-[24px] border border-white/80 bg-white/95 p-5 shadow-lg shadow-slate-200/60 backdrop-blur lg:flex-row lg:items-center lg:justify-between">
-      <div class="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:max-w-2xl">
+      <div class="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:max-w-4xl">
         <el-input 
           v-model="searchQuery" 
           placeholder="Tìm kiếm tên lộ trình..." 
@@ -45,10 +45,17 @@
           <el-option label="Mặc định cho nhân viên mới" :value="true" />
           <el-option label="Lộ trình theo nhóm/chức danh" :value="false" />
         </el-select>
-      </div>
 
-      <div class="self-start rounded-2xl border border-slate-100 bg-slate-50 px-5 py-3 text-sm font-bold text-slate-500 shadow-sm lg:self-center">
-        Hiện đang có: <span class="text-indigo-600">{{ store.paths.length }}</span> lộ trình
+        <el-select 
+          v-model="filterStatus" 
+          placeholder="Trạng thái" 
+          clearable 
+          class="w-full sm:w-48"
+        >
+          <el-option label="Tất cả trạng thái" value="" />
+          <el-option label="Đang hoạt động" value="ACTIVE" />
+          <el-option label="Đã lưu trữ" value="ARCHIVED" />
+        </el-select>
       </div>
     </div>
 
@@ -58,20 +65,21 @@
     >
       <div
         v-for="path in paginatedPaths" :key="path.id"
-        class="group flex min-h-[260px] flex-col rounded-3xl border border-slate-100 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-xl hover:shadow-indigo-100/70"
+        class="group flex min-h-[260px] flex-col rounded-3xl border p-6 shadow-sm transition-all duration-300"
+        :class="path.status === 'ARCHIVED' ? 'bg-gray-50 border-gray-200 opacity-70 grayscale-[20%]' : 'bg-white border-slate-100 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-xl'"
       >
         <div class="flex justify-between items-start mb-4">
           <div class="flex gap-2 flex-wrap">
             <span
-              class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs font-black rounded-lg uppercase tracking-wider"
+              class="px-3 py-1 text-xs font-black rounded-lg uppercase tracking-wider"
+              :class="path.status === 'ARCHIVED' ? 'bg-gray-200 text-gray-500' : 'bg-emerald-100 text-emerald-700'"
             >
-              {{ path.status }}
+              {{ path.status === 'ARCHIVED' ? 'ĐÃ LƯU TRỮ' : 'ĐANG HOẠT ĐỘNG' }}
             </span>
             
             <span
-              v-if="path.isDefaultForAffiliate || path.is_default_for_affiliate"
+              v-if="(path.isDefaultForAffiliate || path.is_default_for_affiliate) && path.status !== 'ARCHIVED'"
               class="px-3 py-1 bg-amber-100 text-amber-700 text-xs font-black rounded-lg uppercase tracking-wider flex items-center gap-1 shadow-sm ring-1 ring-amber-300"
-              title="Tự động gán cho nhân sự mới"
             >
                ONBOARDING MẶC ĐỊNH
             </span>
@@ -82,43 +90,41 @@
         <p class="text-slate-500 text-sm line-clamp-2 mb-6 flex-1">
           {{ path.description || "Chưa có mô tả..." }}
         </p>
-<div class="flex gap-2 w-full mt-auto">
-          <el-button
-            type="primary"
-            plain
-            class="flex-1 !rounded-xl !h-10 !font-bold !border-indigo-200 hover:!bg-indigo-50 hover:!border-indigo-400 !px-0"
-            @click="openPathDrawer(path)"
-            title="Quản lý khóa học"
-          >
-             Gắn khóa học
-          </el-button>
-          
-          <el-button 
-            class="!rounded-xl !h-10 !w-10 !px-0 !border-slate-200 !bg-white !text-slate-600 hover:!border-blue-200 hover:!bg-blue-50 hover:!text-blue-600" 
-            title="Sửa Lộ trình"
-            @click="openEditPathModal(path)"
-          >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 20h9" />
-                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
-              </svg>
-          </el-button>
+        <div class="flex gap-2 w-full mt-auto">
+          <template v-if="path.status === 'ARCHIVED'">
+            <el-button
+              type="success"
+              class="w-full !rounded-xl !h-10 !font-bold"
+              @click="handleRestorePath(path)"
+            >
+               Khôi phục lộ trình
+            </el-button>
+          </template>
 
-          <el-button 
-            type="danger" 
-            plain 
-            class="!rounded-xl !h-10 !w-10 !px-0 !border-rose-100 !bg-rose-50 !text-rose-600 hover:!border-rose-200 hover:!bg-rose-100" 
-            title="Xóa Lộ trình"
-            @click="handleDeletePath(path)"
-          >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 6h18" />
-                <path d="M8 6V4h8v2" />
-                <path d="M19 6l-1 14H6L5 6" />
-                <path d="M10 11v5" />
-                <path d="M14 11v5" />
-              </svg>
-          </el-button>
+          <template v-else>
+            <el-button
+              type="primary"
+              plain
+              class="flex-1 !rounded-xl !h-10 !font-bold !border-indigo-200 hover:!bg-indigo-50 hover:!border-indigo-400 !px-0"
+              @click="openPathDrawer(path)"
+            >
+               Gắn khóa học
+            </el-button>
+            <el-button 
+              class="!rounded-xl !h-10 !w-10 !px-0 !border-slate-200 !bg-white !text-slate-600 hover:!border-blue-200 hover:!bg-blue-50 hover:!text-blue-600" 
+              @click="openEditPathModal(path)"
+            >
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>
+            </el-button>
+            <el-button 
+              type="danger" 
+              plain 
+              class="!rounded-xl !h-10 !w-10 !px-0 !border-rose-100 !bg-rose-50 !text-rose-600 hover:!border-rose-200 hover:!bg-rose-100" 
+              @click="handleDeletePath(path)"
+            >
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v5" /><path d="M14 11v5" /></svg>
+            </el-button>
+          </template>
         </div>
       </div>
     </div>
@@ -137,7 +143,7 @@
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
           :page-sizes="[6, 9, 15, 30]" 
-          layout="total, sizes, prev, pager, next, jumper"
+          layout=" sizes, prev, pager, next, jumper"
           :total="filteredPaths.length"
         />
       </div>
@@ -310,31 +316,14 @@
                 <el-button
                   circle
                   size="small"
-                  class="!bg-slate-50 hover:!bg-slate-200 !border-none !text-lg"
-                  :disabled="index === 0"
-                  @click="handleSwap(course.id, 'UP')"
-                  title="Đẩy lên"
-                  ></el-button
-                >
-                <el-button
-                  circle
-                  size="small"
-                  class="!bg-slate-50 hover:!bg-slate-200 !border-none !text-lg"
-                  :disabled="index === store.currentPathCourses.length - 1"
-                  @click="handleSwap(course.id, 'DOWN')"
-                  title="Kéo xuống"
-                  ></el-button
-                >
-                <el-button
-                  circle
-                  size="small"
                   type="danger"
                   plain
                   class="ml-2 hover-lift !border-none"
                   @click="confirmRemoveCourse(course)"
                   title="Xóa khóa học"
-                  ></el-button
                 >
+                  <Trash2 class="h-4 w-4" /> 
+                </el-button>
               </div>
             </div>
           </div>
@@ -353,10 +342,13 @@
 import { ref, reactive, onMounted, computed, watch } from "vue";
 import { useLmsAdminStore } from "../stores/lms-admin.store";
 import { ElMessage, ElMessageBox } from "element-plus";
+import { Trash2
+} from "lucide-vue-next";
 
 const store = useLmsAdminStore();
 const searchQuery = ref("");
 const filterDefault = ref<boolean | "">("");
+const filterStatus = ref<string>("");
 const isEditMode = ref(false);
 const editingPathId = ref<number | null>(null);
 const showPathModal = ref(false);
@@ -395,9 +387,10 @@ const filteredPaths = computed(() => {
       (path.description && path.description.toLowerCase().includes(searchQuery.value.toLowerCase()));
                         
     const isDefault = path.isDefaultForAffiliate || path.is_default_for_affiliate || false;
+    const matchStatus = filterStatus.value === "" || path.status === filterStatus.value;
     const matchDefault = filterDefault.value === "" || isDefault === filterDefault.value;
 
-    return matchSearch && matchDefault;
+    return matchSearch && matchDefault && matchStatus;
   });
 });
 
@@ -407,7 +400,7 @@ const paginatedPaths = computed(() => {
   return filteredPaths.value.slice(start, end);
 });
 
-watch([searchQuery, filterDefault], () => {
+watch([searchQuery, filterDefault, filterStatus], () => {
   currentPage.value = 1;
 });
 
@@ -493,15 +486,22 @@ const handleSavePath = async () => {
 
 const handleDeletePath = (path: any) => {
   ElMessageBox.confirm(
-    `Lộ trình "${path.title}" sẽ bị xóa vĩnh viễn. Các khóa học bên trong KHÔNG bị xóa, nhưng cấu hình lộ trình này sẽ mất. Bạn chắc chứ?`,
-    "Xóa Lộ trình",
-    { type: "error", confirmButtonText: "Xóa vĩnh viễn", cancelButtonText: "Hủy" }
+    `Lộ trình "${path.title}" sẽ bị xóa. Nếu lộ trình này đã có nhân viên theo học, hệ thống sẽ tự động đưa vào trạng thái LƯU TRỮ để bảo vệ dữ liệu. Bạn chắc chắn muốn tiếp tục?`,
+    "Xác nhận Xóa / Lưu trữ",
+    { type: "warning", confirmButtonText: "Đồng ý", cancelButtonText: "Hủy" }
   ).then(async () => {
-    //  Đảm bảo store có hàm deletePath
+    
+    // 1. Gọi API Xóa xuống Backend
     await store.deletePath(path.id);
-    ElMessage.success("Đã xóa lộ trình!");
+    
+    ElMessage.success("Thao tác thành công!");
+    
+    // 2. 🔥 DÒNG QUAN TRỌNG NHẤT: Bắt Frontend tải lại danh sách mới ngay lập tức
+    await store.fetchPaths(); 
+    
   }).catch(() => {});
 };
+
 //  ĐÃ SỬA: Khai báo thêm durationDays
 const pathForm = reactive({
   title: "",
@@ -524,18 +524,22 @@ const availableCourses = computed(() => {
     return store.courses.filter((c: any) => !currentCourseIds.includes(c.id));
 });
 
-const handleCreatePath = async () => {
-  if (!pathForm.title) {
-    ElMessage.warning("Vui lòng nhập tên lộ trình!");
-    return;
-  }
-  const success = await store.createPath({ ...pathForm });
-  if (success) {
-    showPathModal.value = false;
-    pathForm.title = "";
-    pathForm.description = "";
-    pathForm.durationDays = 0; // Reset lại form
-  }
+const handleRestorePath = (path: any) => {
+  ElMessageBox.confirm(
+    `Bạn có chắc chắn muốn khôi phục lộ trình "${path.title}"? Lộ trình này sẽ trạng thái HOẠT ĐỘNG và có thể gán cho nhân sự mới.`,
+    "Xác nhận Khôi phục",
+    { 
+      confirmButtonText: "Đồng ý khôi phục", 
+      cancelButtonText: "Hủy", 
+      type: "success",
+      confirmButtonClass: "!bg-emerald-500 hover:!bg-emerald-600 !border-none font-bold"
+    }
+  ).then(async () => {
+    const success = await store.restorePath(path.id);
+    if (success) {
+      store.fetchPaths(); 
+    }
+  }).catch(() => {});
 };
 
 const openPathDrawer = async (path: any) => {
@@ -568,10 +572,6 @@ const handleAddCourse = async () => {
     selectedCourseIdToAdd.value = null;
     await store.fetchCoursesByPath(selectedPath.value.id);
   }
-};
-
-const handleSwap = async (courseId: number, direction: "UP" | "DOWN") => {
-  await store.swapCourseOrderInPath(selectedPath.value.id, courseId, direction);
 };
 
 const confirmRemoveCourse = (course: any) => {

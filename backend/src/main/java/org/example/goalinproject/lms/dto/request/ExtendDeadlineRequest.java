@@ -7,4 +7,5 @@ import java.time.LocalDateTime;
 public class ExtendDeadlineRequest {
     // Admin truyền ngày hết hạn mới xuống
     private LocalDateTime newDeadline;
+    private Long pathId;
 }

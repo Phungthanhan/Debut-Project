@@ -22,17 +22,11 @@ public interface AffiliateProfileRepository extends JpaRepository<AffiliateProfi
     Page<AffiliateProfile> findAllWithFilter(@Param("status") String status, Pageable pageable);
 
     AffiliateProfile findByUserId(Long userId);
-    long countByLearningPathIdIsNotNull();
 
-    // 🔥 Thêm hàm đếm tổng số nhân viên đã hoàn thành (tốt nghiệp) lộ trình
+    // 🔥 Hàm đếm tổng số nhân viên đã hoàn thành (tốt nghiệp) lộ trình chung
     long countByIsCompletedIntroTrue();
 
-    // 🔥 QUAN TRỌNG NHẤT (Tìm người trễ Deadline):
-// Hạn chót < thời gian hiện tại VÀ trạng thái hoàn thành là FALSE
-    long countByPathDeadlineAtBeforeAndIsCompletedIntroFalse(java.time.LocalDateTime currentTime);
-
     List<AffiliateProfile> findByUserIdIn(Collection<Long> userIds);
-    List<AffiliateProfile> findByLearningPathId(Long learningPathId);
 
     @Query("SELECT new org.example.goalinproject.lms.dto.response.AffiliateDropdownResponse(u.id, u.email, p.fullName) " +
             "FROM User u INNER JOIN AffiliateProfile p ON u.id = p.userId")

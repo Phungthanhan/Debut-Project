@@ -7,17 +7,16 @@ import org.example.goalinproject.lms.dto.response.*;
 import java.util.List;
 
 public interface AffiliateLmsService {
-    void hideCourse(Long courseId);
     List<CourseResponse> getAllCourses();
     CreateCourseResponse createCourse(CreateCourseRequest request);
-
+    void unassignPath(Long userId, Long pathId);
     // Bổ sung vào interface
     List<LessonResponse> getLessonsByCourse(Long courseId);
     CreateLessonResponse createLesson(CreateLessonRequest request);
     QuizDetailResponse getQuizByCourse(Long courseId);
     List<AffiliateCourseListResponse> getCoursesForAffiliate(Long userId);
-
-    // 🌟 ĐÃ FIX: Đổi kiểu trả về thành CourseProgressDetailResponse để khớp với file Impl
+    void updateCourseStatus(Long courseId, String status);
+    void restoreLearningPath(Long id);
     CourseProgressDetailResponse getLessonProgressByCourse(Long courseId, Long userId);
 
     void markLessonCompleted(Long lessonId, Long userId);
@@ -35,13 +34,12 @@ public interface AffiliateLmsService {
     void deleteLesson(Long lessonId);
     LearningPathResponse createLearningPath(org.example.goalinproject.lms.dto.request.CreatePathRequest request);
     void addCourseToPath(Long pathId, org.example.goalinproject.lms.dto.request.AddCourseToPathRequest request);
-    MyLearningPathResponse getMyLearningPath(Long currentUserId);
+    List<MyLearningPathResponse> getMyLearningPaths(Long currentUserId);
     List<LearningPathResponse> getAllPaths();
     List<CourseResponse> getCoursesByPath(Long pathId);
     LearningPathResponse updateLearningPath(Long id, CreatePathRequest request);
     void deleteLearningPath(Long id);
-
-    void swapCourseOrderInPath(Long pathId, Long courseId, String direction);
+    EmployeeTrainingProfileResponse getEmployeeTrainingProfile(Long userId);
     void removeCourseFromPath(Long pathId, Long courseId);
 
     // Thêm hàm này vào AffiliateLmsService.java
