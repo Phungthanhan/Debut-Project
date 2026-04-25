@@ -1,6 +1,7 @@
 package org.example.goalinproject.lms.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.affiliate.dto.response.AffiliateProfileResponse;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
@@ -21,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AffiliateLmsServiceImpl implements AffiliateLmsService {
@@ -354,9 +356,13 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         AffiliateCourse course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
 
+
         // ==========================================
-        // 1. TÌM HOẶC TẠO PHIÊN LÀM BÀI TRƯỚC
+        // 1. TÌM HOẶC TẠO PHIÊN LÀM BÀI TRƯỚC VÀ XÁC ĐỊNH LUỒNG (THI THẬT / ÔN TẬP)
         // ==========================================
+        // 🔥 KIỂM TRA: Học viên đã từng hoàn thành bài thi này chưa? (Có bài nào PENDING hoặc COMPLETED không?)
+        boolean hasCompletedBefore = attemptRepository.existsByUserIdAndQuizIdAndStatusIn(userId, quiz.getId(), Arrays.asList("PENDING", "COMPLETED"));
+
         AffiliateQuizAttempt attempt = attemptRepository.findFirstByUserIdAndQuizIdAndStatusOrderByIdDesc(userId, quiz.getId(), "IN_PROGRESS")
                 .orElseGet(() -> attemptRepository.save(AffiliateQuizAttempt.builder()
                         .userId(userId)
@@ -364,6 +370,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                         .score(BigDecimal.ZERO)
                         .status("IN_PROGRESS")
                         .attemptedAt(LocalDateTime.now())
+                        .isPractice(hasCompletedBefore) // 🌟 GÁN CỜ Ở ĐÂY
                         .build()));
 
         LocalDateTime startTime = attempt.getAttemptedAt();
@@ -589,8 +596,22 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         boolean hasPending = pendingManualCount > 0;
         String status = hasPending ? "PENDING" : "COMPLETED";
         boolean isPassed = !hasPending && (finalScore.doubleValue() >= quiz.getPassScore());
+        // 🌟 CHUYỂN ĐỔI LIST CÂU TRẢ LỜI THÀNH CHUỖI JSON ĐỂ LƯU TRỮ (DÙNG CHO REVIEW)
+        try {
+            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            String answersJson = mapper.writeValueAsString(userAnswers);
+            attempt.setUserAnswersJson(answersJson);
+        } catch (Exception e) {
+            log.error("Lỗi parse JSON khi lưu đáp án Quiz", e);
+        }
 
-        // 🌟 ĐÃ FIX: Không tạo mới attempt bằng builder nữa, mà cập nhật thẳng vào attempt IN_PROGRESS
+        // 🌟 NẾU LÀ BÀI ÔN TẬP (PRACTICE) -> TỰ ĐỘNG CHỐT COMPLETED, KHÔNG ĐỢI CHẤM TỰ LUẬN
+        if (Boolean.TRUE.equals(attempt.getIsPractice())) {
+            status = "COMPLETED"; // Ép thành Completed luôn để không rác màn hình Admin
+            essayAnswersToSave.clear(); // Xóa sạch không lưu tự luận rác nữa
+        }
+
+        // 🌟 Cập nhật Attempt... (Phần còn lại giữ nguyên như cũ)
         attempt.setScore(finalScore);
         attempt.setObjectiveScore(finalScore);
         attempt.setEssayScore(BigDecimal.ZERO);
@@ -1833,5 +1854,77 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                     .certificates(certDtos)
                     .build();
         }
+
+    // =========================================================
+    // 🌟 API MỚI: XEM LẠI BÀI THI & FEEDBACK CHUYÊN GIA
+    // =========================================================
+    @Override
+    public QuizReviewResponse getQuizReviewDetail(Long courseId, Long userId) {
+        AffiliateQuiz quiz = quizRepository.findByCourseId(courseId)
+                .orElseThrow(() -> new RuntimeException("Khóa học chưa có bài kiểm tra"));
+
+        // Chỉ lấy bài thi THẬT (Không lấy bài Practice), ưu tiên bài mới nộp nhất
+        AffiliateQuizAttempt attempt = attemptRepository.findFirstByUserIdAndQuizIdAndIsPracticeFalseAndStatusInOrderByIdDesc(
+                        userId, quiz.getId(), Arrays.asList("PENDING", "COMPLETED"))
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bài thi gốc của bạn."));
+
+        // Kéo toàn bộ Câu hỏi và Đáp án của cái Quiz này
+        List<AffiliateQuizQuestion> questions = questionRepository.findByQuizId(quiz.getId());
+        List<Long> questionIds = questions.stream().map(AffiliateQuizQuestion::getId).toList();
+        List<AffiliateQuizOption> allOptions = optionRepository.findByQuestionIdIn(questionIds);
+
+        // Kéo Tự luận đã lưu (Nếu có)
+        List<AffiliateQuizEssayAnswer> essayAnswers = essayAnswerRepository.findByAttemptId(attempt.getId());
+        Map<Long, AffiliateQuizEssayAnswer> essayMap = essayAnswers.stream()
+                .collect(Collectors.toMap(AffiliateQuizEssayAnswer::getQuestionId, e -> e));
+
+        // Phục hồi lại cục userAnswersJson
+        Map<Long, SubmitQuizRequest.AnswerDto> userSelectionMap = new HashMap<>();
+        try {
+            if (attempt.getUserAnswersJson() != null && !attempt.getUserAnswersJson().isEmpty()) {
+                com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+                SubmitQuizRequest.AnswerDto[] savedAnswers = mapper.readValue(attempt.getUserAnswersJson(), SubmitQuizRequest.AnswerDto[].class);
+                for (var ans : savedAnswers) {
+                    userSelectionMap.put(ans.getQuestionId(), ans);
+                }
+            }
+        } catch (Exception e) {
+            log.error("Lỗi đọc JSON User Answers", e);
+        }
+
+        // Đóng gói DTO
+        List<QuizReviewResponse.QuestionReviewDto> questionReviews = questions.stream().map(q -> {
+            SubmitQuizRequest.AnswerDto userAns = userSelectionMap.get(q.getId());
+            AffiliateQuizEssayAnswer essayAns = essayMap.get(q.getId());
+
+            // List Options (Chỉ áp dụng Trắc nghiệm)
+            List<QuizReviewResponse.OptionReviewDto> opts = allOptions.stream()
+                    .filter(o -> o.getQuestionId().equals(q.getId()))
+                    .map(o -> QuizReviewResponse.OptionReviewDto.builder()
+                            .id(o.getId())
+                            .content(o.getContent())
+                            .isCorrect(o.getIsCorrect()) // Trả cờ isCorrect để FE bôi xanh
+                            .build())
+                    .toList();
+
+            return QuizReviewResponse.QuestionReviewDto.builder()
+                    .id(q.getId())
+                    .content(q.getContent())
+                    .questionType(q.getQuestionType())
+                    .options(opts)
+                    .userSelectedOptionIds(userAns != null ? userAns.getSelectedOptionIds() : Collections.emptyList())
+                    .userTextAnswer(essayAns != null ? essayAns.getAnswerText() : (userAns != null ? userAns.getTextAnswer() : null))
+                    .build();
+        }).toList();
+
+        return QuizReviewResponse.builder()
+                .quizId(quiz.getId())
+                .status(attempt.getStatus())
+                .isPassed(attempt.getIsPassed())
+                .totalScore(attempt.getScore())
+                .expertFeedback(attempt.getFeedback()) // 🌟 Feedback từ hàm submitGrade của Admin
+                .questions(questionReviews)
+                .build();
+    }
 
     }
