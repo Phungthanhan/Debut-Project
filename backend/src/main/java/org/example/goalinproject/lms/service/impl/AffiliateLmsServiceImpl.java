@@ -997,6 +997,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                 .description(path.getDescription())
                 .status(path.getStatus())
                 .isDefaultForAffiliate(path.getIsDefaultForAffiliate())
+                .durationDays(path.getDurationDays())
                 .build();
     }
 
@@ -1149,6 +1150,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                         .description(path.getDescription())
                         .status(path.getStatus())
                         .isDefaultForAffiliate(path.getIsDefaultForAffiliate())
+                        .durationDays(path.getDurationDays())
                         .build())
                 .toList();
     }
@@ -1622,6 +1624,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                 .title(path.getTitle())
                 .description(path.getDescription())
                 .status(path.getStatus())
+                .durationDays(path.getDurationDays())
                 .isDefaultForAffiliate(path.getIsDefaultForAffiliate())
                 .build();
     }
