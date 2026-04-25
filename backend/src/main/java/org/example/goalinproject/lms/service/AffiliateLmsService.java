@@ -58,4 +58,9 @@ public interface AffiliateLmsService {
     void extendAffiliateDeadline1(Long userId, ExtendDeadlineRequest request);
 
     void cancelQuizAttempt(Long quizId, Long userId);
+
+    // =========================================================
+    // 🌟 API MỚI: XEM LẠI BÀI THI & FEEDBACK CHUYÊN GIA
+    // =========================================================
+    QuizReviewResponse getQuizReviewDetail(Long courseId, Long userId);
 }

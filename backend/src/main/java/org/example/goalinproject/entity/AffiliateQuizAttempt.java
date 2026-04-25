@@ -50,8 +50,17 @@ public class AffiliateQuizAttempt {
     @Column(name = "attempted_at", updatable = false)
     private LocalDateTime attemptedAt;
 
+    // 🌟 HAI TRƯỜNG MỚI ĐỂ LÀM TÍNH NĂNG REVIEW & PRACTICE
+    @Column(name = "is_practice")
+    private Boolean isPractice;
+
+    @Column(name = "user_answers_json", columnDefinition = "text")
+    private String userAnswersJson;
+
     @PrePersist
     protected void onCreate() {
         attemptedAt = LocalDateTime.now();
     }
+
+
 }

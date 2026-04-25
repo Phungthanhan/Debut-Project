@@ -31,7 +31,8 @@ public class AffiliateGradingServiceImpl implements AffiliateGradingService {
 
     @Override
     public List<AffiliateQuizAttempt> getPendingAttempts() {
-        return attemptRepository.findByStatusOrderByIdAsc("PENDING");
+        // Đổi hàm Repository gọi API (Chỉ lấy bài PENDING và KHÔNG phải Practice)
+        return attemptRepository.findByStatusAndIsPracticeFalseOrderByIdAsc("PENDING");
     }
 
     @Override

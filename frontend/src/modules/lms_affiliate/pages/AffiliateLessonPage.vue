@@ -344,7 +344,9 @@ onMounted(async () => {
 });
 
 const handleBack = () => {
-  router.back();
+  // Thay vì dùng router.back() dễ dính bẫy lịch sử lặp vòng
+  // Chuyển thẳng về đích một cách dứt khoát:
+  router.push({ name: 'AffiliateCourses' }); 
 };
 </script>
 
