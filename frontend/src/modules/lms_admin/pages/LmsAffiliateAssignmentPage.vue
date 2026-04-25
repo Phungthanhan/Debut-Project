@@ -75,38 +75,63 @@
 
         <el-table-column label="Thông tin nhân sự" min-width="240">
           <template #default="{ row }">
-            <div class="flex items-center gap-4 py-2">
-              <el-avatar :size="46" class="!bg-indigo-50 !text-indigo-600 font-black text-lg border border-indigo-100">
-                {{ row.fullName ? row.fullName.charAt(0).toUpperCase() : "U" }}
+            <div class="flex items-center gap-4 py-2 cursor-pointer group" @click="openProfileDrawer(row)">
+              <el-avatar :size="46" class="shrink-0 !bg-indigo-50 !text-indigo-600 font-black text-lg border border-indigo-100 group-hover:ring-2 group-hover:ring-indigo-300 transition-all">
+                  {{ row.fullName ? row.fullName.charAt(0).toUpperCase() : "U" }}
               </el-avatar>
               <div>
-                <p class="font-bold text-gray-900 text-sm">{{ row.fullName || "Chưa cập nhật tên" }}</p>
+                <div class="flex items-center gap-2">
+                  <p class="font-bold text-gray-900 text-sm group-hover:text-indigo-600 transition-colors">
+                    {{ row.fullName || "Chưa cập nhật" }}
+                  </p>
+                  <el-tag v-if="!row.isCompletedIntro" type="warning" size="small" effect="dark" class="!rounded-md !border-none !px-1.5 font-black scale-90">
+                    CHỜ INTRO
+                  </el-tag>
+                </div>
                 <p class="text-xs font-medium text-gray-500 mt-1 flex items-center gap-1.5">
-                  <Phone class="w-3 h-3 text-gray-400" /> {{ row.phone || "Chưa cập nhật" }}
+                  <Phone class="w-3 h-3 text-gray-400" /> {{ row.phone || "N/A" }}
                 </p>
               </div>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="Lộ trình đang tham gia" min-width="260">
+        <<el-table-column label="Lộ trình đang tham gia" min-width="260">
           <template #default="{ row }">
             <div v-if="row.activePaths && row.activePaths.length > 0" class="flex flex-col gap-2.5 py-2">
               
-              <div v-for="(path, index) in row.activePaths" :key="index" 
-                    class="flex items-center justify-between px-3 py-2 bg-white rounded-xl border border-gray-200 shadow-sm transition-all hover:border-red-200 hover:bg-red-50/30 group">
-                
-                <div class="flex items-center gap-2 text-gray-700 text-xs font-bold pr-2">
-                  <Map class="w-4 h-4 shrink-0 text-indigo-500" /> 
-                  <span class="line-clamp-2 leading-tight uppercase tracking-tighter">{{ path.pathName }}</span>
+              <template v-for="(path, index) in row.activePaths" :key="'active-'+index">
+                <div v-if="(path.progress || 0) < 100" class="flex items-center justify-between px-3 py-2 bg-white rounded-xl border border-gray-200 shadow-sm transition-all hover:border-red-200 hover:bg-red-50/30 group">
+                  <div class="flex items-center gap-2 text-gray-700 text-xs font-bold pr-2">
+                    <Map class="w-4 h-4 shrink-0 text-indigo-500" /> 
+                    <span class="line-clamp-2 leading-tight uppercase tracking-tighter">{{ path.pathName }}</span>
+                  </div>
+                  
+                  <el-tooltip content="Gỡ lộ trình này" placement="top">
+                    <button @click.stop="handleUnassignPath(row, path)" 
+                            class="flex items-center justify-center w-7 h-7 rounded-lg bg-red-50 text-red-500 border border-red-100 hover:bg-red-500 hover:text-white transition-all shrink-0 shadow-sm">
+                      <Trash2 class="w-4 h-4" />
+                    </button>
+                  </el-tooltip>
                 </div>
-                
-                <el-tooltip content="Gỡ lộ trình này" placement="top">
-                  <button @click.stop="handleUnassignPath(row, path)" 
-                          class="flex items-center justify-center w-7 h-7 rounded-lg bg-red-50 text-red-500 border border-red-100 hover:bg-red-500 hover:text-white transition-all shrink-0 shadow-sm">
-                    <Trash2 class="w-4 h-4" /> </button>
-                </el-tooltip>
-              </div>
+              </template>
+
+              <el-popover v-if="row.activePaths.filter((p: any) => (p.progress || 0) === 100).length > 0" placement="top" :width="280" trigger="hover">
+                <template #reference>
+                  <div class="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-50 text-emerald-600 text-xs font-bold rounded-xl border border-emerald-200 w-full cursor-help hover:bg-emerald-100 transition-colors">
+                    <GraduationCap class="w-4 h-4" /> 
+                    {{ row.activePaths.filter((p: any) => (p.progress || 0) === 100).length }} lộ trình đã hoàn thành
+                  </div>
+                </template>
+                <div class="flex flex-col gap-2">
+                  <p class="text-xs font-bold text-gray-500 uppercase mb-1">Danh sách đã tốt nghiệp</p>
+                  <div v-for="(path, index) in row.activePaths.filter((p: any) => (p.progress || 0) === 100)" :key="'done-'+index" 
+                       class="flex items-center justify-between px-3 py-2 bg-gray-50 rounded-lg border border-gray-100">
+                    <span class="text-xs font-bold text-gray-700 line-clamp-1">{{ path.pathName }}</span>
+                    <CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
+                  </div>
+                </div>
+              </el-popover>
 
             </div>
             <div v-else>
@@ -121,9 +146,10 @@
           <template #default="{ row }">
             <template v-if="row.currentPathId">
               <div class="mb-2">
-                <div v-if="row.isCompletedIntro" class="flex items-center gap-1.5 text-emerald-600 font-bold text-sm">
-                  <GraduationCap class="w-4 h-4" /> Đã Tốt nghiệp
+                <div v-if="(row.progress || 0) === 100" class="flex items-center gap-1.5 text-emerald-600 font-bold text-sm">
+                  <GraduationCap class="w-4 h-4" /> Đã Hoàn thành
                 </div>
+                
                 <div v-else-if="row.pathDeadlineAt">
                   <div v-if="getDaysLeft(row.pathDeadlineAt) < 0" class="flex items-center gap-1.5 text-red-500 font-bold text-sm">
                     <AlertCircle class="w-4 h-4" /> Đã quá hạn 
@@ -138,6 +164,7 @@
                     <span class="text-xs font-medium text-blue-400">({{ formatDate(row.pathDeadlineAt) }})</span>
                   </div>
                 </div>
+                
                 <div v-else class="flex items-center gap-1.5 text-gray-500 font-bold text-sm">
                   <Infinity class="w-4 h-4" /> Không giới hạn hạn chót
                 </div>
@@ -186,11 +213,11 @@
               </el-button>
               
               <el-button 
-                v-if="row.currentPathId"
-                class="!font-semibold !rounded-lg w-full !ml-0 border-gray-200 text-gray-600 hover:text-indigo-600 hover:border-indigo-300 hover:bg-indigo-50 transition-colors flex items-center justify-center gap-2" 
+                v-if="hasOverduePath(row)"
+                class="!font-bold !rounded-lg w-full !ml-0 border-rose-200 text-rose-600 hover:text-white hover:bg-rose-500 hover:border-rose-500 transition-colors flex items-center justify-center gap-2 shadow-sm" 
                 @click="openExtendModal(row)"
               >
-                <CalendarClock class="w-4 h-4" /> Gia hạn Deadline
+                <CalendarClock class="w-4 h-4" /> Cần Gia hạn!
               </el-button>
             </div>
           </template>
@@ -218,7 +245,7 @@
         <div>
           <label class="block text-sm font-bold text-gray-700 mb-2">Chọn Lộ trình cần gia hạn</label>
           <el-select v-model="selectedPathToExtendId" placeholder="Chọn lộ trình..." size="large" class="w-full !rounded-xl" @change="onPathExtendChange">
-            <el-option v-for="path in selectedUserToExtend?.activePaths" 
+            <el-option v-for="path in selectedUserToExtend?.activePaths?.filter((p: any) => p.deadlineAt && getDaysLeft(p.deadlineAt) < 0 && (p.progress || 0) < 100)" 
                         :key="path.pathId" 
                         :label="path.pathName" 
                         :value="path.pathId" />
@@ -262,6 +289,13 @@
             <p class="text-xs text-gray-500 font-semibold uppercase tracking-wider">Nhân sự</p>
             <p class="text-base font-black text-gray-900">{{ selectedUserToAssign?.fullName }}</p>
           </div>
+        </div>
+
+        <div v-if="!selectedUserToAssign?.isCompletedIntro" class="mt-2 p-2 bg-amber-50 border border-amber-100 rounded-lg flex gap-2">
+          <AlertTriangle class="w-4 h-4 text-amber-500 shrink-0" />
+          <p class="text-[11px] text-amber-700 font-medium leading-tight">
+            Nhân sự này chưa hoàn thành Lộ trình Tân thủ. Các lộ trình mới được gán sẽ bị <b>KHOÁ</b> cho đến khi họ hoàn thành Intro.
+          </p>
         </div>
 
         <div>
@@ -331,6 +365,89 @@
         </div>
       </template>
     </el-dialog>
+    <el-drawer v-model="showProfileDrawer"
+      title="Hồ sơ Đào tạo 360°"
+      direction="ltr" 
+      size="480px"
+      class="!rounded-r-[24px] custom-drawer hide-scrollbar">
+      <div v-if="selectedProfile" class="flex flex-col h-full space-y-5" v-loading="store.isProfileLoading">
+        
+        <div class="flex items-center gap-4 p-5 bg-white rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden">
+          <div class="absolute top-0 right-0 w-24 h-24 bg-indigo-50 rounded-bl-full -z-10"></div>
+          <el-avatar 
+            :size="64" 
+            :src="selectedProfile.avatarUrl" 
+            class="!bg-indigo-600 !text-white font-black text-2xl shadow-md shadow-indigo-200"
+          >
+            {{ selectedProfile.fullName ? selectedProfile.fullName.charAt(0).toUpperCase() : "U" }}
+          </el-avatar>
+          <div>
+            <h3 class="text-xl font-black text-slate-800">{{ selectedProfile.fullName || "Chưa cập nhật" }}</h3>
+            <p class="text-sm font-medium text-slate-500 mt-1 flex items-center gap-1.5">
+              <Phone class="w-4 h-4 text-slate-400" /> {{ selectedProfile.phone || "Chưa có SĐT" }}
+            </p>
+          </div>
+        </div>
+
+        <div v-if="store.currentEmployeeProfile" class="grid grid-cols-2 gap-3">
+          <div class="bg-gradient-to-br from-amber-50 to-orange-50 p-4 rounded-2xl border border-amber-100 flex flex-col items-center justify-center text-center">
+            <Trophy class="w-8 h-8 text-amber-500 mb-2" />
+            <p class="text-[11px] font-black uppercase tracking-wider text-amber-700">Hạng hiện tại</p>
+            <p class="text-lg font-black text-amber-900 mt-0.5">{{ store.currentEmployeeProfile.currentRank }}</p>
+          </div>
+          <div class="bg-gradient-to-br from-sky-50 to-blue-50 p-4 rounded-2xl border border-sky-100 flex flex-col items-center justify-center text-center">
+            <Star class="w-8 h-8 text-sky-500 mb-2" />
+            <p class="text-[11px] font-black uppercase tracking-wider text-sky-700">Max Score / Pass</p>
+            <p class="text-lg font-black text-sky-900 mt-0.5">{{ store.currentEmployeeProfile.highestQuizScore }}đ / {{ store.currentEmployeeProfile.passedQuizzesCount }} bài</p>
+          </div>
+        </div>
+
+        <div v-if="store.currentEmployeeProfile" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <h4 class="text-xs font-black text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+            <Medal class="w-4 h-4" /> Tủ Huy hiệu ({{ store.currentEmployeeProfile.badges?.length || 0 }})
+          </h4>
+          
+          <div v-if="store.currentEmployeeProfile.badges?.length > 0" class="flex gap-3 overflow-x-auto pb-2 custom-scrollbar">
+            <el-tooltip v-for="badge in store.currentEmployeeProfile.badges" :key="badge.badgeId" :content="badge.name" placement="top">
+              <div class="flex flex-col items-center gap-2 shrink-0 w-20">
+                <div class="w-16 h-16 rounded-full bg-slate-50 border-2 border-amber-200 p-2 flex items-center justify-center shadow-inner relative group cursor-pointer hover:border-amber-400 transition-colors">
+                  <img v-if="badge.iconUrl" :src="badge.iconUrl" class="w-full h-full object-contain drop-shadow-md group-hover:scale-110 transition-transform" />
+                  <Award v-else class="w-8 h-8 text-amber-500" />
+                </div>
+                <p class="text-[10px] font-bold text-slate-600 text-center line-clamp-2 leading-tight">{{ badge.name }}</p>
+              </div>
+            </el-tooltip>
+          </div>
+          <el-empty v-else description="Chưa có huy hiệu nào" :image-size="40" class="!py-0" />
+        </div>
+
+        <div v-if="store.currentEmployeeProfile" class="flex-1 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm overflow-y-auto custom-scrollbar">
+          <h4 class="text-xs font-black text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+            <GraduationCap class="w-4 h-4" /> Kho Chứng Chỉ ({{ store.currentEmployeeProfile.certificates?.length || 0 }})
+          </h4>
+          
+          <div v-if="store.currentEmployeeProfile.certificates?.length > 0" class="space-y-3">
+            <div v-for="cert in store.currentEmployeeProfile.certificates" :key="cert.certificateId" 
+                 class="flex items-center justify-between p-3 rounded-xl border border-indigo-100 bg-indigo-50/30 hover:bg-indigo-50 transition-colors group">
+              <div class="flex-1 min-w-0 pr-3">
+                <p class="font-bold text-sm text-indigo-900 truncate" :title="cert.courseName">{{ cert.courseName }}</p>
+                <div class="flex items-center gap-2 mt-1 text-[11px] font-medium text-indigo-500/80 uppercase tracking-wider">
+                  <span>{{ formatDate(cert.issuedAt) }}</span>
+                  <span class="w-1 h-1 rounded-full bg-indigo-200"></span>
+                  <span>ID: {{ cert.certificateCode }}</span>
+                </div>
+              </div>
+              <a v-if="cert.certificateUrl" :href="cert.certificateUrl" target="_blank" 
+                 class="w-10 h-10 rounded-full bg-white flex items-center justify-center border border-indigo-100 text-indigo-600 shadow-sm hover:scale-105 hover:bg-indigo-600 hover:text-white transition-all shrink-0">
+                <Download class="w-4 h-4" />
+              </a>
+            </div>
+          </div>
+          <el-empty v-else description="Chưa nhận được chứng chỉ nào" :image-size="60" />
+        </div>
+
+      </div>
+    </el-drawer>
   </div>
 </template>
 
@@ -365,6 +482,14 @@ const showExtendModal = ref(false);
 const selectedUserToExtend = ref<any>(null);
 const newDeadline = ref<string>("");
 const localEmployees = ref<any[]>([]);
+const showProfileDrawer = ref(false);
+const selectedProfile = ref<any>(null);
+
+const openProfileDrawer = async (row: any) => {
+  selectedProfile.value = row;
+  showProfileDrawer.value = true;
+  await store.fetchEmployeeTrainingProfile(row.userId);
+};
 
 const openAssignModal = (row: any) => {
   selectedUserToAssign.value = row;
@@ -404,15 +529,37 @@ const isPathAlreadyAssigned = (pathId: number) => {
   return selectedUserToAssign.value.activePaths.some((ap: any) => ap.pathId === pathId);
 };
 
+const hasOverduePath = (row: any) => {
+  if (!row.activePaths || row.activePaths.length === 0) return false;
+  return row.activePaths.some((p: any) => 
+    p.deadlineAt && 
+    getDaysLeft(p.deadlineAt) < 0 && 
+    (p.progress || 0) < 100
+  );
+};
+
 const handleUnassignPath = async (row: any, path: any) => {
+  // 1. CHỐNG XÓA: Lộ trình 100% không cho gỡ
+  if ((path.progress || 0) === 100) {
+    ElMessage.error("Hệ thống chặn gỡ các lộ trình đã Tốt nghiệp (100%) để bảo vệ dữ liệu lịch sử!");
+    return;
+  }
+
+  // 2. Cảnh báo Soft Delete
+  let message = `Bạn có chắc chắn muốn gỡ "${path.pathName}" khỏi nhân sự ${row.fullName}?`;
+  
+  if ((path.progress || 0) > 0) {
+    message = `Nhân sự đang học dở lộ trình này (Tiến độ: ${path.progress}%). Việc gỡ bỏ sẽ thu hồi quyền truy cập lộ trình, nhưng CÁC BÀI ĐÃ HỌC VẪN ĐƯỢC LƯU LẠI trong hồ sơ của nhân sự. Bạn vẫn muốn gỡ?`;
+  }
+
   try {
     await ElMessageBox.confirm(
-      `Bạn có chắc chắn muốn gỡ "${path.pathName}" khỏi nhân sự ${row.fullName}? Mọi tiến độ dở dang của nhân sự với lộ trình này sẽ bị xóa.`,
-      'Cảnh báo Gỡ Lộ trình',
-      { confirmButtonText: 'Đồng ý gỡ', cancelButtonText: 'Hủy bỏ', type: 'error', customClass: 'custom-confirm-box' }
+      message,
+      'Xác nhận Gỡ Lộ trình',
+      { confirmButtonText: 'Đồng ý gỡ', cancelButtonText: 'Hủy bỏ', type: 'warning', customClass: 'custom-confirm-box' } // Đổi type: 'error' thành 'warning'
     );
   } catch (e) {
-    return; 
+    return; // User bấm hủy
   }
 
   const success = await store.unassignPath(row.userId, path.pathId);
@@ -504,7 +651,7 @@ const formatDate = (dateString: string) => {
 
 const getDaysLeft = (dateString: string) => {
   if (!dateString) return 999;
-  return dayjs(dateString).diff(dayjs(), "day");
+  return dayjs(dateString).startOf('day').diff(dayjs().startOf('day'), 'day');
 };
 
 const disabledPastDates = (time: Date) => {

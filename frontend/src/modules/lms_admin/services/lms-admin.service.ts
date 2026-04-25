@@ -104,9 +104,11 @@ export const lmsAdminService = {
   reorderCoursesInPath(pathId: number, courseIds: number[]) {
     return request.put(`/admin/lms/paths/${pathId}/courses/reorder`, courseIds);
   },
-  // 🌟 THÊM API XÓA LỘ TRÌNH
   deletePath(pathId: number) {
     return request.delete(`/admin/lms/paths/${pathId}`);
+  },
+  restorePath(pathId: number) {
+    return request.put(`/admin/lms/paths/${pathId}/restore`);
   },
   getCoursesByPath(pathId: number) {
     return request.get<any, any>(`/admin/lms/paths/${pathId}/courses`);
@@ -127,6 +129,9 @@ export const lmsAdminService = {
   getEmployeesWithPaths() {
     return request.get<any, any>(`/admin/lms/paths/employees`);
   },
+  getEmployeeTrainingProfile(userId: number) {
+    return request.get<any, any>(`/admin/lms/paths/employees/${userId}/training-profile`);
+  },
   assignPathToEmployee(payload: { userId: number; pathId: number | null }) {
     return request.put<any, any>(`/admin/lms/paths/assign`, payload);
   },
@@ -143,7 +148,6 @@ export const lmsAdminService = {
     return request.get<any, any>(`/admin/lms/paths/dashboard/stats`);
   },
   getAdminDashboardStats() {
-    // dành cho admin quản lý
     return request.get('/admin/lms/dashboard/overview');
   },
   // ==========================================

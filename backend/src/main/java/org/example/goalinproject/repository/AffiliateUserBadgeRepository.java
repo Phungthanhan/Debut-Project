@@ -3,6 +3,8 @@ package org.example.goalinproject.repository;
 import org.example.goalinproject.entity.AffiliateUserBadge;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 
 @Repository
@@ -14,6 +16,6 @@ public interface AffiliateUserBadgeRepository extends JpaRepository<AffiliateUse
     boolean existsByUserIdAndBadgeId(Long userId, Integer badgeId);
 
     // Thêm hàm xóa theo badgeId, Spring Data JPA sẽ tự dịch ra câu lệnh DELETE SQL cực nhanh
-    @org.springframework.transaction.annotation.Transactional
+    @Transactional
     void deleteByBadgeId(Integer badgeId);
 }

@@ -18,8 +18,7 @@ public interface UserLearningPathRepository extends JpaRepository<UserLearningPa
     // Kiểm tra nhân sự đã được gán lộ trình này chưa
     boolean existsByUserIdAndPathId(Long userId, Long pathId);
 
-    // Xóa lộ trình cụ thể khỏi nhân sự
-    void deleteByUserIdAndPathId(Long userId, Long pathId);
+    boolean existsByPathId(Long pathId);
 
     // Thêm hàm này vào UserLearningPathRepository của bạn
     List<UserLearningPath> findByUserIdIn(List<Long> userIds);
@@ -29,9 +28,6 @@ public interface UserLearningPathRepository extends JpaRepository<UserLearningPa
     List<Long> findPathIdsByUserId(Long userId);
     // Sửa hàm lấy các lộ trình chưa hoàn thành (đang học hoặc chưa học)
     List<UserLearningPath> findByUserIdAndStatusNot(Long userId, String status);
-
-    // Xóa toàn bộ liên kết khi Admin xóa lộ trình
-    void deleteAllByPathId(Long pathId);
 
     // Đếm số lượng nhân sự (unique) đang học ít nhất 1 lộ trình
     @Query("SELECT COUNT(DISTINCT u.userId) FROM UserLearningPath u")

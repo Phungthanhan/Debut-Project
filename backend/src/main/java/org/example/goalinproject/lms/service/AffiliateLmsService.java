@@ -16,7 +16,7 @@ public interface AffiliateLmsService {
     QuizDetailResponse getQuizByCourse(Long courseId);
     List<AffiliateCourseListResponse> getCoursesForAffiliate(Long userId);
     void updateCourseStatus(Long courseId, String status);
-    // 🌟 ĐÃ FIX: Đổi kiểu trả về thành CourseProgressDetailResponse để khớp với file Impl
+    void restoreLearningPath(Long id);
     CourseProgressDetailResponse getLessonProgressByCourse(Long courseId, Long userId);
 
     void markLessonCompleted(Long lessonId, Long userId);
@@ -39,8 +39,7 @@ public interface AffiliateLmsService {
     List<CourseResponse> getCoursesByPath(Long pathId);
     LearningPathResponse updateLearningPath(Long id, CreatePathRequest request);
     void deleteLearningPath(Long id);
-
-    void swapCourseOrderInPath(Long pathId, Long courseId, String direction);
+    EmployeeTrainingProfileResponse getEmployeeTrainingProfile(Long userId);
     void removeCourseFromPath(Long pathId, Long courseId);
 
     // Thêm hàm này vào AffiliateLmsService.java

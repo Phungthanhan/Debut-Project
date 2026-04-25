@@ -157,10 +157,6 @@ public class AffiliateAssignmentServiceImpl implements AffiliateAssignmentServic
     public void assignPathToAffiliate(AssignPathRequest request) {
         AffiliateProfile profile = getOrCreateProfile(request.getUserId());
 
-        if (Boolean.TRUE.equals(profile.getIsCompletedIntro())) {
-            throw new RuntimeException("Nhân sự này đã tốt nghiệp lộ trình cũ. Vui lòng reset trạng thái trước khi gán lộ trình mới.");
-        }
-
         // 🔥 Ghi vào bảng trung gian
         boolean alreadyAssigned = userPathRepository.existsByUserIdAndPathId(request.getUserId(), request.getPathId());
         if (!alreadyAssigned) {

@@ -115,7 +115,7 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
   // 🗺️ LOGIC LỘ TRÌNH HỌC TẬP (LEARNING PATH)
   // ==========================================
   const isLoadingPath = ref(false);
-  const myLearningPath = ref<any>(null);
+  const myLearningPaths = ref<any[]>([]);
 
   const fetchMyLearningPath = async () => {
     isLoadingPath.value = true;
@@ -123,7 +123,7 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
       const res: any = await lmsAffiliateService.getMyLearningPath();
       const data = res.result || res.data;
       if (data) {
-        myLearningPath.value = data;
+        myLearningPaths.value = Array.isArray(data) ? data : [data];
       }
     } catch (error) {
       ElMessage.error('Không thể lấy dữ liệu lộ trình học tập');
@@ -238,7 +238,7 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
     isCoursePassed,
     isCoursePending, // 🔥 EXPORT RA CHO VIEW SỬ DỤNG
     isLoadingPath,
-    myLearningPath,     
+    myLearningPaths,     
     dashboardData,
     isLoadingLeaderboard,
     leaderboardData,
