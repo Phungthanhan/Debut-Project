@@ -973,20 +973,11 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     @Override
     @Transactional // Bắt buộc phải có Transactional để update nhiều bảng
     public LearningPathResponse createLearningPath(CreatePathRequest request) {
-        Boolean isDefault = request.getIsDefaultForAffiliate() != null ? request.getIsDefaultForAffiliate() : false;
-
-        if (isDefault) {
-            Optional<AffiliateLearningPath> existingDefault = pathRepository.findByIsDefaultForAffiliateTrue();
-            if (existingDefault.isPresent()) {
-                throw new RuntimeException("Đã có lộ trình mặc định cho newbie. Vui lòng tắt lộ trình cũ trước khi tạo mới!");
-            }
-        }
 
         AffiliateLearningPath path = AffiliateLearningPath.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .durationDays(request.getDurationDays() != null ? request.getDurationDays() : 0)
-                .isDefaultForAffiliate(isDefault) // 🌟 Lưu vào DB
                 .status("ACTIVE")
                 .build();
 
@@ -1006,8 +997,8 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         if (!pathRepository.existsById(pathId)) {
             throw new RuntimeException("Lộ trình học tập không tồn tại!");
         }
-        if (userPathRepository.existsByPathId(pathId)) {
-            throw new RuntimeException("Lộ trình này đã được phân bổ. Không thể thêm khóa học để bảo vệ tiến độ của nhân sự!");
+        if (userPathRepository.existsByPathIdAndStatusNot(pathId, "CANCELLED")) {
+            throw new RuntimeException("Lộ trình này đang có nhân sự theo học. Không thể thêm khóa học để bảo vệ tiến độ!");
         }
         if (!courseRepository.existsById(request.getCourseId())) {
             throw new RuntimeException("Khóa học không tồn tại!");
@@ -1438,8 +1429,8 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     @Override
     @Transactional
     public void removeCourseFromPath(Long pathId, Long courseId) {
-        if (userPathRepository.existsByPathId(pathId)) {
-            throw new RuntimeException("Lộ trình này đã được phân bổ. Không thể gỡ khóa học để bảo vệ dữ liệu!");
+        if (userPathRepository.existsByPathIdAndStatusNot(pathId, "CANCELLED")) {
+            throw new RuntimeException("Lộ trình này đang có nhân sự theo học. Không thể gỡ khóa học để bảo vệ dữ liệu!");
         }
         pathCourseRepository.deleteByPathIdAndCourseId(pathId, courseId);
 
@@ -1599,18 +1590,19 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         AffiliateLearningPath path = pathRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Lộ trình không tồn tại!"));
 
-        if (userPathRepository.existsByPathId(id)) {
-            throw new RuntimeException("Lộ trình này đã được phân bổ cho nhân sự. Bạn KHÔNG THỂ SỬA để đảm bảo tính toàn vẹn dữ liệu học tập!");
+        if (userPathRepository.existsByPathIdAndStatusNot(id, "CANCELLED")) {
+            throw new RuntimeException("Lộ trình này đang có nhân sự theo học. Bạn KHÔNG THỂ SỬA để đảm bảo tính toàn vẹn dữ liệu học tập!");
         }
 
         Boolean isDefault = request.getIsDefaultForAffiliate() != null ? request.getIsDefaultForAffiliate() : false;
 
-        // 🌟 Nếu lộ trình này được set là Mặc định, phải tắt các mặc định cũ (khác ID hiện tại)
         if (isDefault) {
-            Optional<AffiliateLearningPath> existingDefault = pathRepository.findByIsDefaultForAffiliateTrue();
-            if (existingDefault.isPresent() && !existingDefault.get().getId().equals(id)) {
-                throw new RuntimeException("Đã có một lộ trình khác đang làm mặc định cho newbie. Vui lòng tắt lộ trình đó trước!");
-            }
+            pathRepository.findByIsDefaultForAffiliateTrue().ifPresent(oldDefault -> {
+                if (!oldDefault.getId().equals(id)) {
+                    oldDefault.setIsDefaultForAffiliate(false); // Tước quyền
+                    pathRepository.save(oldDefault); // Lưu lại ngầm bên dưới
+                }
+            });
         }
 
         path.setTitle(request.getTitle());
@@ -1664,7 +1656,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     @Override
     @Transactional
     public void reorderCoursesInPath(Long pathId, List<Long> courseIds) {
-        if (userPathRepository.existsByPathId(pathId)) {
+        if (userPathRepository.existsByPathIdAndStatusNot(pathId, "CANCELLED")) {
             throw new RuntimeException("Lộ trình này đang có người học. Không thể thay đổi thứ tự khóa học!");
         }
         List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByPathIdOrderByOrderIndexAsc(pathId);

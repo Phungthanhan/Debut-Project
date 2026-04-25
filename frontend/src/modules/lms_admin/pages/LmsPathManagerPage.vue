@@ -447,13 +447,6 @@ const handleSavePath = async () => {
       ElMessage.warning("Lộ trình đang rỗng! Bạn phải gắn ít nhất 1 khóa học vào trước khi cài làm Mặc định.");
       return;
     }
-    const hasExistingDefault = store.paths.some((p: any) => 
-      p.isDefaultForAffiliate === true && p.id !== editingPathId.value
-    );
-    if (hasExistingDefault) {
-      ElMessage.warning("Đã có một lộ trình khác đang được cài làm mặc định. Vui lòng tắt nó trước!");
-      return;
-    }
   }
   // 5. Check trùng lặp tên lộ trình
   const isDuplicate = store.paths.some((p: any) => 

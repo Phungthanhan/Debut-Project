@@ -35,4 +35,6 @@ public interface UserLearningPathRepository extends JpaRepository<UserLearningPa
 
     @Query("SELECT COUNT(DISTINCT u.userId) FROM UserLearningPath u WHERE u.deadlineAt < :time AND u.status != 'COMPLETED'")
     long countOverdueLearners(@Param("time") LocalDateTime time);
+
+    boolean existsByPathIdAndStatusNot(Long pathId, String status);
 }
