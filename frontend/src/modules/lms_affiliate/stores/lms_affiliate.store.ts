@@ -184,6 +184,16 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
       isLoadingBadges.value = false;
     }
   };
+  // ==========================================
+  // 🛡️ ANTI-CHEAT: PING TIẾN ĐỘ VIDEO (Mỗi 10s)
+  // ==========================================
+  const pingLesson = async (lessonId: number, totalDurationInSeconds: number) => {
+    try {
+      await lmsAffiliateService.pingLessonProgress(lessonId, { totalDurationInSeconds });
+    } catch (error) {
+      // Lỗi mạng thì bỏ qua âm thầm, không spam UI của học viên
+    }
+  };
 
   // ==========================================
   // 🎓 TẢI CHỨNG CHỈ
@@ -256,5 +266,6 @@ export const useLmsAffiliateStore = defineStore('lmsAffiliateStore', () => {
     fetchLeaderboard,
     fetchMyBadges,
     downloadCourseCertificate,
+    pingLesson,
   };
 });

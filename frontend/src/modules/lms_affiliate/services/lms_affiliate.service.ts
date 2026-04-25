@@ -51,6 +51,11 @@ export const lmsAffiliateService = {
     return request.get<any, any>(`${BASE_URL}/courses/${courseId}/quiz/start`);
   },
 
+  // 🔥 THÊM MỚI: API LƯU NHÁP (Chống rớt mạng)
+  saveQuizDraft(quizId: number, payload: any) {
+    return request.post<any, any>(`${BASE_URL}/quizzes/${quizId}/draft`, payload);
+  },
+
   // Nộp bài kiểm tra
   submitQuiz(quizId: number, payload: any) {
     return request.post<any, any>(`${BASE_URL}/quizzes/${quizId}/submit`, payload);
@@ -80,5 +85,9 @@ export const lmsAffiliateService = {
   // Tải file PDF chứng chỉ
   downloadCertificate(code: string) {
     return request.get(`/certificates/download/${code}`, { responseType: 'blob' });
-  }
+  },
+  // 🔥 THÊM MỚI: API Hủy bài thi (Khi bấm quay lại)
+  cancelQuizAttempt(quizId: number) {
+    return request.post<any, any>(`${BASE_URL}/quizzes/${quizId}/cancel`);
+  },
 };

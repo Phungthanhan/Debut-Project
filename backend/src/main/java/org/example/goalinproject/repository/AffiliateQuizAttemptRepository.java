@@ -30,4 +30,6 @@ public interface AffiliateQuizAttemptRepository extends JpaRepository<AffiliateQ
     long countByStatus(String status);
     List<AffiliateQuizAttempt> findByUserIdInAndIsPassedTrue(List<Long> userIds);
 
+    Optional<AffiliateQuizAttempt> findFirstByUserIdAndQuizIdAndStatusOrderByIdDesc(Long userId, Long quizId, String status);
+
 }

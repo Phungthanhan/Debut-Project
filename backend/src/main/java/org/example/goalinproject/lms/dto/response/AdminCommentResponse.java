@@ -22,4 +22,6 @@ public class AdminCommentResponse {
 
     // Trạng thái Admin quan tâm
     private boolean isAnswered;       // Đã có người trả lời chưa?
+
+    private Long lockedByUserId;
 }

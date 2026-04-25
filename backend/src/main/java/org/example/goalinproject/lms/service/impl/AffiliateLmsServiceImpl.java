@@ -364,20 +364,57 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
     }
 
     // =========================================================
-    // 🌟 PHASE 11.3: LOGIC BỐC ĐỀ CẢI TIẾN THEO CHỦ ĐỀ KHÓA HỌC
+    // 🌟 PHASE 11.3: LOGIC BỐC ĐỀ CẢI TIẾN (FIX LỖI F5 & TIMER)
     // =========================================================
     @Override
-    public QuizStartResponse startQuiz(Long courseId) {
+    @Transactional
+    public QuizStartResponse startQuiz(Long courseId, Long userId) {
         AffiliateQuiz quiz = quizRepository.findByCourseId(courseId)
                 .orElseThrow(() -> new RuntimeException("Khóa học chưa có bài kiểm tra"));
 
         AffiliateCourse course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new RuntimeException("Khóa học không tồn tại"));
 
+        // ==========================================
+        // 1. TÌM HOẶC TẠO PHIÊN LÀM BÀI TRƯỚC
+        // ==========================================
+        AffiliateQuizAttempt attempt = attemptRepository.findFirstByUserIdAndQuizIdAndStatusOrderByIdDesc(userId, quiz.getId(), "IN_PROGRESS")
+                .orElseGet(() -> attemptRepository.save(AffiliateQuizAttempt.builder()
+                        .userId(userId)
+                        .quizId(quiz.getId())
+                        .score(BigDecimal.ZERO)
+                        .status("IN_PROGRESS")
+                        .attemptedAt(LocalDateTime.now())
+                        .build()));
+
+        LocalDateTime startTime = attempt.getAttemptedAt();
+        if (startTime == null) {
+            startTime = LocalDateTime.now();
+            attempt.setAttemptedAt(startTime);
+            attempt = attemptRepository.save(attempt);
+        }
+
+        // 🌟 BÍ QUYẾT FIX LỖI LAMBDA (EFFECTIVELY FINAL):
+        // Rút ID ra một biến không đổi để truyền vào vòng lặp Stream bên dưới
+        final Long attemptIdForSeed = attempt.getId();
+
+        // ==========================================
+        // 2. TÍNH TOÁN THỜI GIAN THỰC TẾ CÒN LẠI
+        // ==========================================
+        int timeLimitMinutes = quiz.getTimeLimitMinutes() != null ? quiz.getTimeLimitMinutes() : 60;
+        long passedSeconds = java.time.Duration.between(startTime, LocalDateTime.now()).getSeconds();
+        long remainingSeconds = (timeLimitMinutes * 60L) - passedSeconds;
+
+        if (remainingSeconds <= 0) {
+            remainingSeconds = 0; // Đã hết giờ thực tế
+        }
+
+        // ==========================================
+        // 3. LẤY & LỌC CÂU HỎI TỪ NGÂN HÀNG
+        // ==========================================
         List<AffiliateQuizQuestion> fixedQuestions = questionRepository.findByQuizId(quiz.getId());
         List<AffiliateQuizQuestion> finalQuestionList = new ArrayList<>(fixedQuestions);
 
-        // 🌟 CHỐT CHẶN BẢO MẬT: Bộ lọc chống bốc trùng câu đã ghim
         Set<String> fixedQuestionContents = fixedQuestions.stream()
                 .map(AffiliateQuizQuestion::getContent)
                 .collect(Collectors.toSet());
@@ -386,21 +423,21 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         int missingCount = totalRequired - fixedQuestions.size();
 
         if (missingCount > 0) {
-            List<AffiliateQuizQuestion> bankQuestions = questionRepository.findByQuizIdIsNull();
+            List<AffiliateQuizQuestion> bankQuestions = questionRepository.findByQuizIdIsNullAndDeletedAtIsNull();
 
-            // 1. Lọc chống trùng lặp
+            // Ép sắp xếp cố định để thuật toán Random hoạt động ổn định
+            bankQuestions.sort(Comparator.comparing(AffiliateQuizQuestion::getId));
+
             bankQuestions = bankQuestions.stream()
                     .filter(q -> !fixedQuestionContents.contains(q.getContent()))
                     .collect(Collectors.toList());
 
-            // 2. 🌟 LỌC THEO CATEGORY CỦA KHÓA HỌC (THAY VÌ CẤU HÌNH TRONG QUIZ)
             if (course.getCategoryId() != null) {
                 bankQuestions = bankQuestions.stream()
                         .filter(q -> q.getCategoryId() != null && q.getCategoryId().equals(course.getCategoryId()))
                         .collect(Collectors.toList());
             }
 
-            // 3. Lọc theo độ khó (Nếu Admin có cấu hình)
             if (quiz.getTargetLevels() != null && !quiz.getTargetLevels().trim().isEmpty()) {
                 List<String> targetLvls = Arrays.asList(quiz.getTargetLevels().split(","));
                 bankQuestions = bankQuestions.stream()
@@ -408,7 +445,6 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                         .collect(Collectors.toList());
             }
 
-            // 4. Lọc theo loại câu hỏi (Nếu Admin có cấu hình)
             if (quiz.getTargetQuestionTypes() != null && !quiz.getTargetQuestionTypes().trim().isEmpty()) {
                 List<String> targetTypes = Arrays.asList(quiz.getTargetQuestionTypes().split(","));
                 bankQuestions = bankQuestions.stream()
@@ -416,7 +452,6 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                         .collect(Collectors.toList());
             }
 
-            // 5. Bốc riêng phần Tự luận (Đúng số lượng yêu cầu)
             int targetEssayCount = quiz.getTargetEssayCount() != null ? quiz.getTargetEssayCount() : 0;
             int neededRandomEssays = Math.min(targetEssayCount, missingCount);
 
@@ -428,26 +463,31 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                 else bankOthers.add(q);
             }
 
-            Collections.shuffle(bankEssays);
-            Collections.shuffle(bankOthers);
+            // Dùng biến final đã chốt ở trên làm Hạt giống (Seed)
+            Random seededRandom = new Random(attemptIdForSeed);
+            Collections.shuffle(bankEssays, seededRandom);
+            Collections.shuffle(bankOthers, seededRandom);
 
             int actualEssayPicks = Math.min(neededRandomEssays, bankEssays.size());
-            List<AffiliateQuizQuestion> randomEssays = bankEssays.stream().limit(actualEssayPicks).toList();
-            finalQuestionList.addAll(randomEssays);
+            finalQuestionList.addAll(bankEssays.stream().limit(actualEssayPicks).toList());
 
-            // 6. Bốc bù Trắc nghiệm để lấp chỗ trống
             int remainingMissingCount = missingCount - actualEssayPicks;
             if (remainingMissingCount > 0) {
-                List<AffiliateQuizQuestion> randomOthers = bankOthers.stream().limit(remainingMissingCount).toList();
-                finalQuestionList.addAll(randomOthers);
+                finalQuestionList.addAll(bankOthers.stream().limit(remainingMissingCount).toList());
             }
         }
 
-        Collections.shuffle(finalQuestionList);
+        // Trộn tổng bộ đề cũng bằng Seeded Random
+        Collections.shuffle(finalQuestionList, new Random(attemptIdForSeed + 1));
 
         List<QuizStartQuestionResponse> questionResponses = finalQuestionList.stream().map(q -> {
             List<AffiliateQuizOption> options = optionRepository.findByQuestionId(q.getId());
-            Collections.shuffle(options);
+
+            // Ép sắp xếp đáp án trước khi trộn
+            options.sort(Comparator.comparing(AffiliateQuizOption::getId));
+
+            // 🌟 SỬ DỤNG BIẾN FINAL TRONG LAMBDA Ở ĐÂY
+            Collections.shuffle(options, new Random(attemptIdForSeed + q.getId()));
 
             List<QuizStartOptionResponse> optionResponses = options.stream().map(o ->
                     QuizStartOptionResponse.builder()
@@ -467,6 +507,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         return QuizStartResponse.builder()
                 .quizId(quiz.getId())
                 .timeLimit(quiz.getTimeLimitMinutes())
+                .remainingSeconds(remainingSeconds) // Trả số giây còn lại xuống cho Frontend
                 .questions(questionResponses)
                 .build();
     }
@@ -481,7 +522,29 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         AffiliateQuiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new RuntimeException("Bài kiểm tra không tồn tại"));
 
-        // Lọc trùng lặp để chống hack payload
+        // ==========================================
+        // 🛡️ ANTI-CHEAT: CHỐNG HACK TIMER VÀ TÌM PHIÊN LÀM BÀI
+        // ==========================================
+        AffiliateQuizAttempt attempt = attemptRepository.findFirstByUserIdAndQuizIdAndStatusOrderByIdDesc(userId, quizId, "IN_PROGRESS")
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy phiên làm bài (hoặc đã bị hủy). Vui lòng F5 tải lại trang!"));
+
+        LocalDateTime startTime = attempt.getAttemptedAt();
+        int timeLimit = quiz.getTimeLimitMinutes() != null ? quiz.getTimeLimitMinutes() : 60;
+
+        // Server cho phép độ trễ mạng (buffer) tối đa 2 phút so với giờ đếm ngược
+        if (startTime.plusMinutes(timeLimit).plusMinutes(2).isBefore(LocalDateTime.now())) {
+            // Nếu quá giờ: Đánh trượt luôn bản ghi này trong DB trước khi ném lỗi
+            attempt.setStatus("COMPLETED");
+            attempt.setScore(BigDecimal.ZERO);
+            attempt.setObjectiveScore(BigDecimal.ZERO);
+            attempt.setIsPassed(false);
+            attemptRepository.save(attempt);
+            throw new RuntimeException("Lỗi bảo mật: Đã quá thời gian nộp bài! Hệ thống từ chối ghi nhận kết quả.");
+        }
+
+        // ==========================================
+        // 💯 CHẤM ĐIỂM
+        // ==========================================
         Map<Long, SubmitQuizRequest.AnswerDto> uniqueAnswers = new HashMap<>();
         if (request.getAnswers() != null) {
             for (var ans : request.getAnswers()) {
@@ -548,23 +611,23 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         String status = hasPending ? "PENDING" : "COMPLETED";
         boolean isPassed = !hasPending && (finalScore.doubleValue() >= quiz.getPassScore());
 
-        AffiliateQuizAttempt attempt = AffiliateQuizAttempt.builder()
-                .userId(userId)
-                .quizId(quizId)
-                .score(finalScore)
-                .objectiveScore(finalScore)
-                .essayScore(BigDecimal.ZERO)
-                .isPassed(isPassed)
-                .status(status)
-                .build();
-        attempt = attemptRepository.save(attempt);
+        // 🌟 ĐÃ FIX: Không tạo mới attempt bằng builder nữa, mà cập nhật thẳng vào attempt IN_PROGRESS
+        attempt.setScore(finalScore);
+        attempt.setObjectiveScore(finalScore);
+        attempt.setEssayScore(BigDecimal.ZERO);
+        attempt.setIsPassed(isPassed);
+        attempt.setStatus(status);
+
+        attempt = attemptRepository.save(attempt); // Ghi đè xuống Database
 
         if (!essayAnswersToSave.isEmpty()) {
             for (var ea : essayAnswersToSave) ea.setAttemptId(attempt.getId());
             essayAnswerRepository.saveAll(essayAnswersToSave);
         }
 
-        // --- Xử lý Gamification (Logic của đồng đội) ---
+        // ==========================================
+        // 🏆 XỬ LÝ GAMIFICATION & CHỨNG CHỈ
+        // ==========================================
         if (isPassed) {
             AffiliateCourseProgress progress = progressRepository.findFirstByUserIdAndCourseIdAndLessonIdIsNull(userId, quiz.getCourseId());
             boolean isFirstTimePass = false;
@@ -592,7 +655,6 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
             if (isFirstTimePass) {
                 gamificationService.addExp(userId, 50, "Vượt qua bài kiểm tra");
 
-                // 🔥 BỘ QUÉT LUẬT ĐIỂM TỐI ĐA BÀI THI
                 if (finalScore.doubleValue() == 100.0) {
                     List<AffiliateBadge> perfectBadges = affiliateBadgeRepository.findByTriggerType(BadgeTrigger.PERFECT_QUIZ);
                     for (AffiliateBadge badge : perfectBadges) {
@@ -600,7 +662,6 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                         boolean isEligible = (targetCourse == null || targetCourse.trim().isEmpty() || targetCourse.equals(String.valueOf(quiz.getCourseId())));
 
                         if (isEligible) {
-                            // 🌟 KIỂM TRA TRƯỚC
                             boolean alreadyHas = userBadgeRepository.existsByUserIdAndBadgeId(userId, badge.getId());
                             if (!alreadyHas) {
                                 gamificationService.manuallyAwardBadge(userId, badge.getId());
@@ -609,16 +670,11 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                     }
                 }
             }
-            // =========================================================
-            // 🔥 THÊM MỚI: TỰ ĐỘNG CẤP CHỨNG CHỈ KHI PASS KHÓA HỌC
-            // =========================================================
-            // Kiểm tra chắc chắn học viên đã xem hết 100% video và Pass bài test
+
             if (isCourseFullyCompleted(quiz.getCourseId(), userId)) {
                 try {
                     certificateService.issueCertificate(userId, quiz.getCourseId());
-                    System.out.println("🎓 CẤP CHỨNG CHỈ THÀNH CÔNG: User ID " + userId + " - Khóa " + quiz.getCourseId());
                 } catch (Exception e) {
-                    // Bắt lỗi âm thầm (VD: User đã nhận chứng chỉ rồi) để không làm sập luồng nộp bài
                     System.out.println("⚠️ Bỏ qua cấp chứng chỉ: " + e.getMessage());
                 }
             }
@@ -1492,5 +1548,26 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
         // 4. Lưu toàn bộ sự thay đổi xuống DB
         pathCourseRepository.saveAll(pathCourses);
+    }
+    // =========================================================
+    // API: Hủy bài thi (Khi người dùng bấm nút Thoát)
+    // =========================================================
+    @Override
+    @Transactional
+    public void cancelQuizAttempt(Long quizId, Long userId) {
+        // Tìm bản ghi đang thi dở
+        Optional<AffiliateQuizAttempt> attemptOpt = attemptRepository.findFirstByUserIdAndQuizIdAndStatusOrderByIdDesc(userId, quizId, "IN_PROGRESS");
+
+        if (attemptOpt.isPresent()) {
+            AffiliateQuizAttempt attempt = attemptOpt.get();
+            // Chốt sổ, đánh trượt bản ghi này
+            attempt.setStatus("COMPLETED");
+            attempt.setScore(BigDecimal.ZERO);
+            attempt.setObjectiveScore(BigDecimal.ZERO);
+            attempt.setEssayScore(BigDecimal.ZERO);
+            attempt.setIsPassed(false);
+
+            attemptRepository.save(attempt);
+        }
     }
 }

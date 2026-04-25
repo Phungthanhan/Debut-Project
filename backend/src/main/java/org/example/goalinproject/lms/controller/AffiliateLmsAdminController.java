@@ -163,7 +163,7 @@ public class AffiliateLmsAdminController {
     // ==========================================
 
     @DeleteMapping("/bulk")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')") // 🔥 SỬA CHỖ NÀY
     public ApiResponse<String> deleteQuestionsBulk(@RequestBody List<Long> ids) {
         questionService.deleteQuestionsBulk(ids);
         return ApiResponse.<String>builder()
@@ -174,7 +174,7 @@ public class AffiliateLmsAdminController {
     }
 
     @GetMapping("/export")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')") // 🔥 SỬA CHỖ NÀY
     public ResponseEntity<byte[]> exportExcel() {
         byte[] excelData = questionService.exportExcel();
         return ResponseEntity.ok()
@@ -184,7 +184,7 @@ public class AffiliateLmsAdminController {
     }
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_COURSE_UPDATE + "')") // 🔥 SỬA CHỖ NÀY
     public ApiResponse<String> importExcel(@RequestParam("file") MultipartFile file) {
         questionService.importExcel(file);
         return ApiResponse.<String>builder()

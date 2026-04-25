@@ -21,7 +21,7 @@ public interface AffiliateLmsService {
     CourseProgressDetailResponse getLessonProgressByCourse(Long courseId, Long userId);
 
     void markLessonCompleted(Long lessonId, Long userId);
-    QuizStartResponse startQuiz(Long courseId);
+    QuizStartResponse startQuiz(Long courseId, Long userId);
     SubmitQuizResponse submitQuiz(Long quizId, SubmitQuizRequest request, Long userId);
     void saveQuiz(Long courseId, SaveQuizRequest request);
 
@@ -58,4 +58,6 @@ public interface AffiliateLmsService {
     void bulkAssignPathToAffiliates1(BulkAssignPathRequest request);
 
     void extendAffiliateDeadline1(Long userId, ExtendDeadlineRequest request);
+
+    void cancelQuizAttempt(Long quizId, Long userId);
 }

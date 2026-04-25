@@ -32,4 +32,10 @@ public class LessonComment {
     @Column(name = "is_public")
     @Builder.Default
     private Boolean isPublic = false;
+
+    @Column(name = "locked_by_user_id")
+    private Long lockedByUserId; // Lưu ID của Admin đang xử lý
+
+    @Column(name = "locked_at")
+    private LocalDateTime lockedAt; // Lưu thời gian bắt đầu khóa (để đếm ngược 30 phút)
 }

@@ -28,4 +28,11 @@ public interface AffiliateQuestionService {
     List<AffiliateQuizCategory> getAllCategories();
     void reorderLessons(Long courseId, List<Long> lessonIds);
     long countBankQuestionsByCategory(Long categoryId);
+
+    // ==========================================
+    // 🌟 P4: TÍNH NĂNG THÙNG RÁC (TRASH)
+    // ==========================================
+    Page<QuestionBankResponse> getTrashQuestions(String keyword, String level, Long categoryId, String questionType, int page, int size);
+    void restoreQuestion(Long id);
+    void permanentlyDeleteQuestion(Long id);
 }
