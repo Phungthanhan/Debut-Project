@@ -48,15 +48,14 @@
       </div>
     </div>
 
-    <div class="p-5 border-t border-slate-100 bg-slate-50">
+    <div v-if="!isCoursePassed" class="p-5 border-t border-slate-100 bg-slate-50">
       <el-button
         type="primary"
         :disabled="!isAllCompleted || isCoursePending"
         class="w-full !rounded-2xl !h-14 !font-black !text-base !border-none transition-all duration-300"
         :class="[
           (!isAllCompleted || isCoursePending) ? '!bg-slate-200 !text-slate-400 cursor-not-allowed shadow-none' : '',
-          (isAllCompleted && !isCoursePassed && !isCoursePending) ? '!bg-indigo-600 hover-lift shadow-lg shadow-indigo-500/30 text-white' : '',
-          (isAllCompleted && isCoursePassed && !isCoursePending) ? '!bg-emerald-500 hover:!bg-emerald-600 shadow-lg shadow-emerald-500/30 text-white' : '',
+          (isAllCompleted && !isCoursePassed && !isCoursePending) ? '!bg-indigo-600 hover-lift shadow-lg shadow-indigo-500/30 text-white' : ''
         ]"
         @click="$emit('start-quiz')"
       >
@@ -68,9 +67,6 @@
         </span>
         <span v-else-if="!isCoursePassed" class="flex items-center gap-2">
           <span class="text-xl">🎯</span> LÀM BÀI KIỂM TRA
-        </span>
-        <span v-else class="flex items-center gap-2">
-          <span class="text-xl">🔄</span> ÔN TẬP
         </span>
       </el-button>
     </div>

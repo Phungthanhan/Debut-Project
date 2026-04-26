@@ -89,21 +89,23 @@
 
           <div class="flex flex-col gap-3 relative z-10 w-full max-w-sm mx-auto">
             <button
-              class="w-full h-12 rounded-xl font-bold shadow-md bg-orange-500 hover:bg-orange-600 text-white transition-all flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed px-4"
+              class="w-full h-12 rounded-xl font-bold shadow-[0_8px_20px_-6px_rgba(79,70,229,0.4)] bg-indigo-600 hover:bg-indigo-700 hover:-translate-y-0.5 text-white transition-all flex items-center justify-center px-4"
+              @click="router.push({ name: 'AffiliateQuizReview', params: { id: courseId } })"
+            >
+              <span class="mr-2 text-lg">📝</span>
+              <span class="truncate">Xem lại bài làm & Lời phê</span>
+            </button>
+
+          
+
+            <button
+              class="w-full h-12 rounded-xl font-bold shadow-md bg-orange-500 hover:bg-orange-600 text-white transition-all flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed px-4 mt-2"
               @click="handleViewCertificate"
               :disabled="isViewingCert"
             >
               <span v-if="isViewingCert" class="animate-spin mr-2 text-xl">⏳</span>
               <span v-else class="mr-2 text-lg">👁️</span>
               <span class="truncate">{{ isViewingCert ? 'ĐANG TẠO CHỨNG CHỈ...' : 'XEM CHỨNG CHỈ CỦA BẠN' }}</span>
-            </button>
-
-            <button
-              class="w-full h-12 rounded-xl font-bold bg-white border-2 border-emerald-500 text-emerald-600 hover:bg-emerald-50 transition-all flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed px-4"
-              @click="router.push({ name: 'AffiliateCourses' })"
-              :disabled="isViewingCert"
-            >
-              <span class="truncate">Học khóa học tiếp theo</span>
             </button>
           </div>
         </div>
@@ -317,6 +319,27 @@ const handleStartQuiz = () => {
     );
     return;
   }
+
+  // 🌟 CHẶN LÀM LẠI: Bảo vệ Ngân hàng đề thi
+  if (store.isCoursePassed) {
+    ElMessage.success("Bạn đã hoàn thành xuất sắc bài thi này rồi!");
+    return;
+  }
+
+  /* =========================================================================
+     🔮 BACKUP TƯƠNG LAI: LOGIC CHỨC NĂNG ÔN TẬP (COMMENT LẠI CHỜ NGÀY DÙNG)
+     =========================================================================
+  if (store.isCoursePassed) {
+    ElMessageBox.confirm(
+      "Bạn đã đỗ khóa học này. Bạn có muốn làm bài ôn tập không? (Bản ôn tập sẽ không lưu tự luận và không tính điểm lại)",
+      "Làm bài ôn tập",
+      { confirmButtonText: "Ôn tập ngay", cancelButtonText: "Hủy", type: "info" }
+    ).then(() => {
+      router.push({ name: "AffiliateQuizAttempt", params: { id: courseId } });
+    }).catch(() => {});
+    return;
+  }
+  ========================================================================= */
 
   if (!isAllCompleted.value) {
     ElMessageBox.alert(

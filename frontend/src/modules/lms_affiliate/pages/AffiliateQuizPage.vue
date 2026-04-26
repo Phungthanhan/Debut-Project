@@ -194,10 +194,13 @@ const buildPayload = () => {
     answers: Object.keys(userAnswers.value).map((qIdStr) => {
       const qId = Number(qIdStr);
       const ans = userAnswers.value[qId];
-      const question = store.currentQuiz.questions.find((q: any) => getQId(q) === qId);
+      
+      // 🌟 ĐÃ FIX: Ép kiểu Number() tuyệt đối an toàn để không bị nhận nhầm thành SINGLE_CHOICE
+      const question = store.currentQuiz.questions.find((q: any) => Number(getQId(q)) === qId);
       const type = getType(question);
       
       if (type === 'ESSAY') {
+        // Đảm bảo chữ tự luận luôn được đóng gói gửi đi
         return { question_id: qId, text_answer: ans || "", selected_option_ids: [] };
       } else {
         const selectedIds = Array.isArray(ans) ? ans : [ans].filter(Boolean);
