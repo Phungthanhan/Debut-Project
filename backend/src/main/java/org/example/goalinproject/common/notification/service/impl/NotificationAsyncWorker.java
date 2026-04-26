@@ -88,13 +88,22 @@ public class NotificationAsyncWorker {
 
 
         // =====================================================================
-        // TRƯỜNG HỢP 1: CHỈ ĐI TẮT NẾU LÀ CHIẾN DỊCH CRM (Không có Type cố định trong DB)
-        // =====================================================================
+// TRƯỜNG HỢP 1: CHỈ ĐI TẮT NẾU LÀ CHIẾN DỊCH CRM (Không có Type cố định trong DB)
+// =====================================================================
         if ("CRM_AUTOMATION".equals(typeStr) && root.has("templateId")) {
             Long tid = root.get("templateId").asLong();
+
+            // 🌟 1. BÓC TÁCH THÊM CAMPAIGN ID (Dùng dự phòng null nếu rớt data)
+            Long campId = null;
+            if (root.has("campaignId") && !root.get("campaignId").isNull()) {
+                campId = root.get("campaignId").asLong();
+            }
+
             Map<String, Object> params = objectMapper.convertValue(root.get("params"), Map.class);
 
-            boolean isSent = brevoApiClient.sendTransactionalEmail(brevoApiKey, targetEmail, tid, params);
+            // 🌟 2. TRUYỀN THÊM campId VÀO TRƯỚC tid (Đúng thứ tự hàm vừa sửa)
+            boolean isSent = brevoApiClient.sendTransactionalEmail(brevoApiKey, targetEmail, campId, tid, params);
+
             if (!isSent) throw new RuntimeException("Brevo API Error (CRM Automation)");
             return;
         }

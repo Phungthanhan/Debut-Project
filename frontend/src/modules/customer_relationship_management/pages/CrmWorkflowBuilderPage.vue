@@ -185,18 +185,28 @@
                 >
                   <el-icon :size="20"><Message /></el-icon>
                 </div>
-                <div class="flex flex-col">
+                <div class="flex flex-col overflow-hidden w-full">
                   <span
                     class="text-xs font-bold text-slate-800 uppercase tracking-wide"
                     >Gửi Email</span
                   >
-                  <span class="text-[11px] text-slate-500 line-clamp-1 mt-0.5"
-                    >Template ID:
-                    <b class="text-blue-600 font-mono">{{
-                      nodeProps.data.rawNode.configJson.templateId ||
-                      "Chưa chọn"
-                    }}</b></span
-                  >
+                  <div class="text-[11px] text-slate-500 mt-0.5 flex flex-col overflow-hidden w-full">
+                    <span>Mẫu đã chọn:</span>
+                    <b
+                      class="text-blue-600 font-mono text-[10px] leading-tight truncate mt-0.5 block w-full"
+                      :title="
+                        getTemplateDisplayInfo(
+                          nodeProps.data.rawNode.configJson.templateId,
+                        )
+                      "
+                    >
+                      {{
+                        getTemplateDisplayInfo(
+                          nodeProps.data.rawNode.configJson.templateId,
+                        )
+                      }}
+                    </b>
+                  </div>
                 </div>
               </div>
             </div>
@@ -805,6 +815,18 @@ const getFlowNodeType = (type: string) => {
   return "defaultNode";
 };
 
+
+// Hàm dịch ID nội bộ sang Tên và ID Brevo để hiển thị cho đẹp
+const getTemplateDisplayInfo = (internalId: number | string | undefined) => {
+  if (!internalId) return "Chưa chọn";
+  const tpl = store.masterData.emailTemplates.find(t => String(t.id) === String(internalId));
+  if (tpl) {
+    return `${tpl.name} (Mã Brevo: #${tpl.providerTemplateId})`;
+  }
+  return `ID Nội bộ: ${internalId}`;
+};
+
+
 // =====================================================================
 // 🌟 ĐÃ FIX: THUẬT TOÁN TÍNH TỌA ĐỘ VÀ RẢI NODE CỦA VUE FLOW (KHÔNG TRÙNG ID NỮA)
 // =====================================================================
@@ -1064,16 +1086,22 @@ const handleDeleteNode = (
 
 const handleSaveDraft = async () => {
   const id = String(route.params.id);
-  
+
   // Gọi hàm lưu và hứng kết quả (result có thể là ID mới hoặc true/false)
-  const result = await store.saveWorkflowAction(id === "new" ? "new" : parseInt(id), false);
-  
+  const result = await store.saveWorkflowAction(
+    id === "new" ? "new" : parseInt(id),
+    false,
+  );
+
   if (result) {
     ElMessage.success("Đã lưu nháp Kịch bản thành công!");
-    
+
     // 🌟 MA THUẬT Ở ĐÂY: Nếu là tạo mới, âm thầm đổi URL sang ID mới
-    if (id === "new" && typeof result === 'number') {
-      router.replace({ name: 'CrmWorkflowBuilder', params: { id: result.toString() } });
+    if (id === "new" && typeof result === "number") {
+      router.replace({
+        name: "CrmWorkflowBuilder",
+        params: { id: result.toString() },
+      });
     }
   }
 };
@@ -1122,8 +1150,8 @@ const handleSaveAndPublish = async () => {
       const id = String(route.params.id);
       await store.saveWorkflowAction(id === "new" ? "new" : parseInt(id), true);
       // 🌟 THÊM LOGIC REDIRECT SAU KHI LƯU THÀNH CÔNG
-      ElMessage.success('Đã lưu và kích hoạt Kịch bản thành công!');
-      router.push({ name: 'CrmCampaignManager' }); // Chuyển về trang danh sách
+      ElMessage.success("Đã lưu và kích hoạt Kịch bản thành công!");
+      router.push({ name: "CrmCampaignManager" }); // Chuyển về trang danh sách
     })
     .catch(() => {});
 };

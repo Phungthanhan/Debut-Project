@@ -33,7 +33,8 @@ public class NotificationPayloads {
     public record ReferralPayload(String recipientName, String promoCode, String promoDescription, String targetUrl) implements NotificationPayload {}
 
     // 10. Dùng cho Chiến dịch tự do
-    public record CustomCampaignPayload(String recipientName, @JsonAnyGetter Map<String, Object> dynamicVariables) implements NotificationPayload {}
+    // 10. Dùng cho Chiến dịch tự do
+    public record CustomCampaignPayload(Long campaignId, String recipientName, @JsonAnyGetter Map<String, Object> dynamicVariables) implements NotificationPayload {}
 
     // 3. Dùng cho gửi Recap kèm File đính kèm (CLASS_RECAP_MESSAGE)
     public record ClassRecapPayload(String subjectTitle, String mainMessage, List<?> attachments) implements NotificationPayload {}

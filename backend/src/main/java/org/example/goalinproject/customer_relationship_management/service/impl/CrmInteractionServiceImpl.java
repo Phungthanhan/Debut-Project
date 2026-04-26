@@ -125,17 +125,35 @@ public class CrmInteractionServiceImpl implements CrmInteractionService {
 
             if (email.isEmpty()) return; // Bỏ qua nếu không có email
 
-            // 2. Tìm Lead ID dựa vào Email (Để map vào đúng khách hàng)
-            // (Giả sử CrmLeadRepository của bạn có hàm findFirstByEmail)
+            // 2. Tìm Lead ID dựa vào Email
             CrmLead lead = leadRepository.findFirstByEmail(email).orElse(null);
             Long leadId = (lead != null) ? lead.getId() : null;
 
-            // 3. Khởi tạo Interaction mới
+            // 🌟 BƯỚC 3: KHỞI TẠO BIẾN INTERACTION TRƯỚC TIÊN (Chuyển lên đây)
             CrmMarketingInteraction interaction = new CrmMarketingInteraction();
             interaction.setLeadId(leadId);
-            interaction.setTrackingData(payload.toString()); // Lưu raw data để debug nếu cần
+            interaction.setTrackingData(payload.toString()); // Lưu raw data
 
-            // 4. Phân loại sự kiện (Event) và trích xuất Details (URL/Subject)
+            // 🌟 BƯỚC 4: BÓC TÁCH TAGS ĐỂ LẤY CAMPAIGN ID VÀ TEMPLATE ID
+            try {
+                Object tagsObj = payload.get("tags");
+                if (tagsObj instanceof List<?>) {
+                    List<?> tags = (List<?>) tagsObj;
+                    for (Object tagObj : tags) {
+                        String tag = tagObj.toString();
+                        if (tag.startsWith("campaign_")) {
+                            interaction.setCampaignId(Long.parseLong(tag.replace("campaign_", "")));
+                        }
+                        if (tag.startsWith("template_")) {
+                            interaction.setTemplateId(Long.parseLong(tag.replace("template_", "")));
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("⚠️ Không parse được tags từ Brevo webhook: {}", e.getMessage());
+            }
+
+            // 🌟 BƯỚC 5: PHÂN LOẠI SỰ KIỆN (Event) VÀ TRÍCH XUẤT DETAILS
             switch (event) {
                 case "click":
                     interaction.setInteractionType("EMAIL_CLICKED");
@@ -173,7 +191,7 @@ public class CrmInteractionServiceImpl implements CrmInteractionService {
                     break;
             }
 
-            // 5. Lưu vào Database
+            // 🌟 BƯỚC 6: LƯU VÀO DATABASE
             interactionRepository.save(interaction);
             log.info("✅ Đã ghi nhận tương tác [{}] cho Lead ID: {}", event, leadId);
 

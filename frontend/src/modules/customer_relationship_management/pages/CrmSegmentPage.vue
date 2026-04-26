@@ -90,6 +90,7 @@
           <template #default="scope">
             <el-switch
               v-model="scope.row.isActive"
+              :before-change="() => handleConfirmToggleStatus(scope.row)"
               @change="toggleStatus(scope.row)"
               class="!scale-110"
             />
@@ -872,6 +873,7 @@ import { useCrmSegmentStore } from "../stores/crm-segment.store";
 import { crmMasterDataService } from "../services/crm-segment.service";
 import type { FormInstance, FormRules } from "element-plus";
 import dayjs from "dayjs";
+import { ElMessageBox, ElMessage } from "element-plus"; // <-- THÊM DÒNG NÀY VÀO
 import { useAppStore } from "@/stores/app.store";
 import ManualDistributeModal from "./components/ManualDistributeModal.vue";
 
@@ -1120,8 +1122,37 @@ const submitForm = async () => {
   });
 };
 
+// --- HÀM XÁC NHẬN TRƯỚC KHI BẬT/TẮT ---
+const handleConfirmToggleStatus = (row: any): Promise<boolean> => {
+  const actionText = row.isActive ? 'TẮT' : 'BẬT';
+  
+  return new Promise((resolve, reject) => {
+    ElMessageBox.confirm(
+      `Bạn có chắc chắn muốn ${actionText} trạng thái của phân khúc "${row.name}" không?`,
+      'Xác nhận thao tác',
+      {
+        confirmButtonText: 'Đồng ý',
+        cancelButtonText: 'Hủy',
+        type: 'warning',
+      }
+    )
+      .then(() => resolve(true)) // Người dùng chọn "Đồng ý" -> Cho phép gạt switch
+      .catch(() => reject(new Error('Đã hủy'))); // Người dùng chọn "Hủy" -> Ngăn switch gạt
+  });
+};
+
+// --- HÀM XỬ LÝ LƯU (GIỮ NGUYÊN LOGIC GỐC CỦA BẠN) ---
 const toggleStatus = async (row: any) => {
-  await store.saveSegmentAction(row.id, { ...row });
+  // Vẫn gọi đúng action của bạn
+  const success = await store.saveSegmentAction(row.id, { ...row });
+  
+  // (Tùy chọn UX) Thêm thông báo và rollback nếu lỗi
+  if (!success) {
+    row.isActive = !row.isActive; // Trả lại giao diện nếu API gọi thất bại
+    ElMessage.error('Có lỗi xảy ra, cập nhật trạng thái thất bại!');
+  } else {
+    ElMessage.success(`Đã ${row.isActive ? 'BẬT' : 'TẮT'} phân khúc "${row.name}" thành công!`);
+  }
 };
 
 const handleDelete = async (id: number) => {
@@ -1165,21 +1196,25 @@ const handleQuickAction = async (command: string, segment: any) => {
         appStore.notifyError("Lỗi khi xuất file Excel!");
       }
       break;
-    case 'distribute':
+    case "distribute":
       // 🌟 THÊM ĐOẠN CHECK NÀY: Bắt buộc Phân khúc phải thuộc 1 Luồng cụ thể
       const filters = segment.filtersJson || {};
       if (!filters.pipelineId) {
-        appStore.notifyError("Để chia số, phân khúc này BẮT BUỘC phải có điều kiện lọc theo 'Luồng Kanban'!");
+        appStore.notifyError(
+          "Để chia số, phân khúc này BẮT BUỘC phải có điều kiện lọc theo 'Luồng Kanban'!",
+        );
         return;
       }
 
       try {
-        const res: any = await crmMasterDataService.getLeadIdsBySegment(segment.id);
+        const res: any = await crmMasterDataService.getLeadIdsBySegment(
+          segment.id,
+        );
         const leadIds = res.result || res.data || [];
-        
+
         if (leadIds.length > 0) {
           // 🌟 SỬA DÒNG NÀY: Truyền filters.pipelineId vào thay vì null
-          manualDistributeModalRef.value?.open(leadIds, filters.pipelineId); 
+          manualDistributeModalRef.value?.open(leadIds, filters.pipelineId);
         }
       } catch (error) {
         appStore.notifyError("Không thể lấy danh sách khách hàng để chia số.");

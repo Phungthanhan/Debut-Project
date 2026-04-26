@@ -153,6 +153,7 @@
             <template #default="scope">
               <el-switch
                 v-model="scope.row.isActive"
+                :before-change="() => handleConfirmToggleStatus(scope.row)"
                 @change="toggleStatus(scope.row)"
                 class="!scale-110"
                 active-color="#10b981"
@@ -408,6 +409,7 @@
 import { ref, onMounted } from "vue";
 import { useCrmTemplateStore } from "../stores/crm-template.store";
 import type { FormInstance, FormRules } from "element-plus";
+import { ElMessageBox, ElMessage } from "element-plus";
 import dayjs from "dayjs";
 
 // --- IMPORT ICONS ---
@@ -526,9 +528,38 @@ const submitForm = async () => {
   });
 };
 
+// --- HÀM XÁC NHẬN TRƯỚC KHI BẬT/TẮT ---
+const handleConfirmToggleStatus = (row: any): Promise<boolean> => {
+  const actionText = row.isActive ? 'TẮT' : 'BẬT';
+  
+  return new Promise((resolve, reject) => {
+    ElMessageBox.confirm(
+      `Bạn có chắc chắn muốn ${actionText} trạng thái của mẫu "${row.name}" không?`,
+      'Xác nhận thao tác',
+      {
+        confirmButtonText: 'Đồng ý',
+        cancelButtonText: 'Hủy',
+        type: 'warning',
+      }
+    )
+      .then(() => resolve(true)) // Cho phép el-switch thay đổi và gọi @change
+      .catch(() => reject(new Error('Đã hủy'))); // Ngăn el-switch thay đổi
+  });
+};
+
+// --- HÀM LƯU DỮ LIỆU ---
 const toggleStatus = async (row: any) => {
   const payload = { ...row };
-  await store.saveTemplateAction(row.id, payload);
+  // Gọi API lưu trạng thái mới (GIỮ NGUYÊN LOGIC CỦA BẠN)
+  const isSuccess = await store.saveTemplateAction(row.id, payload);
+  
+  // (Tùy chọn) Thêm thông báo UX cho mượt mà
+  if (!isSuccess) {
+    row.isActive = !row.isActive; // Trả lại trạng thái cũ nếu API lỗi
+    ElMessage.error('Có lỗi xảy ra, cập nhật trạng thái thất bại!');
+  } else {
+    ElMessage.success(`Đã ${row.isActive ? 'BẬT' : 'TẮT'} mẫu "${row.name}" thành công!`);
+  }
 };
 
 const handleDelete = async (id: number) => {
