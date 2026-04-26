@@ -125,6 +125,11 @@ public class CrmCampaignServiceImpl implements CrmCampaignService {
         CrmAutomationCampaign campaign = campaignRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy Campaign"));
 
+        // 🌟 THÊM ĐOẠN NÀY ĐỂ BẢO VỆ HỆ THỐNG
+        if (campaign.getIsActive()) {
+            throw new RuntimeException("Chiến dịch đang HOẠT ĐỘNG! Vui lòng TẮT chiến dịch trước khi chỉnh sửa sơ đồ.");
+        }
+
         // Cập nhật thông tin cơ bản
         campaign.setName(request.getName());
         campaign.setDescription(request.getDescription());
@@ -157,14 +162,24 @@ public class CrmCampaignServiceImpl implements CrmCampaignService {
 
     @Override
     public Map<String, Object> getCampaignPerformance(Long id) {
-        // TODO: Chỗ này sau bác query count từ bảng `crm_automation_enrollments`
-        // Tạm thời trả về Mock data
+        // 1. Kiểm tra xem chiến dịch có tồn tại không
+        if (!campaignRepository.existsById(id)) {
+            throw new RuntimeException("Không tìm thấy chiến dịch ID: " + id);
+        }
+
+        // 2. Gọi Repository để đếm số liệu thực tế cực nhanh
+        long totalEnrolled = enrollmentRepository.countByCampaignId(id);
+        long currentlyWaiting = enrollmentRepository.countByCampaignIdAndStatus(id, "WAITING");
+        long completed = enrollmentRepository.countByCampaignIdAndStatus(id, "COMPLETED");
+        long failed = enrollmentRepository.countByCampaignIdAndStatus(id, "FAILED");
+
+        // 3. Trả về Map chuẩn cho giao diện
         return Map.of(
                 "campaignId", id,
-                "totalEnrolled", 150,
-                "currentlyWaiting", 45,
-                "completed", 100,
-                "failed", 5
+                "totalEnrolled", totalEnrolled,
+                "currentlyWaiting", currentlyWaiting,
+                "completed", completed,
+                "failed", failed
         );
     }
 
