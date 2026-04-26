@@ -29,7 +29,7 @@
           <div 
             class="w-7 h-7 rounded-full border-2 flex items-center justify-center cursor-pointer transition-colors"
             :class="task.status === 'COMPLETED' ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 hover:border-emerald-500 text-transparent hover:text-emerald-200'"
-            @click="task.status !== 'COMPLETED' && handleComplete(task.id)"
+            @click="handleToggleTask(task)"
           >
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
               <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
@@ -166,7 +166,7 @@ const handleFilterChange = () => {
 };
 
 const handleComplete = async (id: number) => {
-  await store.completeTask(id);
+  await store.toggleTaskStatus(id, 'COMPLETED');
 };
 
 const openEditModal = (task: any) => {
@@ -214,6 +214,32 @@ const getTypeName = (type: string) => {
 const getTypeTag = (type: string) => {
   const map: Record<string, string> = { CALL: 'primary', EMAIL: 'warning', MEETING: 'success' };
   return map[type] || 'info';
+};
+const handleToggleTask = async (task: any) => {
+  // Xác định trạng thái muốn chuyển tới
+  const newStatus = task.status === 'COMPLETED' ? 'PENDING' : 'COMPLETED';
+  
+  // Update mồi UI cho mượt (Optimistic UI)
+  const oldStatus = task.status;
+  task.status = newStatus;
+  
+  try {
+    // Gọi store để lưu (bạn cần đảm bảo store.updateTask hỗ trợ truyền status)
+    // Nếu bạn có hàm store.updateTaskStatus(id, status) thì càng tốt
+    const success = await store.updateTask(task.id, { 
+       subject: task.subject, 
+       taskType: task.taskType, 
+       description: task.description, 
+       dueDate: task.dueDate,
+       status: newStatus 
+    });
+    
+    if (!success) {
+      task.status = oldStatus; // Nếu lỗi trả về trạng thái cũ
+    }
+  } catch (error) {
+    task.status = oldStatus;
+  }
 };
 </script>
 

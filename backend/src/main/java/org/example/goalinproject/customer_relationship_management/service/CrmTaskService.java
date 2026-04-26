@@ -11,4 +11,5 @@ public interface CrmTaskService {
     Long createTask(TaskCreateRequest request, Long assigneeId);
     void updateTask(Long id, TaskUpdateRequest request);
     void markTaskAsCompleted(Long id);
+    void updateTaskStatus(Long taskId, String newStatus, Long userId);
 }

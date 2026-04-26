@@ -6,12 +6,12 @@ import org.example.goalinproject.customer_relationship_management.dto.response.P
 import java.util.List;
 
 public interface CrmAnalyticsService {
-    OverviewReport getOverviewReport(String monthYear);
-    StaffDetailReport getStaffDetailReport(Long staffId, String monthYear);
     List<ActivityLogResponse> getStaffActivities(Long staffId, String date);
-    List<RoiReport> getRoiReport(String monthYear);
-    List<LeaderboardRecord> getLeaderboard(String monthYear);
     List<PipelineComparisonResponse> getPipelineComparison(String monthYear);
-    List<DailyStatResponse> getDailyStats(String monthYear);
-    List<ConversionRateReport> getConversionRateReport(String monthYear);
+    OverviewReport getOverviewReport(String monthYear, Long pipelineId);
+    StaffDetailReport getStaffDetailReport(Long staffId, String monthYear, Long pipelineId);
+    List<RoiReport> getRoiReport(String monthYear, Long pipelineId);
+    List<ConversionRateReport> getConversionRateReport(String monthYear, Long pipelineId);
+    List<DailyStatResponse> getDailyStats(String monthYear, Long pipelineId);
+    List<LeaderboardRecord> getLeaderboard(String monthYear, Long pipelineId);
 }

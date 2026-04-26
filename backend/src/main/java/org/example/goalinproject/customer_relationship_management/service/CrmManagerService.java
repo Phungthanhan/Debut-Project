@@ -2,6 +2,7 @@ package org.example.goalinproject.customer_relationship_management.service;
 
 import org.example.goalinproject.customer_relationship_management.dto.request.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.*;
+import org.example.goalinproject.entity.CrmRoleAutomationRule;
 import org.example.goalinproject.entity.User;
 
 import java.time.LocalDateTime;
@@ -45,4 +46,9 @@ public interface CrmManagerService {
     void verifyAndCreateSaleProfile(SaleVerifyRequest request, Long adminId);
     List<LeadListResponse> getActiveLeadsForReassign(Long userId);
     void syncAllSalesCapacity();
+    List<NoRoleUserResponse> getUsersWithoutCrmRole();
+    void assignRoles(RoleAssignRequest request, Long adminId);
+    List<NoRoleUserResponse> searchUsersWithoutCrmRole(String keyword);
+    List<CrmRoleAutomationRule> getAutomationRules();
+    void toggleAutomationRule(Long ruleId, Boolean isActive, Long adminId);
 }

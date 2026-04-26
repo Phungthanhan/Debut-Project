@@ -372,4 +372,6 @@ public interface CrmLeadRepository extends JpaRepository<CrmLead, Long>, CrmLead
     List<CrmLead> findActiveLeadsForReassign(@Param("userId") Long userId);
 
     Optional<CrmLead> findFirstByEmail(String email);
+
+    List<CrmLead> findByEmailOrPhone(String email, String phone);
 }

@@ -14,6 +14,34 @@ export const useCrmStaffManagerStore = defineStore('crmStaffManager', () => {
 
   const currentRadarStat = ref<PipelineStaffStatResponse | null>(null);
   const isRadarLoading = ref(false);
+  const noRoleUsers = ref<any[]>([]);
+  const isAssigning = ref(false);
+  const fetchNoRoleUsers = async () => {
+    try {
+      const res: any = await crmStaffManagerService.getUsersWithoutRole();
+      noRoleUsers.value = res.data?.result || res.result || res || [];
+    } catch (error) {
+      console.error("Lỗi lấy danh sách User trống quyền", error);
+    }
+  };
+
+  const assignRolesAction = async (userIds: number[], roleName: string) => {
+    isAssigning.value = true;
+    try {
+      await crmStaffManagerService.assignRoles({ userIds, roleName });
+      appStore.notifySuccess(`Cấp quyền ${roleName} thành công!`);
+      
+      // Refresh lại 2 bảng
+      fetchNoRoleUsers();
+      fetchStaffStatus();
+      return true;
+    } catch (error) {
+      appStore.notifyError("Lỗi khi cấp quyền");
+      return false;
+    } finally {
+      isAssigning.value = false;
+    }
+  };
 
   const fetchStaffStatus = async () => {
     isLoading.value = true;
@@ -208,7 +236,7 @@ export const useCrmStaffManagerStore = defineStore('crmStaffManager', () => {
   };
 
   return {
-    staffList, kpiList, isLoading, isSubmitting,
+    staffList, kpiList, isLoading, isSubmitting, noRoleUsers, isAssigning, assignRolesAction, fetchNoRoleUsers,
     fetchStaffStatus, toggleStatus, updateCapacityAction, analyzeRevocationAction, updateAllowedPipelinesAction, 
     reassignLeads, triggerAutoDistribute, fetchKpis, saveKpi,
     currentRadarStat, isRadarLoading, fetchPipelineStaffStatsAction,

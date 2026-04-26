@@ -19,6 +19,7 @@ import org.example.goalinproject.customer_relationship_management.dto.request.Le
 import org.example.goalinproject.customer_relationship_management.service.CrmLeadPoolService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -39,6 +40,8 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
     private final CrmActivityRepository crmActivityRepository;
     private final CrmSalePipelineConfigRepository crmSalePipelineConfigRepository;
 
+    private final StringRedisTemplate redisTemplate;
+    private static final String DISTRIBUTE_LOCK_KEY = "CRM_AUTO_DISTRIBUTE_LOCK";
 
     @Override
     @Transactional(readOnly = true)
@@ -50,30 +53,43 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
     @Override
     @Transactional
     public void claimBulkLeads(List<Long> leadIds, Long saleId) {
-        // 1. Kiểm tra sức chứa (Sức chứa tối đa của Sale)
-        CrmSaleProfile profile = getAndValidateCapacity(saleId, leadIds.size());
+        // 1. Kiểm tra Sale có tồn tại không
+        CrmSaleProfile profile = crmSaleProfileRepository.findByUserId(saleId)
+                .orElseThrow(() -> new RuntimeException("Hồ sơ Sale không tồn tại"));
 
-        // 2. Chạy lệnh Update Atomic dưới DB
-        LocalDateTime slaDeadline = LocalDateTime.now().plusHours(4); // Có 4 tiếng để gọi khách
-        int claimedCount = crmLeadRepository.claimLeadsAtomic(leadIds, saleId, slaDeadline);
-
-        // 3. Nếu số lượng nhận được ít hơn số lượng gửi lên -> Có người đã nhanh tay nẫng mất!
-        if (claimedCount < leadIds.size()) {
-            throw new RuntimeException("Một số khách hàng đã bị Sale khác nhận trước. Vui lòng tải lại trang Ao chung!");
+        if (!profile.getIsAutoReceive()) {
+            throw new RuntimeException("Bạn đang tắt trạng thái nhận khách.");
         }
 
-        // 4. Cập nhật số lượng khách đang cầm của Sale
-        profile.setCurrentLeadsCount(profile.getCurrentLeadsCount() + claimedCount);
-        crmSaleProfileRepository.save(profile);
+        // 2. Chạy lệnh Update Atomic (Cộng trước, bắt ngoại lệ sau)
+        // Nếu câu SQL trả về 0 nghĩa là đã chạm trần Max Capacity, không cho cộng nữa
+        int updated = crmSaleProfileRepository.updateCapacityAtomic(profile.getUserId(), leadIds.size());
+        if (updated == 0) {
+            throw new RuntimeException("Đã vượt quá giới hạn sức chứa. Vui lòng xử lý khách cũ trước khi nhận thêm.");
+        }
 
-        // 5. Ghi log hệ thống (Dùng CrmActivity để lưu Timeline)
-        for (Long leadId : leadIds) {
-            crmActivityRepository.save(CrmActivity.builder()
-                    .leadId(leadId)
-                    .activityType("SYSTEM_LOG")
-                    .content("Sale #" + saleId + " đã chủ động nhận khách từ Ao chung.")
-                    .createdBy(saleId)
-                    .build());
+        try {
+            // 3. Giao Lead
+            LocalDateTime slaDeadline = LocalDateTime.now().plusHours(4);
+            int claimedCount = crmLeadRepository.claimLeadsAtomic(leadIds, saleId, slaDeadline);
+
+            if (claimedCount < leadIds.size()) {
+                throw new RuntimeException("Một số khách hàng đã bị Sale khác nhận trước. Vui lòng tải lại trang Ao chung!");
+            }
+
+            // 4. Ghi log hệ thống
+            for (Long leadId : leadIds) {
+                crmActivityRepository.save(CrmActivity.builder()
+                        .leadId(leadId)
+                        .activityType("SYSTEM_LOG")
+                        .content("Sale #" + saleId + " đã chủ động nhận khách từ Ao chung.")
+                        .createdBy(saleId)
+                        .build());
+            }
+        } catch (Exception e) {
+            // 🚨 NẾU CÓ LỖI (Vd: tranh giành khách thất bại), PHẢI TRẢ LẠI SỨC CHỨA NGAY LẬP TỨC
+            crmSaleProfileRepository.updateCapacityAtomic(profile.getUserId(), -leadIds.size());
+            throw e;
         }
     }
 
@@ -97,12 +113,10 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
         lead.setAssignedTo(null);
         lead.setSlaDeadline(null);
         crmLeadRepository.save(lead);
-
-        // Giảm số lượng Lead Sale đang cầm
+        // 🌟 Gọi hàm trừ số nguyên tử (-1) thay vì Get/Set
         CrmSaleProfile profile = crmSaleProfileRepository.findByUserId(saleId).orElse(null);
-        if (profile != null && profile.getCurrentLeadsCount() > 0) {
-            profile.setCurrentLeadsCount(profile.getCurrentLeadsCount() - 1);
-            crmSaleProfileRepository.save(profile);
+        if (profile != null) {
+            crmSaleProfileRepository.updateCapacityAtomic(profile.getUserId(), -1);
         }
     }
 
@@ -128,91 +142,102 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
     @Override
     @Transactional
     public int distributeLeadsAuto(Long pipelineId) {
-        // 1. Lấy danh sách khách vô chủ
-        List<CrmLead> unassignedLeads = crmLeadRepository.findByAssignedToIsNullAndPipelineId(pipelineId);
-        if (unassignedLeads.isEmpty()) return 0;
+        // 🌟 BẢO VỆ 1: DISTRIBUTED LOCK BẰNG REDIS
+        // Tên khóa riêng biệt cho từng Pipeline để không chặn các luồng khác nhau
+        String lockKey = DISTRIBUTE_LOCK_KEY + "_" + pipelineId;
+        Boolean acquired = redisTemplate.opsForValue()
+                .setIfAbsent(lockKey, "LOCKED", java.time.Duration.ofSeconds(15));
 
-        // 2. Lấy TẤT CẢ cấu hình luồng của Pipeline này lên
-        List<CrmSalePipelineConfig> configs = crmSalePipelineConfigRepository.findByPipelineId(pipelineId);
-
-        // Tạo class tạm chứa thông tin của Sale để tính toán trên RAM
-        class SaleState {
-            Long userId;
-            int currentTotal, maxTotal;         // Sức chứa tổng
-            int currentInPipeline, maxInPipeline; // Sức chứa tại luồng
-            CrmSaleProfile profile;
+        if (Boolean.FALSE.equals(acquired)) {
+            return 0;
         }
 
-        List<SaleState> eligibleSales = new ArrayList<>();
+        try {
+            // 1. Lấy danh sách khách vô chủ
+            List<CrmLead> unassignedLeads = crmLeadRepository.findByAssignedToIsNullAndPipelineId(pipelineId);
+            if (unassignedLeads.isEmpty()) return 0;
 
-        // 3. LỌC CÁC SALE ĐỦ ĐIỀU KIỆN (Kiểm tra cả 2 lớp bảo vệ)
-        for (CrmSalePipelineConfig config : configs) {
-            if (config.getIsActive() != null && !config.getIsActive()) continue;
+            // 2. Lấy TẤT CẢ cấu hình luồng của Pipeline này lên
+            List<CrmSalePipelineConfig> configs = crmSalePipelineConfigRepository.findByPipelineId(pipelineId);
 
-            CrmSaleProfile profile = crmSaleProfileRepository.findByUserId(config.getUserId()).orElse(null);
+            // Tạo class tạm chứa thông tin của Sale để tính toán trên RAM
+            class SaleState {
+                Long userId;
+                int currentTotal, maxTotal;         // Sức chứa tổng
+                int currentInPipeline, maxInPipeline; // Sức chứa tại luồng
+                CrmSaleProfile profile;
+            }
 
-            // 🚨 Đảm bảo Sếp đã bật công tắc "Tự động nhận số"
-            if (profile != null && Boolean.TRUE.equals(profile.getIsAutoReceive())) {
+            List<SaleState> eligibleSales = new ArrayList<>();
 
-                int currentInPipeline = crmLeadRepository.countActiveLeadsForSaleInPipeline(profile.getUserId(), pipelineId);
-                int currentTotal = profile.getCurrentLeadsCount() != null ? profile.getCurrentLeadsCount() : 0;
+            // 3. LỌC CÁC SALE ĐỦ ĐIỀU KIỆN (Kiểm tra cả 2 lớp bảo vệ)
+            for (CrmSalePipelineConfig config : configs) {
+                if (config.getIsActive() != null && !config.getIsActive()) continue;
 
-                // 🚨 Đảm bảo chưa chạm trần Sức chứa
-                if (currentInPipeline < config.getMaxCapacity() && currentTotal < profile.getMaxLeadsCapacity()) {
-                    SaleState s = new SaleState();
-                    s.userId = profile.getUserId();
-                    s.currentTotal = currentTotal;
-                    s.maxTotal = profile.getMaxLeadsCapacity();
-                    s.currentInPipeline = currentInPipeline;
-                    s.maxInPipeline = config.getMaxCapacity();
-                    s.profile = profile;
-                    eligibleSales.add(s);
+                CrmSaleProfile profile = crmSaleProfileRepository.findByUserId(config.getUserId()).orElse(null);
+
+                // 🚨 Đảm bảo Sếp đã bật công tắc "Tự động nhận số"
+                if (profile != null && Boolean.TRUE.equals(profile.getIsAutoReceive())) {
+
+                    int currentInPipeline = crmLeadRepository.countActiveLeadsForSaleInPipeline(profile.getUserId(), pipelineId);
+                    int currentTotal = profile.getCurrentLeadsCount() != null ? profile.getCurrentLeadsCount() : 0;
+
+                    // 🚨 Đảm bảo chưa chạm trần Sức chứa
+                    if (currentInPipeline < config.getMaxCapacity() && currentTotal < profile.getMaxLeadsCapacity()) {
+                        SaleState s = new SaleState();
+                        s.userId = profile.getUserId();
+                        s.currentTotal = currentTotal;
+                        s.maxTotal = profile.getMaxLeadsCapacity();
+                        s.currentInPipeline = currentInPipeline;
+                        s.maxInPipeline = config.getMaxCapacity();
+                        s.profile = profile;
+                        eligibleSales.add(s);
+                    }
                 }
             }
-        }
-
-        if (eligibleSales.isEmpty()) return 0; // Đội Sale off hết hoặc đã full
-
-        int distributedCount = 0;
-
-        // 4. TIẾN HÀNH CHIA BÀI TRÊN RAM (Thuật toán Round-Robin siêu tốc)
-        for (CrmLead lead : unassignedLeads) {
-            if (eligibleSales.isEmpty()) break;
-
-            // Sắp xếp: Ai đang đói số ở luồng này nhất thì được ưu tiên chia trước
-            eligibleSales.sort(java.util.Comparator.comparingInt(a -> a.currentInPipeline));
-            SaleState chosenSale = eligibleSales.get(0);
-
-            // Giao khách
-            lead.setAssignedTo(chosenSale.userId);
-            lead.setSlaDeadline(LocalDateTime.now().plusHours(4));
-            distributedCount++;
-
-            // Update biến đếm ngay trên RAM (Không cần query lại DB)
-            chosenSale.currentInPipeline++;
-            chosenSale.currentTotal++;
-            chosenSale.profile.setCurrentLeadsCount(chosenSale.currentTotal);
-
-            // Nếu Sale này nhận khách xong mà bị đầy -> Đá khỏi danh sách chờ chia
-            if (chosenSale.currentInPipeline >= chosenSale.maxInPipeline || chosenSale.currentTotal >= chosenSale.maxTotal) {
-                eligibleSales.remove(0);
+            if (eligibleSales.isEmpty()) return 0; // Đội Sale off hết hoặc đã full
+            int distributedCount = 0;
+            // 4. TIẾN HÀNH CHIA BÀI TRÊN RAM (Thuật toán Round-Robin siêu tốc)
+            for (CrmLead lead : unassignedLeads) {
+                if (eligibleSales.isEmpty()) break;
+                // Sắp xếp: Ai đang đói số ở luồng này nhất thì được ưu tiên chia trước
+                eligibleSales.sort(java.util.Comparator.comparingInt(a -> a.currentInPipeline));
+                SaleState chosenSale = eligibleSales.get(0);
+                // Giao khách
+                lead.setAssignedTo(chosenSale.userId);
+                lead.setSlaDeadline(LocalDateTime.now().plusHours(4));
+                distributedCount++;
+                // Update biến đếm ngay trên RAM (Không cần query lại DB)
+                chosenSale.currentInPipeline++;
+                chosenSale.currentTotal++;
+                chosenSale.profile.setCurrentLeadsCount(chosenSale.currentTotal);
+                // Nếu Sale này nhận khách xong mà bị đầy -> Đá khỏi danh sách chờ chia
+                if (chosenSale.currentInPipeline >= chosenSale.maxInPipeline || chosenSale.currentTotal >= chosenSale.maxTotal) {
+                    eligibleSales.remove(0);
+                }
             }
+            // 5. LƯU TẤT CẢ XUỐNG DATABASE TRONG 1 LẦN DUY NHẤT (Batch Update)
+            crmLeadRepository.saveAll(unassignedLeads);
+            // LƯU LUÔN SỨC CHỨA CỦA SALE (Do bạn đã cộng trên RAM, giờ phải flush xuống DB)
+            List<CrmSaleProfile> profilesToUpdate = configs.stream()
+                    .map(c -> crmSaleProfileRepository.findByUserId(c.getUserId()).orElse(null))
+                    .filter(java.util.Objects::nonNull)
+                    .toList();
+            crmSaleProfileRepository.saveAll(profilesToUpdate);
+
+            return distributedCount;
+
+        } finally {
+            // 🌟 LUÔN LUÔN NHẢ KHÓA KHI XONG VIỆC, KỂ CẢ KHI CÓ LỖI (EXCEPTION)
+            redisTemplate.delete(lockKey);
         }
-
-        // 5. LƯU TẤT CẢ XUỐNG DATABASE TRONG 1 LẦN DUY NHẤT (Batch Update)
-        crmLeadRepository.saveAll(unassignedLeads);
-
-        // Log vào hệ thống (tùy chọn)
-        return distributedCount;
     }
-
     @Override
     @Transactional
     public int revokeOverdueLeads() {
-        // Tìm các Lead có SLA Deadline < Thời gian hiện tại VÀ đang có người nhận
         List<CrmLead> overdueLeads = crmLeadRepository.findOverdueLeads(LocalDateTime.now());
-
         int count = 0;
+
         for (CrmLead lead : overdueLeads) {
             Long failedSaleId = lead.getAssignedTo();
 
@@ -223,16 +248,23 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
             // Trừ số lượng của Sale
             CrmSaleProfile profile = crmSaleProfileRepository.findByUserId(failedSaleId).orElse(null);
             if (profile != null && profile.getCurrentLeadsCount() > 0) {
-                profile.setCurrentLeadsCount(profile.getCurrentLeadsCount() - 1);
-                crmSaleProfileRepository.save(profile);
+                crmSaleProfileRepository.updateCapacityAtomic(profile.getUserId(), -1); // Dùng hàm atomic bài trước
             }
+
+            // 🌟 FIX BUG 4: THÊM LOG HỆ THỐNG VÀO TIMELINE CỦA KHÁCH
+            crmActivityRepository.save(CrmActivity.builder()
+                    .leadId(lead.getId())
+                    .activityType("SYSTEM_LOG")
+                    .content("🚨 Tự động thu hồi khách hàng về Ao chung do Sale không xử lý trong vòng 4 giờ (Vi phạm SLA).")
+                    .createdBy(null) // Của hệ thống
+                    .build());
+
             count++;
         }
 
         crmLeadRepository.saveAll(overdueLeads);
         return count;
     }
-
     // --- Hàm tiện ích ---
     private CrmSaleProfile getAndValidateCapacity(Long saleId, int requestedAmount) {
         CrmSaleProfile profile = crmSaleProfileRepository.findByUserId(saleId)
@@ -285,6 +317,10 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
                         }
 
                         String cleanedPhone = rawPhone.replaceAll("[^0-9]", "");
+                        if (cleanedPhone.length() < 9 || cleanedPhone.length() > 11) {
+                            errors.add("Dòng " + rowIndex + ": SĐT '" + rawPhone + "' không đúng định dạng (9-11 số).");
+                            return; // Bỏ qua dòng này, đi tiếp dòng sau
+                        }
 
                         // 🌟 XỬ LÝ TRÙNG LẶP DỰA TRÊN LỰA CHỌN CỦA ADMIN
                         if (existingPhones.contains(cleanedPhone)) {

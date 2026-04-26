@@ -35,15 +35,21 @@ export const useCrmTaskStore = defineStore('crmTask', () => {
     }
   };
 
-  const completeTask = async (taskId: number) => {
+  const toggleTaskStatus = async (taskId: number, newStatus: string) => {
     try {
-      await crmTaskService.completeTask(taskId);
-      appStore.notifySuccess('Đã hoàn thành công việc! 👏');
-      // Tìm và cập nhật state local để UI phản hồi ngay lập tức, không cần gọi lại API
-      const task = tasks.value.find(t => t.id === taskId);
-      if (task) task.status = 'COMPLETED';
+      await crmTaskService.toggleTaskStatus(taskId, newStatus);
       
-      // Update lại số lượng quá hạn nếu task đó đang bị trễ
+      if (newStatus === 'COMPLETED') {
+          appStore.notifySuccess('Đã hoàn thành công việc! 👏');
+      } else {
+          appStore.notifySuccess('Đã đưa công việc về trạng thái Cần làm.');
+      }
+      
+      // Tìm và cập nhật state local để UI phản hồi ngay lập tức (Optimistic UI)
+      const task = tasks.value.find(t => t.id === taskId);
+      if (task) task.status = newStatus;
+      
+      // Update lại số lượng quá hạn
       fetchOverdueCount();
       return true;
     } catch (error) {
@@ -74,7 +80,7 @@ export const useCrmTaskStore = defineStore('crmTask', () => {
     isSubmitting,
     fetchTasks,
     fetchOverdueCount,
-    completeTask,
+    toggleTaskStatus,
     updateTask
   };
 });

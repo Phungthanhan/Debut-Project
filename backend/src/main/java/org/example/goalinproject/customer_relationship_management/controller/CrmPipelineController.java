@@ -39,6 +39,7 @@ public class CrmPipelineController {
     }
 
     // 2. Cuộn tải thêm (Lazy load) thẻ Lead cho 1 cột cụ thể
+    // 2. Cuộn tải thêm (Lazy load) thẻ Lead cho 1 cột cụ thể
     @GetMapping("/stages/{stageId}/leads")
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_PIPELINE_VIEW + "')")
     public ApiResponse<Page<LeadListResponse>> getLeadsByStage(
@@ -47,8 +48,17 @@ public class CrmPipelineController {
             Pageable pageable,
             @CurrentUser User user // 🌟 Lấy user ở đây nữa
     ) {
-        // 🌟 Ép cứng bộ lọc để tránh việc cuộn chuột load thêm (lazy load) bị lòi Lead của người khác ra
-        filterRequest.setAssignedTo(user.getId());
+        // 🌟 FIX BUG 3: Kiểm tra xem User này là Sếp (Manager/Admin) hay Sale quèn
+        boolean isManagerOrAdmin = user.getRoles().stream()
+                .anyMatch(r -> r.getName().equals("MANAGER") || r.getName().equals("ADMIN"));
+
+        if (!isManagerOrAdmin) {
+            // Nếu chỉ là SALE bình thường: Ép cứng để tự bảo vệ, tránh việc họ thay đổi ID trên URL để xem trộm khách của người khác
+            filterRequest.setAssignedTo(user.getId());
+        }
+        // NẾU LÀ SẾP: Không làm gì cả.
+        // Truyền thẳng stageId vào filter để đảm bảo SQL chạy đúng Cột đang cuộn
+        filterRequest.setStageId(stageId);
 
         return ApiResponse.success(pipelineService.getLeadsForStage(stageId, filterRequest, pageable));
     }

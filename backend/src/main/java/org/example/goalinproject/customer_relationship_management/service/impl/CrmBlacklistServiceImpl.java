@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.customer_relationship_management.service.CrmBlacklistService;
 import org.example.goalinproject.entity.CrmBlacklist;
+import org.example.goalinproject.entity.CrmLead;
 import org.example.goalinproject.repository.CrmBlacklistRepository;
 import org.example.goalinproject.repository.CrmLeadRepository;
 import org.springframework.stereotype.Service;
@@ -40,10 +41,7 @@ public class CrmBlacklistServiceImpl implements CrmBlacklistService {
 
             String trimmedEmail = email.trim().toLowerCase();
 
-            // Nếu chưa có trong danh sách đen thì mới thêm
             if (!blacklistRepository.existsByEmailOrPhone(trimmedEmail)) {
-
-                // 1. Lưu vào bảng crm_blacklists
                 CrmBlacklist blacklist = CrmBlacklist.builder()
                         .emailOrPhone(trimmedEmail)
                         .reason(reason != null && !reason.trim().isEmpty() ? reason : "Import thủ công từ Admin")
@@ -51,7 +49,6 @@ public class CrmBlacklistServiceImpl implements CrmBlacklistService {
                 blacklistRepository.save(blacklist);
                 addedCount++;
 
-                // 2. Chạy Query Native xuống bảng crm_leads để khóa tự động
                 leadRepository.disableSubscriptionByRawEmail(trimmedEmail);
             }
         }
@@ -64,11 +61,23 @@ public class CrmBlacklistServiceImpl implements CrmBlacklistService {
     @Transactional
     public void removeFromBlacklist(Long id) {
         blacklistRepository.findById(id).ifPresent(blacklist -> {
+            String identifier = blacklist.getEmailOrPhone();
             blacklistRepository.delete(blacklist);
-            log.info("🔓 Đã gỡ bỏ {} khỏi danh sách đen.", blacklist.getEmailOrPhone());
+            log.info("🔓 Đã gỡ bỏ {} khỏi danh sách đen.", identifier);
 
-            // Lưu ý: Thường nghiệp vụ mở khóa Blacklist sẽ KHÔNG tự động update bảng Lead thành is_subscribed = true lại,
-            // mà để Sale tự vào profile gạt công tắc lên cho an toàn.
+            // 🌟 FIX BUG 3.3: Tự động BẬT LẠI quyền nhận Email cho khách hàng
+            try {
+                List<CrmLead> affectedLeads = leadRepository.findByEmailOrPhone(identifier, identifier);
+                if (affectedLeads != null && !affectedLeads.isEmpty()) {
+                    for (CrmLead lead : affectedLeads) {
+                        lead.setIsSubscribedEmail(true);
+                    }
+                    leadRepository.saveAll(affectedLeads);
+                    log.info("Tự động khôi phục quyền nhận Email cho {} khách hàng.", affectedLeads.size());
+                }
+            } catch (Exception e) {
+                log.warn("⚠️ Có lỗi khi cố gắng bật lại cờ Email cho khách: {}", e.getMessage());
+            }
         });
     }
 }

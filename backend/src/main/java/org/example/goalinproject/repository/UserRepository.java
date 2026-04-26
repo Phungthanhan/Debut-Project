@@ -147,4 +147,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
              OR (sp.fullName IS NOT NULL AND LOWER(sp.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))))
     """)
     List<UserSearchResponse> searchOperators(@Param("keyword") String keyword);
+
+    List<User> findByStatus(UserStatus status);
 }

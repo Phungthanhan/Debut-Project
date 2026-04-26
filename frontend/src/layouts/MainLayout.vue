@@ -262,7 +262,37 @@ onMounted(() => {
             <el-icon><Message /></el-icon>
             <template #title>Quản lý Template Email</template>
           </el-menu-item>
-
+<el-sub-menu index="/admin/crm" v-if="hasPermission('CRM_REPORT_VIEW') || hasPermission('CRM_MANAGER_STAFF')">
+            <template #title>
+              <el-icon><DataBoard /></el-icon>
+              <span class="font-bold text-indigo-600">Quản trị CRM (Sales)</span>
+            </template>
+            
+            <el-menu-item index="/admin/crm/dashboard" v-if="hasPermission('CRM_REPORT_VIEW')">
+              <el-icon><TrendCharts /></el-icon>
+              <span>Báo cáo Kinh doanh</span>
+            </el-menu-item>
+            
+            <el-menu-item index="/admin/crm/leads" v-if="hasPermission('CRM_LEAD_VIEW')">
+              <el-icon><UserFilled /></el-icon>
+              <span>Kho Khách hàng</span>
+            </el-menu-item>
+            
+            <el-menu-item index="/admin/crm/staff-management" v-if="hasPermission('CRM_MANAGER_STAFF')">
+              <el-icon><Suitcase /></el-icon>
+              <span>Quản lý Đội Sale & KPI</span>
+            </el-menu-item>
+            
+            <el-menu-item index="/admin/crm/automation/dashboard" v-if="hasPermission('CRM_AUTOMATION_VIEW')">
+              <el-icon><Promotion /></el-icon>
+              <span>Tổng đài Automation</span>
+            </el-menu-item>
+            
+            <el-menu-item index="/admin/crm/settings" v-if="hasPermission('CRM_SETTING_VIEW')">
+              <el-icon><Setting /></el-icon>
+              <span>Cấu hình CRM</span>
+            </el-menu-item>
+          </el-sub-menu>
         </el-menu>
       </div>
     </aside>

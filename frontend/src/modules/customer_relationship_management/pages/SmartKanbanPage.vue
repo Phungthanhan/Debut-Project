@@ -1,3 +1,4 @@
+// frontend/src/modules/customer_relationship_management/pages/SmartKanbanPage.vue
 <template>
   <div class="w-full h-[calc(100vh-80px)] relative min-w-0">
     
@@ -67,7 +68,7 @@
               </div>
 
               <div class="flex-1 p-3 overflow-y-auto custom-scrollbar min-h-0 overscroll-contain" @scroll="handleScroll($event, col.stageId)">
-                <draggable v-model="col.leads" item-key="id" group="leads" @change="onDragChange($event, col)" class="min-h-[50px] flex flex-col gap-3" ghost-class="opacity-40" animation="200">
+                <draggable v-model="col.leads" item-key="id" group="leads" @start="onDragStart" @change="onDragChange($event, col)" class="min-h-[50px] flex flex-col gap-3" ghost-class="opacity-40" animation="200">
                   <template #item="{ element }">
                     <div :class="['bg-white p-3.5 rounded-xl border shadow-sm cursor-grab group relative transition-all', element.isSlaViolated ? 'border-rose-400 shadow-rose-100 bg-rose-50/30' : 'border-slate-200 hover:shadow-md hover:border-indigo-400']" @click="openLeadDetail(element.id)">
                       
@@ -75,7 +76,7 @@
                         <el-tooltip content="⚠️ Vi phạm SLA 4 giờ! Nhấp vào để gọi khách ngay." placement="top">
                           <span class="flex h-5 w-5">
                             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-5 w-5 bg-rose-500 text-white items-center justify-center text-[10px]">🔥</span>
+                            <span class="relative inline-flex rounded-full h-5 w-5 bg-rose-50 text-white items-center justify-center text-[10px]">🔥</span>
                           </span>
                         </el-tooltip>
                       </div>
@@ -141,7 +142,7 @@
               <p class="text-[11px] font-medium text-emerald-100 mt-1">Tổng chốt: <span class="text-white font-black">{{ formatCurrency(wonColumn.totalExpectedRevenue) }}</span></p>
             </div>
             <div class="flex-1 p-3 overflow-y-auto custom-scrollbar min-h-0 overscroll-contain" @scroll="handleScroll($event, wonColumn.stageId)">
-              <draggable v-model="wonColumn.leads" item-key="id" group="leads" @change="onDragChange($event, wonColumn)" class="min-h-[50px] flex flex-col gap-3" ghost-class="opacity-40" animation="200">
+              <draggable v-model="wonColumn.leads" item-key="id" group="leads" @start="onDragStart" @change="onDragChange($event, wonColumn)" class="min-h-[50px] flex flex-col gap-3" ghost-class="opacity-40" animation="200">
                 <template #item="{ element }">
                   <div class="bg-white p-3 rounded-xl border border-emerald-200 shadow-sm cursor-grab" @click="openLeadDetail(element.id)">
                     <span class="font-bold text-sm text-emerald-900 block mb-1">{{ element.studentName }}</span>
@@ -161,7 +162,7 @@
               <p class="text-[11px] font-medium text-rose-100 mt-1">Trị giá rớt: <span class="text-white font-black">{{ formatCurrency(lostColumn.totalExpectedRevenue) }}</span></p>
             </div>
             <div class="flex-1 p-3 overflow-y-auto custom-scrollbar min-h-0 overscroll-contain" @scroll="handleScroll($event, lostColumn.stageId)">
-              <draggable v-model="lostColumn.leads" item-key="id" group="leads" @change="onDragChange($event, lostColumn)" class="min-h-[50px] flex flex-col gap-3" ghost-class="opacity-40" animation="200">
+              <draggable v-model="lostColumn.leads" item-key="id" group="leads" @start="onDragStart" @change="onDragChange($event, lostColumn)" class="min-h-[50px] flex flex-col gap-3" ghost-class="opacity-40" animation="200">
                 <template #item="{ element }">
                   <div class="bg-white p-3 rounded-xl border border-rose-200 shadow-sm cursor-grab opacity-80 hover:opacity-100 transition-opacity" @click="openLeadDetail(element.id)">
                     <span class="font-bold text-sm text-rose-900 line-through block mb-1">{{ element.studentName }}</span>
@@ -225,7 +226,7 @@
         </el-form>
 
         <template #footer>
-          <el-button @click="revertDragAndCloseModal" class="!rounded-xl font-bold">Hủy (Chưa chốt)</el-button>
+          <el-button @click="() => revertDragAndCloseModal()" class="!rounded-xl font-bold">Hủy (Chưa chốt)</el-button>
           <el-button 
             type="success" 
             @click="submitWon" 
@@ -251,7 +252,7 @@
           </el-form-item>
         </el-form>
         <template #footer>
-          <el-button @click="revertDragAndCloseModal" class="!rounded-xl font-bold">Hủy (Tiếp tục chăm)</el-button>
+          <el-button @click="() => revertDragAndCloseModal()" class="!rounded-xl font-bold">Hủy (Tiếp tục chăm)</el-button>
           <el-button type="danger" @click="submitLost" :loading="store.isLoading" :disabled="!verifyForm.lostReasonId" class="!rounded-xl !bg-rose-500 !border-none font-black shadow-md shadow-rose-200">Đóng Băng Khách</el-button>
         </template>
       </el-dialog>
@@ -274,9 +275,9 @@ import { useCrmPipelineStore } from '../stores/crm-pipeline.store';
 import { useCrmSettingsStore } from '../stores/crm-settings.store';
 import ImportExcelModal from './components/ImportExcelModal.vue';
 import CrmLeadDetailDrawer from './components/CrmLeadDetailDrawer.vue';
-import { useAuthStore } from '@/modules/auth/stores/auth.store';// Sửa lại đường dẫn nếu dự án của bạn đặt tên khác
-const authStore = useAuthStore();
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
 
+const authStore = useAuthStore();
 const store = useCrmPipelineStore();
 const settingsStore = useCrmSettingsStore();
 
@@ -298,10 +299,13 @@ const isExporting = ref(false);
 
 const pendingDragInfo = ref<{ lead: any, sourceStageId: number, targetStageId: number } | null>(null);
 
+// 🌟 FIX UX: LƯU VẾT VỊ TRÍ GỐC CỦA THẺ
+const draggedLeadOriginalIndex = ref<number | null>(null);
+
 // FORM STATES
 const verifyForm = reactive({ actualRevenue: 0, note: '', lostReasonId: null as number | null });
 
-// 🌟 BỘ LỌC NÂNG CAO
+// BỘ LỌC NÂNG CAO
 const filters = reactive({
   keyword: '',
   tagId: null as number | null,
@@ -309,7 +313,7 @@ const filters = reactive({
   dateRange: null as [string, string] | null
 });
 
-// 🌟 KPI STATES
+// KPI STATES
 const kpiData = ref<any>(null);
 const currentMonth = dayjs().format('MM/YYYY');
 const kpiColors = [
@@ -320,7 +324,7 @@ const kpiColors = [
   { color: '#10b981', percentage: 100 }
 ];
 
-// 🌟 BULK ACTION STATES
+// BULK ACTION STATES
 const selectedLeadIds = ref<number[]>([]);
 const bulkTargetStageId = ref<number | null>(null);
 
@@ -328,7 +332,7 @@ onMounted(async () => {
   await settingsStore.fetchLostReasons(); 
   await settingsStore.fetchActiveTags(); 
   await store.fetchMyPipelines();
-  fetchKpiData(); // Gọi API lấy KPI Gamification
+  fetchKpiData(); 
   
   if (store.myPipelines.length > 0) {
     activePipelineId.value = store.myPipelines[0].id;
@@ -336,7 +340,6 @@ onMounted(async () => {
   }
 });
 
-// GỌI API LẤY KPI
 const fetchKpiData = async () => {
   try {
     const res: any = await crmLeadService.getCurrentSaleKpi();
@@ -347,7 +350,6 @@ const fetchKpiData = async () => {
     }
   } catch (error) {
     console.warn("Không lấy được KPI cá nhân", error);
-    // Dữ liệu mẫu (chỉ dùng khi lỗi API để không vỡ UI)
     kpiData.value = { target: 200000000, actual: 120000000, percentage: 60 };
   }
 };
@@ -359,9 +361,6 @@ const getDaysStale = (lead: any) => {
   return diff > 0 ? diff : 0;
 };
 
-// ==========================================
-// THAO TÁC HÀNG LOẠT (BULK ACTIONS)
-// ==========================================
 const handleSelectionChange = () => {
   selectedLeadIds.value = [];
   activeColumns.value.forEach((col: any) => {
@@ -394,9 +393,6 @@ const submitBulkMove = async () => {
   }
 };
 
-// ==========================================
-// ACTIONS NHANH & BỘ LỌC
-// ==========================================
 const quickCall = (lead: any) => {
   ElNotification({ title: 'Đang gọi điện', message: `Kết nối tổng đài tới ${lead.phone}...`, type: 'info', position: 'bottom-right' });
 };
@@ -425,13 +421,9 @@ const resetFilters = () => {
 
 const buildFilterPayload = () => {
   const payload: any = {};
-
-  // 🌟 CHỐT CHẶN: Chỉ lấy các Lead được giao cho Sale đang đăng nhập
   if (authStore.user?.id) {
     payload.assigneeId = authStore.user.id;
   }
-
-  // Các code cũ giữ nguyên
   if (filters.keyword.trim()) payload.keyword = filters.keyword;
   if (filters.tagId) payload.tagId = filters.tagId;
   if (filters.utmSource.trim()) payload.utmSource = filters.utmSource;
@@ -452,8 +444,14 @@ const handleFreeOrderToggle = (val: boolean) => {
 };
 
 // ==========================================
-// KÉO THẢ & CHỐT ĐƠN (GIỮ NGUYÊN CODE GỐC)
+// 🌟 FIX UX: KÉO THẢ & CHỐT ĐƠN 
 // ==========================================
+
+// Bắt sự kiện Start để lưu vị trí gốc (oldIndex)
+const onDragStart = (event: any) => {
+  draggedLeadOriginalIndex.value = event.oldIndex;
+};
+
 const onDragChange = (event: any, targetCol: any) => {
   if (event.added) {
     const lead = event.added.element;
@@ -481,14 +479,31 @@ const onDragChange = (event: any, targetCol: any) => {
 const revertDragAndCloseModal = (done?: () => void) => {
   if (pendingDragInfo.value && store.boardData) {
     const { lead, sourceStageId, targetStageId } = pendingDragInfo.value;
+    
+    // 1. Xóa thẻ khỏi cột đích (Cột Won/Lost)
     const targetCol = store.boardData.columns.find((c: any) => c.stageId === targetStageId);
-    if (targetCol) targetCol.leads = targetCol.leads.filter((l: any) => l.id !== lead.id);
+    if (targetCol) {
+      targetCol.leads = targetCol.leads.filter((l: any) => l.id !== lead.id);
+    }
+    
+    // 2. Chèn lại thẻ vào ĐÚNG VỊ TRÍ ở cột nguồn bằng Splice
     const sourceCol = store.boardData.columns.find((c: any) => c.stageId === sourceStageId);
-    if (sourceCol) sourceCol.leads.push(lead);
+    if (sourceCol && draggedLeadOriginalIndex.value !== null) {
+      // splice(vị trí bắt đầu, số phần tử xóa, phần tử thêm vào)
+      sourceCol.leads.splice(draggedLeadOriginalIndex.value, 0, lead);
+    } else if (sourceCol) {
+      // Đề phòng nếu lỗi không lấy được oldIndex, đẩy tạm về cuối danh sách (Fallback)
+      sourceCol.leads.push(lead);
+    }
   }
+  
+  // Đóng modal và reset trạng thái
   showWonModal.value = false;
   showLostModal.value = false;
   pendingDragInfo.value = null;
+  draggedLeadOriginalIndex.value = null;
+  
+  // Vue Dialog callback
   if (done && typeof done === 'function') done();
 };
 
@@ -503,13 +518,12 @@ const submitWon = async () => {
   showWonModal.value = false;
   pendingDragInfo.value = null;
   
-  // Confetti hiệu ứng Gamification
   import('canvas-confetti').then((module) => {
     const confetti = module.default;
     confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
   }).catch(() => {});
   
-  fetchKpiData(); // Gọi lại cập nhật số KPI
+  fetchKpiData(); 
 };
 
 const submitLost = async () => {
@@ -569,7 +583,6 @@ const formatDateTime = (val: string) => dayjs(val).format('HH:mm DD/MM');
   gap: 10px 0; 
 }
 
-/* 🌟 Ép viền bo tròn đều cho mọi nút, tách rời nhau */
 :deep(.pipeline-tabs .el-radio-button__inner) {
   border-radius: 12px !important; 
   border: 1px solid #e2e8f0 !important; 
@@ -577,16 +590,16 @@ const formatDateTime = (val: string) => dayjs(val).format('HH:mm DD/MM');
   font-weight: 800; 
   color: #64748b; 
   background-color: white;
-  box-shadow: none !important; /* Xóa bóng đổ mặc định gây dính */
+  box-shadow: none !important; 
 }
 
-/* 🌟 Trạng thái đang chọn (Active) */
 :deep(.pipeline-tabs .el-radio-button.is-active .el-radio-button__inner) {
   background-color: #4f46e5 !important; 
   color: white !important; 
   border-color: #4f46e5 !important; 
   box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.2) !important;
 }
+
 .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }

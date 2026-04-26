@@ -289,13 +289,13 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         // ==========================================
         // 🌟 3. NẾU LÀ CỘT THẤT BẠI (LOST)
         // ==========================================
-        else if (newStage.getIsLostStage() != null && newStage.getIsLostStage()) {
-            if (lostReasonId == null) {
-                throw new RuntimeException("Bắt buộc phải chọn lý do rớt.");
-            }
+        if (newStage.getIsLostStage() != null && newStage.getIsLostStage()) {
+            if (lostReasonId == null) throw new RuntimeException("Bắt buộc phải chọn lý do rớt.");
             lead.setLostReasonId(lostReasonId);
+        } else {
+            // 🌟 FIX: Nếu kéo sang cột KHÔNG phải cột Rớt, phải clear lý do rớt cũ đi
+            lead.setLostReasonId(null);
         }
-
         // 🌟 4. LƯU THÔNG TIN LẠI
         lead.setStageId(newStageId);
         lead.setUpdatedAt(LocalDateTime.now());
