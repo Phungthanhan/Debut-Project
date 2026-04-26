@@ -1,6 +1,7 @@
 package org.example.goalinproject.auth.security;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.repository.InvalidatedTokenRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -11,6 +12,7 @@ import org.springframework.security.oauth2.jwt.*;
 
 import javax.crypto.spec.SecretKeySpec;
 
+@Slf4j
 @Configuration
 @RequiredArgsConstructor
 public class JwtSecurityConfig {
@@ -37,12 +39,20 @@ public class JwtSecurityConfig {
             }
             Long userId = jwt.getClaim("userId");
             if (userId != null) {
-                String redisKey = "user:active_token:" + userId;
-                String activeToken = redisTemplate.opsForValue().get(redisKey);
+                // 🔥 THÊM TRY-CATCH: Bảo vệ luồng filter nếu Redis sập
+                try {
+                    String redisKey = "user:active_token:" + userId;
+                    String activeToken = redisTemplate.opsForValue().get(redisKey);
 
-                // Nếu có token trong Redis mà KHÁC với token đang gửi lên -> Bị đá
-                if (activeToken != null && !activeToken.equals(token)) {
-                    throw new BadJwtException("Tài khoản đã đăng nhập ở thiết bị khác.");
+                    if (activeToken != null && !activeToken.equals(token)) {
+                        throw new BadJwtException("Tài khoản đã đăng nhập ở thiết bị khác.");
+                    }
+                } catch (org.springframework.data.redis.RedisConnectionFailureException e) {
+                    log.warn("⚠️ Redis đang sập, bỏ qua tính năng check Multi-device cho User {}", userId);
+                } catch (BadJwtException e) {
+                    throw e;
+                } catch (Exception e) {
+                    log.warn("⚠️ Lỗi kiểm tra Redis: {}", e.getMessage());
                 }
             }
             return jwt;

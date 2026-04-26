@@ -30,4 +30,10 @@ public interface CrmSaleProfileRepository extends JpaRepository<CrmSaleProfile, 
     void updateAllAutoReceiveStatus(@Param("status") Boolean status);
 
     Boolean existsByUserId(Long userId);
+    // Thêm hàm này để xử lý Atomic thay vì gọi Get rồi Set
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE CrmSaleProfile p SET p.currentLeadsCount = p.currentLeadsCount + :amount " +
+            "WHERE p.userId = :profileId AND (p.currentLeadsCount + :amount) >= 0 " +
+            "AND (p.currentLeadsCount + :amount) <= p.maxLeadsCapacity")
+    int updateCapacityAtomic(@Param("profileId") Long profileId, @Param("amount") int amount);
 }

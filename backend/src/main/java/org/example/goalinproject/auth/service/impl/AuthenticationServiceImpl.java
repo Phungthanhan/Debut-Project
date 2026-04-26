@@ -132,8 +132,8 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         var accessToken = generateToken(user, ACCESS_TOKEN_VALIDITY);
         var refreshToken = generateToken(user, REFRESH_TOKEN_VALIDITY);
 
-        String redisKey = REDIS_ACTIVE_TOKEN_PREFIX + user.getId();
-        redisTemplate.opsForValue().set(redisKey, accessToken, ACCESS_TOKEN_VALIDITY, TimeUnit.SECONDS);
+        // 🔥 THAY BẰNG HÀM HELPER ĐỂ CHỐNG SẬP REDIS
+        saveActiveTokenToRedis(user.getId(), accessToken);
 
         return LoginResponse.builder()
                 .accessToken(accessToken)
@@ -271,8 +271,8 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         var accessToken = generateToken(user, ACCESS_TOKEN_VALIDITY);
         var refreshToken = generateToken(user, REFRESH_TOKEN_VALIDITY);
 
-        String redisKey = REDIS_ACTIVE_TOKEN_PREFIX + user.getId();
-        redisTemplate.opsForValue().set(redisKey, accessToken, ACCESS_TOKEN_VALIDITY, TimeUnit.SECONDS);
+        // 🔥 THAY BẰNG HÀM HELPER ĐỂ CHỐNG SẬP REDIS
+        saveActiveTokenToRedis(user.getId(), accessToken);
 
         return LoginResponse.builder()
                 .accessToken(accessToken)
@@ -297,9 +297,8 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             var accessToken = generateToken(user, ACCESS_TOKEN_VALIDITY);
             var refreshToken = generateToken(user, REFRESH_TOKEN_VALIDITY);
 
-            // 🔥 THÊM ĐOẠN NÀY:
-            String redisKey = REDIS_ACTIVE_TOKEN_PREFIX + user.getId();
-            redisTemplate.opsForValue().set(redisKey, accessToken, ACCESS_TOKEN_VALIDITY, TimeUnit.SECONDS);
+            // 🔥 THAY BẰNG HÀM HELPER ĐỂ CHỐNG SẬP REDIS
+            saveActiveTokenToRedis(user.getId(), accessToken);
 
             return LoginResponse.builder()
                     .accessToken(accessToken)
@@ -326,16 +325,18 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                     .expiryTime(expiryTime)
                     .build();
             invalidatedTokenRepository.save(invalidatedToken);
+
             Long userId = signToken.get("userId", Long.class);
             if (userId != null) {
-                redisTemplate.delete(REDIS_ACTIVE_TOKEN_PREFIX + userId);
+                // 🔥 THAY BẰNG HÀM HELPER ĐỂ CHỐNG SẬP REDIS
+                deleteActiveTokenFromRedis(userId);
             }
         } catch (JwtException | IllegalArgumentException e) {
+            log.error("Lỗi khi xử lý logout token", e);
         }
     }
 
     // ================= REGISTER =================
-    // (Các hàm Register, Password giữ nguyên như cũ của bạn)
 
     @Override
     @Transactional
@@ -587,5 +588,25 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             throw new RuntimeException("Lỗi xác thực với Google: " + e.getMessage());
         }
     }
-}
 
+    // ==============================================================
+    // 🔥 REDIS DEFENSIVE PROGRAMMING HELPERS
+    // ==============================================================
+
+    private void saveActiveTokenToRedis(Long userId, String accessToken) {
+        try {
+            String redisKey = REDIS_ACTIVE_TOKEN_PREFIX + userId;
+            redisTemplate.opsForValue().set(redisKey, accessToken, ACCESS_TOKEN_VALIDITY, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            log.warn("⚠️ Mất kết nối Redis. Không thể lưu Active Token cho User {}: {}", userId, e.getMessage());
+        }
+    }
+
+    private void deleteActiveTokenFromRedis(Long userId) {
+        try {
+            redisTemplate.delete(REDIS_ACTIVE_TOKEN_PREFIX + userId);
+        } catch (Exception e) {
+            log.warn("⚠️ Mất kết nối Redis. Không thể xóa Active Token cho User {}: {}", userId, e.getMessage());
+        }
+    }
+}

@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/crm/stats") // Hoặc /api/crm/manager/reports
+@RequestMapping("/crm/stats")
 @RequiredArgsConstructor
 public class CrmAnalyticsController {
 
@@ -20,14 +20,19 @@ public class CrmAnalyticsController {
 
     @GetMapping("/overview")
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
-    public ApiResponse<OverviewReport> getOverview(@RequestParam String monthYear) {
-        return ApiResponse.success(analyticsService.getOverviewReport(monthYear));
+    public ApiResponse<OverviewReport> getOverview(
+            @RequestParam String monthYear,
+            @RequestParam(required = false) Long pipelineId) { // 🌟 FIX
+        return ApiResponse.success(analyticsService.getOverviewReport(monthYear, pipelineId));
     }
 
     @GetMapping("/staff/{id}/detail")
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
-    public ApiResponse<StaffDetailReport> getStaffDetail(@PathVariable Long id, @RequestParam String monthYear) {
-        return ApiResponse.success(analyticsService.getStaffDetailReport(id, monthYear));
+    public ApiResponse<StaffDetailReport> getStaffDetail(
+            @PathVariable Long id,
+            @RequestParam String monthYear,
+            @RequestParam(required = false) Long pipelineId) { // 🌟 FIX
+        return ApiResponse.success(analyticsService.getStaffDetailReport(id, monthYear, pipelineId));
     }
 
     @GetMapping("/staff/{id}/activities")
@@ -38,33 +43,39 @@ public class CrmAnalyticsController {
 
     @GetMapping("/conversion-rate")
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
-    public ApiResponse<List<ConversionRateReport>> getConversionRate(@RequestParam String monthYear) {
-        return ApiResponse.success(analyticsService.getConversionRateReport(monthYear));
+    public ApiResponse<List<ConversionRateReport>> getConversionRate(
+            @RequestParam String monthYear,
+            @RequestParam(required = false) Long pipelineId) { // 🌟 FIX
+        return ApiResponse.success(analyticsService.getConversionRateReport(monthYear, pipelineId));
     }
 
     @GetMapping("/roi")
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
-    public ApiResponse<List<RoiReport>> getRoiReport(@RequestParam String monthYear) {
-        return ApiResponse.success(analyticsService.getRoiReport(monthYear));
+    public ApiResponse<List<RoiReport>> getRoiReport(
+            @RequestParam String monthYear,
+            @RequestParam(required = false) Long pipelineId) { // 🌟 FIX
+        return ApiResponse.success(analyticsService.getRoiReport(monthYear, pipelineId));
     }
 
     @GetMapping("/leaderboard")
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
-    public ApiResponse<List<LeaderboardRecord>> getLeaderboard(@RequestParam String monthYear) {
-        return ApiResponse.success(analyticsService.getLeaderboard(monthYear));
+    public ApiResponse<List<LeaderboardRecord>> getLeaderboard(
+            @RequestParam String monthYear,
+            @RequestParam(required = false) Long pipelineId) { // 🌟 FIX
+        return ApiResponse.success(analyticsService.getLeaderboard(monthYear, pipelineId));
     }
-
-    // Thêm API này vào trong CrmAnalyticsController.java
 
     @GetMapping("/pipeline-comparison")
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
     public ApiResponse<List<PipelineComparisonResponse>> getPipelineComparison(@RequestParam String monthYear) {
-        return ApiResponse.success(analyticsService.getPipelineComparison(monthYear));
+        return ApiResponse.success(analyticsService.getPipelineComparison(monthYear)); // Không cần pipelineId vì API này so sánh tất cả
     }
 
     @GetMapping("/daily")
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_REPORT_VIEW + "')")
-    public ApiResponse<List<DailyStatResponse>> getDailyStats(@RequestParam String monthYear) {
-        return ApiResponse.success(analyticsService.getDailyStats(monthYear));
+    public ApiResponse<List<DailyStatResponse>> getDailyStats(
+            @RequestParam String monthYear,
+            @RequestParam(required = false) Long pipelineId) { // 🌟 FIX
+        return ApiResponse.success(analyticsService.getDailyStats(monthYear, pipelineId));
     }
 }

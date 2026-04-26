@@ -57,6 +57,9 @@ public class CrmTaskServiceImpl implements CrmTaskService {
     @Override
     @Transactional
     public Long createTask(TaskCreateRequest request, Long assigneeId) {
+        if (request.getDueDate() != null && request.getDueDate().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("Không thể đặt lịch hẹn ở trong quá khứ. Vui lòng chọn thời gian tương lai.");
+        }
         CrmTask task = CrmTask.builder()
                 .leadId(request.getLeadId())
                 .assigneeId(assigneeId)
@@ -72,6 +75,9 @@ public class CrmTaskServiceImpl implements CrmTaskService {
     @Override
     @Transactional
     public void updateTask(Long id, TaskUpdateRequest request) {
+        if (request.getDueDate() != null && request.getDueDate().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("Không thể đặt lịch hẹn ở trong quá khứ. Vui lòng chọn thời gian tương lai.");
+        }
         CrmTask task = crmTaskRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy nhiệm vụ"));
 
@@ -90,6 +96,29 @@ public class CrmTaskServiceImpl implements CrmTaskService {
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy nhiệm vụ"));
 
         task.setStatus(TaskStatus.COMPLETED);
+        crmTaskRepository.save(task);
+    }
+    @Override
+    @Transactional
+    public void updateTaskStatus(Long taskId, String newStatus, Long userId) {
+        CrmTask task = crmTaskRepository.findById(taskId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy công việc"));
+
+        // 🌟 FIX LỖI 1: Dùng getAssigneeId() thay vì getCreatedBy() để khớp với Entity của bạn
+        if (!task.getAssigneeId().equals(userId)) {
+            throw new RuntimeException("Bạn không có quyền sửa công việc này");
+        }
+
+        // 🌟 FIX LỖI 2: Chuyển đổi String (newStatus) thành Enum (TaskStatus)
+        org.example.goalinproject.customer_relationship_management.enums.TaskStatus statusEnum;
+        try {
+            statusEnum = org.example.goalinproject.customer_relationship_management.enums.TaskStatus.valueOf(newStatus);
+        } catch (IllegalArgumentException e) {
+            throw new RuntimeException("Trạng thái công việc không hợp lệ: " + newStatus);
+        }
+
+        task.setStatus(statusEnum);
+        task.setUpdatedAt(LocalDateTime.now());
         crmTaskRepository.save(task);
     }
 }

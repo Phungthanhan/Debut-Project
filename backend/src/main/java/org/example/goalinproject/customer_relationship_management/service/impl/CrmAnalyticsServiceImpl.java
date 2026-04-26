@@ -2,8 +2,10 @@ package org.example.goalinproject.customer_relationship_management.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.customer_relationship_management.dto.response.PipelineComparisonResponse;
+import org.example.goalinproject.entity.CrmPipeline;
 import org.example.goalinproject.entity.CrmSalesKpi;
 import org.example.goalinproject.repository.CrmLeadRepository;
+import org.example.goalinproject.repository.CrmPipelineRepository;
 import org.example.goalinproject.repository.CrmSalesKpiRepository;
 import org.example.goalinproject.customer_relationship_management.dto.response.AnalyticsResponseDto.*;
 import org.example.goalinproject.customer_relationship_management.service.CrmAnalyticsService;
@@ -25,22 +27,24 @@ public class CrmAnalyticsServiceImpl implements CrmAnalyticsService {
     private final CrmLeadRepository crmLeadRepository;
     private final CrmSalesKpiRepository kpiRepository;
     private final CrmStageRepository crmStageRepository;
+    private final CrmPipelineRepository crmPipelineRepository; // 🌟 BẮT BUỘC INJECT THÊM
 
-    // Giả sử hệ thống đang mặc định lấy báo cáo cho Pipeline có ID = 1 (Ví dụ: Luồng Sale Nội Bộ)
-    // Nếu màn hình Dashboard của bạn có bộ lọc cho phép chọn PipelineId thì bạn truyền nó từ Controller xuống.
-    // Ở đây tôi lấy tạm ID = 1 hoặc lấy ID của Pipeline đầu tiên trong DB để query.
-    private Long getDefaultPipelineId() {
-        // Trong hệ thống thật, nếu Frontend truyền `pipelineId` xuống thì dùng.
-        // Tạm thời trả về 1L (ID của Luồng Bán Lẻ B2C) hoặc có thể sửa logic sau.
-        return 1L;
+    // 🌟 FIX BUG 1.2: LẤY ĐỘNG PIPELINE THAY VÌ FIX CỨNG 1L
+    private Long getTargetPipelineId(Long requestedPipelineId) {
+        if (requestedPipelineId != null) return requestedPipelineId;
+
+        // Lấy luồng đầu tiên trong DB nếu Frontend không truyền
+        return crmPipelineRepository.findAll().stream()
+                .findFirst()
+                .map(CrmPipeline::getId)
+                .orElseThrow(() -> new RuntimeException("Hệ thống chưa có Pipeline nào."));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public OverviewReport getOverviewReport(String monthYear) {
-        Long pipelineId = getDefaultPipelineId();
-        // 🌟 Lấy động ID của cột WON
-        Long wonStageId = crmStageRepository.findWonStageIdByPipeline(pipelineId).orElse(0L);
+    public OverviewReport getOverviewReport(String monthYear, Long pipelineId) {
+        Long targetPipelineId = getTargetPipelineId(pipelineId);
+        Long wonStageId = crmStageRepository.findWonStageIdByPipeline(targetPipelineId).orElse(0L);
 
         List<Object[]> results = crmLeadRepository.getOverviewReport(monthYear, wonStageId);
         if (results.isEmpty() || results.get(0) == null) {
@@ -58,9 +62,9 @@ public class CrmAnalyticsServiceImpl implements CrmAnalyticsService {
 
     @Override
     @Transactional(readOnly = true)
-    public StaffDetailReport getStaffDetailReport(Long staffId, String monthYear) {
-        Long pipelineId = getDefaultPipelineId();
-        Long wonStageId = crmStageRepository.findWonStageIdByPipeline(pipelineId).orElse(0L);
+    public StaffDetailReport getStaffDetailReport(Long staffId, String monthYear, Long pipelineId) {
+        Long targetPipelineId = getTargetPipelineId(pipelineId);
+        Long wonStageId = crmStageRepository.findWonStageIdByPipeline(targetPipelineId).orElse(0L);
 
         CrmSalesKpi kpi = kpiRepository.findBySalesIdAndPeriodTypeAndTargetPeriod(staffId, "MONTH", monthYear)
                 .orElse(new CrmSalesKpi());
@@ -87,9 +91,9 @@ public class CrmAnalyticsServiceImpl implements CrmAnalyticsService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<LeaderboardRecord> getLeaderboard(String monthYear) {
-        Long pipelineId = getDefaultPipelineId();
-        Long wonStageId = crmStageRepository.findWonStageIdByPipeline(pipelineId).orElse(0L);
+    public List<LeaderboardRecord> getLeaderboard(String monthYear, Long pipelineId) {
+        Long targetPipelineId = getTargetPipelineId(pipelineId);
+        Long wonStageId = crmStageRepository.findWonStageIdByPipeline(targetPipelineId).orElse(0L);
 
         List<Object[]> results = crmLeadRepository.getLeaderboard(monthYear, wonStageId);
         List<LeaderboardRecord> leaderboard = new ArrayList<>();
@@ -98,7 +102,7 @@ public class CrmAnalyticsServiceImpl implements CrmAnalyticsService {
         for (Object[] row : results) {
             leaderboard.add(LeaderboardRecord.builder()
                     .staffId(row[0] != null ? ((Number) row[0]).longValue() : null)
-                    .staffName("Sale " + row[0]) // Sau này sẽ gọi JOIN để lấy tên
+                    .staffName("Sale " + row[0])
                     .totalWonLeads(row[1] != null ? ((Number) row[1]).longValue() : 0L)
                     .totalRevenue(row[2] != null ? new BigDecimal(row[2].toString()) : BigDecimal.ZERO)
                     .rank(rank++)
@@ -116,7 +120,6 @@ public class CrmAnalyticsServiceImpl implements CrmAnalyticsService {
     @Transactional(readOnly = true)
     public List<PipelineComparisonResponse> getPipelineComparison(String monthYear) {
         List<Object[]> results = crmLeadRepository.getPipelineComparison(monthYear);
-
         return results.stream().map(row -> new PipelineComparisonResponse(
                 (String) row[0],
                 row[1] != null ? ((Number) row[1]).longValue() : 0L,
@@ -124,15 +127,12 @@ public class CrmAnalyticsServiceImpl implements CrmAnalyticsService {
         )).toList();
     }
 
-    // Thêm hàm này vào trong Class
     @Override
     @Transactional(readOnly = true)
-    public List<DailyStatResponse> getDailyStats(String monthYear) {
-        // Tách chuỗi "MM-YYYY" để lấy ngày đầu tháng và cuối tháng
+    public List<DailyStatResponse> getDailyStats(String monthYear, Long pipelineId) {
         YearMonth ym = YearMonth.parse(monthYear, DateTimeFormatter.ofPattern("MM-yyyy"));
         LocalDate startDate = ym.atDay(1);
         LocalDate endDate = ym.atEndOfMonth();
-
         List<Object[]> results = crmLeadRepository.getDailyStats(startDate, endDate);
 
         return results.stream().map(row -> new DailyStatResponse(
@@ -144,9 +144,9 @@ public class CrmAnalyticsServiceImpl implements CrmAnalyticsService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ConversionRateReport> getConversionRateReport(String monthYear) {
-        Long pipelineId = getDefaultPipelineId(); // Sẽ lấy Phễu số 1 (Luồng Bán Lẻ) để tránh bị lặp các bước
-        List<Object[]> results = crmLeadRepository.getFunnelConversionRate(pipelineId, monthYear);
+    public List<ConversionRateReport> getConversionRateReport(String monthYear, Long pipelineId) {
+        Long targetPipelineId = getTargetPipelineId(pipelineId);
+        List<Object[]> results = crmLeadRepository.getFunnelConversionRate(targetPipelineId, monthYear);
         List<ConversionRateReport> funnel = new ArrayList<>();
 
         long totalLeads = results.stream().mapToLong(row -> row[2] != null ? ((Number) row[2]).longValue() : 0L).sum();
@@ -167,9 +167,9 @@ public class CrmAnalyticsServiceImpl implements CrmAnalyticsService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<RoiReport> getRoiReport(String monthYear) {
-        Long pipelineId = getDefaultPipelineId();
-        Long wonStageId = crmStageRepository.findWonStageIdByPipeline(pipelineId).orElse(0L);
+    public List<RoiReport> getRoiReport(String monthYear, Long pipelineId) {
+        Long targetPipelineId = getTargetPipelineId(pipelineId);
+        Long wonStageId = crmStageRepository.findWonStageIdByPipeline(targetPipelineId).orElse(0L);
 
         List<Object[]> results = crmLeadRepository.getMarketingRoi(monthYear, wonStageId);
         List<RoiReport> roiReports = new ArrayList<>();
@@ -178,7 +178,6 @@ public class CrmAnalyticsServiceImpl implements CrmAnalyticsService {
             BigDecimal budget = row[1] != null ? new BigDecimal(row[1].toString()) : BigDecimal.ZERO;
             BigDecimal revenue = row[2] != null ? new BigDecimal(row[2].toString()) : BigDecimal.ZERO;
 
-            // Tính % ROI
             double roiPercent = 0.0;
             if (budget.compareTo(BigDecimal.ZERO) > 0) {
                 roiPercent = revenue.subtract(budget).divide(budget, 4, java.math.RoundingMode.HALF_UP).doubleValue() * 100;

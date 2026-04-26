@@ -12,9 +12,11 @@ import org.example.goalinproject.repository.*;
 import org.example.goalinproject.customer_relationship_management.dto.request.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.*;
 import org.example.goalinproject.customer_relationship_management.service.CrmManagerService;
+import org.example.goalinproject.user.enums.UserStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -36,6 +38,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     private final CrmPipelineRepository crmPipelineRepository;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final CrmRoleAutomationRuleRepository crmRoleAutomationRuleRepository;
 
 
     @Override
@@ -117,7 +120,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
 
             // 🚨 VÁ LỖI 1: CHẶN ĐỨNG KHÁCH ĐÃ CHỐT/RỚT
             CrmStage stage = crmStageRepository.findById(lead.getStageId()).orElse(null);
-            if (stage != null && (stage.getIsWonStage() || stage.getIsLostStage())) {
+            if (stage != null && (Boolean.TRUE.equals(stage.getIsWonStage()) || Boolean.TRUE.equals(stage.getIsLostStage()))) {
                 // Xử lý thông minh để không bao giờ hiện chữ 'null'
                 String leadName = lead.getFullName();
                 if (leadName == null || leadName.trim().isEmpty()) {
@@ -196,7 +199,9 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         if (kpiRepository.findBySalesIdAndPeriodTypeAndTargetPeriod(request.getSalesId(), request.getPeriodType(), request.getTargetPeriod()).isPresent()) {
             throw new RuntimeException("Nhân viên này đã được giao KPI cho kỳ " + request.getTargetPeriod());
         }
-
+        if (request.getDeadline() != null && request.getDeadline().isBefore(LocalDate.now())) {
+            throw new RuntimeException("Lỗi: Không được đặt Hạn chót KPI ở trong quá khứ!");
+        }
         CrmSalesKpi kpi = CrmSalesKpi.builder()
                 .salesId(request.getSalesId())
                 .periodType(request.getPeriodType())
@@ -404,7 +409,9 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     public void reviseKpi(Long id, KpiReviseRequest request, Long managerId) {
         CrmSalesKpi kpi = kpiRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy KPI"));
-
+        if (request.getDeadline() != null && request.getDeadline().isBefore(LocalDate.now())) {
+            throw new RuntimeException("Lỗi: Không được đề xuất Hạn chót KPI ở trong quá khứ!");
+        }
         if (!"LOCKED".equals(kpi.getStatus())) {
             throw new RuntimeException("Chỉ có thể yêu cầu điều chỉnh khi KPI đang ở trạng thái ĐÃ CHỐT (LOCKED).");
         }
@@ -890,5 +897,159 @@ public class CrmManagerServiceImpl implements CrmManagerService {
             profile.setCurrentLeadsCount(realActiveCount);
             saleProfileRepository.save(profile);
         }
+    }
+    @Override
+    @Transactional(readOnly = true)
+    public List<NoRoleUserResponse> getUsersWithoutCrmRole() {
+        // Lấy tất cả user đang ACTIVE
+        List<User> activeUsers = userRepository.findByStatus((UserStatus.ACTIVE));
+
+        return activeUsers.stream()
+                .filter(u -> {
+                    // Lọc ra những người CHƯA CÓ quyền SALE hoặc OFFICE_STAFF
+                    boolean hasCrmRole = u.getRoles().stream()
+                            .anyMatch(r -> r.getName().equals("SALE") || r.getName().equals("OFFICE_STAFF"));
+                    return !hasCrmRole;
+                })
+                .map(u -> NoRoleUserResponse.builder()
+                        .id(u.getId())
+                        .fullName(u.getFullName()) // Tùy Entity User của bạn
+                        .email(u.getEmail())
+                        .build())
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public void assignRoles(RoleAssignRequest request, Long adminId) {
+        if (request.getUserIds() == null || request.getUserIds().isEmpty()) {
+            throw new RuntimeException("Chưa chọn người dùng nào.");
+        }
+
+        Role targetRole = roleRepository.findByName(request.getRoleName().toUpperCase())
+                .orElseThrow(() -> new RuntimeException("Lỗi: Quyền '" + request.getRoleName() + "' không tồn tại trong hệ thống."));
+
+        List<User> users = userRepository.findAllById(request.getUserIds());
+
+        for (User user : users) {
+            // 1. Cấp quyền
+            if (!user.getRoles().contains(targetRole)) {
+                user.getRoles().add(targetRole);
+            }
+
+            // 2. Logic Sinh Tử: Khởi tạo CrmSaleProfile nếu chưa có
+            if (!saleProfileRepository.existsByUserId(user.getId())) {
+                CrmSaleProfile newProfile = CrmSaleProfile.builder()
+                        .userId(user.getId())
+                        .maxLeadsCapacity(10) // Mặc định 10
+                        .currentLeadsCount(0)
+                        .isAutoReceive(false)
+                        .build();
+                saleProfileRepository.save(newProfile);
+            }
+
+            // 3. Ghi vết Audit Log
+            auditLogRepository.save(CrmAuditLog.builder()
+                    .actionType("ASSIGN_ROLE")
+                    .description("Cấp quyền " + request.getRoleName() + " cho User #" + user.getId())
+                    .targetUserId(user.getId())
+                    .createdBy(adminId)
+                    .build());
+        }
+
+        userRepository.saveAll(users);
+    }
+    // --- 1. Lọc thông minh (Backend lọc sẵn top 20 để UI không bị sập) ---
+    @Override
+    @Transactional(readOnly = true)
+    public List<NoRoleUserResponse> searchUsersWithoutCrmRole(String keyword) {
+        String lowerKeyword = keyword.toLowerCase();
+        List<User> activeUsers = userRepository.findByStatus(UserStatus.ACTIVE);
+
+        return activeUsers.stream()
+                // Lọc người chưa có quyền CRM
+                .filter(u -> u.getRoles().stream().noneMatch(r -> r.getName().equals("SALE") || r.getName().equals("OFFICE_STAFF")))
+                // Khớp từ khóa
+                .filter(u ->
+                        (u.getEmail() != null && u.getEmail().toLowerCase().contains(lowerKeyword)) ||
+                                (u.getFullName() != null && u.getFullName().toLowerCase().contains(lowerKeyword))
+                )
+                .limit(20) // 🌟 TRÁNH SẬP RAM TRÌNH DUYỆT: Giới hạn 20 người sát nhất
+                .map(u -> NoRoleUserResponse.builder()
+                        .id(u.getId())
+                        .fullName(u.getFullName())
+                        .email(u.getEmail())
+                        .build())
+                .collect(Collectors.toList());
+    }
+
+    // --- 2. Bật tắt luật ---
+    @Override
+    public List<CrmRoleAutomationRule> getAutomationRules() {
+        return crmRoleAutomationRuleRepository.findAll();
+    }
+
+    @Override
+    @Transactional
+    public void toggleAutomationRule(Long ruleId, Boolean isActive, Long adminId) {
+        CrmRoleAutomationRule rule = crmRoleAutomationRuleRepository.findById(ruleId).orElseThrow();
+        rule.setIsActive(isActive);
+        crmRoleAutomationRuleRepository.save(rule);
+    }
+
+    // --- 3. ĐỘNG CƠ TỰ ĐỘNG HÓA CHẠY NGẦM MỖI PHÚT ---
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60000) // Chạy mỗi 1 phút
+    @Transactional
+    public void executeRoleAutomationRules() {
+        List<CrmRoleAutomationRule> rules = crmRoleAutomationRuleRepository.findByIsActiveTrue();
+        if (rules.isEmpty()) return;
+
+        // Chỉ quét 100 user mới nhất chưa có quyền để tránh nặng DB
+        List<User> pendingUsers = userRepository.findByStatus(UserStatus.ACTIVE).stream()
+                .filter(u -> u.getRoles().stream().noneMatch(r -> r.getName().equals("SALE") || r.getName().equals("OFFICE_STAFF")))
+                .sorted(java.util.Comparator.comparing(User::getId).reversed())
+                .limit(100)
+                .collect(Collectors.toList());
+
+        boolean hasChanges = false;
+
+        for (User user : pendingUsers) {
+            for (CrmRoleAutomationRule rule : rules) {
+                if ("EMAIL_DOMAIN".equals(rule.getConditionType()) && user.getEmail() != null) {
+                    if (user.getEmail().toLowerCase().endsWith(rule.getConditionValue().toLowerCase())) {
+
+                        Role targetRole = roleRepository.findByName(rule.getAssignRoleName()).orElse(null);
+                        if (targetRole != null && !user.getRoles().contains(targetRole)) {
+                            // 1. Cấp quyền
+                            user.getRoles().add(targetRole);
+
+                            // 2. Khởi tạo Profile bắt buộc
+                            if (!saleProfileRepository.existsByUserId(user.getId())) {
+                                CrmSaleProfile newProfile = CrmSaleProfile.builder()
+                                        .userId(user.getId())
+                                        .maxLeadsCapacity(10)
+                                        .currentLeadsCount(0)
+                                        .isAutoReceive(false)
+                                        .build();
+                                saleProfileRepository.save(newProfile);
+                            }
+
+                            // 3. Ghi vết
+                            auditLogRepository.save(CrmAuditLog.builder()
+                                    .actionType("AUTO_ASSIGN_ROLE")
+                                    .description("Hệ thống tự động gán quyền " + targetRole.getName() + " theo luật: " + rule.getRuleName())
+                                    .targetUserId(user.getId())
+                                    .createdBy(null)
+                                    .build());
+
+                            hasChanges = true;
+                            break; // Xong 1 user thì qua người tiếp theo
+                        }
+                    }
+                }
+            }
+        }
+
+        if (hasChanges) userRepository.saveAll(pendingUsers);
     }
 }

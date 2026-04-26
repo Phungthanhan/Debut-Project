@@ -119,4 +119,20 @@ export const crmStaffManagerService = {
   getActiveLeadsForReassign(userId: number) {
     return request.get<any, any[]>(`${BASE_URL}/staff/${userId}/active-leads`);
   },
+  getUsersWithoutRole() {
+    return request.get<any, any[]>(`${BASE_URL}/users/no-role`);
+  },
+  assignRoles(payload: { userIds: number[], roleName: string }) {
+    return request.post<any, void>(`${BASE_URL}/roles/assign`, payload);
+  },
+  searchUsersNoRole(keyword: string) {
+    return request.get<any, any>(`${BASE_URL}/users/no-role/search`, { params: { keyword } });
+  },
+  // API Tự động hóa
+  getAutomationRules() {
+    return request.get<any, any>(`${BASE_URL}/roles/automation-rules`);
+  },
+  toggleAutomationRule(ruleId: number, isActive: boolean) {
+    return request.post<any, void>(`${BASE_URL}/roles/automation-rules/toggle`, { ruleId, isActive });
+  }
 };

@@ -1,36 +1,39 @@
+// frontend/src/modules/customer_relationship_management/services/crm-task.service.ts
 import request from '@/shared/services/request';
 
 export interface TaskResponse {
   id: number;
   leadId: number;
   leadName?: string;
-  taskType: string; // CALL, EMAIL, MEETING, CHAT
+  taskType: string;
   subject: string;
   description: string;
   dueDate: string;
-  status: string; // TODO, IN_PROGRESS, COMPLETED, CANCELLED
+  status: string; 
   createdAt: string;
 }
 
 const BASE_URL = '/crm/tasks';
 
 export const crmTaskService = {
-  // Lấy danh sách việc (Có phân trang & Lọc)
   getMyTasks(params: any) {
     return request.get<any, any>(BASE_URL, { params });
   },
 
-  // Sửa nội dung nhắc hẹn
   updateTask(id: number, payload: any) {
     return request.put<any, any>(`${BASE_URL}/${id}`, payload);
   },
 
-  // Đánh dấu hoàn thành
   completeTask(id: number) {
     return request.patch<any, any>(`${BASE_URL}/${id}/complete`);
   },
 
-  // (Optional) Đếm số lượng trễ hạn để làm Badge trên Menu
+  // 🌟 FIX UX 2: BỔ SUNG HÀM GỌI API ĐỔI TRẠNG THÁI
+  toggleTaskStatus(id: number, status: string) {
+    // Dùng params để gửi lên Query String: /crm/tasks/{id}/status?status=TODO
+    return request.patch<any, any>(`${BASE_URL}/${id}/status`, null, { params: { status } });
+  },
+
   countOverdueTasks() {
     return request.get<any, number>(`${BASE_URL}/count-overdue`);
   }

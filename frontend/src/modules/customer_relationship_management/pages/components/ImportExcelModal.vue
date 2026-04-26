@@ -70,9 +70,8 @@
     </div>
   </el-dialog>
 </template>
-
 <script setup>
-import { ref, reactive } from 'vue';
+import { ref, reactive, watch } from 'vue';
 import { UploadFilled } from '@element-plus/icons-vue';
 import { crmLeadService } from '../../services/crm-lead.service'
 import { useCrmPipelineStore } from '../../stores/crm-pipeline.store';
@@ -88,7 +87,9 @@ const isImporting = ref(false);
 
 const utmSource = ref('');
 const file = ref(null);
-const conflictAction = ref('skip');
+
+// 🌟 FIX UX 3: TRẠNG THÁI RADIO TỔNG
+const conflictAction = ref('skip'); 
 
 const analyzeResult = reactive({ validRows: [], conflictRows: [], errorDetails: [] });
 
@@ -120,15 +121,25 @@ const analyzeFile = async () => {
   try {
     const res = await store.analyzeImportAction(file.value);
     Object.assign(analyzeResult, res);
-    currentStep.value = 2; // Chuyển sang bước 2
+    currentStep.value = 2; 
   } catch (e) {
     // Error handled in store
   } finally { isAnalyzing.value = false; }
 };
 
+// 🌟 Bổ sung Watcher: Không vẽ lại UI bảng nhưng đảm bảo dữ liệu gửi đi chuẩn theo ý sếp
+watch(conflictAction, (newVal) => {
+    if (analyzeResult.conflictRows && analyzeResult.conflictRows.length > 0) {
+        analyzeResult.conflictRows.forEach(row => {
+            row.selectedAction = newVal;
+        });
+    }
+});
+
 const confirmImport = async () => {
   isImporting.value = true;
   
+  // 🌟 FIX: Đảm bảo payload gửi lên nhận đúng lệnh từ Radio
   const payload = {
     pipelineId: props.pipelineId,
     utmSource: utmSource.value,
