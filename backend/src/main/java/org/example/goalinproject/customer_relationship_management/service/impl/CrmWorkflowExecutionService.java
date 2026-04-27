@@ -34,6 +34,8 @@ public class CrmWorkflowExecutionService {
     // INJECT THÊM SERVICE NÀY ĐỂ ROBOT GỌI HÀM LỌC PHÂN KHÚC
     private final CrmSegmentService segmentService;
 
+    private final CrmMarketingInteractionRepository interactionRepository;
+
     // =========================================================================
     // 🤖 ROBOT 1: QUÉT PHÂN KHÚC ĐỂ TÌM KHÁCH MỚI NHÉT VÀO LUỒNG
     // =========================================================================
@@ -252,10 +254,14 @@ public class CrmWorkflowExecutionService {
 
                     case "EMAIL_OPENED":
                     case "EMAIL_CLICKED":
-                        // ⚠️ LƯU Ý: Phần này cần Webhook/Ngrok đổ data vào bảng Interaction thì mới có dữ liệu để check
-                        // Tạm thời nếu bạn chưa làm Ngrok thì điều kiện này sẽ luôn rẽ nhánh KHÔNG (False)
-                        log.warn("⚠️ Điều kiện {} cần kiểm tra lịch sử tương tác. Sẽ cập nhật sau khi tích hợp Webhook.", conditionType);
-                        isConditionMet = false;
+                        // 🌟 GỌI XUỐNG DB ĐỂ CHECK LỊCH SỬ THỰC TẾ
+                        log.info("🔍 Đang quét DB kiểm tra [{}] cho Lead {} trong Chiến dịch {}", conditionType, lead.getId(), enrollment.getCampaignId());
+
+                        isConditionMet = interactionRepository.existsByLeadIdAndCampaignIdAndInteractionType(
+                                lead.getId(),
+                                enrollment.getCampaignId(),
+                                conditionType
+                        );
                         break;
 
                     default:

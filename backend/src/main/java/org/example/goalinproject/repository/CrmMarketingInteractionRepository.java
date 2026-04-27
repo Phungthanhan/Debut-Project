@@ -21,10 +21,10 @@ public interface CrmMarketingInteractionRepository extends JpaRepository<CrmMark
     @Query(value = """
         SELECT 
             CAST(interacted_at AS DATE) AS interact_date,
-            SUM(CASE WHEN interaction_type IN ('EMAIL_DELIVERED', 'ZALO_DELIVERED', 'SMS_DELIVERED') THEN 1 ELSE 0 END) as delivered,
-            SUM(CASE WHEN interaction_type IN ('EMAIL_OPENED', 'ZALO_READ') THEN 1 ELSE 0 END) as opens,
-            SUM(CASE WHEN interaction_type = 'EMAIL_CLICKED' THEN 1 ELSE 0 END) as clicks,
-            SUM(CASE WHEN interaction_type IN ('EMAIL_BOUNCED', 'EMAIL_SPAM', 'ZALO_FAILED', 'SMS_FAILED') THEN 1 ELSE 0 END) as failed
+            COUNT(DISTINCT CASE WHEN interaction_type IN ('EMAIL_DELIVERED', 'ZALO_DELIVERED', 'SMS_DELIVERED') THEN lead_id END) as delivered,
+            COUNT(DISTINCT CASE WHEN interaction_type IN ('EMAIL_OPENED', 'ZALO_READ') THEN lead_id END) as opens,
+            COUNT(DISTINCT CASE WHEN interaction_type = 'EMAIL_CLICKED' THEN lead_id END) as clicks,
+            COUNT(DISTINCT CASE WHEN interaction_type IN ('EMAIL_BOUNCED', 'EMAIL_SPAM', 'ZALO_FAILED', 'SMS_FAILED') THEN lead_id END) as failed
         FROM crm_marketing_interactions 
         WHERE campaign_id = :campaignId 
           AND interacted_at >= :startDate 
@@ -43,4 +43,6 @@ public interface CrmMarketingInteractionRepository extends JpaRepository<CrmMark
 
     // Lấy 50 hoạt động mới nhất toàn hệ thống
     List<CrmMarketingInteraction> findTop50ByOrderByCreatedAtDesc();
+
+    boolean existsByLeadIdAndCampaignIdAndInteractionType(Long leadId, Long campaignId, String interactionType);
 }

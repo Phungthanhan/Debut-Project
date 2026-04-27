@@ -118,85 +118,98 @@ public class CrmInteractionServiceImpl implements CrmInteractionService {
     public void handleEmailWebhook(Map<String, Object> payload) {
         log.info("📥 [WEBHOOK] Nhận sự kiện từ Brevo: {}", payload);
 
+        // 1. Lấy email
+        String email = payload.getOrDefault("email", "").toString();
+        if (email.isEmpty()) {
+            log.warn("⚠️ Payload không có email");
+            return;
+        }
+
+        // 2. TÌM LEAD - NẾU KHÔNG CÓ THÌ BỎ QUA LUÔN (CHỐNG LỖI ROLLBACK)
+        CrmLead lead = leadRepository.findFirstByEmail(email).orElse(null);
+        if (lead == null) {
+            log.warn("🛑 KHÔNG THẤY KHÁCH HÀNG (Email: {}). Bỏ qua lưu Database!", email);
+            return;
+        }
+
+        // 3. Khởi tạo Interaction an toàn
+        CrmMarketingInteraction interaction = new CrmMarketingInteraction();
+        interaction.setLeadId(lead.getId());
+
+        // Fix chống tràn cột (Truncation)
+        String rawData = payload.toString();
+        interaction.setTrackingData(rawData.length() > 250 ? rawData.substring(0, 250) + "..." : rawData);
+
+        // 4. Bóc tách Campaign ID & Template ID
         try {
-            // 1. Bóc tách dữ liệu cơ bản từ Brevo Payload
-            String event = payload.getOrDefault("event", "").toString();
-            String email = payload.getOrDefault("email", "").toString();
+            Object tagsObj = payload.get("tags");
+            if (tagsObj instanceof List<?>) {
+                List<?> tags = (List<?>) tagsObj;
+                for (Object tagObj : tags) {
+                    String tag = tagObj.toString();
 
-            if (email.isEmpty()) return; // Bỏ qua nếu không có email
+                    if (tag.startsWith("campaign_")) {
+                        interaction.setCampaignId(Long.parseLong(tag.replace("campaign_", "")));
+                    }
 
-            // 2. Tìm Lead ID dựa vào Email
-            CrmLead lead = leadRepository.findFirstByEmail(email).orElse(null);
-            Long leadId = (lead != null) ? lead.getId() : null;
+                    if (tag.startsWith("template_")) {
+                        // Lấy ID của Brevo (Ví dụ: "21")
+                        String brevoTplIdStr = tag.replace("template_", "");
 
-            // 🌟 BƯỚC 3: KHỞI TẠO BIẾN INTERACTION TRƯỚC TIÊN (Chuyển lên đây)
-            CrmMarketingInteraction interaction = new CrmMarketingInteraction();
-            interaction.setLeadId(leadId);
-            interaction.setTrackingData(payload.toString()); // Lưu raw data
+                        // 🌟 FIX LỖI KHÓA NGOẠI: Dò tìm ID nội bộ trong bảng crm_templates
+                        CrmTemplate matchedTemplate = templateRepository.findAll().stream()
+                                .filter(t -> brevoTplIdStr.equals(t.getProviderTemplateId()))
+                                .findFirst()
+                                .orElse(null);
 
-            // 🌟 BƯỚC 4: BÓC TÁCH TAGS ĐỂ LẤY CAMPAIGN ID VÀ TEMPLATE ID
-            try {
-                Object tagsObj = payload.get("tags");
-                if (tagsObj instanceof List<?>) {
-                    List<?> tags = (List<?>) tagsObj;
-                    for (Object tagObj : tags) {
-                        String tag = tagObj.toString();
-                        if (tag.startsWith("campaign_")) {
-                            interaction.setCampaignId(Long.parseLong(tag.replace("campaign_", "")));
-                        }
-                        if (tag.startsWith("template_")) {
-                            interaction.setTemplateId(Long.parseLong(tag.replace("template_", "")));
+                        if (matchedTemplate != null) {
+                            // Nếu tìm thấy, lưu ID nội bộ (Ví dụ: 1, 2)
+                            interaction.setTemplateId(matchedTemplate.getId());
+                        } else {
+                            log.warn("⚠️ Không tìm thấy Template nội bộ nào khớp với ID Brevo: {}", brevoTplIdStr);
+                            // Bỏ qua không set templateId để tránh lỗi Foreign Key
                         }
                     }
                 }
-            } catch (Exception e) {
-                log.warn("⚠️ Không parse được tags từ Brevo webhook: {}", e.getMessage());
             }
-
-            // 🌟 BƯỚC 5: PHÂN LOẠI SỰ KIỆN (Event) VÀ TRÍCH XUẤT DETAILS
-            switch (event) {
-                case "click":
-                    interaction.setInteractionType("EMAIL_CLICKED");
-                    String url = payload.getOrDefault("link", "").toString();
-                    interaction.setDetails("🔗 URL: " + url);
-                    break;
-
-                case "opened":
-                case "unique_opened":
-                    interaction.setInteractionType("EMAIL_OPENED");
-                    String subject = payload.getOrDefault("subject", "Không rõ tiêu đề").toString();
-                    interaction.setDetails("📄 Tiêu đề: " + subject);
-                    break;
-
-                case "delivered":
-                    interaction.setInteractionType("EMAIL_DELIVERED");
-                    interaction.setDetails("📤 Đã giao tới: " + email);
-                    break;
-
-                case "hard_bounce":
-                case "soft_bounce":
-                case "bounced":
-                    interaction.setInteractionType("EMAIL_BOUNCED");
-                    interaction.setDetails("🛑 Lỗi gửi/Bounced: " + email);
-                    break;
-
-                case "spam":
-                    interaction.setInteractionType("EMAIL_SPAM");
-                    interaction.setDetails("⚠️ Khách đánh dấu Spam!");
-                    break;
-
-                default:
-                    interaction.setInteractionType("EMAIL_" + event.toUpperCase());
-                    interaction.setDetails("ℹ️ Sự kiện: " + event);
-                    break;
-            }
-
-            // 🌟 BƯỚC 6: LƯU VÀO DATABASE
-            interactionRepository.save(interaction);
-            log.info("✅ Đã ghi nhận tương tác [{}] cho Lead ID: {}", event, leadId);
-
         } catch (Exception e) {
-            log.error("❌ Lỗi khi xử lý Webhook Email: ", e);
+            log.warn("⚠️ Lỗi bóc tách tags: {}", e.getMessage());
         }
+
+        // 5. Phân loại Event
+        String event = payload.getOrDefault("event", "").toString();
+        switch (event) {
+            case "click":
+                interaction.setInteractionType("EMAIL_CLICKED");
+                interaction.setDetails("🔗 URL: " + payload.getOrDefault("link", ""));
+                break;
+            case "opened":
+            case "unique_opened":
+                interaction.setInteractionType("EMAIL_OPENED");
+                interaction.setDetails("📄 Tiêu đề: " + payload.getOrDefault("subject", ""));
+                break;
+            case "delivered":
+                interaction.setInteractionType("EMAIL_DELIVERED");
+                interaction.setDetails("📤 Đã giao tới: " + email);
+                break;
+            case "hard_bounce":
+            case "soft_bounce":
+            case "bounced":
+                interaction.setInteractionType("EMAIL_BOUNCED");
+                interaction.setDetails("🛑 Lỗi gửi/Bounced: " + email);
+                break;
+            case "spam":
+                interaction.setInteractionType("EMAIL_SPAM");
+                interaction.setDetails("⚠️ Khách đánh dấu Spam!");
+                break;
+            default:
+                interaction.setInteractionType("EMAIL_" + event.toUpperCase());
+                interaction.setDetails("ℹ️ Sự kiện: " + event);
+                break;
+        }
+
+        // 6. LƯU (Đã bỏ try-catch để an toàn)
+        interactionRepository.save(interaction);
+        log.info("✅ Đã ghi nhận tương tác [{}] cho Lead ID: {}", event, lead.getId());
     }
 }
