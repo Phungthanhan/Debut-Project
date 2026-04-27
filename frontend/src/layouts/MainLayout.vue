@@ -297,10 +297,7 @@ onMounted(() => {
             </el-menu-item>
           </el-sub-menu>
 
-          <el-menu-item index="/admin/email-templates">
-            <el-icon><Message /></el-icon>
-            <template #title>Quản lý Template Email</template>
-          </el-menu-item>
+        
           <el-sub-menu
             index="/admin/crm"
             v-if="
@@ -313,8 +310,8 @@ onMounted(() => {
           >
             <template #title>
               <el-icon><DataBoard /></el-icon>
-              <span class="font-bold text-indigo-600"
-                >Quản trị CRM (Sales)</span
+              <span
+                >Quản trị CRM</span
               >
             </template>
 
@@ -398,6 +395,10 @@ onMounted(() => {
               <span>Cấu hình CRM</span>
             </el-menu-item>
           </el-sub-menu>
+          <el-menu-item index="/admin/email-templates">
+            <el-icon><Message /></el-icon>
+            <template #title>Quản lý Template Email</template>
+          </el-menu-item>
         </el-menu>
       </div>
     </aside>
