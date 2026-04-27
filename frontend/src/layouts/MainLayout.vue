@@ -96,29 +96,45 @@ onMounted(() => {
 
 <template>
   <div class="min-h-screen bg-[#F8FAFC] font-sans text-gray-800">
-    
-    <aside class="bg-white transition-all duration-300 flex flex-col fixed h-full z-20 border-r border-gray-100"
-      :class="appStore.isCollapse ? 'w-20' : 'w-64'">
-      
+    <aside
+      class="bg-white transition-all duration-300 flex flex-col fixed h-full z-20 border-r border-gray-100"
+      :class="appStore.isCollapse ? 'w-20' : 'w-64'"
+    >
       <div class="h-20 flex items-center px-6 border-b border-gray-50 shrink-0">
         <div v-if="!appStore.isCollapse" class="flex items-center gap-3">
-          <div class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-lg shadow-md shadow-blue-500/20">
+          <div
+            class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-lg shadow-md shadow-blue-500/20"
+          >
             G
           </div>
           <div class="flex flex-col">
-            <span class="font-extrabold text-xl tracking-tight text-gray-900 leading-none">GoalIn</span>
-            <span class="text-[10px] font-bold text-blue-600 tracking-widest uppercase">Admin</span>
+            <span
+              class="font-extrabold text-xl tracking-tight text-gray-900 leading-none"
+              >GoalIn</span
+            >
+            <span
+              class="text-[10px] font-bold text-blue-600 tracking-widest uppercase"
+              >Admin</span
+            >
           </div>
         </div>
-        <div v-else class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-lg mx-auto shadow-md shadow-blue-500/20">
+        <div
+          v-else
+          class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-lg mx-auto shadow-md shadow-blue-500/20"
+        >
           G
         </div>
       </div>
 
       <div class="overflow-y-auto custom-scrollbar py-4">
-        <el-menu :default-active="activeMenu" class="custom-el-menu pb-20" :collapse="appStore.isCollapse"
-          :collapse-transition="false" router unique-opened>
-          
+        <el-menu
+          :default-active="activeMenu"
+          class="custom-el-menu pb-20"
+          :collapse="appStore.isCollapse"
+          :collapse-transition="false"
+          router
+          unique-opened
+        >
           <el-menu-item index="/admin/dashboard">
             <el-icon><HomeFilled /></el-icon>
             <template #title>Dashboard Tổng quan</template>
@@ -193,14 +209,30 @@ onMounted(() => {
               <el-icon><Monitor /></el-icon>
               <span>Coaching Group</span>
             </template>
-            <el-menu-item index="/admin/coaching-group/class-manager">Quản lý Lớp học Coaching group</el-menu-item>
-            <el-menu-item index="/admin/coaching-group/pool-heatmap">Biểu đồ Bể chờ (Pool)</el-menu-item>
-            <el-menu-item index="/admin/coaching-group/pathways">Gói Lộ trình (Pathways)</el-menu-item>
-            <el-menu-item index="/admin/coaching-group/blueprints">Giáo trình (Blueprints)</el-menu-item>
-            <el-menu-item index="/admin/coaching-group/surveys">Bài Khảo sát Nhóm</el-menu-item>
-            <el-menu-item index="/admin/coaching-group/tags">Quản lý Thẻ (Tags)</el-menu-item>
-            <el-menu-item index="/admin/coaching-group/withdrawals">Duyệt Rút tiền</el-menu-item>
-            <el-menu-item index="/admin/coaching-group/refund-rules">Luật Hoàn tiền</el-menu-item>
+            <el-menu-item index="/admin/coaching-group/class-manager"
+              >Quản lý Lớp học Coaching group</el-menu-item
+            >
+            <el-menu-item index="/admin/coaching-group/pool-heatmap"
+              >Biểu đồ Bể chờ (Pool)</el-menu-item
+            >
+            <el-menu-item index="/admin/coaching-group/pathways"
+              >Gói Lộ trình (Pathways)</el-menu-item
+            >
+            <el-menu-item index="/admin/coaching-group/blueprints"
+              >Giáo trình (Blueprints)</el-menu-item
+            >
+            <el-menu-item index="/admin/coaching-group/surveys"
+              >Bài Khảo sát Nhóm</el-menu-item
+            >
+            <el-menu-item index="/admin/coaching-group/tags"
+              >Quản lý Thẻ (Tags)</el-menu-item
+            >
+            <el-menu-item index="/admin/coaching-group/withdrawals"
+              >Duyệt Rút tiền</el-menu-item
+            >
+            <el-menu-item index="/admin/coaching-group/refund-rules"
+              >Luật Hoàn tiền</el-menu-item
+            >
           </el-sub-menu>
 
           <el-sub-menu index="/feedback">
@@ -208,8 +240,12 @@ onMounted(() => {
               <el-icon><ChatLineRound /></el-icon>
               <span>Quản lý Feedback</span>
             </template>
-            <el-menu-item index="/admin/feedback-forms">Danh sách Form</el-menu-item>
-            <el-menu-item index="/admin/feedback-dashboard">Thống kê Feedback</el-menu-item>
+            <el-menu-item index="/admin/feedback-forms"
+              >Danh sách Form</el-menu-item
+            >
+            <el-menu-item index="/admin/feedback-dashboard"
+              >Thống kê Feedback</el-menu-item
+            >
           </el-sub-menu>
 
           <!-- <el-sub-menu index="/finance" v-if="hasPermission('FINANCE_VIEW')">
@@ -221,7 +257,10 @@ onMounted(() => {
             <el-menu-item index="/admin/finance/settlement">Đối soát Hoa hồng</el-menu-item>
           </el-sub-menu> -->
 
-          <el-sub-menu index="/operator" v-if="hasPermission('OPERATING_ACTION_EXECUTE')">
+          <el-sub-menu
+            index="/operator"
+            v-if="hasPermission('OPERATING_ACTION_EXECUTE')"
+          >
             <template #title>
               <el-icon><VideoCamera /></el-icon>
               <span>Vận hành Lớp học</span>
@@ -262,33 +301,99 @@ onMounted(() => {
             <el-icon><Message /></el-icon>
             <template #title>Quản lý Template Email</template>
           </el-menu-item>
-<el-sub-menu index="/admin/crm" v-if="hasPermission('CRM_REPORT_VIEW') || hasPermission('CRM_MANAGER_STAFF')">
+          <el-sub-menu
+            index="/admin/crm"
+            v-if="
+              hasPermission('CRM_REPORT_VIEW') ||
+              hasPermission('CRM_MANAGER_STAFF') ||
+              hasPermission('CRM_AUTOMATION_VIEW') ||
+              hasPermission('CRM_LEAD_VIEW') ||
+              hasPermission('CRM_SETTING_VIEW')
+            "
+          >
             <template #title>
               <el-icon><DataBoard /></el-icon>
-              <span class="font-bold text-indigo-600">Quản trị CRM (Sales)</span>
+              <span class="font-bold text-indigo-600"
+                >Quản trị CRM (Sales)</span
+              >
             </template>
-            
-            <el-menu-item index="/admin/crm/dashboard" v-if="hasPermission('CRM_REPORT_VIEW')">
+
+            <el-menu-item
+              index="/admin/crm/dashboard"
+              v-if="hasPermission('CRM_REPORT_VIEW')"
+            >
               <el-icon><TrendCharts /></el-icon>
               <span>Báo cáo Kinh doanh</span>
             </el-menu-item>
-            
-            <el-menu-item index="/admin/crm/leads" v-if="hasPermission('CRM_LEAD_VIEW')">
+
+            <el-menu-item
+              index="/admin/crm/leads"
+              v-if="hasPermission('CRM_LEAD_VIEW')"
+            >
               <el-icon><UserFilled /></el-icon>
               <span>Kho Khách hàng</span>
             </el-menu-item>
-            
-            <el-menu-item index="/admin/crm/staff-management" v-if="hasPermission('CRM_MANAGER_STAFF')">
+
+            <el-menu-item
+              index="/admin/crm/staff-management"
+              v-if="hasPermission('CRM_MANAGER_STAFF')"
+            >
               <el-icon><Suitcase /></el-icon>
               <span>Quản lý Đội Sale & KPI</span>
             </el-menu-item>
-            
-            <el-menu-item index="/admin/crm/automation/dashboard" v-if="hasPermission('CRM_AUTOMATION_VIEW')">
+
+            <el-menu-item
+              index="/admin/crm/automation/dashboard"
+              v-if="hasPermission('CRM_AUTOMATION_VIEW')"
+            >
               <el-icon><Promotion /></el-icon>
               <span>Tổng đài Automation</span>
             </el-menu-item>
-            
-            <el-menu-item index="/admin/crm/settings" v-if="hasPermission('CRM_SETTING_VIEW')">
+
+            <el-menu-item
+              index="/admin/crm/automation/templates"
+              v-if="hasPermission('CRM_AUTOMATION_VIEW')"
+            >
+              <el-icon><Document /></el-icon>
+              <span>Quản lý Mẫu Giao Tiếp</span>
+            </el-menu-item>
+
+            <el-menu-item
+              index="/admin/crm/automation/segments"
+              v-if="hasPermission('CRM_AUTOMATION_VIEW')"
+            >
+              <el-icon><Target /></el-icon>
+              <span>Phân Khúc Khách Hàng</span>
+            </el-menu-item>
+
+            <el-menu-item
+              index="/admin/crm/automation/campaigns"
+              v-if="hasPermission('CRM_AUTOMATION_VIEW')"
+            >
+              <el-icon><Megaphone /></el-icon>
+              <span>Quản lý Kịch Bản</span>
+            </el-menu-item>
+
+            <el-menu-item
+              index="/admin/crm/automation/blacklist"
+              v-if="hasPermission('CRM_AUTOMATION_VIEW')"
+            >
+              <el-icon><Box /></el-icon>
+              <span>Danh sách đen (Blacklist)</span>
+            </el-menu-item>
+
+            <el-menu-item
+              index="/admin/crm/automation/settings"
+              v-if="hasPermission('CRM_AUTOMATION_MANAGE')"
+            >
+              <el-icon><Connection /></el-icon>
+              <span>Cấu hình Tích hợp</span>
+            </el-menu-item>
+
+            <el-menu-item
+              index="/admin/crm/settings"
+              v-if="hasPermission('CRM_SETTING_VIEW')"
+            >
               <el-icon><Setting /></el-icon>
               <span>Cấu hình CRM</span>
             </el-menu-item>
@@ -297,12 +402,18 @@ onMounted(() => {
       </div>
     </aside>
 
-    <div class="flex-1 flex flex-col transition-all duration-300 min-h-screen"
-      :class="appStore.isCollapse ? 'ml-20' : 'ml-64'">
-      
-      <header class="h-20 bg-white/80 backdrop-blur-md border-b border-gray-100 flex items-center justify-between px-8 sticky top-0 z-10">
+    <div
+      class="flex-1 flex flex-col transition-all duration-300 min-h-screen"
+      :class="appStore.isCollapse ? 'ml-20' : 'ml-64'"
+    >
+      <header
+        class="h-20 bg-white/80 backdrop-blur-md border-b border-gray-100 flex items-center justify-between px-8 sticky top-0 z-10"
+      >
         <div class="flex items-center gap-6">
-          <button @click="appStore.toggleSidebar" class="p-2 hover:bg-gray-100 rounded-xl text-gray-500 transition-colors">
+          <button
+            @click="appStore.toggleSidebar"
+            class="p-2 hover:bg-gray-100 rounded-xl text-gray-500 transition-colors"
+          >
             <el-icon class="w-5 h-5 flex items-center justify-center">
               <component :is="appStore.isCollapse ? Expand : Fold" />
             </el-icon>
@@ -310,16 +421,25 @@ onMounted(() => {
         </div>
 
         <div class="flex items-center gap-5">
-          <el-popover v-model:visible="isNotificationVisible" placement="bottom-end" :width="350" trigger="click"
-            popper-style="padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); border: 1px solid #f1f5f9;">
+          <el-popover
+            v-model:visible="isNotificationVisible"
+            placement="bottom-end"
+            :width="350"
+            trigger="click"
+            popper-style="padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); border: 1px solid #f1f5f9;"
+          >
             <template #reference>
-              <button class="relative p-2.5 bg-gray-50 hover:bg-gray-100 rounded-full text-gray-600 transition-all duration-200 focus:outline-none cursor-pointer">
+              <button
+                class="relative p-2.5 bg-gray-50 hover:bg-gray-100 rounded-full text-gray-600 transition-all duration-200 focus:outline-none cursor-pointer"
+              >
                 <el-icon :size="22" class="flex items-center justify-center">
                   <Bell />
                 </el-icon>
-                <span v-if="unreadCount > 0"
-                  class="absolute top-0 right-0 transform translate-x-1/4 -translate-y-1/4 w-5 h-5 bg-[#FF3B30] text-white text-[10px] font-black flex items-center justify-center rounded-full border-2 border-white shadow-sm">
-                  {{ unreadCount > 99 ? '99+' : unreadCount }}
+                <span
+                  v-if="unreadCount > 0"
+                  class="absolute top-0 right-0 transform translate-x-1/4 -translate-y-1/4 w-5 h-5 bg-[#FF3B30] text-white text-[10px] font-black flex items-center justify-center rounded-full border-2 border-white shadow-sm"
+                >
+                  {{ unreadCount > 99 ? "99+" : unreadCount }}
                 </span>
               </button>
             </template>
@@ -337,7 +457,6 @@ onMounted(() => {
           </transition>
         </router-view>
       </main>
-
     </div>
   </div>
 </template>
@@ -375,7 +494,9 @@ onMounted(() => {
 :deep(.el-menu-item.is-active) {
   background-color: #2563eb !important;
   color: white !important;
-  box-shadow: 0 10px 15px -3px rgba(37, 99, 235, 0.3), 0 4px 6px -4px rgba(37, 99, 235, 0.3);
+  box-shadow:
+    0 10px 15px -3px rgba(37, 99, 235, 0.3),
+    0 4px 6px -4px rgba(37, 99, 235, 0.3);
 }
 
 :deep(.el-menu-item.is-active .el-icon) {
