@@ -1,3 +1,4 @@
+// frontend/src/modules/customer_relationship_management/pages/CrmStaffManagerPage.vue
 <template>
   <div class="p-6 max-w-7xl mx-auto min-h-[calc(100vh-80px)]">
     
@@ -270,7 +271,6 @@
             <el-radio-group v-model="activeRoleTab" class="mb-6 crm-staff-tabs">
               <el-radio-button label="bulk">Cấp Hàng Loạt (Bulk)</el-radio-button>
               <el-radio-button label="manual">Gán Thủ Công (Tìm kiếm)</el-radio-button>
-              <el-radio-button label="automation">Tự Động Hóa (Automation)</el-radio-button>
               <el-radio-button label="guide">Hướng dẫn (FAQ)</el-radio-button>
             </el-radio-group>
 
@@ -338,45 +338,10 @@
                       </el-radio>
                     </el-radio-group>
                   </el-form-item>
-                  
                   <el-button type="primary" class="w-full !rounded-xl !bg-indigo-600 !border-none !font-bold mt-4" size="large" :loading="store.isAssigning" :disabled="!manualAssignForm.userId || !manualAssignForm.roleName" @click="handleManualAssign">
                     Xác nhận Bổ Nhiệm
                   </el-button>
                 </el-form>
-              </div>
-            </div>
-
-            <div v-if="activeRoleTab === 'automation'" class="animate-fade-in max-w-4xl mx-auto mt-6">
-              <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                <div class="flex justify-between items-center mb-6">
-                  <div>
-                    <h3 class="font-black text-slate-800 text-xl">Luật Tự Động Phân Quyền</h3>
-                    <p class="text-slate-500 mt-1 text-sm">Hệ thống sẽ quét mỗi 60 giây và tự động cấp quyền/tạo profile cho nhân sự.</p>
-                  </div>
-                  <el-button type="primary" disabled class="!bg-indigo-600 !border-none !rounded-xl font-bold shadow-md">Thêm Luật Mới (Comming Soon)</el-button>
-                </div>
-
-                <el-table :data="automationRules" v-loading="isLoadingRules" border class="!rounded-xl shadow-sm">
-                  <el-table-column label="Tên quy tắc" prop="ruleName" min-width="200">
-                    <template #default="{ row }"><span class="font-bold text-slate-700">{{ row.ruleName }}</span></template>
-                  </el-table-column>
-                  <el-table-column label="Điều kiện" min-width="200">
-                    <template #default="{ row }">
-                      <el-tag size="small" type="warning" class="!font-bold !rounded mr-2">{{ row.conditionType }}</el-tag>
-                      <span class="font-medium text-slate-600">{{ row.conditionValue }}</span>
-                    </template>
-                  </el-table-column>
-                  <el-table-column label="Quyền tự cấp" prop="assignRoleName" width="150" align="center">
-                    <template #default="{ row }">
-                      <el-tag type="success" effect="dark" class="!font-bold !rounded-md">{{ row.assignRoleName }}</el-tag>
-                    </template>
-                  </el-table-column>
-                  <el-table-column label="Bật/Tắt" width="100" align="center">
-                    <template #default="{ row }">
-                      <el-switch v-model="row.isActive" @change="toggleAutomationRule(row)" style="--el-switch-on-color: #10b981;" />
-                    </template>
-                  </el-table-column>
-                </el-table>
               </div>
             </div>
 
@@ -626,35 +591,27 @@ const settingsStore = useCrmSettingsStore();
 const activeTab = ref('capacity'); 
 const activeRoleTab = ref('bulk'); 
 
-// Hàm xử lý chặn chọn ngày quá khứ cho DatePicker (TS)
 const disabledPastDates = (time: Date) => {
   return time.getTime() < Date.now() - 86400000;
 };
 
-// --- STATES MODAL CHIA SỐ ---
 const showDistributeModal = ref(false);
 const selectedPipelineId = ref<number | null>(null);
 
-// --- STATES PHÂN QUYỀN ---
 const selectedNoRoleUsers = ref<any[]>([]);
 const manualAssignForm = reactive({ userId: null, roleName: '' });
 const isSearchingUsers = ref(false);
 const searchResultUsers = ref<any[]>([]);
-const automationRules = ref<any[]>([]);
-const isLoadingRules = ref(false);
 
-// --- RADAR STATE ---
 const radarPipelineId = ref<number | null>(null);
 
 const loadRadarStats = () => {
   if (radarPipelineId.value) store.fetchPipelineStaffStatsAction(radarPipelineId.value);
 };
 
-// --- TRẠNG THÁI BỘ LỌC KPI ---
 const filterKpiType = ref('MONTH'); 
 const filterKpiValue = ref(dayjs().format('MM-YYYY')); 
 
-// --- STATES LUỒNG MỚI (ĐA SỨC CHỨA) ---
 const showPipelineModal = ref(false);
 const selectedPipelinesForAssign = ref<number[]>([]);
 const assignPipelineForm = reactive({ 
@@ -666,7 +623,6 @@ const affectedLeadsCount = ref(0);
 const danglingAction = ref('KEEP'); 
 const newAssigneeIdForRevocation = ref<number | null>(null);
 
-// --- STATES REASSIGN (CHUYỂN KHÁCH) ---
 const showReassignModal = ref(false);
 const isLoadingStaffLeads = ref(false);
 const sourceStaffLeads = ref<any[]>([]);
@@ -674,7 +630,6 @@ const reassignSelectedLeads = ref<any[]>([]);
 const reassignForm = reactive({ sourceStaffId: 0, newAssigneeId: null as number | null });
 const selectedLeadsByPipeline = ref<Record<string, any[]>>({});
 
-// --- STATES KPI THỦ CÔNG & REVISE & IMPORT ---
 const showKpiModal = ref(false);
 const currentEditKpiId = ref<number | null>(null);
 const kpiForm = reactive({ salesId: 0, periodType: '', targetPeriod: '', targetLeads: 0, targetRevenue: 0, deadline: '' });
@@ -688,23 +643,17 @@ onMounted(() => {
   settingsStore.fetchPipelines(); 
   loadKpis();
   store.fetchNoRoleUsers(); 
-  loadAutomationRules(); // 🌟 Đã bật lại tải luật tự động
 });
 
 const hasDraftKpis = computed(() => {
   return store.kpiList.some(k => k.status === 'DRAFT');
 });
 
-// =====================================
-// 🌟 LOGIC PHÂN QUYỀN (ROLE ASSIGNMENT)
-// =====================================
-
 const searchNoRoleUsers = async (query: string) => {
   if (query && query.length >= 2) {
     isSearchingUsers.value = true;
     try {
       const res: any = await crmStaffManagerService.searchUsersNoRole(query);
-      // Đã sửa bóc tách Payload chuẩn xác
       searchResultUsers.value = res.data?.result || res.result || [];
     } catch (e) {
       console.error(e);
@@ -713,27 +662,6 @@ const searchNoRoleUsers = async (query: string) => {
     }
   } else {
     searchResultUsers.value = [];
-  }
-};
-
-const loadAutomationRules = async () => {
-  isLoadingRules.value = true;
-  try {
-    const res: any = await crmStaffManagerService.getAutomationRules();
-    // Đã sửa bóc tách Payload chuẩn xác
-    automationRules.value = res.data?.result || res.result || [];
-  } finally {
-    isLoadingRules.value = false;
-  }
-};
-
-const toggleAutomationRule = async (row: any) => {
-  try {
-    await crmStaffManagerService.toggleAutomationRule(row.id, row.isActive);
-    ElMessage.success("Đã cập nhật trạng thái luật");
-  } catch (e) {
-    row.isActive = !row.isActive; // Revert nếu lỗi
-    ElMessage.error("Lỗi cập nhật");
   }
 };
 
@@ -764,9 +692,6 @@ const handleManualAssign = async () => {
   }
 };
 
-// =====================================
-// PHÂN CÔNG LUỒNG ĐA SỨC CHỨA
-// =====================================
 const getPipelineName = (pid: number | string) => {
   if (pid === 'UNKNOWN') return '⚠️ KHÁCH BỊ LỖI (CHƯA CÓ LUỒNG)';
   const p = settingsStore.pipelines.find(x => x.id == pid); 
@@ -836,9 +761,6 @@ const handleConfirmDistribute = async () => {
   if (success) showDistributeModal.value = false;
 };
 
-// =====================================
-// LOGIC KPI ĐA KỲ
-// =====================================
 const loadKpis = () => { if (filterKpiType.value && filterKpiValue.value) store.fetchKpis(filterKpiType.value, filterKpiValue.value); };
 const getStaffKpi = (staffId: number) => { return store.kpiList.find(k => k.salesId === staffId); };
 
@@ -948,9 +870,6 @@ const handleCancelKpiRevision = (kpiId?: number) => {
   }).catch(() => {});
 };
 
-// =====================================
-// LOGIC REASSIGN (CHUYỂN KHÁCH)
-// =====================================
 const groupedStaffLeads = computed(() => {
   const groups: Record<string, any[]> = {};
   sourceStaffLeads.value.forEach(lead => {
@@ -992,7 +911,6 @@ const handleReassign = async () => {
   if (success) showReassignModal.value = false;
 };
 
-// --- UTILS UI ---
 const formatCurrency = (value?: number) => {
   if (!value) return '0 ₫';
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);

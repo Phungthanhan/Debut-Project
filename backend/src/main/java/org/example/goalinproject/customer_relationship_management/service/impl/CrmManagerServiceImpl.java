@@ -38,8 +38,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     private final CrmPipelineRepository crmPipelineRepository;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
-    private final CrmRoleAutomationRuleRepository crmRoleAutomationRuleRepository;
-
 
     @Override
     @Transactional(readOnly = true)
@@ -991,75 +989,5 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                         .email(u.getEmail())
                         .build())
                 .collect(Collectors.toList());
-    }
-
-    // --- 2. Bật tắt luật ---
-    @Override
-    public List<CrmRoleAutomationRule> getAutomationRules() {
-        return crmRoleAutomationRuleRepository.findAll();
-    }
-
-    @Override
-    @Transactional
-    public void toggleAutomationRule(Long ruleId, Boolean isActive, Long adminId) {
-        CrmRoleAutomationRule rule = crmRoleAutomationRuleRepository.findById(ruleId).orElseThrow();
-        rule.setIsActive(isActive);
-        crmRoleAutomationRuleRepository.save(rule);
-    }
-
-    // --- 3. ĐỘNG CƠ TỰ ĐỘNG HÓA CHẠY NGẦM MỖI PHÚT ---
-    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60000) // Chạy mỗi 1 phút
-    @Transactional
-    public void executeRoleAutomationRules() {
-        List<CrmRoleAutomationRule> rules = crmRoleAutomationRuleRepository.findByIsActiveTrue();
-        if (rules.isEmpty()) return;
-
-        // Chỉ quét 100 user mới nhất chưa có quyền để tránh nặng DB
-        List<User> pendingUsers = userRepository.findByStatus(UserStatus.ACTIVE).stream()
-                .filter(u -> u.getRoles().stream().noneMatch(r -> r.getName().equals("SALE") || r.getName().equals("OFFICE_STAFF")))
-                .sorted(java.util.Comparator.comparing(User::getId).reversed())
-                .limit(100)
-                .collect(Collectors.toList());
-
-        boolean hasChanges = false;
-
-        for (User user : pendingUsers) {
-            for (CrmRoleAutomationRule rule : rules) {
-                if ("EMAIL_DOMAIN".equals(rule.getConditionType()) && user.getEmail() != null) {
-                    if (user.getEmail().toLowerCase().endsWith(rule.getConditionValue().toLowerCase())) {
-
-                        Role targetRole = roleRepository.findByName(rule.getAssignRoleName()).orElse(null);
-                        if (targetRole != null && !user.getRoles().contains(targetRole)) {
-                            // 1. Cấp quyền
-                            user.getRoles().add(targetRole);
-
-                            // 2. Khởi tạo Profile bắt buộc
-                            if (!saleProfileRepository.existsByUserId(user.getId())) {
-                                CrmSaleProfile newProfile = CrmSaleProfile.builder()
-                                        .userId(user.getId())
-                                        .maxLeadsCapacity(10)
-                                        .currentLeadsCount(0)
-                                        .isAutoReceive(false)
-                                        .build();
-                                saleProfileRepository.save(newProfile);
-                            }
-
-                            // 3. Ghi vết
-                            auditLogRepository.save(CrmAuditLog.builder()
-                                    .actionType("AUTO_ASSIGN_ROLE")
-                                    .description("Hệ thống tự động gán quyền " + targetRole.getName() + " theo luật: " + rule.getRuleName())
-                                    .targetUserId(user.getId())
-                                    .createdBy(null)
-                                    .build());
-
-                            hasChanges = true;
-                            break; // Xong 1 user thì qua người tiếp theo
-                        }
-                    }
-                }
-            }
-        }
-
-        if (hasChanges) userRepository.saveAll(pendingUsers);
     }
 }

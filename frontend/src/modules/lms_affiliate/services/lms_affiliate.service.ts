@@ -90,4 +90,8 @@ export const lmsAffiliateService = {
   cancelQuizAttempt(quizId: number) {
     return request.post<any, any>(`${BASE_URL}/quizzes/${quizId}/cancel`);
   },
+  // 🔥 THÊM MỚI: API Xem lại bài thi (Bao gồm đáp án và nhận xét)
+  getQuizReviewDetail(courseId: number) {
+    return request.get<any, any>(`${BASE_URL}/courses/${courseId}/quiz/review`);
+  },
 };

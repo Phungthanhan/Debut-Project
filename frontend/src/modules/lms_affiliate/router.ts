@@ -37,5 +37,14 @@ export const lmsAffiliateRoutes: RouteRecordRaw[] = [
     name: 'AffiliateLeaderboard',
     component: () => import('./pages/AffiliateLeaderboardPage.vue'), 
     meta: { title: 'Bảng Vàng Vinh Danh', requiresAuth: true }
-  }
+  },
+  {
+    path: ':id/quiz-review',
+    name: 'AffiliateQuizReview',
+    component: () => import('../lms_affiliate/pages/AffiliateQuizReviewPage.vue'),
+    meta: {
+      title: 'Xem lại bài thi',
+      requiresAuth: true
+    }
+  },
 ];

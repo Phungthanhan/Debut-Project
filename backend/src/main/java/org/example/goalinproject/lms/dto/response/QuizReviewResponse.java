@@ -23,6 +23,7 @@ public class QuizReviewResponse {
         private Long id;
         private String content;
         private String questionType; // SINGLE_CHOICE, MULTIPLE_CHOICE, ESSAY
+        private String gradingMode; // 🌟 THÊM DÒNG NÀY
 
         // Đáp án từ hệ thống (kèm cờ isCorrect để bôi xanh)
         private List<OptionReviewDto> options;
