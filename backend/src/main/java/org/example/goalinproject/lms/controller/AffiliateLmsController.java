@@ -183,4 +183,20 @@ public class AffiliateLmsController {
                 .message("Đã hủy bài thi")
                 .build();
     }
+
+    // =========================================================
+    // API 3.12: XEM LẠI BÀI THI & FEEDBACK CHUYÊN GIA
+    // =========================================================
+    @GetMapping("/courses/{id}/quiz/review")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<QuizReviewResponse> getQuizReviewDetail(
+            @PathVariable("id") Long courseId,
+            @CurrentUser User user) {
+
+        return ApiResponse.<QuizReviewResponse>builder()
+                .code(1000)
+                .message("Lấy dữ liệu bài thi gốc thành công")
+                .result(lmsService.getQuizReviewDetail(courseId, user.getId()))
+                .build();
+    }
 }

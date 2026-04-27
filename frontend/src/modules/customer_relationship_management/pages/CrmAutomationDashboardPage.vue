@@ -46,7 +46,7 @@
 
       <div class="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm relative overflow-hidden">
         <div class="absolute right-0 top-0 bottom-0 w-2 bg-rose-500"></div>
-        <h3 class="text-slate-400 font-bold uppercase tracking-widest text-xs mb-2">Blacklist / Khóa Mõm</h3>
+        <h3 class="text-slate-400 font-bold uppercase tracking-widest text-xs mb-2">Blacklist / Danh sách đen</h3>
         <div class="flex items-end gap-2">
           <span class="text-5xl font-black text-rose-500">{{ store.metrics.totalBlacklisted }}</span>
           <span class="text-slate-500 font-medium mb-1">người</span>
