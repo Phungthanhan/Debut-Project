@@ -75,7 +75,9 @@ const { unreadCount } = storeToRefs(notificationStore);
 const hasPermission = (permissionCode: string) => {
   const roles = authStore.user?.roles || [];
   if (roles.includes("SUPER_ADMIN")) return true;
-  const permissions = authStore.user?.permissions || [];
+  
+  // 🔥 CHỈ CẦN SỬA DÒNG NÀY: Trỏ vào state gốc của authStore
+  const permissions = authStore.permissions || [];
   return permissions.includes(permissionCode);
 };
 
@@ -92,6 +94,10 @@ const isNotificationVisible = ref(false);
 
 onMounted(() => {
   notificationStore.fetchNotifications(true);
+
+  // Thêm 2 dòng này để test:
+  console.log("Quyền ở Root State:", authStore.permissions);
+  console.log("Quyền ở User State:", authStore.user?.permissions);
 });
 </script>
 
