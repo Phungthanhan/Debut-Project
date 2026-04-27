@@ -36,16 +36,16 @@ public class SecurityConfig {
             "/api-docs/**",
             "/public/**",
             "/google/callback",
-            "/api/v1/ws-crm/**",
+            "/ws-crm/**",
             "/ws-crm/**",
             "/jobs/**",
-            "/api/v1/public/track/**",
             "/public/track/**",
-            "/api/v1/public/webhooks/**",
+            "/public/track/**",
             "/public/webhooks/**",
-            // 🔥 1. THÊM DÒNG NÀY ĐỂ MỞ KHÓA API LẤY DANH SÁCH BÀI TEST CHO KHÁCH
+            "/public/webhooks/**",
+            "/ws-crm/**",
             "/disc/templates/available",
-            "/disc/templates/**" // Mở thêm dấu ** để phòng hờ có path variable
+            "/disc/templates/**",
     };
 
     /**
