@@ -22,35 +22,31 @@ public class CustomJwtAuthenticationConverter implements Converter<Jwt, Abstract
 
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
-        // 1. Lấy chuỗi scope từ Token (Ví dụ: "ROLE_ADMIN ROLE_INSTRUCTOR")
         String scope = jwt.getClaimAsString("scope");
-
         Set<GrantedAuthority> authorities = new HashSet<>();
 
-        if (scope != null && !scope.isEmpty()) {
-            String[] roles = scope.split(" ");
+        if (scope != null && !scope.trim().isEmpty()) {
+            String[] roles = scope.trim().split("\\s+");
 
             for (String roleName : roles) {
-                // A. Thêm Role vào Authority (Giữ nguyên "ROLE_ADMIN")
+                if (roleName == null || roleName.trim().isEmpty()) {
+                    continue;
+                }
                 authorities.add(new SimpleGrantedAuthority(roleName));
 
-                // B. Fetch Permission từ DB dựa trên Role
-                // Cắt bỏ "ROLE_" để lấy tên gốc: "ROLE_ADMIN" -> "ADMIN"
                 String rawRoleName = roleName.replace("ROLE_", "");
-
-                // Gọi Service lấy quyền
                 List<String> permissions = permissionService.getPermissionsByRole(rawRoleName);
 
                 if (permissions != null) {
                     for (String permissionCode : permissions) {
-                        // Thêm quyền vào list (VD: DISC_TEMPLATE_CREATE)
-                        authorities.add(new SimpleGrantedAuthority(permissionCode));
+                        if (permissionCode != null && !permissionCode.trim().isEmpty()) {
+                            authorities.add(new SimpleGrantedAuthority(permissionCode.trim()));
+                        }
                     }
                 }
             }
         }
 
-        // Trả về Token chứa cả ROLE lẫn Permission
         return new JwtAuthenticationToken(jwt, authorities);
     }
 }

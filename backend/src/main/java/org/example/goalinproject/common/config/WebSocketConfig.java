@@ -57,27 +57,29 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                     }
 
                     if (token != null && token.startsWith("Bearer ")) {
-                        token = token.substring(7);
+                        // 🔥 1. Cắt chuỗi và loại bỏ mọi khoảng trắng thừa
+                        token = token.substring(7).trim();
 
-                        try {
-                            // 🔥 1. Đưa Token cho JwtDecoder giải mã
-                            Jwt jwt = jwtDecoder.decode(token);
+                        // 🔥 2. CHỐT CHẶN: Đảm bảo token không bị rỗng
+                        if (!token.isEmpty()) {
+                            try {
+                                // Đưa Token cho JwtDecoder giải mã
+                                Jwt jwt = jwtDecoder.decode(token);
 
-                            // 🔥 2. Lấy User ID ra.
-                            // Thường trong Spring Security, ID hoặc Username được lưu ở Subject.
-                            // LƯU Ý: Nếu ID của bạn không lưu ở Subject mà lưu ở claim khác (VD: "userId"),
-                            // hãy đổi thành: Long userId = jwt.getClaim("userId");
-                            Long userId = jwt.getClaim("userId");
-                            if (accessor.getSessionAttributes() != null) {
-                                accessor.getSessionAttributes().put("USER_ID", userId);
-                                System.out.println("✅ [WebSocket] Auth Success - User ID: " + userId);
+                                // Lấy User ID ra
+                                Long userId = jwt.getClaim("userId");
+                                if (accessor.getSessionAttributes() != null) {
+                                    accessor.getSessionAttributes().put("USER_ID", userId);
+                                    System.out.println("✅ [WebSocket] Auth Success - User ID: " + userId);
+                                }
+
+                            } catch (Exception e) {
+                                // 🔥 3. Dùng Exception e ĐỂ TÓM MỌI LOẠI LỖI (Bao gồm cả JwtException và IllegalArgumentException)
+                                // Nhờ vậy đường ống WebSocket sẽ không bao giờ bị sập
+                                System.err.println("❌ [WebSocket] Lỗi giải mã JWT: " + e.getMessage());
                             }
-
-                        } catch (JwtException e) {
-                            // Bắt lỗi nếu Token hết hạn, sai chữ ký, hoặc đã bị Logout (BadJwtException)
-                            System.err.println("❌ [WebSocket] Lỗi giải mã JWT (Token rác/Hết hạn): " + e.getMessage());
-                        } catch (NumberFormatException e) {
-                            System.err.println("❌ [WebSocket] Lỗi ép kiểu: Subject của JWT không phải là dạng số (Long)!");
+                        } else {
+                            System.out.println("⚠️ [WebSocket] Token bị rỗng (Chỉ có chữ Bearer)!");
                         }
                     } else {
                         System.out.println("⚠️ [WebSocket] Client kết nối mà không gửi Token!");

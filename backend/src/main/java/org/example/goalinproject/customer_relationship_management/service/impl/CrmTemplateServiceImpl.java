@@ -143,6 +143,7 @@ public class CrmTemplateServiceImpl implements CrmTemplateService {
 
                     // 🌟 CHUẨN PAYLOAD: Dùng CustomCampaignPayload cho biến động CRM
                     NotificationPayloads.CustomCampaignPayload payload = new NotificationPayloads.CustomCampaignPayload(
+                            null,
                             recipient,
                             testVariables
                     );

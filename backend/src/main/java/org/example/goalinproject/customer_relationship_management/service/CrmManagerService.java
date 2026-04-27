@@ -2,12 +2,10 @@ package org.example.goalinproject.customer_relationship_management.service;
 
 import org.example.goalinproject.customer_relationship_management.dto.request.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.*;
-import org.example.goalinproject.entity.CrmRoleAutomationRule;
 import org.example.goalinproject.entity.User;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Set;
 
 public interface CrmManagerService {
     List<StaffStatusResponse> getAllStaffStatus();
@@ -49,6 +47,4 @@ public interface CrmManagerService {
     List<NoRoleUserResponse> getUsersWithoutCrmRole();
     void assignRoles(RoleAssignRequest request, Long adminId);
     List<NoRoleUserResponse> searchUsersWithoutCrmRole(String keyword);
-    List<CrmRoleAutomationRule> getAutomationRules();
-    void toggleAutomationRule(Long ruleId, Boolean isActive, Long adminId);
 }

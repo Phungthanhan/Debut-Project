@@ -34,6 +34,8 @@ public class CrmWorkflowExecutionService {
     // INJECT THÊM SERVICE NÀY ĐỂ ROBOT GỌI HÀM LỌC PHÂN KHÚC
     private final CrmSegmentService segmentService;
 
+    private final CrmMarketingInteractionRepository interactionRepository;
+
     // =========================================================================
     // 🤖 ROBOT 1: QUÉT PHÂN KHÚC ĐỂ TÌM KHÁCH MỚI NHÉT VÀO LUỒNG
     // =========================================================================
@@ -59,7 +61,7 @@ public class CrmWorkflowExecutionService {
                                 .campaignId(campaign.getId())
                                 .leadId(lead.getId())
                                 .currentNodeId(campaign.getEntryNodeId())
-                                .status("ACTIVE")
+                                .status("WAITING")
                                 .executeAt(LocalDateTime.now())
                                 .build();
                         enrollmentRepository.save(newEnrollment);
@@ -80,7 +82,7 @@ public class CrmWorkflowExecutionService {
         LocalDateTime now = LocalDateTime.now();
         // TÌM TIẾN TRÌNH ACTIVE VÀ ĐẾN GIỜ CHẠY
         List<CrmAutomationEnrollment> pendingList = enrollmentRepository
-                .findByStatusAndExecuteAtLessThanEqual("ACTIVE", now);
+                .findByStatusAndExecuteAtLessThanEqual("WAITING", now);
 
         if (pendingList.isEmpty()) return;
 
@@ -139,40 +141,48 @@ public class CrmWorkflowExecutionService {
                     break;
                 }
 
-                Long brevoTemplateId = Long.valueOf(config.get("templateId").toString());
-                CrmTemplate template = crmTemplateRepository.findByProviderTemplateIdAndChannel(String.valueOf(brevoTemplateId), "EMAIL")
-                        .orElse(null);
-
-                Map<String, Object> dynamicVariables;
-                if (template != null) {
-                    dynamicVariables = buildDynamicVariablesForLead(lead, template.getRequiredVariables());
-                } else {
-                    dynamicVariables = new HashMap<>(); // Fail-safe
+                Object templateIdObj = config.get("templateId");
+                if (templateIdObj == null || templateIdObj.toString().isEmpty()) {
+                    log.warn("🛑 Node gửi Email nhưng chưa được chọn Template! Bỏ qua Lead ID {}", lead.getId());
+                    break; // Hoặc ném Exception tùy logic của bạn
                 }
+                Long internalTemplateId = Long.valueOf(templateIdObj.toString());
 
-                log.info("📧 Đẩy lệnh gửi Email (Mẫu Brevo: {}) cho Lead ID {}", brevoTemplateId, lead.getId());
+                // 🌟 BƯỚC 2: Tìm Template bằng ID NỘI BỘ (findById) chứ không dùng Provider ID nữa
+                CrmTemplate template = crmTemplateRepository.findById(internalTemplateId)
+                        .orElseThrow(() -> new RuntimeException("Mẫu Email (ID nội bộ: " + internalTemplateId + ") không tồn tại!"));
 
-                // 🌟 1. Đóng gói biến động vào Payload chuẩn
+                // 🌟 BƯỚC 3: Móc ID thật của Brevo ra từ Database
+                String providerIdStr = template.getProviderTemplateId();
+                if (providerIdStr == null || providerIdStr.isEmpty()) {
+                    throw new RuntimeException("Mẫu Email này chưa được đồng bộ ID từ Brevo!");
+                }
+                Long actualBrevoTemplateId = Long.valueOf(providerIdStr);
+
+                Map<String, Object> dynamicVariables = buildDynamicVariablesForLead(lead, template.getRequiredVariables());
+
+                log.info("📧 Đẩy lệnh gửi Email (ID thật trên Brevo: {}) cho Lead ID {}", actualBrevoTemplateId, lead.getId());
+
+                // 🌟 Đóng gói Payload
                 NotificationPayloads.CustomCampaignPayload payload = new NotificationPayloads.CustomCampaignPayload(
+                        enrollment.getCampaignId(),
                         lead.getFullName() != null ? lead.getFullName() : "Khách hàng",
                         dynamicVariables
                 );
-                // 🌟 2. Gọi Facade bằng Payload thay vì Map
+
                 if (lead.getStudentId() != null) {
-                    // Gửi cho User đã có tài khoản
                     notificationFacadeService.sendCrmEmailNotification(
                             lead.getStudentId(),
-                            brevoTemplateId,
-                            payload // 🔥 Đã đổi từ dynamicVariables sang payload
+                            actualBrevoTemplateId, // 🔥 Đã đổi thành ID thật của Brevo
+                            payload
                     );
                 } else {
-                    // Gửi cho Khách vãng lai (Guest)
                     String email = extractEmailFromLead(lead);
                     if (email != null && !email.isEmpty()) {
                         notificationFacadeService.sendCrmEmailToGuest(
                                 email,
-                                brevoTemplateId,
-                                payload // 🔥 Đã đổi từ dynamicVariables sang payload
+                                actualBrevoTemplateId, // 🔥 Đã đổi thành ID thật của Brevo
+                                payload
                         );
                     } else {
                         log.warn("⚠️ Lead ID {} không có Email, bỏ qua bước gửi Mail.", lead.getId());
@@ -214,7 +224,53 @@ public class CrmWorkflowExecutionService {
                 break;
 
             case CONDITION:
-                boolean isConditionMet = true; // Phase 1 tạm True
+                String conditionType = config.containsKey("conditionType") ? config.get("conditionType").toString() : "";
+                boolean isConditionMet = false;
+
+                log.info("🔀 Đang kiểm tra rẽ nhánh loại: {} cho Lead ID: {}", conditionType, lead.getId());
+
+                switch (conditionType) {
+                    case "IN_SEGMENT":
+                        if (config.containsKey("segmentId") && config.get("segmentId") != null) {
+                            Long targetSegmentId = Long.valueOf(config.get("segmentId").toString());
+                            // 🌟 Dùng lại hàm Helper có sẵn ở bên dưới của bạn
+                            isConditionMet = checkIsLeadInSegment(lead.getId(), targetSegmentId);
+                        }
+                        break;
+
+                    case "EXPECTED_REVENUE":
+                        if (config.containsKey("operator") && config.get("amount") != null) {
+                            String operator = config.get("operator").toString();
+                            double targetAmount = Double.parseDouble(config.get("amount").toString());
+                            double leadRevenue = lead.getExpectedRevenue() != null ? lead.getExpectedRevenue().doubleValue() : 0.0;
+
+                            if ("GTE".equals(operator)) {
+                                isConditionMet = leadRevenue >= targetAmount; // Lớn hơn hoặc bằng
+                            } else if ("LT".equals(operator)) {
+                                isConditionMet = leadRevenue < targetAmount;  // Nhỏ hơn
+                            }
+                        }
+                        break;
+
+                    case "EMAIL_OPENED":
+                    case "EMAIL_CLICKED":
+                        // 🌟 GỌI XUỐNG DB ĐỂ CHECK LỊCH SỬ THỰC TẾ
+                        log.info("🔍 Đang quét DB kiểm tra [{}] cho Lead {} trong Chiến dịch {}", conditionType, lead.getId(), enrollment.getCampaignId());
+
+                        isConditionMet = interactionRepository.existsByLeadIdAndCampaignIdAndInteractionType(
+                                lead.getId(),
+                                enrollment.getCampaignId(),
+                                conditionType
+                        );
+                        break;
+
+                    default:
+                        log.warn("⚠️ Loại tiêu chí rẽ nhánh [{}] chưa được hỗ trợ!", conditionType);
+                }
+
+                log.info("👉 Kết quả rẽ nhánh: {}", isConditionMet ? "CÓ (TRUE)" : "KHÔNG (FALSE)");
+
+                // Nếu KHÔNG thỏa mãn, ép ID trỏ sang nhánh sai (False Branch)
                 if (!isConditionMet) {
                     nextNodeId = node.getFalseNextNodeId();
                 }

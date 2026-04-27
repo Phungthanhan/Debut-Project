@@ -43,4 +43,7 @@ public interface CrmStageRepository extends JpaRepository<CrmStage, Long> {
     boolean existsByPipelineIdAndIsWonStageTrueAndIdNot(Long pipelineId, Long id);
     boolean existsByPipelineIdAndIsLostStageTrueAndIdNot(Long pipelineId, Long id);
 
+    boolean existsByPipelineIdAndOrderIndex(Long pipelineId, Integer orderIndex);
+    boolean existsByPipelineIdAndOrderIndexAndIdNot(Long pipelineId, Integer orderIndex, Long id);
+
 }

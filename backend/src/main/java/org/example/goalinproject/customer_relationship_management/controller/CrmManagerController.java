@@ -1,5 +1,6 @@
 package org.example.goalinproject.customer_relationship_management.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.annotation.CurrentUser;
 import org.example.goalinproject.common.constant.CrmPermissions;
@@ -7,7 +8,6 @@ import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.customer_relationship_management.dto.request.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.*;
 import org.example.goalinproject.customer_relationship_management.service.CrmManagerService;
-import org.example.goalinproject.entity.CrmRoleAutomationRule;
 import org.example.goalinproject.entity.User;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -63,13 +63,13 @@ public class CrmManagerController {
     // 🌟 ĐÃ SỬA HARDCODE BẰNG @CurrentUser
     @PostMapping("/kpis")
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_MANAGER_KPI + "')")
-    public ApiResponse<Long> createKpi(@RequestBody KpiCreateRequest request, @CurrentUser User user) {
+    public ApiResponse<Long> createKpi(@Valid @RequestBody KpiCreateRequest request, @CurrentUser User user) {
         return ApiResponse.created(managerService.createKpi(request, user.getId()));
     }
 
     @PutMapping("/kpis/{id}")
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_MANAGER_KPI + "')")
-    public ApiResponse<Void> updateKpi(@PathVariable Long id, @RequestBody KpiUpdateRequest request, @CurrentUser User user) {
+    public ApiResponse<Void> updateKpi(@PathVariable Long id, @Valid @RequestBody KpiUpdateRequest request, @CurrentUser User user) {
         managerService.updateKpi(id, request, user.getId());
         return ApiResponse.success("Cập nhật KPI thành công");
     }
@@ -106,7 +106,7 @@ public class CrmManagerController {
 
     @PostMapping("/kpis/bulk")
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_MANAGER_KPI + "')")
-    public ApiResponse<Void> importBulkKpis(@RequestBody KpiBulkCreateRequest request, @CurrentUser User user) {
+    public ApiResponse<Void> importBulkKpis(@Valid @RequestBody KpiBulkCreateRequest request, @CurrentUser User user) {
         managerService.importBulkKpis(request, user.getId());
         return ApiResponse.success("Đã nạp bản nháp KPI thành công");
     }
@@ -120,11 +120,10 @@ public class CrmManagerController {
 
     @PutMapping("/kpis/{id}/revise")
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_MANAGER_KPI + "')")
-    public ApiResponse<Void> reviseKpi(@PathVariable Long id, @RequestBody KpiReviseRequest request, @CurrentUser User user) {
+    public ApiResponse<Void> reviseKpi(@PathVariable Long id, @Valid @RequestBody KpiReviseRequest request, @CurrentUser User user) {
         managerService.reviseKpi(id, request, user.getId());
         return ApiResponse.success("Đã điều chỉnh KPI thành công");
     }
-
     // Dành cho Sale (Nên đặt ở Controller dành riêng cho Sale, ví dụ CrmSaleController)
     @PatchMapping("/kpis/{id}/approve")
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_MANAGER_KPI + "')")
@@ -248,21 +247,5 @@ public class CrmManagerController {
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_MANAGER_STAFF + "')")
     public ApiResponse<List<NoRoleUserResponse>> searchUsersWithoutCrmRole(@RequestParam String keyword) {
         return ApiResponse.success(managerService.searchUsersWithoutCrmRole(keyword));
-    }
-
-    @GetMapping("/roles/automation-rules")
-    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_MANAGER_STAFF + "')")
-    public ApiResponse<List<CrmRoleAutomationRule>> getAutomationRules() {
-        return ApiResponse.success(managerService.getAutomationRules());
-    }
-
-    // Class Request nội bộ dùng tạm cho API toggle
-    public static class ToggleRuleReq { public Long ruleId; public Boolean isActive; }
-
-    @PostMapping("/roles/automation-rules/toggle")
-    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_MANAGER_STAFF + "')")
-    public ApiResponse<Void> toggleAutomationRule(@RequestBody ToggleRuleReq request, @CurrentUser User user) {
-        managerService.toggleAutomationRule(request.ruleId, request.isActive, user.getId());
-        return ApiResponse.success("Đã cập nhật trạng thái luật tự động.");
     }
 }

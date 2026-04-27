@@ -4,12 +4,9 @@ import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.customer_relationship_management.dto.response.PipelineComparisonResponse;
 import org.example.goalinproject.entity.CrmPipeline;
 import org.example.goalinproject.entity.CrmSalesKpi;
-import org.example.goalinproject.repository.CrmLeadRepository;
-import org.example.goalinproject.repository.CrmPipelineRepository;
-import org.example.goalinproject.repository.CrmSalesKpiRepository;
+import org.example.goalinproject.repository.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.AnalyticsResponseDto.*;
 import org.example.goalinproject.customer_relationship_management.service.CrmAnalyticsService;
-import org.example.goalinproject.repository.CrmStageRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,7 +24,8 @@ public class CrmAnalyticsServiceImpl implements CrmAnalyticsService {
     private final CrmLeadRepository crmLeadRepository;
     private final CrmSalesKpiRepository kpiRepository;
     private final CrmStageRepository crmStageRepository;
-    private final CrmPipelineRepository crmPipelineRepository; // 🌟 BẮT BUỘC INJECT THÊM
+    private final CrmActivityRepository activityRepository;
+    private final CrmPipelineRepository crmPipelineRepository;
 
     // 🌟 FIX BUG 1.2: LẤY ĐỘNG PIPELINE THAY VÌ FIX CỨNG 1L
     private Long getTargetPipelineId(Long requestedPipelineId) {
@@ -111,9 +109,25 @@ public class CrmAnalyticsServiceImpl implements CrmAnalyticsService {
         return leaderboard;
     }
 
+    // 🌟 SỬA LỖI 3: Implement logic lấy hoạt động nhân viên bằng Repo mới
     @Override
+    @Transactional(readOnly = true)
     public List<ActivityLogResponse> getStaffActivities(Long staffId, String date) {
-        return new ArrayList<>();
+        // Parse chuỗi "yyyy-MM-dd" thành khoảng thời gian từ 00:00:00 đến 23:59:59
+        java.time.LocalDate localDate = java.time.LocalDate.parse(date);
+        java.time.LocalDateTime startOfDay = localDate.atStartOfDay();
+        java.time.LocalDateTime endOfDay = localDate.atTime(java.time.LocalTime.MAX);
+
+        // Gọi hàm Repo vừa thêm
+        return activityRepository.findByCreatedByAndCreatedAtBetweenOrderByCreatedAtDesc(staffId, startOfDay, endOfDay)
+                .stream()
+                .map(activity -> ActivityLogResponse.builder()
+                        .activityId(activity.getId()) // Sửa tên hàm builder theo đúng tên biến trong DTO
+                        .actionType(activity.getActivityType())
+                        .description(activity.getContent())
+                        .createdAt(activity.getCreatedAt())
+                        .build())
+                .collect(java.util.stream.Collectors.toList());
     }
 
     @Override
@@ -149,11 +163,16 @@ public class CrmAnalyticsServiceImpl implements CrmAnalyticsService {
         List<Object[]> results = crmLeadRepository.getFunnelConversionRate(targetPipelineId, monthYear);
         List<ConversionRateReport> funnel = new ArrayList<>();
 
-        long totalLeads = results.stream().mapToLong(row -> row[2] != null ? ((Number) row[2]).longValue() : 0L).sum();
+        if (results.isEmpty()) {
+            return funnel;
+        }
+
+        long initialLeads = results.get(0)[2] != null ? ((Number) results.get(0)[2]).longValue() : 0L;
 
         for (Object[] row : results) {
             long count = row[2] != null ? ((Number) row[2]).longValue() : 0L;
-            double percentage = totalLeads == 0 ? 0.0 : (double) count / totalLeads * 100;
+
+            double percentage = initialLeads == 0 ? 0.0 : (double) count / initialLeads * 100;
 
             funnel.add(ConversionRateReport.builder()
                     .stageId(row[0] != null ? ((Number) row[0]).longValue() : null)
