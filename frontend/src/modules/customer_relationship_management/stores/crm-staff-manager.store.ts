@@ -127,6 +127,7 @@ export const useCrmStaffManagerStore = defineStore('crmStaffManager', () => {
       await fetchStaffStatus(); 
       return true;
     } catch (error: any) { 
+      // 🌟 LẤY LỖI TỪ BACKEND
       appStore.notifyError(error.response?.data?.message || 'Lỗi điều chuyển khách hàng'); 
       return false; 
     } 

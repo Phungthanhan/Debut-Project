@@ -127,12 +127,5 @@ export const crmStaffManagerService = {
   },
   searchUsersNoRole(keyword: string) {
     return request.get<any, any>(`${BASE_URL}/users/no-role/search`, { params: { keyword } });
-  },
-  // API Tự động hóa
-  getAutomationRules() {
-    return request.get<any, any>(`${BASE_URL}/roles/automation-rules`);
-  },
-  toggleAutomationRule(ruleId: number, isActive: boolean) {
-    return request.post<any, void>(`${BASE_URL}/roles/automation-rules/toggle`, { ruleId, isActive });
   }
 };

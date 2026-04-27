@@ -8,7 +8,6 @@ import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.customer_relationship_management.dto.request.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.*;
 import org.example.goalinproject.customer_relationship_management.service.CrmManagerService;
-import org.example.goalinproject.entity.CrmRoleAutomationRule;
 import org.example.goalinproject.entity.User;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -248,21 +247,5 @@ public class CrmManagerController {
     @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_MANAGER_STAFF + "')")
     public ApiResponse<List<NoRoleUserResponse>> searchUsersWithoutCrmRole(@RequestParam String keyword) {
         return ApiResponse.success(managerService.searchUsersWithoutCrmRole(keyword));
-    }
-
-    @GetMapping("/roles/automation-rules")
-    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_MANAGER_STAFF + "')")
-    public ApiResponse<List<CrmRoleAutomationRule>> getAutomationRules() {
-        return ApiResponse.success(managerService.getAutomationRules());
-    }
-
-    // Class Request nội bộ dùng tạm cho API toggle
-    public static class ToggleRuleReq { public Long ruleId; public Boolean isActive; }
-
-    @PostMapping("/roles/automation-rules/toggle")
-    @PreAuthorize("hasAuthority('" + CrmPermissions.CRM_MANAGER_STAFF + "')")
-    public ApiResponse<Void> toggleAutomationRule(@RequestBody ToggleRuleReq request, @CurrentUser User user) {
-        managerService.toggleAutomationRule(request.ruleId, request.isActive, user.getId());
-        return ApiResponse.success("Đã cập nhật trạng thái luật tự động.");
     }
 }
