@@ -4,9 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.customer_relationship_management.dto.response.PipelineComparisonResponse;
 import org.example.goalinproject.entity.CrmPipeline;
 import org.example.goalinproject.entity.CrmSalesKpi;
-import org.example.goalinproject.repository.CrmLeadRepository;
-import org.example.goalinproject.repository.CrmPipelineRepository;
-import org.example.goalinproject.repository.CrmSalesKpiRepository;
+import org.example.goalinproject.repository.*;
 import org.example.goalinproject.customer_relationship_management.dto.response.AnalyticsResponseDto.*;
 import org.example.goalinproject.customer_relationship_management.service.CrmAnalyticsService;
 import org.springframework.stereotype.Service;
@@ -26,17 +24,18 @@ public class CrmAnalyticsServiceImpl implements CrmAnalyticsService {
     private final CrmLeadRepository crmLeadRepository;
     private final CrmSalesKpiRepository kpiRepository;
     private final CrmStageRepository crmStageRepository;
-    private final CrmPipelineRepository pipelineRepository;
     private final CrmActivityRepository activityRepository;
-    // Giả sử hệ thống đang mặc định lấy báo cáo cho Pipeline có ID = 1 (Ví dụ: Luồng Sale Nội Bộ)
-    // Nếu màn hình Dashboard của bạn có bộ lọc cho phép chọn PipelineId thì bạn truyền nó từ Controller xuống.
-    // Ở đây tôi lấy tạm ID = 1 hoặc lấy ID của Pipeline đầu tiên trong DB để query.
-    private Long getDefaultPipelineId() {
-        return pipelineRepository.findByIsActiveTrue() // Gọi hàm lấy danh sách active từ Repo của bạn
-                .stream()
-                .findFirst() // Lấy phần tử đầu tiên
-                .map(p -> p.getId()) // Trả về ID
-                .orElseThrow(() -> new RuntimeException("Hệ thống chưa có Pipeline nào hoạt động. Vui lòng cấu hình ít nhất 1 Pipeline!"));
+    private final CrmPipelineRepository crmPipelineRepository;
+
+    // 🌟 FIX BUG 1.2: LẤY ĐỘNG PIPELINE THAY VÌ FIX CỨNG 1L
+    private Long getTargetPipelineId(Long requestedPipelineId) {
+        if (requestedPipelineId != null) return requestedPipelineId;
+
+        // Lấy luồng đầu tiên trong DB nếu Frontend không truyền
+        return crmPipelineRepository.findAll().stream()
+                .findFirst()
+                .map(CrmPipeline::getId)
+                .orElseThrow(() -> new RuntimeException("Hệ thống chưa có Pipeline nào."));
     }
 
     @Override
