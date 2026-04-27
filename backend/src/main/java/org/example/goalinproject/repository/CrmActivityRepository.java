@@ -13,8 +13,8 @@ import java.util.List;
 
 @Repository
 public interface CrmActivityRepository extends JpaRepository<CrmActivity, Long> {
-    List<CrmActivity> findByLeadIdOrderByCreatedAtDesc(Long leadId);
-
+    // 🌟 BỔ SUNG HÀM NÀY ĐỂ LẤY LỊCH SỬ HOẠT ĐỘNG CỦA SALE TRONG NGÀY
+    List<CrmActivity> findByCreatedByAndCreatedAtBetweenOrderByCreatedAtDesc(Long createdBy, LocalDateTime startDate, LocalDateTime endDate);
     @Modifying
     @Query("DELETE FROM CrmActivity a WHERE a.leadId = :leadId")
     void deleteByLeadId(@Param("leadId") Long leadId);

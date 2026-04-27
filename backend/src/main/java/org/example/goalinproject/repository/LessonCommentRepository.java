@@ -27,4 +27,10 @@ public interface LessonCommentRepository extends JpaRepository<LessonComment, Lo
 
     // Đếm xem câu hỏi này đã có câu trả lời nào chưa
     long countByParentId(Long parentId);
+
+    // Lấy toàn bộ các câu trả lời của 1 câu hỏi gốc (Phục vụ hiển thị Thread Chat)
+    List<LessonComment> findByParentIdOrderByCreatedAtAsc(Long parentId);
+
+    // Xóa toàn bộ câu trả lời con khi câu hỏi gốc bị xóa (Tránh mồ côi dữ liệu)
+    void deleteByParentId(Long parentId);
 }

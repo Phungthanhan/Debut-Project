@@ -11,7 +11,6 @@ export const lmsAdminRoutes: RouteRecordRaw[] = [
       requiresStaff: true
     }
   },
-  // 🔥 THÊM ROUTE MỚI CHO QUẢN LÝ HỎI ĐÁP (Q&A)
   {
     path: 'lms-qa',
     name: 'AdminLmsQA',

@@ -15,4 +15,8 @@ public class QuizStartResponse {
     private Integer timeLimit;
 
     private List<QuizStartQuestionResponse> questions;
+
+    // Thêm trường này vào DTO
+    private Long remainingSeconds;
+
 }

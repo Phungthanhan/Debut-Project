@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -27,4 +28,9 @@ public class WorkshopResponse {
     private String instructorEmail;
     private String operatorName;
     private String operatorEmail;
+    private String rejectionReason;
+    private String zaloGroupLink;
+    private Integer maxParticipants;
+    private List<Integer> targetStudentGrades;
+    private String conversionCtaLink;
 }

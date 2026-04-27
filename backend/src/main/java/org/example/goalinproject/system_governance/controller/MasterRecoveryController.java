@@ -33,14 +33,11 @@ public class MasterRecoveryController {
     @PostMapping("/execute")
     public ResponseEntity<ApiResponse<String>> recover(
             @RequestBody RecoveryRequest request,
-            HttpServletRequest httpServletRequest) { // Inject request để lấy IP
+            HttpServletRequest httpServletRequest) {
 
         String clientIp = getClientIp(httpServletRequest);
 
-        // Thực thi cưỡng chế
         String nextKey = recoveryService.executeForceRecovery(request);
-
-        // 🌟 3. Gọi qua hàm Helper để đẩy vào Queue
         sendCriticalAlertToQueue("✅ THÀNH CÔNG: Quyền Super Admin đã được phục hồi từ IP: " + clientIp);
 
         return ResponseEntity.ok(ApiResponse.success(
@@ -49,7 +46,6 @@ public class MasterRecoveryController {
         ));
     }
 
-    // 🔥 HÀM HELPER: Xử lý đóng gói và đưa email cảnh báo BẢO MẬT vào Queue
     private void sendCriticalAlertToQueue(String message) {
         if (alertEmails == null || alertEmails.trim().isEmpty()) {
             log.warn("Chưa cấu hình app.security.alert-emails, bỏ qua gửi cảnh báo.");
@@ -59,18 +55,16 @@ public class MasterRecoveryController {
         String[] recipients = alertEmails.split(",");
         for (String to : recipients) {
             try {
-                // 🌟 CHUẨN ENTERPRISE: Dùng Object Payload thay vì Map
                 NotificationPayloads.SystemAlertPayload payload = new NotificationPayloads.SystemAlertPayload(
                         "Quản trị viên",
                         "Phát hiện sự kiện bảo mật: " + message,
                         null // Không có actionUrl
                 );
 
-                // Dùng hàm sendCrmEmailToGuest vì email nhận cảnh báo (Ops/Dev) có thể không nằm trong Database
                 notificationFacadeService.sendCrmEmailToGuest(
                         to.trim(),
-                        NotificationType.SYSTEM_SECURITY_ALERT.getFallbackTemplateId(), // 🔥 ĐÃ SỬA THÀNH ENUM MỚI
-                        payload // 🔥 ĐÃ SỬA: Truyền payload vào thay vì params
+                        NotificationType.SYSTEM_SECURITY_ALERT.getFallbackTemplateId(),
+                        payload
                 );
             } catch (Exception e) {
                 log.error("Lỗi khi đẩy cảnh báo bảo mật vào Queue cho {}", to, e);

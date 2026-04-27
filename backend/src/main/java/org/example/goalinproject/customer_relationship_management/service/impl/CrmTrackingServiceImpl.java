@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.customer_relationship_management.service.CrmTrackingService;
 import org.example.goalinproject.entity.CrmMarketingInteraction;
 import org.example.goalinproject.repository.CrmMarketingInteractionRepository;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,6 +61,7 @@ public class CrmTrackingServiceImpl implements CrmTrackingService {
     }
 
     @Override
+    @Async
     @Transactional
     public void processZaloWebhook(Map<String, Object> payload) {
         // Tùy cấu trúc payload của Zalo (Tham khảo docs Zalo ZNS)
@@ -76,6 +78,7 @@ public class CrmTrackingServiceImpl implements CrmTrackingService {
     }
 
     @Override
+    @Async
     @Transactional
     public void processEmailWebhook(Map<String, Object> payload) {
         // Tùy cấu trúc của Brevo/Sendgrid

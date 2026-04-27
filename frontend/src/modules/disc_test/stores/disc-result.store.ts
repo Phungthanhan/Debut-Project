@@ -124,42 +124,56 @@ export const useDiscResultStore = defineStore('disc-result', () => {
 
 // disc-result.store.ts
 
-const processPayment = async (id: number) => {
+// Thêm tham số referralCode vào hàm
+const processPayment = async (id: number, referralCode?: string) => {
     loading.value = true;
     try {
-        console.log("1. Bắt đầu gọi API tạo URL...");
-        const res = await DiscClientService.createVnPayUrl(id);
+        console.log("1. Bắt đầu gọi API tạo URL thanh toán...");
+        
+        /**
+         * 🔥 THAY ĐỔI QUAN TRỌNG:
+         * Chuyển sang dùng createPaymentUrl để gửi kèm voucherCode (referral code)
+         * Theo disc.service.ts: createPaymentUrl nhận { discAttemptId: number, voucherCode?: string | null }
+         */
+        const res = await DiscClientService.createPaymentUrl({
+            discAttemptId: id,
+            voucherCode: referralCode || null
+        });
         
         console.log("2. API Response:", res);
 
-        // 🔥 FIX LỖI Ở ĐÂY: Lấy đúng key 'payment_url' từ Backend
-        // Dùng cú pháp này để an toàn: backend trả về cái nào thì lấy cái đó
-        const url = res.result?.payment_url; 
+        /**
+         * 🔥 KIỂM TRA URL:
+         * Tùy vào Backend trả về ApiResponse<string> hay ApiResponse<PaymentUrlResponse>
+         * Trong disc.service.ts bạn định nghĩa là ApiResponse<string>, 
+         * nên url thường nằm trực tiếp ở res.result.
+         * Cú pháp dưới đây bao quát cả 2 trường hợp để đảm bảo an toàn.
+         */
+        const url = typeof res.result === 'string' ? res.result : res.result?.payment_url;
 
         if (res.code === 1000 && url) {
-            console.log("3. Link thanh toán:", url);
+            console.log("3. Link thanh toán hợp lệ:", url);
             
-            // Redirect
+            // Chuyển hướng người dùng sang VNPAY
             window.location.href = url;
             return true;
         } else {
-            console.warn("4. Validate thất bại!", {
+            console.warn("4. Tạo link thanh toán thất bại!", {
                 code: res?.code,
-                hasResult: !!res?.result,
-                hasUrl: !!url // Check biến url vừa lấy
+                message: res?.message,
+                hasUrl: !!url
             });
             ElMessage.error(res?.message || 'Không thể tạo đường dẫn thanh toán.');
             return false;
         }
-    } catch (e) {
-        console.error("5. Lỗi Exception:", e);
-        ElMessage.error('Lỗi kết nối đến cổng thanh toán.');
+    } catch (e: any) {
+        console.error("5. Lỗi hệ thống khi gọi thanh toán:", e);
+        ElMessage.error(e.response?.data?.message || 'Lỗi kết nối đến cổng thanh toán.');
         return false;
     } finally {
         loading.value = false;
     }
 };
-
   // 5. [MỚI] Verify giao dịch (Dùng ở trang PaymentResultPage)
   const verifyPayment = async (queryString: string) => {
     loading.value = true;

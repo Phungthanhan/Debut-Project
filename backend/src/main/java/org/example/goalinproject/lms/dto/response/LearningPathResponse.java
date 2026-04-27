@@ -11,4 +11,5 @@ public class LearningPathResponse {
     private String description;
     private String status;
     private Boolean isDefaultForAffiliate;
+    private Integer durationDays;
 }

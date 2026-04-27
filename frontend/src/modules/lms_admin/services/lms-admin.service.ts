@@ -9,6 +9,9 @@ export interface CourseResponse {
   is_mandatory: boolean;
   description?: string; 
   thumbnailUrl?: string; 
+  status?: string;        
+  totalLessons?: number;
+  total_lessons?: number;
 }
 
 export interface CreateCourseRequest {
@@ -83,9 +86,8 @@ export const lmsAdminService = {
   saveQuiz(courseId: number, payload: any) {
     return request.post<any, any>(`${BASE_URL}/${courseId}/quiz`, payload);
   },
-  //  API ẩn khóa học vừa viết ở Backend
-  hideCourse: async (courseId: number) => {
-    return request.put(`/admin/lms/courses/${courseId}/hide`);
+  updateCourseStatus(courseId: number, payload: { status: string }) {
+    return request.put<any, any>(`${BASE_URL}/${courseId}/status`, payload);
   },
   // ==========================================
   // API QUẢN LÝ LỘ TRÌNH (LEARNING PATH)
@@ -102,9 +104,11 @@ export const lmsAdminService = {
   reorderCoursesInPath(pathId: number, courseIds: number[]) {
     return request.put(`/admin/lms/paths/${pathId}/courses/reorder`, courseIds);
   },
-  // 🌟 THÊM API XÓA LỘ TRÌNH
   deletePath(pathId: number) {
     return request.delete(`/admin/lms/paths/${pathId}`);
+  },
+  restorePath(pathId: number) {
+    return request.put(`/admin/lms/paths/${pathId}/restore`);
   },
   getCoursesByPath(pathId: number) {
     return request.get<any, any>(`/admin/lms/paths/${pathId}/courses`);
@@ -125,21 +129,25 @@ export const lmsAdminService = {
   getEmployeesWithPaths() {
     return request.get<any, any>(`/admin/lms/paths/employees`);
   },
+  getEmployeeTrainingProfile(userId: number) {
+    return request.get<any, any>(`/admin/lms/paths/employees/${userId}/training-profile`);
+  },
   assignPathToEmployee(payload: { userId: number; pathId: number | null }) {
     return request.put<any, any>(`/admin/lms/paths/assign`, payload);
   },
   bulkAssignPathToEmployees(payload: { userIds: number[]; pathId: number | null }) {
     return request.put<any, any>(`/admin/lms/paths/assign/bulk`, payload);
   },
-  // 🔥 THÊM MỚI: Gọi API Gia hạn DL
-  extendDeadline(userId: number, payload: { newDeadline: string }) {
+  unassignPath(userId: number, pathId: number) {
+    return request.delete<any, any>(`/admin/lms/paths/employees/${userId}/paths/${pathId}`);
+  },
+  extendDeadline(userId: number, payload: { pathId: number, newDeadline: string }) {
     return request.put<any, any>(`/admin/lms/paths/employees/${userId}/extend-deadline`, payload);
   },
   getDashboardStats() {
     return request.get<any, any>(`/admin/lms/paths/dashboard/stats`);
   },
   getAdminDashboardStats() {
-    // dành cho admin quản lý
     return request.get('/admin/lms/dashboard/overview');
   },
   // ==========================================

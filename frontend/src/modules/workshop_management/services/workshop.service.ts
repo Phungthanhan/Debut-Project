@@ -38,7 +38,7 @@ export interface WorkshopClass {
   startDate?: string;
   endDate?: string;
   meetingUrl?: string;
-  status: "draft" | "open" | "cancelled" | "closed";
+  status: "draft" | "open" | "cancelled" | "closed" | "rejected";
   workshopRules?: WorkshopRules; // JSON Rules
   workshopProposal?: WorkshopProposal;
   confirmedBy?: string;
@@ -50,16 +50,20 @@ export interface WorkshopClass {
   instructorEmail?: string;
   operatorName?: string;
   operatorEmail?: string;
-
   feedbackFormId?: number;
   isAdminCreated?: boolean;
+  rejectionReason?: string;
+  zaloGroupLink?: string;
+  maxParticipants?: number;
+  targetStudentGrades?: number[]; 
+  conversionCtaLink?: string;
 }
 
 // 3. Rules (Quy tắc vận hành)
 export interface WorkshopRules {
   zaloGroupLink?: string;
   maxParticipants?: number;
-  targetStudentGrades?: number[]; // [10, 11, 12]
+  targetStudentGrades?: number[]; 
   conversionCtaLink?: string;
 }
 
@@ -136,6 +140,9 @@ class WorkshopService {
   // 🛠️ 7. XÁC NHẬN LỊCH DẠY (CHỨC NĂNG MỚI)
   async confirmSchedule(id: number): Promise<any> {
     return request.post(`/workshops/proposals/${id}/confirm-schedule`); 
+  }
+  async rejectSchedule(id: number, reason: string): Promise<any> {
+    return request.post(`/workshops/proposals/${id}/reject-schedule`, { reason });
   }
 
   // ------------------------------------------

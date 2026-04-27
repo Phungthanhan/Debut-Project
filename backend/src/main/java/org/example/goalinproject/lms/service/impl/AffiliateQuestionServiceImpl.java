@@ -96,7 +96,7 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
     @Override
     @Transactional
     public void createQuestionInBank(CreateQuestionBankRequest request) {
-        if (questionRepository.existsByContent(request.getContent().trim())) {
+        if (questionRepository.existsByContentAndDeletedAtIsNull(request.getContent().trim())) {
             throw new RuntimeException("Nội dung câu hỏi này đã tồn tại trong kho!");
         }
 
@@ -141,7 +141,7 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
             }
         }
 
-        if (questionRepository.existsByContentAndIdNot(request.getContent().trim(), id)) {
+        if (questionRepository.existsByContentAndIdNotAndDeletedAtIsNull(request.getContent().trim(), id)) {
             throw new RuntimeException("Nội dung câu hỏi này trùng với một câu khác trong kho!");
         }
 
@@ -245,8 +245,9 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
     public void deleteQuestion(Long id) {
         AffiliateQuizQuestion question = questionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy câu hỏi này"));
-        optionRepository.deleteByQuestionId(id);
-        questionRepository.delete(question);
+        // ✅ ÁP DỤNG SOFT DELETE:
+        question.setDeletedAt(java.time.LocalDateTime.now());
+        questionRepository.save(question);
     }
 
 // ==========================================
@@ -257,12 +258,10 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
     @Transactional
     public void deleteQuestionsBulk(List<Long> ids) {
         if (ids == null || ids.isEmpty()) return;
-        // Phải xóa các đáp án trước (Foreign Key)
-        for (Long id : ids) {
-            optionRepository.deleteByQuestionId(id);
-        }
-        // Xóa câu hỏi
-        questionRepository.deleteAllById(ids);
+        // ✅ ÁP DỤNG SOFT DELETE HÀNG LOẠT:
+        List<AffiliateQuizQuestion> questions = questionRepository.findAllById(ids);
+        questions.forEach(q -> q.setDeletedAt(java.time.LocalDateTime.now()));
+        questionRepository.saveAll(questions);
     }
 
     @Override
@@ -279,7 +278,7 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
                 cell.setCellValue(columns[i]);
             }
 
-            List<AffiliateQuizQuestion> questions = questionRepository.findByQuizIdIsNull();
+            List<AffiliateQuizQuestion> questions = questionRepository.findByQuizIdIsNullAndDeletedAtIsNull();
             List<Long> qIds = questions.stream().map(AffiliateQuizQuestion::getId).toList();
             List<AffiliateQuizOption> allOptions = optionRepository.findByQuestionIdIn(qIds);
 
@@ -424,4 +423,73 @@ public class AffiliateQuestionServiceImpl implements AffiliateQuestionService {
 
         lessonRepository.saveAll(lessons);
     }
+
+    // ==========================================
+    // 🌟 P4: TÍNH NĂNG THÙNG RÁC (TRASH)
+    // ==========================================
+    @Override
+    public Page<QuestionBankResponse> getTrashQuestions(String keyword, String level, Long categoryId, String questionType, int page, int size) {
+        String safeKeyword = (keyword == null) ? "" : keyword.trim();
+        String safeLevel = (level == null) ? "" : level;
+        String safeType = (questionType == null) ? "" : questionType;
+        Long safeCategoryId = (categoryId == null) ? 0L : categoryId;
+
+        Pageable pageable = PageRequest.of(page, size);
+        Page<AffiliateQuizQuestion> questionPage =
+                questionRepository.findTrashQuestions(safeLevel, safeType, safeCategoryId, safeKeyword, pageable);
+
+        if (questionPage.isEmpty()) return Page.empty(pageable);
+
+        List<Long> questionIds = questionPage.getContent().stream()
+                .filter(q -> !q.getQuestionType().equals("ESSAY"))
+                .map(AffiliateQuizQuestion::getId)
+                .toList();
+        List<AffiliateQuizOption> allOptions = questionIds.isEmpty() ? Collections.emptyList() : optionRepository.findByQuestionIdIn(questionIds);
+
+        Map<Long, List<QuizOptionResponse>> optionsMap = allOptions.stream()
+                .map(o -> QuizOptionResponse.builder()
+                        .id(o.getId())
+                        .content(o.getContent())
+                        .isCorrect(o.getIsCorrect())
+                        .questionId(o.getQuestionId())
+                        .build())
+                .collect(Collectors.groupingBy(QuizOptionResponse::getQuestionId));
+
+        return questionPage.map(q -> QuestionBankResponse.builder()
+                .id(q.getId())
+                .content(q.getContent())
+                .questionType(q.getQuestionType())
+                .level(q.getLevel())
+                .categoryId(q.getCategoryId())
+                .explanation(q.getExplanation())
+                .gradingMode(q.getGradingMode())
+                .options(optionsMap.getOrDefault(q.getId(), Collections.emptyList()))
+                .build());
+    }
+
+    @Override
+    @Transactional
+    public void restoreQuestion(Long id) {
+        AffiliateQuizQuestion question = questionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy câu hỏi trong thùng rác"));
+
+        // 🛡️ CHẶN KHÔI PHỤC NẾU TRÙNG LẶP NỘI DUNG (Chuẩn Enterprise)
+        if (questionRepository.existsByContentAndDeletedAtIsNull(question.getContent().trim())) {
+            throw new RuntimeException("Không thể khôi phục! Trong kho đang có một câu hỏi mang nội dung y hệt.");
+        }
+
+        question.setDeletedAt(null); // Gỡ xóa mềm
+        questionRepository.save(question);
+    }
+
+    @Override
+    @Transactional
+    public void permanentlyDeleteQuestion(Long id) {
+        AffiliateQuizQuestion question = questionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy câu hỏi"));
+        // Quét sạch đáp án và câu hỏi
+        optionRepository.deleteByQuestionId(id);
+        questionRepository.delete(question);
+    }
+
 }

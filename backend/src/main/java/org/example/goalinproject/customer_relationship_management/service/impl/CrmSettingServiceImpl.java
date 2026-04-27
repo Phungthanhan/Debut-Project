@@ -48,8 +48,12 @@ public class CrmSettingServiceImpl implements CrmSettingService {
     public Long createPipeline(PipelineDto request, Long currentUserId) {
         CrmPipeline pipeline = CrmPipeline.builder()
                 .name(request.getName())
-                .isActive(request.getIsActive() != null ? request.getIsActive() : true) // 🌟 LƯU IS_ACTIVE
+                .isActive(request.getIsActive() != null ? request.getIsActive() : true)
                 .build();
+
+        // 🌟 THÊM DÒNG NÀY ĐỂ LƯU VÀO DB
+        pipeline = pipelineRepository.save(pipeline);
+
         // 🌟 GHI LOG TẠO MỚI PIPELINE
         crmAuditLogRepository.save(CrmAuditLog.builder()
                 .actionType("CREATE_PIPELINE")
@@ -57,6 +61,7 @@ public class CrmSettingServiceImpl implements CrmSettingService {
                 .createdBy(currentUserId)
                 .build());
 
+        // Lúc này pipeline.getId() mới có giá trị thực tế
         return pipeline.getId();
     }
 
@@ -118,6 +123,10 @@ public class CrmSettingServiceImpl implements CrmSettingService {
             throw new RuntimeException("Mỗi luồng chỉ được phép có duy nhất 1 bước THẤT BẠI (LOST).");
         }
 
+        if (stageRepository.existsByPipelineIdAndOrderIndex(request.getPipelineId(), request.getOrderIndex())) {
+            throw new IllegalArgumentException("Số thứ tự " + request.getOrderIndex() + " đã tồn tại trong Luồng này. Vui lòng chọn số khác!");
+        }
+
         CrmStage stage = CrmStage.builder()
                 .pipelineId(request.getPipelineId())
                 .name(request.getName())
@@ -127,6 +136,7 @@ public class CrmSettingServiceImpl implements CrmSettingService {
                 .isWonStage(request.getIsWonStage() != null ? request.getIsWonStage() : false) // 🌟 LƯU CỜ
                 .isLostStage(request.getIsLostStage() != null ? request.getIsLostStage() : false) // 🌟 LƯU CỜ
                 .build();
+        stage = stageRepository.save(stage);
         crmAuditLogRepository.save(CrmAuditLog.builder()
                 .actionType("CREATE_STAGE")
                 .description(String.format("Thêm Bước '%s' vào Pipeline #%d", stage.getName(), request.getPipelineId()))
@@ -147,6 +157,9 @@ public class CrmSettingServiceImpl implements CrmSettingService {
         }
         if (Boolean.TRUE.equals(request.getIsLostStage()) && stageRepository.existsByPipelineIdAndIsLostStageTrueAndIdNot(stage.getPipelineId(), id)) {
             throw new RuntimeException("Mỗi luồng chỉ được phép có duy nhất 1 bước THẤT BẠI (LOST).");
+        }
+        if (stageRepository.existsByPipelineIdAndOrderIndexAndIdNot(stage.getPipelineId(), request.getOrderIndex(), id)) {
+            throw new IllegalArgumentException("Số thứ tự " + request.getOrderIndex() + " đã bị trùng với một bước khác. Vui lòng chọn số khác!");
         }
         stage.setName(request.getName());
         stage.setColor(request.getColor());

@@ -28,6 +28,7 @@ public class AffiliateAssignmentServiceImpl implements AffiliateAssignmentServic
     private final AffiliatePathCourseRepository pathCourseRepository;
     private final AffiliateCourseProgressRepository progressRepository;
     private final AffiliateQuizAttemptRepository attemptRepository;
+    private final UserLearningPathRepository userPathRepository;
 
     @Override
     public List<AffiliateProfileResponse> getAllAffiliatesWithPaths() {
@@ -35,10 +36,15 @@ public class AffiliateAssignmentServiceImpl implements AffiliateAssignmentServic
         if (employees.isEmpty()) return Collections.emptyList();
         List<Long> userIds = employees.stream().map(User::getId).toList();
 
-        // 2. Gom 1 mẻ toàn bộ Profiles
+        // 1. Gom 1 mẻ toàn bộ Profiles
         List<AffiliateProfile> profiles = profileRepository.findByUserIdIn((userIds));
         Map<Long, AffiliateProfile> profileMap = profiles.stream()
                 .collect(Collectors.toMap(AffiliateProfile::getUserId, p -> p));
+
+        // 🔥 2. Gom 1 mẻ toàn bộ Lộ trình của các User này từ Bảng Trung Gian
+        List<UserLearningPath> allUserPaths = userPathRepository.findByUserIdIn(userIds);
+        Map<Long, List<UserLearningPath>> userPathsMap = allUserPaths.stream()
+                .collect(Collectors.groupingBy(UserLearningPath::getUserId));
 
         // 3. Gom 1 mẻ toàn bộ Lộ trình & Khóa học trong lộ trình
         List<AffiliateLearningPath> allPaths = pathRepository.findAll();
@@ -53,7 +59,6 @@ public class AffiliateAssignmentServiceImpl implements AffiliateAssignmentServic
 
         // 4. Gom 1 mẻ toàn bộ Tiến độ học (COMPLETED) của các User này
         List<AffiliateCourseProgress> allProgress = progressRepository.findByUserIdInAndStatus((userIds), "COMPLETED");
-        // Map user -> Set các khóa học đã xem hết video
         Map<Long, Set<Long>> userCompletedCoursesMap = allProgress.stream()
                 .filter(p -> p.getCourseId() != null)
                 .collect(Collectors.groupingBy(
@@ -63,7 +68,6 @@ public class AffiliateAssignmentServiceImpl implements AffiliateAssignmentServic
 
         // 5. Gom 1 mẻ toàn bộ Bài Quiz đã Pass
         List<AffiliateQuizAttempt> passedAttempts = attemptRepository.findByUserIdInAndIsPassedTrue((userIds));
-        // Map user -> Điểm số cao nhất hoặc chi tiết (Tối giản ở đây là lưu lại những khóa đã pass)
         Map<Long, List<AffiliateQuizAttempt>> userPassAttemptsMap = passedAttempts.stream()
                 .collect(Collectors.groupingBy(AffiliateQuizAttempt::getUserId));
 
@@ -89,11 +93,17 @@ public class AffiliateAssignmentServiceImpl implements AffiliateAssignmentServic
             if (profile != null) {
                 phone = profile.getPhone() != null ? profile.getPhone() : "N/A";
                 isCompletedIntro = profile.getIsCompletedIntro() != null ? profile.getIsCompletedIntro() : false;
-                pathDeadlineAt = profile.getPathDeadlineAt();
 
-                if (profile.getLearningPathId() != null) {
-                    pathId = profile.getLearningPathId();
+                // 🔥 SỬ DỤNG DỮ LIỆU TỪ BẢNG TRUNG GIAN THAY VÌ PROFILE
+                List<UserLearningPath> pathsOfUser = userPathsMap.getOrDefault(user.getId(), Collections.emptyList());
+
+                if (!pathsOfUser.isEmpty()) {
+                    // Lấy lộ trình đầu tiên / mới nhất để hiển thị ra Dashboard cũ
+                    UserLearningPath currentPath = pathsOfUser.get(0);
+
+                    pathId = currentPath.getPathId();
                     pathName = pathNameMap.getOrDefault(pathId, "Chưa gán");
+                    pathDeadlineAt = currentPath.getDeadlineAt();
 
                     // Tính tiến độ dựa trên Map đã gom
                     List<Long> requiredCourses = coursesInPathMap.getOrDefault(pathId, Collections.emptyList());
@@ -113,10 +123,10 @@ public class AffiliateAssignmentServiceImpl implements AffiliateAssignmentServic
                 }
             }
 
-            // Lấy thông tin bài Quiz cuối cùng (Để render nút Trượt/Đạt)
+            // Lấy thông tin bài Quiz cuối cùng
             List<AffiliateQuizAttempt> userAttempts = userPassAttemptsMap.getOrDefault(user.getId(), Collections.emptyList());
             if (!userAttempts.isEmpty()) {
-                AffiliateQuizAttempt bestAttempt = userAttempts.get(0); // Giả sử list đã sort hoặc lấy cái đầu
+                AffiliateQuizAttempt bestAttempt = userAttempts.get(0);
                 quizStatus = bestAttempt.getStatus();
                 isPassed = bestAttempt.getIsPassed();
                 quizScore = bestAttempt.getScore();
@@ -147,12 +157,26 @@ public class AffiliateAssignmentServiceImpl implements AffiliateAssignmentServic
     public void assignPathToAffiliate(AssignPathRequest request) {
         AffiliateProfile profile = getOrCreateProfile(request.getUserId());
 
-        // Validate
-        if (Boolean.TRUE.equals(profile.getIsCompletedIntro())) {
-            throw new RuntimeException("Nhân sự này đã tốt nghiệp lộ trình cũ. Vui lòng reset trạng thái trước khi gán lộ trình mới.");
+        // 🔥 Ghi vào bảng trung gian
+        boolean alreadyAssigned = userPathRepository.existsByUserIdAndPathId(request.getUserId(), request.getPathId());
+        if (!alreadyAssigned) {
+            AffiliateLearningPath path = pathRepository.findById(request.getPathId())
+                    .orElseThrow(() -> new RuntimeException("Lộ trình không tồn tại!"));
+
+            LocalDateTime deadline = (path.getDurationDays() != null && path.getDurationDays() > 0)
+                    ? LocalDateTime.now().plusDays(path.getDurationDays()) : null;
+
+            UserLearningPath userPath = UserLearningPath.builder()
+                    .userId(request.getUserId())
+                    .pathId(request.getPathId())
+                    .assignedAt(LocalDateTime.now())
+                    .deadlineAt(deadline)
+                    .status("NOT_STARTED")
+                    .progress(0)
+                    .build();
+            userPathRepository.save(userPath);
         }
 
-        applyPathToProfile(profile, request.getPathId());
         profileRepository.save(profile);
     }
 
@@ -163,31 +187,52 @@ public class AffiliateAssignmentServiceImpl implements AffiliateAssignmentServic
             throw new RuntimeException("Danh sách nhân sự trống!");
         }
 
-        List<AffiliateProfile> profilesToUpdate = new ArrayList<>();
+        AffiliateLearningPath path = pathRepository.findById(request.getPathId())
+                .orElseThrow(() -> new RuntimeException("Lộ trình học tập không tồn tại!"));
+
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime deadline = (path.getDurationDays() != null && path.getDurationDays() > 0)
+                ? now.plusDays(path.getDurationDays()) : null;
+
+        List<UserLearningPath> pathsToSave = new ArrayList<>();
+        List<AffiliateProfile> profilesToSave = new ArrayList<>();
+
         for (Long userId : request.getUserIds()) {
             AffiliateProfile profile = getOrCreateProfile(userId);
-            // Bỏ qua những người đã tốt nghiệp
             if (Boolean.TRUE.equals(profile.getIsCompletedIntro())) continue;
 
-            applyPathToProfile(profile, request.getPathId());
-            profilesToUpdate.add(profile);
+            profilesToSave.add(profile); // Lưu profile phòng khi mới tạo
+
+            boolean alreadyAssigned = userPathRepository.existsByUserIdAndPathId(userId, request.getPathId());
+            if (!alreadyAssigned) {
+                UserLearningPath userPath = UserLearningPath.builder()
+                        .userId(userId)
+                        .pathId(request.getPathId())
+                        .assignedAt(now)
+                        .deadlineAt(deadline)
+                        .status("NOT_STARTED")
+                        .progress(0)
+                        .build();
+                pathsToSave.add(userPath);
+            }
         }
-        profileRepository.saveAll(profilesToUpdate);
+
+        if (!profilesToSave.isEmpty()) profileRepository.saveAll(profilesToSave);
+        if (!pathsToSave.isEmpty()) userPathRepository.saveAll(pathsToSave);
     }
 
     @Override
     @Transactional
     public void extendAffiliateDeadline(Long userId, ExtendDeadlineRequest request) {
-        AffiliateProfile profile = profileRepository.findByUserId(userId);
-        if (profile == null || profile.getLearningPathId() == null) {
-            throw new RuntimeException("Nhân sự chưa được gán Lộ trình!");
-        }
-        if (Boolean.TRUE.equals(profile.getIsCompletedIntro())) {
+        UserLearningPath userPath = userPathRepository.findByUserIdAndPathId(userId, request.getPathId())
+                .orElseThrow(() -> new RuntimeException("Nhân sự chưa được gán Lộ trình này!"));
+
+        if ("COMPLETED".equals(userPath.getStatus())) {
             throw new RuntimeException("Nhân sự đã hoàn thành lộ trình, không thể gia hạn!");
         }
 
-        profile.setPathDeadlineAt(request.getNewDeadline());
-        profileRepository.save(profile);
+        userPath.setDeadlineAt(request.getNewDeadline());
+        userPathRepository.save(userPath);
     }
 
     // =====================================
@@ -205,24 +250,5 @@ public class AffiliateAssignmentServiceImpl implements AffiliateAssignmentServic
                     .build();
         }
         return profile;
-    }
-
-    private void applyPathToProfile(AffiliateProfile profile, Long pathId) {
-        profile.setLearningPathId(pathId);
-        if (pathId != null) {
-            AffiliateLearningPath path = pathRepository.findById(pathId)
-                    .orElseThrow(() -> new RuntimeException("Lộ trình không tồn tại!"));
-
-            profile.setPathAssignedAt(LocalDateTime.now());
-            if (path.getDurationDays() != null && path.getDurationDays() > 0) {
-                profile.setPathDeadlineAt(LocalDateTime.now().plusDays(path.getDurationDays()));
-            } else {
-                profile.setPathDeadlineAt(null);
-            }
-        } else {
-            // Gỡ lộ trình
-            profile.setPathAssignedAt(null);
-            profile.setPathDeadlineAt(null);
-        }
     }
 }

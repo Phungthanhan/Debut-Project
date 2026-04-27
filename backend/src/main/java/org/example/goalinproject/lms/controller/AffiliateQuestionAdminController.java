@@ -186,4 +186,50 @@ public class AffiliateQuestionAdminController {
                     .message("Đã cập nhật lại thứ tự bài giảng")
                     .build();
     }
+
+    // ==========================================
+    // API 6.9: Xem danh sách câu hỏi trong Thùng rác
+    // ==========================================
+    @GetMapping("/trash")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_QUESTION_VIEW + "')")
+    public ApiResponse<Page<QuestionBankResponse>> getTrashQuestions(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String level,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String questionType,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        return ApiResponse.<Page<QuestionBankResponse>>builder()
+                .code(1000)
+                .message("Thành công")
+                .result(questionService.getTrashQuestions(keyword, level, categoryId, questionType, page, size))
+                .build();
+    }
+
+    // ==========================================
+    // API 6.10: Khôi phục câu hỏi từ Thùng rác
+    // ==========================================
+    @PostMapping("/{id}/restore")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_QUESTION_CREATE + "')")
+    public ApiResponse<Void> restoreQuestion(@PathVariable Long id) {
+        questionService.restoreQuestion(id);
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Khôi phục câu hỏi thành công")
+                .build();
+    }
+
+    // ==========================================
+    // API 6.11: Xóa vĩnh viễn (Hard Delete)
+    // ==========================================
+    @DeleteMapping("/{id}/permanent")
+    @PreAuthorize("hasAuthority('" + LmsPermissions.LMS_QUESTION_CREATE + "')")
+    public ApiResponse<Void> permanentlyDeleteQuestion(@PathVariable Long id) {
+        questionService.permanentlyDeleteQuestion(id);
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã xóa vĩnh viễn câu hỏi")
+                .build();
+    }
 }

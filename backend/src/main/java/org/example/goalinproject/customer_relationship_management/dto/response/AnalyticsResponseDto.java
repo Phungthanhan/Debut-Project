@@ -3,6 +3,7 @@ package org.example.goalinproject.customer_relationship_management.dto.response;
 import lombok.Builder;
 import lombok.Data;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public class AnalyticsResponseDto {
@@ -34,7 +35,7 @@ public class AnalyticsResponseDto {
         private Long activityId;
         private String actionType; // CALL, NOTE, STAGE_CHANGE
         private String description;
-        private java.time.LocalDateTime createdAt;
+        private LocalDateTime createdAt;
         private String leadName;
     }
 

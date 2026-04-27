@@ -43,4 +43,7 @@ public class AffiliateQuizQuestion {
 
     @Column(name = "is_from_bank")
     private Boolean isFromBank;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
 }

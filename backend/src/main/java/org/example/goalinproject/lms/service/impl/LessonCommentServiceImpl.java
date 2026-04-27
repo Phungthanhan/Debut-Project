@@ -1,5 +1,6 @@
 package org.example.goalinproject.lms.service.impl;
 
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
@@ -49,6 +50,9 @@ public class LessonCommentServiceImpl implements LessonCommentService {
             LessonComment parent = commentRepository.findById(request.getParentId()).orElse(null);
             if (parent != null) {
                 parent.setIsPublic(true); // Auto-Public
+                // 🔥 AUTO UNLOCK: Trả lời xong thì nhả khóa ra cho nhẹ DB
+                parent.setLockedByUserId(null);
+                parent.setLockedAt(null);
                 commentRepository.save(parent);
 
                 // 🔥 BẮN THÔNG BÁO CHO HỌC VIÊN
@@ -203,13 +207,83 @@ public class LessonCommentServiceImpl implements LessonCommentService {
                             .courseId(courseId)
                             .courseTitle(courseTitle)
                             .isAnswered(isAnswered)
+                            .lockedByUserId(comment.getLockedByUserId()) // 🔥 BỔ SUNG DÒNG NÀY
                             .build();
                 }).collect(Collectors.toList());
     }
 
+    // =========================================================
+    // 🌟 PHASE 1: LẤY LUỒNG HỘI THOẠI (CHAT THREAD)
+    // =========================================================
     @Override
+    public List<CommentResponse> getCommentThreadForAdmin(Long rootCommentId) {
+        // 1. Lấy câu hỏi gốc
+        LessonComment root = commentRepository.findById(rootCommentId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy câu hỏi gốc"));
+
+        CommentResponse rootResponse = mapToResponse(root);
+
+        // 2. Lấy danh sách các câu trả lời
+        List<LessonComment> replies = commentRepository.findByParentIdOrderByCreatedAtAsc(rootCommentId);
+        List<CommentResponse> replyResponses = replies.stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+
+        // 3. Gắn câu trả lời vào câu gốc
+        rootResponse.setReplies(replyResponses);
+
+        // Trả về một mảng chứa câu gốc (bên trong có các replies)
+        return List.of(rootResponse);
+    }
+
+    // =========================================================
+    // 🌟 PHASE 1: SỬA CÂU TRẢ LỜI
+    // =========================================================
+    @Override
+    @Transactional
+    public CommentResponse updateComment(Long commentId, CommentRequest request) {
+        LessonComment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy câu trả lời/câu hỏi này"));
+
+        comment.setContent(request.getContent());
+        LessonComment updatedComment = commentRepository.save(comment);
+
+        return mapToResponse(updatedComment);
+    }
+
+    // =========================================================
+    // 🌟 PHASE 1: XÓA THÔNG MINH (SMART DELETE)
+    // =========================================================
+    @Override
+    @Transactional
     public void deleteComment(Long id) {
-        commentRepository.deleteById(id); // Xóa âm thầm
+        LessonComment comment = commentRepository.findById(id).orElse(null);
+        if (comment == null) return;
+
+        Long parentId = comment.getParentId();
+
+        // TRƯỜNG HỢP 1: XÓA CÂU HỎI GỐC (Học viên hỏi)
+        if (parentId == null) {
+            // Xóa sạch các câu trả lời con để tránh mồ côi dữ liệu
+            commentRepository.deleteByParentId(comment.getId());
+            commentRepository.delete(comment);
+        }
+        // TRƯỜNG HỢP 2: XÓA CÂU TRẢ LỜI (Admin đáp)
+        else {
+            commentRepository.delete(comment);
+
+            // 🔥 LOGIC ENTERPRISE: Đếm xem câu gốc còn câu trả lời nào không
+            long remainingReplies = commentRepository.countByParentId(parentId);
+
+            if (remainingReplies == 0) {
+                // Nếu xóa câu trả lời duy nhất -> Tự động đưa câu gốc về Pending (Private)
+                LessonComment parent = commentRepository.findById(parentId).orElse(null);
+                if (parent != null) {
+                    parent.setIsPublic(false);
+                    commentRepository.save(parent);
+                }
+            }
+        }
     }
 
     private CommentResponse mapToResponse(LessonComment comment) {
@@ -226,5 +300,46 @@ public class LessonCommentServiceImpl implements LessonCommentService {
                 .parentId(comment.getParentId())
                 .replies(new ArrayList<>())
                 .build();
+    }
+
+    // =========================================================
+    // 🌟 PHASE 2: CƠ CHẾ KHÓA / MỞ KHÓA TICKET
+    // =========================================================
+    private static final int LOCK_TIMEOUT_MINUTES = 30; // Hết hạn sau 30 phút
+
+    @Override
+    @Transactional
+    public void lockComment(Long commentId, Long adminId) {
+        LessonComment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy câu hỏi"));
+
+        // Nếu câu hỏi đang bị khóa bởi MỘT NGƯỜI KHÁC
+        if (comment.getLockedByUserId() != null && !comment.getLockedByUserId().equals(adminId)) {
+            // Kiểm tra xem khóa đã quá hạn 30 phút chưa
+            if (comment.getLockedAt() != null &&
+                    comment.getLockedAt().plusMinutes(LOCK_TIMEOUT_MINUTES).isAfter(LocalDateTime.now())) {
+                throw new RuntimeException("Câu hỏi này đang được xử lý bởi một Admin khác!");
+            }
+            // Nếu đã quá 30 phút -> Bỏ qua lỗi, cho phép Admin mới cướp cờ (Takeover)
+        }
+
+        // Cấp cờ khóa cho Admin hiện tại
+        comment.setLockedByUserId(adminId);
+        comment.setLockedAt(LocalDateTime.now());
+        commentRepository.save(comment);
+    }
+
+    @Override
+    @Transactional
+    public void unlockComment(Long commentId, Long adminId) {
+        LessonComment comment = commentRepository.findById(commentId).orElse(null);
+        if (comment == null) return;
+
+        // Chỉ người đang giữ khóa (hoặc cơ chế tự động) mới được mở
+        if (adminId.equals(comment.getLockedByUserId())) {
+            comment.setLockedByUserId(null);
+            comment.setLockedAt(null);
+            commentRepository.save(comment);
+        }
     }
 }

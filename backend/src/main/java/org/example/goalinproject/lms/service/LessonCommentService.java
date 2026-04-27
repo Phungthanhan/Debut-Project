@@ -22,4 +22,14 @@ public interface LessonCommentService {
 
     // 🌟 XÓA ÂM THẦM
     void deleteComment(Long id);
+
+    // 🌟 Lấy toàn bộ luồng hội thoại (Câu gốc + Các câu trả lời) để mở trong Drawer
+    List<CommentResponse> getCommentThreadForAdmin(Long rootCommentId);
+
+    // 🌟 Cập nhật nội dung câu trả lời
+    CommentResponse updateComment(Long commentId, CommentRequest request);
+
+    // 🌟 PHASE 2: CƠ CHẾ KHÓA TICKET
+    void lockComment(Long commentId, Long adminId);
+    void unlockComment(Long commentId, Long adminId);
 }

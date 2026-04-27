@@ -22,16 +22,6 @@
       </div>
 
       <div class="mb-7 rounded-[24px] border border-white/80 bg-white/95 p-5 shadow-lg shadow-slate-200/60 backdrop-blur">
-        <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 class="text-base font-black text-slate-900">Bộ lọc chương trình đào tạo</h2>
-            <p class="text-xs font-medium text-slate-500">Tìm nhanh khóa học theo tên, danh mục nghiệp vụ và trạng thái áp dụng.</p>
-          </div>
-          <div class="rounded-2xl bg-slate-50 px-4 py-2 text-sm font-bold text-slate-600">
-            {{ filteredCourses.length }} khóa học
-          </div>
-        </div>
-
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div class="lg:col-span-6">
             <label class="lms-field-label">Tìm kiếm</label>
@@ -58,7 +48,18 @@
 
       <div class="rounded-[28px] border border-white/80 bg-white/80 p-4 shadow-xl shadow-slate-200/60 sm:p-5">
         <div class="course-grid grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" v-loading="store.isLoading">
-          <CourseCard v-for="course in filteredCourses" :key="course.id" :course="course" @edit="openEditCourseModal" @manage-lessons="openLessonManager" @manage-quiz="openQuizManager" @publish="handlePublishCourse" @hide="handleHideCourse" @manage-certificate="openCertificateManager" @delete="handleDeleteCourse"/>
+          <CourseCard 
+            v-for="course in paginatedCourses" 
+            :key="course.id" 
+            :course="course" 
+            @edit="openEditCourseModal" 
+            @manage-lessons="openLessonManager" 
+            @manage-quiz="openQuizManager" 
+            @publish="handlePublishCourse" 
+            @hide="handleHideCourse" 
+            @manage-certificate="openCertificateManager" 
+            @delete="handleDeleteCourse"
+          />
         </div>
         <el-empty v-if="!store.isLoading && filteredCourses.length === 0" description="Không tìm thấy khóa học nào phù hợp với bộ lọc!" class="py-16" />
         <div v-if="filteredCourses.length > 0" class="flex justify-end pt-6 mt-4 border-t border-slate-100">
@@ -319,10 +320,7 @@ const store = useLmsAdminStore();
 
 // --- UI States ---
 const currentPage = ref(1);
-const pageSize = ref(12); // Mặc định hiển thị 12 Card / Trang
-
-//  RESET VỀ TRANG 1 KHI TÌM KIẾM HOẶC LỌC
-
+const pageSize = ref(8); 
 const dragIndex = ref<number | null>(null);
 const searchQuery = ref("");
 const filterCategory = ref<number | "">("");
@@ -333,11 +331,8 @@ const isEditMode = ref(false);
 const showLessonDrawer = ref(false);
 const showQuizDrawer = ref(false);
 const selectedCourse = ref<any>(null);
-
 const isEditLessonMode = ref(false);
 const editingLessonId = ref<number | null>(null);
-
-//  THÊM MỚI: State cho tính năng Preview
 const showPreviewModal = ref(false);
 const previewLesson = ref<any>(null);
 
@@ -349,7 +344,6 @@ const openPreview = (lesson: any) => {
 
 const getEmbedUrl = (url: string) => {
   if (!url) return '';
-  // Convert standard Youtube link to Embed link
   const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]+)/);
   return match ? `https://www.youtube.com/embed/${match[1]}` : url;
 };
@@ -502,16 +496,45 @@ const handleSaveCourse = async () => {
 
 const handlePublishCourse = async (courseId: number) => {
   try {
-    await ElMessageBox.confirm("Chạy khóa học?", "Cảnh báo", { type: "warning" });
-    await store.publishCourse(courseId);
-  } catch (e) {}
+    await store.fetchLessons(courseId);
+    
+    if (!store.currentLessons || store.currentLessons.length === 0) {
+      ElMessage.error("Khóa học rỗng! Bạn phải thêm ít nhất 1 Bài giảng trước khi phát hành.");
+      return;
+    }
+
+    await ElMessageBox.confirm("Xác nhận mở chạy khóa học này?", "Xác nhận", { type: "success", confirmButtonText: "Mở chạy", cancelButtonText: "Hủy" });
+    
+    const success = await store.updateCourseStatus(courseId, 'PUBLISHED');
+    if (success) {
+    }
+  } catch (error) {
+    if (error !== 'cancel') ElMessage.error("Lỗi khi mở chạy khóa học.");
+  }
 };
 
 const handleHideCourse = async (courseId: number) => {
   try {
-    await ElMessageBox.confirm("Bạn có chắc muốn ẩn khóa học này?", "Cảnh báo", { confirmButtonText: "Ẩn ngay", cancelButtonText: "Hủy", type: "error" });
-    await store.hideCourse(courseId);
-  } catch (e) {}
+    await ElMessageBox.confirm(
+      "Bạn có chắc chắn muốn Ẩn khóa học này?",
+      "Cảnh báo Ẩn Khóa học",
+      { type: "warning", confirmButtonText: "Vẫn ẩn", cancelButtonText: "Hủy" }
+    );
+
+    await store.updateCourseStatus(courseId, 'HIDDEN');
+    
+  } catch (error: any) {
+    if (error === 'cancel') return;
+    if (error?.response?.status === 409 || error?.response?.data?.code === 409) {
+      ElMessageBox.alert(
+        "Không thể Ẩn khóa học này vì nó ĐANG NẰM TRONG LỘ TRÌNH hoặc ĐANG CÓ NGƯỜI HỌC. Vui lòng gỡ khỏi lộ trình trước!",
+        "Ràng buộc dữ liệu",
+        { type: "error" }
+      );
+    } else {
+      ElMessage.error("Có lỗi xảy ra khi cập nhật trạng thái.");
+    }
+  }
 };
 
 const openLessonManager = async (course: any) => {

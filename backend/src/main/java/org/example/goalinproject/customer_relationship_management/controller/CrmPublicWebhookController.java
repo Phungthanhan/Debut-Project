@@ -10,6 +10,7 @@ import org.example.goalinproject.customer_relationship_management.service.CrmLea
 import org.example.goalinproject.entity.CrmPipeline;
 import org.example.goalinproject.repository.CrmPipelineRepository;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,6 +26,7 @@ public class CrmPublicWebhookController {
     private final CrmLeadPoolService crmLeadPoolService;
     private final CrmPipelineRepository pipelineRepository;
     private final CrmInteractionService crmInteractionService;
+    private final ApplicationEventPublisher eventPublisher;
 
     // Chìa khóa chống Spam (Cấu hình trong file application.yml)
     @Value("${crm.webhook.secret:goalin_default_secret_2026}")
@@ -82,7 +84,27 @@ public class CrmPublicWebhookController {
     public ApiResponse<String> catchBrevoWebhook(@RequestBody Map<String, Object> payload) {
         // Ném dữ liệu xuống Service xử lý
         crmInteractionService.handleEmailWebhook(payload);
+        try {
+            String eventType = (String) payload.get("event");
 
+            // Nếu Brevo báo về là khách đã "opened" (mở) email
+            if ("opened".equals(eventType)) {
+                // Tùy vào cách bạn truyền data lên Brevo, giả sử ID khách hàng nằm ở key "leadId"
+                Object leadIdObj = payload.get("leadId"); // Chú ý: Đổi "leadId" thành key thực tế nếu Brevo của bạn cấu hình tên khác
+
+                if (leadIdObj != null) {
+                    Long leadId = Long.valueOf(leadIdObj.toString());
+
+                    // Phát tiếng hét cho CrmAutomationTriggerListener nghe thấy và bật Popup
+                    org.example.goalinproject.customer_relationship_management.listener.CrmAutomationTriggerListener.LeadTriggerEvent event
+                            = new org.example.goalinproject.customer_relationship_management.listener.CrmAutomationTriggerListener.LeadTriggerEvent(leadId, "EMAIL_OPEN", "Khách mở email");
+
+                    eventPublisher.publishEvent(event);
+                }
+            }
+        } catch (Exception e) {
+            log.error("⚠️ Lỗi khi phát sự kiện Live Stream Webhook: ", e);
+        }
         // Trả về ApiResponse theo chuẩn của project
         return ApiResponse.success("OK");
     }

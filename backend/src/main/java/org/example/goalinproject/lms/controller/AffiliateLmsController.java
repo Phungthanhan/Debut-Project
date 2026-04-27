@@ -83,11 +83,12 @@ public class AffiliateLmsController {
     // =========================================================
     @GetMapping("/courses/{id}/quiz/start")
     @PreAuthorize("isAuthenticated()")
-    public ApiResponse<QuizStartResponse> startQuiz(@PathVariable("id") Long courseId) {
+    public ApiResponse<QuizStartResponse> startQuiz(@PathVariable("id") Long courseId, @CurrentUser User user) { // 🔥 THÊM @CurrentUser
         return ApiResponse.<QuizStartResponse>builder()
                 .code(1000)
                 .message("Success")
-                .result(lmsService.startQuiz(courseId))
+                // 🔥 ĐÃ SỬA: Truyền thêm user.getId() xuống Service
+                .result(lmsService.startQuiz(courseId, user.getId()))
                 .build();
     }
 
@@ -139,16 +140,47 @@ public class AffiliateLmsController {
                 .build();
     }
 
-    @GetMapping("/my-path")
-    @PreAuthorize("isAuthenticated()") // Nhớ thêm dòng này để bảo mật nhé
-    public ApiResponse<MyLearningPathResponse> getMyLearningPath(@CurrentUser User user) {
+    @GetMapping("/my-paths") // Đổi URL thành số nhiều cho chuẩn RESTful (tùy chọn)
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<List<MyLearningPathResponse>> getMyLearningPaths(@CurrentUser User user) {
 
-        MyLearningPathResponse response = lmsService.getMyLearningPath(user.getId());
+        // Gọi đúng hàm trả về List từ Service
+        List<MyLearningPathResponse> response = lmsService.getMyLearningPaths(user.getId());
 
-        return ApiResponse.<MyLearningPathResponse>builder()
+        return ApiResponse.<List<MyLearningPathResponse>>builder()
                 .code(1000)
-                .message("Lấy lộ trình thành công")
-                .result(response)
+                .message("Lấy danh sách lộ trình thành công")
+                .result(response) // Truyền List vào result
+                .build();
+    }
+
+    // =========================================================
+    // API 3.10.1: Lưu nháp (Auto-save) - Chống rớt mạng
+    // =========================================================
+    @PostMapping("/quizzes/{id}/draft")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<Void> saveQuizDraft(
+            @PathVariable("id") Long quizId,
+            @RequestBody Object payload) {
+        // Hiện tại chỉ cần trả về HTTP 200 OK để Frontend không báo lỗi 404.
+        // Frontend đã tự bảo vệ bằng LocalStorage rất tốt rồi.
+        return ApiResponse.<Void>builder().code(1000).message("Đã lưu nháp").build();
+    }
+
+    // =========================================================
+    // API 3.10.2: Hủy bài thi (Thoát ngang)
+    // =========================================================
+    @PostMapping("/quizzes/{id}/cancel")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<Void> cancelQuizAttempt(
+            @PathVariable("id") Long quizId,
+            @CurrentUser User user) {
+
+        lmsService.cancelQuizAttempt(quizId, user.getId());
+
+        return ApiResponse.<Void>builder()
+                .code(1000)
+                .message("Đã hủy bài thi")
                 .build();
     }
 }
