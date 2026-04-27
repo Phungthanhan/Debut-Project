@@ -45,4 +45,8 @@ public interface CrmAutomationEnrollmentRepository extends JpaRepository<CrmAuto
     boolean existsByCampaignIdAndLeadId(Long campaignId, Long leadId);
 
     void deleteByCampaignId(Long campaignId);
+
+    // Thêm 2 dòng này vào CrmAutomationEnrollmentRepository.java
+    long countByCampaignId(Long campaignId);
+    long countByCampaignIdAndStatus(Long campaignId, String status);
 }

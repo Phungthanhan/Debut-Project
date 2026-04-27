@@ -56,7 +56,8 @@ public class BrevoApiClient {
         return null;
     }
 
-    public boolean sendTransactionalEmail(String apiKey, String toEmail, Long templateId, Map<String, Object> params) {
+    // 🌟 1. THÊM THAM SỐ campaignId VÀO ĐÂY
+    public boolean sendTransactionalEmail(String apiKey, String toEmail, Long campaignId, Long templateId, Map<String, Object> params) {
         String url = BREVO_BASE_URL + "/smtp/email";
 
         HttpHeaders headers = new HttpHeaders();
@@ -83,15 +84,39 @@ public class BrevoApiClient {
             payload.put("params", params);
         }
 
+        // 🌟 [NINJA FIX] MÓC CAMPAIGN_ID TỪ TRONG PARAMS RA ĐỂ TẠO TAGS
+        Long finalCampaignId = campaignId; // Lấy từ tham số truyền vào hàm (nếu có)
+
+        // Nếu tham số rớt mất, tự động lôi từ trong params ra
+        if (finalCampaignId == null && params != null && params.containsKey("campaignId") && params.get("campaignId") != null) {
+            finalCampaignId = Long.valueOf(params.get("campaignId").toString());
+        }
+
+        // Gắn Tags cho Brevo
+        if (finalCampaignId != null && templateId != null) {
+            payload.put("tags", List.of("campaign_" + finalCampaignId, "template_" + templateId));
+        }
+
         try {
+            // [DEBUG 1] IN RA TOÀN BỘ DATA TRƯỚC KHI BẮN SANG BREVO
+            log.info("🚀 [BREVO DEBUG] Chuẩn bị gửi request sang Brevo URL: {}", url);
+            log.info("🚀 [BREVO DEBUG] Payload JSON: {}", objectMapper.writeValueAsString(payload));
+
             ResponseEntity<String> response = restTemplate.exchange(
                     url, HttpMethod.POST, new HttpEntity<>(payload, headers), String.class
             );
+
+            // [DEBUG 2] IN RA KẾT QUẢ BREVO TRẢ VỀ CÓ THÀNH CÔNG KHÔNG
+            log.info("✅ [BREVO DEBUG] Response Status Code: {}", response.getStatusCode());
+            log.info("✅ [BREVO DEBUG] Response Body: {}", response.getBody());
+
             return response.getStatusCode().is2xxSuccessful();
         } catch (Exception e) {
-            log.error("❌ Lỗi gọi Brevo Gửi Email: {}", e.getMessage());
+            // [DEBUG 3] TÓM GỌN TOÀN BỘ LỖI NẾU BỊ TỪ CHỐI
+            log.error("❌ [BREVO DEBUG] Bị Exception khi gọi API: {}", e.getMessage());
             if (e instanceof org.springframework.web.client.HttpClientErrorException) {
-                log.error("Chi tiết từ Brevo: {}", ((org.springframework.web.client.HttpClientErrorException) e).getResponseBodyAsString());
+                String errorBody = ((org.springframework.web.client.HttpClientErrorException) e).getResponseBodyAsString();
+                log.error("❌ [BREVO DEBUG] Chi tiết lỗi từ Brevo (ĐỌC KỸ CÁI NÀY): {}", errorBody);
             }
             return false;
         }

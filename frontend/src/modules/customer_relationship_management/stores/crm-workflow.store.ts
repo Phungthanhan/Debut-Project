@@ -86,13 +86,12 @@ export const useCrmWorkflowStore = defineStore('crmWorkflow', () => {
     return currentId;
   };
 
-  const saveWorkflowAction = async (campaignId: number | 'new', isActivateMode: boolean) => {
+ const saveWorkflowAction = async (campaignId: number | 'new', isActivateMode: boolean) => {
     isSaving.value = true;
     try {
       const flatNodes: AutomationNode[] = [];
       flattenTree(rootNode.value, flatNodes);
 
-      // 🌟 LẤY ID CỦA NODE ĐẦU TIÊN (TRIGGER) GỬI XUỐNG CHO BE
       const entryNodeIdStr = rootNode.value 
         ? (rootNode.value.id ? String(rootNode.value.id) : rootNode.value.uiId) 
         : null;
@@ -104,18 +103,18 @@ export const useCrmWorkflowStore = defineStore('crmWorkflow', () => {
         triggerCondition: campaignInfo.value.triggerCondition,
         exitSegmentId: campaignInfo.value.exitSegmentId,
         isActive: isActivateMode,
-        entryFrontendNodeId: entryNodeIdStr, // 🌟 VÁ LỖI: Gửi gốc rễ sơ đồ xuống
+        entryFrontendNodeId: entryNodeIdStr, 
         nodes: flatNodes
       };
 
-      await crmWorkflowService.saveCampaign(campaignId, payload);
-      appStore.notifySuccess("Đã lưu sơ đồ Kịch bản thành công!");
+      // Lấy response từ Backend
+      const res: any = await crmWorkflowService.saveCampaign(campaignId, payload);
       
-      // Nếu là tạo mới, load lại trang để nhận ID thật từ DB
-      if (campaignId === 'new') {
-        window.location.reload(); 
-      }
-      return true;
+      // 🌟 THUẬT TOÁN LẤY ID MỚI: Backend trả về { campaign: { id: ... }, nodes: [...] }
+      const responseData = res.data?.result || res.data || res;
+      const newCampaignId = responseData?.campaign?.id;
+
+      return newCampaignId || true; // Trả về ID thật nếu có, không thì trả true
     } catch (error: any) {
       appStore.notifyError(error.response?.data?.message || "Lỗi khi lưu Sơ đồ.");
       return false;
