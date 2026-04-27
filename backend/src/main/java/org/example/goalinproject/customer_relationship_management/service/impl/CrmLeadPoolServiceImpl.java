@@ -575,6 +575,9 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
             for (ImportConfirmRequest.OverwriteLeadDto overwriteDto : request.getLeadsToOverwrite()) {
                 CrmLead existingLead = crmLeadRepository.findById(overwriteDto.getExistingLeadId()).orElse(null);
                 if (existingLead != null) {
+                    if (existingLead.getAssignedTo() != null) {
+                        continue; // Bỏ qua dòng này, không ghi đè để bảo vệ công sức Sale đang chăm
+                    }
                     Map<String, Object> customData = existingLead.getCustomData() != null
                             ? new HashMap<>(existingLead.getCustomData()) : new HashMap<>();
 
@@ -702,7 +705,7 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
 
         for (Map.Entry<Long, Integer> entry : distribution.entrySet()) {
             Long saleId = entry.getKey();
-            Integer count = entry.getValue(); // Số lượng Sếp muốn giao cho Sale này
+            Integer count = entry.getValue();
 
             if (count == null || count <= 0) continue;
 
@@ -711,33 +714,28 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
 
             int assignedToThisSale = 0;
 
-            // Lấy dần khách từ mảng ra để giao
             while (assignedToThisSale < count && currentLeadIndex < leads.size()) {
                 CrmLead lead = leads.get(currentLeadIndex);
 
-                // Nếu khách vô tình đang có chủ, trừ KPI của chủ cũ đi để tránh sai lệch
                 Long oldAssigneeId = lead.getAssignedTo();
                 if (oldAssigneeId != null && !oldAssigneeId.equals(saleId)) {
-                    crmSaleProfileRepository.findByUserId(oldAssigneeId).ifPresent(oldProfile -> {
-                        if (oldProfile.getCurrentLeadsCount() != null && oldProfile.getCurrentLeadsCount() > 0) {
-                            oldProfile.setCurrentLeadsCount(oldProfile.getCurrentLeadsCount() - 1);
-                            crmSaleProfileRepository.save(oldProfile);
-                        }
-                    });
+                    // 🌟 FIX BUG 2: TRỪ SỨC CHỨA SALE CŨ BẰNG ATOMIC UPDATE (BỎ TÍNH RAM)
+                    crmSaleProfileRepository.updateCapacityAtomic(oldAssigneeId, -1);
                 }
 
                 // Giao cho chủ mới
                 lead.setAssignedTo(saleId);
-                lead.setSlaDeadline(LocalDateTime.now().plusHours(4)); // Bắt buộc gọi trong 4 tiếng
+                lead.setSlaDeadline(LocalDateTime.now().plusHours(4));
 
                 assignedToThisSale++;
                 currentLeadIndex++;
                 totalDistributed++;
             }
 
-            // Cập nhật sức chứa của Sale
-            profile.setCurrentLeadsCount(profile.getCurrentLeadsCount() + assignedToThisSale);
-            crmSaleProfileRepository.save(profile);
+            // 🌟 FIX BUG 2: CỘNG SỨC CHỨA SALE MỚI BẰNG ATOMIC UPDATE
+            if (assignedToThisSale > 0) {
+                crmSaleProfileRepository.updateCapacityAtomic(saleId, assignedToThisSale);
+            }
         }
 
         crmLeadRepository.saveAll(leads);

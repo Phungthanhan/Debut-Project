@@ -250,7 +250,11 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                 // Chống râu ông nọ cắm cằm bà kia
                 if (lead.getStudentId() != null && !lead.getStudentId().equals(payment.getUserId())) {
                     throw new RuntimeException("❌ Mã thanh toán này được thực hiện bởi một Học viên khác. Bạn đang gán sai người!");
+                }else if (!lead.getStudentId().equals(payment.getUserId())) {
+                    // LỖI: Lead có chủ, hóa đơn có chủ, nhưng là 2 người khác nhau!
+                    throw new RuntimeException("❌ Mã thanh toán này được thực hiện bởi một Học viên khác. Bạn đang gán sai người!");
                 }
+
 
                 // Chặn đơn cọc
                 if (payment.getTransactionType() != null && payment.getTransactionType().name().contains("DEPOSIT")) {
@@ -499,6 +503,15 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         if (profileOpt.isPresent()) {
             finalName = profileOpt.get().getFullName();
             finalPhone = profileOpt.get().getPhone();
+        }
+        if (crmLeadRepository.findFirstByStudentId(request.getStudentId()) != null) {
+            throw new RuntimeException("Học viên này đã tồn tại trong hệ thống CRM.");
+        }
+        if (finalPhone != null && !finalPhone.isEmpty()) {
+            String cleanPhone = finalPhone.replaceAll("[^0-9]", "");
+            if (crmLeadRepository.existsByPhone(cleanPhone)) {
+                throw new RuntimeException("Số điện thoại của Học viên này đã tồn tại trong hệ thống CRM.");
+            }
         }
 
         // 4. Đóng gói dữ liệu phụ (Custom Data)

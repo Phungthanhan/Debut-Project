@@ -56,6 +56,10 @@ public class CrmAffiliateLeadServiceImpl implements CrmAffiliateLeadService {
         User student = userRepository.findUserByEmailOrPhone(request.getStudentIdentifier())
                 .orElseThrow(() -> new RuntimeException("Học sinh không tồn tại"));
 
+        if (crmLeadRepository.findFirstByStudentId(student.getId()) != null) {
+            throw new RuntimeException("Học sinh này đã tồn tại trong hệ thống Khách hàng (CRM) từ trước. Không thể nạp trùng lặp!");
+        }
+
         // 2. Tìm OTP mới nhất và check tính hợp lệ
         VerificationCode otpRecord = verificationCodeRepository
                 .findTopByIdentifierAndChannelOrderByCreatedAtDesc(request.getStudentIdentifier(), "CRM_AFFILIATE")

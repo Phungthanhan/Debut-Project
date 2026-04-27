@@ -111,65 +111,75 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     @Transactional
     public void reassignLeads(List<Long> leadIds, Long newAssigneeId, Long managerId) {
         List<CrmLead> leads = crmLeadRepository.findAllById(leadIds);
+
+        // 1. Validate người nhận
         CrmSaleProfile newAssigneeProfile = saleProfileRepository.findByUserId(newAssigneeId)
-                .orElseThrow(() -> new RuntimeException("Người nhận không hợp lệ"));
+                .orElseThrow(() -> new RuntimeException("LỖI: Nhân viên được chọn (ID #" + newAssigneeId + ") chưa được cấp không gian làm việc (Profile) Sale CRM."));
 
         int transferredCount = 0;
 
         for (CrmLead lead : leads) {
+            String leadName = lead.getFullName() != null && !lead.getFullName().trim().isEmpty()
+                    ? lead.getFullName()
+                    : (lead.getPhone() != null ? lead.getPhone() : "Khách ID #" + lead.getId());
 
-            // 🚨 VÁ LỖI 1: CHẶN ĐỨNG KHÁCH ĐÃ CHỐT/RỚT
+            // 2. Chặn khách đã Đóng (Won/Lost)
             CrmStage stage = crmStageRepository.findById(lead.getStageId()).orElse(null);
             if (stage != null && (Boolean.TRUE.equals(stage.getIsWonStage()) || Boolean.TRUE.equals(stage.getIsLostStage()))) {
-                // Xử lý thông minh để không bao giờ hiện chữ 'null'
-                String leadName = lead.getFullName();
-                if (leadName == null || leadName.trim().isEmpty()) {
-                    leadName = lead.getPhone() != null ? lead.getPhone() : "Khách ID #" + lead.getId();
-                }
                 throw new RuntimeException("LỖI: Khách hàng '" + leadName + "' đã đóng (Thành công/Thất bại), tuyệt đối không được chuyển!");
             }
 
             Long oldAssigneeId = lead.getAssignedTo();
 
-            if (oldAssigneeId != null && !oldAssigneeId.equals(newAssigneeId)) {
-                CrmSalePipelineConfig config = pipelineConfigRepository.findByUserIdAndPipelineId(newAssigneeId, lead.getPipelineId())
-                        .orElseThrow(() -> new RuntimeException("Sale #" + newAssigneeId + " KHÔNG CÓ QUYỀN truy cập luồng của khách này!"));
-
-                int currentInPipeline = crmLeadRepository.countActiveLeadsForSaleInPipeline(newAssigneeId, lead.getPipelineId());
-                if (currentInPipeline + transferredCount >= config.getMaxCapacity()) {
-                    throw new RuntimeException("Sale #" + newAssigneeId + " đã đạt giới hạn tối đa tại luồng này. Không thể nhận thêm!");
-                }
-
-                // Trừ người cũ
-                saleProfileRepository.findByUserId(oldAssigneeId).ifPresent(oldProfile -> {
-                    if (oldProfile.getCurrentLeadsCount() > 0) {
-                        oldProfile.setCurrentLeadsCount(oldProfile.getCurrentLeadsCount() - 1);
-                        saleProfileRepository.save(oldProfile);
-                    }
-                });
-
-                // Chuyển sang người mới
-                lead.setAssignedTo(newAssigneeId);
-                lead.setSlaDeadline(LocalDateTime.now().plusHours(4));
-                transferredCount++;
-
-                auditLogRepository.save(CrmAuditLog.builder()
-                        .actionType("REASSIGN_LEAD")
-                        .description("Rút Lead từ Sale #" + oldAssigneeId + " chuyển cho Sale #" + newAssigneeId)
-                        .targetUserId(oldAssigneeId)
-                        .targetLeadId(lead.getId())
-                        .createdBy(managerId)
-                        .build());
+            // 3. Chặn chuyển cho chính mình
+            if (newAssigneeId.equals(oldAssigneeId)) {
+                throw new RuntimeException("LỖI: Khách hàng '" + leadName + "' đang được chăm sóc bởi chính Sale này. Không thể tự chuyển cho chính mình!");
             }
+
+            // 4. Kiểm tra phân quyền Luồng (Pipeline)
+            CrmSalePipelineConfig config = pipelineConfigRepository.findByUserIdAndPipelineId(newAssigneeId, lead.getPipelineId())
+                    .orElseThrow(() -> new RuntimeException("LỖI PHÂN QUYỀN: Sale nhận (ID #" + newAssigneeId + ") KHÔNG ĐƯỢC PHÉP truy cập vào luồng của khách hàng '" + leadName + "'."));
+
+            // 5. Kiểm tra sức chứa tại Luồng đó (Local Capacity)
+            int currentInPipeline = crmLeadRepository.countActiveLeadsForSaleInPipeline(newAssigneeId, lead.getPipelineId());
+            if (currentInPipeline + transferredCount >= config.getMaxCapacity()) {
+                throw new RuntimeException("LỖI SỨC CHỨA: Quá trình chuyển thất bại vì Sale nhận (ID #" + newAssigneeId + ") sẽ bị VƯỢT mức trần cho phép tại luồng này (" + config.getMaxCapacity() + " khách).");
+            }
+
+            // 6. Rút khách khỏi người cũ (Nếu khách đang có chủ)
+            if (oldAssigneeId != null) {
+                // 🌟 CHỈ DÙNG ATOMIC UPDATE: Nhanh, chuẩn, chống Race Condition
+                saleProfileRepository.updateCapacityAtomic(oldAssigneeId, -1);
+            }
+
+            // 7. Giao khách cho người mới
+            lead.setAssignedTo(newAssigneeId);
+            lead.setSlaDeadline(LocalDateTime.now().plusHours(4)); // Bắt buộc tương tác trong 4 giờ
+            transferredCount++;
+
+            // 8. Ghi Audit Log
+            String sourceName = oldAssigneeId != null ? "Sale #" + oldAssigneeId : "Ao chung";
+            auditLogRepository.save(CrmAuditLog.builder()
+                    .actionType("REASSIGN_LEAD")
+                    .description("Rút khách hàng '" + leadName + "' từ " + sourceName + " chuyển cho Sale #" + newAssigneeId)
+                    .targetUserId(oldAssigneeId)
+                    .targetLeadId(lead.getId())
+                    .createdBy(managerId)
+                    .build());
         }
 
+        // 9. Kiểm tra sức chứa Tổng (Global Capacity)
         if (newAssigneeProfile.getCurrentLeadsCount() + transferredCount > newAssigneeProfile.getMaxLeadsCapacity()) {
-            throw new RuntimeException("Chuyển " + transferredCount + " khách sẽ làm Sale vượt quá Tổng sức chứa cho phép!");
+            throw new RuntimeException("LỖI SỨC CHỨA TỔNG: Chuyển " + transferredCount + " khách sẽ làm Sale nhận vượt quá Tổng sức chứa tối đa (" + newAssigneeProfile.getMaxLeadsCapacity() + " khách). Hãy tăng sức chứa tổng trước khi chuyển!");
         }
 
-        newAssigneeProfile.setCurrentLeadsCount(newAssigneeProfile.getCurrentLeadsCount() + transferredCount);
+        // 10. Lưu đồng loạt xuống DB
+        if (transferredCount > 0) {
+            // 🌟 CHỈ DÙNG ATOMIC UPDATE ĐỂ CỘNG SỨC CHỨA CHO NGƯỜI MỚI
+            saleProfileRepository.updateCapacityAtomic(newAssigneeId, transferredCount);
+        }
+
         crmLeadRepository.saveAll(leads);
-        saleProfileRepository.save(newAssigneeProfile);
     }
 
     @Override
