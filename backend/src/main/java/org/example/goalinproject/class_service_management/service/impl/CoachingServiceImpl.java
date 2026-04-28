@@ -1,5 +1,6 @@
 package org.example.goalinproject.class_service_management.service.impl;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.class_service_management.dto.request.CoachingCreateRequest;
@@ -19,9 +20,11 @@ import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
 import org.example.goalinproject.common.notification.payload.NotificationPayloads;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
+import org.example.goalinproject.common.payment.vnpay.service.VnPayService;
 import org.example.goalinproject.disc.test.dto.response.PaymentTransactionResponse;
 import org.example.goalinproject.enrollment.dto.response.MyCoachingResponse;
 import org.example.goalinproject.enrollment.dto.response.MyCoachingSlotResponse;
+import org.example.goalinproject.enrollment.dto.response.VnPayIpnResponse;
 import org.example.goalinproject.enrollment.enums.TransactionType;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.enrollment.enums.RefundType;
@@ -57,12 +60,12 @@ public class CoachingServiceImpl implements CoachingService {
     private final UserRepository userRepo;
     private final PaymentTransactionRepository paymentRepo;
     private final StudentProfileRepository studentProfileRepo;
-    private final RefundRequestRepository refundRepo;
     private final CoachingSlotRepository coachingSlotRepo;
     private final NotificationFacadeService notificationFacadeService;
     private final GoogleMeetService googleMeetService;
     private final InstructorProfileRepository instructorProfileRepo;
     private final WalletService walletService;
+    private final VnPayService vnPayService;
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
@@ -857,7 +860,6 @@ public class CoachingServiceImpl implements CoachingService {
             session.setStatus(ECoachingStatus.CONFIRMED);
             coachingRepo.save(session);
 
-            // Trả về response, để payment_url = null vì không cần chuyển hướng
             return PaymentTransactionResponse.builder()
                     .status("paid")
                     .mockMessage("Thanh toán ví thành công")
@@ -866,15 +868,106 @@ public class CoachingServiceImpl implements CoachingService {
         }
 
         // 4. XỬ LÝ VNPAY
-        // Gọi hàm tạo link từ VNPayService có sẵn của bạn
-        // Ví dụ: String paymentUrl = vnPayService.createPaymentUrl(finalAmountDouble, "Coaching_" + session.getId());
-        String paymentUrl = "link_vnpay_duoc_tao_ra_tu_service_cua_ban";
+        if ("VNPAY".equalsIgnoreCase(request.getPaymentMethod())) {
 
-        // Trả về link để Frontend redirect
-        return PaymentTransactionResponse.builder()
-                .status("pending")
-                .mockMessage("Đang chuyển hướng sang VNPAY...")
-                .paymentUrl(paymentUrl)
-                .build();
+            String txnRef = "COACHING_" + session.getId();
+
+            // GỌI SERVICE TẠO LINK CỦA SẾP (Đảm bảo đã inject VnPayService ở đầu class)
+            String paymentUrl = vnPayService.createPaymentUrl((long) finalAmountDouble, txnRef, null, null);
+
+            return PaymentTransactionResponse.builder()
+                    .status("pending")
+                    .mockMessage("Đang chuyển hướng sang VNPAY...")
+                    .paymentUrl(paymentUrl) // Trả URL thật về cho Frontend
+                    .build();
+        }
+
+        throw new AppException(ErrorCode.INVALID_PAYMENT_METHOD); // Hoặc dùng ErrorCode.INVALID_REQUEST
+    }
+
+    @Override
+    @Transactional
+    public VnPayIpnResponse processVnPayIPN(HttpServletRequest request) {
+        try {
+            // 1. Kiểm tra chữ ký bảo mật từ VNPAY (Chống hacker gọi API ảo)
+            if (!vnPayService.validateSignature(request)) {
+                log.warn("VNPAY IPN Coaching: Sai chữ ký (Invalid Signature)");
+                return new VnPayIpnResponse("97", "Invalid Signature");
+            }
+
+            String txnRef = request.getParameter("vnp_TxnRef");
+            String vnpResponseCode = request.getParameter("vnp_ResponseCode");
+
+            // 2. Tách lấy ID của lớp Coaching từ chuỗi "COACHING_{id}"
+            if (txnRef == null || !txnRef.startsWith("COACHING_")) {
+                return new VnPayIpnResponse("01", "Order not found");
+            }
+
+            Long sessionId;
+            try {
+                sessionId = Long.parseLong(txnRef.replace("COACHING_", ""));
+            } catch (NumberFormatException e) {
+                return new VnPayIpnResponse("01", "Invalid Order ID");
+            }
+
+            // 3. Tìm Session trong Database
+            CoachingSession session = coachingRepo.findById(sessionId).orElse(null);
+            if (session == null) {
+                return new VnPayIpnResponse("01", "Order not found");
+            }
+
+            if (Boolean.TRUE.equals(session.getIsPaid())) {
+                return new VnPayIpnResponse("02", "Order already confirmed");
+            }
+
+            if ("00".equals(vnpResponseCode)) {
+                session.setIsPaid(true);
+                session.setStatus(ECoachingStatus.CONFIRMED);
+                coachingRepo.save(session);
+
+                log.info("✅ VNPAY IPN: Thanh toán thành công cho lớp Coaching ID = {}", sessionId);
+            } else {
+                log.warn("❌ VNPAY IPN: Giao dịch thất bại hoặc bị hủy cho Coaching ID = {}, Mã lỗi VNPAY = {}", sessionId, vnpResponseCode);
+            }
+
+            // 6. Trả về mã 00 cho VNPAY biết Server mình đã ghi nhận xong, đừng gọi lại nữa
+            return new VnPayIpnResponse("00", "Confirm Success");
+
+        } catch (Exception e) {
+            log.error("Lỗi Exception khi xử lý IPN VNPAY cho Coaching: ", e);
+            return new VnPayIpnResponse("99", "Unknown error");
+        }
+    }
+
+    @Override
+    @Transactional // 🌟 BẮT BUỘC có để lưu được DB
+    public void verifyPaymentReturn(HttpServletRequest request) {
+        // 1. Kiểm tra chữ ký bảo mật
+        if (!vnPayService.validateSignature(request)) {
+            log.error("❌ VNPAY Return: Sai chữ ký!");
+            throw new AppException(ErrorCode.ACCESS_DENIED);
+        }
+
+        String vnpResponseCode = request.getParameter("vnp_ResponseCode");
+        String txnRef = request.getParameter("vnp_TxnRef");
+
+        // 2. Kiểm tra nếu mã là "00" (Thành công)
+        if ("00".equals(vnpResponseCode)) {
+            Long sessionId = Long.parseLong(txnRef.replace("COACHING_", ""));
+
+            CoachingSession session = coachingRepo.findById(sessionId)
+                    .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+
+            // 3. CẬP NHẬT DATABASE NGAY TẠI ĐÂY
+            if (Boolean.FALSE.equals(session.getIsPaid())) {
+                session.setIsPaid(true);
+                session.setStatus(ECoachingStatus.CONFIRMED); // Chốt lớp
+                coachingRepo.save(session);
+                log.info("✅ Đã cập nhật trạng thái ĐÃ THANH TOÁN cho Coaching ID: {} qua luồng Return", sessionId);
+            }
+        } else {
+            log.warn("⚠️ VNPAY Return: Giao dịch không thành công, mã lỗi: {}", vnpResponseCode);
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
     }
 }

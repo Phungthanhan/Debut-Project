@@ -217,7 +217,6 @@ export const useEnrollmentStore = defineStore('enrollment', {
       this.isLoading = true;
       this.error = null;
       try {
-        // 1. KIỂM TRA: NẾU LỚP MIỄN PHÍ (GIÁ = 0) -> DÙNG LUỒNG FREE RIÊNG
         if (this.currentPackage && this.currentPackage.price === 0) {
           const res = await EnrollmentAPI.registerFreeClass(classId);
           const result = (res as any).result || (res as any).data?.result;
@@ -367,17 +366,23 @@ export const useEnrollmentStore = defineStore('enrollment', {
     },
 
     // 🔥 [MỚI] Action thực hiện thanh toán Coaching
-    async payForCoaching(sessionId: number) {
+async payForCoaching(sessionId: number, payload: { paymentMethod?: string, referralCode?: string }) {
       this.isProcessingPayment = true;
       try {
-        const res = await EnrollmentAPI.payForCoachingSession(sessionId);
+        // 1. Truyền ĐỦ 2 tham số (sessionId và payload) vào API
+        const res = await EnrollmentAPI.payForCoachingSession(sessionId, payload);
         const result = res.data?.result || (res as any).result;
 
+        // 2. Nếu thanh toán bằng VÍ (WALLET), ta không cần đòi paymentUrl
+        if (payload.paymentMethod === "WALLET") {
+          return "WALLET_SUCCESS"; 
+        }
+
+        // 3. Nếu là VNPAY, móc cái link ra trả về
         if (result && result.paymentUrl) {
-          // Trả về URL để Component tự redirect
           return result.paymentUrl;
         } else {
-          throw new Error("Không nhận được link thanh toán");
+          throw new Error("Không nhận được link thanh toán VNPAY");
         }
       } catch (err: any) {
         console.error("Lỗi thanh toán Coaching:", err);
