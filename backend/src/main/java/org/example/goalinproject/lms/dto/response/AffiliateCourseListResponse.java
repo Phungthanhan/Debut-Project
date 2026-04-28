@@ -17,4 +17,6 @@ public class AffiliateCourseListResponse {
 
     @JsonProperty("completion_condition") // Để Frontend map cho chuẩn
     private Integer completionCondition;
+
+    private Boolean isInPath; // 🌟 THÊM CỜ NÀY
 }
