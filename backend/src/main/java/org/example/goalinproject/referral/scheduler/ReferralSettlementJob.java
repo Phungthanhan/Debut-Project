@@ -32,7 +32,7 @@ public class ReferralSettlementJob {
     private final CoachingRepository coachingRepository;
     private final ClassBookingRepository classBookingRepository;
 
-
+//  @Scheduled(cron = "0 * * * * ?") // sửa để test(Tôn)
     @Scheduled(cron = "0 0 2 * * ?")
     public void processSettlement() {
         log.info("=== BẮT ĐẦU QUÉT ĐỐI SOÁT REFERRAL ===");

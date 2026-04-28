@@ -52,4 +52,11 @@ public class CrmStage {
 
     @Column(name = "is_lost_stage")
     private Boolean isLostStage = false;
+    public Boolean getIsWonStage() {
+        return isWonStage != null ? isWonStage : false;
+    }
+
+    public Boolean getIsLostStage() {
+        return isLostStage != null ? isLostStage : false;
+    }
 }

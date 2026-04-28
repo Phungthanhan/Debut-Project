@@ -31,7 +31,6 @@ export const lmsAffiliateRoutes: RouteRecordRaw[] = [
     component: () => import('./pages/AffiliateDashboardPage.vue'), 
     meta: { title: 'Bảng điều khiển', requiresAuth: true }
   },
-  // 🔥 THÊM ROUTE BẢNG XẾP HẠNG VÀO ĐÂY:
   {
     path: 'affiliate/leaderboard',
     name: 'AffiliateLeaderboard',

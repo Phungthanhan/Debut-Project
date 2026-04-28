@@ -127,7 +127,7 @@ export const useCoachingGroupStore = defineStore('coachingGroupStore', {
     async processFinalPayment(matchedClassId: number, useCredit: boolean) {
       this.processingFinalPayment = true;
       try {
-        const res = await CoachingGroupService.submitFinalPayment(matchedClassId, { useCredit });
+        const res = await CoachingGroupService.submitFinalPayment(matchedClassId, { use_credit: useCredit });
         if (res.code === 1000 || res.code === 200) {
           return res.result; 
         }

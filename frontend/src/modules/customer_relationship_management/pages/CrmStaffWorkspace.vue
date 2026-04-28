@@ -98,19 +98,26 @@
       </template>
     </el-dialog>
 
+    <CrmLeadDetailDrawer ref="leadDetailDrawerRef" @refresh="loadWorkspace" />
+
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { Back } from '@element-plus/icons-vue';
 import { useCrmSettingsStore } from '../stores/crm-settings.store';
 import { crmLeadService } from '../services/crm-lead.service';
-import { useCrmStaffManagerStore } from '../stores/crm-staff-manager.store'; // Lấy list nhân viên
+import { useCrmStaffManagerStore } from '../stores/crm-staff-manager.store';
 import { useAppStore } from '@/stores/app.store';
-import { crmSettingService } from '../services/crm-settings.service'; // 🌟 Thêm dòng này
+import { crmSettingService } from '../services/crm-settings.service';
+
+// 🌟 IMPORT COMPONENT VÀO ĐÂY
+import CrmLeadDetailDrawer from './components/CrmLeadDetailDrawer.vue';
+
 const route = useRoute();
+const router = useRouter(); // Bổ sung router để dùng cho nút Back
 const appStore = useAppStore();
 const settingsStore = useCrmSettingsStore();
 const staffManagerStore = useCrmStaffManagerStore();
@@ -128,12 +135,14 @@ const showReassignModal = ref(false);
 const selectedLead = ref<any>(null);
 const newAssigneeId = ref<number | null>(null);
 
+// 🌟 KHAI BÁO REF CHO DRAWER
+const leadDetailDrawerRef = ref<InstanceType<typeof CrmLeadDetailDrawer> | null>(null);
+
 onMounted(async () => {
   // 1. Tải danh sách các luồng
   await settingsStore.fetchPipelines();
   if (settingsStore.pipelines.length > 0) {
-    // 🌟 THÊM "?? null" VÀO ĐÂY ĐỂ ÉP KIỂU
-    selectedPipelineId.value = settingsStore.pipelines[0]!.id ?? null;
+    selectedPipelineId.value = settingsStore.pipelines[0]?.id ?? null;
     loadWorkspace();
   }
   
@@ -173,9 +182,9 @@ const getLeadsByStage = (stageId: number) => {
   return leads.value.filter(l => l.stageId === stageId);
 };
 
+// 🌟 GỌI HÀM OPEN TỪ COMPONENT CON
 const openLeadDetail = (id: number) => {
-  // Mở Drawer chi tiết khách (Bác có thể gắn CrmLeadDetailDrawer vào file này tương tự trang tổng)
-  console.log("Mở chi tiết khách", id);
+  leadDetailDrawerRef.value?.open(id);
 };
 
 const openQuickReassign = (lead: any) => {

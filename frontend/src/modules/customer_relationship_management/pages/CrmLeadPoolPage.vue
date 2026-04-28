@@ -170,9 +170,14 @@ const authStore = useAuthStore();
 const leadDetailDrawerRef = ref(null);
 
 const filterParams = reactive({
-  page: 1, size: 20, keyword: '', utmSource: '', fromDate: '', toDate: '',
-  pipelineId: null as number | null,
-  assignedTo: 'null' // 🌟 Bắt buộc gửi lên 'null' để Backend chỉ query khách trong Ao chung
+    page: 1, 
+    size: 20, 
+    keyword: '', 
+    utmSource: '', 
+    fromDate: '', 
+    toDate: '',
+    pipelineId: null as number | null,
+    // Xóa hẳn dòng assignedTo: 'null' đi
 });
 const dateRange = ref([]);
 const selectedLeadIds = ref<number[]>([]);

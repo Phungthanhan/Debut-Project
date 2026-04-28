@@ -886,6 +886,10 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
             int progressInt = calculateCourseProgressInternal(currentUserId, course.getId());
             int safeProgress = Math.max(0, Math.min(100, progressInt));
 
+            // 🌟 LOGIC MỚI: Kiểm tra xem khóa này có nằm trong list pathCourses không?
+            boolean isInPath = pathCourses.stream()
+                    .anyMatch(pc -> pc.getCourseId().equals(course.getId()));
+
             response.add(AffiliateCourseListResponse.builder()
                     .id(course.getId())
                     .title(course.getTitle())
@@ -893,6 +897,7 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
                     .progress(safeProgress + "%")
                     .isUnlocked(isUnlocked)
                     .completionCondition(course.getCompletionCondition() != null ? course.getCompletionCondition() : 90)
+                    .isInPath(isInPath) // 🌟 GẮN CỜ VÀO ĐÂY CHUYỀN CHO FRONTEND
                     .build());
         }
         return response;
@@ -1515,6 +1520,11 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
 
             for (AffiliatePathCourse pc : pathCourses) {
                 if (Boolean.FALSE.equals(pc.getIsMandatory())) continue;
+
+                // 🌟 BỎ QUA KHÓA ẨN TRONG TÍNH TOÁN TIẾN ĐỘ
+                AffiliateCourse course = courseRepository.findById(pc.getCourseId()).orElse(null);
+                if (course == null || "HIDDEN".equals(course.getStatus())) continue;
+
                 totalMandatory++;
                 if (isCourseFullyCompleted(pc.getCourseId(), userId)) {
                     completedMandatory++;
@@ -1730,43 +1740,32 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         }
     }
 
-        @Override
-        @Transactional
-        public void updateCourseStatus (Long courseId, String status){
-            // 1. Tìm khóa học (Dùng RESOURCE_NOT_FOUND đã có trong ErrorCode của bạn)
-            AffiliateCourse course = courseRepository.findById(courseId)
-                    .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+    @Override
+    @Transactional
+    public void updateCourseStatus(Long courseId, String status) {
+        // 1. Tìm khóa học (Dùng RESOURCE_NOT_FOUND đã có trong ErrorCode của bạn)
+        AffiliateCourse course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
 
-            // 2. Nếu chuyển sang trạng thái HIDDEN, thực hiện kiểm tra ràng buộc
-            if ("HIDDEN".equals(status)) {
+        // 2. Nếu chuyển sang trạng thái HIDDEN, thực hiện kiểm tra ràng buộc mới
+        if ("HIDDEN".equals(status)) {
 
-                // A. Kiểm tra khóa học có đang nằm trong lộ trình nào không
-                // (Giả sử pathCourseRepository có hàm findByCourseId, nếu dùng tên khác bạn tự đổi nhé)
-                List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByCourseId(courseId);
-                if (pathCourses != null && !pathCourses.isEmpty()) {
-                    throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
-                    // Ghi chú: FE sẽ nhận được lỗi 409 "Forbidden Action"
-                }
-
-                // B. Kiểm tra xem đã có ai tương tác/học khóa này chưa
-                List<AffiliateLesson> lessons = lessonRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
-                if (!lessons.isEmpty()) {
-                    List<Long> lessonIds = lessons.stream()
-                            .map(AffiliateLesson::getId)
-                            .collect(Collectors.toList());
-
-                    // Dùng hàm có sẵn trong progressRepository của bạn
-                    long progressCount = progressRepository.countByLessonIdIn(lessonIds);
-                    if (progressCount > 0) {
-                        throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
-                    }
-                }
+            // 🌟 ĐIỀU KIỆN 1 (GIỮ LẠI): Đang nằm trong lộ trình -> TUYỆT ĐỐI CẤM ẨN
+            List<AffiliatePathCourse> pathCourses = pathCourseRepository.findByCourseId(courseId);
+            if (pathCourses != null && !pathCourses.isEmpty()) {
+                // Ném lỗi 409 Forbidden Action. (Admin sẽ nhận được thông báo không cho phép)
+                throw new AppException(ErrorCode.ACTION_NOT_ALLOWED);
             }
 
-            // 3. Cập nhật và lưu
-            course.setStatus(status);
-            courseRepository.save(course);
+            // 🌟 ĐIỀU KIỆN 2 (ĐÃ XÓA BỎ): Bỏ block check "Đã có người học".
+            // Từ giờ: Khóa học lẻ (Public) dù có 1000 người học rồi thì Admin vẫn ấn nút ẨN được bình thường.
+            // Lịch sử điểm, Quiz, Chứng chỉ của học viên vẫn nằm nguyên trong Database không bị mất đi đâu cả!
         }
+
+        // 3. Cập nhật và lưu
+        course.setStatus(status);
+        courseRepository.save(course);
+    }
 
         @Override
         @Transactional

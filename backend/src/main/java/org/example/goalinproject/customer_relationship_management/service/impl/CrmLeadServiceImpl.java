@@ -193,8 +193,11 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         // 🌟 1. LOGIC TỰ ĐỘNG GIẢI PHÓNG / CHIẾM DỤNG SỨC CHỨA
         // ==============================================================
         if (lead.getAssignedTo() != null && oldStage != null) {
-            boolean wasActive = !oldStage.getIsWonStage() && !oldStage.getIsLostStage();
-            boolean isNowClosed = newStage.getIsWonStage() || newStage.getIsLostStage();
+            boolean wasActive = !Boolean.TRUE.equals(oldStage.getIsWonStage())
+                    && !Boolean.TRUE.equals(oldStage.getIsLostStage());
+
+            boolean isNowClosed = Boolean.TRUE.equals(newStage.getIsWonStage())
+                    || Boolean.TRUE.equals(newStage.getIsLostStage());
 
             // Từ "Đang chăm" sang "Đã chốt/Rớt" -> GIẢM sức chứa
             if (wasActive && isNowClosed) {
