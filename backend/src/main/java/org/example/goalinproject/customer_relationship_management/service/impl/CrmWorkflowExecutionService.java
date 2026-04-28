@@ -37,17 +37,21 @@ public class CrmWorkflowExecutionService {
     private final CrmMarketingInteractionRepository interactionRepository;
 
     // =========================================================================
-    // 🤖 ROBOT 1: QUÉT PHÂN KHÚC ĐỂ TÌM KHÁCH MỚI NHÉT VÀO LUỒNG
+    // 🤖 ROBOT 1: QUÉT PHÂN KHÚC ĐỂ TÌM KHÁCH MỚI NHÉT VÀO LUỒNG (BẢN CHÍNH THỨC)
     // =========================================================================
     @Transactional
     public void scanAndEnrollLeads() {
+        // Lấy và lọc trực tiếp trên 1 dòng để tối ưu hiệu suất
         List<CrmAutomationCampaign> activeCampaigns = campaignRepository.findAll().stream()
-                .filter(c -> c.getIsActive() && "SEGMENT".equals(c.getTriggerType().name()))
+                .filter(c -> c.getIsActive() != null && c.getIsActive() && "SEGMENT_JOINED".equals(c.getTriggerType().name()))
                 .toList();
 
         for (CrmAutomationCampaign campaign : activeCampaigns) {
             try {
-                if (campaign.getTriggerCondition() == null || campaign.getEntryNodeId() == null) continue;
+                if (campaign.getTriggerCondition() == null || campaign.getEntryNodeId() == null) {
+                    log.warn("⚠️ Chiến dịch ID #{} đang BẬT nhưng thiếu Phân khúc hoặc EntryNodeId. Bỏ qua!", campaign.getId());
+                    continue;
+                }
 
                 Long segmentId = Long.parseLong(campaign.getTriggerCondition());
                 CrmSegment segment = segmentRepository.findById(segmentId).orElse(null);
@@ -56,6 +60,7 @@ public class CrmWorkflowExecutionService {
                 List<LeadPreviewDto> matchedLeads = segmentService.previewSegmentLeads(segment.getFiltersJson());
 
                 for (LeadPreviewDto lead : matchedLeads) {
+                    // Nếu khách chưa từng lọt vào -> Thêm mới
                     if (!enrollmentRepository.existsByCampaignIdAndLeadId(campaign.getId(), lead.getId())) {
                         CrmAutomationEnrollment newEnrollment = CrmAutomationEnrollment.builder()
                                 .campaignId(campaign.getId())
@@ -65,11 +70,11 @@ public class CrmWorkflowExecutionService {
                                 .executeAt(LocalDateTime.now())
                                 .build();
                         enrollmentRepository.save(newEnrollment);
-                        log.info("🎉 Kéo Lead ID #{} vào Chiến dịch ID #{}", lead.getId(), campaign.getId());
+                        log.info("🎉 Tự động lùa Lead ID #{} vào Chiến dịch ID #{}", lead.getId(), campaign.getId());
                     }
                 }
             } catch (Exception e) {
-                log.error("❌ Lỗi khi quét Phân khúc cho Campaign ID {}: {}", campaign.getId(), e.getMessage());
+                log.error("❌ Lỗi khi quét Phân khúc cho Chiến dịch ID {}: {}", campaign.getId(), e.getMessage());
             }
         }
     }

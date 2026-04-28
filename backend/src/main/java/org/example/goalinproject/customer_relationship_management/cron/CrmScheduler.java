@@ -57,7 +57,8 @@ public class CrmScheduler {
     // =========================================================
     // 🌟 3. ROBOT 1: NGƯỜI GÁC CỔNG (Chu kỳ 5 phút)
     // =========================================================
-    @Scheduled(cron = "0 0/5 * * * ?")
+//    @Scheduled(cron = "0 0/5 * * * ?")
+    @Scheduled(cron = "0 * * * * ?")
     public void runAutomationEnroller() {
         log.info("⏰ [AUTOMATION] Chạy Job quét Phân khúc tìm khách mới...");
         try {
