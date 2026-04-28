@@ -309,7 +309,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
             if ("RETURN_TO_POOL".equals(action)) {
                 affectedCount = crmLeadRepository.returnLeadsToPoolInPipelines(userId, revokedPipelines);
 
-                // Trừ sức chứa của Sale bị tước quyền
                 if (affectedCount > 0) {
                     CrmSaleProfile oldProfile = saleProfileRepository.findByUserId(userId).orElse(null);
                     if (oldProfile != null) {
@@ -322,13 +321,11 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 affectedCount = crmLeadRepository.reassignLeadsInPipelines(userId, request.getNewAssigneeId(), revokedPipelines, LocalDateTime.now().plusHours(4));
 
                 if (affectedCount > 0) {
-                    // Trừ sức chứa của Sale cũ
                     CrmSaleProfile oldProfile = saleProfileRepository.findByUserId(userId).orElse(null);
                     if (oldProfile != null) {
                         oldProfile.setCurrentLeadsCount(Math.max(0, oldProfile.getCurrentLeadsCount() - affectedCount));
                         saleProfileRepository.save(oldProfile);
                     }
-                    // Cộng sức chứa cho Sale mới
                     CrmSaleProfile newProfile = saleProfileRepository.findByUserId(request.getNewAssigneeId()).orElse(null);
                     if (newProfile != null) {
                         newProfile.setCurrentLeadsCount(newProfile.getCurrentLeadsCount() + affectedCount);
@@ -493,7 +490,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .build());
     }
 
-    // 🌟 THAY ĐỔI 1: GỬI OTP XUẤT EXCEL BẰNG FACADE (ĐÃ CHUẨN HÓA PAYLOAD)
     @Override
     @Transactional
     public void requestExportOtp(User user) {
@@ -510,7 +506,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .build();
         verificationCodeRepository.save(vCode);
 
-        // 🔥 DÙNG PAYLOAD CHUẨN THAY CHO MAP
         NotificationPayloads.OtpPayload payload = new NotificationPayloads.OtpPayload(
                 user.getFullName(),
                 otp
@@ -521,9 +516,9 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 "🔒 Mã xác nhận xuất dữ liệu CRM",
                 "Mã xác nhận của bạn để xuất dữ liệu CRM là: " + otp + ". Lưu ý: Mã này chỉ có hiệu lực trong vòng 5 phút.",
                 null,
-                NotificationType.ADMIN_EXPORT_DATA_OTP, // 🔥 ĐÃ SỬA: Dùng đúng Enum Xuất dữ liệu
+                NotificationType.ADMIN_EXPORT_DATA_OTP,
                 NotificationChannel.EMAIL_ONLY,
-                payload // 🔥 ĐÃ SỬA: Truyền object
+                payload
         );
 
         System.out.println("🚨 [DEV-MODE] MÃ OTP XUẤT EXCEL CHO " + user.getEmail() + " LÀ: " + otp);
@@ -621,9 +616,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .collect(Collectors.toList());
     }
 
-    // Đừng quên Inject CrmAuditLogService vào Constructor nhé
-// private final CrmAuditLogService crmAuditLogService;
-
     @Override
     @Transactional(readOnly = true)
     public List<WonLeadExportResponse> exportWonLeadsForAudit(LocalDateTime startDate, LocalDateTime endDate, String otp, User user) {
@@ -639,16 +631,15 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         }
         if (!vCode.getCode().equals(otp)) {
             vCode.setAttemptCount(vCode.getAttemptCount() + 1);
-            verificationCodeRepository.save(vCode); // 🚨 Lưu ý ở đây
+            verificationCodeRepository.save(vCode);
             throw new RuntimeException("Mã xác nhận không chính xác.");
         }
 
         vCode.setIsUsed(true);
-        verificationCodeRepository.save(vCode); // 🚨 Và ở đây nữa
+        verificationCodeRepository.save(vCode);
 
         List<CrmLead> wonLeads = crmLeadRepository.findWonLeadsByDateRange(startDate, endDate);
 
-        // 🌟 Gọi qua Service để chạy Transaction REQUIRES_NEW
         crmAuditLogService.logActionRequiresNew(CrmAuditLog.builder()
                 .actionType("EXPORT_FINANCE_AUDIT")
                 .description("Kế toán/Quản lý xuất file đối soát doanh thu cho " + wonLeads.size() + " khách chốt thành công.")
@@ -742,7 +733,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .build());
     }
 
-    // 🌟 THAY ĐỔI 2: GỬI LỜI MỜI SALE BẰNG FACADE (ĐÃ CHUẨN HÓA PAYLOAD)
     @Override
     @Transactional
     public void requestAddSaleOtp(SaleInviteRequest request, Long adminId) {
@@ -766,7 +756,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .build();
         verificationCodeRepository.save(vCode);
 
-        // 🔥 DÙNG PAYLOAD CHUẨN THAY CHO MAP
         NotificationPayloads.OtpPayload payload = new NotificationPayloads.OtpPayload(
                 targetUser.getFullName(),
                 otp
@@ -777,9 +766,9 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 "[Goalin CRM] Lời mời tham gia Đội Sale",
                 "Bạn vừa được Quản lý mời tham gia vào bộ phận Sale. Mã OTP xác nhận của bạn là: " + otp,
                 null,
-                NotificationType.CRM_SALE_INVITATION_OTP, // 🔥 ĐÃ SỬA: Dùng đúng Enum CRM
+                NotificationType.CRM_SALE_INVITATION_OTP,
                 NotificationChannel.EMAIL_ONLY,
-                payload // 🔥 ĐÃ SỬA: Truyền object
+                payload
         );
 
         auditLogRepository.save(CrmAuditLog.builder()
@@ -841,7 +830,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 "/crm/workspace"
         );
 
-        // Bắn chuông Web bằng Enum SYSTEM
         notificationFacadeService.sendNotification(
                 targetUser.getId(),
                 "🎉 Chào mừng đến với đội Sale!",
@@ -849,7 +837,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 "/crm/workspace",
                 NotificationType.SYSTEM,
                 NotificationChannel.WEB_ONLY,
-                payload // 🔥 ĐÃ SỬA: Truyền object payload vào đây
+                payload
         );
 
 
@@ -877,7 +865,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                     .createdAt(lead.getCreatedAt())
                     .studentName(name)
                     .phone(lead.getPhone())
-                    .pipelineId(lead.getPipelineId()) // 🌟 Ném pipelineId về để Frontend gom nhóm
+                    .pipelineId(lead.getPipelineId())
                     .build();
         }).collect(Collectors.toList());
     }
@@ -885,11 +873,9 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     @Override
     @Transactional
     public void syncAllSalesCapacity() {
-        // 1. Lấy tất cả Sale trong công ty
         List<CrmSaleProfile> allProfiles = saleProfileRepository.findAll();
 
         for (CrmSaleProfile profile : allProfiles) {
-            // Lấy danh sách các luồng (pipeline) mà Sale này đang tham gia
             List<CrmSalePipelineConfig> configs = pipelineConfigRepository.findByUserId(profile.getUserId());
             java.util.Set<Long> pipelineIds = configs.stream()
                     .map(CrmSalePipelineConfig::getPipelineId)
@@ -897,31 +883,35 @@ public class CrmManagerServiceImpl implements CrmManagerService {
 
             int realActiveCount = 0;
             if (!pipelineIds.isEmpty()) {
-                // 2. Đếm số khách ĐANG CHĂM (Bỏ qua những khách đã Won/Lost)
                 realActiveCount = crmLeadRepository.countActiveLeadsInPipelines(profile.getUserId(), pipelineIds);
             }
 
-            // 3. Cập nhật lại thanh sức chứa chuẩn
             profile.setCurrentLeadsCount(realActiveCount);
             saleProfileRepository.save(profile);
         }
     }
+
+    // 🌟 FIX LỖI: Chặn role STUDENT không cho hiện lên danh sách Cấp hàng loạt
     @Override
     @Transactional(readOnly = true)
     public List<NoRoleUserResponse> getUsersWithoutCrmRole() {
-        // Lấy tất cả user đang ACTIVE
-        List<User> activeUsers = userRepository.findByStatus((UserStatus.ACTIVE));
+        List<User> activeUsers = userRepository.findByStatus(UserStatus.ACTIVE);
 
         return activeUsers.stream()
                 .filter(u -> {
-                    // Lọc ra những người CHƯA CÓ quyền SALE hoặc OFFICE_STAFF
+                    // Kiểm tra xem user có quyền liên quan đến CRM chưa
                     boolean hasCrmRole = u.getRoles().stream()
                             .anyMatch(r -> r.getName().equals("SALE") || r.getName().equals("OFFICE_STAFF"));
-                    return !hasCrmRole;
+
+                    // Loại bỏ hoàn toàn role STUDENT ra khỏi danh sách
+                    boolean isStudent = u.getRoles().stream()
+                            .anyMatch(r -> r.getName().equals("STUDENT"));
+
+                    return !hasCrmRole && !isStudent;
                 })
                 .map(u -> NoRoleUserResponse.builder()
                         .id(u.getId())
-                        .fullName(u.getFullName()) // Tùy Entity User của bạn
+                        .fullName(u.getFullName())
                         .email(u.getEmail())
                         .build())
                 .collect(Collectors.toList());
@@ -940,23 +930,20 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         List<User> users = userRepository.findAllById(request.getUserIds());
 
         for (User user : users) {
-            // 1. Cấp quyền
             if (!user.getRoles().contains(targetRole)) {
                 user.getRoles().add(targetRole);
             }
 
-            // 2. Logic Sinh Tử: Khởi tạo CrmSaleProfile nếu chưa có
             if (!saleProfileRepository.existsByUserId(user.getId())) {
                 CrmSaleProfile newProfile = CrmSaleProfile.builder()
                         .userId(user.getId())
-                        .maxLeadsCapacity(10) // Mặc định 10
+                        .maxLeadsCapacity(10)
                         .currentLeadsCount(0)
                         .isAutoReceive(false)
                         .build();
                 saleProfileRepository.save(newProfile);
             }
 
-            // 3. Ghi vết Audit Log
             auditLogRepository.save(CrmAuditLog.builder()
                     .actionType("ASSIGN_ROLE")
                     .description("Cấp quyền " + request.getRoleName() + " cho User #" + user.getId())
@@ -967,7 +954,8 @@ public class CrmManagerServiceImpl implements CrmManagerService {
 
         userRepository.saveAll(users);
     }
-    // --- 1. Lọc thông minh (Backend lọc sẵn top 20 để UI không bị sập) ---
+
+    // 🌟 FIX LỖI: Chặn role STUDENT không cho hiện lên danh sách Gán thủ công (Tìm kiếm)
     @Override
     @Transactional(readOnly = true)
     public List<NoRoleUserResponse> searchUsersWithoutCrmRole(String keyword) {
@@ -975,14 +963,15 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         List<User> activeUsers = userRepository.findByStatus(UserStatus.ACTIVE);
 
         return activeUsers.stream()
-                // Lọc người chưa có quyền CRM
-                .filter(u -> u.getRoles().stream().noneMatch(r -> r.getName().equals("SALE") || r.getName().equals("OFFICE_STAFF")))
-                // Khớp từ khóa
+                .filter(u -> u.getRoles().stream().noneMatch(r ->
+                        r.getName().equals("SALE") ||
+                                r.getName().equals("OFFICE_STAFF") ||
+                                r.getName().equals("STUDENT"))) // Chặn Student
                 .filter(u ->
                         (u.getEmail() != null && u.getEmail().toLowerCase().contains(lowerKeyword)) ||
                                 (u.getFullName() != null && u.getFullName().toLowerCase().contains(lowerKeyword))
                 )
-                .limit(20) // 🌟 TRÁNH SẬP RAM TRÌNH DUYỆT: Giới hạn 20 người sát nhất
+                .limit(20)
                 .map(u -> NoRoleUserResponse.builder()
                         .id(u.getId())
                         .fullName(u.getFullName())

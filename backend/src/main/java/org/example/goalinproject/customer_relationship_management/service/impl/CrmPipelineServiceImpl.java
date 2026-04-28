@@ -129,10 +129,16 @@ public class CrmPipelineServiceImpl implements CrmPipelineService {
         if (allowedPipelineIds.isEmpty()) return java.util.Collections.emptyList();
 
         return crmPipelineRepository.findByIdsOrdered(allowedPipelineIds).stream()
-                .map(p -> PipelineSimpleResponse.builder()
-                        .id(p.getId())
-                        .name(p.getName())
-                        .build())
+                .map(p -> {
+                    // 🌟 LẤY SỐ LƯỢNG KHÁCH ĐANG CHĂM TRONG PIPELINE NÀY
+                    int activeCount = crmLeadRepository.countActiveLeadsForSaleInPipeline(saleId, p.getId());
+
+                    return PipelineSimpleResponse.builder()
+                            .id(p.getId())
+                            .name(p.getName())
+                            .activeLeadsCount(activeCount) // 🌟 GÁN VÀO ĐÂY
+                            .build();
+                })
                 .collect(Collectors.toList());
     }
 }

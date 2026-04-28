@@ -8,4 +8,5 @@ import lombok.Data;
 public class PipelineSimpleResponse {
     private Long id;
     private String name;
+    private int activeLeadsCount;
 }
