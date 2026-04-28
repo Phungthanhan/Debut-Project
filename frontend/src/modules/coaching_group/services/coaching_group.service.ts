@@ -53,7 +53,9 @@ export interface JourneyStatusResponse {
   status?: string; 
 }
 
-export interface PayFinalRequest { useCredit: boolean; }
+export interface PayFinalRequest { 
+    use_credit: boolean; 
+}
 export interface WalletBalanceResponse { availableCredit: number; }
 export interface PaymentRedirectResponse { status: string; bookingId: number; paymentUrl?: string; }
 export interface WalletTransactionResponse { id: number; amount: number; transactionType: string; note: string; date: string; }
