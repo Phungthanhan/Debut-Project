@@ -431,6 +431,39 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
 
     @Override
     @Transactional
+    public ClassEntity completeClass(Long id) {
+        ClassEntity clazz = getClassDetail(id);
+
+        // Chỉ cho phép hoàn thành lớp đã chốt (CONFIRMED)
+        if (clazz.getStatus() != ClassStatus.CONFIRMED) {
+            throw new RuntimeException("Chỉ có thể hoàn thành lớp đang ở trạng thái ĐÃ CHỐT (CONFIRMED).");
+        }
+
+        // Lấy thông tin user đang thao tác để ghi log
+        String currentEmail = SecurityUtils.getCurrentUserEmail();
+        User currentUser = userRepository.findByEmail(currentEmail)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng hiện tại"));
+
+        logChange(id, currentUser.getId(), currentUser.getEmail(), "Trạng thái", clazz.getStatus(), "COMPLETED");
+
+        // 1. Cập nhật trạng thái Lớp thành COMPLETED
+        clazz.setStatus(ClassStatus.COMPLETED);
+
+        // 2. 🔥 Cập nhật trạng thái của tất cả Học viên thành COMPLETED
+        // (Để bên FE của học viên hiện đúng chữ "Đã hoàn thành")
+        List<ClassParticipation> participations = participationRepository.findByClassEntityId(id);
+        for (ClassParticipation p : participations) {
+            if (p.getStatus() == ParticipationStatus.REGISTERED || p.getStatus() == ParticipationStatus.STUDYING) {
+                p.setStatus(ParticipationStatus.COMPLETED);
+            }
+        }
+        participationRepository.saveAll(participations);
+
+        return classRepository.save(clazz);
+    }
+
+    @Override
+    @Transactional
     public ClassEntity confirmClass(Long id) {
         ClassEntity clazz = getClassDetail(id);
         if (clazz.getStatus() != ClassStatus.OPEN) throw new RuntimeException("Phải MỞ lớp trước khi chốt.");

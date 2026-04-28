@@ -348,9 +348,9 @@
                     </el-button>
                   </el-tooltip>
 
-                  <el-tooltip content="Kết thúc" placement="top" v-if="['OPEN', 'CONFIRMED'].includes(row.status)">
-                    <el-button type="info" plain circle size="small" @click="handleClose(row.id)">
-                      <el-icon class="text-indigo-500"><Finished /></el-icon>
+                  <el-tooltip content="Hoàn thành lớp" placement="top" v-if="['CONFIRMED', 'STUDYING'].includes(row.status)">
+                    <el-button type="success" plain circle size="small" @click="handleComplete(row)">
+                      <el-icon><Finished /></el-icon>
                     </el-button>
                   </el-tooltip>
 
@@ -775,18 +775,45 @@ const getScheduleTime = (row: any) => {
   return "Chưa xếp lịch";
 };
 
-const handleClose = async (id: number) => {
+// 🌟 ĐÃ SỬA: Hàm hoàn thành lớp có validate thời gian
+const handleComplete = async (row: any) => {
+  // 1. Validate thời gian
+  const endDateTimeStr = getClassEndTime(row);
+  
+  if (endDateTimeStr) {
+    const endTime = dayjs(endDateTimeStr);
+    const now = dayjs();
+    
+    if (now.isBefore(endTime)) {
+      ElMessage.warning(`Chưa đến hạn! Lớp học này dự kiến kết thúc vào lúc ${endTime.format('HH:mm DD/MM/YYYY')}.`);
+      return;
+    }
+  } else {
+    // Nếu lớp hoàn toàn chưa được xếp lịch (không có endTime)
+    ElMessage.error("Lớp học này chưa có lịch trình kết thúc rõ ràng để hoàn thành!");
+    return;
+  }
+
+  // 2. Xác nhận
   try {
-    await ElMessageBox.confirm("Kết thúc khóa học này?", "Xác nhận", {
-      confirmButtonText: "Kết thúc",
-      type: "warning",
-    });
-    await ClassService.closeClass(id);
-    ElMessage.success("Đã kết thúc khóa học");
+    await ElMessageBox.confirm(
+      `Đánh dấu hoàn thành lớp "${row.title}"? Lớp sẽ được chuyển sang trạng thái COMPLETED.`, 
+      "Xác nhận hoàn thành", 
+      {
+        confirmButtonText: "Đã hoàn thành",
+        cancelButtonText: "Hủy",
+        type: "success",
+      }
+    );
+    
+    // 3. Gọi API (Lưu ý: Đảm bảo ClassService của bạn có hàm completeClass, hoặc dùng closeClass nếu BE map status theo API đó)
+    await ClassService.completeClass(row.id); 
+    
+    ElMessage.success("Đã hoàn thành lớp học thành công!");
     fetchData();
   } catch (e: any) {
     if (e !== "cancel") {
-      ElMessage.error(e.response?.data?.message || "Lỗi khi kết thúc lớp");
+      ElMessage.error(e.response?.data?.message || "Lỗi khi cập nhật trạng thái lớp");
     }
   }
 };
@@ -852,45 +879,29 @@ const formatDate = (date: string) =>
 
 const getStatusColor = (status: string) => {
   switch (status) {
-    case "DRAFT":
-      return "info";
-    case "OPEN":
-      return "success";
-    case "CONFIRMED":
-      return "primary";
-    case "PENDING_DECISION":
-      return "danger";
-    case "CLOSED":
-      return "info";
-    case "CANCELLED":
-      return "danger";
-    
-    case "COMPLETED":
-      return "success";
-    default:
-      return "info";
+    case "DRAFT": return "info";
+    case "OPEN": return "success";
+    case "CONFIRMED": return "primary";
+    case "STUDYING": return "warning"; 
+    case "PENDING_DECISION": return "danger";
+    case "CLOSED": return "info";
+    case "CANCELLED": return "danger";
+    case "COMPLETED": return "success";
+    default: return "info";
   }
 };
 
 const getStatusLabel = (status: string) => {
   switch (status) {
-    case "PENDING_DECISION":
-      return "Chờ duyệt";
-    case "CONFIRMED":
-      return "Đã chốt";
-    case "DRAFT":
-      return "Nháp";
-    case "OPEN":
-      return "Đang mở";
-    case "CLOSED":
-      return "Đã đóng";
-    case "CANCELLED":
-      return "Đã hủy";
-    
-    case "COMPLETED":
-      return "Đã hoàn thành";
-    default:
-      return status;
+    case "PENDING_DECISION": return "Chờ duyệt";
+    case "CONFIRMED": return "Đã chốt";
+    case "STUDYING": return "Đang học"; 
+    case "DRAFT": return "Nháp";
+    case "OPEN": return "Đang mở";
+    case "CLOSED": return "Đã đóng";
+    case "CANCELLED": return "Đã hủy";
+    case "COMPLETED": return "Đã hoàn thành";
+    default: return status;
   }
 };
 
@@ -931,6 +942,20 @@ const submitChangeOperator = async () => {
   } finally {
     operatorModal.loading = false;
   }
+};
+
+// 🌟 HÀM MỚI: Lấy thời gian kết thúc cuối cùng của lớp
+const getClassEndTime = (row: any) => {
+  if (row.schedules && row.schedules.length > 0) {
+    const lastSession = [...row.schedules].sort((a, b) => 
+      dayjs(b.endTime || b.end).valueOf() - dayjs(a.endTime || a.end).valueOf()
+    )[0];
+    return lastSession.endTime || lastSession.end;
+  }
+  if (row.endTime) {
+    return row.endTime;
+  }
+  return null;
 };
 
 onMounted(() => {

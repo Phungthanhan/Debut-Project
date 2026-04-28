@@ -1056,6 +1056,62 @@ const validateScheduleOverlap = () => {
   return true;
 };
 
+const handleEventDropOrResize = (info: any) => {
+  const newStart = moment(info.event.start);
+  const newEnd = info.event.end ? moment(info.event.end) : moment(info.event.start).add(30, 'minutes');
+
+  // 1. Chặn kéo về quá khứ
+  if (newStart.isSameOrBefore(moment())) {
+    ElMessage.warning("Không thể kéo lịch về quá khứ!");
+    info.revert(); // Trả lại vị trí cũ
+    return;
+  }
+
+  // 2. Chặn đè lên lịch Bận hoặc lịch Khóa
+  const isOverlappingServer = serverBusyEvents.value.some((event: any) => {
+    if (event.extendedProps?.type !== "LOCKED" && event.extendedProps?.type !== "BUSY") return false;
+    if (String(event.id) === String(info.event.id)) return false;
+    
+    const eventStart = moment(event.start);
+    const eventEnd = moment(event.end);
+    return newStart.isBefore(eventEnd) && newEnd.isAfter(eventStart);
+  });
+
+  if (isOverlappingServer) {
+    ElMessage.warning("Khung giờ này trùng với lịch bận hoặc lịch dạy khác của Giảng viên!");
+    info.revert();
+    return;
+  }
+
+  // 3. Chặn đè lên một lịch nháp khác
+  const isOverlappingLocal = localSchedules.value.some((draft: any) => {
+    if (String(draft.id) === String(info.event.id)) return false;
+    const draftStart = moment(draft.start || draft.startTime);
+    const draftEnd = moment(draft.end || draft.endTime);
+    return newStart.isBefore(draftEnd) && newEnd.isAfter(draftStart);
+  });
+
+  if (isOverlappingLocal) {
+    ElMessage.warning("Khung giờ này bị trùng với một buổi học nháp khác!");
+    info.revert();
+    return;
+  }
+
+  // 4. Cập nhật lại mảng dữ liệu localSchedules nếu qua hết các cửa kiểm duyệt
+  const draftId = String(info.event.id);
+  const targetIdx = localSchedules.value.findIndex((d) => String(d.id) === draftId);
+  
+  if (targetIdx !== -1) {
+    localSchedules.value[targetIdx].start = newStart.format("YYYY-MM-DDTHH:mm:ss");
+    localSchedules.value[targetIdx].end = newEnd.format("YYYY-MM-DDTHH:mm:ss");
+    
+    // Đẩy dữ liệu ra ngoài cho thẻ cha (ClassList.vue) lưu lại
+    emit("update:schedules", localSchedules.value);
+    loadData(); // Re-render giao diện
+    ElMessage.success("Cập nhật thời gian thành công!");
+  }
+};
+
 const removeScheduleExternal = (id: string) => {
   localSchedules.value = localSchedules.value.filter((s) => s.id !== id);
   emit("update:schedules", localSchedules.value);
@@ -1088,6 +1144,8 @@ const calendarOptions = reactive({
   events: calendarEvents,
   select: handleSelect,
   eventClick: handleEventClick,
+  eventDrop: handleEventDropOrResize,
+  eventResize: handleEventDropOrResize,
   headerToolbar: {
     left: "prev,next today",
     center: "title",

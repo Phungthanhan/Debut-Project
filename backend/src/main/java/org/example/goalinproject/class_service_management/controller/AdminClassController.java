@@ -777,4 +777,13 @@ public class AdminClassController {
                 .message("Đã dừng tìm kiếm giảng viên thay thế")
                 .build());
     }
+
+    @PostMapping("/{id}/complete")
+    @PreAuthorize("hasAuthority('" + ClassPermissions.CLASS_UPDATE + "')") // Thay quyền nếu cần
+    public ResponseEntity<ApiResponse> completeClass(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.builder()
+                .message("Đã hoàn thành lớp học")
+                .result(classService.completeClass(id))
+                .build());
+    }
 }

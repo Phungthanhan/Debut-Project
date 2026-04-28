@@ -93,6 +93,12 @@ const rules = reactive({
   instructorId: [
     { required: true, message: "Vui lòng chọn Giảng viên", trigger: "change" },
   ],
+  operatorId: [
+    { required: true, message: "Vui lòng chọn trợ giảng hỗ trợ", trigger: "change" },
+  ],
+  feedbackFormId: [
+    { required: true, message: "Vui lòng chọn form đánh giá", trigger: "change" },
+  ],
 });
 
 const loadingInstructors = ref(false);
@@ -412,12 +418,12 @@ const isOperatorLocked = computed(() => {
           </el-form-item>
 
           <!-- Trợ giảng (tuỳ chọn) -->
-          <el-form-item class="!mb-0">
+          <el-form-item prop="operatorId" class="!mb-0">
             <template #label>
               <div class="flex items-center gap-1.5 mb-0.5">
                 <Headset class="w-4 h-4 text-orange-500 shrink-0" />
                 <span class="text-sm font-semibold text-gray-700">Trợ giảng</span>
-                <span class="text-xs text-gray-400 font-normal">(tuỳ chọn)</span>
+                <span class="text-red-500 font-bold text-sm leading-none">*</span>
               </div>
             </template>
             <ElSelect
@@ -468,12 +474,13 @@ const isOperatorLocked = computed(() => {
 
       <!-- Form đánh giá -->
       <div class="p-4 bg-teal-50/50 rounded-xl border border-teal-100">
+        <el-form-item prop="feedbackFormId" class="!mb-0">
         <div class="flex items-center gap-1.5 mb-2">
           <ClipboardList class="w-4 h-4 text-teal-600 shrink-0" />
           <span class="text-sm font-semibold text-gray-700"
             >Form đánh giá (Feedback)</span
           >
-          <span class="text-xs text-gray-400 font-normal">(tuỳ chọn)</span>
+          <span class="text-red-500 font-bold text-sm leading-none">*</span>
         </div>
         <ElSelect
           v-model="form.feedbackFormId"
@@ -490,9 +497,9 @@ const isOperatorLocked = computed(() => {
             :value="item.id"
           />
         </ElSelect>
+        </el-form-item>
         <p class="text-xs text-gray-400 mt-1.5">
-          Học viên sẽ làm form này sau khi phiên Coaching chuyển sang trạng thái
-          Hoàn thành.
+          Học viên sẽ làm form này sau khi phiên Coaching chuyển sang trạng thái Hoàn thành.
         </p>
       </div>
 

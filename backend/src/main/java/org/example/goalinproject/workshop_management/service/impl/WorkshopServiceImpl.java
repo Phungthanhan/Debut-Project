@@ -332,6 +332,13 @@ public class WorkshopServiceImpl implements WorkshopService {
         schedule.setIsCustomMeetingLink(false);
         classScheduleRepo.save(schedule);
         proposal.setApprovedClassId(savedClass.getId());
+        if (proposal.getInstructorId() != null) {
+            InstructorProfile profile = instructorProfileRepo.findByUserId(proposal.getInstructorId())
+                    .orElseThrow(() -> new RuntimeException("Không tìm thấy hồ sơ Giảng viên cho User ID này!"));
+
+            clazz.setInstructorId(profile.getId());
+            schedule.setInstructorId(profile.getId());
+        }
         WorkshopProposal savedProposal = proposalRepo.save(proposal);
 
         try {
@@ -565,7 +572,6 @@ public class WorkshopServiceImpl implements WorkshopService {
         if (req.getFeedbackFormId() != null) {
             clazz.setFeedbackFormId(req.getFeedbackFormId());
         }
-
         if (clazz.getServiceId() != null) {
             serviceRepo.findById(clazz.getServiceId()).ifPresent(s -> {
                 if (req.getPrice() != null) s.setDefaultPrice(req.getPrice());
@@ -752,43 +758,63 @@ public class WorkshopServiceImpl implements WorkshopService {
             WorkshopProposal proposal = proposalRepo.findById(clazz.getWorkshopProposalId()).orElse(null);
 
             if (proposal != null) {
-                // 🌟 1. THÊM LOGIC CHECK Ở ĐÂY: Chặn mời lại GV đã từ chối
+                // Check chặn mời lại GV đã từ chối
                 if (proposal.getRejectionReason() != null
                         && proposal.getRejectionReason().contains("Từ chối lịch")
                         && newInstructorId.equals(proposal.getInstructorId())) {
-
                     throw new RuntimeException("Giảng viên này đã từ chối lịch dạy trước đó! Vui lòng chọn giảng viên khác.");
                 }
 
                 if (!newInstructorId.equals(proposal.getInstructorId())) {
                     proposal.setInstructorId(newInstructorId);
-                    proposal.setRejectionReason(null); // Xóa lý do từ chối của GV cũ
+                    proposal.setRejectionReason(null);
                     proposalRepo.save(proposal);
 
-                    clazz.setConfirmedBy(null);
-                userRepo.findById(newInstructorId).ifPresent(instructor -> {
-                    String timeStr = req.getStartDate() != null ? req.getStartDate().toString() : "Đang chờ Admin xếp lịch";
-                    String targetUrl = frontendUrl + "/instructor/dashboard";
-                    NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
-                            instructor.getFullName(),
-                            clazz.getTitle(),
-                            "Admin vừa phân công bạn phụ trách Workshop mới. Thời gian: " + timeStr + ". Vui lòng kiểm tra và Xác nhận lịch dạy.",
-                            targetUrl
-                    );
+                    // 🌟 ĐÃ SỬA: Dịch User ID sang Profile ID trước khi lưu xuống bảng Classes và Schedules
+                    InstructorProfile profile = instructorProfileRepo.findByUserId(newInstructorId)
+                            .orElseThrow(() -> new RuntimeException("Không tìm thấy hồ sơ Giảng viên!"));
 
-                    notificationFacadeService.sendNotification(
-                            instructor.getId(),
-                            "📅 Phân công Workshop mới: " + clazz.getTitle(),
-                            "Bạn vừa được phân công dạy Workshop. Vui lòng vào hệ thống xác nhận lịch.",
-                            targetUrl,
-                            NotificationType.LMS_CLASS_STATUS_UPDATE,
-                            NotificationChannel.WEB_AND_EMAIL,
-                            payload
-                    );
-                });
+                    schedule.setInstructorId(profile.getId());
+                    clazz.setInstructorId(profile.getId()); // Cập nhật luôn cho bảng Classes cho đồng bộ
+
+                    clazz.setConfirmedBy(null);
+
+                    userRepo.findById(newInstructorId).ifPresent(instructor -> {
+                        String timeStr = req.getStartDate() != null ? req.getStartDate().toString() : "Đang chờ Admin xếp lịch";
+                        String targetUrl = frontendUrl + "/instructor/dashboard";
+                        NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
+                                instructor.getFullName(),
+                                clazz.getTitle(),
+                                "Admin vừa phân công bạn phụ trách Workshop mới. Thời gian: " + timeStr + ". Vui lòng kiểm tra và Xác nhận lịch dạy.",
+                                targetUrl
+                        );
+
+                        notificationFacadeService.sendNotification(
+                                instructor.getId(),
+                                "📅 Phân công Workshop mới: " + clazz.getTitle(),
+                                "Bạn vừa được phân công dạy Workshop. Vui lòng vào hệ thống xác nhận lịch.",
+                                targetUrl,
+                                NotificationType.LMS_CLASS_STATUS_UPDATE,
+                                NotificationChannel.WEB_AND_EMAIL,
+                                payload
+                        );
+                    });
+                }
             }
         }
-    }
+
+        // 🌟 ĐÃ SỬA: Đoạn Fallback cũng phải dịch ID sang Profile ID
+        if(newInstructorId == null && clazz.getWorkshopProposalId() != null) {
+            proposalRepo.findById(clazz.getWorkshopProposalId()).ifPresent(proposal -> {
+                if(proposal.getInstructorId() != null && schedule.getInstructorId() == null) {
+                    instructorProfileRepo.findByUserId(proposal.getInstructorId()).ifPresent(profile -> {
+                        schedule.setInstructorId(profile.getId());
+                        clazz.setInstructorId(profile.getId());
+                    });
+                }
+            });
+        }
+
         if (req.getStartDate() != null) {
             schedule.setStartTime(req.getStartDate());
             if (req.getEndDate() != null) {

@@ -901,6 +901,8 @@ const handleSaveAll = async () => {
       } finally {
         isSubmitting.value = false;
       }
+    }else {
+      ElMessage.error("Vui lòng điền đầy đủ và chính xác các thông tin bắt buộc!");
     }
   });
 };

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, h, watch, onActivated, computed, reactive } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { Search, UploadCloud,  Image as  AlertTriangle,  Loader2, X, Trash2, RefreshCcw, FileText, CheckCircle, XCircle, Eye, Settings, User, Calendar, Link as LinkIcon, Image as ImageIcon, BookOpen, Info, Clock, Video, CheckSquare } from 'lucide-vue-next';
+import { Search, UploadCloud,  Image as  AlertTriangle,  Loader2, X, Trash2, RefreshCcw, FileText, CheckCircle, XCircle, Eye, Settings, User, Calendar, Link as LinkIcon, Image as ImageIcon, BookOpen, Info, Clock, Video, CheckSquare, Star } from 'lucide-vue-next';
 import { ElMessage, ElTag, ElButton, ElMessageBox, ElDatePicker, ElSelect, ElOption, ElInput, ElPagination } from 'element-plus';
 import DataTable from '@/shared/components/base/BaseTable.vue';
 import { useWorkshopStore, type WorkshopProposal } from '@/modules/workshop_management/stores/workshop.store';
@@ -177,38 +177,54 @@ const filteredProposals = computed(() => {
     return result;
 });
 
-const handleDeleteWorkshop = async (classId: number, workshopName: string) => {
-    // 🌟 THÊM ĐOẠN CHECK NÀY
+const handleCancelWorkshop = async (classId: number, workshopName: string) => {
+    // 1. Kiểm tra ID hợp lệ
     if (!classId) {
-        ElMessage.warning("Đề xuất này chưa được tạo thành Workshop chính thức, không thể xóa!");
+        ElMessage.warning("Đề xuất này chưa được tạo thành Workshop chính thức, không thể thao tác!");
         return;
     }
 
     try {
-        await ElMessageBox.confirm(
-            `Bạn có chắc chắn muốn XÓA VĨNH VIỄN workshop "${workshopName}" không? Dữ liệu này không thể khôi phục!`,
-            'Cảnh báo nguy hiểm',
+        // 2. Hiện Popup Prompt bắt nhập lý do
+        const { value: reason } = await ElMessageBox.prompt(
+            `Bạn có chắc chắn muốn HỦY workshop "${workshopName}" không? Hành động này sẽ thay đổi trạng thái của workshop.`,
+            'Xác nhận Hủy Workshop',
             {
-                confirmButtonText: 'Xóa vĩnh viễn',
-                cancelButtonText: 'Hủy',
-                type: 'error',
-                confirmButtonClass: 'el-button--danger'
+                confirmButtonText: 'Xác nhận Hủy',
+                cancelButtonText: 'Đóng',
+                type: 'warning', // Chuyển sang warning vì đây là Hủy chứ không phải Xóa vĩnh viễn
+                confirmButtonClass: 'el-button--warning',
+                inputType: 'textarea',
+                inputPlaceholder: 'Vui lòng nhập lý do hủy (ít nhất 5 ký tự)...',
+                
+                // 3. Tích hợp bộ VALIDATE
+                inputValidator: (val) => {
+                    if (!val || val.trim() === "") return "Lý do không được để trống!";
+                    if (val.length < 5) return "Lý do phải có ít nhất 5 ký tự!";
+                    if (val.length > 255) return "Lý do không được vượt quá 255 ký tự!";
+                    if (/[<>]/.test(val)) return "Lý do không được chứa ký tự đặc biệt (<, >)!";
+                    return true;
+                }
             }
         );
 
-        // Gọi API Xóa với Class ID
-        await WorkshopService.deleteWorkshopByAdmin(classId);
-        ElMessage.success("Đã xóa Workshop thành công!");
+        // 4. GỌI API HỦY WORKSHOP
+        // Truyền thẳng tham số reason vào hàm cancelWorkshop của Service
+        await WorkshopService.cancelWorkshop(classId, reason);
+
+        ElMessage.success("Đã hủy Workshop thành công!");
         
-        await fetchData(); // Load lại danh sách
+        // 5. Cập nhật lại danh sách tại chỗ
+        await fetchData(); 
 
     } catch (error: any) {
         if (error !== 'cancel') {
-            // Hiển thị lỗi từ Backend (ví dụ: đã có học viên đăng ký)
-            ElMessage.error(error.response?.data?.message || "Không thể xóa Workshop!");
+            console.error("Lỗi hủy workshop:", error);
+            ElMessage.error(error.response?.data?.message || "Không thể hủy Workshop!");
         }
     }
 };
+
 const goToSetup = (classId: number) => {
     router.push({ name: 'admin-workshop-detail', params: { id: classId } });
 };
@@ -359,7 +375,7 @@ const columns = [
             if (row.status?.toLowerCase() !== 'cancelled') {
                 buttons.push(h('button', {
                     class: 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100 border border-red-100 transition',
-                    onClick: () => handleDeleteWorkshop(row.approvedClassId, row.topic)
+                    onClick: () => handleCancelWorkshop(row.approvedClassId, row.topic)
                 }, [h(Trash2, { size: 13, class: 'shrink-0' }), 'Xóa']));
             }
 

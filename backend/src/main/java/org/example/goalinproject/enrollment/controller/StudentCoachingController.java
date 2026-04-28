@@ -2,6 +2,7 @@ package org.example.goalinproject.enrollment.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.class_service_management.dto.request.PayCoachingRequest;
 import org.example.goalinproject.class_service_management.dto.response.CoachingResponse;
 import org.example.goalinproject.class_service_management.service.CoachingService;
 import org.example.goalinproject.common.response.ApiResponse;
@@ -10,6 +11,7 @@ import org.example.goalinproject.enrollment.service.EnrollmentService;
 import org.example.goalinproject.entity.User;
 import org.example.goalinproject.common.annotation.CurrentUser;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -41,15 +43,18 @@ public class StudentCoachingController {
     }
 
     @PostMapping("/{sessionId}/pay")
+    @PreAuthorize("isAuthenticated()") // Yêu cầu phải đăng nhập
     public ResponseEntity<?> payForSession(
             @PathVariable Long sessionId,
-            @CurrentUser User currentUser,
-            HttpServletRequest request
+            @RequestBody PayCoachingRequest request, // Nhận paymentMethod từ FE
+            @CurrentUser User currentUser
     ) {
-        String clientIp = getClientIp(request); // Hàm helper lấy IP
-        return ResponseEntity.ok(ApiResponse.success(
-                enrollmentService.createCoachingPayment(sessionId, currentUser, clientIp)
-        ));
+        return ResponseEntity.ok(ApiResponse.builder()
+                .code(1000)
+                .message("Đang xử lý thanh toán")
+                // Gọi hàm payForCoaching bạn đã viết ở CoachingServiceImpl
+                .result(coachingService.payForCoaching(sessionId, currentUser.getId(), request))
+                .build());
     }
 
     @GetMapping("/my-schedule")

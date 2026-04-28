@@ -11,7 +11,6 @@ import {
   Link as IconLink,
   Download,
   ArrowLeft,
-  Ban,
   Lock,
   Clock,
   Video,
@@ -122,9 +121,8 @@ const rulesForm = reactive<WorkshopRules>({
   conversionCtaLink: "",
 });
 
-const gradeOptions = [10, 11, 12];
+const gradeOptions = [9, 10, 11, 12];
 
-const isConnecting = ref(false);
 const isGeneratingMeet = ref(false);
 
 const isEditable = computed(
@@ -225,6 +223,9 @@ const infoRules = reactive({
   ],
   meetingUrl: [{ validator: urlValidator, trigger: "blur" }],
   instructorId: [ { required: true, message: "Vui lòng chọn giảng viên", trigger: "change" } ],
+  feedbackFormId: [
+    { required: true, message: "Vui lòng chọn form đánh giá", trigger: "change" }
+  ],
 });
 
 const rulesRules = reactive({
@@ -270,18 +271,6 @@ const disabledPastTime = (selectedDate: Date) => {
         : [],
     disabledSeconds: () => [],
   };
-};
-
-const loadOperators = async () => {
-  try {
-    const res = (await UserService.getByRole("OFFICE_STAFF")) as any;
-    operators.value =
-      res.result && Array.isArray(res.result.content)
-        ? res.result.content
-        : res.result || [];
-  } catch (e) {
-    console.error("Không tải được danh sách Trợ giảng");
-  }
 };
 
 const generateRealMeetLink = async () => {
@@ -397,10 +386,13 @@ const formatUserLabel = (user: any) => {
 
 const saveInfo = async () => {
   if (!infoFormRef.value) return;
+  
   await infoFormRef.value.validate(async (valid: boolean) => {
     if (valid) {
       const endStr = calculateEndString(infoForm.startDate, infoForm.duration);
-      const success = await store.updateWorkshopInfo(workshopId, {
+      
+      // 1. Chuẩn bị Payload cho Thông tin cấu hình
+      const infoPayload = {
         startDate: infoForm.startDate,
         endDate: endStr,
         price: infoForm.price,
@@ -409,11 +401,28 @@ const saveInfo = async () => {
         googleEventId: infoForm.googleEventId,
         feedbackFormId: infoForm.feedbackFormId,
         instructorId: infoForm.instructorId,
-      });
+      };
+
+      // 2. Chuẩn bị Payload cho Quy tắc / Phễu
+      const rulesPayload = {
+        maxParticipants: rulesForm.maxParticipants,
+        zaloGroupLink: rulesForm.zaloGroupLink,
+        targetStudentGrades: rulesForm.targetStudentGrades,
+        conversionCtaLink: rulesForm.conversionCtaLink,
+      };
+
+      // 3. Gọi Action chạy song song 2 API đã tạo ở store
+      const success = await store.saveAllWorkshopData(
+        workshopId, 
+        infoPayload, 
+        rulesPayload
+      );
+
       if (success) {
-        ElMessage.success("Lưu cấu hình thành công!");
         fetchDetail();
       }
+    } else {
+      ElMessage.warning("Vui lòng kiểm tra lại các trường thông tin bắt buộc!");
     }
   });
 };
@@ -485,31 +494,6 @@ const handlePublish = async () => {
   } catch (e: any) {
       if (e !== 'cancel') ElMessage.error("Đã hủy thao tác mở đăng ký.");
   }
-};
-
-const handleCancel = async () => {
-  try {
-    const { value } = await ElMessageBox.prompt(
-      "Vui lòng nhập lý do hủy Workshop này",
-      "Xác nhận Hủy",
-      {
-        confirmButtonText: "Xác nhận Hủy",
-        cancelButtonText: "Quay lại",
-        inputType: "textarea",
-        inputPlaceholder: "Nhập lý do chi tiết...",
-        inputValidator: (val) => {
-          if (!val || val.trim() === "") return "Lý do không được để trống!";
-          if (val.length < 5) return "Lý do phải có ít nhất 5 ký tự!";
-          if (val.length > 255) return "Lý do không được vượt quá 255 ký tự!";
-          if (/[<>]/.test(val))
-            return "Lý do không được chứa ký tự đặc biệt (<, >)!";
-          return true;
-        },
-      },
-    );
-    const success = await store.cancelWorkshop(workshopId, value);
-    if (success) router.push({ name: "admin-workshop-proposals" });
-  } catch (e) {}
 };
 
 const handleExport = () => {
@@ -613,15 +597,6 @@ watch(() => workshop.value, (newVal) => {
           class="flex items-center gap-2 px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition shadow-sm"
         >
           <Download class="w-4 h-4" /> Xuất DS
-        </button>
-
-        <button
-          v-permission="'WORKSHOP_MANAGE'"
-          v-if="['draft', 'open'].includes(workshop.status?.toLowerCase())"
-          @click="handleCancel"
-          class="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-100 rounded-lg text-sm text-red-600 hover:bg-red-100 transition font-medium shadow-sm"
-        >
-          <Ban class="w-4 h-4" /> Hủy Workshop
         </button>
 
         <button
@@ -889,32 +864,17 @@ watch(() => workshop.value, (newVal) => {
               </el-input>
             </el-form-item>
 
-            <!-- Giá vé -->
-            <el-form-item prop="price">
-              <template #label>
-                <span class="text-sm font-semibold text-gray-700"
-                  >Giá vé tham dự (VNĐ)</span
-                >
-              </template>
-              <el-input-number
-                v-model="infoForm.price"
-                :min="0"
-                :step="50000"
-                class="!w-full"
-                size="large"
-                :disabled="!isEditable"
-              />
-            </el-form-item>
-
             <!-- Form đánh giá -->
             <div
               class="p-4 bg-indigo-50/60 rounded-xl border border-indigo-100"
             >
               <el-form-item prop="feedbackFormId" class="!mb-0">
                 <template #label>
-                  <span class="text-sm font-semibold text-indigo-700"
-                    >Form Đánh Giá Workshop</span
-                  >
+                  <div class="flex items-center gap-1.5 mb-0.5">
+                    <span class="text-sm font-semibold text-indigo-700">
+                      Form Đánh Giá Workshop
+                    </span>
+                  </div>
                 </template>
                 <el-select
                   v-model="infoForm.feedbackFormId"
@@ -1061,15 +1021,6 @@ watch(() => workshop.value, (newVal) => {
                 clearable
               />
             </el-form-item>
-
-            <button
-              v-permission="'WORKSHOP_MANAGE'"
-              v-if="isEditable"
-              @click.prevent="saveRules"
-              class="w-full py-2.5 bg-purple-50 text-purple-700 text-sm font-bold rounded-xl hover:bg-purple-100 border border-purple-100 transition flex justify-center items-center gap-2"
-            >
-              <Save class="w-4 h-4" /> Lưu Quy Tắc
-            </button>
           </el-form>
         </div>
       </div>

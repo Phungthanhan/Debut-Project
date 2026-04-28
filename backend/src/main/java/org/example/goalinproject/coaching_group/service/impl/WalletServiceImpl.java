@@ -243,4 +243,31 @@ public class WalletServiceImpl implements WalletService {
         }
         return result;
     }
+
+    @Override
+    @Transactional
+    public void deductBalance(Long userId, BigDecimal amount, Long referenceId, String note) {
+        // 1. Lấy ví của user (Giả sử hàm này trả về UserWallet có availableCredit là BigDecimal)
+        UserWallet wallet = getOrCreateWallet(userId);
+
+        // 2. Kiểm tra số dư bằng compareTo
+        // compareTo trả về -1 nếu nhỏ hơn, 0 nếu bằng, 1 nếu lớn hơn
+        if (wallet.getAvailableCredit().compareTo(amount) < 0) {
+            throw new RuntimeException("Số dư trong ví không đủ để thanh toán!");
+        }
+
+        wallet.setAvailableCredit(wallet.getAvailableCredit().subtract(amount));
+        userWalletRepository.save(wallet);
+
+        WalletTransaction tx = new WalletTransaction();
+        tx.setWalletId(wallet.getId());
+        tx.setAmount(amount);
+        tx.setTransactionType(WalletTransactionType.PAYMENT);
+        tx.setReferenceId(referenceId);
+        tx.setNote(note != null ? note : "Thanh toán dịch vụ Coaching 1-1");
+
+        walletTransactionRepository.save(tx);
+
+        log.info("Đã trừ {} VNĐ từ ví của User ID {} cho giao dịch {}", amount, userId, referenceId);
+    }
 }

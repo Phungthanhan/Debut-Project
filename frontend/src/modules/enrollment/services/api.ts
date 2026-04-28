@@ -98,8 +98,8 @@ export const EnrollmentAPI = {
   },
 
   // 2. Thanh toán cho một phiên Coaching cụ thể
-  payForCoachingSession(sessionId: number) {
-    return request.post<ApiResponse<BookingResponse>>(`/enrollment/coaching/${sessionId}/pay`);
+  payForCoachingSession(sessionId: number, payload: { paymentMethod?: string, referralCode?: string }) {
+    return request.post<ApiResponse<any>>(`/enrollment/coaching/${sessionId}/pay`, payload);
   },
 
   // 🔥 [THÊM MỚI] 3. Lấy danh sách Lịch học Coaching 1-1 của học viên

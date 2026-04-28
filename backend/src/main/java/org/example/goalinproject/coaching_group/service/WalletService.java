@@ -21,7 +21,7 @@ public interface WalletService {
     WithdrawResponse requestWithdrawal(Long userId, WithdrawRequest request);
 
     void sendWithdrawalOtp(Long userId);
-
+    void deductBalance(Long userId, BigDecimal amount, Long referenceId, String note);
     void refundToWallet(Long userId, BigDecimal amount, String note, Long referenceId);
     List<Map<String, Object>> getMyWithdrawalRequests(Long userId);
 }

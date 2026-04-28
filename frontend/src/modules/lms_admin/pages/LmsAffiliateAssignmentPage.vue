@@ -34,7 +34,7 @@
 
         <el-select v-model="filterPathId" placeholder="Lọc theo Lộ trình" size="large" class="w-full sm:w-64 !rounded-xl" clearable filterable>
           <template #prefix><Map class="w-4 h-4 text-gray-400" /></template>
-          <el-option v-for="p in store.paths" :key="p.id" :label="p.title" :value="p.id" />
+          <el-option v-for="p in store.paths" :key="p.id" :label="p.title" :value="p.id"/>
         </el-select>
 
         <el-date-picker
@@ -301,13 +301,7 @@
         <div>
           <label class="block text-sm font-bold text-gray-700 mb-2">Chọn Lộ trình đào tạo</label>
           <el-select v-model="newPathToAssignId" placeholder="-- Chọn lộ trình --" size="large" class="w-full !rounded-xl" filterable>
-            <el-option 
-              v-for="p in store.paths" 
-              :key="p.id" 
-              :label="p.title" 
-              :value="p.id"
-              :disabled="isPathAlreadyAssigned(p.id)"
-            >
+            <el-option v-for="p in activePathsForAssignment" :key="p.id" :label="p.title" :value="p.id" :disabled="isPathAlreadyAssigned(p.id)">
               <div class="flex items-center justify-between w-full">
                 <div class="flex items-center gap-2 font-medium" :class="isPathAlreadyAssigned(p.id) ? 'text-gray-400' : 'text-gray-700'">
                   <Map class="w-4 h-4" :class="isPathAlreadyAssigned(p.id) ? 'text-gray-400' : 'text-indigo-400'" /> 
@@ -345,7 +339,7 @@
         <div>
           <label class="block text-sm font-bold text-gray-700 mb-2">Chọn Lộ trình chuẩn</label>
           <el-select v-model="bulkPathId" placeholder="-- Click để chọn lộ trình --" size="large" class="w-full !rounded-xl" filterable>
-            <el-option v-for="p in store.paths" :key="p.id" :label="p.title" :value="p.id">
+            <el-option v-for="p in activePathsForAssignment" :key="p.id" :label="p.title" :value="p.id">
                 <div class="flex items-center gap-2 font-medium text-gray-700"><Map class="w-4 h-4 text-indigo-400" /> {{ p.title }}</div>
             </el-option>
           </el-select>
@@ -465,6 +459,10 @@ import {
 } from "lucide-vue-next";
 
 const store = useLmsAdminStore();
+
+const activePathsForAssignment = computed(() => {
+  return store.paths.filter((p: any) => p.status === 'ACTIVE');
+});
 
 // --- STATE ---
 const searchQuery = ref("");

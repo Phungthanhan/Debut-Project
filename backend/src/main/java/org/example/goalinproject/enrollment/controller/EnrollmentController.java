@@ -2,10 +2,10 @@ package org.example.goalinproject.enrollment.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.class_service_management.dto.request.PayCoachingRequest;
 import org.example.goalinproject.class_service_management.service.ClassLifecycleService;
-import org.example.goalinproject.class_service_management.service.impl.ClassLifecycleServiceImpl;
+import org.example.goalinproject.class_service_management.service.CoachingService;
 import org.example.goalinproject.common.annotation.CurrentUser;
-import org.example.goalinproject.common.constant.ClassPermissions;
 import org.example.goalinproject.common.response.ApiResponse;
 import org.example.goalinproject.enrollment.dto.request.BookingRequest;
 import org.example.goalinproject.enrollment.dto.request.ConsultationRequestModel;
@@ -25,6 +25,7 @@ public class EnrollmentController {
 
     private final EnrollmentService enrollmentService;
     private final ClassLifecycleService classService;
+    private final CoachingService coachingService;
     // API-032: Lấy danh sách gói (Public - Không cần User)
     @GetMapping("/packages")
     public ResponseEntity<?> getPackages(
