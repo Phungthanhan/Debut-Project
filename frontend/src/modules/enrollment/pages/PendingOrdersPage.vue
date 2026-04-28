@@ -3,10 +3,11 @@ import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import request from '@/shared/services/request'; 
 import { formatCurrency } from '@/shared/utils/format'; 
-import { Clock, Calendar, User, CreditCard, Loader2, AlertCircle, CheckCircle, Gift, X, CheckCircle2 } from 'lucide-vue-next';
+import { Clock, Calendar, User, CreditCard, Loader2, AlertCircle, CheckCircle, ShieldCheck, Zap, Gift, X, CheckCircle2 } from 'lucide-vue-next';
 import { ElMessage } from 'element-plus';
 import { useEnrollmentStore } from '../store'; // 🔥 Bổ sung Store
 import { TermService } from '@/modules/terms/service/term.service';
+import { EnrollmentAPI } from '@/modules/enrollment/services/api';
 
 const router = useRouter();
 const store = useEnrollmentStore(); // Dùng store để check mã
@@ -20,6 +21,17 @@ const submittingTerm = ref(false);
 const showModal = ref(false);
 const selectedSession = ref<any>(null);
 const referralInput = ref('');
+const paymentMethod = ref<"VNPAY" | "WALLET">("VNPAY");
+const userWalletBalance = ref(0);
+
+const fetchWalletBalance = async () => {
+  try {
+    const res: any = await EnrollmentAPI.getWalletBalance();
+    userWalletBalance.value = res.data?.result?.availableCredit || res.result?.availableCredit || 0;
+  } catch (error) {
+    console.error("Không thể lấy số dư ví", error);
+  }
+};
 
 // 1. Lấy danh sách chờ thanh toán
 const fetchPendingOrders = async () => {
@@ -47,9 +59,9 @@ const openPaymentModal = async (session: any) => {
   selectedSession.value = session;
   referralInput.value = '';
   store.resetPromo();
+  paymentMethod.value = "VNPAY"; 
+  fetchWalletBalance();
   showModal.value = true;
-  
-  // Reset lại trạng thái điều khoản mỗi khi mở session mới
   isAgreed.value = false;
   classTerm.value = null;
 
@@ -87,24 +99,25 @@ const finalPrice = computed(() => {
 // 5. Submit Thanh toán
 const handlePay = async () => {
   if (!selectedSession.value) return;
-
-  // 🌟 ĐÂY CHÍNH LÀ ĐOẠN CHỐT CHẶN BẠN BỊ THIẾU
-  // NẾU CÓ ĐIỀU KHOẢN MÀ CHƯA ĐỒNG Ý -> MỞ POPUP NỘI QUY RỒI DỪNG LẠI
   if (classTerm.value && !isAgreed.value) {
     showTermDialog.value = true;
     return;
   }
-
-  // NẾU KHÔNG CÓ ĐIỀU KHOẢN HOẶC ĐÃ ĐỒNG Ý -> CHẠY LOGIC THANH TOÁN
   processingId.value = selectedSession.value.id;
   try {
-    // 🔥 Gửi kèm referralCode lên Backend nếu có áp dụng mã
     const payload = {
-      referralCode: store.referralCode || undefined
+      referralCode: store.referralCode || undefined,
+      paymentMethod: paymentMethod.value 
     };
 
     const res: any = await request.post(`/enrollment/coaching/${selectedSession.value.id}/pay`, payload);
     
+    if (paymentMethod.value === 'WALLET') {
+       ElMessage.success("Thanh toán thành công bằng Ví GoalIn Elite!");
+       closeModal();
+       fetchPendingOrders(); // Load lại danh sách hóa đơn
+       return;
+    }
     let result = null;
     if (res.result) {
         result = res.result;
@@ -284,25 +297,62 @@ onMounted(fetchPendingOrders);
           </div>
 
           <div class="border-t border-gray-200 pt-6">
+            
+            <div class="mb-6 p-6 bg-slate-50 rounded-[2rem] border border-slate-100">
+              <label class="block text-sm font-black text-slate-800 uppercase tracking-widest mb-4 flex items-center gap-2">
+                <ShieldCheck class="w-4 h-4 text-blue-600" /> Chọn phương thức thanh toán
+              </label>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div @click="paymentMethod = 'WALLET'" class="p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center gap-3 relative overflow-hidden" :class="paymentMethod === 'WALLET' ? 'border-blue-600 bg-white shadow-md' : 'border-transparent bg-white/50 hover:border-slate-200'">
+                  <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
+                    <Zap class="w-5 h-5 fill-current" />
+                  </div>
+                  <div class="flex-1">
+                    <div class="text-sm font-bold text-slate-900">Ví GoalIn Elite</div>
+                    <div class="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+                      Số dư: <span class="text-blue-600 font-bold">{{ formatCurrency(userWalletBalance) }}</span>
+                    </div>
+                  </div>
+                  <div v-if="paymentMethod === 'WALLET'" class="text-blue-600"><CheckCircle2 class="w-5 h-5" /></div>
+                  
+                  <div v-if="userWalletBalance < finalPrice" class="absolute inset-0 bg-white/60 backdrop-blur-[1px] flex items-center justify-center cursor-not-allowed group">
+                    <span class="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded-full border border-slate-200">Không đủ số dư</span>
+                  </div>
+                </div>
+
+                <div @click="paymentMethod = 'VNPAY'" class="p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center gap-3" :class="paymentMethod === 'VNPAY' ? 'border-blue-600 bg-white shadow-md' : 'border-transparent bg-white/50 hover:border-slate-200'">
+                  <div class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center text-red-500">
+                    <CreditCard class="w-5 h-5" />
+                  </div>
+                  <div class="flex-1">
+                    <div class="text-sm font-bold text-slate-900">VNPay Online</div>
+                    <div class="text-[11px] font-medium text-slate-500">Thẻ ATM / QR Code</div>
+                  </div>
+                  <div v-if="paymentMethod === 'VNPAY'" class="text-blue-600"><CheckCircle2 class="w-5 h-5" /></div>
+                </div>
+              </div>
+            </div>
+
             <div class="flex justify-between items-center mb-6">
                <span class="text-lg font-bold text-gray-900">Tổng thanh toán</span>
                <span class="text-3xl font-extrabold text-blue-600">{{ formatCurrency(finalPrice) }}</span>
             </div>
+            
             <button 
               @click="handlePay" 
-              :disabled="!!processingId" 
-              class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-200 flex items-center justify-center gap-2 transition disabled:opacity-70"
+              :disabled="!!processingId || (paymentMethod === 'WALLET' && userWalletBalance < finalPrice)" 
+              class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-200 flex items-center justify-center gap-2 transition disabled:opacity-70 disabled:cursor-not-allowed"
             >
               <Loader2 v-if="processingId" class="w-5 h-5 animate-spin" />
               <CreditCard v-else class="w-5 h-5" />
-              Thanh toán qua VNPAY
+              {{ paymentMethod === 'WALLET' ? 'Thanh toán bằng Ví' : 'Thanh toán qua VNPAY' }}
             </button>
           </div>
         </div>
       </div>
     </div>
-  </div>
-  <el-dialog 
+    <el-dialog 
       v-model="showTermDialog" 
       :title="classTerm?.title || 'Cam kết Coaching 1:1'" 
       width="750px" 
@@ -331,6 +381,8 @@ onMounted(fetchPendingOrders);
         </div>
       </template>
     </el-dialog>
+  </div>
+  
 </template>
 
 <style scoped>

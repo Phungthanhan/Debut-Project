@@ -77,6 +77,22 @@ export const useWorkshopStore = defineStore("workshop", {
         return false;
       }
     },
+    
+    async saveAllWorkshopData(id: number, infoData: any, rulesData: any) {
+      this.loading = true;
+      try {
+        await WorkshopService.updateWorkshopInfo(id, infoData); 
+        await WorkshopService.updateRules(id, rulesData);   
+        
+        ElMessage.success("Cập nhật toàn bộ thông tin Workshop thành công!");
+        return true;
+      } catch (e: any) {
+        ElMessage.error(e.response?.data?.message || "Lỗi khi lưu dữ liệu Workshop");
+        return false;
+      } finally {
+        this.loading = false;
+      }
+    },
 
     async submitProposal(id: number) {
       try {
@@ -86,18 +102,6 @@ export const useWorkshopStore = defineStore("workshop", {
         return true;
       } catch (e: any) {
         ElMessage.error("Lỗi gửi duyệt");
-        return false;
-      }
-    },
-
-    async updateContent(id: number, data: any) {
-      try {
-        await WorkshopService.updateContent(id, data);
-        ElMessage.success("Cập nhật nội dung thành công!");
-        await this.fetchMyProposals();
-        return true;
-      } catch (e) {
-        ElMessage.error("Lỗi cập nhật nội dung");
         return false;
       }
     },

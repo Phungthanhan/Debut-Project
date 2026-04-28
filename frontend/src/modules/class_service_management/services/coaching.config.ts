@@ -328,28 +328,6 @@ export const useCoachingColumns = (
       render: (_: any, row: CoachingSession) => {
         const btns = [];
         const status = row.status!;
-        if (
-          hasPermission("COACHING_UPDATE") &&
-          isAdmin &&
-          (row.operatorId == null || row.operatorStatus === "DECLINED") &&
-          ![
-            CoachingStatus.COMPLETED,
-            CoachingStatus.CANCELED,
-            CoachingStatus.RATED,
-          ].includes(status)
-        ) {
-          btns.push(
-            createIconBtn(
-              row.operatorId == null
-                ? "Cần gán Trợ giảng"
-                : "Trợ giảng đã từ chối, cần đổi!",
-              Headset,
-              "danger",
-              () => actions.onEdit(row),
-              "!text-red-500 hover:!bg-red-50 ring-1 ring-red-300 animate-pulse",
-            ),
-          );
-        }
 
         if (
           [

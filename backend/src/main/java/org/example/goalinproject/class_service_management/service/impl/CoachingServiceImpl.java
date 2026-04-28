@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.class_service_management.dto.request.CoachingCreateRequest;
 import org.example.goalinproject.class_service_management.dto.request.CoachingScheduleRequest;
+import org.example.goalinproject.class_service_management.dto.request.PayCoachingRequest;
 import org.example.goalinproject.class_service_management.dto.response.CoachingResponse;
 import org.example.goalinproject.class_service_management.dto.response.PageResponse;
 import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
@@ -11,11 +12,14 @@ import org.example.goalinproject.class_service_management.enums.EOperatorStatus;
 import org.example.goalinproject.class_service_management.service.CoachingService;
 import org.example.goalinproject.class_service_management.service.ScheduleValidationService;
 import org.example.goalinproject.coaching_group.service.WalletService;
+import org.example.goalinproject.common.exception.AppException;
+import org.example.goalinproject.common.exception.ErrorCode;
 import org.example.goalinproject.common.gg_meet.GoogleMeetService;
 import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
 import org.example.goalinproject.common.notification.payload.NotificationPayloads;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
+import org.example.goalinproject.disc.test.dto.response.PaymentTransactionResponse;
 import org.example.goalinproject.enrollment.dto.response.MyCoachingResponse;
 import org.example.goalinproject.enrollment.dto.response.MyCoachingSlotResponse;
 import org.example.goalinproject.enrollment.enums.TransactionType;
@@ -827,5 +831,50 @@ public class CoachingServiceImpl implements CoachingService {
                     .slots(slotResponses)
                     .build();
         }).collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public PaymentTransactionResponse payForCoaching(Long sessionId, Long userId, PayCoachingRequest request) {
+        // 1. Tìm buổi coaching
+        CoachingSession session = coachingRepo.findById(sessionId)
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        if (Boolean.TRUE.equals(session.getIsPaid())) {
+            throw new AppException(ErrorCode.PAYMENT_ALREADY_PROCESSED);
+        }
+
+        // 2. Tính tiền (Áp dụng referralCode nếu có)
+        double finalAmountDouble = session.getCost();
+        BigDecimal amountToDeduct = BigDecimal.valueOf(finalAmountDouble);
+
+        // 3. XỬ LÝ THANH TOÁN BẰNG VÍ
+        if ("WALLET".equalsIgnoreCase(request.getPaymentMethod())) {
+
+            walletService.deductBalance(userId, amountToDeduct, session.getId(), "Thanh toán Coaching 1-1: " + session.getTitle());
+
+            session.setIsPaid(true);
+            session.setStatus(ECoachingStatus.CONFIRMED);
+            coachingRepo.save(session);
+
+            // Trả về response, để payment_url = null vì không cần chuyển hướng
+            return PaymentTransactionResponse.builder()
+                    .status("paid")
+                    .mockMessage("Thanh toán ví thành công")
+                    .paymentUrl(null)
+                    .build();
+        }
+
+        // 4. XỬ LÝ VNPAY
+        // Gọi hàm tạo link từ VNPayService có sẵn của bạn
+        // Ví dụ: String paymentUrl = vnPayService.createPaymentUrl(finalAmountDouble, "Coaching_" + session.getId());
+        String paymentUrl = "link_vnpay_duoc_tao_ra_tu_service_cua_ban";
+
+        // Trả về link để Frontend redirect
+        return PaymentTransactionResponse.builder()
+                .status("pending")
+                .mockMessage("Đang chuyển hướng sang VNPAY...")
+                .paymentUrl(paymentUrl)
+                .build();
     }
 }

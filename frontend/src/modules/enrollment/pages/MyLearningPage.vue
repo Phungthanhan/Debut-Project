@@ -7,9 +7,9 @@ import { useEnrollmentStore } from '../store';
 import { useCoachingGroupStore } from '../../coaching_group/stores/coaching_group.store';
 import { 
   Clock, User, PlayCircle, BookOpen, AlertCircle, Loader2, 
-  CalendarDays, Video, StarHalf, Edit3, GraduationCap, Ticket,
+  CalendarDays, Video, Edit3, GraduationCap, Ticket,
   Mic, X, CheckCircle2, Users, ClipboardList, Search, CreditCard, Sparkles, MessageSquare, Star,
-  AlertTriangle, RefreshCcw, DollarSign
+  AlertTriangle, RefreshCcw, DollarSign, ShieldCheck, Zap
 } from 'lucide-vue-next';
 import { ElMessage } from 'element-plus';
 import FeedbackModal from '../components/FeedbackModal.vue';
@@ -566,14 +566,19 @@ const openCoachingDetail = (session: any) => {
                   " class="flex items-center gap-1.5 px-2 py-1 rounded font-medium text-red-600 bg-red-50">
                     <AlertCircle class="w-4 h-4" /> Đã hủy
                   </span>
-                  <span v-else class="flex items-center gap-1.5 px-2 py-1 rounded font-medium" :class="item.participationStatus === 'STUDYING'
-                    ? 'text-green-600 bg-green-50'
-                    : 'text-gray-500 bg-gray-100'
+                  <span v-else class="flex items-center gap-1.5 px-2 py-1 rounded font-medium" 
+                    :class="['COMPLETED', 'RATED'].includes(item.participationStatus?.toUpperCase())
+                      ? 'text-blue-600 bg-blue-50'
+                      : item.participationStatus === 'STUDYING'
+                        ? 'text-green-600 bg-green-50'
+                        : 'text-gray-500 bg-gray-100'
                     ">
                     {{
-                      item.participationStatus === "STUDYING"
-                        ? "Đang học"
-                        : "Sắp khai giảng"
+                      ['COMPLETED', 'RATED'].includes(item.participationStatus?.toUpperCase())
+                        ? "Đã hoàn thành"
+                        : item.participationStatus === "STUDYING"
+                          ? "Đang học"
+                          : "Sắp khai giảng"
                     }}
                   </span>
                 </div>
@@ -762,15 +767,15 @@ const openCoachingDetail = (session: any) => {
                   <span v-else class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium border transition-colors" 
                     :class="item.participationStatus?.toUpperCase() === 'STUDYING'
                       ? 'text-green-600 bg-green-50 border-green-100'
-                      : item.participationStatus?.toUpperCase() === 'COMPLETED'
+                      : ['COMPLETED', 'RATED'].includes(item.participationStatus?.toUpperCase())
                       ? 'text-blue-600 bg-blue-50 border-blue-100'
                       : 'text-gray-600 bg-gray-50 border-gray-200'
                   ">
-                    <CheckCircle2 class="w-4 h-4" v-if="['STUDYING', 'COMPLETED'].includes(item.participationStatus?.toUpperCase())" />
+                    <CheckCircle2 class="w-4 h-4" v-if="['STUDYING', 'COMPLETED', 'RATED'].includes(item.participationStatus?.toUpperCase())" />
                     {{
                       item.participationStatus?.toUpperCase() === "STUDYING"
                         ? "Đang tham gia"
-                        : item.participationStatus?.toUpperCase() === "COMPLETED"
+                        : ['COMPLETED', 'RATED'].includes(item.participationStatus?.toUpperCase())
                         ? "Hoàn thành"
                         : "Chờ khai giảng"
                     }}
@@ -866,14 +871,20 @@ const openCoachingDetail = (session: any) => {
 
                 <span v-if="item.participationStatus === 'PENDING_RESOLUTION'"
                   class="text-xs text-red-600 font-bold flex items-center gap-1">Cần Quyết Định</span>
-                <span v-else-if="
-                  ['CANCELED', 'CANCELLED'].includes(
-                    item.participationStatus?.toUpperCase(),
-                  )
-                " class="text-xs text-red-600 font-bold flex items-center gap-1">Đã hủy</span>
-                <span v-else class="text-xs text-green-600 font-bold flex items-center gap-1"><span
-                    class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-                  Sắp diễn ra</span>
+                  
+                <span v-else-if="['CANCELED', 'CANCELLED'].includes(item.participationStatus?.toUpperCase())" 
+                  class="text-xs text-red-600 font-bold flex items-center gap-1">Đã hủy</span>
+                  
+                <span v-else-if="['COMPLETED', 'RATED'].includes(item.participationStatus?.toUpperCase())" 
+                  class="text-xs text-blue-600 font-bold flex items-center gap-1">Đã hoàn thành</span>
+                  
+                <span v-else-if="item.participationStatus === 'STUDYING'" 
+                  class="text-xs text-green-600 font-bold flex items-center gap-1">Đang tham gia</span>
+                  
+                <span v-else class="text-xs text-green-600 font-bold flex items-center gap-1">
+                  <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                  Sắp diễn ra
+                </span>
               </div>
               <h3 class="text-lg font-bold text-gray-900 mb-2">
                 {{ item.title }}
@@ -948,16 +959,23 @@ const openCoachingDetail = (session: any) => {
                 <span
                   class="bg-purple-100 text-purple-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">Coaching
                   1-1</span>
-                <span v-if="
-                  ['CANCELED', 'CANCELLED'].includes(
-                    session.status?.toUpperCase(),
-                  )
-                " class="bg-red-100 text-red-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">
+                <span v-if="['CANCELED', 'CANCELLED'].includes(session.status?.toUpperCase())" 
+                  class="bg-red-100 text-red-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">
                   <X class="w-3 h-3 inline" /> Đã hủy
                 </span>
-                <span v-else-if="
-                  session.paymentStatus === 'PENDING' || !session.isPaid
-                " class="bg-orange-100 text-orange-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">
+                
+                <span v-else-if="['COMPLETED', 'RATED'].includes(session.status?.toUpperCase())" 
+                  class="bg-blue-100 text-blue-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">
+                  <CheckCircle2 class="w-3 h-3 inline" /> Đã hoàn thành
+                </span>
+                
+                <span v-else-if="['IN_PROGRESS', 'STUDYING'].includes(session.status?.toUpperCase())" 
+                  class="bg-green-100 text-green-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">
+                  <Clock class="w-3 h-3 inline" /> Đang diễn ra
+                </span>
+
+                <span v-else-if="session.paymentStatus === 'PENDING' || !session.isPaid" 
+                  class="bg-orange-100 text-orange-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">
                   <AlertCircle class="w-3 h-3 inline" /> Chờ thanh toán
                 </span>
                 <span v-else

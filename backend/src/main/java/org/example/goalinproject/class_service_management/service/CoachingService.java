@@ -2,9 +2,11 @@ package org.example.goalinproject.class_service_management.service;
 
 import org.example.goalinproject.class_service_management.dto.request.CoachingCreateRequest;
 import org.example.goalinproject.class_service_management.dto.request.CoachingScheduleRequest;
+import org.example.goalinproject.class_service_management.dto.request.PayCoachingRequest;
 import org.example.goalinproject.class_service_management.dto.response.CoachingResponse;
 import org.example.goalinproject.class_service_management.dto.response.PageResponse;
 import org.example.goalinproject.class_service_management.enums.ECoachingStatus;
+import org.example.goalinproject.disc.test.dto.response.PaymentTransactionResponse;
 import org.example.goalinproject.enrollment.dto.response.MyCoachingResponse;
 import org.example.goalinproject.entity.CoachingSession;
 
@@ -19,6 +21,7 @@ public interface CoachingService {
     CoachingResponse updateSession(Long id, CoachingCreateRequest request);
     void deleteSession(Long id);
     CoachingResponse scheduleSession(Long id, CoachingScheduleRequest request);
+    PaymentTransactionResponse payForCoaching(Long sessionId, Long userId, PayCoachingRequest request);;
     void changeStatus(Long id, ECoachingStatus status);
     void cancelSession(Long id, String reason);
     void handleOperatorDecision(Long sessionId, boolean isAccepted);

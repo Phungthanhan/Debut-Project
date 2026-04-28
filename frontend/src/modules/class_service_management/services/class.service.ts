@@ -89,6 +89,10 @@ export const ClassService = {
         return request.post(`/admin/classes/${id}/close`);
     },
 
+    completeClass: (id: number) => {
+    return request.post(`/admin/classes/${id}/complete`);
+    },
+
     scanClass(id: number): Promise<ApiResponse> {
         return request.post(`/admin/classes/${id}/scan`);
     },

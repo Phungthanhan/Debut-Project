@@ -32,4 +32,5 @@ public interface ClassLifecycleService {
     void resolveWithRefund(Long participationId);
     void resolveWithTransfer(Long participationId, Long newClassId);
     void changeClassOperator(Long classId, Long operatorId);
+    ClassEntity completeClass(Long id);
 }

@@ -24,7 +24,7 @@ onMounted(() => {
 });
 
 const handleStartInvite = async () => {
-    // 1. Nếu chưa login -> Bắt login trước (nhưng nhớ redirect lại đúng trang invite này)
+    // 1. Nếu chưa login -> Bắt login trước
     if (!authStore.accessToken) {
         router.push({
             path: '/auth/login',
@@ -33,12 +33,14 @@ const handleStartInvite = async () => {
         return;
     }
 
-    // 2. Nếu đã login -> Gọi API tạo session với Token
+    // 2. Nếu đã login -> Chuyển sang trang Hướng dẫn (Intro)
+    // Truyền token qua query để trang sau có thể lấy lại
     if (store.inviteInfo?.template) {
-        const sessionId = await store.startTestSession(store.inviteInfo.template.id, token);
-        if (sessionId) {
-            router.push({ name: 'DiscExam', params: { sessionId } });
-        }
+        router.push({ 
+            name: 'DiscInstruction', 
+            params: { id: store.inviteInfo.template.id.toString() },
+            query: { inviteToken: token } // Gửi kèm token mời
+        });
     }
 };
 </script>

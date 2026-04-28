@@ -25,23 +25,25 @@ const startExam = async () => {
   isGenerating.value = true;
 
   try {
-    // 3. Gọi API tạo session thật thông qua Store
-    // Hàm này sẽ gọi Backend (POST /disc/sessions) và trả về ID của Attempt
-    const realSessionId = await store.startTestSession(Number(templateId));
+    // Lấy token từ query nếu người dùng đi từ trang Invite sang
+    const inviteToken = route.query.inviteToken as string;
+
+    // Truyền thêm tham số token vào hàm khởi tạo session
+    const realSessionId = await store.startTestSession(
+        Number(templateId), 
+        inviteToken
+    );
 
     if (realSessionId) {
-      // Nếu Backend tạo session thành công, chuyển sang phòng thi với ID thật
       router.push({
         name: "DiscExam",
         params: { sessionId: realSessionId.toString() },
       });
     } else {
-      // Nếu null (có lỗi từ backend), tắt loading
       isGenerating.value = false;
     }
   } catch (error) {
     console.error("Lỗi khi tạo session:", error);
-    ElMessage.error("Có lỗi xảy ra khi tạo phòng thi. Vui lòng thử lại!");
     isGenerating.value = false;
   }
 };
