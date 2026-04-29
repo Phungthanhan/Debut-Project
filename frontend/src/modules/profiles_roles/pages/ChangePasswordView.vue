@@ -67,7 +67,7 @@
     </form>
 
     <div v-else class="mt-4">
-      <BaseButton class="w-full" @click="router.push('/profile')">
+      <BaseButton class="w-full" @click="router.back()">
         Quay lại hồ sơ
       </BaseButton>
     </div>
@@ -114,7 +114,7 @@ onMounted(async () => {
   
   if (authStore.user?.authProvider === 'GOOGLE') {
     ElMessage.warning('Tài khoản liên kết Google không thể đổi mật khẩu.');
-    router.push('/profile');
+    router.back();
   }
 });
 

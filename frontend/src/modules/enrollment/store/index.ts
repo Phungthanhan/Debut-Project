@@ -365,20 +365,16 @@ export const useEnrollmentStore = defineStore('enrollment', {
       }
     },
 
-    // 🔥 [MỚI] Action thực hiện thanh toán Coaching
 async payForCoaching(sessionId: number, payload: { paymentMethod?: string, referralCode?: string }) {
       this.isProcessingPayment = true;
       try {
-        // 1. Truyền ĐỦ 2 tham số (sessionId và payload) vào API
         const res = await EnrollmentAPI.payForCoachingSession(sessionId, payload);
         const result = res.data?.result || (res as any).result;
 
-        // 2. Nếu thanh toán bằng VÍ (WALLET), ta không cần đòi paymentUrl
         if (payload.paymentMethod === "WALLET") {
           return "WALLET_SUCCESS"; 
         }
 
-        // 3. Nếu là VNPAY, móc cái link ra trả về
         if (result && result.paymentUrl) {
           return result.paymentUrl;
         } else {
