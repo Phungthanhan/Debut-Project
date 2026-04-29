@@ -81,7 +81,7 @@ public class AdminWorkshopController {
 
     @PostMapping("/workshop-proposals/{id}/reject")
     @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_MANAGE + "')")
-    public ApiResponse<WorkshopProposal> rejectProposal(@PathVariable Long id, String reason) {
+    public ApiResponse<WorkshopProposal> rejectProposal(@PathVariable Long id, @RequestParam String reason) {
         return ApiResponse.<WorkshopProposal>builder()
                 .result(service.rejectProposal(id, reason))
                 .build();
@@ -133,9 +133,9 @@ public class AdminWorkshopController {
 
     @PostMapping("/workshops/{id}/cancel")
     @PreAuthorize("hasAuthority('" + WorkshopPermissions.WORKSHOP_MANAGE + "')")
-    public ApiResponse<ClassEntity> cancelWorkshop(@PathVariable Long id, String reason) {
+    public ApiResponse<ClassEntity> cancelWorkshop(@PathVariable Long id, @RequestParam String reason) {
         return ApiResponse.<ClassEntity>builder()
-                .result(service.cancelWorkshop(id,reason))
+                .result(service.cancelWorkshop(id, reason))
                 .build();
     }
 

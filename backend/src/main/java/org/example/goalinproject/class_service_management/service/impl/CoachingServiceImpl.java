@@ -578,32 +578,34 @@ public class CoachingServiceImpl implements CoachingService {
             coachingSlotRepo.saveAll(newSlots);
         }
 
-        // ... (Phần logic Transaction thanh toán bên dưới giữ nguyên y hệt của bạn) ...
+        // 🌟 1. TÌM STUDENT PROFILE ID TRƯỚC
+        User studentUser = userRepo.findById(session.getStudentId())
+                .orElseThrow(() -> new RuntimeException("User học viên không tồn tại!"));
+
+        StudentProfiles studentProfile = studentProfileRepo.findByUserId(studentUser.getId())
+                .orElseGet(() -> studentProfileRepo.save(StudentProfiles.builder()
+                        .user(studentUser)
+                        .fullName(studentUser.getFullName())
+                        .createdAt(LocalDateTime.now())
+                        .status(StudentStatus.ACTIVE)
+                        .build()));
+
+        Long profileId = studentProfile.getId();
+
+        // 🌟 2. TÌM GIAO DỊCH DỰA TRÊN PROFILE ID (Để tránh tạo trùng)
         PaymentTransaction transaction = paymentRepo.findFirstByCoachingSessionIdAndStudentIdAndTransactionTypeAndStatus(
                 session.getId(),
-                session.getStudentId(),
+                profileId, // TRUYỀN ĐÚNG PROFILE ID VÀO ĐÂY
                 TransactionType.COACHING_1_1,
                 TransactionStatus.PENDING
         ).orElse(null);
 
+        // 🌟 3. CHỈ TẠO MỚI KHI THỰC SỰ CHƯA CÓ
         if (transaction == null) {
-            User studentUser = userRepo.findById(session.getStudentId())
-                    .orElseThrow(() -> new RuntimeException("User không tồn tại!"));
-
-            StudentProfiles studentProfile = studentProfileRepo.findByUserId(session.getStudentId())
-                    .orElseGet(() -> {
-                        return studentProfileRepo.save(StudentProfiles.builder()
-                                .user(studentUser)
-                                .fullName(studentUser.getFullName())
-                                .createdAt(LocalDateTime.now())
-                                .status(StudentStatus.ACTIVE)
-                                .build());
-                    });
-
-            String txnRef = "COACH-" + System.currentTimeMillis() + "-" + session.getStudentId();
+            String txnRef = "COACH-" + System.currentTimeMillis() + "-" + studentUser.getId();
 
             transaction = PaymentTransaction.builder()
-                    .studentId(studentProfile.getId())
+                    .studentId(profileId)
                     .classId(null)
                     .coachingSessionId(session.getId())
                     .transactionType(TransactionType.COACHING_1_1)
@@ -616,6 +618,7 @@ public class CoachingServiceImpl implements CoachingService {
                     .build();
         }
 
+        // 🌟 4. CẬP NHẬT LẠI GIÁ TIỀN (Phòng trường hợp Admin đổi học phí khi xếp lịch lại)
         if (session.getCost() != null) {
             transaction.setAmount(BigDecimal.valueOf(session.getCost()));
         }
@@ -857,7 +860,6 @@ public class CoachingServiceImpl implements CoachingService {
             walletService.deductBalance(userId, amountToDeduct, session.getId(), "Thanh toán Coaching 1-1: " + session.getTitle());
 
             session.setIsPaid(true);
-            session.setStatus(ECoachingStatus.CONFIRMED);
             coachingRepo.save(session);
 
             return PaymentTransactionResponse.builder()
@@ -922,7 +924,6 @@ public class CoachingServiceImpl implements CoachingService {
 
             if ("00".equals(vnpResponseCode)) {
                 session.setIsPaid(true);
-                session.setStatus(ECoachingStatus.CONFIRMED);
                 coachingRepo.save(session);
 
                 log.info("✅ VNPAY IPN: Thanh toán thành công cho lớp Coaching ID = {}", sessionId);
@@ -961,7 +962,6 @@ public class CoachingServiceImpl implements CoachingService {
             // 3. CẬP NHẬT DATABASE NGAY TẠI ĐÂY
             if (Boolean.FALSE.equals(session.getIsPaid())) {
                 session.setIsPaid(true);
-                session.setStatus(ECoachingStatus.CONFIRMED); // Chốt lớp
                 coachingRepo.save(session);
                 log.info("✅ Đã cập nhật trạng thái ĐÃ THANH TOÁN cho Coaching ID: {} qua luồng Return", sessionId);
             }
