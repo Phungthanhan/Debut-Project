@@ -33,6 +33,9 @@ public class FeedbackForm {
     @Column(name = "is_active")
     private Boolean isActive;
 
+    @Column(name = "is_evaluate_instructor")
+    private Boolean isEvaluateInstructor;
+
     @CreationTimestamp
     @Column(name = "created_at")
     private LocalDateTime createdAt;

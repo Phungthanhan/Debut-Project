@@ -9,7 +9,7 @@ import {
   Clock, User, PlayCircle, BookOpen, AlertCircle, Loader2, 
   CalendarDays, Video, Edit3, GraduationCap, Ticket,
   Mic, X, CheckCircle2, Users, ClipboardList, Search, CreditCard, Sparkles, MessageSquare, Star,
-  AlertTriangle, RefreshCcw, DollarSign, ShieldCheck, Zap
+  AlertTriangle, RefreshCcw, DollarSign
 } from 'lucide-vue-next';
 import { ElMessage } from 'element-plus';
 import FeedbackModal from '../components/FeedbackModal.vue';
@@ -959,6 +959,7 @@ const openCoachingDetail = (session: any) => {
                 <span
                   class="bg-purple-100 text-purple-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">Coaching
                   1-1</span>
+                  
                 <span v-if="['CANCELED', 'CANCELLED'].includes(session.status?.toUpperCase())" 
                   class="bg-red-100 text-red-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">
                   <X class="w-3 h-3 inline" /> Đã hủy
@@ -978,6 +979,17 @@ const openCoachingDetail = (session: any) => {
                   class="bg-orange-100 text-orange-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">
                   <AlertCircle class="w-3 h-3 inline" /> Chờ thanh toán
                 </span>
+
+                <span v-else-if="session.status?.toUpperCase() === 'SCHEDULED'" 
+                  class="bg-yellow-100 text-yellow-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">
+                  <Clock class="w-3 h-3 inline" /> Chờ duyệt
+                </span>
+
+                <span v-else-if="session.status?.toUpperCase() === 'CONFIRMED'" 
+                  class="bg-teal-100 text-teal-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase shadow-sm">
+                  <CalendarDays class="w-3 h-3 inline" /> Đã thanh toán - Chờ học
+                </span>
+
                 <span v-else
                   class="bg-green-100 text-green-600 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">
                   <CheckCircle2 class="w-3 h-3 inline" /> Đã thanh toán

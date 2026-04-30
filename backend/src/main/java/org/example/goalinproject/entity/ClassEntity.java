@@ -116,7 +116,7 @@ public class ClassEntity {
     // 🔥 THÊM ĐOẠN NÀY VÀO 👇
     // Đây là câu lệnh SQL con (Sub-query) để đếm số học viên trong bảng class_participations
     // Nó sẽ tự động map vào biến currentStudents
-    @Formula("(SELECT COUNT(*) FROM class_participations cp WHERE cp.class_id = id AND cp.status IN ('REGISTERED', 'STUDYING'))")
+    @Formula("(SELECT COUNT(*) FROM class_participations cp WHERE cp.class_id = id AND cp.status IN ('REGISTERED', 'STUDYING', 'COMPLETED', 'RATED'))")
     private Integer currentStudents;
 
     @Column(name = "cancel_reason", columnDefinition = "TEXT")

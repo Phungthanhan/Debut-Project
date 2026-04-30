@@ -8,9 +8,12 @@ import java.util.List;
 @Data
 @Builder
 public class FeedbackDataResponse {
+    private Integer classRating;
     private List<FeedbackFormQuestion> questions;
     private List<MentorInfo> mentorsToRate;
     private String targetType;
+    private Boolean isEvaluateInstructor;
+    private String classRatingReason;
     @Data
     @Builder
     public static class MentorInfo {

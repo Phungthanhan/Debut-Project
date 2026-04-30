@@ -95,46 +95,54 @@ const finalPrice = computed(() => {
   return total > 0 ? total : 0;
 });
 
-// 5. Submit Thanh toán
-// 5. Submit Thanh toán
 const handlePay = async () => {
   if (!selectedSession.value) return;
+
+  // 1. Kiểm tra xác nhận nội quy
   if (classTerm.value && !isAgreed.value) {
     showTermDialog.value = true;
     return;
   }
+
   processingId.value = selectedSession.value.id;
+
   try {
+    // 2. Ghi nhận đã đồng ý nội quy (Nếu có)
+    if (classTerm.value && isAgreed.value) {
+      await TermService.acceptTerm(classTerm.value.id);
+    }
+
+    // 3. Gom Data: Truyền thẳng phương thức thanh toán cho Backend tự xử lý
     const payload = {
       referralCode: store.referralCode || undefined,
       paymentMethod: paymentMethod.value 
     };
 
-    const res: any = await request.post(`/enrollment/coaching/${selectedSession.value.id}/pay`, payload);
+    // 4. Gọi hàm trong API Service sếp đã cấu hình sẵn
+    const res: any = await EnrollmentAPI.payForCoachingSession(selectedSession.value.id, payload);
     
-    if (paymentMethod.value === 'WALLET') {
+    // 5. Xử lý UI dựa trên phương thức
+    if (paymentMethod.value === "WALLET") {
        ElMessage.success("Thanh toán thành công bằng Ví GoalIn Elite!");
-       closeModal();
-       fetchPendingOrders(); // Load lại danh sách hóa đơn
+       if (typeof closeModal === 'function') closeModal();
+       if (typeof fetchPendingOrders === 'function') fetchPendingOrders(); 
        return;
     }
-    let result = null;
-    if (res.result) {
-        result = res.result;
-    } else if (res.data && res.data.result) {
-        result = res.data.result;
-    }
 
-    const payment_url = result ? result.payment_url || result.paymentUrl : null;
-    if (payment_url) {
-      window.location.href = payment_url;
+    // NẾU LÀ VNPAY: Trích xuất URL từ Response trả về của Backend
+    let result = res.result || (res.data && res.data.result);
+    const paymentUrl = result ? (result.payment_url || result.paymentUrl) : null;
+
+    if (paymentUrl) {
+      window.location.href = paymentUrl; // Chuyển sang trang quét mã VNPAY
     } else {
-      ElMessage.error("Lỗi: Server không trả về link thanh toán");
+      ElMessage.error("Lỗi: Server không trả về link thanh toán VNPAY");
     }
 
   } catch (error: any) {
     console.error(error);
-    ElMessage.error(error.response?.data?.message || "Lỗi thanh toán");
+    const errorMsg = error.response?.data?.message || error.message || "Lỗi thanh toán, vui lòng thử lại!";
+    ElMessage.error(errorMsg);
   } finally {
     processingId.value = null;
   }
@@ -351,8 +359,7 @@ onMounted(fetchPendingOrders);
           </div>
         </div>
       </div>
-    </div>
-    <el-dialog 
+    </div><el-dialog 
       v-model="showTermDialog" 
       :title="classTerm?.title || 'Cam kết Coaching 1:1'" 
       width="750px" 

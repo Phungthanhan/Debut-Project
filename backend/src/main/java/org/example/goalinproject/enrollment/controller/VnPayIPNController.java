@@ -3,6 +3,7 @@ package org.example.goalinproject.enrollment.controller;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.goalinproject.class_service_management.service.CoachingService;
 import org.example.goalinproject.disc.test.service.PaymentService;
 import org.example.goalinproject.enrollment.service.EnrollmentService;
 import org.example.goalinproject.enrollment.dto.response.VnPayIpnResponse;
@@ -18,11 +19,11 @@ public class VnPayIPNController {
 
     private final EnrollmentService enrollmentService;
     private final PaymentService paymentService;
+    private final CoachingService coachingService;
 
     // API này dành cho Server VNPAY gọi (Không phải Frontend gọi)
     @GetMapping
     public VnPayIpnResponse handleGlobalIPN(HttpServletRequest request) {
-        // 1. Lấy mã giao dịch để phân loại
         String txnRef = request.getParameter("vnp_TxnRef");
 
         log.info("Nhận IPN từ VNPAY với TxnRef: {}", txnRef);
@@ -33,12 +34,13 @@ public class VnPayIPNController {
 
         // 2. Phân luồng xử lý (Routing)
         if (txnRef.startsWith("ORD-")) {
-            // ==> Là giao dịch KHÓA HỌC (Enrollment)
             return enrollmentService.processVnPayIPN(request);
 
         } else if (txnRef.startsWith("DISC-") || txnRef.startsWith("DISC_")) {
-            // ==> Là giao dịch DISC TEST
             return paymentService.processDiscIpn(request);
+
+        } else if (txnRef.startsWith("COACHING_")) {
+            return coachingService.processVnPayIPN(request);
 
         } else {
             // Không nhận diện được mã đơn hàng

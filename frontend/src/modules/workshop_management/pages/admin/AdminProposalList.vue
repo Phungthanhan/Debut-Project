@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, h, watch, onActivated, computed, reactive } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { Search, UploadCloud,  Image as  AlertTriangle,  Loader2, X, Trash2, RefreshCcw, FileText, CheckCircle, XCircle, Eye, Settings, User, Calendar, Link as LinkIcon, Image as ImageIcon, BookOpen, Info, Clock, Video, CheckSquare, Star } from 'lucide-vue-next';
-import { ElMessage, ElTag, ElButton, ElMessageBox, ElDatePicker, ElSelect, ElOption, ElInput, ElPagination } from 'element-plus';
+import { Search, UploadCloud,  Loader2, X, Trash2, RefreshCcw, FileText, CheckCircle, XCircle, Eye, Settings, User, Calendar, Link as LinkIcon, Image as ImageIcon, BookOpen, Info, Clock, Video } from 'lucide-vue-next';
+import { ElMessage, ElButton, ElMessageBox, ElDatePicker, ElSelect, ElOption, ElInput, ElPagination } from 'element-plus';
 import DataTable from '@/shared/components/base/BaseTable.vue';
 import { useWorkshopStore, type WorkshopProposal } from '@/modules/workshop_management/stores/workshop.store';
 import { storeToRefs } from 'pinia';
@@ -345,6 +345,14 @@ const columns = [
                 }, [h(Clock, { size: 11 }), 'Chờ GV xác nhận']);
                 return h('div', { class: 'flex flex-col items-center gap-1' }, [statusPill, confirmBadge]);
             }
+
+            if (statusKey !== 'rejected' && statusKey === 'approved' && row.startDate && row.isInstructorConfirmed) {
+                const confirmedBadge = h('span', {
+                    class: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-600 whitespace-nowrap mt-1'
+                }, [h(CheckCircle, { size: 11 }), 'GV đã xác nhận']);                 
+                return h('div', { class: 'flex flex-col items-center gap-1' }, [statusPill, confirmedBadge]);
+            }
+
             if (statusKey === 'rejected' && row.rejectionReason) {
                 const rejectReasonText = h('span', {
                     class: 'text-[10px] text-red-500 max-w-[130px] text-center leading-tight mt-1 line-clamp-2',

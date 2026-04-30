@@ -115,10 +115,6 @@ public class FeedbackServiceImpl implements FeedbackService {
         if (formRepository.existsByCode(code)) {
             throw new RuntimeException("Mã Form này đã tồn tại. Vui lòng chọn mã khác!");
         }
-        // Kiểm tra trùng Mã Form
-        if (formRepository.existsByCode(code)) {
-            throw new RuntimeException("Mã Form này đã tồn tại. Vui lòng chọn mã khác!");
-        }
 
         FeedbackForm form = FeedbackForm.builder()
                 .code(code)
@@ -126,6 +122,7 @@ public class FeedbackServiceImpl implements FeedbackService {
                 .appliesTo(request.getAppliesTo())
                 .version(request.getVersion() != null ? request.getVersion() : 1)
                 .isActive(true)
+                .isEvaluateInstructor(request.getIsEvaluateInstructor() != null ? request.getIsEvaluateInstructor() : false)
                 .build();
         return formRepository.save(form);
     }
@@ -148,6 +145,10 @@ public class FeedbackServiceImpl implements FeedbackService {
 
         form.setName(cleanName);
         form.setAppliesTo(request.getAppliesTo());
+
+        if (request.getIsEvaluateInstructor() != null) {
+            form.setIsEvaluateInstructor(request.getIsEvaluateInstructor());
+        }
         return formRepository.save(form);
     }
 
@@ -318,6 +319,7 @@ public class FeedbackServiceImpl implements FeedbackService {
                 .appliesTo(oldForm.getAppliesTo())
                 .version(oldForm.getVersion() != null ? oldForm.getVersion() + 1 : 1)
                 .isActive(false)
+                .isEvaluateInstructor(oldForm.getIsEvaluateInstructor())
                 .build();
 
         FeedbackForm savedNewForm = formRepository.save(newForm);
@@ -341,8 +343,6 @@ public class FeedbackServiceImpl implements FeedbackService {
 
         return savedNewForm;
     }
-
-    // Nhớ import org.springframework.data.domain.PageRequest;
 
     @Override
     public FeedbackDashboardResponse getDashboardStats() {

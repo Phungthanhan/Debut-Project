@@ -1,5 +1,6 @@
 import { h } from "vue";
 import { ElTag, ElTooltip, ElButton, ElSwitch } from "element-plus";
+import { ElMessage } from 'element-plus';
 import {
   Calendar as CalendarIcon,
   CheckCircle,
@@ -407,15 +408,33 @@ export const useCoachingColumns = (
             CoachingStatus.ACTIVE,
           ].includes(status)
         ) {
-          btns.push(
-            createIconBtn(
-              "Xác nhận hoàn thành",
-              CheckSquare,
-              "success",
-              () => actions.onChangeStatus(row, "complete"),
-              "!text-emerald-600 hover:!bg-emerald-50",
-            ),
-          );
+          const now = new Date();
+          const endTime = row.endTime ? new Date(row.endTime) : null;
+          const isPastEndTime = endTime && now > endTime;
+          if (isPastEndTime) {
+              btns.push(
+                createIconBtn(
+                  "Xác nhận hoàn thành",
+                  CheckSquare,
+                  "success",
+                  () => actions.onChangeStatus(row, "complete"),
+                  "!text-emerald-600 hover:!bg-emerald-50",
+                ),
+              );
+          } else {
+
+               btns.push(
+                createIconBtn(
+                  "Chưa thể hoàn thành (Chưa hết giờ học)",
+                  CheckSquare,
+                  "info",
+                  () => {
+                     ElMessage.warning("Khóa học chưa kết thúc!");
+                  },
+                  "!text-gray-300 !cursor-not-allowed", // CSS làm mờ và đổi con trỏ
+                ),
+              );
+          }
         }
 
         if (

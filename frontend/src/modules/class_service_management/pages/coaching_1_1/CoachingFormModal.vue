@@ -221,6 +221,9 @@ watch(() => props.modelValue,
           feedbackFormId: null,
           status: CoachingStatus.DRAFT,
         });
+        instructors.value = [];
+        operators.value = [];
+        students.value = [];
       }
       if (formRef.value) formRef.value.clearValidate();
     }

@@ -245,10 +245,13 @@ const handleScheduleSubmit = async () => {
 
     await scheduleFormRef.value.validate(async (valid: boolean) => {
         if (valid) {
+            const currentOperatorId = (props.sessionData as any)?.operatorId || null;
+            const currentInstructorId = (props.sessionData as any)?.instructorId || null;
             const success = await store.saveSchedule(scheduleForm.id, {
                 startTime: fullStartTimeStr, endTime: fullEndTimeStr,
                 meetingLink: scheduleForm.meetingLink, googleEventId: scheduleForm.googleEventId,
-                cost: scheduleForm.cost, slots: payloadSlots
+                cost: scheduleForm.cost, slots: payloadSlots, operatorId: currentOperatorId,
+                instructorId: currentInstructorId
             });
             if (success) { emit('update:modelValue', false); emit('success'); }
         } else {
