@@ -489,7 +489,7 @@ async payForCoaching(sessionId: number, payload: { paymentMethod?: string, refer
 
     async fetchMyFeedbackResponse(classId: number, type: string = 'CLASS') {
       try {
-       const res = await EnrollmentAPI.getMyClassFeedback(classId, { type });
+        const res = await EnrollmentAPI.getMyClassFeedback(classId, { type });
         this.myFeedbackResponse = res.data?.result || (res as any).result;
         return this.myFeedbackResponse;
       } catch (err) {

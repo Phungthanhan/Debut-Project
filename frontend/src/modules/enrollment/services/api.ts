@@ -128,9 +128,11 @@ export const EnrollmentAPI = {
   submitClassFeedback(payload: { 
   classId: number, 
   targetType?: string, 
+  classRating?: number,
+  classRatingReason?: string,
   answers: { 
     questionId: number, 
-    targetId?: number | null, // ID của Mentor cụ thể
+    targetId?: number | null,
     answerRating?: number, 
     answerText?: string 
   }[] 
