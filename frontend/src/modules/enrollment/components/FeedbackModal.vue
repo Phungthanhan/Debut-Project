@@ -2,7 +2,7 @@
 import { ref } from 'vue';
 import { useEnrollmentStore } from '../store';
 import { ElMessage } from 'element-plus';
-import { BookOpen, Users, CheckCircle2, Star, MessageSquare } from 'lucide-vue-next';
+import { BookOpen, Users, CheckCircle2 } from 'lucide-vue-next';
 
 const store = useEnrollmentStore();
 const emit = defineEmits(['success']);
@@ -12,6 +12,8 @@ const feedbackClassName = ref('');
 const feedbackTargetType = ref('CLASS');
 const isAlreadySubmitted = ref(false);
 const answerForm = ref<Record<string, any>>({});
+const defaultClassRating = ref<number>(0);
+const defaultClassReason = ref<string>('');
 
 // Expose hàm open để Component cha (MyLearningPage) gọi
 const open = async (classId: number, title: string, type: string = 'CLASS') => {
@@ -20,12 +22,16 @@ const open = async (classId: number, title: string, type: string = 'CLASS') => {
   feedbackTargetType.value = type;
   isAlreadySubmitted.value = false;
   answerForm.value = {};
+  defaultClassRating.value = 0;
+  defaultClassReason.value = '';
   showFeedbackModal.value = true;
   
   try {
     await store.fetchFeedbackQuestions(classId, type);
     const existing = await store.fetchMyFeedbackResponse(classId, type);
-    
+    if (existing) {
+      isAlreadySubmitted.value = true;
+      defaultClassRating.value = existing.classRating || 0;
     if (existing && existing.answers && existing.answers.length > 0) {
       isAlreadySubmitted.value = true;
       existing.answers.forEach((ans: any) => {
@@ -64,7 +70,8 @@ const open = async (classId: number, title: string, type: string = 'CLASS') => {
            answerForm.value[key] = ans.answerValue;
         }
       });
-    } else {
+    } 
+  }else {
       if (store.feedbackQuestions) {
         store.feedbackQuestions.forEach((q: any) => {
             const qType = (q.questionType || '').toLowerCase();
@@ -88,6 +95,16 @@ defineExpose({ open });
 const submitFeedbackForm = async () => {
   if (!feedbackClassId.value) return;
 
+  if (defaultClassRating.value === 0) {
+    return ElMessage.warning("Vui lòng đánh giá chung lớp học ở Mục 1 (★)!");
+  }
+
+if (defaultClassRating.value > 0 && defaultClassRating.value < 3) {
+    if (!defaultClassReason.value || defaultClassReason.value.trim() === '') {
+      return ElMessage.warning("Vui lòng nhập lý do đánh giá dưới 3 sao cho lớp học (Mục 1)!");
+    }
+  }
+
   for (const q of store.feedbackQuestions) {
     const qType = (q.questionType || '').toLowerCase();
     const hasValue = (val: any) => {
@@ -101,10 +118,10 @@ const submitFeedbackForm = async () => {
       if (q.isRequired && !hasValue(val)) {
         return ElMessage.warning(`Vui lòng trả lời câu hỏi bắt buộc: "${q.content}"`);
       }
-      if (qType === 'rating' && val > 0 && val < 4) {
+      if (qType === 'rating' && val > 0 && val < 3) {
         const reason = answerForm.value[`reason_${q.id}_null`];
         if (!reason || String(reason).trim() === '') {
-          return ElMessage.warning(`Vui lòng nhập lý do cho đánh giá dưới 4 sao ở câu: "${q.content}"`);
+          return ElMessage.warning(`Vui lòng nhập lý do cho đánh giá dưới 3 sao ở câu: "${q.content}"`);
         }
       }
     } else {
@@ -114,10 +131,10 @@ const submitFeedbackForm = async () => {
           if (q.isRequired && !hasValue(val)) {
             return ElMessage.warning(`Vui lòng đánh giá Mentor ${mentor.fullName} ở câu: "${q.content}"`);
           }
-          if (qType === 'rating' && val > 0 && val < 4) {
+          if (qType === 'rating' && val > 0 && val < 3) {
             const reason = answerForm.value[`reason_${q.id}_${mentor.id}`];
             if (!reason || String(reason).trim() === '') {
-              return ElMessage.warning(`Vui lòng nhập lý do đánh giá dưới 4 sao cho Mentor ${mentor.fullName}`);
+              return ElMessage.warning(`Vui lòng nhập lý do đánh giá dưới 3 sao cho Mentor ${mentor.fullName}`);
             }
           }
         }
@@ -174,6 +191,8 @@ const submitFeedbackForm = async () => {
     await store.submitClassFeedback({
       classId: feedbackClassId.value,
       targetType: feedbackTargetType.value,
+      classRating: defaultClassRating.value,
+      classRatingReason: defaultClassReason.value,
       answers: formattedAnswers
     });
     ElMessage.success('Cảm ơn bạn đã gửi đánh giá!');
@@ -216,15 +235,53 @@ const parseOptions = (options: any): string[] => {
         </div>
 
         <div class="space-y-8 pb-4">
+          
+          <!-- 🌟 MỤC 1: ĐÁNH GIÁ MẶC ĐỊNH LỚP HỌC -->
+          <!-- 🌟 MỤC 1: ĐÁNH GIÁ MẶC ĐỊNH LỚP HỌC -->
+          <div class="mb-4">
+            <h3 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2 border-b pb-2">
+              <Star class="w-5 h-5 text-orange-500 fill-orange-500" />
+              1. Đánh giá chung lớp học
+            </h3>
+            <div class="bg-blue-50 p-5 rounded-xl border border-blue-100 shadow-sm">
+              <div class="font-bold text-gray-800 mb-3 flex gap-2">
+                Mức độ hài lòng của bạn về tổng thể lớp học này <span class="text-red-500">*</span>
+              </div>
+              <div class="flex flex-col gap-3">
+                <div class="flex items-center gap-6">
+                  <el-rate v-model="defaultClassRating" :disabled="isAlreadySubmitted" size="large" allow-half />
+                  <el-input-number 
+                    v-model="defaultClassRating" 
+                    :disabled="isAlreadySubmitted"
+                    :min="0" :max="5" :step="0.5" 
+                    controls-position="right" class="!w-24" placeholder="0-5"
+                  />
+                </div>
+                
+                <div v-if="defaultClassRating > 0 && defaultClassRating < 3" class="animate-fade-in mt-1">
+                  <el-input 
+                    v-model="defaultClassReason" 
+                    :disabled="isAlreadySubmitted"
+                    type="textarea" :rows="2" 
+                    placeholder="Vui lòng chia sẻ lý do để chúng tôi cải thiện (Bắt buộc)..." 
+                  />
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          <!-- THÔNG BÁO NẾU KHÔNG CÓ CÂU HỎI TỪ ADMIN -->
           <div v-if="store.feedbackQuestions.length === 0" class="text-center py-10 bg-gray-50 rounded-xl border border-dashed border-gray-300 text-gray-500">
-            Lớp học này chưa được cài đặt Form đánh giá từ Admin.
+            Lớp học này không có thêm câu hỏi phụ nào từ Admin.
           </div>
           
           <div v-else>
+            <!-- 🌟 MỤC 2: CÂU HỎI ĐỘNG VỀ LỘ TRÌNH/LỚP HỌC -->
             <div class="mb-8">
               <h3 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2 border-b pb-2">
                 <BookOpen class="w-5 h-5 text-blue-600" />
-                1. Đánh giá chung lộ trình học tập
+                2. Phản hồi chi tiết
               </h3>
               
               <div class="space-y-4">
@@ -246,7 +303,7 @@ const parseOptions = (options: any): string[] => {
                         />
                       </div>
                       
-                      <div v-if="answerForm[`${question.id}_null`] > 0 && answerForm[`${question.id}_null`] < 4" class="animate-fade-in">
+                      <div v-if="answerForm[`${question.id}_null`] > 0 && answerForm[`${question.id}_null`] < 3" class="animate-fade-in">
                         <el-input 
                           v-model="answerForm[`reason_${question.id}_null`]" 
                           :disabled="isAlreadySubmitted"
@@ -290,10 +347,11 @@ const parseOptions = (options: any): string[] => {
               </div>
             </div>
 
+            <!-- 🌟 MỤC 3: ĐÁNH GIÁ MENTOR (Tự ẩn nếu list mentors trống) -->
             <div v-if="store.feedbackMentors && store.feedbackMentors.length > 0">
               <h3 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2 border-b pb-2">
                 <Users class="w-5 h-5 text-indigo-600" />
-                2. Đánh giá Mentor đồng hành
+                3. Đánh giá Giảng viên / Mentor
               </h3>
 
               <div v-for="mentor in store.feedbackMentors" :key="mentor.id" class="mb-6 bg-indigo-50/50 p-5 rounded-xl border border-indigo-100">
@@ -303,7 +361,7 @@ const parseOptions = (options: any): string[] => {
                   </div>
                   <div>
                     <h4 class="font-bold text-gray-900">{{ mentor.fullName }}</h4>
-                    <p class="text-xs text-gray-500">Mentor hướng dẫn lộ trình</p>
+                    <p class="text-xs text-gray-500">Giảng viên chuyên môn</p>
                   </div>
                 </div>
 
@@ -323,7 +381,7 @@ const parseOptions = (options: any): string[] => {
                           />
                         </div>
 
-                        <div v-if="answerForm[`${question.id}_${mentor.id}`] > 0 && answerForm[`${question.id}_${mentor.id}`] < 4" class="animate-fade-in">
+                        <div v-if="answerForm[`${question.id}_${mentor.id}`] > 0 && answerForm[`${question.id}_${mentor.id}`] < 3" class="animate-fade-in">
                           <el-input 
                             v-model="answerForm[`reason_${question.id}_${mentor.id}`]" 
                             :disabled="isAlreadySubmitted"
@@ -375,8 +433,9 @@ const parseOptions = (options: any): string[] => {
       <template #footer>
         <div class="flex justify-end gap-3 pt-4 border-t border-gray-100 mt-2">
           <el-button @click="showFeedbackModal = false" class="!px-6">Đóng</el-button>
+          <!-- 🌟 SỬA ĐIỀU KIỆN HIỆN NÚT GỬI (Cho gửi kể cả khi form không có câu hỏi phụ) -->
           <el-button 
-            v-if="!isAlreadySubmitted && store.feedbackQuestions.length > 0" 
+            v-if="!isAlreadySubmitted" 
             type="primary" 
             @click="submitFeedbackForm" 
             :loading="store.isLoading"

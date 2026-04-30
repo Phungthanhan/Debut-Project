@@ -17,6 +17,8 @@ public class FeedbackDetailResponse {
     private LocalDateTime submittedAt;
     private Long targetId;
     private List<AnswerDTO> answers;
+    private Double classRating;
+    private String classRatingReason;
 
     @Data
     @SuperBuilder

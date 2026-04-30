@@ -3,7 +3,6 @@ package org.example.goalinproject.class_service_management.controller;
 import lombok.RequiredArgsConstructor;
 import org.example.goalinproject.class_service_management.dto.request.FeedbackFormRequest;
 import org.example.goalinproject.class_service_management.dto.request.FeedbackQuestionRequest;
-import org.example.goalinproject.class_service_management.dto.response.FeedbackDashboardResponse;
 import org.example.goalinproject.class_service_management.dto.response.PageResponse;
 import org.example.goalinproject.class_service_management.service.FeedbackDashboardService;
 import org.example.goalinproject.class_service_management.service.FeedbackService;

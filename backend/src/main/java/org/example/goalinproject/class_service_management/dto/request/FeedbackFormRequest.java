@@ -11,4 +11,5 @@ public class FeedbackFormRequest {
     @NotNull(message = "Loại lớp học không được để trống")
     private EClassType appliesTo;
     private Integer version;
+    private Boolean isEvaluateInstructor;
 }

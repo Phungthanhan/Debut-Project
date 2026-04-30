@@ -345,7 +345,7 @@ public class WorkshopServiceImpl implements WorkshopService {
             if (proposal.getInstructorId() != null) {
                 User instructor = userRepo.findById(proposal.getInstructorId()).orElse(null);
                 if (instructor != null) {
-                    String targetUrl = frontendUrl + "/instructor/dashboard";
+                    String targetUrl = frontendUrl + "/instructor/workshops/proposals";
 
                     NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
                             instructor.getFullName(),
@@ -383,7 +383,7 @@ public class WorkshopServiceImpl implements WorkshopService {
             if (proposal.getInstructorId() != null) {
                 User instructor = userRepo.findById(proposal.getInstructorId()).orElse(null);
                 if (instructor != null) {
-                    String targetUrl = frontendUrl + "/instructor/dashboard";
+                    String targetUrl = frontendUrl + "/instructor/workshops/proposals";
 
                     // 🌟 CHUẨN PAYLOAD
                     NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
@@ -643,14 +643,14 @@ public class WorkshopServiceImpl implements WorkshopService {
                                 instructor.getFullName(),
                                 clazz.getTitle(),
                                 "Admin vừa thay đổi thời gian của Workshop. Vui lòng vào hệ thống kiểm tra và xác nhận lại lịch dạy!",
-                                frontendUrl + "/instructor/dashboard"
+                                frontendUrl + "/instructor/workshops/proposals"
                         );
 
                         notificationFacadeService.sendNotification(
                                 instId,
                                 "🕒 Thay đổi lịch Workshop: " + clazz.getTitle(),
                                 "Thời gian Workshop đã thay đổi. Vui lòng xác nhận lại.",
-                                frontendUrl + "/instructor/dashboard",
+                                frontendUrl + "/instructor/workshops/proposals",
                                 NotificationType.LMS_CLASS_STATUS_UPDATE,
                                 NotificationChannel.WEB_AND_EMAIL,
                                 payload
@@ -666,7 +666,7 @@ public class WorkshopServiceImpl implements WorkshopService {
 
                 userRepo.findById(clazz.getOperatorId()).ifPresent(operator -> {
                     // 🔥 SỬA THÀNH PAYLOAD CHO TRỢ GIẢNG
-                    String targetUrl = frontendUrl + "/workshop-operator-confirm?classId=" + clazz.getId();
+                    String targetUrl = frontendUrl + "/operator/dashboard";
                     NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
                             operator.getFullName(),
                             "Trợ giảng",
@@ -715,7 +715,7 @@ public class WorkshopServiceImpl implements WorkshopService {
                 schedule.setOperatorStatus("PENDING");
 
                 userRepo.findById(newOperatorId).ifPresent(operator -> {
-                    String targetUrl = frontendUrl + "/workshop-operator-confirm?classId=" + clazz.getId();
+                    String targetUrl = frontendUrl + "/operator/dashboard";
 
                     NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
                             operator.getFullName(),
@@ -781,7 +781,7 @@ public class WorkshopServiceImpl implements WorkshopService {
 
                     userRepo.findById(newInstructorId).ifPresent(instructor -> {
                         String timeStr = req.getStartDate() != null ? req.getStartDate().toString() : "Đang chờ Admin xếp lịch";
-                        String targetUrl = frontendUrl + "/instructor/dashboard";
+                        String targetUrl = frontendUrl + "/instructor/workshops/proposals";
                         NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
                                 instructor.getFullName(),
                                 clazz.getTitle(),

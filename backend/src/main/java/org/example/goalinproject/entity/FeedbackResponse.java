@@ -35,4 +35,10 @@ public class FeedbackResponse {
 
     @Column(name = "target_type")
     private String targetType;
+
+    @Column(name = "class_rating")
+    private Double classRating;
+
+    @Column(name = "class_rating_reason", columnDefinition = "TEXT")
+    private String classRatingReason;
 }
