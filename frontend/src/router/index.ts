@@ -125,16 +125,27 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, requiresStaff: true },
     children: [
       { path: "dashboard", name: "PortalDashboard", component: () => import("@/modules/dashboard/pages/StaffDashboard.vue") },
+      
+      // 🌟 THÊM DÒNG NÀY ĐỂ FIX 404 CHO PORTAL
+      { path: 'notifications', name: 'PortalNotifications', component: () => import('@/modules/notification/pages/NotificationPage.vue'), meta: { title: 'Thông báo nội bộ' } },
+      
       ...crmPortalRoutes, ...affiliateRoutes, ...lmsAffiliateRoutes, ...mktAffiliateRoutes, ...staffReferralRoutes,
     ],
   },
 
-  // 🌟 STUDENT PORTAL
+// 🌟 STUDENT PORTAL
   {
     path: "/enrollment",
     component: UserLayout,
     meta: { requiresAuth: false }, 
     children: [ 
+      // 🌟 THÊM DÒNG NÀY ĐỂ FIX LỖI 404 CHO HỌC VIÊN
+      { 
+        path: 'notifications', 
+        name: 'StudentNotifications', 
+        component: () => import('@/modules/notification/pages/NotificationPage.vue'), 
+        meta: { title: 'Thông báo của tôi' } 
+      },
       ...enrollmentRoutes, 
       ...studentProfileRoute, 
       ...coachingStudentRoutes, 

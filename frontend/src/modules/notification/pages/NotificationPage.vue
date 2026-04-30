@@ -26,15 +26,29 @@ const goBack = () => {
 const handleItemClick = async (item: any) => {
   await store.markAsRead(item);
   
-  const url = item.target_url || item.targetUrl || item.actionTarget;
+  // Đổi const thành let để có thể gán lại giá trị
+  let url = item.target_url || item.targetUrl || item.actionTarget;
+  
   if (url) {
+    // 🌟 FIX 1: Dọn rác chữ "null" bị dính từ Backend
+    if (url.startsWith('null')) {
+      url = url.replace(/^null/, ''); 
+    }
+    
+    // 🌟 FIX 2: Đảm bảo url là đường dẫn tuyệt đối (bắt đầu bằng '/')
+    // Nếu không có '/', Vue Router sẽ nối đè vào URL hiện tại gây lỗi
+    if (!url.startsWith('http') && !url.startsWith('ACTION:') && !url.startsWith('/')) {
+      url = '/' + url;
+    }
+
+    // Luồng chuyển trang
     if (url.startsWith('ACTION:COURSE_DETAIL:')) {
       const courseId = url.split(':')[2];
       router.push({ name: 'AffiliateCourseDetail', params: { id: courseId } });
     } else if (url.startsWith('http')) {
       window.open(url, '_blank');
     } else {
-      router.push(url);
+      router.push(url); // url lúc này đã sạch và chuẩn
     }
   }
 };

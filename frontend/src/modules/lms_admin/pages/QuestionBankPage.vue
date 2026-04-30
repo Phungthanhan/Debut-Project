@@ -120,16 +120,34 @@
           <el-table-column type="selection" width="55" align="center" />
           <el-table-column type="index" label="STT" width="60" align="center" />
 
-          <el-table-column prop="content" label="Nội dung câu hỏi" min-width="300">
-            <template #default="scope">
-              <span class="font-bold text-slate-700 line-clamp-2" :title="scope.row.content">{{ scope.row.content }}</span>
-              <div class="text-xs mt-1.5 font-medium flex items-center gap-2 flex-wrap">
-                <span v-if="scope.row.questionType === 'ESSAY' || scope.row.question_type === 'ESSAY'" class="text-purple-600 bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-100">Câu hỏi tự luận</span>
-                <span v-else class="text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-md border border-slate-200">Có {{ scope.row.options?.length || 0 }} đáp án</span>
-                <span v-if="scope.row.explanation && scope.row.explanation.trim() !== ''" class="text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-md border border-indigo-100">Có giải thích</span>
-              </div>
-            </template>
-          </el-table-column>
+<el-table-column prop="content" label="Nội dung câu hỏi" min-width="300">
+  <template #default="scope">
+    <span class="font-bold text-slate-700 line-clamp-2" :title="scope.row.content">{{ scope.row.content }}</span>
+    <div class="text-xs mt-1.5 font-medium flex items-center gap-2 flex-wrap">
+      
+      <span v-if="scope.row.questionType === 'ESSAY' || scope.row.question_type === 'ESSAY'" 
+            class="text-purple-600 bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-100">
+        Câu hỏi tự luận
+      </span>
+
+      <span v-else-if="scope.row.questionType === 'SINGLE_CHOICE' || scope.row.question_type === 'SINGLE_CHOICE'" 
+            class="text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-100">
+        1 Đáp án đúng
+      </span>
+
+      <span v-else-if="scope.row.questionType === 'MULTIPLE_CHOICE' || scope.row.question_type === 'MULTIPLE_CHOICE'" 
+            class="text-teal-600 bg-teal-50 px-2.5 py-0.5 rounded-md border border-teal-100">
+        Nhiều đáp án đúng
+      </span>
+
+      <span v-if="scope.row.explanation && scope.row.explanation.trim() !== ''" 
+            class="text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-md border border-indigo-100">
+        Có giải thích
+      </span>
+
+    </div>
+  </template>
+</el-table-column>
 
           <el-table-column prop="level" label="Độ khó" width="120" align="center">
             <template #default="scope">

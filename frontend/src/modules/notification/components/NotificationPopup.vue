@@ -28,19 +28,31 @@ onMounted(() => {
 const handleItemClick = async (item: any) => {
   await store.markAsRead(item);
   
-  const url = item.target_url || item.targetUrl || item.actionTarget;
+  let url = item.target_url || item.targetUrl || item.actionTarget;
+  
   if (url) {
+    // 🌟 FIX 1: Dọn rác chữ "null" bị dính từ Backend
+    if (url.startsWith('null')) {
+      url = url.replace(/^null/, ''); 
+    }
+    
+    // 🌟 FIX 2: Đảm bảo url là đường dẫn tuyệt đối (bắt đầu bằng '/')
+    // Nếu không có '/', Vue Router sẽ nối đè vào URL hiện tại gây lỗi /admin/admin/...
+    if (!url.startsWith('http') && !url.startsWith('ACTION:') && !url.startsWith('/')) {
+      url = '/' + url;
+    }
+
+    // Luồng chuyển trang
     if (url.startsWith('ACTION:COURSE_DETAIL:')) {
       const courseId = url.split(':')[2];
       router.push({ name: 'AffiliateCourseDetail', params: { id: courseId } });
     } else if (url.startsWith('http')) {
       window.open(url, '_blank');
     } else {
-      router.push(url);
+      router.push(url); // Lúc này url đã sạch sẽ và chuẩn xác (VD: /admin/workshop-proposals)
     }
   }
   
-  // 🌟 THÊM DÒNG NÀY: Ra lệnh đóng popup sau khi bấm vào 1 thông báo
   emit('close');
 };
 
