@@ -38,13 +38,13 @@ const fetchProfileData = async () => {
         const data = res.result || res.data || res;
         
         profile.value = {
-            ...profile.value,
-            fullName: data.fullName || authStore.user?.fullName,
-            email: authStore.user?.email,
+            fullName: data.fullName || authStore.user?.fullName || '',
+            email: authStore.user?.email || '',
             phone: data.phone || '',
-            avatar: data.avatar || authStore.user?.avatar,
+            avatar: data.avatar || authStore.user?.avatar || '',
             dateOfBirth: data.dateOfBirth || '',
             schoolName: data.schoolName || '',
+            latestDiscType: data.latestDiscType || 'Chưa có dữ liệu',
             status: data.status || 'ACTIVE'
         };
     } catch (error) {
