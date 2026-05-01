@@ -14,7 +14,7 @@ import BaseButton from "@/shared/components/base/BaseButton.vue";
 import DataTable from "@/shared/components/base/BaseTable.vue";
 
 // Import Store
-import { useAdminStore } from "@/modules/user_management/stores/admin.store";
+import { useAdminStore } from "@/modules/user_management/admin.store";
 import { storeToRefs } from "pinia";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 
@@ -115,7 +115,12 @@ const columns = [
     render: (_: any, row: any) => {
       const isRestrictedUser = row.roles?.some((r: any) => {
         const code = typeof r === "string" ? r : r.roleCode || r.name;
-        return ["SUPER_ADMIN", "OFFICE_ADMIN", "STUDENT", "INSTRUCTOR"].includes(code);
+        return [
+          "SUPER_ADMIN",
+          "OFFICE_ADMIN",
+          "STUDENT",
+          "INSTRUCTOR",
+        ].includes(code);
       });
 
       const actionButtons = [];
@@ -199,7 +204,9 @@ const filteredUsers = computed(() => {
 const assignableRoles = computed(() => {
   return roles.value.filter((role: any) => {
     const roleCode = role.roleCode || role.name || role;
-    return !["SUPER_ADMIN", "OFFICE_ADMIN", "STUDENT", "INSTRUCTOR"].includes(roleCode);
+    return !["SUPER_ADMIN", "OFFICE_ADMIN", "STUDENT", "INSTRUCTOR"].includes(
+      roleCode,
+    );
   });
 });
 
@@ -232,7 +239,7 @@ const handleAssignRole = async () => {
   }
 
   const targetId = selectedUser.value.userId || selectedUser.value.id;
-  
+
   try {
     await adminStore.assignRole(targetId, selectedRoles.value);
     showRoleDialog.value = false;

@@ -112,7 +112,7 @@
       <div
         class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden"
       >
-        <el-table
+      <el-table
           v-loading="loading"
           :data="tableData"
           style="width: 100%"
@@ -133,11 +133,20 @@
           <el-table-column label="Thông tin lớp học" min-width="300">
             <template #default="{ row }">
               <div class="py-2 pr-4">
-                  <div
-                    class="font-bold text-slate-800 text-base mb-1 hover:text-indigo-600 transition-colors cursor-pointer line-clamp-1"
+                  <el-tooltip
+                    class="box-item"
+                    effect="dark"
+                    :content="row.title"
+                    placement="top-start"
+                    :disabled="row.title.length < 30" 
                   >
-                    {{ row.title }}
-                  </div>
+                    <div
+                      class="font-bold text-slate-800 text-base mb-1 hover:text-indigo-600 transition-colors cursor-pointer line-clamp-1"
+                    >
+                      {{ row.title }}
+                    </div>
+                  </el-tooltip>
+
                   <div class="text-xs text-slate-500 line-clamp-2 mb-2">
                     {{ row.description }}
                   </div>
@@ -1035,5 +1044,11 @@ onMounted(() => {
 /* Xóa viền đen ở các el-button khi active (Lỗi mặc định của trình duyệt) */
 :deep(.el-button:focus) {
   outline: none;
+}
+:deep(.el-popper) {
+  max-width: 400px;
+  line-height: 1.4;
+  font-size: 13px;
+  border-radius: 8px !important;
 }
 </style>

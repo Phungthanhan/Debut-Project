@@ -501,13 +501,13 @@ const handlePublish = async () => {
   }
 };
 
-const handleExport = () => {
-  const studentCount = (workshop.value as any)?.currentStudents || 0;
-  
-  if (studentCount === 0) {
-    return ElMessage.warning("Workshop này hiện chưa có ai đăng ký!");
+const handleExport = async () => {
+  try {
+    ElMessage.info("Đang xử lý tải file danh sách...");
+    await store.exportRegistrations(workshopId);
+  } catch (error) {
+     console.error("Lỗi khi xuất danh sách:", error);
   }
-  store.exportRegistrations(workshopId);
 };
 
 onMounted(() => {
