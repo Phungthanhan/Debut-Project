@@ -401,9 +401,9 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
                 badGuy.setInternalRatingScore(newScore);
                 instructorProfileRepository.save(badGuy);
 
-                // Gửi thông báo phạt bằng hàm bạn vừa tạo ở bước trước
+                // 🔥 ĐÃ SỬA: Gửi thông báo phạt kèm ID Loại Lớp (tham số thứ 4)
                 if (badGuy.getUser() != null) {
-                    notificationService.notifyInstructorPenalty(badGuy.getUser(), clazz.getTitle(), 50);
+                    notificationService.notifyInstructorPenalty(badGuy.getUser(), clazz.getTitle(), 50, clazz.getClassTypeId());
                 }
             });
 

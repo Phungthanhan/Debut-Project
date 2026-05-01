@@ -14,20 +14,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
 
-    // --- ĐÃ XÓA NotificationRepository và EmailService ---
-    // --- ĐÃ THÊM NotificationFacadeService ---
     private final NotificationFacadeService notificationFacadeService;
-
     private final ClassParticipationRepository participationRepository;
     private final UserRepository userRepository;
     private final InstructorProfileRepository instructorRepository;
@@ -37,9 +32,38 @@ public class NotificationService {
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
+
     // ==========================================
-// 1. GỬI CẢNH BÁO CHO QUẢN LÝ (Admin + Owner)
-// ==========================================
+    // 🌟 HÀM HELPER: TỰ ĐỘNG DÒ TÌM ĐÚNG ENUM THEO LOẠI LỚP
+    // ==========================================
+    private NotificationType getEnumForClass(Long classTypeId, String actionCategory) {
+        // Mặc định an toàn là Public Class nếu không xác định được
+        if (classTypeId == null) return NotificationType.valueOf("PUBLIC_CLASS_" + actionCategory);
+
+        return switch (classTypeId.intValue()) {
+            case 1 -> NotificationType.valueOf("COACHING_11_" + actionCategory);
+            case 2 -> NotificationType.valueOf("COACHING_GROUP_" + actionCategory);
+            case 3 -> NotificationType.valueOf("WORKSHOP_" + actionCategory);
+            case 4 -> NotificationType.valueOf("PUBLIC_CLASS_" + actionCategory);
+            default -> NotificationType.valueOf("PUBLIC_CLASS_" + actionCategory);
+        };
+    }
+
+    // 🌟 HÀM HELPER: Thêm Tiền tố vào Tên lớp cho đẹp Email
+    private String getFormattedClassTitle(ClassEntity clazz) {
+        if (clazz.getClassTypeId() == null) return clazz.getTitle();
+        return switch (clazz.getClassTypeId().intValue()) {
+            case 1 -> "Coaching 1-1: " + clazz.getTitle();
+            case 2 -> "Coaching Group: " + clazz.getTitle();
+            case 3 -> "Workshop: " + clazz.getTitle();
+            case 4 -> "Lớp Public: " + clazz.getTitle();
+            default -> clazz.getTitle();
+        };
+    }
+
+    // ==========================================
+    // 1. GỬI CẢNH BÁO CHO QUẢN LÝ (Admin + Owner)
+    // ==========================================
     @Transactional
     public void notifyAdminPendingClass(ClassEntity clazz) {
         String title = "⚠️ Cảnh báo: Lớp cần duyệt gấp";
@@ -49,69 +73,41 @@ public class NotificationService {
                 clazz.getTargetStudentCount());
 
         Set<String> sentEmails = new HashSet<>();
-
-        // 🔥 Sẽ đóng vai trò là "statusMessage" trong Payload
         String mailReason = String.format("Sĩ số hiện tại: %d/%d (Thiếu học viên)",
                 clazz.getCurrentStudents() != null ? clazz.getCurrentStudents() : 0,
                 clazz.getTargetStudentCount());
 
         String targetUrl = frontendUrl + "/admin/classes";
 
-        // 1. Gửi cho Owner (Dùng ID để tìm)
         if (clazz.getOwnerId() != null) {
             userRepository.findById(clazz.getOwnerId()).ifPresent(owner -> {
                 if (!sentEmails.contains(owner.getEmail())) {
 
-                    // 🌟 CHUẨN ENTERPRISE: Thay Map bằng Payload
                     NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
-                            "Owner " + owner.getFullName(), // recipientName
-                            clazz.getTitle(),               // classTitle
-                            mailReason,                     // statusMessage (thay cho 'reason' cũ)
-                            targetUrl                       // targetUrl
+                            "Owner " + owner.getFullName(),
+                            getFormattedClassTitle(clazz), // 🔥 Dùng tiền tố
+                            mailReason,
+                            targetUrl
                     );
 
                     notificationFacadeService.sendNotification(
-                            owner.getId(), title, content,
-                            targetUrl,
-                            NotificationType.CLASS_PENDING_ALERT,
+                            owner.getId(), title, content, targetUrl,
+                            getEnumForClass(clazz.getClassTypeId(), "ADMIN_ALERT"), // ✅ Tự động lấy: PUBLIC_CLASS_ADMIN_ALERT / COACHING_...
                             NotificationChannel.WEB_AND_EMAIL,
-                            payload // 🔥 ĐÃ SỬA: Truyền object vào
+                            payload
                     );
                     sentEmails.add(owner.getEmail());
                 }
             });
         }
-
-        // 2. Gửi cho Admin (Query theo Role)
-        List<User> admins = userRepository.findByRoles_Name("ADMIN");
-        for (User admin : admins) {
-            if (sentEmails.contains(admin.getEmail())) continue;
-
-            // 🌟 CHUẨN ENTERPRISE: Thay Map bằng Payload
-            NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
-                    "Quản trị viên",      // recipientName
-                    clazz.getTitle(),     // classTitle
-                    mailReason,           // statusMessage (thay cho 'reason' cũ)
-                    targetUrl             // targetUrl
-            );
-
-            notificationFacadeService.sendNotification(
-                    admin.getId(), title, content,
-                    targetUrl,
-                    NotificationType.CLASS_PENDING_ALERT,
-                    NotificationChannel.WEB_AND_EMAIL,
-                    payload // 🔥 ĐÃ SỬA: Truyền object vào
-            );
-            sentEmails.add(admin.getEmail());
-        }
     }
 
     // ==========================================
-// 2. GỬI QUYẾT ĐỊNH (GV + HV)
-// ==========================================
+    // 2. GỬI QUYẾT ĐỊNH (GV + HV)
+    // ==========================================
     @Transactional
     public void notifyStudentsClassDecision(ClassEntity clazz, String decisionType, String extraInfo) {
-        String classTitle = clazz.getTitle();
+        String classTitleWithPrefix = getFormattedClassTitle(clazz);
         Set<String> sentEmails = new HashSet<>();
 
         String tempDeadline = "";
@@ -144,19 +140,18 @@ public class NotificationService {
                     if (!iTitle.isEmpty() && !sentEmails.contains(instUser.getEmail())) {
                         String targetUrl = frontendUrl + "/instructor/classes";
 
-                        // 🌟 CHUẨN PAYLOAD: Dùng ClassStatusPayload
                         NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
                                 profile.getFullName(),
-                                classTitle,
+                                classTitleWithPrefix, // 🔥 Dùng tiền tố
                                 "Trạng thái (" + decisionType + "): " + iMsg,
                                 targetUrl
                         );
 
                         notificationFacadeService.sendNotification(
                                 instUser.getId(), iTitle, iMsg, targetUrl,
-                                NotificationType.LMS_CLASS_STATUS_UPDATE,
+                                getEnumForClass(clazz.getClassTypeId(), "STATUS_UPDATE"), // ✅ Tự động lấy Enum tương ứng
                                 NotificationChannel.WEB_AND_EMAIL,
-                                payload // 🔥 ĐÃ SỬA
+                                payload
                         );
                         sentEmails.add(instUser.getEmail());
                     }
@@ -198,19 +193,18 @@ public class NotificationService {
                 if (student != null && !sentEmails.contains(student.getEmail())) {
                     String targetUrl = frontendUrl + "/enrollment/my-learning";
 
-                    // 🌟 CHUẨN PAYLOAD: Dùng ClassStatusPayload
                     NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
                             sp.getFullName(),
-                            classTitle,
+                            classTitleWithPrefix, // 🔥 Dùng tiền tố
                             sMsg,
                             targetUrl
                     );
 
                     notificationFacadeService.sendNotification(
                             student.getId(), sTitle, sMsg, targetUrl,
-                            NotificationType.LMS_CLASS_STATUS_UPDATE,
+                            getEnumForClass(clazz.getClassTypeId(), "STATUS_UPDATE"), // ✅ Tự động lấy
                             NotificationChannel.WEB_AND_EMAIL,
-                            payload // 🔥 ĐÃ SỬA
+                            payload
                     );
                     sentEmails.add(student.getEmail());
                 }
@@ -219,17 +213,16 @@ public class NotificationService {
     }
 
     // ==========================================
-// 3. GỬI LỜI MỜI DẠY THAY
-// ==========================================
+    // 3. GỬI LỜI MỜI DẠY THAY
+    // ==========================================
     @Transactional
-    public void sendSubstituteInvitation(User instructorUser, String classTitle, LocalDateTime startTime) {
+    public void sendSubstituteInvitation(User instructorUser, String classTitle, LocalDateTime startTime, Long classTypeId) {
         String title = "🔥 CƠ HỘI: Lời mời dạy thay lớp " + classTitle;
         String content = String.format("Lớp %s cần người dạy thay vào lúc %s. Bấm để nhận ngay!",
                 classTitle, startTime.toString().replace("T", " "));
 
         String targetUrl = frontendUrl + "/instructor/classes";
 
-        // 🌟 CHUẨN PAYLOAD: Dùng ClassTimeSensitivePayload
         NotificationPayloads.ClassTimeSensitivePayload payload = new NotificationPayloads.ClassTimeSensitivePayload(
                 instructorUser.getFullName(),
                 classTitle,
@@ -239,24 +232,23 @@ public class NotificationService {
 
         notificationFacadeService.sendNotification(
                 instructorUser.getId(), title, content, targetUrl,
-                NotificationType.LMS_SUBSTITUTE_INVITE,
+                getEnumForClass(classTypeId, "SUBSTITUTE_INVITE"), // ✅ Tự động lấy
                 NotificationChannel.WEB_AND_EMAIL,
-                payload // 🔥 ĐÃ SỬA
+                payload
         );
     }
 
     // ==========================================
-// 4. GỬI LỜI MỜI WAITLIST (HỌC VIÊN)
-// ==========================================
+    // 4. GỬI LỜI MỜI WAITLIST (HỌC VIÊN)
+    // ==========================================
     @Transactional
-    public void notifyWaitlistInvitation(User studentUser, String studentName, String classTitle, LocalDateTime expireTime, Long classId) {
+    public void notifyWaitlistInvitation(User studentUser, String studentName, String classTitle, LocalDateTime expireTime, Long classId, Long classTypeId) {
         String title = "🎉 Lời mời vào lớp: " + classTitle;
         String content = String.format("Lớp %s đã có chỗ trống! Hạn chót thanh toán là %s. Vui lòng thanh toán để giữ chỗ!",
                 classTitle, expireTime.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")));
 
         String targetUrl = frontendUrl + "/classes/" + classId;
 
-        // 🌟 CHUẨN PAYLOAD: Dùng ClassTimeSensitivePayload
         NotificationPayloads.ClassTimeSensitivePayload payload = new NotificationPayloads.ClassTimeSensitivePayload(
                 studentName,
                 classTitle,
@@ -266,15 +258,15 @@ public class NotificationService {
 
         notificationFacadeService.sendNotification(
                 studentUser.getId(), title, content, targetUrl,
-                NotificationType.LMS_WAITLIST_INVITATION,
+                getEnumForClass(classTypeId, "WAITLIST_INVITATION"), // ✅ Tự động lấy
                 NotificationChannel.WEB_AND_EMAIL,
-                payload // 🔥 ĐÃ SỬA
+                payload
         );
     }
 
     // ==========================================
-// 5. GỬI THÔNG BÁO CHO GIẢNG VIÊN ĐƯỢC PHÂN CÔNG
-// ==========================================
+    // 5. GỬI THÔNG BÁO CHO GIẢNG VIÊN ĐƯỢC PHÂN CÔNG
+    // ==========================================
     @Transactional
     public void notifyInstructorAssigned(User instructorUser, ClassEntity clazz) {
         String title = "🎓 Phân công giảng dạy lớp mới: " + clazz.getTitle();
@@ -282,25 +274,25 @@ public class NotificationService {
 
         String targetUrl = frontendUrl + "/instructor/classes/" + clazz.getId();
 
-        // 🌟 CHUẨN PAYLOAD: Dùng ClassAssignmentPayload
         NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
                 instructorUser.getFullName(),
                 "Giảng viên",
-                clazz.getTitle(),
+                getFormattedClassTitle(clazz), // 🔥 Tiền tố
                 "Thầy/Cô đã được phân công giảng dạy lớp",
                 targetUrl
         );
 
         notificationFacadeService.sendNotification(
                 instructorUser.getId(), title, content, targetUrl,
-                NotificationType.LMS_INSTRUCTOR_ASSIGNED, NotificationChannel.WEB_AND_EMAIL,
-                payload // 🔥 ĐÃ SỬA
+                getEnumForClass(clazz.getClassTypeId(), "INSTRUCTOR_ASSIGNED"), // ✅ Tự động lấy
+                NotificationChannel.WEB_AND_EMAIL,
+                payload
         );
     }
 
     // ==========================================
-// 6. GỬI LỜI MỜI CHO TRỢ GIẢNG (OPERATOR)
-// ==========================================
+    // 6. GỬI LỜI MỜI CHO TRỢ GIẢNG (OPERATOR)
+    // ==========================================
     @Transactional
     public void notifyOperatorAssigned(User operatorUser, ClassEntity clazz) {
         String title = "🎧 Lời mời Trợ giảng lớp: " + clazz.getTitle();
@@ -308,25 +300,25 @@ public class NotificationService {
 
         String targetUrl = frontendUrl + "/admin/classes/" + clazz.getId();
 
-        // 🌟 CHUẨN PAYLOAD: Dùng ClassAssignmentPayload
         NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
                 operatorUser.getFullName(),
                 "Trợ giảng",
-                clazz.getTitle(),
+                getFormattedClassTitle(clazz), // 🔥 Tiền tố
                 "Vui lòng vào hệ thống để XÁC NHẬN NHẬN LỚP",
                 targetUrl
         );
 
         notificationFacadeService.sendNotification(
                 operatorUser.getId(), title, content, targetUrl,
-                NotificationType.LMS_OPERATOR_ASSIGNED, NotificationChannel.WEB_AND_EMAIL,
-                payload // 🔥 ĐÃ SỬA
+                getEnumForClass(clazz.getClassTypeId(), "OPERATOR_INVITE"), // ✅ Tự động lấy
+                NotificationChannel.WEB_AND_EMAIL,
+                payload
         );
     }
 
     // ==========================================
-// 7. GỬI THÔNG BÁO CHO TRỢ GIẢNG KHI BỊ GỠ (OPERATOR REMOVED)
-// ==========================================
+    // 7. GỬI THÔNG BÁO CHO TRỢ GIẢNG KHI BỊ GỠ
+    // ==========================================
     @Transactional
     public void notifyOperatorRemoved(User operatorUser, ClassEntity clazz) {
         String title = "🚫 Thông báo: Ngừng phụ trách lớp " + clazz.getTitle();
@@ -334,24 +326,24 @@ public class NotificationService {
 
         String targetUrl = frontendUrl + "/admin/classes";
 
-        // 🌟 CHUẨN PAYLOAD: Dùng ClassStatusPayload
         NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
                 operatorUser.getFullName(),
-                clazz.getTitle(),
+                getFormattedClassTitle(clazz), // 🔥 Tiền tố
                 "Gỡ vai trò Trợ giảng",
                 targetUrl
         );
 
         notificationFacadeService.sendNotification(
                 operatorUser.getId(), title, content, targetUrl,
-                NotificationType.LMS_OPERATOR_REMOVED, NotificationChannel.WEB_AND_EMAIL,
-                payload // 🔥 ĐÃ SỬA
+                getEnumForClass(clazz.getClassTypeId(), "OPERATOR_REMOVED"), // ✅ Tự động lấy
+                NotificationChannel.WEB_AND_EMAIL,
+                payload
         );
     }
 
     // ==========================================
-// 8. GỬI YÊU CẦU CHỌN PHƯƠNG ÁN (HOÀN TIỀN / ĐỔI LỚP)
-// ==========================================
+    // 8. GỬI YÊU CẦU CHỌN PHƯƠNG ÁN (HOÀN TIỀN / ĐỔI LỚP)
+    // ==========================================
     @Transactional
     public void notifyStudentPendingResolution(User studentUser, String studentName, ClassEntity clazz, String reason) {
         String title = "⚠️ Cập nhật quan trọng: Yêu cầu xử lý lớp học " + clazz.getTitle();
@@ -362,44 +354,44 @@ public class NotificationService {
 
         String targetUrl = frontendUrl + "/enrollment/my-learning";
 
-        // 🌟 CHUẨN PAYLOAD: Dùng ClassStatusPayload
         NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
                 studentName,
-                clazz.getTitle(),
+                getFormattedClassTitle(clazz), // 🔥 Tiền tố
                 "Yêu cầu xử lý: " + safeReason,
                 targetUrl
         );
 
         notificationFacadeService.sendNotification(
                 studentUser.getId(), title, content, targetUrl,
-                NotificationType.LMS_CLASS_STATUS_UPDATE, NotificationChannel.WEB_AND_EMAIL,
-                payload // 🔥 ĐÃ SỬA
+                getEnumForClass(clazz.getClassTypeId(), "STATUS_UPDATE"), // ✅ Tự động lấy
+                NotificationChannel.WEB_AND_EMAIL,
+                payload
         );
     }
+
     // ==========================================
-    // 9. GỬI CẢNH CÁO VÀ PHẠT ĐIỂM GIẢNG VIÊN (SOS FAILED)
+    // 9. GỬI CẢNH CÁO VÀ PHẠT ĐIỂM GIẢNG VIÊN
     // ==========================================
     @Transactional
-    public void notifyInstructorPenalty(User instructorUser, String classTitle, int penaltyPoints) {
+    public void notifyInstructorPenalty(User instructorUser, String classTitle, int penaltyPoints, Long classTypeId) {
         String title = "🚨 CẢNH CÁO VÀ TRỪ ĐIỂM UY TÍN";
         String content = String.format("Bạn đã vắng mặt tại lớp '%s' mà không có người dạy thay. Điểm uy tín của bạn bị TRỪ %d ĐIỂM.",
                 classTitle, penaltyPoints);
 
         String targetUrl = frontendUrl + "/instructor/dashboard";
 
-        // 🔥 CHUẨN PAYLOAD: Dùng ClassStatusPayload thay cho Map
         NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
                 instructorUser.getFullName(),
                 classTitle,
-                content, // Truyền trực tiếp nội dung phạt vào đây
+                content,
                 targetUrl
         );
 
         notificationFacadeService.sendNotification(
                 instructorUser.getId(), title, content, targetUrl,
-                NotificationType.LMS_CLASS_STATUS_UPDATE, // 🔥 ĐÃ SỬA: Thêm tiền tố LMS_
+                getEnumForClass(classTypeId, "STATUS_UPDATE"), // ✅ Tự động lấy
                 NotificationChannel.WEB_AND_EMAIL,
-                payload // 🔥 ĐÃ SỬA: Dùng payload thay vì params
+                payload
         );
     }
 }

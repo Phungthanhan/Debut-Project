@@ -108,10 +108,12 @@ public class SubstituteServiceImpl implements SubstituteService {
                 invitationRepository.save(invitation);
 
                 if (candidate.getUser() != null) {
+                    // 🔥 ĐÃ SỬA TẠI ĐÂY: Truyền thêm clazz.getClassTypeId() để Map tự động nhận diện phân hệ
                     notificationService.sendSubstituteInvitation(
                             candidate.getUser(),
                             classTitle,
-                            startTime
+                            startTime,
+                            clazz.getClassTypeId()
                     );
                 }
             } catch (Exception e) {
@@ -191,6 +193,7 @@ public class SubstituteServiceImpl implements SubstituteService {
             });
         }
     }
+
     @Override
     @Transactional
     public void stopSubstituteSearch(Long classId) {

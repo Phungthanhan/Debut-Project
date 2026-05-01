@@ -47,6 +47,7 @@ import {
   Goods,
   Promotion,
   Grid,
+  Message,
 } from "@element-plus/icons-vue";
 
 // --- IMPORT ICONS TỪ LUCIDE ---
@@ -103,7 +104,7 @@ onMounted(() => {
       <div class="h-20 flex items-center px-6 border-b border-gray-50 shrink-0">
         <div v-if="!appStore.isCollapse" class="flex items-center gap-3">
           <div
-            class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-lg shadow-md shadow-blue-500/20"
+            class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-lg shadow-md shadow-blue-500/20 hover:rotate-180 transition-transform duration-500 cursor-pointer"
           >
             G
           </div>
@@ -120,7 +121,7 @@ onMounted(() => {
         </div>
         <div
           v-else
-          class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-lg mx-auto shadow-md shadow-blue-500/20"
+          class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-lg mx-auto shadow-md shadow-blue-500/20 hover:rotate-180 transition-transform duration-500 cursor-pointer"
         >
           G
         </div>
@@ -137,125 +138,121 @@ onMounted(() => {
         >
           <el-menu-item index="/admin/dashboard">
             <el-icon><HomeFilled /></el-icon>
-            <template #title>Dashboard Tổng quan</template>
+            <template #title><span class="menu-text">Dashboard Tổng quan</span></template>
           </el-menu-item>
 
           <el-sub-menu index="lms-education">
             <template #title>
               <el-icon><Reading /></el-icon>
-              <span>Đào tạo</span>
+              <span class="menu-text">Đào tạo</span>
             </template>
             <el-menu-item index="/admin/disc/templates">
               <el-icon><Document /></el-icon>
-              <span>Danh sách Đề thi</span>
+              <template #title><span class="menu-text">Danh sách Đề thi</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/disc/results">
               <el-icon><Trophy /></el-icon>
-              <span>Kết quả thi</span>
+              <template #title><span class="menu-text">Kết quả thi</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/disc/queue">
               <el-icon><CircleCheck /></el-icon>
-              <span>Duyệt báo cáo AI</span>
+              <template #title><span class="menu-text">Duyệt báo cáo AI</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/disc/holland-matrix">
               <el-icon><Grid /></el-icon>
-              <span>Ma trận DISC x Holland</span>
+              <template #title><span class="menu-text">Ma trận DISC x Holland</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/disc/surveys">
               <el-icon><Files /></el-icon>
-              <span>Quản lý Form khảo sát</span>
+              <template #title><span class="menu-text">Quản lý Form khảo sát</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/disc/holland-questions">
               <el-icon><Collection /></el-icon>
-              <span>Kho câu hỏi Holland</span>
+              <template #title><span class="menu-text">Kho câu hỏi Holland</span></template>
             </el-menu-item>
           </el-sub-menu>
 
           <el-sub-menu index="/users">
             <template #title>
               <el-icon><UserFilled /></el-icon>
-              <span>Quản lý người dùng</span>
+              <span class="menu-text">Quản lý người dùng</span>
             </template>
             <el-menu-item index="/admin/users">
               <el-icon><User /></el-icon>
-              <span>Danh sách người dùng</span>
+              <template #title><span class="menu-text">Danh sách người dùng</span></template>
             </el-menu-item>
           </el-sub-menu>
 
           <el-sub-menu index="/education">
             <template #title>
               <el-icon><Management /></el-icon>
-              <span>Quản lý lớp học</span>
+              <span class="menu-text">Quản lý lớp học</span>
             </template>
             <el-menu-item index="/admin/classes">
-              <el-icon><Notebook /></el-icon>Lớp học Public
+              <el-icon><Notebook /></el-icon>
+              <template #title><span class="menu-text">Lớp học Public</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/coaching-sessions">
-              <el-icon><VideoPlay /></el-icon>Lớp Coaching 1:1
+              <el-icon><VideoPlay /></el-icon>
+              <template #title><span class="menu-text">Lớp Coaching 1:1</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/workshop-proposals">
-              <el-icon><Connection /></el-icon>Workshop & Sự kiện
+              <el-icon><Connection /></el-icon>
+              <template #title><span class="menu-text">Workshop & Sự kiện</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/service-packages">
-              <el-icon><DataAnalysis /></el-icon>Gói dịch vụ
+              <el-icon><DataAnalysis /></el-icon>
+              <template #title><span class="menu-text">Gói dịch vụ</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/analytics">
-              <el-icon><DataAnalysis /></el-icon>Báo cáo & Phân tích
+              <el-icon><DataAnalysis /></el-icon>
+              <template #title><span class="menu-text">Báo cáo & Phân tích</span></template>
             </el-menu-item>
           </el-sub-menu>
 
           <el-sub-menu index="/admin/coaching-group">
             <template #title>
               <el-icon><Monitor /></el-icon>
-              <span>Coaching Group</span>
+              <span class="menu-text">Coaching Group</span>
             </template>
-            <el-menu-item index="/admin/coaching-group/class-manager"
-              >Quản lý Lớp học Coaching group</el-menu-item
-            >
-            <el-menu-item index="/admin/coaching-group/pool-heatmap"
-              >Biểu đồ Bể chờ (Pool)</el-menu-item
-            >
-            <el-menu-item index="/admin/coaching-group/pathways"
-              >Gói Lộ trình (Pathways)</el-menu-item
-            >
-            <el-menu-item index="/admin/coaching-group/blueprints"
-              >Giáo trình (Blueprints)</el-menu-item
-            >
-            <el-menu-item index="/admin/coaching-group/surveys"
-              >Bài Khảo sát Nhóm</el-menu-item
-            >
-            <el-menu-item index="/admin/coaching-group/tags"
-              >Quản lý Thẻ (Tags)</el-menu-item
-            >
-            <el-menu-item index="/admin/coaching-group/withdrawals"
-              >Duyệt Rút tiền</el-menu-item
-            >
-            <el-menu-item index="/admin/coaching-group/refund-rules"
-              >Luật Hoàn tiền</el-menu-item
-            >
+            <el-menu-item index="/admin/coaching-group/class-manager">
+              <template #title><span class="menu-text">Quản lý Lớp học Coaching group</span></template>
+            </el-menu-item>
+            <el-menu-item index="/admin/coaching-group/pool-heatmap">
+              <template #title><span class="menu-text">Biểu đồ Bể chờ (Pool)</span></template>
+            </el-menu-item>
+            <el-menu-item index="/admin/coaching-group/pathways">
+              <template #title><span class="menu-text">Gói Lộ trình (Pathways)</span></template>
+            </el-menu-item>
+            <el-menu-item index="/admin/coaching-group/blueprints">
+              <template #title><span class="menu-text">Giáo trình (Blueprints)</span></template>
+            </el-menu-item>
+            <el-menu-item index="/admin/coaching-group/surveys">
+              <template #title><span class="menu-text">Bài Khảo sát Nhóm</span></template>
+            </el-menu-item>
+            <el-menu-item index="/admin/coaching-group/tags">
+              <template #title><span class="menu-text">Quản lý Thẻ (Tags)</span></template>
+            </el-menu-item>
+            <el-menu-item index="/admin/coaching-group/withdrawals">
+              <template #title><span class="menu-text">Duyệt Rút tiền</span></template>
+            </el-menu-item>
+            <el-menu-item index="/admin/coaching-group/refund-rules">
+              <template #title><span class="menu-text">Luật Hoàn tiền</span></template>
+            </el-menu-item>
           </el-sub-menu>
 
           <el-sub-menu index="/feedback">
             <template #title>
               <el-icon><ChatLineRound /></el-icon>
-              <span>Quản lý Feedback</span>
+              <span class="menu-text">Quản lý Feedback</span>
             </template>
-            <el-menu-item index="/admin/feedback-forms"
-              >Danh sách Form</el-menu-item
-            >
-            <el-menu-item index="/admin/feedback-dashboard"
-              >Thống kê Feedback</el-menu-item
-            >
+            <el-menu-item index="/admin/feedback-forms">
+              <template #title><span class="menu-text">Danh sách Form</span></template>
+            </el-menu-item>
+            <el-menu-item index="/admin/feedback-dashboard">
+              <template #title><span class="menu-text">Thống kê Feedback</span></template>
+            </el-menu-item>
           </el-sub-menu>
-
-          <!-- <el-sub-menu index="/finance" v-if="hasPermission('FINANCE_VIEW')">
-            <template #title>
-              <el-icon><TrendCharts /></el-icon>
-              <span>Quản lý Tài chính</span>
-            </template>
-            <el-menu-item index="/admin/finance/dashboard">Dashboard Tài chính</el-menu-item>
-            <el-menu-item index="/admin/finance/settlement">Đối soát Hoa hồng</el-menu-item>
-          </el-sub-menu> -->
 
           <el-sub-menu
             index="/operator"
@@ -263,41 +260,45 @@ onMounted(() => {
           >
             <template #title>
               <el-icon><VideoCamera /></el-icon>
-              <span>Vận hành Lớp học</span>
+              <span class="menu-text">Vận hành Lớp học</span>
             </template>
             <el-menu-item index="/operator/dashboard">
-              <el-icon><VideoPlay /></el-icon>Lịch trực của tôi
+              <el-icon><VideoPlay /></el-icon>
+              <template #title><span class="menu-text">Lịch trực của tôi</span></template>
             </el-menu-item>
           </el-sub-menu>
 
           <el-sub-menu>
             <template #title>
               <el-icon><Award /></el-icon>
-              <span>Quản lý Affiliate</span>
+              <span class="menu-text">Quản lý Affiliate</span>
             </template>
-            <el-menu-item index="/admin/gamification-badges">
-              <el-icon><Award /></el-icon>
-              <span>Quản lý Huy hiệu</span>
-            </el-menu-item>
-            <el-menu-item index="/admin/lms-paths">
-              <el-icon><Award /></el-icon>
-              <span>Quản lý LMS Paths</span>
-            </el-menu-item>
-            <el-menu-item index="/admin/lms-assignments">
-              <el-icon><Award /></el-icon>
-              <span>Quản lý LMS Assignments</span>
-            </el-menu-item>
             <el-menu-item index="/admin/lms-questions">
               <el-icon><Award /></el-icon>
-              <span>Quản lý câu hỏi</span>
+              <template #title><span class="menu-text">Ngân hàng câu hỏi</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/lms-manager">
               <el-icon><Award /></el-icon>
-              <span>Quản lý khóa học</span>
+              <template #title><span class="menu-text">Quản lý khóa học</span></template>
+            </el-menu-item>
+            <el-menu-item index="/admin/lms-paths">
+              <el-icon><Award /></el-icon>
+              <template #title><span class="menu-text">Quản lý LMS Paths</span></template>
+            </el-menu-item>
+            <el-menu-item index="/admin/lms-assignments">
+              <el-icon><Award /></el-icon>
+              <template #title><span class="menu-text">Quản lý LMS Assignments</span></template>
+            </el-menu-item>
+            <el-menu-item index="/admin/gamification-badges">
+              <el-icon><Award /></el-icon>
+              <template #title><span class="menu-text">Quản lý Huy hiệu</span></template>
+            </el-menu-item>
+             <el-menu-item index="/admin/lms-grading">
+              <el-icon><Award /></el-icon>
+              <template #title><span class="menu-text">Quản lý Chấm thi</span></template>
             </el-menu-item>
           </el-sub-menu>
 
-        
           <el-sub-menu
             index="/admin/crm"
             v-if="
@@ -310,9 +311,7 @@ onMounted(() => {
           >
             <template #title>
               <el-icon><DataBoard /></el-icon>
-              <span
-                >Quản trị CRM</span
-              >
+              <span class="menu-text">Quản trị CRM</span>
             </template>
 
             <el-menu-item
@@ -320,7 +319,7 @@ onMounted(() => {
               v-if="hasPermission('CRM_REPORT_VIEW')"
             >
               <el-icon><TrendCharts /></el-icon>
-              <span>Báo cáo Kinh doanh</span>
+              <template #title><span class="menu-text">Báo cáo Kinh doanh</span></template>
             </el-menu-item>
 
             <el-menu-item
@@ -328,7 +327,7 @@ onMounted(() => {
               v-if="hasPermission('CRM_LEAD_VIEW')"
             >
               <el-icon><UserFilled /></el-icon>
-              <span>Kho Khách hàng</span>
+              <template #title><span class="menu-text">Kho Khách hàng</span></template>
             </el-menu-item>
 
             <el-menu-item
@@ -336,7 +335,7 @@ onMounted(() => {
               v-if="hasPermission('CRM_MANAGER_STAFF')"
             >
               <el-icon><Suitcase /></el-icon>
-              <span>Quản lý Đội Sale & KPI</span>
+              <template #title><span class="menu-text">Quản lý Đội Sale & KPI</span></template>
             </el-menu-item>
 
             <el-menu-item
@@ -344,7 +343,7 @@ onMounted(() => {
               v-if="hasPermission('CRM_AUTOMATION_VIEW')"
             >
               <el-icon><Promotion /></el-icon>
-              <span>Tổng đài Automation</span>
+              <template #title><span class="menu-text">Tổng đài Automation</span></template>
             </el-menu-item>
 
             <el-menu-item
@@ -352,7 +351,7 @@ onMounted(() => {
               v-if="hasPermission('CRM_AUTOMATION_VIEW')"
             >
               <el-icon><Document /></el-icon>
-              <span>Quản lý Mẫu Giao Tiếp</span>
+              <template #title><span class="menu-text">Quản lý Mẫu Giao Tiếp</span></template>
             </el-menu-item>
 
             <el-menu-item
@@ -360,7 +359,7 @@ onMounted(() => {
               v-if="hasPermission('CRM_AUTOMATION_VIEW')"
             >
               <el-icon><Target /></el-icon>
-              <span>Phân Khúc Khách Hàng</span>
+              <template #title><span class="menu-text">Phân Khúc Khách Hàng</span></template>
             </el-menu-item>
 
             <el-menu-item
@@ -368,7 +367,7 @@ onMounted(() => {
               v-if="hasPermission('CRM_AUTOMATION_VIEW')"
             >
               <el-icon><Megaphone /></el-icon>
-              <span>Quản lý Kịch Bản</span>
+              <template #title><span class="menu-text">Quản lý Kịch Bản</span></template>
             </el-menu-item>
 
             <el-menu-item
@@ -376,7 +375,7 @@ onMounted(() => {
               v-if="hasPermission('CRM_AUTOMATION_VIEW')"
             >
               <el-icon><Box /></el-icon>
-              <span>Danh sách đen (Blacklist)</span>
+              <template #title><span class="menu-text">Danh sách đen (Blacklist)</span></template>
             </el-menu-item>
 
             <el-menu-item
@@ -384,7 +383,7 @@ onMounted(() => {
               v-if="hasPermission('CRM_AUTOMATION_MANAGE')"
             >
               <el-icon><Connection /></el-icon>
-              <span>Cấu hình Tích hợp</span>
+              <template #title><span class="menu-text">Cấu hình Tích hợp</span></template>
             </el-menu-item>
 
             <el-menu-item
@@ -392,12 +391,12 @@ onMounted(() => {
               v-if="hasPermission('CRM_SETTING_VIEW')"
             >
               <el-icon><Setting /></el-icon>
-              <span>Cấu hình CRM</span>
+              <template #title><span class="menu-text">Cấu hình CRM</span></template>
             </el-menu-item>
           </el-sub-menu>
           <el-menu-item index="/admin/email-templates">
             <el-icon><Message /></el-icon>
-            <template #title>Quản lý Template Email</template>
+            <template #title><span class="menu-text">Quản lý Template Email</span></template>
           </el-menu-item>
         </el-menu>
       </div>
@@ -472,17 +471,49 @@ onMounted(() => {
   border-right: none;
 }
 
-/* Nút bấm bo góc */
+/* Nút bấm bo góc, ghi đè hoàn toàn chiều cao và line-height mặc định của Element Plus */
 :deep(.el-menu-item),
 :deep(.el-sub-menu__title) {
   margin: 4px 16px;
   border-radius: 12px;
-  height: 48px;
-  line-height: 48px;
+  height: auto !important; /* Ép tự động co giãn chiều cao */
+  min-height: 48px;
+  line-height: normal !important; /* QUAN TRỌNG: Ghi đè line-height 50px/56px của Element Plus */
   font-weight: 600;
   font-size: 14px;
-  width: auto;
-  transition: all 0.2s ease;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  padding-top: 12px !important; /* Đẩy padding vào thẻ cha để nền xanh bao phủ toàn bộ */
+  padding-bottom: 12px !important;
+  box-sizing: border-box;
+}
+
+/* Đảm bảo icon không bị teo nhỏ hoặc xô lệch khi chữ rớt dòng */
+:deep(.el-menu-item .el-icon),
+:deep(.el-sub-menu__title .el-icon) {
+  flex-shrink: 0;
+  margin-right: 12px; /* Khoảng cách ổn định với chữ */
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Xử lý text dài thành dấu "..." khi chưa active */
+:deep(.menu-text) {
+  flex: 1; /* Chiếm phần không gian còn lại */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left; /* Ép chữ luôn căn trái sát icon */
+  line-height: 1.4 !important; /* Khoảng cách giữa các dòng khi rớt chữ */
+  display: block;
+  width: 100%;
+  transition: all 0.3s ease;
+}
+
+/* Khi Active, tự động rớt dòng hiển thị hết chữ, gọn trong khung */
+:deep(.el-menu-item.is-active .menu-text) {
+  white-space: normal;
+  word-break: break-word;
 }
 
 /* Fix hover text */
@@ -500,7 +531,22 @@ onMounted(() => {
     0 4px 6px -4px rgba(37, 99, 235, 0.3);
 }
 
+/* === HIỆU ỨNG ANIMATION CHO ICON === */
+/* Khi di chuột qua (Hover): Phóng to nhẹ và xoay chéo (Lướt/Nảy) */
+:deep(.el-menu-item:hover .el-icon),
+:deep(.el-sub-menu__title:hover .el-icon) {
+  transform: scale(1.2) rotate(-10deg);
+}
+
+/* Keyframes Nảy lên xuống nhẹ nhàng (Gentle Bounce) */
+@keyframes gentle-bounce {
+  0%, 100% { transform: translateY(0) scale(1.1); }
+  50% { transform: translateY(-3px) scale(1.1); }
+}
+
+/* Khi Active: Kích hoạt hiệu ứng Nảy liên tục */
 :deep(.el-menu-item.is-active .el-icon) {
+  animation: gentle-bounce 2s infinite ease-in-out;
   color: white !important;
 }
 

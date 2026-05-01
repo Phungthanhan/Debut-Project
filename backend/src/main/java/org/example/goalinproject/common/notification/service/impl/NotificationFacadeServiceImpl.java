@@ -213,7 +213,7 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
             params.putIfAbsent("email", user.getEmail());
 
             payload.put("params", params);
-            payload.put("type", NotificationType.CRM_AUTOMATION.name()); // ✅ Chuẩn liên kết Enum
+            payload.put("type","CUSTOM_CAMPAIGN"); // ✅ Chuẩn liên kết Enum
             payload.put("templateId", brevoTemplateId);
 
             NotificationQueue queueItem = NotificationQueue.builder()
@@ -249,7 +249,7 @@ public class NotificationFacadeServiceImpl implements NotificationFacadeService 
             params.put("email", email);
 
             payload.put("params", params);
-            payload.put("type", NotificationType.CRM_AUTOMATION.name()); // ✅ Chuẩn liên kết Enum
+            payload.put("type","CUSTOM_CAMPAIGN"); // ✅ Chuẩn liên kết Enum
             payload.put("templateId", brevoTemplateId);
 
             NotificationQueue queueItem = NotificationQueue.builder()

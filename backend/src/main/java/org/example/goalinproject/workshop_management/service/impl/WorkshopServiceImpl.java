@@ -638,20 +638,22 @@ public class WorkshopServiceImpl implements WorkshopService {
 
                 if (instId != null) {
                     userRepo.findById(instId).ifPresent(instructor -> {
-                        // 🔥 SỬA THÀNH PAYLOAD CHO GIẢNG VIÊN (Cũ)
+                        String targetUrl = frontendUrl + "/instructor/workshops/proposals";
+
+                        // 🔥 ĐÃ SỬA: Đổi sang WORKSHOP_STATUS_UPDATE và thêm Tiền tố "Workshop: "
                         NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
                                 instructor.getFullName(),
-                                clazz.getTitle(),
+                                "Workshop: " + clazz.getTitle(),
                                 "Admin vừa thay đổi thời gian của Workshop. Vui lòng vào hệ thống kiểm tra và xác nhận lại lịch dạy!",
-                                frontendUrl + "/instructor/workshops/proposals"
+                                targetUrl
                         );
 
                         notificationFacadeService.sendNotification(
                                 instId,
                                 "🕒 Thay đổi lịch Workshop: " + clazz.getTitle(),
                                 "Thời gian Workshop đã thay đổi. Vui lòng xác nhận lại.",
-                                frontendUrl + "/instructor/workshops/proposals",
-                                NotificationType.LMS_CLASS_STATUS_UPDATE,
+                                targetUrl,
+                                NotificationType.WORKSHOP_STATUS_UPDATE, // ✅ ĐÃ ĐỔI ENUM
                                 NotificationChannel.WEB_AND_EMAIL,
                                 payload
                         );
@@ -665,12 +667,13 @@ public class WorkshopServiceImpl implements WorkshopService {
                 schedule.setOperatorStatus("PENDING");
 
                 userRepo.findById(clazz.getOperatorId()).ifPresent(operator -> {
-                    // 🔥 SỬA THÀNH PAYLOAD CHO TRỢ GIẢNG
                     String targetUrl = frontendUrl + "/operator/dashboard";
+
+                    // 🔥 ĐÃ SỬA: Thêm Tiền tố "Workshop: "
                     NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
                             operator.getFullName(),
                             "Trợ giảng",
-                            clazz.getTitle(),
+                            "Workshop: " + clazz.getTitle(),
                             "Thời gian Workshop đã thay đổi. Vui lòng xác nhận lại lịch trực.",
                             targetUrl
                     );
@@ -680,7 +683,7 @@ public class WorkshopServiceImpl implements WorkshopService {
                             "🕒 Thay đổi thời gian hỗ trợ Workshop",
                             "Thời gian Workshop " + clazz.getTitle() + " đã thay đổi. Vui lòng xác nhận lại lịch trực.",
                             targetUrl,
-                            NotificationType.WORKSHOP_OPERATOR_INVITE,
+                            NotificationType.WORKSHOP_OPERATOR_INVITE, // ✅ CHUẨN ENUM
                             NotificationChannel.WEB_AND_EMAIL,
                             payload
                     );
@@ -717,10 +720,11 @@ public class WorkshopServiceImpl implements WorkshopService {
                 userRepo.findById(newOperatorId).ifPresent(operator -> {
                     String targetUrl = frontendUrl + "/operator/dashboard";
 
+                    // 🔥 ĐÃ SỬA: Thêm Tiền tố "Workshop: "
                     NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
                             operator.getFullName(),
                             "Trợ giảng",
-                            clazz.getTitle(),
+                            "Workshop: " + clazz.getTitle(),
                             "Bạn vừa được chỉ định làm Trợ giảng Workshop. Vui lòng xác nhận.",
                             targetUrl
                     );
@@ -730,7 +734,7 @@ public class WorkshopServiceImpl implements WorkshopService {
                             "🎧 Yêu cầu hỗ trợ Workshop: " + clazz.getTitle(),
                             "Bạn vừa được chỉ định làm Trợ giảng Workshop. Vui lòng xác nhận.",
                             targetUrl,
-                            NotificationType.WORKSHOP_OPERATOR_INVITE,
+                            NotificationType.WORKSHOP_OPERATOR_INVITE, // ✅ CHUẨN ENUM
                             NotificationChannel.WEB_AND_EMAIL,
                             payload
                     );
@@ -782,9 +786,12 @@ public class WorkshopServiceImpl implements WorkshopService {
                     userRepo.findById(newInstructorId).ifPresent(instructor -> {
                         String timeStr = req.getStartDate() != null ? req.getStartDate().toString() : "Đang chờ Admin xếp lịch";
                         String targetUrl = frontendUrl + "/instructor/workshops/proposals";
-                        NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
+
+                        // 🔥 ĐÃ SỬA: Đổi kiểu Payload thành ClassAssignmentPayload để khớp với Enum WORKSHOP_INSTRUCTOR_ASSIGNED
+                        NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
                                 instructor.getFullName(),
-                                clazz.getTitle(),
+                                "Giảng viên",
+                                "Workshop: " + clazz.getTitle(),
                                 "Admin vừa phân công bạn phụ trách Workshop mới. Thời gian: " + timeStr + ". Vui lòng kiểm tra và Xác nhận lịch dạy.",
                                 targetUrl
                         );
@@ -794,7 +801,7 @@ public class WorkshopServiceImpl implements WorkshopService {
                                 "📅 Phân công Workshop mới: " + clazz.getTitle(),
                                 "Bạn vừa được phân công dạy Workshop. Vui lòng vào hệ thống xác nhận lịch.",
                                 targetUrl,
-                                NotificationType.LMS_CLASS_STATUS_UPDATE,
+                                NotificationType.WORKSHOP_INSTRUCTOR_ASSIGNED, // ✅ ĐÃ ĐỔI ENUM
                                 NotificationChannel.WEB_AND_EMAIL,
                                 payload
                         );

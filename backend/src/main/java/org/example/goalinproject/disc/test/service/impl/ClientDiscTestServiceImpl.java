@@ -817,13 +817,27 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
 
             String targetUrl = frontendUrl + "/disc/my-results";
 
-            // 🌟 5. ĐÓNG GÓI VÀO PAYLOAD CHUYÊN DỤNG
-            // DiscResultPayload nhận Integer nên Java sẽ tự động autoboxing từ int sang Integer
+            // ==========================================
+            // 🔥 XỬ LÝ FILE ĐÍNH KÈM (PDF) CHO BREVO
+            // ==========================================
+            List<Map<String, String>> attachments = new ArrayList<>();
+
+            // Giả sử sếp có link Cloudinary của file PDF lưu trong detail (Sếp đổi tên hàm getPdfUrl() cho khớp với DTO thực tế nhé)
+            // Nếu hệ thống đang tự build PDF rồi lưu link, thì sếp lấy link đó nhét vào đây:
+            if (detail.getPdfUrl() != null && !detail.getPdfUrl().isEmpty()) {
+                Map<String, String> pdfFile = new HashMap<>();
+                pdfFile.put("url", detail.getPdfUrl());
+                pdfFile.put("name", "Ket_Qua_DISC_" + user.getFullName().replace(" ", "_") + ".pdf");
+                attachments.add(pdfFile);
+            }
+
+            // 🌟 5. ĐÓNG GÓI VÀO PAYLOAD CHUYÊN DỤNG (ĐÃ ĐỦ 8 THAM SỐ)
             NotificationPayloads.DiscResultPayload payload = new NotificationPayloads.DiscResultPayload(
                     user.getFullName(),
                     dominantName,
                     d, i, s, c,
-                    targetUrl
+                    targetUrl,
+                    attachments // 🔥 ĐÃ SỬA: Truyền cái rổ đựng file PDF vào tham số thứ 8
             );
 
             // 6. Đẩy vào Facade (Queue)
@@ -834,7 +848,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
                     targetUrl,
                     NotificationType.DISC_RESULT_REPORT,
                     NotificationChannel.WEB_AND_EMAIL,
-                    payload // 🔥 ĐÃ SỬA: Truyền object payload
+                    payload
             );
 
             log.info("Đã đưa yêu cầu gửi báo cáo DISC (Result ID: {}) vào hàng đợi", resultId);
