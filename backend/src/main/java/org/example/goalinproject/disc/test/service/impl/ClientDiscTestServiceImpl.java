@@ -815,7 +815,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
                 c = ((Number) detail.getChartData().getOrDefault("graph3_C", 0)).intValue();
             }
 
-            String targetUrl = frontendUrl + "/disc/history";
+            String targetUrl = frontendUrl + "/disc/my-results";
 
             // 🌟 5. ĐÓNG GÓI VÀO PAYLOAD CHUYÊN DỤNG
             // DiscResultPayload nhận Integer nên Java sẽ tự động autoboxing từ int sang Integer
