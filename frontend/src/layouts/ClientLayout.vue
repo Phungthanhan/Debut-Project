@@ -84,7 +84,7 @@ const activeMenu = computed(() => route.path);
       <div class="w-full min-h-[calc(100vh-60px-200px)]"> 
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
-            <component :is="Component" />
+            <component :is="Component" :key="$route.fullPath"/>
           </transition>
         </router-view>
       </div>

@@ -14,7 +14,7 @@ import AppFooter from '@/layouts/AppFooter.vue';
     <main class="flex-1 pt-20"> 
       <router-view v-slot="{ Component }">
         <transition name="fade" mode="out-in">
-          <component :is="Component" />
+          <component :is="Component" :key="$route.fullPath"/>
         </transition>
       </router-view>
     </main>

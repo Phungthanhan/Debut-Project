@@ -454,7 +454,7 @@ onMounted(() => {
       <main class="flex-1 overflow-x-hidden p-6 relative">
         <router-view v-slot="{ Component }">
           <transition name="fade-transform" mode="out-in">
-            <component :is="Component" />
+            <component :is="Component" :key="$route.fullPath"/>
           </transition>
         </router-view>
       </main>

@@ -141,8 +141,9 @@ class WorkshopService {
   async confirmSchedule(id: number): Promise<any> {
     return request.post(`/workshops/proposals/${id}/confirm-schedule`); 
   }
-  async rejectSchedule(id: number, reason: string): Promise<any> {
-    return request.post(`/workshops/proposals/${id}/reject-schedule`, { reason });
+async rejectSchedule(id: number, reason: string): Promise<any> {
+    // Sửa { reason } thành null, { params: { reason } }
+    return request.post(`/workshops/proposals/${id}/reject-schedule`, null, { params: { reason } });
   }
 
   // ------------------------------------------
@@ -176,7 +177,8 @@ class WorkshopService {
 
   // 13. Từ chối đề xuất
   async rejectProposal(id: number, reason?: string): Promise<any> {
-    return request.post(`/admin/workshop-proposals/${id}/reject`, { reason });
+    // Đẩy reason lên URL
+    return request.post(`/admin/workshop-proposals/${id}/reject`, null, { params: { reason } });
   }
 
   // ------------------------------------------
@@ -213,7 +215,8 @@ class WorkshopService {
 
   // 19. Hủy Workshop
   async cancelWorkshop(id: number, reason: string): Promise<any> {
-    return request.post(`/admin/workshops/${id}/cancel`, { reason });
+    // Đẩy reason lên URL
+    return request.post(`/admin/workshops/${id}/cancel`, null, { params: { reason } });
   }
   async searchInstructors(keyword: string): Promise<any> {
   return request.get("/admin/instructors/search", { params: { keyword } });
