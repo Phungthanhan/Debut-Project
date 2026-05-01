@@ -36,8 +36,7 @@ public class GoogleMeetServiceIMPL implements GoogleMeetService {
     private static final String APPLICATION_NAME = "Goalin System";
     private static final String MEET_SCOPE = "https://www.googleapis.com/auth/calendar";
 
-    // 🔥 2. ĐIỀN EMAIL ADMIN WORKSPACE CỦA BẠN VÀO ĐÂY
-    private static final String WORKSPACE_ADMIN_EMAIL = "thanhan@goalin.site";
+    private static final String WORKSPACE_ADMIN_EMAIL = "thanhan@goalin.online";
 
     // =======================================================
     // HÀM LÕI: Lấy Calendar Service bằng quyền của Service Account
