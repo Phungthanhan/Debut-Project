@@ -95,22 +95,31 @@ public class CrmCampaignServiceImpl implements CrmCampaignService {
         return response;
     }
 
-    // =========================================================================
-    // 🌟 THUẬT TOÁN LƯU SƠ ĐỒ MẠNG NHỆN (KHÔNG DÙNG RELATION)
-    // =========================================================================
     @Override
     @Transactional
     public Map<String, Object> saveCampaign(CrmCampaignSaveRequest request) {
+
+        // 🌟 1. LOGIC "TỰ NẢY SỐ" CHO HÀM TẠO MỚI (CHỐNG FRONTEND NGÁO)
+        TriggerType inferredTriggerType;
+        if (request.getTriggerCondition() != null && !request.getTriggerCondition().trim().isEmpty()) {
+            inferredTriggerType = TriggerType.SEGMENT_JOINED;
+        } else {
+            inferredTriggerType = TriggerType.MANUAL;
+        }
+
+        // 2. Xử lý trạng thái bật/tắt an toàn
+        boolean initialActiveState = request.getIsActive() != null ? request.getIsActive() : false;
+
         // BƯỚC 1: Lưu Campaign trước để lấy ID thực tế
         CrmAutomationCampaign campaign = CrmAutomationCampaign.builder()
                 .name(request.getName())
                 .description(request.getDescription())
-                .triggerType(TriggerType.valueOf(request.getTriggerType()))
+                .triggerType(inferredTriggerType) // 🌟 Dùng cái đã nội suy ở trên
                 .triggerCondition(request.getTriggerCondition())
                 .exitSegmentId(request.getExitSegmentId())
-                .isActive(request.getIsActive() != null ? request.getIsActive() : false)
-                .isActive(false) // Mặc định tạo xong là chưa chạy
+                .isActive(initialActiveState) // 🌟 Gán đúng 1 lần thôi
                 .build();
+
         campaign = campaignRepository.save(campaign);
 
         // Chạy hàm phụ trợ để xử lý đống Nodes
@@ -133,9 +142,17 @@ public class CrmCampaignServiceImpl implements CrmCampaignService {
         // Cập nhật thông tin cơ bản
         campaign.setName(request.getName());
         campaign.setDescription(request.getDescription());
-        campaign.setTriggerType(TriggerType.valueOf(request.getTriggerType()));
         campaign.setTriggerCondition(request.getTriggerCondition());
         campaign.setExitSegmentId(request.getExitSegmentId());
+
+        // 🌟 LOGIC "TỰ NẢY SỐ" ĐỂ CHỐNG LỖI TỪ FRONTEND
+        if (request.getTriggerCondition() != null && !request.getTriggerCondition().trim().isEmpty()) {
+            // Nếu có truyền ID Phân khúc -> Ép thẳng thành SEGMENT_JOINED
+            campaign.setTriggerType(TriggerType.SEGMENT_JOINED);
+        } else {
+            // Nếu trống -> Ép về MANUAL (Hoặc lấy theo Frontend gửi tùy ý)
+            campaign.setTriggerType(TriggerType.MANUAL);
+        }
 
         if (request.getIsActive() != null) {
             campaign.setIsActive(request.getIsActive());

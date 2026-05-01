@@ -21,6 +21,15 @@ const operatingRoutes: RouteRecordRaw[] = [
             requiresAuth: true,
             permissions: ['OPERATING_ACTION_EXECUTE']
         }
+    },
+    {
+        path: '/operator/notifications',
+        name: 'OperatorNotifications',
+        component: () => import('@/modules/notification/pages/NotificationPage.vue'),
+        meta: {
+            title: 'Thông báo',
+            requiresAuth: true
+        }
     }
 ];
 
