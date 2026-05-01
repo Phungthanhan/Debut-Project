@@ -11,20 +11,21 @@ public class JourneyStatusResponse {
     private boolean hasPackage;
     private String currentStage;
     private List<String> currentTags;
-    private Long pathwayId; // 🔥 Thêm trường này để FE biết đường gọi hàm Hủy
+    private Long pathwayId;
 
-    // THÔNG TIN HÀNH TRÌNH (Chuẩn hóa tên biến)
-    private String pathwayName;          // Frontend đang đọc biến này
-    private Integer targetSessionIndex;  // Frontend đang đọc biến này (Đổi từ currentSessionIndex)
+    // THÔNG TIN HÀNH TRÌNH
+    private String pathwayName;
+    private Integer targetSessionIndex;
     private Integer totalSessions;
-    private Integer daysWaiting;         // Số ngày đã chờ trong bể
-    private List<String> selectedSlots;  // Danh sách giờ đã đăng ký
+    private Integer daysWaiting;
+    private List<String> selectedSlots;
 
     // THÔNG TIN LỚP & TÀI CHÍNH
     private Long matchedClassId;
-    private String className;            // Tên lớp AI đã ghép (Rất quan trọng cho trang Matched)
+    private String className;
     private BigDecimal totalPrice;
-    private BigDecimal depositAmount;    // Frontend cần để tính toán
-    private BigDecimal finalAmount;      // 70% còn lại
+    private BigDecimal discountAmount;   // 🔥 FIX LỖI: Thêm trường này để FE render "Đã trừ Khuyến mãi"
+    private BigDecimal depositAmount;
+    private BigDecimal finalAmount;
     private boolean Rated;
 }

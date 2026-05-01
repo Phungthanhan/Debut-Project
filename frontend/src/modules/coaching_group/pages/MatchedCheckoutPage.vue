@@ -174,7 +174,7 @@ const handleCheckout = async () => {
           confirmButtonText: 'Đến không gian lớp học',
           type: 'success',
           callback: () => {
-            router.push('/enrollment/dashboard'); 
+            router.push('/enrollment/my-learning'); 
           }
         }
       );
