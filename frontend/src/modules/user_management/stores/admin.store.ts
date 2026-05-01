@@ -1,11 +1,10 @@
 import { defineStore } from "pinia";
-import request from "@/shared/services/request";
-import { ElMessage } from "element-plus";
+import request from "@/shared/services/request"; // Hoặc đường dẫn request của bạn
+import type { ApiResponse } from "@/modules/auth/stores/auth.store";
 
 export const useAdminStore = defineStore("admin", {
   state: () => ({
-    users: [] as any[],
-    totalUsers: 0,
+    users: [] as any[], // Thêm state users
     userDetail: null as any,
     auditLogs: [] as any[],
     roles: [] as any[],
@@ -13,24 +12,16 @@ export const useAdminStore = defineStore("admin", {
   }),
 
   actions: {
-    // 1. Lấy danh sách Users
+    // 1. Lấy danh sách Users (BỔ SUNG)
     async fetchUsers() {
       this.isLoading = true;
       try {
-        const res: any = await request.get("/admin/users");
-        const data = res?.data?.result || res?.result || res?.data || res;
-
-        if (data && Array.isArray(data.content)) {
-          this.users = data.content;
-          this.totalUsers = data.totalElements;
-        } else {
-          this.users = data || [];
-          this.totalUsers = this.users.length;
+        const res = await request.get<any, ApiResponse<any[]>>("/admin/users");
+        if (res.code === 1000) {
+          this.users = res.result;
         }
-        this.users.sort((a, b) => (a.userId || a.id) - (b.userId || b.id));
       } catch (error) {
         console.error("Lỗi lấy danh sách user:", error);
-        this.users = [];
       } finally {
         this.isLoading = false;
       }
@@ -40,90 +31,84 @@ export const useAdminStore = defineStore("admin", {
     async fetchUserDetail(id: number) {
       this.isLoading = true;
       try {
-        const res: any = await request.get(`/admin/users/${id}`);
-        this.userDetail = res?.data?.result || res?.result || res?.data || res;
+        const res = await request.get<any, ApiResponse<any>>(
+          `/admin/users/${id}`,
+        );
+        if (res.code === 1000) {
+          this.userDetail = res.result;
+        }
       } catch (error) {
-        ElMessage.error("Không tìm thấy người dùng");
-        this.userDetail = null;
+        console.error("Lỗi lấy chi tiết user:", error);
       } finally {
         this.isLoading = false;
       }
     },
 
-    // 3. Lấy Audit Log
+    // 3. Lấy Audit Logs (ĐÃ SỬA URL)
     async fetchAuditLogs(userId: number) {
+      this.isLoading = true;
       try {
-        const res: any = await request.get(`/admin/users/${userId}/audit-logs`);
-        this.auditLogs =
-          res?.data?.result || res?.result || res?.data || res || [];
+        // Backend trả về mảng trực tiếp, không bọc trong ApiResponse
+        const res = await request.get<any, any[]>(
+          `/admin/users/${userId}/audit-logs`,
+        );
+
+        // Gán trực tiếp res cho auditLogs vì res chính là mảng dữ liệu
+        this.auditLogs = res;
+
+        console.log("Dữ liệu log nhận được:", this.auditLogs);
       } catch (error) {
-        this.auditLogs = [];
+        console.error("Lỗi khi fetch audit logs:", error);
+        this.auditLogs = []; // Reset về mảng rỗng nếu lỗi
+      } finally {
+        this.isLoading = false;
       }
     },
 
-    // 4. Khóa/Mở User
-    async updateUserStatus(
-      id: number,
-      status: "ACTIVE" | "SUSPENDED" | string,
-    ) {
-      try {
-        const statusToSend = status.toUpperCase();
-        await request.patch(`/admin/users/${id}/status`, {
-          status: statusToSend,
-        });
-        ElMessage.success(
-          statusToSend === "ACTIVE"
-            ? "Đã mở khóa tài khoản"
-            : "Đã khóa tài khoản",
-        );
-
-        if (
-          this.userDetail &&
-          (this.userDetail.userId === id || this.userDetail.id === id)
-        ) {
-          this.userDetail.status = statusToSend;
-        }
-        await this.fetchUsers();
-      } catch (e: any) {
-        ElMessage.error(e.response?.data?.message || "Lỗi cập nhật trạng thái");
-      }
+    // 4. Khóa/Mở User (Status)
+    async updateUserStatus(id: number, status: "active" | "suspended") {
+      await request.patch<any, ApiResponse<any>>(`/admin/users/${id}/status`, {
+        status, // Gửi 'active' hoặc 'suspended' (chữ thường)
+      });
+      await this.fetchUserDetail(id); // Reload lại để thấy thay đổi
+      // Lưu lại log ngay (nếu muốn reload log luôn)
+      await this.fetchAuditLogs(id);
     },
 
     // 5. Lấy danh sách Roles
     async fetchRoles() {
-      try {
-        const res: any = await request.get("/admin/roles");
-        this.roles = res?.data?.result || res?.result || res?.data || res || [];
-      } catch (e) {
-        console.error(e);
+      const res = await request.get<any, ApiResponse<any[]>>("/admin/roles");
+      if (res.code === 1000) {
+        this.roles = res.result;
       }
     },
 
     // 6. Gán Role
     async assignRole(userId: number, roleCodes: string[]) {
-      try {
-        await request.post(`/admin/users/${userId}/assign-role`, { roleCodes });
-        ElMessage.success("Cập nhật quyền thành công!");
-        await this.fetchUserDetail(userId);
-        await this.fetchUsers();
-        return true;
-      } catch (error: any) {
-        ElMessage.error(error.response?.data?.message || "Lỗi phân quyền");
-        return false;
-      }
+  try {
+    await request.post(`/admin/users/${userId}/assign-role`, { 
+      roleCodes: roleCodes 
+    });
+    
+    await this.fetchAuditLogs(userId);
+    
+    await this.fetchUserDetail(userId);
+  } catch (error) {
+    throw error;
+  }
+},
+
+    // 7. Tạo Office Admin
+    async createOfficeAdmin(email: string) {
+      return await request.post<any, ApiResponse<any>>("/admin/admins", {
+        email,
+        status: "active", // Mặc định active chữ thường
+      });
     },
 
-    // 7. Tạo Office Admin (Dùng cho modal CreateAdmin)
-    async createOfficeAdmin(email: string) {
-      try {
-        await request.post("/admin/admins", { email });
-        ElMessage.success("Đã thiết lập Admin mới thành công!");
-        await this.fetchUsers();
-        return true;
-      } catch (e: any) {
-        ElMessage.error(e.response?.data?.message || "Lỗi tạo Admin");
-        return false;
-      }
+    // 8. Thu hồi quyền Admin
+    async revokeAdmin(id: number) {
+      await request.patch<any, ApiResponse<any>>(`/admin/admins/${id}/revoke`);
     },
   },
 });

@@ -42,6 +42,8 @@ export interface WorkshopClass {
   workshopRules?: WorkshopRules; // JSON Rules
   workshopProposal?: WorkshopProposal;
   confirmedBy?: string;
+  startTime?: string; 
+  endTime?: string;
   operatorId?: number;
   operatorStatus?: string;
   googleEventId?: string;
@@ -93,10 +95,6 @@ export interface ClassInfoUpdateRequest {
   operatorId?: number | null;
   googleEventId?: string;
 }
-
-// ==========================================
-// SERVICE CLASS
-// ==========================================
 
 class WorkshopService {
   // ------------------------------------------
@@ -213,8 +211,10 @@ class WorkshopService {
 
   // 19. Hủy Workshop
   async cancelWorkshop(id: number, reason: string): Promise<any> {
-    return request.post(`/admin/workshops/${id}/cancel`, { reason });
-  }
+    return request.post(`/admin/workshops/${id}/cancel`, null, {
+        params: { reason } 
+    });
+}
   async searchInstructors(keyword: string): Promise<any> {
   return request.get("/admin/instructors/search", { params: { keyword } });
 }

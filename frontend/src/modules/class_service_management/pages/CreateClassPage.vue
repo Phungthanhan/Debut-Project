@@ -53,8 +53,9 @@
           @click="openHistoryDrawer"
           >Lịch sử</el-button
         >
+        <!-- 🌟 Đã sửa: Nút Lưu tắt khi lớp ĐÃ CHỐT -->
         <el-button
-          v-if="!isReadOnly"
+          v-if="!isReadOnly && !isClassConfirmed"
           type="primary"
           size="large"
           class="!rounded-xl !px-8 !font-bold shadow-indigo-glow border-none transition-transform hover:-translate-y-0.5"
@@ -123,7 +124,7 @@
                       }}
                     </span>
                     <el-button
-                      v-if="form.instructorId"
+                      v-if="form.instructorId && !isClassConfirmed"
                       type="danger"
                       link
                       size="small"
@@ -133,6 +134,7 @@
                       <el-icon class="mr-1"><RefreshLeft /></el-icon> Chọn lại
                     </el-button>
                   </div>
+                  <!-- 🌟 SỬA: Cho phép đổi GV khi OPEN, cấm khi CONFIRMED -->
                   <el-select
                     v-model="form.instructorId"
                     placeholder="-- Chọn Giảng Viên --"
@@ -140,7 +142,7 @@
                     size="large"
                     filterable
                     clearable
-                    :disabled="isReadOnly"
+                    :disabled="isReadOnly || isClassConfirmed"
                     @change="handleManualSelectInstructor"
                   >
                     <el-option
@@ -169,14 +171,16 @@
                 </el-form-item>
               </div>
 
+              <!-- 🌟 SỬA: Phân công Trợ giảng chỉ đọc khi ĐÃ CHỐT -->
               <ClassOperatorSection
                 v-model:operatorId="form.operatorId"
                 v-model:operatorStatus="form.operatorStatus"
                 :class-id="Number(classId)"
-                :is-read-only="isReadOnly"
+                :is-read-only="isReadOnly || isClassConfirmed"
                 @refresh="initData"
               />
 
+              <!-- 🌟 SỬA: Cấm đổi tên lớp khi OPEN -->
               <el-form-item
                 label="Tên lớp học (*)"
                 prop="title"
@@ -185,12 +189,13 @@
                 <el-input v-model="form.title" 
                   maxlength="150" 
                   show-word-limit placeholder="Nhập tên lớp học" 
-                  :disabled="isReadOnly"
+                  :disabled="isReadOnly || isClassOpen || isClassConfirmed"
                   class="premium-input"
                   size="large"
                 />
               </el-form-item>
 
+              <!-- 🌟 SỬA: Cấm đổi Gói khi OPEN -->
               <el-form-item
                 label="Gói dịch vụ (*)"
                 prop="serviceId"
@@ -202,7 +207,7 @@
                   class="w-full premium-input"
                   size="large"
                   @change="onServiceChange"
-                  :disabled="isReadOnly"
+                  :disabled="isReadOnly || isClassOpen || isClassConfirmed"
                 >
                   <el-option
                     v-for="s in serviceOptions"
@@ -230,6 +235,7 @@
 
               <el-row :gutter="16">
                 <el-col :span="12">
+                  <!-- 🌟 Học phí luôn disable, ăn theo Gói -->
                   <el-form-item
                     label="Học phí (VND)"
                     class="font-bold text-slate-700"
@@ -244,6 +250,7 @@
                   </el-form-item>
                 </el-col>
                 <el-col :span="12">
+                  <!-- 🌟 SỬA: Sĩ số chỉ được TĂNG khi OPEN (Validate bên BE, FE mở cho nhập) -->
                   <el-form-item
                     label="Sĩ số tối đa"
                     class="font-bold text-slate-700"
@@ -252,12 +259,14 @@
                       v-model="form.targetStudentCount"
                       class="w-full premium-input-number-large"
                       size="large"
-                      :disabled="isReadOnly"
+                      :disabled="isReadOnly || isClassConfirmed"
+                      :min="isClassOpen ? originalTargetStudentCount : 0"
                     />
                   </el-form-item>
                 </el-col>
               </el-row>
 
+              <!-- 🌟 SỬA: Hạn đăng ký có thể gia hạn khi OPEN -->
               <el-form-item 
                 label="Hạn đăng ký (*)"
                 prop="registrationDeadline"
@@ -266,6 +275,7 @@
                 <div class="flex gap-2 w-full">
                   <el-tooltip :disabled="finalSchedules.length > 0" content="Vui lòng xếp lịch (tạo buổi học) trước khi chọn hạn đăng ký" placement="top">
                     <div class="flex-1 w-full">
+                      <!-- Nếu là Edit Mode mà trạng thái KHÁC DRAFT, thì Input Date bị Disable (chỉ được dùng nút Gia hạn) -->
                       <el-date-picker
                         v-model="form.registrationDeadline"
                         type="datetime"
@@ -280,12 +290,13 @@
                            const schedStart = new Date(finalSchedules[0].start || finalSchedules[0].startTime).getTime();
                            return time.getTime() < Date.now() - 86400000 || time.getTime() >= schedStart;
                         }"
-                        :disabled="isReadOnly || isClassOpen || finalSchedules.length === 0"
+                        :disabled="isReadOnly || (isEditMode && form.status !== 'DRAFT') || finalSchedules.length === 0"
                       />
                     </div>
                   </el-tooltip>
+                  <!-- 🌟 Nút Gia hạn hiện ra khi OPEN -->
                   <el-button
-                    v-if="['OPEN', 'CONFIRMED'].includes(form.status)"
+                    v-if="['OPEN'].includes(form.status)"
                     type="warning"
                     icon="Timer"
                     plain
@@ -296,22 +307,8 @@
                   >
                 </div>
               </el-form-item>
-
-              <el-form-item label="Link Google Meet (Phòng học trực tuyến)" prop="meetLink" class="font-bold text-slate-700 mb-6">
-                <el-input 
-                  v-model="form.meetLink" 
-                  placeholder="Hệ thống sẽ tự động tạo khi Chốt lớp, hoặc bạn có thể nhập thủ công..."
-                  :disabled="!['CONFIRMED', 'IN_PROGRESS'].includes(form.status)"
-                  class="premium-input"
-                  size="large"
-                >
-                  <template #append v-if="!['CONFIRMED', 'IN_PROGRESS'].includes(form.status)">
-                    <el-tooltip content="Chỉ được phép chỉnh sửa link khi lớp đã được Chốt (Confirmed)">
-                      <el-icon><Lock /></el-icon>
-                    </el-tooltip>
-                  </template>
-                </el-input>
-              </el-form-item>
+              
+              <!-- Danh sách Buổi học -->
               <div
                 v-if="finalSchedules.length > 0"
                 class="mt-6 pt-6 border-t border-slate-100"
@@ -345,7 +342,9 @@
                         {{ formatTime(sch.end || sch.endTime) }}
                       </div>
                     </div>
+                    <!-- 🌟 Cấm xóa lịch khi Đã chốt hoặc Mở -->
                     <el-button
+                      v-if="!isClassOpen && !isClassConfirmed && !isReadOnly"
                       type="danger"
                       icon="Delete"
                       circle
@@ -370,7 +369,8 @@
               class="premium-tabs flex-1 border-none shadow-none h-full flex flex-col"
               :class="{ 'hide-tab-headers': !isEditMode }"
             >
-              <el-tab-pane label="📅 Xếp Lịch Học" class="h-full flex-1 p-2">
+              <!-- 🌟 Ẩn Tab Xếp lịch nếu đã CHỐT -->
+              <el-tab-pane label="📅 Xếp Lịch Học" class="h-full flex-1 p-2" v-if="!isClassConfirmed">
                 <ClassScheduleTab
                   ref="scheduleTabRef"
                   :instructor-id="form.instructorId"
@@ -426,7 +426,17 @@
           format="DD/MM/YYYY HH:mm"
           class="w-full premium-input"
           size="large"
-          :disabled-date="(time: Date) => time.getTime() < Date.now() - 86400000 || time.getTime() > maxDateLimit.getTime()"
+          :disabled-date="(time: Date) => {
+             if (time.getTime() < Date.now() - 86400000) return true;
+             
+             if (finalSchedules.length > 0) {
+                 const schedStart = new Date(finalSchedules[0].start || finalSchedules[0].startTime).getTime();
+                 if (time.getTime() >= schedStart) return true;
+             }
+            if (time.getTime() > maxDateLimit.getTime()) return true;
+             
+             return false;
+          }"
          />
       </div>
       <template #footer>
@@ -581,6 +591,9 @@ const isSubmitting = ref(false);
 const maxDateLimit = new Date();
 maxDateLimit.setMonth(maxDateLimit.getMonth() + 3);
 
+// 🌟 Thêm biến lưu sĩ số gốc để đối chiếu khi lớp OPEN
+const originalTargetStudentCount = ref(0);
+
 const form = reactive<any>({
   title: "",
   serviceId: null,
@@ -591,8 +604,8 @@ const form = reactive<any>({
   operatorStatus: null,
   registrationDeadline: "",
   requiresPaymentBeforeConfirm: true,
-  status: "DRAFT",
-  meetLink: "",
+  status: "DRAFT"
+  // Đã xóa trường meetLink ở đây
 });
 
 const rules = reactive({
@@ -617,7 +630,6 @@ const rules = reactive({
         const now = Date.now();
         const scheduleStartTime = new Date(finalSchedules.value[0].start || finalSchedules.value[0].startTime).getTime();
 
-        // 🌟 ĐÃ SỬA: Chặn cả quá khứ VÀ chặn cả sau giờ khai giảng
         if (selectedTime <= now) {
           callback(new Error("Hạn đăng ký phải sau thời điểm hiện tại!"));
         } else if (selectedTime >= scheduleStartTime) {
@@ -629,20 +641,8 @@ const rules = reactive({
         }
       }
     }
-  ],
-  meetLink: [
-    {
-      validator: (rule: any, value: any, callback: any) => {
-        if (value && value.trim() !== "") {
-          if (value.length < 3) return callback(new Error("Link phải có ít nhất 3 ký tự!"));
-          if (value.length > 255) return callback(new Error("Link không được vượt quá 255 ký tự!"));
-          if (!value.includes("meet.google.com/")) return callback(new Error("Link Google Meet không hợp lệ!"));
-          if (/[<>]/.test(value)) return callback(new Error("Link không được chứa ký tự độc hại (<, >)!"));
-        }
-        callback();
-      }
-    }
   ]
+  // Đã xóa validate meetLink ở đây
 });
 
 const instructorOptions = computed(() => classStore.instructors);
@@ -668,6 +668,8 @@ const initData = async () => {
       if (resDetail.result) {
         const data = resDetail.result;
         Object.assign(form, data);
+        originalTargetStudentCount.value = data.targetStudentCount; // Lưu lại gốc
+        
         if (data.instructor) {
           form.instructorId = data.instructor.id;
           form.instructor = data.instructor;
@@ -688,9 +690,6 @@ const initData = async () => {
         }));
         initialSchedules.value = loadedSchedules;
         finalSchedules.value = [...loadedSchedules];
-        if (loadedSchedules.length > 0 && loadedSchedules[0].meetingUrl) {
-            form.meetLink = loadedSchedules[0].meetingUrl;
-        }
       }
     }
   } catch (e) {
@@ -832,7 +831,6 @@ const handleSaveAll = async () => {
 
   await formRef.value.validate(async (valid: boolean) => {
     if (valid) {
-      // 1. Chặn Giảng viên (Giữ nguyên)
       if (!form.instructorId)
         return ElMessage.warning("Vui lòng chọn Giảng viên!");
       
@@ -848,14 +846,6 @@ const handleSaveAll = async () => {
         return ElMessage.warning("Tên lớp học không được chứa ký tự < hoặc > (Chống mã độc)!");
       }
 
-      if (form.meetLink && form.meetLink.trim() !== "") {
-        if (!form.meetLink.includes("meet.google.com/")) {
-            return ElMessage.warning("Link Google Meet không hợp lệ (Phải chứa 'meet.google.com/')!");
-        }
-        if (xssRegex.test(form.meetLink)) {
-            return ElMessage.warning("Link Google Meet không được chứa ký tự độc hại (<, >)!");
-        }
-      }
       isSubmitting.value = true;
       try {
         let targetId = isEditMode.value ? Number(classId.value) : null;
@@ -872,19 +862,17 @@ const handleSaveAll = async () => {
           await ClassService.updateClass(Number(classId.value), payload);
         }
 
+        // Cập nhật Schedule (Không gửi meetingUrl nữa)
         await Promise.all(
           finalSchedules.value.map((s) => {
-            
-            // 🌟 4. VALIDATE CHỐNG MÃ ĐỘC CHO TÊN BUỔI HỌC TRƯỚC KHI GỬI
             if (xssRegex.test(s.title)) {
                 throw new Error("Tên buổi học không được chứa ký tự < hoặc > !");
             }
-
             const schedulePayload = {
               title: s.title,
               startTime: moment(s.start || s.startTime).format("YYYY-MM-DDTHH:mm:ss"),  
               endTime: moment(s.end || s.endTime).format("YYYY-MM-DDTHH:mm:ss"),
-              meetingUrl: form.meetLink ? form.meetLink : (s.meetingUrl || ""),
+              // Xóa meetingUrl
             };
             
             if (String(s.id).includes("draft_"))
@@ -909,7 +897,10 @@ const handleSaveAll = async () => {
 
 const formatDateTime = (d: any) => moment(d).format("DD/MM/YYYY HH:mm");
 const formatTime = (d: any) => moment(d).format("HH:mm");
+
+// 🌟 Thêm/Sửa computed logic khóa nút
 const isClassOpen = computed(() => form.status === "OPEN");
+const isClassConfirmed = computed(() => form.status === "CONFIRMED" || form.status === "STUDYING" || form.status === "COMPLETED");
 const isReadOnly = computed(() =>
   ["CLOSED", "CANCELLED"].includes(form.status)
 );
@@ -923,11 +914,8 @@ const selectedServiceFeedbackName = computed(() => {
   const s = serviceOptions.value.find((i) => i.id === form.serviceId);
   if (!s) return "Không tìm thấy thông tin";
 
-  // Nếu BE có trả về tên (Trường hợp 1 hoặc BE đã viết DTO)
   if (s.feedbackFormName) return s.feedbackFormName;
   if (s.feedbackForm && s.feedbackForm.name) return s.feedbackForm.name;
-
-  // Nếu BE chỉ trả về ID (Trường hợp 2)
   if (s.feedbackFormId) return `Feedback (Mã ID: ${s.feedbackFormId})`;
   if (s.feedbackFormName) return s.feedbackFormName;
   return "Form Đánh giá Mặc định của Gói";
@@ -956,7 +944,6 @@ const selectedServiceFeedbackName = computed(() => {
   background-color: transparent;
 }
 
-/* 🌟 FIX SĨ SỐ TỐI ĐA TRONG SCOPED (CHUẨN 100%) */
 :deep(.premium-input-number-large.el-input-number) {
   width: 100% !important;
 }
@@ -966,7 +953,6 @@ const selectedServiceFeedbackName = computed(() => {
   background: #f8fafc !important;
   border: none !important;
 }
-/* Tắt padding của wrapper, đẩy padding thẳng vào lõi input */
 :deep(.premium-input-number-large .el-input__wrapper) {
   padding: 0 !important; 
 }
@@ -978,7 +964,6 @@ const selectedServiceFeedbackName = computed(() => {
   color: #1e293b !important;
 }
 
-/* Custom Tabs Premium */
 .premium-tabs-wrapper {
   overflow: hidden;
 }
@@ -1019,7 +1004,6 @@ const selectedServiceFeedbackName = computed(() => {
   display: none;
 }
 
-/* Premium Drawer & Timeline */
 :deep(.premium-drawer .el-drawer__header) {
   padding: 24px;
   margin-bottom: 0;
