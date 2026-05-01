@@ -42,6 +42,8 @@ export interface WorkshopClass {
   workshopRules?: WorkshopRules; // JSON Rules
   workshopProposal?: WorkshopProposal;
   confirmedBy?: string;
+  startTime?: string;
+  endTime?: string;
   operatorId?: number;
   operatorStatus?: string;
   googleEventId?: string;
@@ -94,10 +96,6 @@ export interface ClassInfoUpdateRequest {
   googleEventId?: string;
 }
 
-// ==========================================
-// SERVICE CLASS
-// ==========================================
-
 class WorkshopService {
   // ------------------------------------------
   // KHU VỰC 1: INSTRUCTOR / USER
@@ -141,9 +139,8 @@ class WorkshopService {
   async confirmSchedule(id: number): Promise<any> {
     return request.post(`/workshops/proposals/${id}/confirm-schedule`); 
   }
-async rejectSchedule(id: number, reason: string): Promise<any> {
-    // Sửa { reason } thành null, { params: { reason } }
-    return request.post(`/workshops/proposals/${id}/reject-schedule`, null, { params: { reason } });
+  async rejectSchedule(id: number, reason: string): Promise<any> {
+    return request.post(`/workshops/proposals/${id}/reject-schedule`, { reason });
   }
 
   // ------------------------------------------
@@ -177,8 +174,7 @@ async rejectSchedule(id: number, reason: string): Promise<any> {
 
   // 13. Từ chối đề xuất
   async rejectProposal(id: number, reason?: string): Promise<any> {
-    // Đẩy reason lên URL
-    return request.post(`/admin/workshop-proposals/${id}/reject`, null, { params: { reason } });
+    return request.post(`/admin/workshop-proposals/${id}/reject`, { reason });
   }
 
   // ------------------------------------------
@@ -215,9 +211,10 @@ async rejectSchedule(id: number, reason: string): Promise<any> {
 
   // 19. Hủy Workshop
   async cancelWorkshop(id: number, reason: string): Promise<any> {
-    // Đẩy reason lên URL
-    return request.post(`/admin/workshops/${id}/cancel`, null, { params: { reason } });
-  }
+    return request.post(`/admin/workshops/${id}/cancel`, null, {
+        params: { reason }
+    });
+}
   async searchInstructors(keyword: string): Promise<any> {
   return request.get("/admin/instructors/search", { params: { keyword } });
 }

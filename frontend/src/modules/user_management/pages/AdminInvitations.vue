@@ -1,30 +1,22 @@
 <script setup lang="ts">
 import { ref, onMounted, h } from 'vue';
 import { ElMessage, ElMessageBox, ElTag } from 'element-plus';
-import { useAuthStore } from '@/modules/auth/stores/auth.store'; // Nhớ trỏ đúng đường dẫn
-const authStore = useAuthStore();
-
-// Import Custom Components
+import { useAuthStore } from '@/modules/auth/stores/auth.store'; 
 import BaseTable from '@/shared/components/base/BaseTable.vue';
 import BaseButton from '@/shared/components/base/BaseButton.vue';
-
-// 👇 IMPORT STORE (Thay thế InvitationService)
 import { useInvitationStore } from '@/modules/user_management/stores/invitation.store';
 import { storeToRefs } from 'pinia';
 
+const authStore = useAuthStore();
 const store = useInvitationStore();
-// Lấy state từ store (thay vì khai báo ref local)
 const { invitations, loading } = storeToRefs(store);
-
 const submitting = ref(false);
 const showModal = ref(false);
 const form = ref({ email: '', roleId: 3 });
-
 const roles = [
-    { id: 3, name: 'INSTRUCTOR', label: 'Giảng viên' }, // Thêm label cho dễ đọc nếu muốn
+    { id: 3, name: 'INSTRUCTOR', label: 'Giảng viên' },
 ];
 
-// --- CẤU HÌNH CỘT (Giữ nguyên logic render của bạn) ---
 const columns = [
     {
         key: 'email',
@@ -136,7 +128,7 @@ const handleDelete = async (id: number) => {
             {
                 confirmButtonText: 'Xác nhận xóa sạch',
                 cancelButtonText: 'Đóng',
-                type: 'error', // Chuyển sang màu đỏ để cảnh báo mạnh
+                type: 'error', 
             }
         );
 
@@ -156,9 +148,9 @@ onMounted(() => {
 <template>
     <div class="p-6 space-y-6">
         <div class="flex justify-between items-center">
-            <h2 class="text-xl font-bold text-[var(--text-primary)]">Quản lý Lời mời nhân sự</h2>
+            <h2 class="text-xl font-bold text-[var(--text-primary)]">Quản lý Lời mời giảng viên</h2>
             <BaseButton v-permission="'USER_CREATE'" @click="showModal = true" class="!bg-blue-600 text-white">
-                + Mời nhân sự mới
+                + Mời giảng viên mới
             </BaseButton>
         </div>
 

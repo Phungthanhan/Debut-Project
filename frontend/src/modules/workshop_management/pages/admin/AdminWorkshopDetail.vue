@@ -3,6 +3,7 @@ import { ref, reactive, onMounted, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import WorkshopService from '@/modules/workshop_management/services/workshop.service';
+import moment from "moment";
 import {
   Save,
   UploadCloud,
@@ -284,7 +285,11 @@ const generateRealMeetLink = async () => {
     const token =
       localStorage.getItem("accessToken") || localStorage.getItem("token");
     const BACKEND_URL = "http://localhost:8080/api/v1";
-    const payload = { title: workshop.value?.title || "Workshop Goalin" };
+    const payload = { 
+      title: workshop.value?.title || "Workshop Goalin",
+      startTime: moment(workshop.value?.startTime).format("YYYY-MM-DDTHH:mm:ss"),
+      endTime: moment(workshop.value?.endTime).format("YYYY-MM-DDTHH:mm:ss")
+    };;
     const res = await axios.post(
       `${BACKEND_URL}/integrations/generate-meet`,
       payload,

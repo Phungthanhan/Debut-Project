@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -35,9 +36,7 @@ public class GoogleMeetServiceIMPL implements GoogleMeetService {
     private static final JsonFactory JSON_FACTORY = GsonFactory.getDefaultInstance();
     private static final String APPLICATION_NAME = "Goalin System";
     private static final String MEET_SCOPE = "https://www.googleapis.com/auth/calendar";
-
-    // 🔥 2. ĐIỀN EMAIL ADMIN WORKSPACE CỦA BẠN VÀO ĐÂY
-    private static final String WORKSPACE_ADMIN_EMAIL = "thanhan@goalin.site";
+    private static final String WORKSPACE_ADMIN_EMAIL = "thanhan@goalin.online";
 
     // =======================================================
     // HÀM LÕI: Lấy Calendar Service bằng quyền của Service Account
@@ -60,22 +59,33 @@ public class GoogleMeetServiceIMPL implements GoogleMeetService {
     }
 
     // =======================================================
-    // 1. TẠO PHÒNG MEET
+    // 1. TẠO PHÒNG MEET (LUÔN YÊU CẦU NGÀY GIỜ THỰC TẾ)
     // =======================================================
     @Override
-    public MeetingInfoRequest createMeetingForAdmin(Long adminId, String classTitle) throws Exception {
-        // Dùng Service Account (Không cần check adminId trong DB nữa)
+    public MeetingInfoRequest createMeetingForAdmin(Long adminId, String classTitle, List<String> guestEmails, LocalDateTime startTime, LocalDateTime endTime) throws Exception {
         Calendar service = getCalendarService();
 
         Event event = new Event()
-                .setSummary("Lớp Coaching: " + (classTitle != null ? classTitle : "Chưa đặt tên"))
-                .setDescription("Lớp học Coaching 1:1 có ghi hình.");
+                .setSummary("Lớp học: " + (classTitle != null ? classTitle : "Chưa đặt tên"))
+                .setDescription("Sự kiện lớp học được tạo tự động từ GoalIn.");
 
-        // Set thời gian mặc định 1 tiếng
-        long startMillis = System.currentTimeMillis();
+        if (guestEmails != null && !guestEmails.isEmpty()) {
+            List<EventAttendee> attendees = new java.util.ArrayList<>();
+            for (String email : guestEmails) {
+                attendees.add(new EventAttendee().setEmail(email));
+            }
+            event.setAttendees(attendees);
+        }
+
+        // 🌟 CHUYỂN ĐỔI LOCALDATETIME TỪ DATABASE SANG GOOGLE CALENDAR
+        java.time.ZoneId zoneId = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+        long startMillis = startTime.atZone(zoneId).toInstant().toEpochMilli();
+        long endMillis = endTime.atZone(zoneId).toInstant().toEpochMilli();
+
         EventDateTime start = new EventDateTime().setDateTime(new com.google.api.client.util.DateTime(startMillis)).setTimeZone("Asia/Ho_Chi_Minh");
         event.setStart(start);
-        EventDateTime end = new EventDateTime().setDateTime(new com.google.api.client.util.DateTime(startMillis + 3600000)).setTimeZone("Asia/Ho_Chi_Minh");
+
+        EventDateTime end = new EventDateTime().setDateTime(new com.google.api.client.util.DateTime(endMillis)).setTimeZone("Asia/Ho_Chi_Minh");
         event.setEnd(end);
 
         // Cấu hình sinh Link Meet
@@ -89,6 +99,7 @@ public class GoogleMeetServiceIMPL implements GoogleMeetService {
         // Gọi Google tạo sự kiện
         Event createdEvent = service.events().insert("primary", event)
                 .setConferenceDataVersion(1)
+                .setSendUpdates("all")
                 .execute();
 
         // Trích xuất Link Meet

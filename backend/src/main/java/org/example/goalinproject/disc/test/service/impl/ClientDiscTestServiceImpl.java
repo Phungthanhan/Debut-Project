@@ -535,8 +535,11 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
 
     @Override
     public List<DiscHistoryResponse> getHistory(Long userId) {
-        // 1. Lấy danh sách từ DB
-        List<DiscTestAttempt> attempts = discTestAttemptRepository.findAllByUserIdOrderByCreatedAtDesc(userId);
+        // 1. Lấy danh sách từ DB và CHỈ lọc những bài đã nộp (SUBMITTED) để tránh lỗi rác UI
+        List<DiscTestAttempt> attempts = discTestAttemptRepository.findAllByUserIdOrderByCreatedAtDesc(userId)
+                .stream()
+                .filter(attempt -> attempt.getStatus() == DiscAttemptStatus.SUBMITTED)
+                .collect(Collectors.toList());
 
         // 2. Map sang DTO
         return attempts.stream().map(attempt -> {

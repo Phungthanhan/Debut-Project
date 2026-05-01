@@ -178,21 +178,19 @@ const filteredProposals = computed(() => {
 });
 
 const handleCancelWorkshop = async (classId: number, workshopName: string) => {
-    // 1. Kiểm tra ID hợp lệ
     if (!classId) {
         ElMessage.warning("Đề xuất này chưa được tạo thành Workshop chính thức, không thể thao tác!");
         return;
     }
 
     try {
-        // 2. Hiện Popup Prompt bắt nhập lý do
         const { value: reason } = await ElMessageBox.prompt(
             `Bạn có chắc chắn muốn HỦY workshop "${workshopName}" không? Hành động này sẽ thay đổi trạng thái của workshop.`,
             'Xác nhận Hủy Workshop',
             {
                 confirmButtonText: 'Xác nhận Hủy',
                 cancelButtonText: 'Đóng',
-                type: 'warning', // Chuyển sang warning vì đây là Hủy chứ không phải Xóa vĩnh viễn
+                type: 'warning', 
                 confirmButtonClass: 'el-button--warning',
                 inputType: 'textarea',
                 inputPlaceholder: 'Vui lòng nhập lý do hủy (ít nhất 5 ký tự)...',
@@ -208,13 +206,8 @@ const handleCancelWorkshop = async (classId: number, workshopName: string) => {
             }
         );
 
-        // 4. GỌI API HỦY WORKSHOP
-        // Truyền thẳng tham số reason vào hàm cancelWorkshop của Service
         await WorkshopService.cancelWorkshop(classId, reason);
-
         ElMessage.success("Đã hủy Workshop thành công!");
-        
-        // 5. Cập nhật lại danh sách tại chỗ
         await fetchData(); 
 
     } catch (error: any) {

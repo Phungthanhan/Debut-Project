@@ -113,14 +113,14 @@ const columns = [
     label: "",
     align: "right",
     render: (_: any, row: any) => {
-      const isSystemAdmin = row.roles?.some((r: any) => {
+      const isRestrictedUser = row.roles?.some((r: any) => {
         const code = typeof r === "string" ? r : r.roleCode || r.name;
-        return code === "SUPER_ADMIN" || code === "OFFICE_ADMIN";
+        return ["SUPER_ADMIN", "OFFICE_ADMIN", "STUDENT", "INSTRUCTOR"].includes(code);
       });
 
       const actionButtons = [];
 
-      if (!isSystemAdmin && authStore.hasPermission("USER_UPDATE")) {
+      if (!isRestrictedUser && authStore.hasPermission("USER_UPDATE")) {
         actionButtons.push(
           h(
             BaseButton,
@@ -199,7 +199,7 @@ const filteredUsers = computed(() => {
 const assignableRoles = computed(() => {
   return roles.value.filter((role: any) => {
     const roleCode = role.roleCode || role.name || role;
-    return roleCode !== "SUPER_ADMIN" && roleCode !== "OFFICE_ADMIN";
+    return !["SUPER_ADMIN", "OFFICE_ADMIN", "STUDENT", "INSTRUCTOR"].includes(roleCode);
   });
 });
 
@@ -213,20 +213,14 @@ const openAssignRole = (user: any) => {
   showRoleDialog.value = true;
 };
 
-// ==========================================
-// ĐÃ SỬA: THÊM HỘP THOẠI XÁC NHẬN (CONFIRM)
-// ==========================================
 const handleAssignRole = async () => {
   if (!selectedUser.value) return;
-
-  // Lên câu thông báo dựa trên số lượng quyền được chọn
   let confirmMsg = `Bạn có chắc chắn muốn lưu thay đổi phân quyền cho tài khoản ${selectedUser.value.email}?`;
 
   if (selectedRoles.value.length === 0) {
     confirmMsg = `⚠️ BẠN ĐANG KHÔNG CHỌN VAI TRÒ NÀO!\nTài khoản ${selectedUser.value.email} sẽ BỊ XÓA TOÀN BỘ QUYỀN TRUY CẬP hiện tại. Bạn có chắc chắn muốn tiếp tục?`;
   }
 
-  // Bật hộp thoại xác nhận
   try {
     await ElMessageBox.confirm(confirmMsg, "Xác nhận phân quyền", {
       confirmButtonText: "Lưu thay đổi",
@@ -234,17 +228,17 @@ const handleAssignRole = async () => {
       type: selectedRoles.value.length === 0 ? "error" : "warning",
     });
   } catch (e) {
-    // Nếu User bấm Hủy, hàm sẽ dừng tại đây
     return;
   }
 
-  // Gọi API lưu
   const targetId = selectedUser.value.userId || selectedUser.value.id;
-  const success = await adminStore.assignRole(targetId, selectedRoles.value);
-
-  if (success) {
+  
+  try {
+    await adminStore.assignRole(targetId, selectedRoles.value);
     showRoleDialog.value = false;
     ElMessage.success("Cập nhật phân quyền thành công!");
+  } catch (error) {
+    ElMessage.error("Có lỗi xảy ra khi phân quyền!");
   }
 };
 </script>

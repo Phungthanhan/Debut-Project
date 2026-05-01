@@ -138,6 +138,7 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
         Long matchedClassId = null;
         String className = null;
         BigDecimal totalPrice = BigDecimal.ZERO;
+        BigDecimal discountAmount = BigDecimal.ZERO;
         BigDecimal depositAmount = BigDecimal.ZERO;
         BigDecimal finalAmount = BigDecimal.ZERO;
 
@@ -195,8 +196,6 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
             ClassBooking booking = activeBooking.get();
             BookingStatus status = booking.getStatus();
             matchedClassId = booking.getMatchedClassId();
-
-            // Cập nhật lại targetSessionIndex cho chính xác nhất theo Bể chờ
             targetSessionIndex = booking.getTargetSessionIndex() != null ? booking.getTargetSessionIndex() : targetSessionIndex;
             currentPathwayId = booking.getPathwayId();
 
@@ -207,8 +206,19 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
                     pathwayName = pathway.getName();
                     totalSessions = pathway.getTotalSessions();
                     totalPrice = pathway.getPrice();
+
+                    // Lấy discount từ database lên (Nếu có)
+                    discountAmount = booking.getDiscountAmount() != null ? booking.getDiscountAmount() : BigDecimal.ZERO;
+
                     depositAmount = booking.getDepositAmount() != null ? booking.getDepositAmount() : totalPrice.multiply(new BigDecimal("0.30"));
-                    finalAmount = totalPrice.subtract(depositAmount);
+
+                    // Trừ cả cọc và discount
+                    finalAmount = totalPrice.subtract(depositAmount).subtract(discountAmount);
+
+                    // Tránh trường hợp âm tiền
+                    if (finalAmount.compareTo(BigDecimal.ZERO) < 0) {
+                        finalAmount = BigDecimal.ZERO;
+                    }
                 }
             }
 
@@ -296,6 +306,7 @@ public class CoachingJourneyServiceImpl implements CoachingJourneyService {
                 .matchedClassId(matchedClassId)
                 .className(className)
                 .totalPrice(totalPrice)
+                .discountAmount(discountAmount)
                 .depositAmount(depositAmount)
                 .finalAmount(finalAmount)
                 .Rated(isRated)

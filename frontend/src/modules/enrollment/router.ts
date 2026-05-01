@@ -40,6 +40,12 @@ export const enrollmentRoutes: RouteRecordRaw[] = [
     meta: { title: 'Chi tiết lớp học Public' }
   },
   {
+    path: 'coaching/:id',
+    name: 'DetailCoachingGroup',
+    component: () => import('./pages/DetailCoachingGroup.vue'),
+    meta: { title: 'Chi tiết lớp học Coaching Nhóm' }
+  },
+  {
     path: '',
     redirect: { name: 'EnrollmentPackages' }
   },

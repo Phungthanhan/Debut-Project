@@ -1,19 +1,16 @@
 // frontend/src/layouts/MainLayout.vue
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useRoute, useRouter, type RouteLocationMatched } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app.store";
 import { useAuthStore } from "@/modules/auth/stores/auth.store";
 import { useNotificationStore } from "@/modules/notification/stores/notification.store";
 import NotificationPopup from "@/modules/notification/components/NotificationPopup.vue";
 import { storeToRefs } from "pinia";
 
-// --- IMPORT ICONS TỪ ELEMENT PLUS ---
 import {
   Expand,
   Fold,
-  Moon,
-  Sunny,
   Bell,
   UserFilled,
   Monitor,
@@ -28,46 +25,27 @@ import {
   Key,
   VideoPlay,
   Notebook,
-  Money,
   Files,
-  Calendar,
   Management,
   TrendCharts,
-  Clock,
   CircleCheck,
-  DataLine,
   Box,
   VideoCamera,
   Collection,
   Suitcase,
-  Ticket,
   DataBoard,
-  Service,
   Connection,
-  Goods,
   Promotion,
   Grid,
   Message,
 } from "@element-plus/icons-vue";
 
-// --- IMPORT ICONS TỪ LUCIDE ---
-import {
-  Gift,
-  Briefcase,
-  FileSignature,
-  Target,
-  Megaphone,
-  Users,
-  Award,
-} from "lucide-vue-next";
-
-// --- IMPORT COMPONENT ---
+import { Target, Megaphone, Award,} from "lucide-vue-next";
 import UserDropdown from "@/shared/components/UserDropdown.vue";
 
 const appStore = useAppStore();
 const authStore = useAuthStore();
 const route = useRoute();
-const router = useRouter();
 const notificationStore = useNotificationStore();
 const { unreadCount } = storeToRefs(notificationStore);
 
@@ -177,9 +155,20 @@ onMounted(() => {
               <el-icon><UserFilled /></el-icon>
               <span class="menu-text">Quản lý người dùng</span>
             </template>
-            <el-menu-item index="/admin/users">
+            
+            <el-menu-item index="/admin/users" v-if="hasPermission('USER_VIEW')">
               <el-icon><User /></el-icon>
               <template #title><span class="menu-text">Danh sách người dùng</span></template>
+            </el-menu-item>
+
+            <el-menu-item index="/admin/invitations" v-if="hasPermission('USER_VIEW')">
+              <el-icon><Promotion /></el-icon>
+              <span>Mời giảng viên</span>
+            </el-menu-item>
+
+            <el-menu-item index="/admin/manage-admins" v-if="hasPermission('ADMIN_MANAGE')">
+              <el-icon><Key /></el-icon>
+              <span>Mời Office Admin</span>
             </el-menu-item>
           </el-sub-menu>
 

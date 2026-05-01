@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -238,8 +239,17 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
             throw new RuntimeException("Không thể chỉnh sửa lớp đã kết thúc hoặc bị hủy.");
         }
 
-        if (clazz.getStatus() != ClassStatus.DRAFT || clazz.getStatus() == ClassStatus.OPEN) {
-            throw new RuntimeException("Chỉ có thể chỉnh sửa khi lớp ở trạng thái NHÁP hoặc Mở.");
+        if (clazz.getStatus() != ClassStatus.DRAFT && clazz.getStatus() != ClassStatus.OPEN) {
+            throw new RuntimeException("Chỉ có thể chỉnh sửa khi lớp ở trạng thái NHÁP hoặc MỞ.");
+        }
+
+        if (clazz.getStatus() == ClassStatus.OPEN) {
+            if (request.getPrice() != null && request.getPrice().compareTo(clazz.getPrice()) != 0) {
+                throw new RuntimeException("Lớp đang mở đăng ký, không được phép thay đổi Học phí!");
+            }
+            if (request.getTargetStudentCount() != null && request.getTargetStudentCount() < clazz.getTargetStudentCount()) {
+                throw new RuntimeException("Lớp đang mở đăng ký, chỉ được phép TĂNG sĩ số, không được giảm!");
+            }
         }
 
         String currentEmail = SecurityUtils.getCurrentUserEmail();
@@ -492,9 +502,34 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
 
         if (needsMeetLink && !schedules.isEmpty()) {
             try {
+                // 🌟 BƯỚC 1: LẤY EMAIL CỦA TRỢ GIẢNG & GIẢNG VIÊN
+                List<String> guestEmails = new ArrayList<>();
+
+                // Lấy email Trợ giảng (Operator)
+                if (clazz.getOperatorId() != null) {
+                    userRepository.findById(clazz.getOperatorId())
+                            .map(User::getEmail)
+                            .ifPresent(guestEmails::add);
+                }
+
+                // Lấy email Giảng viên (Instructor)
+                if (clazz.getInstructorId() != null) {
+                    instructorProfileRepository.findById(clazz.getInstructorId())
+                            .map(InstructorProfile::getUser)
+                            .map(User::getEmail)
+                            .ifPresent(guestEmails::add);
+                }
+
+                LocalDateTime classStartTime = schedules.get(0).getStartTime();
+                LocalDateTime classEndTime = schedules.get(0).getEndTime();
+
+                // 🌟 BƯỚC 2: TRUYỀN 5 THAM SỐ VÀO HÀM TẠO SỰ KIỆN
                 MeetingInfoRequest meetInfo = googleMeetService.createMeetingForAdmin(
                         clazz.getOwnerId(),
-                        clazz.getTitle() + " - Lớp Public"
+                        clazz.getTitle() + " - Lớp Public",
+                        guestEmails,
+                        classStartTime, // 👈 Thêm
+                        classEndTime    // 👈 Thêm
                 );
                 String newMeetLink = meetInfo.getLink();
 
@@ -506,8 +541,6 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
                         schedule.setGoogleEventId(newEventId);
                     }
                 }
-
-                // 🌟 LƯU VÀO CLASS (Nếu entity Class của bạn có trường này)
                 clazz.setGoogleEventId(newEventId);
 
                 scheduleRepository.saveAll(schedules);
@@ -603,26 +636,43 @@ public class ClassLifecycleServiceImpl implements ClassLifecycleService {
 
                 if (needsMeetLink && !schedules.isEmpty()) {
                     try {
+                        List<String> guestEmails = new java.util.ArrayList<>();
+
+                        if (clazz.getOperatorId() != null) {
+                            userRepository.findById(clazz.getOperatorId())
+                                    .map(User::getEmail)
+                                    .ifPresent(guestEmails::add);
+                        }
+
+                        if (clazz.getInstructorId() != null) {
+                            instructorProfileRepository.findById(clazz.getInstructorId())
+                                    .map(InstructorProfile::getUser)
+                                    .map(User::getEmail)
+                                    .ifPresent(guestEmails::add);
+                        }
+
+                        LocalDateTime classStartTime = schedules.get(0).getStartTime();
+                        LocalDateTime classEndTime = schedules.get(0).getEndTime();
+
                         MeetingInfoRequest meetInfo = googleMeetService.createMeetingForAdmin(
                                 clazz.getOwnerId(),
-                                clazz.getTitle() + " - Lớp Public"
+                                clazz.getTitle() + " - Lớp Public",
+                                guestEmails,
+                                classStartTime,
+                                classEndTime
                         );
                         String newMeetLink = meetInfo.getLink();
 
-                        // 🌟 LẤY EVENT ID
                         String newEventId = meetInfo.getGoogleEventId();
 
                         for (ClassSchedule schedule : schedules) {
                             if (schedule.getMeetingUrl() == null || schedule.getMeetingUrl().trim().isEmpty()) {
                                 schedule.setMeetingUrl(newMeetLink);
-                                // 🌟 LƯU VÀO SCHEDULE
                                 schedule.setGoogleEventId(newEventId);
                             }
                         }
 
-                        // 🌟 LƯU VÀO CLASS
                         clazz.setGoogleEventId(newEventId);
-
                         scheduleRepository.saveAll(schedules);
                     } catch (Exception e) {
                         logger.error("Lỗi tự động tạo Meet Link khi Force Open: ", e);

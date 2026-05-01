@@ -681,17 +681,20 @@ public class AdminClassController {
     @PostMapping("/generate-meet-link")
     @PreAuthorize("hasAuthority('" + ClassPermissions.SCHEDULE_CREATE + "')")
     public ResponseEntity<ApiResponse> generateMeetLink(
-            @RequestBody CreateScheduleRequest payload, // 🔥 Dùng luôn DTO xịn xò của sếp
+            @RequestBody CreateScheduleRequest payload,
             @CurrentUser User currentUser
     ) throws Exception {
 
-        // 1. Lấy Title từ DTO (Nếu sếp thích, sau này có thể dùng thêm getStartTime(), getEndTime() để set vào mô tả của sự kiện trên Google Calendar)
         String title = payload.getTitle();
-        // 2. Lấy ID của Admin/Operator đang thao tác
         Long adminId = currentUser.getId();
-        // 3. Gọi Service tạo Meet
-        MeetingInfoRequest meetInfo = googleMeetService.createMeetingForAdmin(adminId, title);
 
+        MeetingInfoRequest meetInfo = googleMeetService.createMeetingForAdmin(
+                adminId,
+                title,
+                new java.util.ArrayList<>(),
+                payload.getStartTime(),
+                payload.getEndTime()
+        );
         // 4. Trả về đúng trường 'link'
         return ResponseEntity.ok(ApiResponse.builder()
                 .code(1000)
