@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from "vue";
+import { ref, onMounted, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Right, Back, Check } from "@element-plus/icons-vue";
@@ -92,16 +92,37 @@ onMounted(async () => {
   }
   loading.value = true;
   try {
-    // Gọi API y hệt logic cũ, không ảnh hưởng backend
     const startRes = await DiscClientService.startHollandSession(discAttemptId);
     hollandAttemptId.value = startRes.result.hollandAttemptId;
 
     const qRes = await DiscClientService.getHollandQuestions();
     if (qRes.code === 1000) {
       questions.value = qRes.result;
+
+      // 1. Khởi tạo mảng đáp án bằng 0
       questions.value.forEach((q) => {
         if (!answers.value[q.id]) answers.value[q.id] = 0;
       });
+
+      // 2. TỰ ĐỘNG KHÔI PHỤC BẢN NHÁP (Nếu có)
+      const draftKey = `holland_draft_${discAttemptId}`;
+      const savedDraft = localStorage.getItem(draftKey);
+      if (savedDraft) {
+        try {
+          Object.assign(answers.value, JSON.parse(savedDraft));
+        } catch (e) {
+          console.error("Lỗi đọc dữ liệu nháp", e);
+        }
+      }
+
+      // 3. LẮNG NGHE THAY ĐỔI ĐỂ LƯU NHÁP TỰ ĐỘNG
+      watch(
+        answers,
+        (newVal) => {
+          localStorage.setItem(draftKey, JSON.stringify(newVal));
+        },
+        { deep: true }, // deep: true giúp theo dõi mọi thay đổi bên trong Object
+      );
     }
   } catch (e) {
     ElMessage.error("Không thể tải dữ liệu bài test.");
@@ -137,11 +158,7 @@ const handleSubmit = async () => {
     await ElMessageBox.confirm(
       "Bạn có chắc chắn muốn nộp bài trắc nghiệm Holland?",
       "Xác nhận nộp bài",
-      {
-        confirmButtonText: "Nộp bài",
-        cancelButtonText: "Hủy",
-        type: "info",
-      },
+      { confirmButtonText: "Nộp bài", cancelButtonText: "Hủy", type: "info" },
     );
   } catch (cancel) {
     return;
@@ -159,6 +176,9 @@ const handleSubmit = async () => {
       payload,
     );
     if (res.code === 1000) {
+      // NỘP THÀNH CÔNG -> XÓA BẢN NHÁP DƯỚI TRÌNH DUYỆT
+      localStorage.removeItem(`holland_draft_${discAttemptId}`);
+
       const { nextStep, surveyId } = res.result;
       if (nextStep === "GO_TO_SURVEY" && surveyId) {
         router.push({
