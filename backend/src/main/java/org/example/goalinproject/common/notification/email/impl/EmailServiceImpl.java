@@ -57,8 +57,15 @@ public class EmailServiceImpl implements EmailService {
         requestBody.put("sender", Map.of("name", senderName, "email", senderEmail));
         requestBody.put("to", List.of(Map.of("email", to)));
         requestBody.put("templateId", templateId);
+
         if (params != null && !params.isEmpty()) {
             requestBody.put("params", params);
+
+            // 🌟 NINJA FIX: GẮN TAGS CHO BREVO ĐỂ WEBHOOK BIẾT ĐƯỜNG TRẢ VỀ CAMPAIGN NÀO
+            if (params.containsKey("campaignId") && params.get("campaignId") != null) {
+                String campaignId = params.get("campaignId").toString();
+                requestBody.put("tags", List.of("campaign_" + campaignId, "template_" + templateId));
+            }
         }
         return callBrevoApi(requestBody);
     }
@@ -69,9 +76,17 @@ public class EmailServiceImpl implements EmailService {
         requestBody.put("sender", Map.of("name", senderName, "email", senderEmail));
         requestBody.put("to", List.of(Map.of("email", to)));
         requestBody.put("templateId", templateId);
+
         if (params != null && !params.isEmpty()) {
             requestBody.put("params", params);
+
+            // 🌟 NINJA FIX: GẮN TAGS TƯƠNG TỰ BÊN TRÊN
+            if (params.containsKey("campaignId") && params.get("campaignId") != null) {
+                String campaignId = params.get("campaignId").toString();
+                requestBody.put("tags", List.of("campaign_" + campaignId, "template_" + templateId));
+            }
         }
+
         if (fileData != null && fileData.length > 0) {
             String base64Content = Base64.getEncoder().encodeToString(fileData);
             requestBody.put("attachment", List.of(Map.of("name", fileName, "content", base64Content)));
@@ -112,22 +127,48 @@ public class EmailServiceImpl implements EmailService {
             // 🌟 1. KIỂM TRA LOG THẬT SỰ CỦA NOTIFICATION_TYPE
             log.info("🔍 Router nhận yêu cầu gửi Mail: Type = [{}], Email = [{}]", notificationType, toEmail);
 
-            // 2. Ưu tiên 1: Đọc TRỰC TIẾP TỪ DATABASE
-            if (notificationType != null && !notificationType.isEmpty()) {
-                templateId = templateConfigRepository.findByTypeCode(notificationType)
-                        .map(org.example.goalinproject.entity.NotificationTemplateConfig::getBrevoTemplateId)
-                        .orElse(null);
-                log.info("🔍 ID tìm thấy từ Database cho type {}: {}", notificationType, templateId);
+            // ===============================================================
+            // 🚀 LUỒNG MỚI: DÀNH RIÊNG CHO CRM AUTOMATION (CÁCH LY AN TOÀN)
+            // ===============================================================
+            if ("CUSTOM_CAMPAIGN".equals(notificationType)) {
+                log.info("🤖 Kích hoạt luồng gửi Mail động cho CRM Automation...");
+                if (params.containsKey("fallbackTemplateId") && params.get("fallbackTemplateId") != null) {
+                    try {
+                        templateId = Long.valueOf(params.get("fallbackTemplateId").toString());
+                        log.info("🎯 [CRM] Lấy thành công Template ID ({}) từ fallbackTemplateId!", templateId);
+                    } catch (NumberFormatException e) {
+                        log.warn("⚠️ [CRM] fallbackTemplateId không hợp lệ: {}", params.get("fallbackTemplateId"));
+                    }
+                } else if (params.containsKey("templateId") && params.get("templateId") != null) {
+                    try {
+                        templateId = Long.valueOf(params.get("templateId").toString());
+                        log.info("🎯 [CRM] Lấy thành công Template ID ({}) từ templateId cũ!", templateId);
+                    } catch (NumberFormatException e) {
+                        log.warn("⚠️ [CRM] templateId không hợp lệ: {}", params.get("templateId"));
+                    }
+                }
+            }
+            // ===============================================================
+            // 🛡️ LUỒNG CŨ: GIỮ NGUYÊN 100% CHO CÁC MODULE KHÁC CỦA DỰ ÁN
+            // ===============================================================
+            else {
+                // 2. Ưu tiên 1: Đọc TRỰC TIẾP TỪ DATABASE
+                if (notificationType != null && !notificationType.isEmpty()) {
+                    templateId = templateConfigRepository.findByTypeCode(notificationType)
+                            .map(org.example.goalinproject.entity.NotificationTemplateConfig::getBrevoTemplateId)
+                            .orElse(null);
+                    log.info("🔍 ID tìm thấy từ Database cho type {}: {}", notificationType, templateId);
+                }
+
+                // 3. Ưu tiên 2 (BỌC LẠI KỸ HƠN): Chỉ lấy từ Params nếu cái Type ở trên là vô nghĩa
+                // LƯU Ý: Params.get("templateId") chính là cái số CŨ KỸ do Enum set vào lúc tạo Queue
+                if (templateId == null && params.containsKey("templateId") && params.get("templateId") != null) {
+                    templateId = Long.valueOf(params.get("templateId").toString());
+                    log.warn("⚠️ Không tìm thấy Type [{}] trong DB, dùng Fallback ID từ params: {}", notificationType, templateId);
+                }
             }
 
-            // 3. Ưu tiên 2 (BỌC LẠI KỸ HƠN): Chỉ lấy từ Params nếu cái Type ở trên là vô nghĩa
-            // LƯU Ý: Params.get("templateId") chính là cái số CŨ KỸ do Enum set vào lúc tạo Queue
-            if (templateId == null && params.containsKey("templateId")) {
-                templateId = Long.valueOf(params.get("templateId").toString());
-                log.warn("⚠️ Không tìm thấy Type [{}] trong DB, dùng Fallback ID từ params: {}", notificationType, templateId);
-            }
-
-            // 4. Fallback cuối cùng
+            // 4. Fallback cuối cùng (Cho cả hệ thống)
             if (templateId == null || templateId == 0L) {
                 log.warn("⚠️ Mọi nỗ lực lấy ID đều thất bại. Ép gửi bằng Template mặc định: 6");
                 templateId = 6L;
