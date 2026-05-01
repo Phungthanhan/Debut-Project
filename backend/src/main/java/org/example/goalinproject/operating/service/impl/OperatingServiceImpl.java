@@ -28,8 +28,6 @@ import org.example.goalinproject.user.service.UserService;
 import org.springframework.security.access.AccessDeniedException; // Thêm exception này
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -1263,20 +1261,32 @@ public class OperatingServiceImpl implements OperatingService {
                 ClassSchedule schedule = classScheduleRepository.findById(id)
                         .orElseThrow(() -> new RuntimeException("Lịch học không tồn tại"));
 
-                // 🛠️ Gọi đúng hàm createMeetingForAdmin bạn đã có sẵn
-                var meetingInfo = googleMeetService.createMeetingForAdmin(null, "Lớp: " + schedule.getId());
+                // 🌟 ĐÃ SỬA: Lấy giờ từ schedule
+                var meetingInfo = googleMeetService.createMeetingForAdmin(
+                        null,
+                        "Lớp: " + schedule.getId(),
+                        new java.util.ArrayList<>(),
+                        schedule.getStartTime(),
+                        schedule.getEndTime()
+                );
                 newLink = meetingInfo.getLink();
 
                 schedule.setMeetingUrl(newLink);
                 schedule.setGoogleEventId(meetingInfo.getGoogleEventId());
-                schedule.setIsCustomMeetingLink(false); // Link hệ thống tạo để Bot vào được
+                schedule.setIsCustomMeetingLink(false);
                 classScheduleRepository.save(schedule);
 
             } else if ("COACHING".equalsIgnoreCase(type)) {
                 CoachingSlot slot = coachingSlotRepository.findById(id)
                         .orElseThrow(() -> new RuntimeException("Slot không tồn tại"));
 
-                var meetingInfo = googleMeetService.createMeetingForAdmin(null, "Coaching: " + slot.getId());
+                var meetingInfo = googleMeetService.createMeetingForAdmin(
+                        null,
+                        "Coaching: " + slot.getId(),
+                        new java.util.ArrayList<>(),
+                        slot.getStartTime(),
+                        slot.getEndTime()
+                );
                 newLink = meetingInfo.getLink();
 
                 slot.setMeetingLink(newLink);

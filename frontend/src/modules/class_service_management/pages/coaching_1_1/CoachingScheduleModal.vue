@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { ref, reactive, watch, computed } from 'vue';
 import { ElDialog, ElMessage, ElTimePicker, ElInputNumber } from 'element-plus';
-import {
-    Calendar as CalendarIcon, Trash2, Video, Clock, DollarSign, CalendarDays, Layers, Wand2, Copy, Link as LinkIcon, Plus
-} from "lucide-vue-next";
+import moment from "moment";
+import { Calendar as CalendarIcon, Trash2, Video, Clock, DollarSign, CalendarDays, Layers, Wand2, Copy, Plus } from "lucide-vue-next";
 import { DateFormatter, getLocalTimeZone, parseDate, today, CalendarDate } from '@internationalized/date';
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 import CoachingDatePickerDialog from './CoachingDatePickerDialog.vue';
@@ -75,7 +74,12 @@ const generateRealMeetLink = async () => {
     if (!canGenerateMeet.value) { return ElMessage.warning("Cần có xác nhận từ Trợ giảng VÀ Học viên đã thanh toán mới có thể tạo lịch!"); }
     isGeneratingMeet.value = true;
     try {
-        const payload = { operatorId: (props.sessionData as any)?.operatorId || null, title: props.sessionData?.title || 'Lớp Coaching' };
+        const payload = { 
+        operatorId: (props.sessionData as any)?.operatorId || null, 
+        title: props.sessionData?.title || 'Lớp Coaching',
+        startTime: moment(props.sessionData?.startTime).format("YYYY-MM-DDTHH:mm:ss"),
+        endTime: moment(props.sessionData?.endTime).format("YYYY-MM-DDTHH:mm:ss")
+    };
         const res = await request.post<any, any>('/integrations/generate-meet', payload);
         if (res.code === 1000 && res.result) {
             scheduleForm.meetingLink = res.result.link || res.result;

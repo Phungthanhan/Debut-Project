@@ -203,8 +203,7 @@ import BaseButton from '@/shared/components/base/BaseButton.vue';
 import BaseCard from '@/shared/components/base/BaseCard.vue';
 import BaseBadge from '@/shared/components/base/BaseBadge.vue';
 import BaseAvatar from '@/shared/components/base/BaseAvatar.vue';
-
-// Import Sub-modules
+import moment from "moment";
 import ClassFormDrawer from '../components/ClassFormDrawer.vue';
 import ClassStudentsManager from '../components/ClassStudentsManager.vue';
 
@@ -212,7 +211,7 @@ const adminStore = useAdminStore();
 const { 
   coachingClasses, loadingClasses, availableCoaches, draftStudents, 
   loadingStudents, blueprints, pathways, availableStudentsPool, 
-  coachingOperators, classLogs, loadingLogs, statistics 
+  coachingOperators, statistics 
 } = storeToRefs(adminStore);
 
 // --- STATE QUẢN LÝ UI CHUNG ---
@@ -220,6 +219,9 @@ const statusFilter = ref('');
 const searchQuery = ref('');
 const currentPage = ref(1);
 const pageSize = ref(5);
+const props = defineProps<{
+  sessionData?: any;
+}>();
 
 // --- COMPUTED: XỬ LÝ LỖI SẮP XẾP & TÌM KIẾM ---
 const filteredClasses = computed(() => {
@@ -337,7 +339,6 @@ const openEditDrawer = async (row: any) => {
 
 // Hàm Submit Form Lớn (Giữ nguyên vẹn logic cũ)
 const submitForm = async (actionType: 'CREATE' | 'SAVE' | 'PUBLISH', submittedData: any) => {
-  // Sync data từ component con lên
   formData.value = { ...submittedData };
 
   isSubmitting.value = true;
@@ -355,7 +356,11 @@ const submitForm = async (actionType: 'CREATE' | 'SAVE' | 'PUBLISH', submittedDa
             try {
               const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
               const res = await axios.post(`http://localhost:8080/api/v1/integrations/generate-meet`, 
-                { title: formData.value.title }, 
+                { 
+                  title: formData.value.title,
+                  startTime: moment((props.sessionData as any)?.start || (props.sessionData as any)?.startTime).format("YYYY-MM-DDTHH:mm:ss"),
+                  endTime: moment((props.sessionData as any)?.end || (props.sessionData as any)?.endTime).format("YYYY-MM-DDTHH:mm:ss")
+                }, 
                 { headers: { Authorization: `Bearer ${token}` } }
               );
               

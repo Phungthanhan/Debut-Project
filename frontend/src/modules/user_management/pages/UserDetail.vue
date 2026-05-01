@@ -39,7 +39,8 @@ const toggleStatus = async () => {
       type: newStatus === 'ACTIVE' ? 'success' : 'warning'
     });
 
-    await adminStore.updateUserStatus(userId, newStatus);
+    const statusPayload = newStatus.toLowerCase() as "active" | "suspended";
+    await adminStore.updateUserStatus(userId, statusPayload);
   } catch { }
 };
 
