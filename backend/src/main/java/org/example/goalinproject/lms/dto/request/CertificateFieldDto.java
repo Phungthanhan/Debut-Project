@@ -9,4 +9,6 @@ public class CertificateFieldDto {
     private float y;
     private float fontSize;
     private String fontName;
+    // Trong file CertificateFieldDto.java
+    private Float width;
 }

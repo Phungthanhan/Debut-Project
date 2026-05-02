@@ -22,6 +22,13 @@
                 <span class="text-xs text-gray-500 font-bold">Cỡ chữ:</span>
                 <el-input-number v-model="field.fontSize" :min="8" :max="120" size="small" />
               </div>
+              
+              <!-- 🔥 THÊM MỚI: Cấu hình Độ rộng khung chữ để Backend biết đường căn giữa -->
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-gray-500 font-bold" title="Rất quan trọng để căn giữa tên học viên">Độ rộng khung:</span>
+                <el-input-number v-model="field.width" :min="100" :max="800" :step="10" size="small" />
+              </div>
+
               <div class="flex flex-col">
                 <span class="text-xs text-gray-500 font-bold mb-1">Font chữ:</span>
                 <el-select v-model="field.fontName" size="small" placeholder="Chọn font từ server" class="w-full">
@@ -58,18 +65,26 @@
             <span class="text-xl font-bold tracking-widest uppercase">Kéo thả phôi PDF vào đây</span>
           </div>
 
-          <div
+          <!-- 🔥 ĐÃ SỬA CSS: Áp dụng width, căn giữa text trong hộp để Admin dễ hình dung -->
+         <div
             v-for="(field, index) in fields" :key="index"
-            class="absolute border border-dashed border-blue-400 bg-blue-50/50 cursor-move flex items-center justify-center select-none backdrop-blur-[2px] hover:bg-blue-100 transition-colors"
+            class="absolute border border-dashed border-blue-500 bg-blue-100/40 cursor-move flex items-center justify-center select-none hover:bg-blue-200/60 transition-colors"
             :style="{ 
               left: field.x + 'px', 
               bottom: field.y + 'px', 
+              width: (field.width || 400) + 'px', 
               fontSize: field.fontSize + 'px',
-              padding: '2px 6px',
+              
+              /* 🔥 ĐÃ SỬA: Ép chặt hộp vào chữ, loại bỏ mọi sai số padding */
+              padding: '0px', 
+              lineHeight: 1, 
+              
+              textAlign: 'center' 
             }"
             @mousedown.stop="startDrag($event, field)"
           >
-            <span class="font-bold text-slate-800 leading-none whitespace-nowrap">
+            <!-- Thêm thẻ w-full và truncate để chữ không tràn ra ngoài hộp -->
+            <span class="font-bold text-slate-800 leading-none whitespace-nowrap w-full truncate px-2 text-center" style="text-shadow: 1px 1px 2px white;">
               {{ getMockText(field.type) }}
             </span>
           </div>
@@ -85,7 +100,7 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import { Delete, Document } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import { CertificationService } from '../services/certification.service';
-import { useLmsAdminStore } from '@/modules/lms_admin/stores/lms-admin.store'; // Nhớ check lại đường dẫn cho đúng nhé
+import { useLmsAdminStore } from '@/modules/lms_admin/stores/lms-admin.store'; 
 
 const lmsStore = useLmsAdminStore();
 
@@ -117,8 +132,9 @@ const handleFileUpload = (e: any) => {
   }
 };
 
+// 🔥 ĐÃ SỬA: Thêm mặc định trường width = 400px khi tạo mới
 const addField = (type: string) => {
-  fields.value.push({ type, x: 100, y: 100, fontSize: 20, fontName: 'arial.ttf' });
+  fields.value.push({ type, x: 100, y: 100, width: 400, fontSize: 20, fontName: 'arial.ttf' });
 };
 
 const removeField = (index: number) => fields.value.splice(index, 1);
@@ -128,7 +144,7 @@ const getFieldLabel = (type: string) => {
   return map[type] || type;
 };
 
-// --- DRAG LOGIC (Fix mượt mà) ---
+// --- DRAG LOGIC ---
 const isDragging = ref(false);
 const activeField = ref<any>(null);
 const dragOffset = { x: 0, y: 0 };
@@ -146,10 +162,12 @@ const startDrag = (e: MouseEvent, field: any) => {
 const onDrag = (e: MouseEvent) => {
   if (!isDragging.value || !activeField.value || !canvasRef.value) return;
   const canvasRect = canvasRef.value.getBoundingClientRect();
-  const elHeight = (document.querySelector('.cursor-move:active') as HTMLElement)?.clientHeight || 20;
+  
+  // 🔥 ĐÃ SỬA: Lấy đúng chiều cao của font chữ làm chuẩn thay vì elHeight bị dính border
+  const exactHeight = activeField.value.fontSize;
 
   activeField.value.x = Math.max(0, Math.min(e.clientX - canvasRect.left - dragOffset.x, 842 - 100));
-  activeField.value.y = Math.max(0, Math.min(canvasRect.bottom - e.clientY - elHeight + dragOffset.y, 595 - 20));
+  activeField.value.y = Math.max(0, Math.min(canvasRect.bottom - e.clientY - exactHeight + dragOffset.y, 595 - 20));
 };
 
 const stopDrag = () => {
@@ -183,7 +201,6 @@ const saveConfig = async () => {
     ElMessage.success("Đã lưu cấu hình và upload Phôi thành công!");
     
   } catch (e: any) {
-    // 🔥 ĐÃ SỬA: In lỗi chi tiết ra màn hình F12 và hiển thị lý do cụ thể
     console.error("🚨 LỖI API LƯU CHỨNG CHỈ:", e);
     ElMessage.error(e.response?.data?.message || "Có lỗi xảy ra từ Server (Xem F12)");
   } finally {
@@ -191,28 +208,29 @@ const saveConfig = async () => {
   }
 };
 
-// --- HÀM MỚI: TẢI LẠI DỮ LIỆU CŨ TỪ DATABASE ---
+// --- TẢI LẠI DỮ LIỆU CŨ TỪ DATABASE ---
 const loadExistingConfig = async () => {
-  // 1. Nếu vô tình F5 trang làm mất state của store, ta gọi lại API lấy danh sách
   if (!lmsStore.courses || lmsStore.courses.length === 0) {
     await lmsStore.fetchCourses();
   }
 
-  // 2. Tìm đúng khóa học đang cấu hình
   const course: any = lmsStore.courses.find((c: any) => c.id === props.courseId);
 
   if (course) {
-    // 3. Phục hồi Tọa độ các trường (Fields)
     const configStr = course.certificateConfig || course.certificate_config;
     if (configStr) {
       try {
-        fields.value = JSON.parse(configStr);
+        const parsedFields = JSON.parse(configStr);
+        // 🔥 ĐÃ SỬA: Đảm bảo các cấu hình cũ (chưa có width) sẽ được gắn mặc định để không bị lỗi UI
+        fields.value = parsedFields.map((f: any) => ({
+          ...f,
+          width: f.width || 400
+        }));
       } catch (error) {
         console.error("Lỗi khi đọc JSON cấu hình:", error);
       }
     }
 
-    // 4. Phục hồi Phôi PDF/Ảnh (Template URL)
     const templateUrl = course.certificateTemplateUrl || course.certificate_template_url;
     if (templateUrl) {
       pdfPreviewUrl.value = templateUrl;
@@ -220,10 +238,9 @@ const loadExistingConfig = async () => {
   }
 };
 
-// --- SỬA LẠI ONMOUNTED ---
 onMounted(() => {
   loadFonts();
-  loadExistingConfig(); // Kích hoạt hàm phục hồi khi mở trang
+  loadExistingConfig();
 });
 onUnmounted(stopDrag);
 </script>
