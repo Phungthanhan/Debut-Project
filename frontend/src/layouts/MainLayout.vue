@@ -52,7 +52,9 @@ const { unreadCount } = storeToRefs(notificationStore);
 // --- KIỂM TRA QUYỀN (RBAC) ---
 const hasPermission = (permissionCode: string) => {
   const roles = authStore.user?.roles || [];
-  if (roles.includes("SUPER_ADMIN")) return true;
+  if (roles.includes("OFFICE_ADMIN")) return true;
+  if (roles.includes("NHAN_VIEN_1")) return true;
+  if (roles.includes("OFFICE_STAFF")) return true;
   const permissions = authStore.user?.permissions || [];
   return permissions.includes(permissionCode);
 };

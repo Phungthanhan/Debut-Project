@@ -3,11 +3,9 @@ package org.example.goalinproject.common.notification.email.impl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.common.notification.email.EmailService;
-import org.example.goalinproject.disc.test.service.ClientDiscTestService;
 import org.example.goalinproject.common.notification.utils.SmartTemplateMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -30,10 +28,6 @@ public class EmailServiceImpl implements EmailService {
 
     @Autowired
     private org.example.goalinproject.repository.NotificationTemplateConfigRepository templateConfigRepository;
-
-    @Autowired
-    @Lazy
-    private ClientDiscTestService clientDiscTestService;
 
     @Value("${brevo.api.key}")
     private String apiKey;
@@ -58,10 +52,23 @@ public class EmailServiceImpl implements EmailService {
         requestBody.put("to", List.of(Map.of("email", to)));
         requestBody.put("templateId", templateId);
 
+        // 🔥 THUẬT TOÁN BẮT FILE ĐÍNH KÈM TỰ ĐỘNG (Từ code của Vợ)
+        if (params != null && params.containsKey("attachments")) {
+            Object attachmentsObj = params.get("attachments");
+            if (attachmentsObj instanceof List) {
+                List<?> attachmentsList = (List<?>) attachmentsObj;
+                if (!attachmentsList.isEmpty()) {
+                    requestBody.put("attachment", attachmentsList);
+                }
+            }
+            // Móc ra rồi thì phải xóa đi khỏi params để biến động trong thư không bị lỗi
+            params.remove("attachments");
+        }
+
         if (params != null && !params.isEmpty()) {
             requestBody.put("params", params);
 
-            // 🌟 NINJA FIX: GẮN TAGS CHO BREVO ĐỂ WEBHOOK BIẾT ĐƯỜNG TRẢ VỀ CAMPAIGN NÀO
+            // 🌟 NINJA FIX: GẮN TAGS CHO BREVO (Từ code của Team CRM)
             if (params.containsKey("campaignId") && params.get("campaignId") != null) {
                 String campaignId = params.get("campaignId").toString();
                 requestBody.put("tags", List.of("campaign_" + campaignId, "template_" + templateId));
@@ -80,7 +87,7 @@ public class EmailServiceImpl implements EmailService {
         if (params != null && !params.isEmpty()) {
             requestBody.put("params", params);
 
-            // 🌟 NINJA FIX: GẮN TAGS TƯƠNG TỰ BÊN TRÊN
+            // 🌟 NINJA FIX: GẮN TAGS CHO BREVO (Từ code của Team CRM)
             if (params.containsKey("campaignId") && params.get("campaignId") != null) {
                 String campaignId = params.get("campaignId").toString();
                 requestBody.put("tags", List.of("campaign_" + campaignId, "template_" + templateId));
@@ -124,11 +131,10 @@ public class EmailServiceImpl implements EmailService {
         try {
             Long templateId = null;
 
-            // 🌟 1. KIỂM TRA LOG THẬT SỰ CỦA NOTIFICATION_TYPE
             log.info("🔍 Router nhận yêu cầu gửi Mail: Type = [{}], Email = [{}]", notificationType, toEmail);
 
             // ===============================================================
-            // 🚀 LUỒNG MỚI: DÀNH RIÊNG CHO CRM AUTOMATION (CÁCH LY AN TOÀN)
+            // 🚀 LUỒNG MỚI: DÀNH RIÊNG CHO CRM AUTOMATION (Từ Team CRM)
             // ===============================================================
             if ("CUSTOM_CAMPAIGN".equals(notificationType)) {
                 log.info("🤖 Kích hoạt luồng gửi Mail động cho CRM Automation...");
@@ -149,10 +155,9 @@ public class EmailServiceImpl implements EmailService {
                 }
             }
             // ===============================================================
-            // 🛡️ LUỒNG CŨ: GIỮ NGUYÊN 100% CHO CÁC MODULE KHÁC CỦA DỰ ÁN
+            // 🛡️ LUỒNG CŨ: GIỮ NGUYÊN 100% CHO CÁC MODULE KHÁC
             // ===============================================================
             else {
-                // 2. Ưu tiên 1: Đọc TRỰC TIẾP TỪ DATABASE
                 if (notificationType != null && !notificationType.isEmpty()) {
                     templateId = templateConfigRepository.findByTypeCode(notificationType)
                             .map(org.example.goalinproject.entity.NotificationTemplateConfig::getBrevoTemplateId)
@@ -160,47 +165,38 @@ public class EmailServiceImpl implements EmailService {
                     log.info("🔍 ID tìm thấy từ Database cho type {}: {}", notificationType, templateId);
                 }
 
-                // 3. Ưu tiên 2 (BỌC LẠI KỸ HƠN): Chỉ lấy từ Params nếu cái Type ở trên là vô nghĩa
-                // LƯU Ý: Params.get("templateId") chính là cái số CŨ KỸ do Enum set vào lúc tạo Queue
                 if (templateId == null && params.containsKey("templateId") && params.get("templateId") != null) {
                     templateId = Long.valueOf(params.get("templateId").toString());
                     log.warn("⚠️ Không tìm thấy Type [{}] trong DB, dùng Fallback ID từ params: {}", notificationType, templateId);
                 }
             }
 
-            // 4. Fallback cuối cùng (Cho cả hệ thống)
             if (templateId == null || templateId == 0L) {
                 log.warn("⚠️ Mọi nỗ lực lấy ID đều thất bại. Ép gửi bằng Template mặc định: 6");
                 templateId = 6L;
             }
 
-            // Xử lý Logic đặc biệt: Đính kèm file động (DISC Report)
-            if ("DISC_REPORT".equals(notificationType)) {
-                Long userId = Long.valueOf(params.get("userId").toString());
-                Long resultId = Long.valueOf(params.get("resultId").toString());
-                byte[] pdfBytes = clientDiscTestService.getReportPdf(userId, resultId);
+            // 🔥 ĐÃ DỠ BỎ KHỐI LỆNH IF "DISC_REPORT" GÂY LỖI Ở ĐÂY.
+            // Hệ thống bây giờ đã đủ thông minh để tự động nạp URL file vào attachment!
 
-                sendTemplateEmailWithAttachment(toEmail, templateId, params, "Ket_Qua_DISC_Goalin.pdf", pdfBytes);
-            } else {
-                // 🔥 GIAI ĐOẠN QUAN TRỌNG: Map các biến nội bộ thành Shortcode Tiếng Việt cho Brevo
-                Map<String, Object> finalBrevoParams = SmartTemplateMapper.mapToBrevoShortcodes(params);
+            // 🔥 GIAI ĐOẠN QUAN TRỌNG: Map các biến nội bộ thành Shortcode Tiếng Việt cho Brevo
+            Map<String, Object> finalBrevoParams = SmartTemplateMapper.mapToBrevoShortcodes(params);
 
-                log.info("🚀 [QUEUE WORKER] Sending {} to {}. Template: {}", notificationType, toEmail, templateId);
-                sendTemplateEmail(toEmail, templateId, finalBrevoParams);
-            }
+            log.info("🚀 [QUEUE WORKER] Sending {} to {}. Template: {}", notificationType, toEmail, templateId);
+            sendTemplateEmail(toEmail, templateId, finalBrevoParams);
+
         } catch (Exception e) {
             log.error("❌ Failed to route email {}: {}", notificationType, e.getMessage());
         }
     }
 
     // =========================================================================
-    // 3. LEGACY WRAPPERS (Giữ lại Interface cũ để không báo lỗi đỏ, nhưng chuyển luồng vào Router)
+    // 3. LEGACY WRAPPERS
     // =========================================================================
 
     @Override
     @Async
     public boolean sendEmailSync(String to, String subject, String body) {
-        // Thay vì gửi HTML thô, chúng ta "ép" nó vào Template SYSTEM để giữ giao diện chuyên nghiệp
         Map<String, Object> fallbackParams = new HashMap<>();
         fallbackParams.put("subjectTitle", subject);
         fallbackParams.put("mainMessage", body);

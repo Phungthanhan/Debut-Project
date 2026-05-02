@@ -147,6 +147,9 @@ const handleAuthSuccess = async () => {
         if (userRoles.includes("SUPER_ADMIN")) router.push("/super-admin/dashboard");
         else if (userRoles.includes("INSTRUCTOR")) router.push({ name: "InstructorDashboard" });
         else if (userRoles.includes("STUDENT")) router.push("/enrollment");
+        else if (userRoles.includes("OFFICE_ADMIN")) router.push("/admin/dashboard");
+        else if (userRoles.includes("NHAN_VIEN_1")) router.push("/admin/dashboard");
+        else if (userRoles.includes("OFFICE_STAFF")) router.push("/admin/dashboard");
         else router.push("/portal/dashboard");
     } catch { router.push("/portal/dashboard"); }
 };
