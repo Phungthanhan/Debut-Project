@@ -48,7 +48,6 @@ const route = useRoute();
 const notificationStore = useNotificationStore();
 const { unreadCount } = storeToRefs(notificationStore);
 
-// --- KIỂM TRA QUYỀN (RBAC) ---
 const hasPermission = (permissionCode: string) => {
   const roles = authStore.user?.roles || [];
   if (roles.includes("SUPER_ADMIN")) return true;
