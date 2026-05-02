@@ -58,7 +58,7 @@
         <p
           class="text-xs text-indigo-100 mt-4 bg-white/20 inline-block px-3 py-1 rounded-full backdrop-blur-sm"
         >
-          Đang chờ gửi Mail/Zalo hoặc đợi Delay
+          Đang chờ gửi Mail hoặc đợi Delay
         </p>
       </div>
 
@@ -78,13 +78,7 @@
           <span class="text-slate-500 font-medium mb-1">lượt</span>
         </div>
         <div class="mt-4 flex gap-2">
-          <el-tag
-            size="small"
-            type="success"
-            effect="light"
-            class="!rounded-md !border-none font-bold"
-            >Zalo ZNS</el-tag
-          >
+
           <el-tag
             size="small"
             type="primary"
@@ -158,7 +152,7 @@
               <div class="flex justify-between items-start">
                 <p class="font-bold text-slate-800">
                   <span class="text-indigo-600 hover:underline cursor-pointer">
-                    {{ act.lead?.fullName || act.leadName || "Khách hàng" }}
+                    {{ act.leadName || "Khách hàng" }}
                   </span>
                   {{ formatActionText(act.interactionType) }}
                 </p>
