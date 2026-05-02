@@ -43,7 +43,6 @@ public class CertificateServiceImpl implements CertificateService {
     @org.springframework.beans.factory.annotation.Autowired
     private CertificateService self;
 
-    // 🌟 1. THAY THẾ EmailService BẰNG NotificationFacadeService
     @Autowired
     private NotificationFacadeService notificationFacadeService;
 

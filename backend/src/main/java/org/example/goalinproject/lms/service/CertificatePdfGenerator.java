@@ -26,6 +26,9 @@ public class CertificatePdfGenerator {
 
     private final ObjectMapper objectMapper;
 
+    // 🔥 ĐÃ FIX: Khớp 100% với kích thước div 842px trên Frontend của sếp
+    private static final float UI_CANVAS_WIDTH = 842f;
+
     public byte[] generateDynamicPdf(String templateUrl, String configJson, Map<String, String> dataMap) {
         if (configJson == null || configJson.isEmpty()) {
             throw new RuntimeException("Cấu hình tọa độ không tồn tại.");
@@ -47,6 +50,13 @@ public class CertificatePdfGenerator {
              ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
 
             PDPage page = document.getPage(0);
+
+            // Lấy kích thước thực tế của file PDF
+            float pdfWidth = page.getMediaBox().getWidth();
+
+            // Tính hệ số Scale (Phòng trường hợp phôi PDF thật to hơn hoặc nhỏ hơn 842px)
+            float scale = pdfWidth / UI_CANVAS_WIDTH;
+
             List<CertificateFieldDto> fields = objectMapper.readValue(configJson, new TypeReference<>() {});
             Map<String, PDType0Font> loadedFonts = new HashMap<>();
 
@@ -69,9 +79,38 @@ public class CertificatePdfGenerator {
                             }
                         }
 
+                        PDType0Font font = loadedFonts.get(fontName);
+
+                        // 1. Phóng to Font chữ theo tỷ lệ thật
+                        float actualFontSize = field.getFontSize() * scale;
+
+                        // 2. 🔥 ĐÃ FIX BỆNH LỘN NGƯỢC:
+                        // Vì Frontend dùng CSS `bottom: y`, PDFBox cũng tính từ Dưới lên Trên.
+                        // Nên ta CHỈ CẦN NHÂN TỶ LỆ, KHÔNG ĐƯỢC LẤY pdfHeight TRỪ ĐI NỮA!
+                        // (+ actualFontSize * 0.2f) là mẹo nhỏ để bù trừ đường chân chữ (baseline) cho khớp web
+                        // 🌟 THÊM ĐOẠN NÀY VÀO: THUẬT TOÁN ĐO BASELINE CHUẨN XÁC TỪ FONT
+                        float fontDescent = (font.getFontDescriptor().getDescent() / 1000.0f) * actualFontSize;
+                        // Do descent mang giá trị âm (ví dụ: -200), nên trừ đi sẽ thành cộng (Đẩy chữ lên đúng đường Baseline)
+                        float actualY = (field.getY() * scale) - fontDescent;
+
+                        // 3. CĂN GIỮA THEO CHIỀU NGANG (GIỮ NGUYÊN BỞI NÓ ĐÃ RẤT CHUẨN)
+                        float actualX = field.getX() * scale;
+                        float textWidth = font.getStringWidth(textToPrint) / 1000.0f * actualFontSize;
+
+                        if (field.getWidth() != null && field.getWidth() > 0) {
+                            float boxWidthScaled = field.getWidth() * scale;
+                            // Đẩy chữ vào giữa hộp
+                            actualX = actualX + (boxWidthScaled - textWidth) / 2;
+                        } else {
+                            actualX = actualX - (textWidth / 2);
+                        }
+
+                        // NGĂN CHẶN CHỮ BỊ BAY RÌA (Lưới an toàn)
+                        if (actualX < 0) actualX = 10f;
+
                         contentStream.beginText();
-                        contentStream.setFont(loadedFonts.get(fontName), field.getFontSize());
-                        contentStream.newLineAtOffset(field.getX(), field.getY());
+                        contentStream.setFont(font, actualFontSize);
+                        contentStream.newLineAtOffset(actualX, actualY);
                         contentStream.showText(textToPrint);
                         contentStream.endText();
                     }

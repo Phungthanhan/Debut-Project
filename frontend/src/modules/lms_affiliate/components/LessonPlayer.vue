@@ -348,8 +348,24 @@ watch(() => props.lesson, (newLesson) => {
     nextTick(() => { if (videoRef.value) videoRef.value.currentTime = watchedSeconds.value; });
   }
 
-  if (lessonType.value === "ARTICLE") { targetSeconds.value = Math.max(20, Math.ceil((newLesson.content?.length || 0) / 10)); startTextTimer(); }
-  else if (lessonType.value === "PDF") { targetSeconds.value = 60; startTextTimer(); }
+  // =========================================================
+  // 🛡️ CODE LOGIC THỰC TẾ (Đã comment lại để dành sau demo)
+  // =========================================================
+  // if (lessonType.value === "ARTICLE") { 
+  //   targetSeconds.value = Math.max(20, Math.ceil((newLesson.content?.length || 0) / 10)); 
+  //   startTextTimer(); 
+  // }
+  // else if (lessonType.value === "PDF") { 
+  //   targetSeconds.value = 60; 
+  //   startTextTimer(); 
+  // }
+  // =========================================================
+
+  // 🔥 FIX CỨNG DÀNH CHO BẢN DEMO: Tất cả bài đọc và PDF đều đếm 30s
+  if (lessonType.value === "ARTICLE" || lessonType.value === "PDF") {
+    targetSeconds.value = 30;
+    startTextTimer();
+  }
 
   if (isYouTube.value) setTimeout(() => initYoutubePlayer(), 500);
 }, { immediate: true });
