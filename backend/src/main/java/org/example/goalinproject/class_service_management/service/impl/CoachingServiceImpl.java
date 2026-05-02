@@ -240,7 +240,7 @@ public class CoachingServiceImpl implements CoachingService {
                 // 🌟 CHUẨN PAYLOAD: Dùng ClassStatusPayload
                 NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
                         student.getFullName(),
-                        req.getTitle(),
+                        "Coaching 1-1: " + req.getTitle(), // 🔥 THÊM TIỀN TỐ CHO ĐẸP
                         descriptionText, // Đưa phần ghi chú vào statusMessage
                         targetUrl
                 );
@@ -250,9 +250,9 @@ public class CoachingServiceImpl implements CoachingService {
                         "🎉 Thông báo lớp Coaching mới: " + req.getTitle(),
                         "Bạn vừa được xếp vào lớp Coaching 1:1 với vai trò Học viên.",
                         targetUrl,
-                        NotificationType.COACHING_STUDENT_NOTI,
+                        NotificationType.COACHING_11_STATUS_UPDATE, // ✅ ĐÃ ĐỔI SANG ENUM MỚI
                         NotificationChannel.WEB_AND_EMAIL,
-                        payload // 🔥 ĐÃ SỬA
+                        payload
                 );
             } else {
                 log.warn("❌ CẢNH BÁO: Không tìm thấy Học viên với ID = {}", req.getStudentId());
@@ -268,7 +268,7 @@ public class CoachingServiceImpl implements CoachingService {
                 NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
                         instructor.getFullName(),
                         "Giảng viên",
-                        req.getTitle(),
+                        "Coaching 1-1: " + req.getTitle(),
                         descriptionText,
                         targetUrl
                 );
@@ -278,9 +278,9 @@ public class CoachingServiceImpl implements CoachingService {
                         "🎉 Thông báo phân công Coaching: " + req.getTitle(),
                         "Bạn vừa được phân công phụ trách lớp Coaching 1:1 với vai trò Giảng viên.",
                         targetUrl,
-                        NotificationType.COACHING_INSTRUCTOR_NOTI,
+                        NotificationType.COACHING_11_INSTRUCTOR_ASSIGNED, // ✅ ĐÃ ĐỔI SANG ENUM MỚI
                         NotificationChannel.WEB_AND_EMAIL,
-                        payload // 🔥 ĐÃ SỬA
+                        payload
                 );
             } else {
                 log.warn("❌ CẢNH BÁO: Không tìm thấy Giảng viên với ID = {}", instructorIdToSave);
@@ -297,7 +297,7 @@ public class CoachingServiceImpl implements CoachingService {
                     NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
                             operator.getFullName(),
                             "Trợ giảng",
-                            req.getTitle(),
+                            "Coaching 1-1: " + req.getTitle(),
                             "Vui lòng xác nhận hỗ trợ lớp Coaching. Ghi chú: " + descriptionText,
                             targetUrl
                     );
@@ -307,9 +307,9 @@ public class CoachingServiceImpl implements CoachingService {
                             "🎧 Yêu cầu hỗ trợ lớp Coaching: " + req.getTitle(),
                             "Bạn vừa được chỉ định làm Trợ giảng. Vui lòng xác nhận.",
                             targetUrl,
-                            NotificationType.COACHING_OPERATOR_INVITE,
+                            NotificationType.COACHING_11_OPERATOR_INVITE, // ✅ ĐÃ ĐỔI SANG ENUM MỚI
                             NotificationChannel.WEB_AND_EMAIL,
-                            payload // 🔥 ĐÃ SỬA
+                            payload
                     );
                 } else {
                     log.warn("❌ CẢNH BÁO: Không tìm thấy Trợ giảng với ID = {}", req.getOperatorId());
@@ -487,7 +487,7 @@ public class CoachingServiceImpl implements CoachingService {
                 NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
                         op.getFullName(),             // recipientName
                         "Trợ giảng",                  // roleName
-                        session.getTitle(),           // classTitle
+                        "Coaching 1-1: " + session.getTitle(), // 🔥 THÊM TIỀN TỐ CHO ĐẸP
                         emailDescription,             // description
                         targetUrl                     // targetUrl
                 );
@@ -497,9 +497,9 @@ public class CoachingServiceImpl implements CoachingService {
                         emailTitle,
                         emailDescription, // Vẫn truyền vào content để lưu DB Notification Web
                         targetUrl,
-                        NotificationType.COACHING_OPERATOR_INVITE,
+                        NotificationType.COACHING_11_OPERATOR_INVITE, // ✅ ĐÃ ĐỔI SANG ENUM MỚI
                         NotificationChannel.WEB_AND_EMAIL,
-                        payload // Truyền Object Payload vào đây
+                        payload
                 );
             }
         } else if (oldOperatorId != null) {

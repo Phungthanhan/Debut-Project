@@ -109,12 +109,14 @@ public class ClassWaitlistServiceImpl implements ClassWaitlistService {
             // 🔥 LOGIC GỬI EMAIL: Lấy thông tin User của học sinh để gửi mail
             studentProfileRepository.findById(w.getStudentId()).ifPresent(sp -> {
                 if (sp.getUser() != null) {
+                    // 🔥 ĐÃ SỬA: Bổ sung classTypeId vào lời gọi hàm
                     notificationService.notifyWaitlistInvitation(
                             sp.getUser(),
                             sp.getFullName(),
                             invitedClass.getTitle(),
                             expireTime,
-                            invitedClass.getId()
+                            invitedClass.getId(),
+                            invitedClass.getClassTypeId() // Truyền type ID xuống để tự động map Enum
                     );
                 }
             });

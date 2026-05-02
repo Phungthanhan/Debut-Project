@@ -1,6 +1,10 @@
 import { defineStore } from 'pinia';
 import notificationService from '@/modules/notification/services/notification.service';
 import type { NotificationItem } from '../types/notification.types';
+import { Client } from '@stomp/stompjs'; // 🔥 IMPORT STOMP
+import SockJS from 'sockjs-client';
+import { useAuthStore } from '@/modules/auth/stores/auth.store';
+import { ElNotification } from 'element-plus'; // Bắn popup góc màn hình
 
 export const useNotificationStore = defineStore('notification', {
   state: () => ({
@@ -11,6 +15,7 @@ export const useNotificationStore = defineStore('notification', {
     page: 1,
     limit: 10,
     hasMore: true,
+    stompClient: null as Client | null, // Biến giữ kết nối
   }),
 
   actions: {
@@ -158,6 +163,72 @@ export const useNotificationStore = defineStore('notification', {
         // Load lại nếu lỗi để đồng bộ
         this.fetchNotifications(true);
       }
+    },
+    // 🔥 THÊM MỚI: HÀM KẾT NỐI WEBSOCKET
+    connectWebSocket() {
+      const authStore = useAuthStore();
+      const token = authStore.accessToken;
+      const userId = authStore.user?.id;
+
+      if (!token || !userId || this.stompClient) return;
+
+      this.stompClient = new Client({
+        webSocketFactory: () => new SockJS('http://localhost:8080/ws-crm'), // URL Backend của dự án
+        connectHeaders: {
+          Authorization: `Bearer ${token}`
+        },
+        debug: (str) => { /* console.log(str); */ },
+        reconnectDelay: 5000,
+        heartbeatIncoming: 4000,
+        heartbeatOutgoing: 4000,
+      });
+
+      this.stompClient.onConnect = () => {
+        console.log('✅ WebSocket Connected!');
+        // Đăng ký nghe đúng cái loa của user này
+        this.stompClient?.subscribe(`/topic/notifications/${userId}`, (message) => {
+          if (message.body) {
+            const newNotif = JSON.parse(message.body);
+            
+            // Xử lý khi có thông báo mới rơi xuống
+            this.handleIncomingNotification(newNotif);
+          }
+        });
+      };
+
+      this.stompClient.onStompError = (frame) => {
+        console.error('❌ Broker reported error: ' + frame.headers['message']);
+      };
+
+      this.stompClient.activate();
+    },
+
+    // Xử lý Data từ WebSocket
+    handleIncomingNotification(newNotif: any) {
+      // 1. Chèn lên đầu danh sách UI
+      this.notifications.unshift(newNotif);
+      
+      // 2. Tăng số đếm ở quả chuông
+      this.unreadCount++;
+      this.totalItems++;
+
+      // 3. Bắn cái Popup Toast ở góc màn hình cho nó "sang chảnh"
+      ElNotification({
+        title: newNotif.title,
+        message: newNotif.content,
+        type: 'info',
+        position: 'bottom-right',
+        duration: 5000,
+      });
+    },
+
+    // Hàm ngắt kết nối (Gọi khi User Logout)
+    disconnectWebSocket() {
+      if (this.stompClient) {
+        this.stompClient.deactivate();
+        this.stompClient = null;
+      }
     }
   }
+  
 });

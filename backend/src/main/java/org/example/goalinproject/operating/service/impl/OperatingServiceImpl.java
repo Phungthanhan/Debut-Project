@@ -956,8 +956,11 @@ public class OperatingServiceImpl implements OperatingService {
 
         List<RecapAttachmentDto> attachments = new ArrayList<>();
 
+        // 🔥 1. KHAI BÁO BIẾN ĐỂ LƯU ĐÚNG ENUM CỦA PHÂN HỆ
+        NotificationType recapEnumType = null;
+
         // ==========================================
-        // 1. XỬ LÝ CHO LỚP HỌC (CLASS)
+        // 1. XỬ LÝ CHO LỚP HỌC (CLASS / GROUP_COACHING)
         // ==========================================
         if ("CLASS".equalsIgnoreCase(type) || "GROUP_COACHING".equalsIgnoreCase(type)) {
             ClassSchedule schedule = classScheduleRepository.findById(id)
@@ -999,6 +1002,13 @@ public class OperatingServiceImpl implements OperatingService {
             }
             classScheduleRepository.save(schedule);
 
+            // 🔥 2. XÁC ĐỊNH ENUM ĐỂ LẤY TEMPLATE
+            if ("GROUP_COACHING".equalsIgnoreCase(type)) {
+                recapEnumType = NotificationType.COACHING_GROUP_RECAP_MESSAGE;
+            } else {
+                recapEnumType = NotificationType.PUBLIC_CLASS_RECAP_MESSAGE; // Bao gồm Public/Workshop
+            }
+
             // ==========================================
             // 2. XỬ LÝ CHO COACHING (1-1)
             // ==========================================
@@ -1034,8 +1044,11 @@ public class OperatingServiceImpl implements OperatingService {
             }
             coachingSlotRepository.save(slot);
 
+            // 🔥 3. XÁC ĐỊNH ENUM COACHING 1-1
+            recapEnumType = NotificationType.COACHING_11_RECAP_MESSAGE;
+
         } else {
-            throw new IllegalArgumentException("Type phải là CLASS hoặc COACHING");
+            throw new IllegalArgumentException("Type phải là CLASS, GROUP_COACHING hoặc COACHING");
         }
 
         // ==========================================
@@ -1056,7 +1069,6 @@ public class OperatingServiceImpl implements OperatingService {
         for (String toEmail : recipientEmails) {
             try {
                 // 🌟 CHUẨN PAYLOAD: Thay Map bằng ClassRecapPayload
-                // Đảm bảo bác đã có Record này trong NotificationPayloads
                 NotificationPayloads.ClassRecapPayload payload = new NotificationPayloads.ClassRecapPayload(
                         emailSubject,
                         emailBody,
@@ -1066,8 +1078,8 @@ public class OperatingServiceImpl implements OperatingService {
                 // Vì có thể chứa email CC (người ngoài hệ thống), nên dùng Guest Queue là an toàn nhất
                 notificationFacadeService.sendCrmEmailToGuest(
                         toEmail,
-                        NotificationType.CLASS_RECAP_MESSAGE.getFallbackTemplateId(),
-                        payload // 🔥 ĐÃ SỬA: Truyền object payload thay vì params
+                        recapEnumType.getFallbackTemplateId(), // 🔥 ĐÃ SỬA: Lấy ID Template linh hoạt từ Enum
+                        payload
                 );
 
                 successCount++;
@@ -1081,16 +1093,6 @@ public class OperatingServiceImpl implements OperatingService {
                 .message("Đã đưa " + successCount + " email Recap vào hàng đợi thành công.")
                 .sentAt(now)
                 .build();
-    }
-
-    // Helper này có thể giữ lại hoặc bỏ tùy việc bạn có muốn xử lý tên file ở DB nữa không
-    private String getFileNameFromUrl(String url) {
-        if (url == null || url.isEmpty()) return "Tài liệu";
-        try {
-            return url.substring(url.lastIndexOf('/') + 1);
-        } catch (Exception e) {
-            return "Tài liệu đính kèm";
-        }
     }
 
     @Override

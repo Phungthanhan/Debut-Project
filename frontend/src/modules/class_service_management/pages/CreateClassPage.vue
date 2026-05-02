@@ -812,22 +812,33 @@ const formatLogTime = (time: string) =>
 
 const handleSaveAll = async () => {
   if (!formRef.value) return;
+
+  if (!finalSchedules.value || finalSchedules.value.length === 0) {
+    return ElMessageBox.alert(
+      "Không thể lưu lớp học vì thiếu lịch trình. Vui lòng tạo ít nhất 1 buổi học trước khi ấn lưu!",
+      "Thiếu thông tin buổi học",
+      {
+        confirmButtonText: "Đã hiểu",
+        type: "error",
+      }
+    );
+  }
+
   const titleTrimmed = form.title.trim().toLowerCase();
   const classList = (classStore as any).classes || (classStore as any).classList || []; 
   const isDuplicateClass = classList.some((c: any) => 
       c.title.trim().toLowerCase() === titleTrimmed && 
       c.id !== Number(classId.value)
   );
+
   if (isDuplicateClass) {
       ElMessage.warning("Tên lớp học này đã tồn tại trong hệ thống!");
       return;
   }
-  if (finalSchedules.value.length === 0) {
-        return ElMessage.warning("Vui lòng tạo 1 buổi học cho lớp này!");
-      }
-      if (finalSchedules.value.length > 1) {
-        return ElMessage.warning("Lớp học Public chỉ được phép tạo ĐÚNG 1 BUỔI HỌC DUY NHẤT!");
-      }
+
+  if (finalSchedules.value.length > 1) {
+    return ElMessage.warning("Lớp học Public chỉ được phép tạo ĐÚNG 1 BUỔI HỌC DUY NHẤT!");
+  }
 
   await formRef.value.validate(async (valid: boolean) => {
     if (valid) {
@@ -837,9 +848,6 @@ const handleSaveAll = async () => {
       if (scheduleTabRef.value && !scheduleTabRef.value.validateOverlap())
         return ElMessage.error("Trùng lịch GV!");
 
-      if (finalSchedules.value.length !== 1) {
-        return ElMessage.warning("Lớp học Public chỉ được phép tạo ĐÚNG 1 BUỔI HỌC DUY NHẤT!");
-      }
       const xssRegex = /[<>]/;
       
       if (xssRegex.test(form.title)) {
@@ -862,7 +870,6 @@ const handleSaveAll = async () => {
           await ClassService.updateClass(Number(classId.value), payload);
         }
 
-        // Cập nhật Schedule (Không gửi meetingUrl nữa)
         await Promise.all(
           finalSchedules.value.map((s) => {
             if (xssRegex.test(s.title)) {
@@ -872,7 +879,6 @@ const handleSaveAll = async () => {
               title: s.title,
               startTime: moment(s.start || s.startTime).format("YYYY-MM-DDTHH:mm:ss"),  
               endTime: moment(s.end || s.endTime).format("YYYY-MM-DDTHH:mm:ss"),
-              // Xóa meetingUrl
             };
             
             if (String(s.id).includes("draft_"))
@@ -889,7 +895,7 @@ const handleSaveAll = async () => {
       } finally {
         isSubmitting.value = false;
       }
-    }else {
+    } else {
       ElMessage.error("Vui lòng điền đầy đủ và chính xác các thông tin bắt buộc!");
     }
   });

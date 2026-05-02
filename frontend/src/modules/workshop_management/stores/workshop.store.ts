@@ -78,6 +78,18 @@ export const useWorkshopStore = defineStore("workshop", {
       }
     },
     
+async updateContent(id: number, data: any) {
+      try {
+        await WorkshopService.updateContent(id, data);
+        ElMessage.success("Cập nhật nội dung thành công!"); 
+        await this.fetchMyProposals();
+        return true;
+      } catch (e) {
+        ElMessage.error("Lỗi cập nhật nội dung");
+        throw e; 
+      }
+  },
+
     async saveAllWorkshopData(id: number, infoData: any, rulesData: any) {
       this.loading = true;
       try {

@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 // Bổ sung thêm icon Back (Quay lại) và Top (Thu gọn)
 import { Bell, Delete, Reading, Back, Top } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus'; 
+import { navigateFromNotification } from '@/modules/notification/utils/notificationMapper';
 
 const router = useRouter();
 const store = useNotificationStore();
@@ -26,29 +27,35 @@ const goBack = () => {
 const handleItemClick = async (item: any) => {
   await store.markAsRead(item);
   
-  // Đổi const thành let để có thể gán lại giá trị
-  let url = item.target_url || item.targetUrl || item.actionTarget;
+  let rawTarget = item.target_url || item.targetUrl || item.actionTarget || item.action_target;
   
-  if (url) {
-    // 🌟 FIX 1: Dọn rác chữ "null" bị dính từ Backend
-    if (url.startsWith('null')) {
-      url = url.replace(/^null/, ''); 
+  if (rawTarget) {
+    // 🌟 TRƯỜNG HỢP 1: DỮ LIỆU MỚI (Là chuỗi JSON)
+    if (rawTarget.startsWith('{') && rawTarget.endsWith('}')) {
+      try {
+        const parsedData = JSON.parse(rawTarget);
+        navigateFromNotification(item.type, parsedData);
+        return; // Dừng tại đây
+      } catch (e) {
+        console.error("Lỗi parse JSON notification", e);
+      }
     }
+
+    // 🌟 TRƯỜNG HỢP 2: DỮ LIỆU CŨ (Fallback)
+    let url = rawTarget;
+    if (url.startsWith('null')) url = url.replace(/^null/, ''); 
     
-    // 🌟 FIX 2: Đảm bảo url là đường dẫn tuyệt đối (bắt đầu bằng '/')
-    // Nếu không có '/', Vue Router sẽ nối đè vào URL hiện tại gây lỗi
     if (!url.startsWith('http') && !url.startsWith('ACTION:') && !url.startsWith('/')) {
       url = '/' + url;
     }
 
-    // Luồng chuyển trang
     if (url.startsWith('ACTION:COURSE_DETAIL:')) {
       const courseId = url.split(':')[2];
       router.push({ name: 'AffiliateCourseDetail', params: { id: courseId } });
     } else if (url.startsWith('http')) {
       window.open(url, '_blank');
     } else {
-      router.push(url); // url lúc này đã sạch và chuẩn
+      router.push(url);
     }
   }
 };

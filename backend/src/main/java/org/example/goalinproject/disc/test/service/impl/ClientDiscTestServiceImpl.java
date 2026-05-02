@@ -671,6 +671,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
                 .createdAt(attempt.getCreatedAt())
                 .hasHollandTest(hasHolland)
                 .linkedSurveyId(surveyId)
+                .pdfUrl(attempt.getReportPdfPath()) // 🔥 ĐÃ THÊM: Rót link PDF từ Database vào DTO
                 .build();
     }
 
@@ -799,6 +800,30 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
             // 2. Lấy chi tiết kết quả
             DiscResultDetailResponse detail = this.getResultDetail(userId, resultId);
 
+            // =========================================================
+            // 🌟 LOGIC XỬ LÝ PDF AN TOÀN TỐI ĐA (GRACEFUL FALLBACK)
+            // =========================================================
+            String finalPdfUrl = detail.getPdfUrl();
+
+            if (finalPdfUrl == null || finalPdfUrl.isEmpty()) {
+                // Kiểm tra xem AI đã phân tích xong chưa?
+                if (detail.getDetailedReport() != null) {
+                    try {
+                        log.info("AI đã phân tích xong nhưng chưa xuất PDF. Tiến hành render PDF...");
+                        // Render PDF (Thymeleaf) và ném lên Cloudinary
+                        this.getReportPdf(userId, resultId);
+
+                        // Lấy lại detail để cập nhật URL mới nhất
+                        DiscResultDetailResponse refreshedDetail = this.getResultDetail(userId, resultId);
+                        finalPdfUrl = refreshedDetail.getPdfUrl();
+                    } catch (Exception e) {
+                        log.error("Lỗi khi render PDF (Email vẫn sẽ gửi nhưng KHÔNG đính kèm file): {}", e.getMessage());
+                    }
+                } else {
+                    log.warn("Báo cáo DISC của User {} chưa được AI xử lý xong. Sẽ gửi mail kết quả sơ bộ không đính kèm PDF.", userId);
+                }
+            }
+
             // 3. Xử lý tên nhóm tính cách
             String dominantName = detail.getDominantType();
             dominantName = switch (dominantName != null ? dominantName : "") {
@@ -820,24 +845,34 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
 
             String targetUrl = frontendUrl + "/disc/my-results";
 
-            // 🌟 5. ĐÓNG GÓI VÀO PAYLOAD CHUYÊN DỤNG
-            // DiscResultPayload nhận Integer nên Java sẽ tự động autoboxing từ int sang Integer
+            // 5. Đóng gói Attachment (Chỉ đính kèm khi thực sự có link PDF)
+            List<Map<String, String>> attachments = new ArrayList<>();
+            if (finalPdfUrl != null && !finalPdfUrl.isEmpty()) {
+                Map<String, String> pdfFile = new HashMap<>();
+                pdfFile.put("url", finalPdfUrl);
+                // Xóa dấu cách trong tên file để tránh lỗi tải về ở một số trình duyệt
+                pdfFile.put("name", "Ket_Qua_DISC_" + user.getFullName().replace(" ", "_") + ".pdf");
+                attachments.add(pdfFile);
+            }
+
+            // 🌟 6. ĐÓNG GÓI VÀO PAYLOAD CHUYÊN DỤNG
             NotificationPayloads.DiscResultPayload payload = new NotificationPayloads.DiscResultPayload(
                     user.getFullName(),
                     dominantName,
                     d, i, s, c,
-                    targetUrl
+                    targetUrl,
+                    attachments
             );
 
-            // 6. Đẩy vào Facade (Queue)
+            // 7. Đẩy vào Facade (Queue)
             notificationFacadeService.sendNotification(
                     userId,
                     "📄 Kết quả bài Test DISC của bạn",
-                    "Báo cáo phân tích tính cách DISC của bạn đã sẵn sàng. Vui lòng kiểm tra email để tải file PDF.",
+                    "Kết quả phân tích tính cách DISC của bạn đã có trên hệ thống. Vui lòng truy cập để xem chi tiết.",
                     targetUrl,
                     NotificationType.DISC_RESULT_REPORT,
                     NotificationChannel.WEB_AND_EMAIL,
-                    payload // 🔥 ĐÃ SỬA: Truyền object payload
+                    payload
             );
 
             log.info("Đã đưa yêu cầu gửi báo cáo DISC (Result ID: {}) vào hàng đợi", resultId);

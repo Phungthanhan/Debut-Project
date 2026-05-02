@@ -120,8 +120,8 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
     }
 
     // =======================================================================
-// 2. DUYỆT LỚP ĐỀ XUẤT (ADMIN CHỐT GIẢNG VIÊN & MỞ LỚP)
-// =======================================================================
+    // 2. DUYỆT LỚP ĐỀ XUẤT (ADMIN CHỐT GIẢNG VIÊN & MỞ LỚP)
+    // =======================================================================
     @Override
     @Transactional
     public OpenClassResponse approveDraftClass(Long classId, Long coachId, LocalDateTime timeSlot) {
@@ -180,7 +180,7 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
             NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
                     coach.getFullName(),
                     "Giảng viên",
-                    draftClass.getTitle(),
+                    "Coaching Group: " + draftClass.getTitle(), // 🔥 THÊM TIỀN TỐ
                     "Bạn đã được phân công làm Giảng viên cho lớp học này.",
                     targetUrl
             );
@@ -190,9 +190,9 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                     "Phân công Giảng dạy",
                     "Bạn đã được phân công làm Giảng viên cho lớp: " + draftClass.getTitle(),
                     targetUrl,
-                    NotificationType.COACHING_INSTRUCTOR_NOTI,
+                    NotificationType.COACHING_GROUP_INSTRUCTOR_ASSIGNED, // ✅ ĐÃ ĐỔI ENUM MỚI
                     NotificationChannel.WEB_AND_EMAIL,
-                    payload // 🔥 ĐÃ SỬA
+                    payload
             );
         });
 
@@ -206,7 +206,7 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                 NotificationPayloads.ClassAssignmentPayload payload = new NotificationPayloads.ClassAssignmentPayload(
                         op.getFullName(),
                         "Trợ giảng",
-                        draftClass.getTitle(),
+                        "Coaching Group: " + draftClass.getTitle(), // 🔥 THÊM TIỀN TỐ
                         "Bạn được phân công làm Trợ giảng cho lớp. Vui lòng xác nhận.",
                         targetUrl
                 );
@@ -216,9 +216,9 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                         "Yêu cầu hỗ trợ lớp học",
                         "Bạn được phân công làm Trợ giảng cho lớp: " + draftClass.getTitle() + ". Vui lòng xác nhận.",
                         targetUrl,
-                        NotificationType.COACHING_OPERATOR_INVITE,
+                        NotificationType.COACHING_GROUP_OPERATOR_INVITE, // ✅ ĐÃ ĐỔI ENUM MỚI
                         NotificationChannel.WEB_AND_EMAIL,
-                        payload // 🔥 ĐÃ SỬA
+                        payload
                 );
             });
         }
@@ -241,10 +241,10 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                     String deadlineStr = LocalDateTime.now().plusHours(24).format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
                     String targetUrl = frontendUrl + "/classes/" + draftClass.getId();
 
-                    // 🌟 CHUẨN PAYLOAD: Dùng ClassTimeSensitivePayload (Cần truyền Deadline)
+                    // 🌟 CHUẨN PAYLOAD: Dùng ClassTimeSensitivePayload
                     NotificationPayloads.ClassTimeSensitivePayload payload = new NotificationPayloads.ClassTimeSensitivePayload(
                             studentName,
-                            draftClass.getTitle(),
+                            "Coaching Group: " + draftClass.getTitle(), // 🔥 THÊM TIỀN TỐ
                             deadlineStr,
                             targetUrl
                     );
@@ -254,9 +254,9 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                             "Thanh toán giữ chỗ lớp học",
                             "Lớp học '" + draftClass.getTitle() + "' đã có chỗ. Vui lòng thanh toán phần còn lại trong 24h tới.",
                             targetUrl,
-                            NotificationType.LMS_WAITLIST_INVITATION,
+                            NotificationType.COACHING_GROUP_WAITLIST_INVITATION, // ✅ ĐÃ ĐỔI ENUM MỚI
                             NotificationChannel.WEB_AND_EMAIL,
-                            payload // 🔥 ĐÃ SỬA
+                            payload
                     );
                 }
             } else {
@@ -279,7 +279,7 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                     // 🌟 CHUẨN PAYLOAD: Dùng ClassStatusPayload
                     NotificationPayloads.ClassStatusPayload payload = new NotificationPayloads.ClassStatusPayload(
                             studentName,
-                            draftClass.getTitle(),
+                            "Coaching Group: " + draftClass.getTitle(), // 🔥 THÊM TIỀN TỐ
                             "Bạn đã được đặc cách xếp thẳng vào lớp, hãy chuẩn bị cho chặng học sắp tới nhé!",
                             targetUrl
                     );
@@ -289,9 +289,9 @@ public class AdminClassManagementServiceImpl implements AdminClassManagementServ
                             "Xác nhận xếp lớp thành công",
                             "Bạn đã được xếp thẳng vào lớp " + draftClass.getTitle() + "!",
                             targetUrl,
-                            NotificationType.COACHING_STUDENT_NOTI, // 🔥 ĐÃ ĐỔI ENUM THÀNH COACHING_STUDENT_NOTI
+                            NotificationType.COACHING_GROUP_STATUS_UPDATE, // ✅ ĐÃ ĐỔI ENUM MỚI
                             NotificationChannel.WEB_AND_EMAIL,
-                            payload // 🔥 ĐÃ SỬA
+                            payload
                     );
                 }
             }

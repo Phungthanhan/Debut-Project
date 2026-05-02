@@ -166,8 +166,8 @@ public class CertificateServiceImpl implements CertificateService {
                     // Gọi sang Facade để đưa vào hàng đợi
                     notificationFacadeService.sendCrmEmailToGuest(
                             studentEmail,
-                            NotificationType.LMS_CERTIFICATE_ISSUED.getFallbackTemplateId(),
-                            payload // 🔥 ĐÃ SỬA: Truyền object payload thay vì params
+                            6L, // 🔥 ĐÃ SỬA: Truyền cứng Template ID là 6L vì Enum LMS_CERTIFICATE_ISSUED đã bị xóa
+                            payload
                     );
 
                     log.info("📧 [ASYNC] Đã đẩy email chứa chứng chỉ vào Queue cho: {}", studentEmail);

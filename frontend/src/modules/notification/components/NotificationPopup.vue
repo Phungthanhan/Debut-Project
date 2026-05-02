@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/vi';
 import { Bell, Check, Delete } from '@element-plus/icons-vue';
+import { navigateFromNotification } from '@/modules/notification/utils/notificationMapper';
 
 dayjs.extend(relativeTime);
 dayjs.locale('vi');
@@ -28,28 +29,38 @@ onMounted(() => {
 const handleItemClick = async (item: any) => {
   await store.markAsRead(item);
   
-  let url = item.target_url || item.targetUrl || item.actionTarget;
+  // Lấy dữ liệu từ trường cũ hoặc mới
+  let rawTarget = item.target_url || item.targetUrl || item.actionTarget || item.action_target;
   
-  if (url) {
-    // 🌟 FIX 1: Dọn rác chữ "null" bị dính từ Backend
-    if (url.startsWith('null')) {
-      url = url.replace(/^null/, ''); 
+  if (rawTarget) {
+    // 🌟 TRƯỜNG HỢP 1: DỮ LIỆU MỚI (Là chuỗi JSON)
+    if (rawTarget.startsWith('{') && rawTarget.endsWith('}')) {
+      try {
+        const parsedData = JSON.parse(rawTarget);
+        // Nhờ file Mapper định tuyến
+        navigateFromNotification(item.type, parsedData);
+        emit('close'); 
+        return; // Dừng tại đây
+      } catch (e) {
+        console.error("Lỗi parse JSON notification", e);
+      }
     }
+
+    // 🌟 TRƯỜNG HỢP 2: DỮ LIỆU CŨ (Fallback - Xử lý URL cứng trong DB)
+    let url = rawTarget;
+    if (url.startsWith('null')) url = url.replace(/^null/, ''); 
     
-    // 🌟 FIX 2: Đảm bảo url là đường dẫn tuyệt đối (bắt đầu bằng '/')
-    // Nếu không có '/', Vue Router sẽ nối đè vào URL hiện tại gây lỗi /admin/admin/...
     if (!url.startsWith('http') && !url.startsWith('ACTION:') && !url.startsWith('/')) {
       url = '/' + url;
     }
 
-    // Luồng chuyển trang
     if (url.startsWith('ACTION:COURSE_DETAIL:')) {
       const courseId = url.split(':')[2];
       router.push({ name: 'AffiliateCourseDetail', params: { id: courseId } });
     } else if (url.startsWith('http')) {
       window.open(url, '_blank');
     } else {
-      router.push(url); // Lúc này url đã sạch sẽ và chuẩn xác (VD: /admin/workshop-proposals)
+      router.push(url);
     }
   }
   

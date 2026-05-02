@@ -34,4 +34,8 @@ public class DiscResultDetailResponse {
 
     @JsonProperty("linked_survey_id")
     private Long linkedSurveyId;
+
+    // 🔥 ĐÃ THÊM: Biến này dùng để chứa Link PDF báo cáo DISC
+    @JsonProperty("pdf_url")
+    private String pdfUrl;
 }

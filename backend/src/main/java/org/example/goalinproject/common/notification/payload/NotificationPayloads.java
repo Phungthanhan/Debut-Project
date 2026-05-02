@@ -37,5 +37,14 @@ public class NotificationPayloads {
     // 12. Dùng cho gửi Recap kèm File đính kèm (CLASS_RECAP_MESSAGE)
     public record ClassRecapPayload(String subjectTitle, String mainMessage, List<?> attachments) implements NotificationPayload {}
     //13
-    public record DiscResultPayload(String recipientName,String dominantType, Integer dScore, Integer iScore, Integer sScore, Integer cScore, String targetUrl) implements NotificationPayload {}
-}
+// 13. Dùng cho Kết quả bài Test DISC (Có đính kèm file PDF)
+    public record DiscResultPayload(
+            String recipientName,
+            String dominantType,
+            Integer dScore,
+            Integer iScore,
+            Integer sScore,
+            Integer cScore,
+            String targetUrl,
+            List<?> attachments // 🔥 ĐÃ THÊM: Để Backend nhét cái file PDF (hoặc link Cloudinary của file PDF) vào đây
+    ) implements NotificationPayload {}}
