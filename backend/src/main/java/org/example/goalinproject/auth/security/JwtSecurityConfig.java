@@ -9,6 +9,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import javax.crypto.spec.SecretKeySpec;
 
@@ -25,6 +27,7 @@ public class JwtSecurityConfig {
 
     @Bean
     public JwtDecoder jwtDecoder() {
+
         SecretKeySpec secretKeySpec = new SecretKeySpec(signerKey.getBytes(), "HS512");
 
         NimbusJwtDecoder nimbusJwtDecoder = NimbusJwtDecoder
@@ -34,12 +37,25 @@ public class JwtSecurityConfig {
 
         return token -> {
             Jwt jwt = nimbusJwtDecoder.decode(token);
+
+            // 1. Kiểm tra blacklist (Logout)
             if (invalidatedTokenRepository.existsById(jwt.getId())) {
                 throw new BadJwtException("Token đã bị vô hiệu hóa (Logout)");
             }
+
+            // 🔥 BƯỚC CHẶN: Nếu đang gọi các API Auth (như /refresh, /login) thì bỏ qua việc check Redis
+            ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            if (attributes != null) {
+                String path = attributes.getRequest().getRequestURI();
+                if (path.contains("/auth/refresh") || path.contains("/auth/login") || path.contains("/auth/logout")) {
+                    log.info("jwtDecoder");
+                    return jwt; // Cho đi thẳng vào Controller để xử lý cấp token mới
+                }
+            }
+
+            // 2. Nếu là API bình thường thì mới check Redis (Single-device)
             Long userId = jwt.getClaim("userId");
             if (userId != null) {
-                // 🔥 THÊM TRY-CATCH: Bảo vệ luồng filter nếu Redis sập
                 try {
                     String redisKey = "user:active_token:" + userId;
                     String activeToken = redisTemplate.opsForValue().get(redisKey);
@@ -50,7 +66,7 @@ public class JwtSecurityConfig {
                 } catch (org.springframework.data.redis.RedisConnectionFailureException e) {
                     log.warn("⚠️ Redis đang sập, bỏ qua tính năng check Multi-device cho User {}", userId);
                 } catch (BadJwtException e) {
-                    throw e;
+                    throw e; // Ném thẳng ra ngoài để xử lý
                 } catch (Exception e) {
                     log.warn("⚠️ Lỗi kiểm tra Redis: {}", e.getMessage());
                 }
