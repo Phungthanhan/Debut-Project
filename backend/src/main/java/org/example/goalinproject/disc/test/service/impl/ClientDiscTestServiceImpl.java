@@ -671,6 +671,7 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
                 .createdAt(attempt.getCreatedAt())
                 .hasHollandTest(hasHolland)
                 .linkedSurveyId(surveyId)
+                .pdfUrl(attempt.getReportPdfPath()) // 🔥 ĐÃ THÊM: Rót link PDF từ Database vào DTO
                 .build();
     }
 
@@ -799,6 +800,30 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
             // 2. Lấy chi tiết kết quả
             DiscResultDetailResponse detail = this.getResultDetail(userId, resultId);
 
+            // =========================================================
+            // 🌟 LOGIC XỬ LÝ PDF AN TOÀN TỐI ĐA (GRACEFUL FALLBACK)
+            // =========================================================
+            String finalPdfUrl = detail.getPdfUrl();
+
+            if (finalPdfUrl == null || finalPdfUrl.isEmpty()) {
+                // Kiểm tra xem AI đã phân tích xong chưa?
+                if (detail.getDetailedReport() != null) {
+                    try {
+                        log.info("AI đã phân tích xong nhưng chưa xuất PDF. Tiến hành render PDF...");
+                        // Render PDF (Thymeleaf) và ném lên Cloudinary
+                        this.getReportPdf(userId, resultId);
+
+                        // Lấy lại detail để cập nhật URL mới nhất
+                        DiscResultDetailResponse refreshedDetail = this.getResultDetail(userId, resultId);
+                        finalPdfUrl = refreshedDetail.getPdfUrl();
+                    } catch (Exception e) {
+                        log.error("Lỗi khi render PDF (Email vẫn sẽ gửi nhưng KHÔNG đính kèm file): {}", e.getMessage());
+                    }
+                } else {
+                    log.warn("Báo cáo DISC của User {} chưa được AI xử lý xong. Sẽ gửi mail kết quả sơ bộ không đính kèm PDF.", userId);
+                }
+            }
+
             // 3. Xử lý tên nhóm tính cách
             String dominantName = detail.getDominantType();
             dominantName = switch (dominantName != null ? dominantName : "") {
@@ -820,34 +845,30 @@ public class ClientDiscTestServiceImpl implements ClientDiscTestService {
 
             String targetUrl = frontendUrl + "/disc/my-results";
 
-            // ==========================================
-            // 🔥 XỬ LÝ FILE ĐÍNH KÈM (PDF) CHO BREVO
-            // ==========================================
+            // 5. Đóng gói Attachment (Chỉ đính kèm khi thực sự có link PDF)
             List<Map<String, String>> attachments = new ArrayList<>();
-
-            // Giả sử sếp có link Cloudinary của file PDF lưu trong detail (Sếp đổi tên hàm getPdfUrl() cho khớp với DTO thực tế nhé)
-            // Nếu hệ thống đang tự build PDF rồi lưu link, thì sếp lấy link đó nhét vào đây:
-            if (detail.getPdfUrl() != null && !detail.getPdfUrl().isEmpty()) {
+            if (finalPdfUrl != null && !finalPdfUrl.isEmpty()) {
                 Map<String, String> pdfFile = new HashMap<>();
-                pdfFile.put("url", detail.getPdfUrl());
+                pdfFile.put("url", finalPdfUrl);
+                // Xóa dấu cách trong tên file để tránh lỗi tải về ở một số trình duyệt
                 pdfFile.put("name", "Ket_Qua_DISC_" + user.getFullName().replace(" ", "_") + ".pdf");
                 attachments.add(pdfFile);
             }
 
-            // 🌟 5. ĐÓNG GÓI VÀO PAYLOAD CHUYÊN DỤNG (ĐÃ ĐỦ 8 THAM SỐ)
+            // 🌟 6. ĐÓNG GÓI VÀO PAYLOAD CHUYÊN DỤNG
             NotificationPayloads.DiscResultPayload payload = new NotificationPayloads.DiscResultPayload(
                     user.getFullName(),
                     dominantName,
                     d, i, s, c,
                     targetUrl,
-                    attachments // 🔥 ĐÃ SỬA: Truyền cái rổ đựng file PDF vào tham số thứ 8
+                    attachments
             );
 
-            // 6. Đẩy vào Facade (Queue)
+            // 7. Đẩy vào Facade (Queue)
             notificationFacadeService.sendNotification(
                     userId,
                     "📄 Kết quả bài Test DISC của bạn",
-                    "Báo cáo phân tích tính cách DISC của bạn đã sẵn sàng. Vui lòng kiểm tra email để tải file PDF.",
+                    "Kết quả phân tích tính cách DISC của bạn đã có trên hệ thống. Vui lòng truy cập để xem chi tiết.",
                     targetUrl,
                     NotificationType.DISC_RESULT_REPORT,
                     NotificationChannel.WEB_AND_EMAIL,
