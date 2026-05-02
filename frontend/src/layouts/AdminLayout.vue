@@ -116,19 +116,7 @@ const hasPermission = (permissionCode: string) => {
           >
 
         </el-sub-menu>
-
-        <el-sub-menu
-          index="/operator"
-          v-if="hasPermission('OPERATING_ACTION_EXECUTE')"
-        >
-          <template #title>
-            <el-icon><VideoCamera /></el-icon>
-            <span>Vận hành Lớp học</span>
-          </template>
-          <el-menu-item index="/operator/dashboard">
-            <el-icon><VideoPlay /></el-icon>Lịch trực của tôi
-          </el-menu-item>
-        </el-sub-menu>
+        
       </el-menu>
     </el-aside>
 
