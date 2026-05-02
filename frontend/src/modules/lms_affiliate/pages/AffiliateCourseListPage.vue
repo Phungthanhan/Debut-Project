@@ -77,13 +77,39 @@ import { useLmsAffiliateStore } from "@/modules/lms_affiliate/stores/lms_affilia
 const lmsStore = useLmsAffiliateStore();
 const router = useRouter();
 
+onMounted(async () => {
+  // 🔥 Gọi song song 2 API: Lấy danh sách khóa học VÀ Lấy lộ trình riêng của User
+  await Promise.all([
+    lmsStore.fetchCourses(),
+    lmsStore.fetchMyLearningPath()
+  ]);
+});
+
 // ==========================================
 // 🌟 LOGIC CHIA 2 MẢNG DỮ LIỆU TỪ BACKEND
 // ==========================================
-const pathCourses = computed(() => {
-  return lmsStore.myCourses.filter((c: any) => c.isInPath === true || c.is_in_path === true);
+
+// 1. Tạo một Set chứa ID của tất cả khóa học nằm trong LỘ TRÌNH ĐƯỢC GẮN CHO USER
+const userAssignedCourseIds = computed(() => {
+  const ids = new Set<number>();
+  if (lmsStore.myLearningPaths && lmsStore.myLearningPaths.length > 0) {
+    lmsStore.myLearningPaths.forEach((path: any) => {
+      if (path.courses && Array.isArray(path.courses)) {
+        path.courses.forEach((c: any) => {
+          if (c.courseId) ids.add(c.courseId);
+        });
+      }
+    });
+  }
+  return Array.from(ids);
 });
 
+// 2. Lọc Khóa học trong lộ trình: CHỈ LẤY những khóa có ID khớp với danh sách trên
+const pathCourses = computed(() => {
+  return lmsStore.myCourses.filter((c: any) => userAssignedCourseIds.value.includes(c.id));
+});
+
+// 3. Lọc Khóa học Public: Giữ nguyên logic cũ (Chỉ lấy những khóa không bị khóa vào bất kỳ lộ trình nào)
 const publicCourses = computed(() => {
   return lmsStore.myCourses.filter((c: any) => c.isInPath === false || c.is_in_path === false || c.isInPath === undefined);
 });
@@ -93,10 +119,6 @@ const publicCourses = computed(() => {
 const getCourseImage = (course: any) => {
   return course.thumbnail_url || course.thumbnailUrl || course.thumbnail || course.image_url || course.imageUrl || course.image || null;
 };
-
-onMounted(() => {
-  lmsStore.fetchCourses();
-});
 
 // ==========================================
 // 🌟 COMPONENT CON: COURSE CARD (Tránh lặp code html)
