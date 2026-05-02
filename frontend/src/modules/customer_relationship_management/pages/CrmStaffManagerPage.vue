@@ -10,7 +10,7 @@
           <TabCapacity />
         </el-tab-pane>
 
-        <el-tab-pane label="📡 Radar Sức Chứa (Luồng)" name="radar">
+        <el-tab-pane label="Radar Sức Chứa (Luồng)" name="radar">
           <TabRadar />
         </el-tab-pane>
 
