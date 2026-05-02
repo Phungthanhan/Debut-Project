@@ -162,11 +162,28 @@ public class CrmWorkflowExecutionService {
                 if (providerIdStr == null || providerIdStr.isEmpty()) {
                     throw new RuntimeException("Mẫu Email này chưa được đồng bộ ID từ Brevo!");
                 }
+                // ... code phía trên giữ nguyên ...
                 Long actualBrevoTemplateId = Long.valueOf(providerIdStr);
 
-                Map<String, Object> dynamicVariables = buildDynamicVariablesForLead(lead, template.getRequiredVariables());
+                // 🌟 NINJA FIX: ĐỌC CẤU HÌNH TỪ COMBOBOX (GIAO DIỆN) 🌟
+                Map<String, Object> dynamicVariables = new HashMap<>();
+                if (config.containsKey("paramMapping") && config.get("paramMapping") != null) {
+                    Map<String, String> paramMapping = (Map<String, String>) config.get("paramMapping");
+                    for (Map.Entry<String, String> entry : paramMapping.entrySet()) {
+                        String brevoVarName = entry.getKey();     // Ví dụ: recipientName
+                        String rawMappedValue = entry.getValue(); // Ví dụ: {{ lead.fullName }}
+
+                        // Dịch mã Combobox thành dữ liệu thật của khách hàng
+                        String finalValue = resolveTemplateValue(rawMappedValue, lead);
+                        dynamicVariables.put(brevoVarName, finalValue);
+                    }
+                } else {
+                    // Fallback: Nếu không có cấu hình từ UI, dùng hàm cũ của bạn
+                    dynamicVariables = buildDynamicVariablesForLead(lead, template.getRequiredVariables());
+                }
 
                 log.info("📧 Đẩy lệnh gửi Email (ID thật trên Brevo: {}) cho Lead ID {}", actualBrevoTemplateId, lead.getId());
+                // ... code phía dưới giữ nguyên ...
 
                 // 🌟 Đóng gói Payload
                 NotificationPayloads.CustomCampaignPayload payload = new NotificationPayloads.CustomCampaignPayload(
@@ -208,11 +225,12 @@ public class CrmWorkflowExecutionService {
                         && Boolean.parseBoolean(config.get("workingHoursOnly").toString());
 
                 int duration = durationObj != null ? Integer.parseInt(durationObj.toString()) : 0;
-                String unit = unitObj != null ? unitObj.toString() : "DAYS";
+
+                // 🌟 FIX 1: Ép kiểu IN HOA và xóa khoảng trắng để chống lỗi Frontend
+                String unit = unitObj != null ? unitObj.toString().trim().toUpperCase() : "DAYS";
 
                 log.info("⏳ Khách ID {} sẽ chờ {} {} trước khi đi tiếp.", enrollment.getLeadId(), duration, unit);
 
-                // 🌟 BƯỚC 2: Cộng thời gian bình thường
                 if ("MINUTES".equals(unit)) {
                     nextExecuteAt = now.plusMinutes(duration);
                 } else if ("HOURS".equals(unit)) {
@@ -373,5 +391,42 @@ public class CrmWorkflowExecutionService {
             }
         }
         return params;
+    }
+
+
+    // =========================================================================
+    // HÀM PHỤ TRỢ (HELPER METHODS)
+    // =========================================================================
+
+    // 🌟 HÀM MỚI DỊCH BIẾN TỪ COMBOBOX
+    private String resolveTemplateValue(String rawValue, CrmLead lead) {
+        if (rawValue == null || rawValue.isEmpty()) return "";
+        String resolved = rawValue;
+
+        // Dịch biến Họ và Tên
+        if (resolved.contains("{{ lead.fullName }}")) {
+            String name = lead.getFullName() != null ? lead.getFullName() : "Quý khách";
+            resolved = resolved.replace("{{ lead.fullName }}", name);
+        }
+
+        // Dịch biến Số điện thoại
+        if (resolved.contains("{{ lead.phone }}")) {
+            String phone = lead.getPhone() != null ? lead.getPhone() : "";
+            resolved = resolved.replace("{{ lead.phone }}", phone);
+        }
+
+        // Dịch biến Doanh thu
+        if (resolved.contains("{{ lead.expectedRevenue }}")) {
+            String rev = lead.getExpectedRevenue() != null ? lead.getExpectedRevenue().toString() : "0";
+            resolved = resolved.replace("{{ lead.expectedRevenue }}", rev);
+        }
+
+        // Dịch biến Hệ thống (Ngày hiện tại)
+        if (resolved.contains("{{ system.currentDate }}")) {
+            java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+            resolved = resolved.replace("{{ system.currentDate }}", java.time.LocalDate.now().format(formatter));
+        }
+
+        return resolved;
     }
 }
