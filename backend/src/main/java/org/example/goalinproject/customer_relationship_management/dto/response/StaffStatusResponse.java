@@ -10,6 +10,7 @@ import java.util.Set;
 @Builder
 public class StaffStatusResponse {
     private Long userId;
+    private String email;
     private String staffName;
     private Integer maxLeadsCapacity; // Sức chứa tổng cũ (Có thể cân nhắc xóa sau nếu không dùng)
     private Integer currentLeadsCount;

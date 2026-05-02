@@ -43,8 +43,12 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     @Transactional(readOnly = true)
     public List<StaffStatusResponse> getAllStaffStatus() {
         List<CrmSaleProfile> profiles = saleProfileRepository.findAll();
+        Set<Long> userIds = profiles.stream().map(CrmSaleProfile::getUserId).collect(Collectors.toSet());
+        Map<Long, User> userMap = userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, u -> u));
 
         return profiles.stream().map(profile -> {
+            User user = userMap.get(profile.getUserId());
             List<CrmSalePipelineConfig> configs = pipelineConfigRepository.findByUserId(profile.getUserId());
 
             List<StaffStatusResponse.PipelineCapacityDto> pipelineConfigs = configs.stream().map(c ->
@@ -56,6 +60,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
 
             return StaffStatusResponse.builder()
                     .userId(profile.getUserId())
+                    .email(user != null ? user.getEmail() : "N/A")
                     .maxLeadsCapacity(profile.getMaxLeadsCapacity())
                     .currentLeadsCount(profile.getCurrentLeadsCount())
                     .isAutoReceive(profile.getIsAutoReceive())
@@ -899,15 +904,15 @@ public class CrmManagerServiceImpl implements CrmManagerService {
 
         return activeUsers.stream()
                 .filter(u -> {
-                    // Kiểm tra xem user có quyền liên quan đến CRM chưa
-                    boolean hasCrmRole = u.getRoles().stream()
-                            .anyMatch(r -> r.getName().equals("SALE") || r.getName().equals("OFFICE_STAFF"));
-
-                    // Loại bỏ hoàn toàn role STUDENT ra khỏi danh sách
-                    boolean isStudent = u.getRoles().stream()
-                            .anyMatch(r -> r.getName().equals("STUDENT"));
-
-                    return !hasCrmRole && !isStudent;
+                    // 1. Phải là System Role (Nhân viên/Admin...)
+                    boolean isSystemStaff = u.getRoles().stream().anyMatch(r -> Boolean.TRUE.equals(r.getIsSystemRole()));
+                    // 2. Không được là SUPER_ADMIN
+                    boolean isSuperAdmin = u.getRoles().stream().anyMatch(r -> r.getName().equals("SUPER_ADMIN"));
+                    // 3. Không được là STUDENT
+                    boolean isStudent = u.getRoles().stream().anyMatch(r -> r.getName().equals("STUDENT"));
+                    // 4. Chưa có quyền CRM
+                    boolean hasCrmRole = u.getRoles().stream().anyMatch(r -> r.getName().equals("SALE") || r.getName().equals("OFFICE_STAFF"));
+                    return isSystemStaff && !isSuperAdmin && !isStudent && !hasCrmRole;
                 })
                 .map(u -> NoRoleUserResponse.builder()
                         .id(u.getId())
@@ -963,14 +968,15 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         List<User> activeUsers = userRepository.findByStatus(UserStatus.ACTIVE);
 
         return activeUsers.stream()
-                .filter(u -> u.getRoles().stream().noneMatch(r ->
-                        r.getName().equals("SALE") ||
-                                r.getName().equals("OFFICE_STAFF") ||
-                                r.getName().equals("STUDENT"))) // Chặn Student
-                .filter(u ->
-                        (u.getEmail() != null && u.getEmail().toLowerCase().contains(lowerKeyword)) ||
-                                (u.getFullName() != null && u.getFullName().toLowerCase().contains(lowerKeyword))
-                )
+                .filter(u -> {
+                    boolean isSystemStaff = u.getRoles().stream().anyMatch(r -> Boolean.TRUE.equals(r.getIsSystemRole()));
+                    boolean isSuperAdmin = u.getRoles().stream().anyMatch(r -> r.getName().equals("SUPER_ADMIN"));
+                    boolean isStudent = u.getRoles().stream().anyMatch(r -> r.getName().equals("STUDENT"));
+                    boolean hasCrmRole = u.getRoles().stream().anyMatch(r -> r.getName().equals("SALE") || r.getName().equals("OFFICE_STAFF"));
+                    return isSystemStaff && !isSuperAdmin && !isStudent && !hasCrmRole;
+                })
+                .filter(u -> (u.getEmail() != null && u.getEmail().toLowerCase().contains(lowerKeyword)) ||
+                        (u.getFullName() != null && u.getFullName().toLowerCase().contains(lowerKeyword)))
                 .limit(20)
                 .map(u -> NoRoleUserResponse.builder()
                         .id(u.getId())
