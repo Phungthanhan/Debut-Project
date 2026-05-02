@@ -69,7 +69,7 @@ export const navigateFromNotification = (actionType: string, payloadData: any = 
       router.push(`/enrollment/certificates`);
       break;
     case 'DISC_RESULT_REPORT':
-      router.push(`/enrollment/disc-test/result`); 
+      router.push(`/disc/my-results`); 
       break;
 
     // =========================================================
