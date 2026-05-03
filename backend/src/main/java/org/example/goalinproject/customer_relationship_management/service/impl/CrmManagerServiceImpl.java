@@ -115,7 +115,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
     public void reassignLeads(List<Long> leadIds, Long newAssigneeId, Long managerId) {
         List<CrmLead> leads = crmLeadRepository.findAllById(leadIds);
 
-        // 1. Validate người nhận
         CrmSaleProfile newAssigneeProfile = saleProfileRepository.findByUserId(newAssigneeId)
                 .orElseThrow(() -> new RuntimeException("LỖI: Nhân viên được chọn (ID #" + newAssigneeId + ") chưa được cấp không gian làm việc (Profile) Sale CRM."));
 
@@ -126,7 +125,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                     ? lead.getFullName()
                     : (lead.getPhone() != null ? lead.getPhone() : "Khách ID #" + lead.getId());
 
-            // 2. Chặn khách đã Đóng (Won/Lost)
             CrmStage stage = crmStageRepository.findById(lead.getStageId()).orElse(null);
             if (stage != null && (Boolean.TRUE.equals(stage.getIsWonStage()) || Boolean.TRUE.equals(stage.getIsLostStage()))) {
                 throw new RuntimeException("LỖI: Khách hàng '" + leadName + "' đã đóng (Thành công/Thất bại), tuyệt đối không được chuyển!");
@@ -134,33 +132,26 @@ public class CrmManagerServiceImpl implements CrmManagerService {
 
             Long oldAssigneeId = lead.getAssignedTo();
 
-            // 3. Chặn chuyển cho chính mình
             if (newAssigneeId.equals(oldAssigneeId)) {
                 throw new RuntimeException("LỖI: Khách hàng '" + leadName + "' đang được chăm sóc bởi chính Sale này. Không thể tự chuyển cho chính mình!");
             }
 
-            // 4. Kiểm tra phân quyền Luồng (Pipeline)
             CrmSalePipelineConfig config = pipelineConfigRepository.findByUserIdAndPipelineId(newAssigneeId, lead.getPipelineId())
                     .orElseThrow(() -> new RuntimeException("LỖI PHÂN QUYỀN: Sale nhận (ID #" + newAssigneeId + ") KHÔNG ĐƯỢC PHÉP truy cập vào luồng của khách hàng '" + leadName + "'."));
 
-            // 5. Kiểm tra sức chứa tại Luồng đó (Local Capacity)
             int currentInPipeline = crmLeadRepository.countActiveLeadsForSaleInPipeline(newAssigneeId, lead.getPipelineId());
             if (currentInPipeline + transferredCount >= config.getMaxCapacity()) {
                 throw new RuntimeException("LỖI SỨC CHỨA: Quá trình chuyển thất bại vì Sale nhận (ID #" + newAssigneeId + ") sẽ bị VƯỢT mức trần cho phép tại luồng này (" + config.getMaxCapacity() + " khách).");
             }
 
-            // 6. Rút khách khỏi người cũ (Nếu khách đang có chủ)
             if (oldAssigneeId != null) {
-                // 🌟 CHỈ DÙNG ATOMIC UPDATE: Nhanh, chuẩn, chống Race Condition
                 saleProfileRepository.updateCapacityAtomic(oldAssigneeId, -1);
             }
 
-            // 7. Giao khách cho người mới
             lead.setAssignedTo(newAssigneeId);
-            lead.setSlaDeadline(LocalDateTime.now().plusHours(4)); // Bắt buộc tương tác trong 4 giờ
+            lead.setSlaDeadline(LocalDateTime.now().plusHours(4));
             transferredCount++;
 
-            // 8. Ghi Audit Log
             String sourceName = oldAssigneeId != null ? "Sale #" + oldAssigneeId : "Ao chung";
             auditLogRepository.save(CrmAuditLog.builder()
                     .actionType("REASSIGN_LEAD")
@@ -171,14 +162,11 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                     .build());
         }
 
-        // 9. Kiểm tra sức chứa Tổng (Global Capacity)
         if (newAssigneeProfile.getCurrentLeadsCount() + transferredCount > newAssigneeProfile.getMaxLeadsCapacity()) {
             throw new RuntimeException("LỖI SỨC CHỨA TỔNG: Chuyển " + transferredCount + " khách sẽ làm Sale nhận vượt quá Tổng sức chứa tối đa (" + newAssigneeProfile.getMaxLeadsCapacity() + " khách). Hãy tăng sức chứa tổng trước khi chuyển!");
         }
 
-        // 10. Lưu đồng loạt xuống DB
         if (transferredCount > 0) {
-            // 🌟 CHỈ DÙNG ATOMIC UPDATE ĐỂ CỘNG SỨC CHỨA CHO NGƯỜI MỚI
             saleProfileRepository.updateCapacityAtomic(newAssigneeId, transferredCount);
         }
 
@@ -837,7 +825,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
 
         notificationFacadeService.sendNotification(
                 targetUser.getId(),
-                "🎉 Chào mừng đến với đội Sale!",
+                "Chào mừng đến với đội Sale!",
                 "Tài khoản của bạn đã được cấu hình cấp quyền Sale thành công. Hãy bắt đầu nhận số thôi nào!",
                 "/crm/workspace",
                 NotificationType.SYSTEM,
@@ -896,7 +884,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         }
     }
 
-    // 🌟 FIX LỖI: Chặn role STUDENT không cho hiện lên danh sách Cấp hàng loạt
     @Override
     @Transactional(readOnly = true)
     public List<NoRoleUserResponse> getUsersWithoutCrmRole() {
@@ -904,19 +891,15 @@ public class CrmManagerServiceImpl implements CrmManagerService {
 
         return activeUsers.stream()
                 .filter(u -> {
-                    // 1. Phải là System Role (Nhân viên/Admin...)
                     boolean isSystemStaff = u.getRoles().stream().anyMatch(r -> Boolean.TRUE.equals(r.getIsSystemRole()));
-                    // 2. Không được là SUPER_ADMIN
                     boolean isSuperAdmin = u.getRoles().stream().anyMatch(r -> r.getName().equals("SUPER_ADMIN"));
-                    // 3. Không được là STUDENT
                     boolean isStudent = u.getRoles().stream().anyMatch(r -> r.getName().equals("STUDENT"));
-                    // 4. Chưa có quyền CRM
-                    boolean hasCrmRole = u.getRoles().stream().anyMatch(r -> r.getName().equals("SALE") || r.getName().equals("OFFICE_STAFF"));
+                    // 🌟 CHỈ KIỂM TRA QUYỀN SALE
+                    boolean hasCrmRole = u.getRoles().stream().anyMatch(r -> r.getName().equals("SALE"));
                     return isSystemStaff && !isSuperAdmin && !isStudent && !hasCrmRole;
                 })
                 .map(u -> NoRoleUserResponse.builder()
                         .id(u.getId())
-                        .fullName(u.getFullName())
                         .email(u.getEmail())
                         .build())
                 .collect(Collectors.toList());
@@ -929,8 +912,13 @@ public class CrmManagerServiceImpl implements CrmManagerService {
             throw new RuntimeException("Chưa chọn người dùng nào.");
         }
 
-        Role targetRole = roleRepository.findByName(request.getRoleName().toUpperCase())
-                .orElseThrow(() -> new RuntimeException("Lỗi: Quyền '" + request.getRoleName() + "' không tồn tại trong hệ thống."));
+        // 🌟 BẢO MẬT: Chặn cứng chỉ cho phép cấp quyền SALE
+        if (!request.getRoleName().equalsIgnoreCase("SALE")) {
+            throw new RuntimeException("Lỗi: Hiện tại hệ thống chỉ hỗ trợ cấp quyền SALE.");
+        }
+
+        Role targetRole = roleRepository.findByName("SALE")
+                .orElseThrow(() -> new RuntimeException("Lỗi: Quyền SALE không tồn tại trong hệ thống."));
 
         List<User> users = userRepository.findAllById(request.getUserIds());
 
@@ -951,7 +939,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
 
             auditLogRepository.save(CrmAuditLog.builder()
                     .actionType("ASSIGN_ROLE")
-                    .description("Cấp quyền " + request.getRoleName() + " cho User #" + user.getId())
+                    .description("Cấp quyền SALE cho User #" + user.getId())
                     .targetUserId(user.getId())
                     .createdBy(adminId)
                     .build());
@@ -960,7 +948,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
         userRepository.saveAll(users);
     }
 
-    // 🌟 FIX LỖI: Chặn role STUDENT không cho hiện lên danh sách Gán thủ công (Tìm kiếm)
     @Override
     @Transactional(readOnly = true)
     public List<NoRoleUserResponse> searchUsersWithoutCrmRole(String keyword) {
@@ -972,7 +959,8 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                     boolean isSystemStaff = u.getRoles().stream().anyMatch(r -> Boolean.TRUE.equals(r.getIsSystemRole()));
                     boolean isSuperAdmin = u.getRoles().stream().anyMatch(r -> r.getName().equals("SUPER_ADMIN"));
                     boolean isStudent = u.getRoles().stream().anyMatch(r -> r.getName().equals("STUDENT"));
-                    boolean hasCrmRole = u.getRoles().stream().anyMatch(r -> r.getName().equals("SALE") || r.getName().equals("OFFICE_STAFF"));
+                    // 🌟 CHỈ KIỂM TRA QUYỀN SALE
+                    boolean hasCrmRole = u.getRoles().stream().anyMatch(r -> r.getName().equals("SALE"));
                     return isSystemStaff && !isSuperAdmin && !isStudent && !hasCrmRole;
                 })
                 .filter(u -> (u.getEmail() != null && u.getEmail().toLowerCase().contains(lowerKeyword)) ||
@@ -980,7 +968,6 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                 .limit(20)
                 .map(u -> NoRoleUserResponse.builder()
                         .id(u.getId())
-                        .fullName(u.getFullName())
                         .email(u.getEmail())
                         .build())
                 .collect(Collectors.toList());

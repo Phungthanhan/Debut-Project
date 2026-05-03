@@ -27,6 +27,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -42,12 +43,31 @@ public class CrmLeadPoolServiceImpl implements CrmLeadPoolService {
 
     private final StringRedisTemplate redisTemplate;
     private static final String DISTRIBUTE_LOCK_KEY = "CRM_AUTO_DISTRIBUTE_LOCK";
+    private final UserRepository userRepository;
 
     @Override
     @Transactional(readOnly = true)
     public Page<LeadListResponse> getUnassignedLeads(LeadSearchRequest request, Pageable pageable) {
-        // Tận dụng lại hàm search động đã viết ở Nhóm 1
-        return crmLeadRepository.searchLeadsDynamic(request, pageable);
+        Page<LeadListResponse> page = crmLeadRepository.searchLeadsDynamic(request, pageable);
+
+        // 🌟 BATCH FETCHING: Gom ID nhân viên và map Email (Tương tự bên Admin)
+        Set<Long> assigneeIds = page.getContent().stream()
+                .map(LeadListResponse::getAssignedTo)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        if (!assigneeIds.isEmpty()) {
+            Map<Long, String> emailMap = userRepository.findAllById(assigneeIds).stream()
+                    .collect(Collectors.toMap(User::getId, User::getEmail));
+
+            page.getContent().forEach(dto -> {
+                if (dto.getAssignedTo() != null) {
+                    dto.setAssigneeEmail(emailMap.getOrDefault(dto.getAssignedTo(), "N/A"));
+                }
+            });
+        }
+
+        return page;
     }
 
     @Override
