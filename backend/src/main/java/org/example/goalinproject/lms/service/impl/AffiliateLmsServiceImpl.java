@@ -1348,6 +1348,11 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         if (request.getPathId() != null) {
             path = pathRepository.findById(request.getPathId())
                     .orElseThrow(() -> new RuntimeException("Lộ trình học tập không tồn tại!"));
+
+            long courseCount = pathCourseRepository.countByPathId(request.getPathId());
+            if (courseCount == 0) {
+                throw new RuntimeException("Lộ trình này chưa có khóa học nào! Vui lòng thêm khóa học trước khi gán cho nhân viên.");
+            }
         }
 
         AffiliateProfile profile = profileRepository.findByUserId(request.getUserId());
@@ -1406,6 +1411,11 @@ public class AffiliateLmsServiceImpl implements AffiliateLmsService {
         if (request.getPathId() != null) {
             path = pathRepository.findById(request.getPathId())
                     .orElseThrow(() -> new RuntimeException("Lộ trình học tập không tồn tại!"));
+
+            long courseCount = pathCourseRepository.countByPathId(request.getPathId());
+            if (courseCount == 0) {
+                throw new RuntimeException("Lộ trình này đang rỗng! Vui lòng thêm ít nhất 1 khóa học trước khi gán hàng loạt.");
+            }
         }
 
         LocalDateTime now = LocalDateTime.now();

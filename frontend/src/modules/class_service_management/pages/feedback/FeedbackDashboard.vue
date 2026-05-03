@@ -66,7 +66,7 @@ const tabs = [
                         <span class="p-2 bg-blue-100 rounded-xl">
                             <BarChart3 class="w-6 h-6 text-blue-600" />
                         </span>
-                        Thống Kê Feedback
+                        Thống Kê phản hồi
                     </h1>
                     <p class="text-sm text-gray-400 mt-1">Tổng quan chất lượng đào tạo và phản hồi từ học viên.</p>
                 </div>
@@ -104,7 +104,7 @@ const tabs = [
                             <div class="p-2 bg-white/20 rounded-xl">
                                 <Star class="w-6 h-6 fill-white" />
                             </div>
-                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/20">trung bình / 5★</span>
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/20">Trung bình / 5★</span>
                         </div>
                         <p class="text-white/70 text-xs font-medium mb-0.5">TB Lớp học</p>
                         <p class="text-3xl font-bold tracking-tight">{{ stats.avgClassRating }}</p>
@@ -120,7 +120,7 @@ const tabs = [
                             <div class="p-2 bg-white/20 rounded-xl">
                                 <Users class="w-6 h-6" />
                             </div>
-                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/20">trung bình / 5★</span>
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/20">Trung bình / 5★</span>
                         </div>
                         <p class="text-white/70 text-xs font-medium mb-0.5">TB Giảng viên</p>
                         <p class="text-3xl font-bold tracking-tight">{{ stats.avgMentorRating }}</p>
@@ -136,7 +136,7 @@ const tabs = [
                             <div class="p-2 bg-white/20 rounded-xl">
                                 <CalendarDays class="w-6 h-6" />
                             </div>
-                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/20">tháng này</span>
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/20">Tháng này</span>
                         </div>
                         <p class="text-white/70 text-xs font-medium mb-0.5">Feedback mới</p>
                         <p class="text-3xl font-bold tracking-tight">+{{ stats.feedbacksThisMonth }}</p>

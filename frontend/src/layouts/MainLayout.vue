@@ -117,7 +117,7 @@ onMounted(() => {
         >
           <el-menu-item index="/admin/dashboard">
             <el-icon><HomeFilled /></el-icon>
-            <template #title><span class="menu-text">Dashboard Tổng quan</span></template>
+            <template #title><span class="menu-text">Trang chủ tổng quan</span></template>
           </el-menu-item>
 
           <el-sub-menu index="lms-education">
@@ -143,7 +143,7 @@ onMounted(() => {
             </el-menu-item>
             <el-menu-item index="/admin/disc/surveys">
               <el-icon><Files /></el-icon>
-              <template #title><span class="menu-text">Quản lý Form khảo sát</span></template>
+              <template #title><span class="menu-text">Quản lý khung khảo sát</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/disc/holland-questions">
               <el-icon><Collection /></el-icon>
@@ -234,13 +234,13 @@ onMounted(() => {
           <el-sub-menu index="/feedback">
             <template #title>
               <el-icon><ChatLineRound /></el-icon>
-              <span class="menu-text">Quản lý Feedback</span>
+              <span class="menu-text">Quản lý đánh giá</span>
             </template>
             <el-menu-item index="/admin/feedback-forms">
-              <template #title><span class="menu-text">Danh sách Form</span></template>
+              <template #title><span class="menu-text">Thiết lập đánh giá</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/feedback-dashboard">
-              <template #title><span class="menu-text">Thống kê Feedback</span></template>
+              <template #title><span class="menu-text">Thống kê phản hồi</span></template>
             </el-menu-item>
           </el-sub-menu>
 
@@ -261,7 +261,7 @@ onMounted(() => {
           <el-sub-menu>
             <template #title>
               <el-icon><Award /></el-icon>
-              <span class="menu-text">Quản lý Affiliate</span>
+              <span class="menu-text">Quản lý học tập nội bộ</span>
             </template>
             <el-menu-item index="/admin/lms-questions">
               <el-icon><Award /></el-icon>
@@ -273,11 +273,11 @@ onMounted(() => {
             </el-menu-item>
             <el-menu-item index="/admin/lms-paths">
               <el-icon><Award /></el-icon>
-              <template #title><span class="menu-text">Quản lý LMS Paths</span></template>
+              <template #title><span class="menu-text">Quản lý lộ trình</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/lms-assignments">
               <el-icon><Award /></el-icon>
-              <template #title><span class="menu-text">Quản lý LMS Assignments</span></template>
+              <template #title><span class="menu-text">Phân bổ lộ trình</span></template>
             </el-menu-item>
             <el-menu-item index="/admin/gamification-badges">
               <el-icon><Award /></el-icon>

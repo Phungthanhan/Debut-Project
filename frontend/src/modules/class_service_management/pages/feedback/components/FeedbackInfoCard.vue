@@ -52,8 +52,8 @@ const appliesToDisplay = computed(() => {
     </div>
     
     <div class="space-y-5">
-      <BaseInput v-model="form.code" label="Mã Form" disabled class="bg-gray-50 text-gray-500" />
-      <BaseInput v-model="form.name" label="Tên Form hiển thị" placeholder="Nhập tên form..." />
+      <BaseInput v-model="form.code" label="Mã đánh giá" disabled class="bg-gray-50 text-gray-500" />
+      <BaseInput v-model="form.name" label="Tên hiển thị" placeholder="Nhập tên form..." />
       
       <BaseInput 
         :model-value="appliesToDisplay" 

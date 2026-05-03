@@ -387,10 +387,12 @@ const onDrop = async (e: DragEvent, dropIndex: number) => {
   dragIndex.value = null;
 };
 
-// Lọc khóa học
+// Lọc và sắp xếp khóa học
 const filteredCourses = computed(() => {
   if (!store.courses) return [];
-  return store.courses
+
+  return [...store.courses]
+    .sort((a, b) => b.id - a.id) 
     .filter((course: any) => {
       const catId = course.categoryId || course.category_id;
       const matchSearch = course.title.toLowerCase().includes(searchQuery.value.toLowerCase());

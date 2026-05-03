@@ -117,6 +117,7 @@
               <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>
             </el-button>
             <el-button 
+              v-if="!(path.isDefaultForAffiliate || path.is_default_for_affiliate)"
               type="danger" 
               plain 
               class="!rounded-xl !h-10 !w-10 !px-0 !border-rose-100 !bg-rose-50 !text-rose-600 hover:!border-rose-200 hover:!bg-rose-100" 
@@ -382,15 +383,16 @@ const openEditPathModal = (path: any) => {
 const filteredPaths = computed(() => {
   if (!store.paths) return [];
   
-  return store.paths.filter((path: any) => {
-    const matchSearch = path.title.toLowerCase().includes(searchQuery.value.toLowerCase()) || 
-      (path.description && path.description.toLowerCase().includes(searchQuery.value.toLowerCase()));
-                        
-    const isDefault = path.isDefaultForAffiliate || path.is_default_for_affiliate || false;
-    const matchStatus = filterStatus.value === "" || path.status === filterStatus.value;
-    const matchDefault = filterDefault.value === "" || isDefault === filterDefault.value;
-
-    return matchSearch && matchDefault && matchStatus;
+  return [...store.paths]
+    .sort((a, b) => b.id - a.id)
+    .filter((path: any) => {
+      const matchSearch = path.title.toLowerCase().includes(searchQuery.value.toLowerCase()) || 
+        (path.description && path.description.toLowerCase().includes(searchQuery.value.toLowerCase()));
+                          
+      const isDefault = path.isDefaultForAffiliate || path.is_default_for_affiliate || false;
+      const matchStatus = filterStatus.value === "" || path.status === filterStatus.value;
+      const matchDefault = filterDefault.value === "" || isDefault === filterDefault.value;
+      return matchSearch && matchDefault && matchStatus;
   });
 });
 
@@ -483,14 +485,11 @@ const handleDeletePath = (path: any) => {
     "Xác nhận Xóa / Lưu trữ",
     { type: "warning", confirmButtonText: "Đồng ý", cancelButtonText: "Hủy" }
   ).then(async () => {
-    
-    // 1. Gọi API Xóa xuống Backend
-    await store.deletePath(path.id);
-    
-    ElMessage.success("Thao tác thành công!");
-    
-    // 2. 🔥 DÒNG QUAN TRỌNG NHẤT: Bắt Frontend tải lại danh sách mới ngay lập tức
-    await store.fetchPaths(); 
+    const success = await store.deletePath(path.id);
+    if (success) {
+      ElMessage.success("Thao tác thành công!");
+      await store.fetchPaths(); 
+    }
     
   }).catch(() => {});
 };
@@ -514,7 +513,11 @@ onMounted(() => {
 const availableCourses = computed(() => {
   if (!store.courses) return [];
   const currentCourseIds = store.currentPathCourses.map((c: any) => c.id);
-    return store.courses.filter((c: any) => !currentCourseIds.includes(c.id));
+  
+  return store.courses.filter((c: any) => 
+    !currentCourseIds.includes(c.id) && 
+    c.status !== 'HIDDEN'
+  );
 });
 
 const handleRestorePath = (path: any) => {

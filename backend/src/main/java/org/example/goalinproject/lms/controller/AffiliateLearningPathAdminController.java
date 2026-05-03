@@ -10,7 +10,6 @@ import org.example.goalinproject.lms.dto.request.CreatePathRequest;
 import org.example.goalinproject.lms.dto.response.AdminLmsDashboardResponse;
 import org.example.goalinproject.lms.dto.response.EmployeeTrainingProfileResponse;
 import org.example.goalinproject.lms.dto.response.LearningPathResponse;
-import org.example.goalinproject.lms.service.AffiliateAssignmentService;
 import org.example.goalinproject.lms.service.AffiliateLmsService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;

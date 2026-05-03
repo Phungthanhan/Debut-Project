@@ -161,8 +161,8 @@
         <el-button v-else type="info" class="w-full !rounded-xl !h-10 !font-bold !bg-slate-100 !text-slate-600 hover:!bg-slate-200 !border-none mt-2 shadow-none" @click="$emit('hide', course.id)">
           👁️‍🗨️ Ẩn khóa học này
         </el-button>
-        <el-button v-if="course.status === 'DRAFT'" type="danger" plain class="flex-1 !rounded-xl !h-10 !font-bold" @click="$emit('delete', course.id)">
-            🗑️ Xóa
+        <el-button v-if="course.status === 'DRAFT'" type="danger" plain class="w-full !rounded-xl !h-10 !font-bold mt-2 !ml-0" @click="$emit('delete', course.id)">
+          🗑️ Xóa
         </el-button>
       </div>
     </div>
