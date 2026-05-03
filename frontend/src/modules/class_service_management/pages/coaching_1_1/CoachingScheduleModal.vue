@@ -512,7 +512,7 @@ const handleScheduleSubmit = async () => {
     <CoachingDatePickerDialog v-model="showPicker" :initial-date="pickerInitialDate" :min-date="pickerMinDate" :max-date="pickerMaxDate" @confirm="onDateSelected" />
 </template>
 
-<style scoped>
+<style scoped lang="postcss">
 :deep(.coaching-schedule-modal) { @apply overflow-hidden rounded-[28px]; }
 :deep(.el-dialog__header) { @apply border-b border-slate-100 bg-white px-6 py-5; margin-right: 0 !important; }
 :deep(.el-dialog__body) { @apply bg-slate-50/60 px-4 py-0 sm:px-6; }

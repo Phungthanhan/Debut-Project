@@ -133,7 +133,7 @@
             <div class="flex items-center gap-4 flex-1 cursor-grab" @click="openEditLesson(lesson)">
               <div class="text-slate-300 hover:text-indigo-500 font-bold text-xl px-1">⋮⋮</div>
               <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-indigo-100 bg-indigo-50 text-sm font-black text-indigo-600">
-                {{ lesson.order_index || index + 1 }}
+                {{ index + 1 }}
               </div>
               <div class="flex-1">
                 <p class="font-extrabold text-slate-800 text-sm line-clamp-1 flex items-center gap-2" :title="lesson.title">

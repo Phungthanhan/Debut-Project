@@ -17,7 +17,7 @@ public interface AffiliateLessonRepository extends JpaRepository<AffiliateLesson
     List<AffiliateLesson> findByCourseIdOrderByOrderIndexAsc(Long courseId);
 
     // Tìm thứ tự (order_index) lớn nhất hiện tại của một Khóa học
-    @Query("SELECT COALESCE(MAX(l.orderIndex), -1) FROM AffiliateLesson l WHERE l.courseId = :courseId")
+    @Query("SELECT COALESCE(MAX(l.orderIndex), 0) FROM AffiliateLesson l WHERE l.courseId = :courseId")
     Integer findMaxOrderIndexByCourseId(@Param("courseId") Long courseId);
     long countByCourseId(Long courseId);
 
