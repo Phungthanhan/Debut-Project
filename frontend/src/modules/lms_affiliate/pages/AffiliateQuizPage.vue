@@ -26,7 +26,7 @@
     </div>
 
     <template v-else>
-      <div class="fixed inset-0 z-[9999] bg-slate-50 overflow-y-auto w-full h-full flex flex-col">
+      <div class="fixed inset-0 z-40 bg-slate-50 overflow-y-auto w-full h-full flex flex-col">
         <div
           class="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-50 transition-all duration-300 pb-24"
           :class="{ 'bg-red-50 border-red-200': isTimeRunningOut }"
@@ -238,8 +238,8 @@ const isTimeRunningOut = computed(() => timeLeft.value > 0 && timeLeft.value <= 
 // =======================================================
 const enterFullscreenAndStart = async () => {
   try {
-    const elem = quizContainer.value; 
-    if (!elem) return;
+    const elem = document.documentElement; 
+    
     if (elem.requestFullscreen) {
       await elem.requestFullscreen();
     } else if ((elem as any).webkitRequestFullscreen) { 
@@ -271,9 +271,11 @@ const exitFullscreenSafely = () => {
 };
 
 const executePunishment = async (reason: string) => {
-  if (isCheatingDetected.value || showResultModal.value || !isQuizStarted.value) return;
+  if (isCheatingDetected.value || showResultModal.value || !isQuizStarted.value || isAutoSubmitting.value) return;
+  
   isCheatingDetected.value = true;
   isAutoSubmitting.value = true; 
+  isQuizStarted.value = false; // 🌟 TẮT NGAY CỜ NÀY LẬP TỨC ĐỂ KHÔNG BỊ LẶP LOGIC
 
   if (timerInterval) clearInterval(timerInterval);
 
@@ -292,7 +294,11 @@ const executePunishment = async (reason: string) => {
   } catch (error) {}
 
   exitFullscreenSafely();
-  router.push({ name: 'AffiliateCourseDetail', params: { id: courseId } });
+  
+  // Delay một chút để thoát Fullscreen mượt mà rồi mới chuyển trang
+  setTimeout(() => {
+    router.push({ name: 'AffiliateCourseDetail', params: { id: courseId } });
+  }, 500);
 };
 
 const handleVisibilityChange = () => {
@@ -370,7 +376,7 @@ const forceSubmitDueToTimeout = () => {
   executeSubmit();
 };
 
-const confirmSubmit = () => {
+const confirmSubmit = () => {  
   const questions = store.currentQuiz?.questions || [];
   if (answeredCount.value < questions.length) {
     showErrors.value = true;
@@ -381,13 +387,18 @@ const confirmSubmit = () => {
     ).then(() => executeSubmit()).catch(() => {});
     return;
   }
+  
   ElMessageBox.confirm("Xác nhận nộp bài kiểm tra?", "Nộp bài", {
     confirmButtonText: "Nộp ngay", cancelButtonText: "Hủy", type: "info"
   }).then(() => executeSubmit()).catch(() => {});
 };
 
 const executeSubmit = async () => {
+  // 1. Dừng đếm ngược thời gian ngay lập tức
   if (timerInterval) clearInterval(timerInterval);
+  
+  // 2. CHỈ BẬT LOADING KHI THỰC SỰ GỌI API NỘP BÀI
+  isAutoSubmitting.value = true; 
 
   const realQuizId = getQuizId(store.currentQuiz);
   if (!realQuizId) {
@@ -395,14 +406,26 @@ const executeSubmit = async () => {
     return ElMessage.error("Lỗi: Không tìm thấy ID bài thi!");
   }
 
-  const result = await store.submitQuiz(realQuizId, buildPayload());
-  if (result) {
-    localStorage.removeItem(DRAFT_STORAGE_KEY.value); 
-    quizResult.value = result;
-    showResultModal.value = true;
+  try {
+    const result = await store.submitQuiz(realQuizId, buildPayload());
+    if (result) {
+      localStorage.removeItem(DRAFT_STORAGE_KEY.value); 
+      quizResult.value = result;
+      showResultModal.value = true;
+      isQuizStarted.value = false; // Tắt cờ chống gian lận
+      exitFullscreenSafely();
+    }
+  } catch (error) {
+    ElMessage.error("Không thể nộp bài. Phiên đăng nhập đã hết hạn hoặc có lỗi kết nối!");
+    isQuizStarted.value = false; // Tắt chống gian lận để thoát an toàn
     exitFullscreenSafely();
+    
+    setTimeout(() => {
+      router.push({ name: 'AffiliateCourseDetail', params: { id: courseId } });
+    }, 1000);
+  } finally {
+    isAutoSubmitting.value = false;
   }
-  isAutoSubmitting.value = false;
 };
 
 const handleFinishQuiz = () => {
