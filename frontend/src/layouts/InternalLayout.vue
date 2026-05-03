@@ -143,7 +143,6 @@ const menuItems = [
   // NHÓM CRM
   { title: 'Sales Dashboard', path: '/portal/crm/dashboard', icon: BarChart3, roles: ['ALL'] },
   { title: 'Smart Kanban', path: '/portal/crm/kanban', icon: KanbanSquare, roles: ['ALL'] },
-  { title: 'Ao Khách hàng', path: '/portal/crm/pool', icon: FolderOpen, roles: ['ALL'] },
   { title: 'Nhiệm vụ & Nhắc hẹn', path: '/portal/crm/tasks', icon: ListTodo, roles: ['ALL'] }
 ];
 

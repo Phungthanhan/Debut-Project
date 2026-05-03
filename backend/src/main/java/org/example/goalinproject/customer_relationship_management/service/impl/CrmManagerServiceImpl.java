@@ -51,6 +51,23 @@ public class CrmManagerServiceImpl implements CrmManagerService {
             User user = userMap.get(profile.getUserId());
             List<CrmSalePipelineConfig> configs = pipelineConfigRepository.findByUserId(profile.getUserId());
 
+            // 🌟 1. Lấy danh sách các luồng (pipeline) mà Sale này đang phụ trách
+            Set<Long> pipelineIds = configs.stream()
+                    .map(CrmSalePipelineConfig::getPipelineId)
+                    .collect(Collectors.toSet());
+
+            // 🌟 2. FIX TẬN GỐC: Bắt chước Tab Radar, QUERY ĐẾM LIVE khách hàng đang chăm trực tiếp từ Database!
+            int realTimeActiveCount = 0;
+            if (!pipelineIds.isEmpty()) {
+                realTimeActiveCount = crmLeadRepository.countActiveLeadsInPipelines(profile.getUserId(), pipelineIds);
+            }
+
+            // (Tùy chọn) Tự động vá lỗi DB: Nếu số đếm thực tế lệch với số lưu tĩnh, ta ghi đè lại DB để nó tự sửa sai luôn
+            if (profile.getCurrentLeadsCount() == null || profile.getCurrentLeadsCount() != realTimeActiveCount) {
+                profile.setCurrentLeadsCount(realTimeActiveCount);
+                saleProfileRepository.save(profile);
+            }
+
             List<StaffStatusResponse.PipelineCapacityDto> pipelineConfigs = configs.stream().map(c ->
                     StaffStatusResponse.PipelineCapacityDto.builder()
                             .pipelineId(c.getPipelineId())
@@ -62,7 +79,7 @@ public class CrmManagerServiceImpl implements CrmManagerService {
                     .userId(profile.getUserId())
                     .email(user != null ? user.getEmail() : "N/A")
                     .maxLeadsCapacity(profile.getMaxLeadsCapacity())
-                    .currentLeadsCount(profile.getCurrentLeadsCount())
+                    .currentLeadsCount(realTimeActiveCount) // 🌟 3. Trả về đúng con số THỰC TẾ vừa đếm được
                     .isAutoReceive(profile.getIsAutoReceive())
                     .pipelineConfigs(pipelineConfigs)
                     .build();
