@@ -16,6 +16,7 @@ public class LeadDetailResponse {
     private BigDecimal expectedRevenue;
     private LocalDateTime expectedClosingDate;
     private Long assignedTo;
+    private String assigneeEmail;
     private String studentName;
     private String phone;
     // Dữ liệu sẽ được Service điền thêm bằng cách gọi repository khác (do không dùng Relation)

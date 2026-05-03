@@ -3,6 +3,7 @@ import request from '@/shared/services/request';
 export interface StaffStatusResponse {
   userId: number;
   staffName?: string;
+  email?: string;
   maxLeadsCapacity: number;
   currentLeadsCount: number;
   isAutoReceive: boolean;

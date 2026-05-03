@@ -7,6 +7,5 @@ import lombok.Data;
 @Builder
 public class NoRoleUserResponse {
     private Long id;
-    private String fullName;
     private String email;
 }

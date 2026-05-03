@@ -114,15 +114,10 @@
 </template>
 
 <script setup lang="ts">
-// IMPORT COMPONENT MỚI VÀO ĐÂY
 import KanbanHeader from './components/kanban/KanbanHeader.vue';
 import KanbanFilter from './components/kanban/KanbanFilter.vue';
 import KanbanBoard from './components/kanban/KanbanBoard.vue';
 import KanbanBulkActions from './components/kanban/KanbanBulkActions.vue';
-
-// ==============================================================
-// PHẦN DƯỚI ĐÂY GIỮ NGUYÊN 100% CODE CŨ CỦA BẠN (KHÔNG THIẾU 1 CHỮ)
-// ==============================================================
 import { ref, computed, onMounted, reactive } from 'vue';
 import dayjs from 'dayjs'; 
 import { ElMessage, ElNotification } from 'element-plus';

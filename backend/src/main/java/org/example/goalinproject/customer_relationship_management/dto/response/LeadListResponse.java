@@ -14,6 +14,7 @@ public class LeadListResponse {
     private Long pipelineId;
     private BigDecimal expectedRevenue;
     private Long assignedTo;
+    private String assigneeEmail;
     private String utmSource;
     private LocalDateTime createdAt;
     // Thêm vào LeadListResponse.java

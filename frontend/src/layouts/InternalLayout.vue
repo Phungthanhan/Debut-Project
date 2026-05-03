@@ -141,10 +141,10 @@ const menuItems = [
   { title: 'Hồ sơ & Thanh toán', path: '/portal/affiliate/profile', icon: User, roles: ['ALL'] },
 
   // NHÓM CRM
-  { title: 'Sales Dashboard', path: '/portal/crm/dashboard', icon: BarChart3, roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] },
-  { title: 'Smart Kanban', path: '/portal/crm/kanban', icon: KanbanSquare, roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] },
-  { title: 'Ao Khách hàng', path: '/portal/crm/pool', icon: FolderOpen, roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] },
-  { title: 'Nhiệm vụ & Nhắc hẹn', path: '/portal/crm/tasks', icon: ListTodo, roles: ['ADMIN', 'SUPER_ADMIN', 'OFFICE_STAFF', 'SALE'] }
+  { title: 'Sales Dashboard', path: '/portal/crm/dashboard', icon: BarChart3, roles: ['ALL'] },
+  { title: 'Smart Kanban', path: '/portal/crm/kanban', icon: KanbanSquare, roles: ['ALL'] },
+  { title: 'Ao Khách hàng', path: '/portal/crm/pool', icon: FolderOpen, roles: ['ALL'] },
+  { title: 'Nhiệm vụ & Nhắc hẹn', path: '/portal/crm/tasks', icon: ListTodo, roles: ['ALL'] }
 ];
 
 const filteredMenu = computed(() => {
