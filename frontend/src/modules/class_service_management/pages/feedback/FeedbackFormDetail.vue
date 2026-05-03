@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, h } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ElMessageBox, ElTag, ElTooltip, ElButton, ElEmpty, ElMessage } from "element-plus";
+import { ElMessageBox, ElTag, ElTooltip, ElEmpty, ElMessage } from "element-plus";
 import { ArrowLeft, Plus, Trash2, Edit, Copy } from "lucide-vue-next";
-import BaseButton from "@/shared/components/base/BaseButton.vue";
 import BaseSwitch from "@/shared/components/base/BaseSwitch.vue";
 import FeedbackInfoCard from "./components/FeedbackInfoCard.vue";
 import FeedbackQuestionModal from "./components/FeedbackQuestionModal.vue";

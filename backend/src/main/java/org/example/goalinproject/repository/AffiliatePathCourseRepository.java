@@ -16,9 +16,9 @@ public interface AffiliatePathCourseRepository extends JpaRepository<AffiliatePa
     Integer findMaxOrderIndexByPathId(Long pathId);
 
     List<AffiliatePathCourse> findByCourseId(Long courseId);
-    // Xóa toàn bộ khóa học khỏi 1 lộ trình
-    void deleteByPathId(Long pathId);
 
     // 🔥 THÊM ĐÚNG 1 DÒNG NÀY ĐỂ XÓA
     void deleteByPathIdAndCourseId(Long pathId, Long courseId);
+
+    long countByPathId(Long pathId);
 }

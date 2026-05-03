@@ -103,9 +103,9 @@ const openDetail = (row: FeedbackForm) => {
 };
 
 const columns = computed(() => [
-    { key: 'code', label: 'Mã Form', width: '150px', render: (val: string) => h('span', { class: 'rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-xs font-black text-slate-600' }, val) },
+    { key: 'code', label: 'Mã đánh giá', width: '150px', render: (val: string) => h('span', { class: 'rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-xs font-black text-slate-600' }, val) },
     {
-        key: 'name', label: 'Tên Form Đánh Giá', minWidth: '220px',
+        key: 'name', label: 'Tên Đánh Giá', minWidth: '220px',
         render: (val: string, row: any) => h('span', { class: 'cursor-pointer font-bold text-slate-800 transition-colors hover:text-indigo-600', onClick: () => openDetail(row) }, val)
     },
     {
@@ -193,10 +193,10 @@ onMounted(() => {
                     <div class="min-w-0">
                         <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-indigo-700">
                             <ClipboardList class="h-4 w-4" />
-                            Feedback Center
+                            Trung tâm đánh giá
                         </div>
                         <h1 class="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl lg:text-4xl">
-                            Quản Lý Feedback
+                            Quản Lý đánh giá
                         </h1>
                         <p class="mt-3 max-w-2xl text-sm font-medium leading-6 text-slate-500 sm:text-base">
                             Thiết lập, quản lý và xuất bản các mẫu đánh giá chất lượng đào tạo theo từng loại lớp.
@@ -211,7 +211,7 @@ onMounted(() => {
                             v-permission="'FEEDBACK_FORM_CREATE'"
                             type="primary" size="large" @click="showModal = true"
                             class="!h-12 !rounded-2xl !border-indigo-600 !bg-indigo-600 !px-6 !font-bold shadow-lg shadow-indigo-500/25 transition-all hover:-translate-y-0.5 hover:!border-indigo-700 hover:!bg-indigo-700 hover:shadow-xl hover:shadow-indigo-500/30">
-                            <Plus class="mr-2 h-5 w-5" /> Tạo Form Mới
+                            <Plus class="mr-2 h-5 w-5" /> Tạo đánh giá mới
                         </ElButton>
                     </div>
                 </div>
@@ -270,7 +270,7 @@ onMounted(() => {
                         row-class-name="hover:bg-indigo-50/40 transition-colors" />
 
                     <div class="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                        <span class="text-sm font-medium text-slate-500">Quản lý phân trang danh sách form đánh giá</span>
+                        <span class="text-sm font-medium text-slate-500">Quản lý phân trang danh sách đánh giá</span>
                         <ElPagination v-model:current-page="currentPage" v-model:page-size="pageSize"
                             :page-sizes="[5, 10, 20, 50]" :background="true"
                             layout="total, sizes, prev, pager, next, jumper" :total="total"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref, reactive, watch, computed } from "vue";
+import { reactive, watch, computed } from "vue";
 import { ElDialog, ElMessage } from "element-plus";
-import { HelpCircle, Trash2, Plus } from "lucide-vue-next"; 
+import { Trash2, Plus } from "lucide-vue-next"; 
 import BaseButton from "@/shared/components/base/BaseButton.vue";
 import BaseInput from "@/shared/components/base/BaseInput.vue";
 import BaseSelect from "@/shared/components/base/BaseSelect.vue";

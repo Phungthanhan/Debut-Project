@@ -199,7 +199,7 @@ const handleViewCertificate = async () => {
   }
 
   isViewingCert.value = true;
-  let maxRetries = 6; 
+  let maxRetries = 15; 
   let foundPdf = false;
 
   try {
@@ -220,16 +220,19 @@ const handleViewCertificate = async () => {
         break; 
       } 
       else {
-        if (maxRetries === 6) {
-          ElMessage.warning("Hệ thống đang in phôi và đóng dấu. Đang tự động mở...");
+        if (maxRetries === 15) {
+          ElMessage.warning("Hệ thống đang in phôi và đóng dấu. Vui lòng không đóng trang này...");
+        } else if (maxRetries === 8) {
+          ElMessage.info("Tiến trình đang mất nhiều thời gian hơn bình thường, xin vui lòng đợi...");
         }
+        
         await new Promise(resolve => setTimeout(resolve, 3000));
         maxRetries--;
       }
     }
 
     if (!foundPdf) {
-       ElMessage.error("Hệ thống đang bận. Bạn vui lòng quay lại Tủ chứng chỉ xem sau nhé!");
+       ElMessage.error("Hệ thống đang quá tải. Bạn vui lòng quay lại Tủ chứng chỉ xem sau nhé!");
     }
 
   } catch (error) {
