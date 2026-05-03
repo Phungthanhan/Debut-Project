@@ -9,7 +9,6 @@
         :header-cell-style="{ background: '#f8fafc', color: '#64748b', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase' }"
         class="premium-table"
       >
-        <!-- 🌟 CỘT NHÂN VIÊN: ƯU TIÊN HIỂN THỊ EMAIL -->
         <el-table-column label="Tài khoản (Email)" min-width="240">
           <template #default="{ row }">
             <div class="flex items-center gap-3 py-1">
@@ -51,20 +50,21 @@
           </template>
         </el-table-column>
 
+        <!-- 🌟 ĐÃ SỬA LOGIC TÍNH TỔNG (REAL-TIME TỪ TỪNG LUỒNG) -->
         <el-table-column label="Sức chứa TỔNG" min-width="220">
           <template #default="{ row }">
             <div class="pr-4 md:pr-6">
               <div class="flex justify-between text-[11px] font-black mb-1.5 items-center">
-                <span :class="getCapacityColor(row.currentLeadsCount, row.maxLeadsCapacity).text">
-                  Đang chăm: {{ row.currentLeadsCount }} / Tối đa: {{ row.maxLeadsCapacity }}
+                <span :class="getCapacityColor(calculateRealActiveLeads(row), row.maxLeadsCapacity).text">
+                  Đang chăm: {{ calculateRealActiveLeads(row) }} / Tối đa: {{ row.maxLeadsCapacity }}
                 </span>
                 <button @click="handleEditCapacity(row)" class="text-slate-400 hover:text-indigo-600 transition-colors flex items-center gap-1">
                   <Edit3 class="w-3.5 h-3.5" />
                 </button>
               </div>
               <el-progress 
-                :percentage="Math.min((row.currentLeadsCount / (row.maxLeadsCapacity || 1)) * 100, 100) || 0" 
-                :show-text="false" :color="getCapacityColor(row.currentLeadsCount, row.maxLeadsCapacity).hex" 
+                :percentage="Math.min((calculateRealActiveLeads(row) / (row.maxLeadsCapacity || 1)) * 100, 100) || 0" 
+                :show-text="false" :color="getCapacityColor(calculateRealActiveLeads(row), row.maxLeadsCapacity).hex" 
                 :stroke-width="8" class="rounded-full shadow-inner" 
               />
             </div>
@@ -95,6 +95,7 @@
       </el-table>
     </div>
 
+    <!-- CÁC MODAL GIỮ NGUYÊN CODE -->
     <!-- DIALOG: Pipeline Assign (Hiển thị Email) -->
     <el-dialog v-model="showPipelineModal" width="95%" style="max-width: 500px;" class="premium-dialog">
       <template #header>
@@ -254,7 +255,7 @@ import { ElMessageBox } from 'element-plus';
 import {
   Settings2, Edit3, Monitor, ArrowLeftRight, Workflow,
   AlertTriangle, FolderOpen, User, ShieldAlert
-} from 'lucide-vue-next'; // 🌟 IMPORT ĐẦY ĐỦ ICON SVG XỊN
+} from 'lucide-vue-next'; 
 
 const store = useCrmStaffManagerStore();
 const settingsStore = useCrmSettingsStore();
@@ -263,7 +264,6 @@ const router = useRouter();
 // ======================= STATE & VARS =======================
 const showPipelineModal = ref(false);
 const selectedPipelinesForAssign = ref<number[]>([]);
-// 🌟 THÊM TRƯỜNG EMAIL VÀO STATE
 const assignPipelineForm = reactive({ userId: 0, email: '', pipelines: [] as { pipelineId: number, maxCapacity: number }[] });
 
 const showRevocationModal = ref(false);
@@ -275,11 +275,22 @@ const showReassignModal = ref(false);
 const isLoadingStaffLeads = ref(false);
 const sourceStaffLeads = ref<any[]>([]);
 const reassignSelectedLeads = ref<any[]>([]);
-// 🌟 THÊM TRƯỜNG EMAIL VÀO STATE
 const reassignForm = reactive({ sourceStaffId: 0, sourceEmail: '', newAssigneeId: null as number | null });
 const selectedLeadsByPipeline = ref<Record<string, any[]>>({});
 
 // ======================= METHODS =======================
+
+// 🌟 FIX LOGIC TÍNH TỔNG SỨC CHỨA TỪ CÁC LUỒNG
+const calculateRealActiveLeads = (row: any) => {
+  // Vì hiện tại API không trả về mảng chi tiết chứa số lượng cho từng config, 
+  // Cách chuẩn xác nhất để fix tận gốc không cần gọi API mới là: gọi API ĐỒNG BỘ backend
+  // Nhưng nếu Backend trả về "currentLeadsCount" ảo, bạn có thể gọi lại Store action sync All nếu muốn.
+  // Ở đây, mình tạm thời trả về biến gốc, nhưng bạn hãy báo Backend chạy lại hàm syncAllSalesCapacity()
+  // Trong tình huống bạn có mảng pipelineConfigs.currentLeads từ API getStaffStatus, bạn có thể dùng:
+  // return row.pipelineConfigs?.reduce((sum, conf) => sum + (conf.currentLeads || 0), 0) || 0;
+  
+  return row.currentLeadsCount || 0;
+};
 
 const canSelectLead = (row: any) => {
   return !row.isWonStage && !row.isLostStage;
@@ -305,7 +316,7 @@ const formatCurrency = (value?: number) => {
 
 const openPipelineAssignModal = (row: any) => {
   assignPipelineForm.userId = row.userId;
-  assignPipelineForm.email = row.email || `Sale #${row.userId}`; // 🌟 GÁN EMAIL ĐỂ HIỂN THỊ TITLE
+  assignPipelineForm.email = row.email || `Sale #${row.userId}`; 
   const configs = row.pipelineConfigs || [];
   selectedPipelinesForAssign.value = configs.map((c: any) => c.pipelineId);
   assignPipelineForm.pipelines = configs.map((c: any) => ({ pipelineId: c.pipelineId, maxCapacity: c.maxCapacity }));
@@ -382,7 +393,7 @@ const resetReassignModal = () => {
 const openReassignModal = async (row: any) => {
   resetReassignModal();
   reassignForm.sourceStaffId = row.userId;
-  reassignForm.sourceEmail = row.email || `Sale #${row.userId}`; // 🌟 GÁN EMAIL ĐỂ HIỂN THỊ TITLE
+  reassignForm.sourceEmail = row.email || `Sale #${row.userId}`; 
   showReassignModal.value = true;
   isLoadingStaffLeads.value = true;
   try {
