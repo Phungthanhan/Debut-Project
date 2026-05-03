@@ -389,15 +389,41 @@ export const useCoachingColumns = (
           hasPermission("COACHING_MANAGE_SCHEDULE") &&
           status === CoachingStatus.SCHEDULED
         ) {
-          btns.push(
-            createIconBtn(
-              "Duyệt & Mở lớp",
-              CheckCircle,
-              "success",
-              () => actions.onChangeStatus(row, "confirm"),
-              "!text-teal-600 hover:!bg-teal-50",
-            ),
-          );
+          const isOperatorReady = !row.operatorId || row.operatorStatus === "ACCEPTED";
+          const isPaid = !!row.isPaid; 
+          
+          if (isOperatorReady && isPaid) {
+              btns.push(
+                createIconBtn(
+                  "Duyệt & Mở lớp",
+                  CheckCircle,
+                  "success",
+                  () => actions.onChangeStatus(row, "confirm"),
+                  "!text-teal-600 hover:!bg-teal-50",
+                ),
+              );
+          } else {
+              let warningMsg = "Chưa thể duyệt: ";
+              if (!isPaid && !isOperatorReady) {
+                  warningMsg += "Học viên chưa thanh toán & Chờ Trợ giảng xác nhận.";
+              } else if (!isPaid) {
+                  warningMsg += "Học viên chưa thanh toán học phí.";
+              } else if (!isOperatorReady) {
+                  warningMsg += "Chờ Trợ giảng xác nhận lịch trực.";
+              }
+
+              btns.push(
+                createIconBtn(
+                  warningMsg,
+                  CheckCircle,
+                  "info",
+                  () => {
+                    ElMessage.warning(warningMsg);
+                  },
+                  "!text-gray-300 !cursor-not-allowed", 
+                ),
+              );
+          }
         }
 
         if (

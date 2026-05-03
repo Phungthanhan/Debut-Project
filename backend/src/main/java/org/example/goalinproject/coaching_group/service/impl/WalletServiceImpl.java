@@ -10,7 +10,6 @@ import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
 import org.example.goalinproject.common.notification.payload.NotificationPayloads;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
-import org.example.goalinproject.disc.test.service.PaymentService;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
@@ -21,7 +20,6 @@ import org.example.goalinproject.coaching_group.dto.response.WithdrawResponse;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -30,7 +28,7 @@ import java.math.BigDecimal;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j // Khuyến nghị thêm để ghi log
+@Slf4j
 public class WalletServiceImpl implements WalletService {
 
     private final UserWalletRepository userWalletRepository;

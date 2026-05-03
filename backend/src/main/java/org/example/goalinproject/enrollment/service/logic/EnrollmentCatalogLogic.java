@@ -33,7 +33,6 @@ public class EnrollmentCatalogLogic {
     private final CoachingPathwayRepository coachingPathwayRepository; // 🔥 Inject thêm Repo này
     private final ClassTypeRepository classTypeRepository;
 
-    // 1. LẤY DANH SÁCH GÓI
     // 1. LẤY DANH SÁCH GÓI (Đã vá lỗi hiển thị sự kiện quá hạn)
     public Page<PackageResponse> getPackages(int page, int limit, String typeCode, String search) {
         if (page < 1) page = 1;
@@ -61,7 +60,6 @@ public class EnrollmentCatalogLogic {
     }
 
     // Trong file EnrollmentCatalogLogic.java
-    // Trong file: EnrollmentCatalogLogic.java
     private PackageResponse mapToPackageResponse(ServiceQueryResult queryResult) {
         ServiceEntity entity = queryResult.getService();
         String typeName = queryResult.getClassTypeName();

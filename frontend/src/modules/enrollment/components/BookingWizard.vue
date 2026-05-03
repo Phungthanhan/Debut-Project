@@ -239,6 +239,24 @@ const clearPromo = () => {
 const handlePayment = async () => {
   if (!selectedClassId.value) return;
   
+  if (paymentMethod.value === "WALLET") {
+    try {
+      await ElMessageBox.confirm(
+        `Hệ thống sẽ trừ ${formatPrice(finalAmount.value)} từ ví của bạn. Bạn có chắc chắn muốn thanh toán bằng ví không?`,
+        "Xác nhận thanh toán",
+        {
+          confirmButtonText: "Xác nhận thanh toán",
+          cancelButtonText: "Hủy bỏ",
+          type: "warning",
+          center: true,
+          roundButton: true,
+        }
+      );
+    } catch (error) {
+      return; 
+    }
+  }
+
   try {
     store.isLoading = true;
     

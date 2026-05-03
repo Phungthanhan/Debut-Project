@@ -20,7 +20,6 @@ public interface CoachingService {
             Long studentId, Long instructorId, Long operatorId, String sort
     );    CoachingResponse createSession(CoachingCreateRequest request);
     VnPayIpnResponse processVnPayIPN(HttpServletRequest request);
-    void verifyPaymentReturn(HttpServletRequest request);
     CoachingResponse getSessionDetail(Long id);
     CoachingResponse updateSession(Long id, CoachingCreateRequest request);
     void deleteSession(Long id);

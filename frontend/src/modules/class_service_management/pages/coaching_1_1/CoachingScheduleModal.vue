@@ -13,6 +13,7 @@ const store = useCoachingStore();
 const slotLoadingStates = ref<Record<number, boolean>>({});
 const props = defineProps<{ modelValue: boolean; sessionData?: CoachingSession; }>();
 const emit = defineEmits<{ (e: 'update:modelValue', val: boolean): void; (e: 'success'): void; }>();
+const isLocked = computed(() => !!props.sessionData?.isPaid);
 
 interface SlotUiItem { date: string; startHour: string; endHour: string; topic: string; meetingLink: string; }
 
@@ -57,38 +58,73 @@ const slotTopicRules = [
 const slotLinkRules = [{ validator: urlValidator, trigger: 'blur' }];
 
 const generateSlotMeetLink = async (index: number) => {
-    if (!canGenerateMeet.value) { return ElMessage.warning("Cần có xác nhận từ Trợ giảng VÀ Học viên đã thanh toán mới có thể tạo link!"); }
+    if (!canGenerateMeet.value) { 
+        return ElMessage.warning("Cần có xác nhận từ Trợ giảng VÀ Học viên đã thanh toán mới có thể tạo link!"); 
+    }
+       
+    const slot = scheduleForm.slots[index];
+    if (!slot) {
+        return ElMessage.error("Không tìm thấy thông tin buổi học!");
+    }
+
+    if (!slot.date || !slot.startHour || !slot.endHour) {
+        return ElMessage.warning("Vui lòng chọn đầy đủ ngày và giờ cho buổi học này trước khi tạo Meet!");
+    }
+
     slotLoadingStates.value[index] = true;
     try {
-        const payload = { operatorId: (props.sessionData as any)?.operatorId || null, title: `Buổi ${index + 1}: ` + (props.sessionData?.title || 'Coaching') };
+        const payload = { 
+            operatorId: (props.sessionData as any)?.operatorId || null, 
+            title: `Buổi ${index + 1}: ` + (props.sessionData?.title || 'Coaching'),
+            startTime: moment(`${slot.date}T${slot.startHour}:00`).format("YYYY-MM-DDTHH:mm:ss"),
+            endTime: moment(`${slot.date}T${slot.endHour}:00`).format("YYYY-MM-DDTHH:mm:ss")
+        };
+
         const res = await request.post<any, any>('/integrations/generate-meet', payload);
-        if (res.code === 1000 && res.result && scheduleForm.slots[index]) {
-            scheduleForm.slots[index].meetingLink = res.result;
+        
+        if (res.code === 1000 && res.result) {
+            slot.meetingLink = res.result.link || res.result; 
+            
             ElMessage.success(`Đã tạo lịch & link riêng cho buổi số ${index + 1}`);
-        } else ElMessage.error("Không tạo được link.");
-    } catch (e: any) { ElMessage.error("Lỗi: " + (e.response?.data?.message || "Vui lòng thử lại sau.")); } 
-    finally { slotLoadingStates.value[index] = false; }
+        } else {
+            ElMessage.error("Không tạo được link.");
+        }
+    } catch (e: any) { 
+        ElMessage.error("Lỗi: " + (e.response?.data?.message || "Vui lòng thử lại sau.")); 
+    } finally { 
+        slotLoadingStates.value[index] = false; 
+    }
 };
 
 const generateRealMeetLink = async () => {
-    if (!canGenerateMeet.value) { return ElMessage.warning("Cần có xác nhận từ Trợ giảng VÀ Học viên đã thanh toán mới có thể tạo lịch!"); }
+    if (!canGenerateMeet.value) { 
+        return ElMessage.warning("Cần có xác nhận từ Trợ giảng VÀ Học viên đã thanh toán mới có thể tạo lịch!"); 
+    }
+    
     isGeneratingMeet.value = true;
     try {
         const payload = { 
-        operatorId: (props.sessionData as any)?.operatorId || null, 
-        title: props.sessionData?.title || 'Lớp Coaching',
-        startTime: moment(props.sessionData?.startTime).format("YYYY-MM-DDTHH:mm:ss"),
-        endTime: moment(props.sessionData?.endTime).format("YYYY-MM-DDTHH:mm:ss")
-    };
+            operatorId: (props.sessionData as any)?.operatorId || null, 
+            title: props.sessionData?.title || 'Lớp Coaching',
+            startTime: moment(`${scheduleForm.courseStartDate}T${scheduleForm.courseStartHour}:00`).format("YYYY-MM-DDTHH:mm:ss"),
+            endTime: moment(`${scheduleForm.courseEndDate}T${scheduleForm.courseEndHour}:00`).format("YYYY-MM-DDTHH:mm:ss")
+        };
+
         const res = await request.post<any, any>('/integrations/generate-meet', payload);
+        
         if (res.code === 1000 && res.result) {
             scheduleForm.meetingLink = res.result.link || res.result;
             scheduleForm.googleEventId = res.result.eventId || res.result.googleEventId || "";
             ElMessage.success("Đã tạo Lịch trên Google Calendar thành công!");
-            syncLinkToSlots();
-        } else ElMessage.error(res.message || "Không lấy được link.");
-    } catch (e: any) { ElMessage.error("Lỗi tạo Lịch: " + (e.response?.data?.message || "Vui lòng kết nối Google trước.")); }
-    finally { isGeneratingMeet.value = false; }
+            
+        } else {
+            ElMessage.error(res.message || "Không lấy được link.");
+        }
+    } catch (e: any) { 
+        ElMessage.error("Lỗi tạo Lịch: " + (e.response?.data?.message || "Vui lòng kết nối Google trước.")); 
+    } finally { 
+        isGeneratingMeet.value = false; 
+    }
 };
 
 const canGenerateMeet = computed(() => {
@@ -97,8 +133,19 @@ const canGenerateMeet = computed(() => {
 });
 
 const syncLinkToSlots = () => {
-    if (!scheduleForm.meetingLink?.trim() || scheduleForm.slots.length === 0) return;
-    scheduleForm.slots.forEach(slot => { slot.meetingLink = scheduleForm.meetingLink; });
+    if (!scheduleForm.meetingLink?.trim()) {
+        return ElMessage.warning("Vui lòng nhập Link Meeting chung trước!");
+    }
+    
+    if (scheduleForm.slots.length === 0) {
+        return ElMessage.info("Chưa có buổi học nào để áp dụng.");
+    }
+
+    scheduleForm.slots.forEach(slot => { 
+        slot.meetingLink = scheduleForm.meetingLink; 
+    });
+
+    ElMessage.success(`Đã áp dụng link chung cho toàn bộ ${scheduleForm.slots.length} buổi học.`);
 };
 
 watch(() => props.modelValue, (val) => {
@@ -292,7 +339,7 @@ const handleScheduleSubmit = async () => {
                             <div class="flex flex-col gap-1.5">
                                 <label class="field-label">Ngày bắt đầu</label>
                                 <div class="grid grid-cols-1 gap-2 sm:grid-cols-5">
-                                    <div @click="openDatePicker('COURSE_START')"
+                                    <div @click="!isLocked && openDatePicker('COURSE_START')"
                                         class="date-trigger sm:col-span-3">
                                         <CalendarIcon class="w-4 h-4 text-blue-500" /><span
                                             class="font-semibold text-slate-900" v-if="scheduleForm.courseStartDate">{{
@@ -300,7 +347,7 @@ const handleScheduleSubmit = async () => {
                                             }}</span><span v-else class="text-slate-400">Chọn ngày...</span>
                                     </div>
                                     <div class="sm:col-span-2">
-                                        <ElTimePicker v-model="scheduleForm.courseStartHour" format="HH:mm"
+                                        <ElTimePicker v-model="scheduleForm.courseStartHour" :disabled="isLocked" format="HH:mm"
                                             value-format="HH:mm" placeholder="Giờ" class="!w-full" size="large" />
                                     </div>
                                 </div>
@@ -308,7 +355,7 @@ const handleScheduleSubmit = async () => {
                             <div class="flex flex-col gap-1.5">
                                 <label class="field-label">Ngày kết thúc</label>
                                 <div class="grid grid-cols-1 gap-2 sm:grid-cols-5">
-                                    <div @click="openDatePicker('COURSE_END')"
+                                    <div @click="!isLocked && openDatePicker('COURSE_END')"
                                         class="date-trigger sm:col-span-3">
                                         <CalendarIcon class="w-4 h-4 text-blue-500" /><span
                                             class="font-semibold text-slate-900" v-if="scheduleForm.courseEndDate">{{
@@ -316,7 +363,7 @@ const handleScheduleSubmit = async () => {
                                             }}</span><span v-else class="text-slate-400">Chọn ngày...</span>
                                     </div>
                                     <div class="sm:col-span-2">
-                                        <ElTimePicker v-model="scheduleForm.courseEndHour" format="HH:mm"
+                                        <ElTimePicker :disabled="isLocked" v-model="scheduleForm.courseEndHour" format="HH:mm"
                                             value-format="HH:mm" placeholder="Giờ" class="!w-full" size="large" />
                                     </div>
                                 </div>
@@ -332,7 +379,7 @@ const handleScheduleSubmit = async () => {
                         <div class="space-y-3">
                             <el-form-item prop="cost" class="!mb-0">
                                 <template #label><span class="field-label">Tổng học phí (VNĐ)</span></template>
-                            <ElInputNumber v-model="scheduleForm.cost" :min="0" :step="50000" controls-position="right" class="!w-full" size="large" :disabled="isAlreadyScheduled" />
+                            <ElInputNumber v-model="scheduleForm.cost" :disabled="isLocked || isAlreadyScheduled" :min="0" :step="50000" controls-position="right" class="!w-full" size="large" />
                             </el-form-item>
 
                             <el-form-item prop="meetingLink" class="!mb-0">
@@ -373,7 +420,7 @@ const handleScheduleSubmit = async () => {
                             <Layers class="w-5 h-5 text-indigo-500" /> Chi tiết các buổi học
                             <span class="bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full">{{ scheduleForm.slots.length }}</span>
                         </h3>
-                        <BaseButton size="sm" variant="default" @click.prevent="addSlot" class="!bg-indigo-600 hover:!bg-indigo-700 shadow-md shadow-indigo-200">
+                        <BaseButton size="sm" variant="default" v-if="!isLocked" @click.prevent="addSlot" class="!bg-indigo-600 hover:!bg-indigo-700 shadow-md shadow-indigo-200">
                             <Plus class="w-4 h-4 mr-1" /> Thêm buổi học
                         </BaseButton>
                     </div>
@@ -390,7 +437,7 @@ const handleScheduleSubmit = async () => {
                         <div v-for="(slot, index) in scheduleForm.slots" :key="index"
                             class="group relative rounded-2xl border border-white bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-100/70 sm:p-5">
                             
-                            <button @click.prevent="removeSlot(index)"
+                            <button v-if="!isLocked" @click.prevent="removeSlot(index)"
                                 class="absolute right-4 top-4 z-10 rounded-xl p-2 text-slate-300 opacity-100 transition-all hover:bg-red-50 hover:text-red-500 sm:opacity-0 sm:group-hover:opacity-100">
                                 <Trash2 class="w-4 h-4" />
                             </button>
@@ -402,7 +449,7 @@ const handleScheduleSubmit = async () => {
                                     </div>
                                     <div>
                                         <label class="field-label">Ngày học</label>
-                                        <div @click="openDatePicker('SLOT', index)"
+                                        <div @click="!isLocked && openDatePicker('SLOT', index)"
                                             class="date-trigger bg-slate-50 hover:border-indigo-400 hover:bg-indigo-50/40">
                                             <CalendarIcon class="w-4 h-4 text-indigo-500" />
                                             <span v-if="slot.date" class="font-bold text-slate-800">{{ df.format(parseDate(slot.date).toDate(getLocalTimeZone())) }}</span>
@@ -412,11 +459,11 @@ const handleScheduleSubmit = async () => {
                                     <div class="grid grid-cols-2 gap-3">
                                         <div>
                                             <label class="field-label">Từ giờ</label>
-                                            <ElTimePicker v-model="slot.startHour" format="HH:mm" value-format="HH:mm" placeholder="08:00" class="!w-full" />
+                                            <ElTimePicker :disabled="isLocked" v-model="slot.startHour" format="HH:mm" value-format="HH:mm" placeholder="08:00" class="!w-full" />
                                         </div>
                                         <div>
                                             <label class="field-label">Đến giờ</label>
-                                            <ElTimePicker v-model="slot.endHour" format="HH:mm" value-format="HH:mm" placeholder="10:00" class="!w-full" />
+                                            <ElTimePicker :disabled="isLocked" v-model="slot.endHour" format="HH:mm" value-format="HH:mm" placeholder="10:00" class="!w-full" />
                                         </div>
                                     </div>
                                 </div>
@@ -424,7 +471,7 @@ const handleScheduleSubmit = async () => {
                                 <div class="lg:col-span-8 space-y-2">
                                     <el-form-item :prop="'slots.' + index + '.topic'" :rules="slotTopicRules" class="!mb-2">
                                         <template #label><span class="field-label">Chủ đề / Nội dung </span></template>
-                                        <el-input v-model="slot.topic" placeholder="VD: Giới thiệu Spring MVC..." maxlength="150" show-word-limit />
+                                        <el-input :disabled="isLocked" v-model="slot.topic" placeholder="VD: Giới thiệu Spring MVC..." maxlength="150" show-word-limit />
                                     </el-form-item>
 
                                     <el-form-item :prop="'slots.' + index + '.meetingLink'" :rules="slotLinkRules" class="!mb-0">

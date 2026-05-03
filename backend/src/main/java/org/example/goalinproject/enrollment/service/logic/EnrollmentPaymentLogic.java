@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.class_service_management.enums.WaitlistStatus;
+import org.example.goalinproject.coaching_group.service.WalletService;
 import org.example.goalinproject.commission.service.CommissionEngineService;
 import org.example.goalinproject.common.exception.AppException;
 import org.example.goalinproject.common.exception.ErrorCode;
@@ -48,7 +49,7 @@ public class EnrollmentPaymentLogic {
     private final CoachingSessionRepository coachingRepository;
     private final RefundRequestRepository refundRepository;
     private final ClassWaitlistRepository waitlistRepository;
-
+    private final WalletService walletService;
     private final VnPayService vnPayService;
     private final PromotionService promotionService;
     private final ReferralService referralService;
@@ -235,17 +236,7 @@ public class EnrollmentPaymentLogic {
             }
 
             // 1. Trừ tiền ví
-            wallet.setAvailableCredit(wallet.getAvailableCredit().subtract(finalAmount));
-            userWalletRepository.save(wallet);
-
-            // 2. Ghi nhận lịch sử giao dịch ví
-            WalletTransaction wTxn = new WalletTransaction();
-            wTxn.setWalletId(wallet.getId());
-            wTxn.setAmount(finalAmount.negate());
-            wTxn.setTransactionType(org.example.goalinproject.coaching_group.enums.WalletTransactionType.PAYMENT);
-            wTxn.setNote("Thanh toán 100% học phí lớp: " + clazz.getTitle());
-            wTxn.setCreatedAt(LocalDateTime.now());
-            walletTransactionRepository.save(wTxn);
+            walletService.deductBalance(userId, finalAmount, clazz.getId(), "Thanh toán 100% học phí lớp: " + clazz.getTitle());
 
             // 3. Ghi danh học viên vào lớp ngay lập tức
             ClassParticipation participation = new ClassParticipation();

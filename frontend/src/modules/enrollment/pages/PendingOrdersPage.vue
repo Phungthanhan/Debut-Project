@@ -4,8 +4,8 @@ import { useRouter } from 'vue-router';
 import request from '@/shared/services/request'; 
 import { formatCurrency } from '@/shared/utils/format'; 
 import { Clock, Calendar, User, CreditCard, Loader2, AlertCircle, CheckCircle, ShieldCheck, Zap, Gift, X, CheckCircle2 } from 'lucide-vue-next';
-import { ElMessage } from 'element-plus';
-import { useEnrollmentStore } from '../store'; // 🔥 Bổ sung Store
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { useEnrollmentStore } from '../store';
 import { TermService } from '@/modules/terms/service/term.service';
 import { EnrollmentAPI } from '@/modules/enrollment/services/api';
 
@@ -98,6 +98,25 @@ const finalPrice = computed(() => {
 const handlePay = async () => {
   if (!selectedSession.value) return;
 
+  // 🌟 BƯỚC MỚI: Thêm xác nhận khi chọn thanh toán bằng ví
+  if (paymentMethod.value === "WALLET") {
+    try {
+      await ElMessageBox.confirm(
+        `Hệ thống sẽ trừ ${formatCurrency(finalPrice.value)} từ ví của bạn. Bạn có chắc chắn muốn thanh toán bằng ví không?`,
+        "Xác nhận thanh toán",
+        {
+          confirmButtonText: "Xác nhận thanh toán",
+          cancelButtonText: "Hủy bỏ",
+          type: "warning",
+          center: true,
+          roundButton: true,
+        }
+      );
+    } catch (error) {
+      return; // Người dùng hủy bỏ
+    }
+  }
+
   // 1. Kiểm tra xác nhận nội quy
   if (classTerm.value && !isAgreed.value) {
     showTermDialog.value = true;
@@ -112,35 +131,34 @@ const handlePay = async () => {
       await TermService.acceptTerm(classTerm.value.id);
     }
 
-    // 3. Gom Data: Truyền thẳng phương thức thanh toán cho Backend tự xử lý
     const payload = {
       referralCode: store.referralCode || undefined,
       paymentMethod: paymentMethod.value 
     };
 
-    // 4. Gọi hàm trong API Service sếp đã cấu hình sẵn
     const res: any = await EnrollmentAPI.payForCoachingSession(selectedSession.value.id, payload);
     
-    // 5. Xử lý UI dựa trên phương thức
     if (paymentMethod.value === "WALLET") {
        ElMessage.success("Thanh toán thành công bằng Ví GoalIn Elite!");
        if (typeof closeModal === 'function') closeModal();
-       if (typeof fetchPendingOrders === 'function') fetchPendingOrders(); 
+       
+       // 🌟 BỔ SUNG: Tự động chuyển hướng sau khi thanh toán ví thành công
+       setTimeout(() => {
+         router.push('/enrollment/my-learning');
+       }, 1500);
        return;
     }
 
-    // NẾU LÀ VNPAY: Trích xuất URL từ Response trả về của Backend
     let result = res.result || (res.data && res.data.result);
     const paymentUrl = result ? (result.payment_url || result.paymentUrl) : null;
 
     if (paymentUrl) {
-      window.location.href = paymentUrl; // Chuyển sang trang quét mã VNPAY
+      window.location.href = paymentUrl;
     } else {
       ElMessage.error("Lỗi: Server không trả về link thanh toán VNPAY");
     }
 
   } catch (error: any) {
-    console.error(error);
     const errorMsg = error.response?.data?.message || error.message || "Lỗi thanh toán, vui lòng thử lại!";
     ElMessage.error(errorMsg);
   } finally {
@@ -173,7 +191,13 @@ onMounted(fetchPendingOrders);
   <div class="min-h-screen bg-gray-50 py-10 font-sans">
     <div class="container mx-auto px-4 max-w-4xl">
       
-      <div class="flex items-center justify-between mb-8">
+      <div class="flex items-center gap-4 mb-8">
+        <button 
+          @click="router.push('/enrollment/my-learning')" 
+          class="p-2.5 bg-white border border-gray-200 rounded-xl text-gray-500 hover:text-blue-600 hover:border-blue-200 shadow-sm transition-all group"
+        >
+          <ArrowLeft class="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
+        </button>
         <div>
           <h1 class="text-2xl font-bold text-gray-900">Học phí chờ thanh toán</h1>
           <p class="text-gray-500 text-sm mt-1">Danh sách các buổi Coaching 1-1 đã được lên lịch.</p>

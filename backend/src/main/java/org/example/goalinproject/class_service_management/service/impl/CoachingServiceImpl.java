@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.goalinproject.class_service_management.dto.request.CoachingCreateRequest;
 import org.example.goalinproject.class_service_management.dto.request.CoachingScheduleRequest;
+import org.example.goalinproject.class_service_management.dto.request.MeetingInfoRequest;
 import org.example.goalinproject.class_service_management.dto.request.PayCoachingRequest;
 import org.example.goalinproject.class_service_management.dto.response.CoachingResponse;
 import org.example.goalinproject.class_service_management.dto.response.PageResponse;
@@ -337,17 +338,21 @@ public class CoachingServiceImpl implements CoachingService {
         }
 
         if (Boolean.TRUE.equals(session.getIsPaid())) {
-            if (session.getStartTime() != null) {
+            List<CoachingSlot> slots = coachingSlotRepo.findBySessionIdOrderByStartTimeAsc(id);
+
+            LocalDateTime actualStartTime = slots.isEmpty() ? session.getStartTime() : slots.get(0).getStartTime();
+
+            if (actualStartTime != null) {
                 LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
-                long minutesUntilStart = ChronoUnit.MINUTES.between(now, session.getStartTime());
+                long minutesUntilStart = ChronoUnit.MINUTES.between(now, actualStartTime);
+
                 if (minutesUntilStart < 30) {
-                    throw new RuntimeException("Đã thanh toán: Chỉ có thể hủy trước giờ học ít nhất 30 phút!");
+                    throw new RuntimeException("Đã thanh toán: Chỉ có thể hủy trước giờ học thực tế ít nhất 30 phút!");
                 }
             }
 
             log.info(">>> Session {} đã thanh toán. Đang tự động hoàn tiền vào ví...", id);
 
-            // 🌟 LOGIC TỰ ĐỘNG HOÀN TIỀN VÀO VÍ HỌC VIÊN
             BigDecimal refundAmount = BigDecimal.valueOf(session.getCost());
             String refundNote = "Hoàn tiền do hủy lớp Coaching 1:1: " + session.getTitle() + ". Lý do: " + reason;
             Long studentUserId = session.getStudentId(); // Ở CoachingSession, studentId lưu User ID
@@ -457,6 +462,41 @@ public class CoachingServiceImpl implements CoachingService {
         if (!isAdmin(currentUser) && !session.getCreatedBy().equals(currentUser.getId())) {
             throw new RuntimeException("Bạn không có quyền xếp lịch cho phiên Coaching do người khác tạo!");
         }
+        if (Boolean.TRUE.equals(session.getIsPaid()) || session.getStatus() == ECoachingStatus.CONFIRMED) {
+
+            // 1. Chặn sửa giá tiền
+            if (request.getCost() != null && !request.getCost().equals(session.getCost())) {
+                throw new RuntimeException("Lớp đã thanh toán/duyệt! Không thể thay đổi học phí. Vui lòng hủy lớp (hoàn tiền) và tạo lớp mới nếu muốn đổi giá.");
+            }
+
+            // 2. Chặn thay đổi thời gian tổng
+            if (!request.getStartTime().equals(session.getStartTime()) || !request.getEndTime().equals(session.getEndTime())) {
+                throw new RuntimeException("Lớp đã thanh toán/duyệt! Không thể thay đổi thời gian bắt đầu/kết thúc toàn khóa.");
+            }
+
+            // 3. Chặn thay đổi số lượng buổi học (Slots)
+            List<CoachingSlot> currentSlots = coachingSlotRepo.findBySessionId(id);
+            if (request.getSlots() != null && request.getSlots().size() != currentSlots.size()) {
+                throw new RuntimeException("Lớp đã thanh toán/duyệt! Không thể thêm hoặc bớt số lượng buổi học.");
+            }
+
+            // Lưu ý: Ở đây ta VẪN CHO PHÉP sửa meetingLink (ví dụ Admin muốn đổi link Meet mới)
+            session.setMeetingLink(request.getMeetingLink());
+
+            // Cập nhật link cho các slot nếu có thay đổi
+            if (request.getSlots() != null) {
+                for (int i = 0; i < request.getSlots().size(); i++) {
+                    // Chỉ cho phép cập nhật link, topic. Bỏ qua các trường time.
+                    currentSlots.get(i).setMeetingLink(request.getSlots().get(i).getMeetingLink());
+                }
+                coachingSlotRepo.saveAll(currentSlots);
+            }
+
+            // Ghi lại thay đổi link
+            coachingRepo.save(session);
+            return convertToResponse(session); // Thoát sớm, không chạy các hàm xếp lịch bên dưới nữa
+        }
+
         session.setStartTime(request.getStartTime());
         session.setEndTime(request.getEndTime());
         session.setMeetingLink(request.getMeetingLink());
@@ -578,60 +618,23 @@ public class CoachingServiceImpl implements CoachingService {
             coachingSlotRepo.saveAll(newSlots);
         }
 
-        // 🌟 1. TÌM STUDENT PROFILE ID TRƯỚC
-        User studentUser = userRepo.findById(session.getStudentId())
-                .orElseThrow(() -> new RuntimeException("User học viên không tồn tại!"));
-
-        StudentProfiles studentProfile = studentProfileRepo.findByUserId(studentUser.getId())
-                .orElseGet(() -> studentProfileRepo.save(StudentProfiles.builder()
-                        .user(studentUser)
-                        .fullName(studentUser.getFullName())
-                        .createdAt(LocalDateTime.now())
-                        .status(StudentStatus.ACTIVE)
-                        .build()));
-
-        Long profileId = studentProfile.getId();
-
-        // 🌟 2. TÌM GIAO DỊCH DỰA TRÊN PROFILE ID (Để tránh tạo trùng)
-        PaymentTransaction transaction = paymentRepo.findFirstByCoachingSessionIdAndStudentIdAndTransactionTypeAndStatus(
-                session.getId(),
-                profileId, // TRUYỀN ĐÚNG PROFILE ID VÀO ĐÂY
-                TransactionType.COACHING_1_1,
-                TransactionStatus.PENDING
-        ).orElse(null);
-
-        // 🌟 3. CHỈ TẠO MỚI KHI THỰC SỰ CHƯA CÓ
-        if (transaction == null) {
-            String txnRef = "COACH-" + System.currentTimeMillis() + "-" + studentUser.getId();
-
-            transaction = PaymentTransaction.builder()
-                    .studentId(profileId)
-                    .classId(null)
-                    .coachingSessionId(session.getId())
-                    .transactionType(TransactionType.COACHING_1_1)
-                    .status(TransactionStatus.PENDING)
-                    .createdAt(LocalDateTime.now())
-                    .userId(studentUser.getId())
-                    .txnRef(txnRef)
-                    .provider("VNPAY")
-                    .currency("VND")
-                    .build();
-        }
-
-        // 🌟 4. CẬP NHẬT LẠI GIÁ TIỀN (Phòng trường hợp Admin đổi học phí khi xếp lịch lại)
-        if (session.getCost() != null) {
-            transaction.setAmount(BigDecimal.valueOf(session.getCost()));
-        }
-        paymentRepo.save(transaction);
-
         return convertToResponse(coachingRepo.save(session));
     }
 
+    // Trong hàm changeStatus
     @Override
+    @Transactional
     public void changeStatus(Long id, ECoachingStatus status) {
         CoachingSession session = getSessionEntity(id);
 
         if (status == ECoachingStatus.CONFIRMED) {
+
+            // 1. Validate Trợ giảng[cite: 16]
+            if (session.getOperatorId() != null && session.getOperatorStatus() != EOperatorStatus.ACCEPTED) {
+                throw new RuntimeException("Không thể duyệt! Trợ giảng được phân công chưa xác nhận (hoặc đã từ chối) lớp này.");
+            }
+
+            // 2. Validate Thanh toán[cite: 16]
             var studentProfile = studentProfileRepo.findByUserId(session.getStudentId())
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy hồ sơ học viên!"));
             Long profileId = studentProfile.getId();
@@ -639,22 +642,68 @@ public class CoachingServiceImpl implements CoachingService {
             long count = paymentRepo.countByCoachingSessionIdAndStudentIdAndStatus(
                     session.getId(),
                     profileId,
-                    TransactionStatus.PAID // Hoặc TransactionStatus.
+                    TransactionStatus.PAID
             );
             if (count == 0) {
                 throw new RuntimeException("Sinh viên chưa thanh toán học phí!");
             }
             session.setIsPaid(true);
-        }else if (status == ECoachingStatus.COMPLETED) {
+
+            // 🌟 3. TỰ ĐỘNG GENERATE LINK MEET (NẾU CHƯA CÓ)[cite: 16]
+            if (session.getMeetingLink() == null || session.getMeetingLink().isEmpty()) {
+                try {
+                    // Thu thập danh sách Email khách mời (Học viên, Giảng viên, Trợ giảng)
+                    List<String> guestEmails = new java.util.ArrayList<>();
+
+                    // Lấy email từ UserRepository cho từng đối tượng
+                    userRepo.findById(session.getStudentId()).ifPresent(u -> guestEmails.add(u.getEmail()));
+                    userRepo.findById(session.getInstructorId()).ifPresent(u -> guestEmails.add(u.getEmail()));
+                    if (session.getOperatorId() != null) {
+                        userRepo.findById(session.getOperatorId()).ifPresent(u -> guestEmails.add(u.getEmail()));
+                    }
+
+                    // Gọi GoogleMeetServiceIMPL khớp chính xác với phương thức bạn cung cấp
+                    // Tham số: adminId, classTitle, guestEmails, startTime, endTime
+                    MeetingInfoRequest meetData = googleMeetService.createMeetingForAdmin(
+                            session.getCreatedBy(),
+                            session.getTitle(),
+                            guestEmails,
+                            session.getStartTime(),
+                            session.getEndTime()
+                    );
+
+                    // Cập nhật link và Event ID vào Session
+                    session.setMeetingLink(meetData.getLink());
+                    session.setGoogleEventId(meetData.getGoogleEventId());
+
+                    // Cập nhật link xuống tất cả các Slot con[cite: 16]
+                    List<CoachingSlot> slots = coachingSlotRepo.findBySessionId(session.getId());
+                    for (CoachingSlot slot : slots) {
+                        // Chỉ cập nhật nếu slot chưa có link riêng biệt
+                        if (slot.getMeetingLink() == null || slot.getMeetingLink().isEmpty()) {
+                            slot.setMeetingLink(meetData.getLink());
+                            slot.setGoogleEventId(meetData.getGoogleEventId());
+                        }
+                    }
+                    coachingSlotRepo.saveAll(slots);
+
+                    log.info("Tự động tạo link Meet thành công khi duyệt lớp {}", session.getId());
+
+                } catch (Exception e) {
+                    log.error("Không thể tự động tạo link Meet khi duyệt lớp {}: ", session.getId(), e);
+                }
+            }
+
+        } else if (status == ECoachingStatus.COMPLETED) {
             if (session.getStatus() != ECoachingStatus.CONFIRMED) {
                 throw new RuntimeException("Chỉ có thể hoàn thành phiên Coaching khi nó đang ở trạng thái ĐÃ XÁC NHẬN (CONFIRMED)!");
             }
-        }
-        else if (status == ECoachingStatus.CANCELED) {
+        } else if (status == ECoachingStatus.CANCELED) {
             if (session.getStatus() == ECoachingStatus.COMPLETED) {
                 throw new RuntimeException("Không thể hủy một phiên Coaching đã hoàn thành!");
             }
         }
+
         session.setStatus(status);
         coachingRepo.save(session);
     }
@@ -770,8 +819,6 @@ public class CoachingServiceImpl implements CoachingService {
     public List<CoachingResponse> getMyPendingPayments() {
         User currentUser = getCurrentUser(); // Lấy user đang login
 
-        // Chỉ lấy những lớp đang ở trạng thái SCHEDULED (Đã lên lịch) hoặc CONFIRMED
-        // Loại bỏ DRAFT (chưa xong) và CANCELED
         List<ECoachingStatus> validStatuses = List.of(ECoachingStatus.SCHEDULED, ECoachingStatus.CONFIRMED);
 
         List<CoachingSession> sessions = coachingRepo.findPendingPaymentSessions(
@@ -861,6 +908,23 @@ public PaymentTransactionResponse payForCoaching(Long sessionId, Long userId, Pa
 
         session.setIsPaid(true);
         coachingRepo.save(session);
+
+        Long profileId = studentProfileRepo.findByUserId(userId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy student id")).getId();
+
+        // CHỈ CẦN TẠO MỚI GIAO DỊCH PAID LÀ ĐƯỢC, BỎ ĐOẠN TÌM GIAO DỊCH PENDING
+        String newTxnRef = "COACH-WL-" + System.currentTimeMillis() + "-" + session.getId();
+        PaymentTransaction newTxn = new PaymentTransaction();
+        newTxn.setUserId(userId);
+        newTxn.setCoachingSessionId(session.getId());
+        newTxn.setAmount(amountToDeduct);
+        newTxn.setStatus(TransactionStatus.PAID);
+        newTxn.setTransactionType(TransactionType.COACHING_1_1);
+        newTxn.setTxnRef(newTxnRef);
+        newTxn.setStudentId(profileId);
+        newTxn.setProvider("WALLET");
+        newTxn.setPaymentTime(LocalDateTime.now());
+        paymentRepo.save(newTxn);
 
         return PaymentTransactionResponse.builder()
                 .status("paid")
@@ -954,37 +1018,6 @@ public PaymentTransactionResponse payForCoaching(Long sessionId, Long userId, Pa
         } catch (Exception e) {
             log.error("Lỗi Exception khi xử lý IPN VNPAY cho Coaching: ", e);
             return new VnPayIpnResponse("99", "Unknown error");
-        }
-    }
-
-    @Override
-    @Transactional // 🌟 BẮT BUỘC có để lưu được DB
-    public void verifyPaymentReturn(HttpServletRequest request) {
-        // 1. Kiểm tra chữ ký bảo mật
-        if (!vnPayService.validateSignature(request)) {
-            log.error("❌ VNPAY Return: Sai chữ ký!");
-            throw new AppException(ErrorCode.ACCESS_DENIED);
-        }
-
-        String vnpResponseCode = request.getParameter("vnp_ResponseCode");
-        String txnRef = request.getParameter("vnp_TxnRef");
-
-        // 2. Kiểm tra nếu mã là "00" (Thành công)
-        if ("00".equals(vnpResponseCode)) {
-            Long sessionId = Long.parseLong(txnRef.replace("COACHING_", ""));
-
-            CoachingSession session = coachingRepo.findById(sessionId)
-                    .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
-
-            // 3. CẬP NHẬT DATABASE NGAY TẠI ĐÂY
-            if (Boolean.FALSE.equals(session.getIsPaid())) {
-                session.setIsPaid(true);
-                coachingRepo.save(session);
-                log.info("✅ Đã cập nhật trạng thái ĐÃ THANH TOÁN cho Coaching ID: {} qua luồng Return", sessionId);
-            }
-        } else {
-            log.warn("⚠️ VNPAY Return: Giao dịch không thành công, mã lỗi: {}", vnpResponseCode);
-            throw new AppException(ErrorCode.INVALID_REQUEST);
         }
     }
 }
