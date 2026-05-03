@@ -839,53 +839,70 @@ public class CoachingServiceImpl implements CoachingService {
         }).collect(Collectors.toList());
     }
 
-    @Override
-    @Transactional
-    public PaymentTransactionResponse payForCoaching(Long sessionId, Long userId, PayCoachingRequest request) {
-        // 1. Tìm buổi coaching
-        CoachingSession session = coachingRepo.findById(sessionId)
-                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+@Override
+@Transactional
+public PaymentTransactionResponse payForCoaching(Long sessionId, Long userId, PayCoachingRequest request) {
+    // 1. Tìm buổi coaching
+    CoachingSession session = coachingRepo.findById(sessionId)
+            .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
 
-        if (Boolean.TRUE.equals(session.getIsPaid())) {
-            throw new AppException(ErrorCode.PAYMENT_ALREADY_PROCESSED);
-        }
-
-        // 2. Tính tiền (Áp dụng referralCode nếu có)
-        double finalAmountDouble = session.getCost();
-        BigDecimal amountToDeduct = BigDecimal.valueOf(finalAmountDouble);
-
-        // 3. XỬ LÝ THANH TOÁN BẰNG VÍ
-        if ("WALLET".equalsIgnoreCase(request.getPaymentMethod())) {
-
-            walletService.deductBalance(userId, amountToDeduct, session.getId(), "Thanh toán Coaching 1-1: " + session.getTitle());
-
-            session.setIsPaid(true);
-            coachingRepo.save(session);
-
-            return PaymentTransactionResponse.builder()
-                    .status("paid")
-                    .mockMessage("Thanh toán ví thành công")
-                    .paymentUrl(null)
-                    .build();
-        }
-
-        // 4. XỬ LÝ VNPAY
-        if ("VNPAY".equalsIgnoreCase(request.getPaymentMethod())) {
-
-            String txnRef = "COACHING_" + session.getId();
-
-            // GỌI SERVICE TẠO LINK CỦA SẾP (Đảm bảo đã inject VnPayService ở đầu class)
-            String paymentUrl = vnPayService.createPaymentUrl((long) finalAmountDouble, txnRef, null, null);
-
-            return PaymentTransactionResponse.builder()
-                    .status("pending")
-                    .mockMessage("Đang chuyển hướng sang VNPAY...")
-                    .paymentUrl(paymentUrl) // Trả URL thật về cho Frontend
-                    .build();
-        }
-
-        throw new AppException(ErrorCode.INVALID_PAYMENT_METHOD); // Hoặc dùng ErrorCode.INVALID_REQUEST
+    if (Boolean.TRUE.equals(session.getIsPaid())) {
+        throw new AppException(ErrorCode.PAYMENT_ALREADY_PROCESSED);
     }
+
+    // 2. Tính tiền (Áp dụng referralCode nếu có)
+    double finalAmountDouble = session.getCost();
+    BigDecimal amountToDeduct = BigDecimal.valueOf(finalAmountDouble);
+
+    // 3. XỬ LÝ THANH TOÁN BẰNG VÍ
+    if ("WALLET".equalsIgnoreCase(request.getPaymentMethod())) {
+
+        walletService.deductBalance(userId, amountToDeduct, session.getId(), "Thanh toán Coaching 1-1: " + session.getTitle());
+
+        session.setIsPaid(true);
+        coachingRepo.save(session);
+
+        return PaymentTransactionResponse.builder()
+                .status("paid")
+                .mockMessage("Thanh toán ví thành công")
+                .paymentUrl(null)
+                .build();
+    }
+
+    // 4. XỬ LÝ VNPAY (LOGIC MỚI)
+    if ("VNPAY".equalsIgnoreCase(request.getPaymentMethod())) {
+
+        // 4.1 Tạo mã giao dịch mới giống định dạng trong DB của bạn
+        String newTxnRef = "COACH-" + System.currentTimeMillis() + "-" + session.getId();
+
+        // 4.2 TẠO VÀ LƯU PAYMENT TRANSACTION VÀO DATABASE TRƯỚC
+        PaymentTransaction transaction = new PaymentTransaction();
+        transaction.setUserId(userId);
+        transaction.setCoachingSessionId(session.getId());
+        transaction.setAmount(amountToDeduct);
+        transaction.setStatus(TransactionStatus.PENDING); // Trạng thái đang chờ
+        transaction.setTransactionType(TransactionType.COACHING_1_1);
+        transaction.setTxnRef(newTxnRef); // Gán mã vừa tạo
+        transaction.setStudentId(studentProfileRepo.findByUserId(userId).orElseThrow( () -> new RuntimeException("Khong tim thay student id")).getId());
+        transaction.setProvider("VNPAY");
+
+        // Nếu có xử lý Voucher/Referral ở bước tạo đơn thì set ID vào đây
+        // transaction.setVoucherIssuanceId(request.getVoucherIssuanceId());
+
+        paymentRepo.save(transaction); // BẮT BUỘC lưu xuống DB để tí nữa callback còn tìm thấy
+
+        // 4.3 Truyền mã newTxnRef MỚI vào service tạo link VNPAY
+        String paymentUrl = vnPayService.createPaymentUrl((long) finalAmountDouble, newTxnRef, null, null);
+
+        return PaymentTransactionResponse.builder()
+                .status("pending")
+                .mockMessage("Đang chuyển hướng sang VNPAY...")
+                .paymentUrl(paymentUrl) // Trả URL thật về cho Frontend
+                .build();
+    }
+
+    throw new AppException(ErrorCode.INVALID_PAYMENT_METHOD);
+}
 
     @Override
     @Transactional

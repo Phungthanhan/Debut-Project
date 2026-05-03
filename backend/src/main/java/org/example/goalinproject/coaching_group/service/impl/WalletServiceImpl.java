@@ -10,6 +10,7 @@ import org.example.goalinproject.common.notification.enums.NotificationChannel;
 import org.example.goalinproject.common.notification.enums.NotificationType;
 import org.example.goalinproject.common.notification.payload.NotificationPayloads;
 import org.example.goalinproject.common.notification.service.NotificationFacadeService;
+import org.example.goalinproject.disc.test.service.PaymentService;
 import org.example.goalinproject.entity.*;
 import org.example.goalinproject.repository.*;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,7 @@ public class WalletServiceImpl implements WalletService {
     private final WalletOtpRepository walletOtpRepository;
     private final UserRepository userRepository;
     private final StudentProfileRepository studentProfileRepository;
+    private final PaymentTransactionRepository paymentTransactionRepository;
 
     // 🌟 1. THAY THẾ EmailService BẰNG NotificationFacadeService
     private final NotificationFacadeService notificationFacadeService;
@@ -260,8 +262,9 @@ public class WalletServiceImpl implements WalletService {
         userWalletRepository.save(wallet);
 
         WalletTransaction tx = new WalletTransaction();
+
         tx.setWalletId(wallet.getId());
-        tx.setAmount(amount);
+        tx.setAmount(amount.negate());
         tx.setTransactionType(WalletTransactionType.PAYMENT);
         tx.setReferenceId(referenceId);
         tx.setNote(note != null ? note : "Thanh toán dịch vụ Coaching 1-1");

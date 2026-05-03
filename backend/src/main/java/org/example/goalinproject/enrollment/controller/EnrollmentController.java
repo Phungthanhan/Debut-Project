@@ -59,13 +59,7 @@ public class EnrollmentController {
     // API Callback từ VNPAY (Server to Server - Public)
     @GetMapping("/vnpay-return")
     public ResponseEntity<?> vnPayReturn(HttpServletRequest request) {
-        String txnRef = request.getParameter("vnp_TxnRef");
-
-        if (txnRef != null && txnRef.startsWith("COACHING_")) {
-            coachingService.verifyPaymentReturn(request);
-        } else {
-            enrollmentService.handlePaymentCallback(request);
-        }
+        enrollmentService.handlePaymentCallback(request);
 
         return ResponseEntity.ok(ApiResponse.builder()
                 .code(200)
