@@ -11,6 +11,8 @@ import java.util.Set;
 
 @Repository
 public interface CrmPipelineRepository extends JpaRepository<CrmPipeline, Long> {
+    // 🌟 THÊM HÀM NÀY ĐỂ SẮP XẾP MỚI NHẤT LÊN ĐẦU
+    List<CrmPipeline> findAllByOrderByIdDesc();
 
     // Lấy danh sách các Phễu đang hoạt động
     List<CrmPipeline> findByIsActiveTrue();

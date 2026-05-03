@@ -110,7 +110,10 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
     try {
       await crmSettingService.deletePipeline(id, fallbackId);
       appStore.notifySuccess(fallbackId ? 'Đã xóa luồng và di tản khách hàng!' : 'Đã xóa luồng thành công!');
+      
+      // 🌟 LỖI NẰM Ở ĐÂY NÀY BẠN: GỌI LẠI HÀM NÀY ĐỂ BẢNG TỰ LOAD LẠI SAU KHI XÓA
       await fetchPipelines(); 
+
       return true;
     } catch (e: any) {
       appStore.notifyError(e.response?.data?.message || 'Lỗi khi xóa luồng');

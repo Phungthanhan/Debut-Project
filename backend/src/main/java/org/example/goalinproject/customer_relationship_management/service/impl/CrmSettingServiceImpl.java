@@ -1,6 +1,7 @@
 package org.example.goalinproject.customer_relationship_management.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.goalinproject.customer_relationship_management.dto.request.LeadSearchRequest;
 import org.example.goalinproject.customer_relationship_management.dto.response.AuditLogResponse;
 import org.example.goalinproject.customer_relationship_management.dto.response.LeadSourceResponse;
 import org.example.goalinproject.entity.*;
@@ -32,13 +33,12 @@ public class CrmSettingServiceImpl implements CrmSettingService {
 
 
     // ================= PIPELINE =================
-    // ================= PIPELINE =================
     @Override
     public List<PipelineDto> getAllPipelines() {
-        return pipelineRepository.findAll().stream().map(p -> PipelineDto.builder()
+        return pipelineRepository.findAllByOrderByIdDesc().stream().map(p -> PipelineDto.builder()
                 .id(p.getId())
                 .name(p.getName())
-                .isActive(p.getIsActive() != null ? p.getIsActive() : true) // 🌟 MAP IS_ACTIVE LÊN FRONTEND
+                .isActive(p.getIsActive() != null ? p.getIsActive() : true)
                 .webhookToken(p.getWebhookToken())
                 .build()).collect(Collectors.toList());
     }
@@ -180,12 +180,19 @@ public class CrmSettingServiceImpl implements CrmSettingService {
     @Override
     @Transactional
     public void deleteStage(Long id, Long currentUserId) {
+        // 🌟 Bịt lỗ hổng: Check xem Cột này có đang chứa khách không
+        long leadCount = crmLeadRepository.countLeadsByStageIdAndFilter(id, new LeadSearchRequest());
+        // (Hoặc nếu bạn có hàm crmLeadRepository.countByStageId(id) thì dùng nó sẽ tối ưu hơn)
+
+        if (leadCount > 0) {
+            throw new RuntimeException("Cột này đang chứa khách hàng. Không thể xóa! Bạn phải kéo khách hàng sang cột khác trước.");
+        }
+
         CrmStage stage = stageRepository.findById(id).orElseThrow();
         String stageName = stage.getName();
 
         stageRepository.deleteById(id);
 
-        // 🌟 GHI LOG XÓA BƯỚC
         crmAuditLogRepository.save(CrmAuditLog.builder()
                 .actionType("DELETE_STAGE")
                 .description("Đã xóa vĩnh viễn Bước: " + stageName)
@@ -245,26 +252,31 @@ public class CrmSettingServiceImpl implements CrmSettingService {
         // 1. Tìm cột đầu tiên của Pipeline nhận nuôi
         Long fallbackStageId = stageRepository.findFirstByPipelineIdOrderByOrderIndexAsc(fallbackPipelineId)
                 .map(CrmStage::getId)
-                .orElseThrow(() -> new RuntimeException("Pipeline nhận nuôi không hợp lệ."));
+                .orElseThrow(() -> new RuntimeException("Luồng nhận nuôi chưa có Cột (Stage) nào. Vui lòng tạo ít nhất 1 Cột cho luồng mới trước khi di tản dữ liệu!"));
 
         CrmPipeline oldPipeline = pipelineRepository.findById(pipelineId).orElseThrow();
         CrmPipeline newPipeline = pipelineRepository.findById(fallbackPipelineId).orElseThrow();
 
-        // 2. Di dời toàn bộ Lead "đang tiến hành" sang luồng mới
-        crmLeadRepository.migrateActiveLeads(pipelineId, fallbackPipelineId, fallbackStageId);
+        // 🌟 FIX LỖI FOREIGN KEY: Lấy TOÀN BỘ 100% Lead (Cả Active lẫn Won/Lost) để dời đi
+        List<CrmLead> allLeadsToMigrate = crmLeadRepository.findByPipelineId(pipelineId);
 
-        // 3. Đánh dấu hoặc ẩn các Lead đã WON/LOST của Pipeline cũ (Tùy bạn chọn)
-        // Thông thường nên giữ nguyên pipeline_id để báo cáo cũ không bị sai lệch,
-        // nhưng nếu muốn xóa sạch Pipeline khỏi DB thì phải chuyển hết.
+        for (CrmLead lead : allLeadsToMigrate) {
+            lead.setPipelineId(fallbackPipelineId);
+            lead.setStageId(fallbackStageId); // Thả tất cả vào cột đầu tiên của nhà mới
+        }
 
-        // 4. Xóa các Stage cũ và Pipeline cũ
+        // Lưu toàn bộ khách hàng sang nhà mới
+        crmLeadRepository.saveAll(allLeadsToMigrate);
+
+        // 🌟 BÂY GIỜ XÓA SẼ KHÔNG BỊ LỖI DB NỮA VÌ NHÀ CŨ ĐÃ TRỐNG TRƠN
         stageRepository.deleteByPipelineId(pipelineId);
         pipelineRepository.deleteById(pipelineId);
 
-        // 🌟 GHI LOG DI DỜI VÀ XÓA (Phải ghi rất rõ ràng vì thao tác này ảnh hưởng data lớn)
+        // Ghi Log
         crmAuditLogRepository.save(CrmAuditLog.builder()
                 .actionType("DELETE_PIPELINE_FALLBACK")
-                .description(String.format("Xóa Luồng '%s' và di dời toàn bộ khách hàng sang Luồng '%s'", oldPipeline.getName(), newPipeline.getName()))
+                .description(String.format("Xóa Luồng '%s' và di dời %d khách hàng sang Luồng '%s'",
+                        oldPipeline.getName(), allLeadsToMigrate.size(), newPipeline.getName()))
                 .createdBy(currentUserId)
                 .build());
     }

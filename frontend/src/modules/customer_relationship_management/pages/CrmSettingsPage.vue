@@ -548,6 +548,40 @@
           </div>
         </el-tab-pane>
       </el-tabs>
+      <!-- DÁN CỤC NÀY VÀO NGAY DƯỚI THẺ </el-tabs> </div> -->
+
+    <el-dialog
+      v-model="deleteConfirmVisible"
+      title="⚠️ Xác nhận di tản dữ liệu"
+      width="450px"
+      class="!rounded-3xl"
+      append-to-body
+    >
+      <div class="py-2">
+        <div class="p-4 bg-rose-50 border border-rose-100 rounded-2xl mb-6">
+          <p class="text-sm text-rose-600 font-bold leading-relaxed">
+            Hệ thống phát hiện luồng <span class="underline font-black">{{ pipelineToDelete?.name }}</span> đang có dữ liệu. 
+            Vui lòng chọn một Pipeline khác để tiếp nhận những khách hàng chưa chốt đơn.
+          </p>
+        </div>
+
+        <el-form label-position="top">
+          <el-form-item label="Chọn luồng nhận khách di tản" required>
+            <el-select v-model="fallbackPipelineId" class="w-full" placeholder="Chọn Pipeline nhận nuôi...">
+              <el-option v-for="p in availableFallbacks" :key="p.id" :label="p.name" :value="p.id" />
+            </el-select>
+          </el-form-item>
+        </el-form>
+      </div>
+      <template #footer>
+        <div class="flex gap-3 justify-end">
+          <el-button @click="deleteConfirmVisible = false" class="!rounded-xl font-bold">Hủy bỏ</el-button>
+          <el-button type="danger" @click="handleFinalDelete" :loading="store.isSubmitting" :disabled="!fallbackPipelineId" class="!rounded-xl !bg-rose-600 !border-none font-bold px-8">
+            Di tản & Xóa vĩnh viễn
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
     </div>
 
     <el-dialog
