@@ -331,7 +331,7 @@ onMounted(() => {
     </div>
 </template>
 
-<style scoped>
+<style scoped lang="postcss">
 :deep(.feedback-modal) {
     @apply overflow-hidden rounded-[28px];
 }

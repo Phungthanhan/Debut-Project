@@ -109,11 +109,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
             @Param("studentId") Long studentId,
             @Param("currentClassId") Long currentClassId
     );
+
     @Query("SELECT DISTINCT u FROM User u " +
             "LEFT JOIN u.roles r " +
             "LEFT JOIN r.permissions p " +
-            "WHERE r.isSystemRole = true " +
-            "OR p.name = 'IS_AFFILIATE'")
+            "WHERE (r.isSystemRole = true OR p.name = 'IS_AFFILIATE') " +
+            "AND NOT EXISTS (" +
+            "    SELECT 1 FROM u.roles r_admin " +
+            "    WHERE r_admin.name IN ('SUPER_ADMIN', 'OFFICE_ADMIN')" +
+            ")")
     List<User> findLmsEligibleUsers();
 
     // 🔥 THÊM HÀM NÀY: Tìm tất cả User đang giữ quyền Admin (Giả sử Role name là ADMIN hoặc SUPER_ADMIN)
