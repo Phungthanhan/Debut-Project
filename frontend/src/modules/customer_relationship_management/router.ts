@@ -159,15 +159,6 @@ export const crmPortalRoutes: RouteRecordRaw[] = [
         }
       },
       {
-        path: 'pool', // Chỗ này tạm không dùng nhưng vẫn setup chuẩn quyền
-        name: 'CrmLeadPool',
-        component: () => import('./pages/CrmLeadPoolPage.vue'),
-        meta: { 
-          title: 'Ao Khách hàng', 
-          permissions: ['CRM_POOL_VIEW']
-        }
-      },
-      {
         path: 'tasks',
         name: 'CrmTaskManager',
         component: () => import('./pages/CrmTaskPage.vue'),
