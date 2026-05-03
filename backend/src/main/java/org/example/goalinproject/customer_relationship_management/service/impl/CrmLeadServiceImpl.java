@@ -21,10 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,11 +43,31 @@ public class CrmLeadServiceImpl implements CrmLeadService {
     private final CrmTagRepository crmTagRepository;
     private final LmsIntegrationService lmsIntegrationService;
     private final ApplicationEventPublisher eventPublisher;
+    private final UserRepository userRepository;
 
     @Override
     @Transactional(readOnly = true)
     public Page<LeadListResponse> searchLeads(LeadSearchRequest request, Pageable pageable) {
-        return crmLeadRepository.searchLeadsDynamic(request, pageable);
+        Page<LeadListResponse> page = crmLeadRepository.searchLeadsDynamic(request, pageable);
+
+        // 🌟 BATCH FETCHING: Gom ID nhân viên và map Email (Tối ưu hiệu năng, không làm N+1 query)
+        Set<Long> assigneeIds = page.getContent().stream()
+                .map(LeadListResponse::getAssignedTo)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        if (!assigneeIds.isEmpty()) {
+            Map<Long, String> emailMap = userRepository.findAllById(assigneeIds).stream()
+                    .collect(Collectors.toMap(User::getId, User::getEmail));
+
+            page.getContent().forEach(dto -> {
+                if (dto.getAssignedTo() != null) {
+                    dto.setAssigneeEmail(emailMap.getOrDefault(dto.getAssignedTo(), "N/A"));
+                }
+            });
+        }
+
+        return page;
     }
 
     @Override
@@ -62,7 +79,6 @@ public class CrmLeadServiceImpl implements CrmLeadService {
         String leadName = lead.getFullName() != null ? lead.getFullName() : "Khách vãng lai";
         String leadPhone = lead.getPhone() != null ? lead.getPhone() : "Chưa cập nhật";
 
-        // Nếu có studentId, ưu tiên lấy thông tin tươi nhất từ hồ sơ gốc (Phòng khi học viên tự đổi tên)
         if (lead.getStudentId() != null) {
             var profileOpt = studentProfileRepository.findByUserId(lead.getStudentId());
             if (profileOpt.isPresent()) {
@@ -89,9 +105,17 @@ public class CrmLeadServiceImpl implements CrmLeadService {
             interestedService = lead.getCustomData().get("interestedService").toString();
         }
 
+        // 🌟 LẤY EMAIL CỦA NHÂN VIÊN PHỤ TRÁCH
+        String assigneeEmail = null;
+        if (lead.getAssignedTo() != null) {
+            assigneeEmail = userRepository.findById(lead.getAssignedTo())
+                    .map(User::getEmail)
+                    .orElse(null);
+        }
+
         return LeadDetailResponse.builder()
                 .id(lead.getId())
-                .isSubscribedEmail(lead.getIsSubscribedEmail() != null ? lead.getIsSubscribedEmail() : false) // 🌟 FIX LỖI EMAIL
+                .isSubscribedEmail(lead.getIsSubscribedEmail() != null ? lead.getIsSubscribedEmail() : false)
                 .interestedService(interestedService)
                 .studentId(lead.getStudentId())
                 .studentName(leadName)
@@ -100,6 +124,7 @@ public class CrmLeadServiceImpl implements CrmLeadService {
                 .expectedRevenue(lead.getExpectedRevenue())
                 .expectedClosingDate(lead.getExpectedClosingDate())
                 .assignedTo(lead.getAssignedTo())
+                .assigneeEmail(assigneeEmail) // 🌟 MAPPING VÀO RESPONSE
                 .tags(tagInfos)
                 .build();
     }
