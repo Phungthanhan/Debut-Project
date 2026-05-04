@@ -21,7 +21,7 @@ public enum CoachingGroupActivityAction {
     OPERATOR_REJECT("CSKH từ chối vận hành"),
 
     // Hệ thống tự động
-    AUTO_MATCH("AI tự động ghép lớp"),
+    AUTO_MATCH("Tự động ghép lớp thành công"),
     FALLBACK_MATCH("Hệ thống nới lỏng ghép lớp");
 
     private final String description;

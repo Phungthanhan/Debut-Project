@@ -94,7 +94,7 @@
                 class="w-full"
               >
                 <el-option label="Ưu tiên Lịch rảnh (Thường dùng cho Buổi 1 / Kickoff)" value="SCHEDULE_DRIVEN" />
-                <el-option label="Ưu tiên Tag Tính cách (Thường dùng từ Buổi 2 trở đi)" value="TAG_DRIVEN" />
+                <el-option label="Ưu tiên Tag (Thường dùng từ Buổi 2 trở đi)" value="TAG_DRIVEN" />
               </el-select>
             </el-form-item>
 
