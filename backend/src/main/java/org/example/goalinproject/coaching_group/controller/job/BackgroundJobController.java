@@ -37,7 +37,7 @@ public class BackgroundJobController {
 
         validateCronSecret(secret);
         return ApiResponse.<MatchClassJobResponse>builder()
-                .code(1000).message("Job matched classes successfully")
+                .code(1000).message("Khớp lớp thành công")
                 .result(backgroundJobService.matchClasses()).build();
     }
 
@@ -48,7 +48,7 @@ public class BackgroundJobController {
 
         validateCronSecret(secret);
         return ApiResponse.<FallbackJobResponse>builder()
-                .code(1000).message("Fallback applied")
+                .code(1000).message("Sử dụng giải pháp thay thế thành công")
                 .result(backgroundJobService.applyFallbackLogic()).build();
     }
 

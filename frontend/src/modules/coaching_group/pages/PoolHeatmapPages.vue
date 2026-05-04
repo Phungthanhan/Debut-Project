@@ -6,7 +6,7 @@
         <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
           Giám sát & Điều phối Bể chờ <span class="text-4xl animate-bounce">🌊</span>
         </h1>
-        <p class="text-gray-500 mt-2 font-medium">Hệ thống AI gom nhóm tự động và công cụ phân bổ linh hoạt.</p>
+        <p class="text-gray-500 mt-2 font-medium">Hệ thống gom nhóm tự động và công cụ phân bổ linh hoạt.</p>
       </div>
       
       <div class="flex flex-wrap items-center gap-4">
@@ -16,7 +16,7 @@
             class="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold transition-all duration-300"
             :class="viewMode === 'drafts' ? 'bg-white text-emerald-600 shadow-md transform scale-105' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'"
           >
-            <el-icon><MagicStick /></el-icon> AI Đề xuất
+            <el-icon><MagicStick /></el-icon> Đề xuất
           </button>
 
           <button 
@@ -24,7 +24,7 @@
             class="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold transition-all duration-300"
             :class="viewMode === 'tags' ? 'bg-white text-indigo-600 shadow-md transform scale-105' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'"
           >
-            <el-icon><Collection /></el-icon> Lộ trình (Tags)
+            <el-icon><Collection /></el-icon> Lộ trình
           </button>
           
           <button 
@@ -32,7 +32,7 @@
             class="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold transition-all duration-300"
             :class="viewMode === 'schedule' ? 'bg-white text-orange-600 shadow-md transform scale-105' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'"
           >
-            <el-icon><Calendar /></el-icon> Kickoff (Lịch)
+            <el-icon><Calendar /></el-icon> Lịch rảnh
           </button>
         </div>
 
@@ -53,7 +53,7 @@
             </div>
             <div>
               <h2 class="text-2xl font-black text-gray-800">Lớp Nháp Chờ Duyệt</h2>
-              <p class="text-sm text-gray-500 mt-1 font-medium">Danh sách các lớp đã được AI gom đủ sĩ số. Vui lòng duyệt để phân Mentor.</p>
+              <p class="text-sm text-gray-500 mt-1 font-medium">Danh sách các lớp đã được gom đủ sĩ số. Vui lòng duyệt để phân Mentor.</p>
             </div>
           </div>
           <BaseBadge variant="success" size="lg" class="text-lg shadow-sm">
@@ -75,7 +75,7 @@
           >
             <div class="flex justify-between items-start border-b border-gray-100 pb-4 mb-4">
               <div class="flex-1 pr-4">
-                <BaseBadge variant="warning" size="sm" class="mb-2 uppercase tracking-wider font-bold shadow-sm">🤖 AI Đề Xuất</BaseBadge>
+                <BaseBadge variant="warning" size="sm" class="mb-2 uppercase tracking-wider font-bold shadow-sm">Đề Xuất</BaseBadge>
                 <h4 class="font-bold text-gray-900 text-xl leading-tight group-hover:text-emerald-700 transition-colors">{{ draft.title }}</h4>
               </div>
               <div class="flex items-start gap-2 shrink-0">
@@ -277,7 +277,7 @@ const isReportVisible = ref(false);
 const reportData = ref({ title: '', message: '', details: [] as any[] });
 
 const handleJobReport = (data: { type: string, message: string, details: any[] }) => {
-  reportData.value.title = data.type === 'match' ? 'AI Quét Lớp' : data.type === 'fallback' ? 'Cơ Chế Nới Lỏng' : 'Quét Deadline';
+  reportData.value.title = data.type === 'match' ? 'Quét Lớp' : data.type === 'fallback' ? 'Cơ Chế Nới Lỏng' : 'Quét Deadline';
   reportData.value.message = data.message;
   reportData.value.details = data.details || [];
   isReportVisible.value = true;
