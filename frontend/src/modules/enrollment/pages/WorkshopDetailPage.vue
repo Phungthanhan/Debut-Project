@@ -28,8 +28,12 @@ const submittingTerm = ref(false);
 const fetchClassTerm = async (id: number) => {
   try {
     const res: any = await TermService.getActiveTerm('WORKSHOP');
-    if (res.result) {
+    if (res?.result) {
       classTerm.value = res.result;
+    } else if (res?.data?.result) {
+      classTerm.value = res.data.result;
+    } else if (res && !res.error) {
+      classTerm.value = res; 
     }
   } catch (error) {
     console.error("Lỗi khi tải điều khoản workshop:", error);
@@ -155,11 +159,24 @@ const handleRegister = async () => {
     ElMessage.warning("Sự kiện này hiện chưa có lớp chính thức để đăng ký.");
     return;
   }
+  
   if (classTerm.value && !isAgreed.value) {
-    showTermDialog.value = true;
+    ElMessage.warning('Vui lòng tích chọn đồng ý với Điều khoản & Nội quy trước khi đăng ký!');
     return;
   }
   
+  if (classTerm.value && isAgreed.value) {
+    const targetTermId = classTerm.value.id || classTerm.value.termId || classTerm.value.term_id;
+    if (targetTermId) {
+      try {
+        await TermService.acceptTerm(targetTermId); 
+      } catch (error) {
+        console.warn("Lưu lịch sử điều khoản thất bại nhưng vẫn tiếp tục đăng ký.", error);
+      }
+    }
+  }
+  
+  // 3. Xử lý đăng ký Workshop miễn phí hoặc có phí
   if (workshopInfo.value?.price === 0) {
     try {
       await ElMessageBox.confirm('Xác nhận đăng ký tham gia Workshop này? (Miễn phí)', 'Đăng ký', { confirmButtonText: 'Đăng ký ngay', cancelButtonText: 'Hủy' });
@@ -304,6 +321,20 @@ const wizardPkg = computed(() => {
                 <div><div class="text-xs text-gray-400 uppercase font-bold mb-1">Chi phí</div><div class="font-bold text-lg text-orange-400">{{ formatPrice(workshopInfo?.price) }}</div></div>
               </div>
 
+              <div v-if="classTerm && !isAlreadyRegistered && classStatus === 'open'" class="pt-6 flex items-start gap-3">
+                 <input 
+                   type="checkbox" 
+                   v-model="isAgreed" 
+                   class="w-5 h-5 mt-0.5 rounded border-gray-400 bg-white/10 accent-blue-500 cursor-pointer" 
+                 />
+                 <span class="text-sm text-gray-300 transition-colors" :class="{'text-red-400 font-medium': !isAgreed}">
+                    Tôi đã đọc, hiểu rõ và đồng ý với 
+                    <button @click.prevent="showTermDialog = true" class="text-blue-400 font-bold hover:underline">
+                      Điều khoản & Nội quy Workshop
+                    </button>
+                 </span>
+              </div>
+
               <div class="flex items-center gap-4 pt-4">
                 <button 
                   @click="isAlreadyRegistered ? handleJoinClass() : handleRegister()"
@@ -403,6 +434,10 @@ const wizardPkg = computed(() => {
                 :workshopInfo="workshopInfo" 
                 :classStatus="classStatus" 
                 :isAlreadyRegistered="isAlreadyRegistered ?? false" 
+                :classTerm="classTerm"
+                :isAgreed="isAgreed"
+                @update:isAgreed="isAgreed = $event"
+                @open-terms="showTermDialog = true"
                 @register="handleRegister" 
                 @share="handleShare" 
                 @join="handleJoinClass"  />
@@ -434,16 +469,7 @@ const wizardPkg = computed(() => {
       
       <template #footer>
         <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
-          <el-button size="large" class="!rounded-xl" @click="showTermDialog = false">Hủy bỏ</el-button>
-          <el-button 
-            type="primary" 
-            size="large" 
-            class="!font-bold !px-6 !rounded-xl shadow-lg bg-orange-500 hover:bg-orange-600 border-none" 
-            :loading="submittingTerm"
-            @click="handleAcceptTerm"
-          >
-            <el-icon class="mr-2"><Check /></el-icon> Đã hiểu & Tiếp tục Đăng ký
-          </el-button>
+          <el-button size="large" class="!rounded-xl" @click="showTermDialog = false">Đóng lại</el-button>
         </div>
       </template>
     </el-dialog>

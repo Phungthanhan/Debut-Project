@@ -28,7 +28,6 @@ public class TermOfServiceServiceImpl implements TermOfServiceService {
     @Override
     @Transactional
     public TermOfService createTerm(CreateTermRequest request, User currentUser) {
-        // 🔥 LOGIC MỚI: Chỉ cần dựa vào TermType để de-active các điều khoản cũ
         if (Boolean.TRUE.equals(request.getIsActive())) {
             termRepository.deactivateOldTermsByType(request.getTermType());
         }
@@ -37,7 +36,6 @@ public class TermOfServiceServiceImpl implements TermOfServiceService {
                 .title(request.getTitle())
                 .content(request.getContent())
                 .termType(request.getTermType())
-                // ReferenceId vẫn lưu vào DB (nếu có truyền) nhưng không dùng để query nữa
                 .referenceId(request.getReferenceId())
                 .version(request.getVersion())
                 .isActive(request.getIsActive() != null ? request.getIsActive() : false)
@@ -48,8 +46,19 @@ public class TermOfServiceServiceImpl implements TermOfServiceService {
     }
 
     @Override
+    @Transactional
+    public void activateTerm(Long termId) {
+        TermOfService targetTerm = termRepository.findById(termId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy Điều khoản với ID: " + termId));
+
+        termRepository.deactivateOldTermsByType(targetTerm.getTermType());
+
+        targetTerm.setIsActive(true);
+        termRepository.save(targetTerm);
+    }
+
+    @Override
     public Optional<TermOfService> getActiveTerm(TermType type) {
-        // 🔥 LOGIC MỚI: Bỏ qua referenceId, tìm luôn Điều khoản active nhất của loại này
         return termRepository.findFirstByTermTypeAndIsActiveTrueOrderByCreatedAtDesc(type);
     }
 
@@ -71,11 +80,10 @@ public class TermOfServiceServiceImpl implements TermOfServiceService {
 
     @Override
     public boolean checkUserAcceptedActiveTerm(User currentUser, TermType type) {
-        // 🔥 LOGIC MỚI: Không cần truyền referenceId xuống nữa
         Optional<TermOfService> activeTerm = getActiveTerm(type);
 
         if (activeTerm.isEmpty()) {
-            return true; // Không có điều khoản nào -> Mặc định pass
+            return true;
         }
         return acceptanceRepository.existsByUserIdAndTermId(currentUser.getId(), activeTerm.get().getId());
     }

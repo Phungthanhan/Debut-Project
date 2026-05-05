@@ -7,7 +7,6 @@ const termsRoutes: RouteRecordRaw[] = [
     component: () => import('@/modules/terms/pages/TermManagement.vue'), 
     meta: { 
       title: 'Quản lý Điều khoản',
-      // permissions: ['TERMS_VIEW'] 
     }
   }
 ];

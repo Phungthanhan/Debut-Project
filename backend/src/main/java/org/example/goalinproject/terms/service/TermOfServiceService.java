@@ -14,4 +14,5 @@ public interface TermOfServiceService {
     Optional<TermOfService> getActiveTerm(TermType type);
     void acceptTerm(Long termId, User currentUser, String ipAddress);
     boolean checkUserAcceptedActiveTerm(User currentUser, TermType type);
+    void activateTerm(Long termId);
 }

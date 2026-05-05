@@ -27,6 +27,16 @@ export const useTermStore = defineStore("term", {
     async createNewTerm(payload: any) {
       const res: any = await TermService.createTerm(payload);
       return res;
+    },
+    
+    async activateTerm(termId: number) {
+      try {
+        const res: any = await TermService.activateTerm(termId);
+        return res;
+      } catch (error) {
+        console.error("Lỗi khi kích hoạt điều khoản:", error);
+        throw error;
+      }
     }
   },
 });

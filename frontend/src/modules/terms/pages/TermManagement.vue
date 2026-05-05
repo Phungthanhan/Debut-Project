@@ -149,10 +149,29 @@
       <div class="flex items-center gap-3 mb-5 pb-5 border-b border-slate-100">
         <el-tag type="info" class="!font-bold">Version: {{ previewData.version }}</el-tag>
         <el-tag :type="previewData.isActive ? 'success' : 'info'" class="!font-bold">
-          {{ previewData.isActive ? 'ĐANG ÁP DỤNG' : 'KHÔNG ÁP DỤNG' }}
+          {{ previewData.isActive ? 'ĐANG ÁP DỤNG' : 'KHÔNG ÁP DỤNG (BẢN CŨ/NHÁP)' }}
         </el-tag>
       </div>
       <div class="ql-editor !p-0 max-h-[60vh] overflow-y-auto custom-scrollbar" v-html="previewData.content"></div>
+
+      <!-- 🌟 THÊM FOOTER CHO DIALOG XEM CHI TIẾT -->
+      <template #footer>
+        <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
+          <el-button size="large" class="!rounded-xl" @click="previewVisible = false">Đóng lại</el-button>
+          
+          <!-- Chỉ hiển thị nút Áp dụng khi Điều khoản này đang KHÔNG được áp dụng -->
+          <el-button 
+            v-if="!previewData.isActive" 
+            type="success" 
+            size="large" 
+            class="!rounded-xl !px-6 !font-bold shadow-sm" 
+            :loading="isActivating"
+            @click="handleActivateTerm"
+          >
+            <el-icon class="mr-2"><Check /></el-icon> Bật áp dụng phiên bản này
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -164,13 +183,12 @@ import { Document, Plus, View, Check } from '@element-plus/icons-vue';
 import dayjs from 'dayjs';
 
 import { useTermStore } from '../store/term.store';
-import { TermService } from '../service/term.service';
-
+import { ElMessageBox } from 'element-plus';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
 const termStore = useTermStore();
-
+const isActivating = ref(false);
 const isSubmitting = ref(false);
 const dialogVisible = ref(false);
 const previewVisible = ref(false);
@@ -180,6 +198,39 @@ const filter = reactive({ type: 'SYSTEM' });
 const tableData = computed(() => termStore.adminTerms);
 const loading = computed(() => termStore.loading);
 const previewData = ref<any>({});
+
+const handleActivateTerm = async () => {
+  try {
+    // Bật Pop-up cảnh báo để người dùng xác nhận
+    await ElMessageBox.confirm(
+      'Khi áp dụng phiên bản này, hệ thống sẽ tự động tắt phiên bản đang áp dụng hiện tại của cùng danh mục. Bạn có chắc chắn muốn tiếp tục?',
+      'Xác nhận áp dụng',
+      {
+        confirmButtonText: 'Đồng ý áp dụng',
+        cancelButtonText: 'Hủy bỏ',
+        type: 'warning',
+      }
+    );
+    
+    isActivating.value = true;
+    
+    // Gọi API để cập nhật trạng thái (Bạn cần đảm bảo termStore/TermService có hàm này)
+    // Ví dụ: await TermService.activateTerm(previewData.value.id);
+    await termStore.activateTerm(previewData.value.id); 
+    
+    ElMessage.success('Đã áp dụng điều khoản mới thành công!');
+    previewVisible.value = false;
+    
+    fetchTerms(); 
+    
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      ElMessage.error(error.response?.data?.message || 'Có lỗi xảy ra khi áp dụng điều khoản');
+    }
+  } finally {
+    isActivating.value = false;
+  }
+};
 
 // 🌟 1. KHAI BÁO FORM TRƯỚC TIÊN (Quan trọng nhất để không bị lỗi)
 const form = reactive({

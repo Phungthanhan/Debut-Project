@@ -6,10 +6,12 @@ const props = defineProps<{
   workshopInfo: any;
   classStatus: string;
   isAlreadyRegistered: boolean;
+  classTerm?: any;     
+  isAgreed?: boolean;
 }>();
 
 // 2. Khai báo emits TRƯỚC
-const emit = defineEmits(['register', 'share', 'join']);
+const emit = defineEmits(['register', 'share', 'join', 'update:isAgreed', 'open-terms']);
 
 // 3. Khai báo computed SAU KHI ĐÃ CÓ PROPS
 const isTimeToLearn = computed(() => {
@@ -67,6 +69,23 @@ const formatTime = (dateStr: string) => {
       <div class="text-center mb-6">
         <div class="text-3xl font-extrabold text-blue-700">
           {{ formatPrice(workshopInfo?.price) }}
+        </div>
+      </div>
+
+      <div v-if="classTerm && !isAlreadyRegistered && classStatus === 'open'" class="mb-4 flex items-start gap-3 p-3 bg-orange-50 rounded-xl border border-orange-100 transition-all" :class="{'ring-2 ring-red-400': !isAgreed}">
+        <div class="flex items-center h-5 mt-0.5">
+          <input 
+            type="checkbox" 
+            :checked="isAgreed"
+            @change="emit('update:isAgreed', ($event.target as HTMLInputElement).checked)"
+            class="w-4 h-4 text-orange-600 bg-white border-gray-300 rounded focus:ring-orange-500 cursor-pointer"
+          >
+        </div>
+        <div class="text-xs text-gray-700">
+          Tôi đồng ý với 
+          <button @click.prevent="emit('open-terms')" class="text-orange-600 font-bold hover:underline inline-flex items-center gap-1">
+            Điều khoản & Nội quy
+          </button>
         </div>
       </div>
 

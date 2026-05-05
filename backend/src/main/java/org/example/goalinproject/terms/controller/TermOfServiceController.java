@@ -67,4 +67,12 @@ public class TermOfServiceController {
         boolean isAccepted = termService.checkUserAcceptedActiveTerm(currentUser, type);
         return ResponseEntity.ok(ApiResponse.builder().result(isAccepted).build());
     }
+
+    @PutMapping("/admin/{termId}/activate")
+    public ResponseEntity<ApiResponse> activateTerm(@PathVariable Long termId) {
+        termService.activateTerm(termId);
+        return ResponseEntity.ok(ApiResponse.builder()
+                .message("Đã chuyển đổi trạng thái áp dụng thành công")
+                .build());
+    }
 }

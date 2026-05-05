@@ -77,6 +77,8 @@ const statusStyleMap: Record<string, { pill: string; dot: string; label: string 
     draft:    { pill: 'bg-gray-100 text-gray-500 border border-gray-200',        dot: 'bg-gray-400',    label: 'Bản nháp' },
     pending:  { pill: 'bg-amber-50 text-amber-700 border border-amber-200',      dot: 'bg-amber-400',   label: 'Chờ duyệt' },
     approved: { pill: 'bg-emerald-50 text-emerald-700 border border-emerald-200', dot: 'bg-emerald-400', label: 'Đã duyệt' },
+    open:     { pill: 'bg-blue-50 text-blue-700 border border-blue-200',         dot: 'bg-blue-500',    label: 'Đang mở' },
+    completed:{ pill: 'bg-purple-50 text-purple-700 border border-purple-200',   dot: 'bg-purple-500',  label: 'Đã hoàn thành' },
     cancelled:   { pill: 'bg-red-50 text-red-600 border border-red-200',          dot: 'bg-red-400',    label: 'Đã hủy' },
     rejected: { pill: 'bg-red-50 text-red-600 border border-red-200',            dot: 'bg-red-400',     label: 'Từ chối' },
 };
@@ -267,6 +269,8 @@ onMounted(fetchData);
                         <el-option label="Bản nháp" value="draft" />
                         <el-option label="Chờ duyệt" value="pending" />
                         <el-option label="Đã duyệt" value="approved" />
+                        <el-option label="Đang mở" value="open" />
+                        <el-option label="Đã hoàn thành" value="completed" />
                         <el-option label="Từ chối" value="rejected" />
                     </el-select>
 

@@ -68,9 +68,21 @@ const openPaymentModal = async (session: any) => {
   // Gọi API kiểm tra điều khoản của riêng buổi Coaching 1-1 này
   try {
     const res: any = await TermService.getActiveTerm('COACHING_1_1');
-      if (res.result) {
+    console.log("Response từ API lấy điều khoản:", res); 
+
+    if (res?.result) {
       classTerm.value = res.result;
+    } else if (res?.data?.result) {
+      classTerm.value = res.data.result;
+    } else if (res && !res.error) {
+      // Trường hợp API trả trực tiếp object
+      classTerm.value = res; 
+    } else {
+        console.warn("API trả về thành công nhưng không tìm thấy dữ liệu điều khoản hợp lệ.");
     }
+    
+    console.log("Giá trị của classTerm sau khi gán:", classTerm.value); // 👉 THÊM DÒNG NÀY
+    
   } catch (error) {
     console.error("Lỗi lấy điều khoản:", error);
   }
@@ -98,7 +110,13 @@ const finalPrice = computed(() => {
 const handlePay = async () => {
   if (!selectedSession.value) return;
 
-  // 🌟 BƯỚC MỚI: Thêm xác nhận khi chọn thanh toán bằng ví
+  // 1. Chỉ kiểm tra xem đã tích chưa, nếu chưa thì cảnh báo bằng Toast, KHÔNG mở Dialog
+  if (classTerm.value && !isAgreed.value) {
+    ElMessage.warning('Vui lòng đọc và tích chọn đồng ý với điều khoản trước khi thanh toán!');
+    return; 
+  }
+
+  // 2. Xác nhận khi chọn thanh toán bằng ví
   if (paymentMethod.value === "WALLET") {
     try {
       await ElMessageBox.confirm(
@@ -117,32 +135,34 @@ const handlePay = async () => {
     }
   }
 
-  // 1. Kiểm tra xác nhận nội quy
-  if (classTerm.value && !isAgreed.value) {
-    showTermDialog.value = true;
-    return;
-  }
-
   processingId.value = selectedSession.value.id;
 
   try {
-    // 2. Ghi nhận đã đồng ý nội quy (Nếu có)
+    // 3. 🌟 FIX: Gọi API lưu điều khoản, nhưng KHÔNG CHẶN nếu xảy ra lỗi
     if (classTerm.value && isAgreed.value) {
-      await TermService.acceptTerm(classTerm.value.id);
+      const targetTermId = classTerm.value.id || classTerm.value.termId || classTerm.value.term_id;
+      if (targetTermId) {
+        try {
+          await TermService.acceptTerm(targetTermId);
+        } catch (termError) {
+          // Bỏ qua lỗi ngầm để không ảnh hưởng đến thanh toán
+          console.warn("Lưu lịch sử điều khoản thất bại nhưng vẫn tiếp tục thanh toán.", termError);
+        }
+      }
     }
 
+    // 4. GỌI API THANH TOÁN CHÍNH
     const payload = {
       referralCode: store.referralCode || undefined,
       paymentMethod: paymentMethod.value 
     };
 
     const res: any = await EnrollmentAPI.payForCoachingSession(selectedSession.value.id, payload);
-    
+
     if (paymentMethod.value === "WALLET") {
        ElMessage.success("Thanh toán thành công bằng Ví GoalIn Elite!");
        if (typeof closeModal === 'function') closeModal();
        
-       // 🌟 BỔ SUNG: Tự động chuyển hướng sau khi thanh toán ví thành công
        setTimeout(() => {
          router.push('/enrollment/my-learning');
        }, 1500);
@@ -166,23 +186,6 @@ const handlePay = async () => {
   }
 };
 
-const handleAcceptTerm = async () => {
-  try {
-    submittingTerm.value = true;
-    // Lưu API bằng chứng
-    await TermService.acceptTerm(classTerm.value.id);
-    
-    isAgreed.value = true;
-    showTermDialog.value = false;
-    
-    // 🔥 Tự động gọi lại hàm thanh toán VNPAY ngay sau khi đồng ý
-    handlePay(); 
-  } catch (error) {
-     ElMessage.error("Có lỗi xảy ra khi xác nhận điều khoản.");
-  } finally {
-     submittingTerm.value = false;
-  }
-};
 
 onMounted(fetchPendingOrders);
 </script>
@@ -267,9 +270,9 @@ onMounted(fetchPendingOrders);
     </div>
 
     <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh]">
         
-        <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-white">
+        <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-white shrink-0">
           <div>
             <h2 class="text-xl font-bold text-gray-900">Xác nhận thanh toán</h2>
             <p class="text-xs text-gray-500 uppercase tracking-wide mt-1">Coaching 1-1</p>
@@ -279,7 +282,7 @@ onMounted(fetchPendingOrders);
           </button>
         </div>
 
-        <div class="p-6">
+        <div class="p-6 overflow-y-auto custom-scrollbar">
           <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6 flex items-center gap-4">
              <div class="w-10 h-10 bg-white rounded-lg flex items-center justify-center text-blue-600 shadow-sm shrink-0">
                <CheckCircle2 class="w-5 h-5" />
@@ -366,6 +369,23 @@ onMounted(fetchPendingOrders);
               </div>
             </div>
 
+            <div v-if="classTerm" class="mb-6 flex items-start gap-3 p-4 bg-purple-50 rounded-xl border border-purple-100 transition-all" :class="{'ring-2 ring-red-400': !isAgreed}">
+              <div class="flex items-center h-5 mt-0.5">
+                <input 
+                  id="terms-checkbox" 
+                  type="checkbox" 
+                  v-model="isAgreed" 
+                  class="w-5 h-5 text-purple-600 bg-white border-gray-300 rounded focus:ring-purple-500 cursor-pointer"
+                >
+              </div>
+              <div class="text-sm text-gray-700">
+                Tôi đã đọc, hiểu rõ và đồng ý với 
+                <button @click.prevent="showTermDialog = true" class="text-purple-600 font-bold hover:underline inline-flex items-center gap-1">
+                  Điều khoản & Nội quy Coaching 1-1
+                </button>
+              </div>
+            </div>
+
             <div class="flex justify-between items-center mb-6">
                <span class="text-lg font-bold text-gray-900">Tổng thanh toán</span>
                <span class="text-3xl font-extrabold text-blue-600">{{ formatCurrency(finalPrice) }}</span>
@@ -374,7 +394,7 @@ onMounted(fetchPendingOrders);
             <button 
               @click="handlePay" 
               :disabled="!!processingId || (paymentMethod === 'WALLET' && userWalletBalance < finalPrice)" 
-              class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-200 flex items-center justify-center gap-2 transition disabled:opacity-70 disabled:cursor-not-allowed"
+              class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-200 flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Loader2 v-if="processingId" class="w-5 h-5 animate-spin" />
               <CreditCard v-else class="w-5 h-5" />
@@ -400,15 +420,6 @@ onMounted(fetchPendingOrders);
       <template #footer>
         <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
           <el-button size="large" class="!rounded-xl" @click="showTermDialog = false">Hủy bỏ</el-button>
-          <el-button 
-            type="primary" 
-            size="large" 
-            class="!font-bold !px-6 !rounded-xl shadow-lg bg-purple-600 hover:bg-purple-700 border-none" 
-            :loading="submittingTerm"
-            @click="handleAcceptTerm"
-          >
-            <el-icon class="mr-2"><CheckCircle2 /></el-icon> Tôi cam kết & Tới trang thanh toán
-          </el-button>
         </div>
       </template>
     </el-dialog>

@@ -10,6 +10,10 @@ export class TermService {
     return request.post("/terms/admin", payload);
   }
 
+  static async activateTerm(termId: number) {
+    return request.put(`/terms/admin/${termId}/activate`);
+  }
+
   // 2. Dành cho Học viên / System Guard
   static async getActiveTerm(type: string) {
     return request.get(`/terms/active?type=${type}`);
